@@ -1,0 +1,700 @@
+'use client';
+import React, { useState, useEffect, useCallback } from 'react';
+import TopBar from '@/components/TopBar';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { ToastContainer, useToast } from '@/components/ui/Toast';
+import { getPermissions } from '@/lib/rolePermissions';
+import { Users, Search, CheckCircle2, Clock, XCircle, CreditCard, Tag, Swords, Star, Zap, RefreshCw, Download, CheckSquare, Square, Shield, Trophy, Building2, CalendarDays, UserCheck, DollarSign, X, ChevronRight, FileText, Ban, Send } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type PaymentStatus = 'en_attente' | 'payé' | 'exonéré' | 'annulé' | 'remboursé';
+type RegistrationStatus = 'pending' | 'confirmed' | 'cancelled' | 'waitlisted';
+type Discipline = 'kyorugi' | 'poomsae' | 'casse';
+
+interface Competition {
+  id: string;
+  name: string;
+  date_start: string;
+  city?: string;
+  venue?: string;
+  status: string;
+  total_registered: number;
+}
+
+interface AthleteRegistration {
+  id: string;
+  athlete_name: string;
+  athlete_code: string;
+  club_name: string;
+  ligue_name?: string;
+  discipline: Discipline;
+  category: string;
+  weight_class?: string;
+  gender: 'H' | 'F';
+  age_category: string;
+  registration_status: RegistrationStatus;
+  payment_status: PaymentStatus;
+  payment_amount: number;
+  payment_date?: string;
+  registered_at: string;
+  belt_grade: string;
+  license_no: string;
+  notes?: string;
+}
+
+// ─── Mock Data ────────────────────────────────────────────────────────────────
+
+const MOCK_COMPETITIONS: Competition[] = [
+  { id: 'c1', name: 'Championnat National Senior 2026', date_start: '2026-06-15', city: 'Alger', venue: 'Salle Harcha', status: 'open', total_registered: 142 },
+  { id: 'c2', name: 'Coupe de la Fédération — Juniors', date_start: '2026-07-20', city: 'Oran', venue: 'Complexe Sportif', status: 'open', total_registered: 87 },
+  { id: 'c3', name: 'Grand Prix Poomsae 2026', date_start: '2026-08-10', city: 'Constantine', venue: 'Palais des Sports', status: 'upcoming', total_registered: 54 },
+  { id: 'c4', name: 'Tournoi Régional Cassé', date_start: '2026-05-25', city: 'Annaba', venue: 'Salle Omnisports', status: 'closed', total_registered: 38 },
+];
+
+const MOCK_REGISTRATIONS: AthleteRegistration[] = [
+  { id: 'r1', athlete_name: 'Karim Benali', athlete_code: 'ALG-2024-001', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'kyorugi', category: 'Senior H', weight_class: '-68kg', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2500, payment_date: '2026-05-10', registered_at: '2026-05-08', belt_grade: '1er Dan', license_no: 'ALG-2024-001' },
+  { id: 'r2', athlete_name: 'Yacine Meziane', athlete_code: 'ALG-2024-002', club_name: 'Club Oran TKD', ligue_name: 'Ligue Oran', discipline: 'kyorugi', category: 'Senior H', weight_class: '-74kg', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'en_attente', payment_amount: 2500, registered_at: '2026-05-09', belt_grade: '2e Dan', license_no: 'ALG-2024-002' },
+  { id: 'r3', athlete_name: 'Sofiane Hadj', athlete_code: 'ALG-2024-003', club_name: 'Club Constantine', ligue_name: 'Ligue Constantine', discipline: 'kyorugi', category: 'Senior H', weight_class: '-80kg', gender: 'H', age_category: 'Senior', registration_status: 'pending', payment_status: 'en_attente', payment_amount: 2500, registered_at: '2026-05-10', belt_grade: '1er Dan', license_no: 'ALG-2024-003' },
+  { id: 'r4', athlete_name: 'Amina Khelil', athlete_code: 'ALG-2024-005', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'kyorugi', category: 'Senior F', weight_class: '-57kg', gender: 'F', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2500, payment_date: '2026-05-11', registered_at: '2026-05-08', belt_grade: '1er Dan', license_no: 'ALG-2024-005' },
+  { id: 'r5', athlete_name: 'Sara Boudali', athlete_code: 'ALG-2024-006', club_name: 'Club Tizi Ouzou', ligue_name: 'Ligue Tizi Ouzou', discipline: 'kyorugi', category: 'Senior F', weight_class: '-62kg', gender: 'F', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'exonéré', payment_amount: 0, registered_at: '2026-05-07', belt_grade: '2e Dan', license_no: 'ALG-2024-006' },
+  { id: 'r6', athlete_name: 'Nadia Ferhat', athlete_code: 'ALG-2024-007', club_name: 'Club Sétif', ligue_name: 'Ligue Sétif', discipline: 'kyorugi', category: 'Senior F', weight_class: '-67kg', gender: 'F', age_category: 'Senior', registration_status: 'cancelled', payment_status: 'remboursé', payment_amount: 2500, registered_at: '2026-05-06', belt_grade: '1er Dan', license_no: 'ALG-2024-007' },
+  { id: 'r7', athlete_name: 'Hamza Aouad', athlete_code: 'ALG-2024-009', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'poomsae', category: 'Individuel H Senior', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2000, payment_date: '2026-05-09', registered_at: '2026-05-08', belt_grade: '2e Dan', license_no: 'ALG-2024-009' },
+  { id: 'r8', athlete_name: 'Bilal Cherif', athlete_code: 'ALG-2024-010', club_name: 'Club Oran TKD', ligue_name: 'Ligue Oran', discipline: 'poomsae', category: 'Individuel H Senior', gender: 'H', age_category: 'Senior', registration_status: 'pending', payment_status: 'en_attente', payment_amount: 2000, registered_at: '2026-05-10', belt_grade: '1er Dan', license_no: 'ALG-2024-010' },
+  { id: 'r9', athlete_name: 'Fatima Zerrouk', athlete_code: 'ALG-2024-011', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'poomsae', category: 'Individuel F Senior', gender: 'F', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2000, payment_date: '2026-05-08', registered_at: '2026-05-07', belt_grade: '1er Dan', license_no: 'ALG-2024-011' },
+  { id: 'r10', athlete_name: 'Omar Belkacem', athlete_code: 'ALG-2024-012', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'casse', category: 'Cassé H Senior', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 1800, payment_date: '2026-05-09', registered_at: '2026-05-08', belt_grade: '3e Dan', license_no: 'ALG-2024-012' },
+  { id: 'r11', athlete_name: 'Tarek Bouzid', athlete_code: 'ALG-2024-013', club_name: 'Club Oran TKD', ligue_name: 'Ligue Oran', discipline: 'casse', category: 'Cassé H Senior', gender: 'H', age_category: 'Senior', registration_status: 'waitlisted', payment_status: 'en_attente', payment_amount: 1800, registered_at: '2026-05-11', belt_grade: '2e Dan', license_no: 'ALG-2024-013' },
+  { id: 'r12', athlete_name: 'Riad Bouazza', athlete_code: 'ALG-2024-004', club_name: 'Club Annaba', ligue_name: 'Ligue Annaba', discipline: 'kyorugi', category: 'Senior H', weight_class: '-87kg', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'annulé', payment_amount: 2500, registered_at: '2026-05-05', belt_grade: '2e Dan', license_no: 'ALG-2024-004', notes: 'Paiement refusé — vérifier avec le club' },
+];
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+
+const paymentStatusConfig: Record<PaymentStatus, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
+  payé:       { label: 'Payé',       color: 'text-green-700',  bg: 'bg-green-100',  icon: <CheckCircle2 size={12} /> },
+  en_attente: { label: 'En attente', color: 'text-amber-700',  bg: 'bg-amber-100',  icon: <Clock size={12} /> },
+  exonéré:    { label: 'Exonéré',    color: 'text-blue-700',   bg: 'bg-blue-100',   icon: <Shield size={12} /> },
+  annulé:     { label: 'Annulé',     color: 'text-red-700',    bg: 'bg-red-100',    icon: <XCircle size={12} /> },
+  remboursé:  { label: 'Remboursé',  color: 'text-purple-700', bg: 'bg-purple-100', icon: <RefreshCw size={12} /> },
+};
+
+const registrationStatusConfig: Record<RegistrationStatus, { label: string; color: string; bg: string }> = {
+  confirmed:  { label: 'Confirmé',    color: 'text-green-700',  bg: 'bg-green-100' },
+  pending:    { label: 'En attente',  color: 'text-amber-700',  bg: 'bg-amber-100' },
+  cancelled:  { label: 'Annulé',      color: 'text-red-700',    bg: 'bg-red-100' },
+  waitlisted: { label: 'Liste d\'att.', color: 'text-violet-700', bg: 'bg-violet-100' },
+};
+
+const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
+  kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
+  poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={13} /> },
+  casse:   { label: 'Cassé',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={13} /> },
+};
+
+// ─── Bulk Action Modal ────────────────────────────────────────────────────────
+
+interface BulkActionModalProps {
+  action: 'confirm' | 'cancel' | 'payment' | 'export' | 'notify' | null;
+  selectedCount: number;
+  onConfirm: () => void;
+  onClose: () => void;
+}
+
+function BulkActionModal({ action, selectedCount, onConfirm, onClose }: BulkActionModalProps) {
+  if (!action) return null;
+
+  const config = {
+    confirm:  { title: 'Confirmer les inscriptions',       desc: `Confirmer les ${selectedCount} inscription(s) sélectionnée(s) ?`,          icon: <CheckCircle2 size={22} className="text-green-600" />,  btn: 'Confirmer', btnClass: 'bg-green-600 hover:bg-green-700' },
+    cancel:   { title: 'Annuler les inscriptions',         desc: `Annuler les ${selectedCount} inscription(s) sélectionnée(s) ? Cette action est irréversible.`, icon: <XCircle size={22} className="text-red-600" />, btn: 'Annuler les inscriptions', btnClass: 'bg-red-600 hover:bg-red-700' },
+    payment:  { title: 'Marquer comme payé',               desc: `Marquer ${selectedCount} inscription(s) comme payées ?`,                    icon: <CreditCard size={22} className="text-blue-600" />,     btn: 'Marquer payé', btnClass: 'bg-blue-600 hover:bg-blue-700' },
+    export:   { title: 'Exporter la sélection',            desc: `Exporter les données de ${selectedCount} inscription(s) sélectionnée(s) ?`, icon: <Download size={22} className="text-violet-600" />,     btn: 'Exporter CSV', btnClass: 'bg-violet-600 hover:bg-violet-700' },
+    notify:   { title: 'Envoyer une notification',         desc: `Envoyer une notification aux ${selectedCount} athlète(s) sélectionné(s) ?`, icon: <Send size={22} className="text-teal-600" />,           btn: 'Envoyer', btnClass: 'bg-teal-600 hover:bg-teal-700' },
+  };
+
+  const c = config[action];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6">
+        <div className="flex items-start gap-4 mb-5">
+          <div className="p-2.5 rounded-xl bg-gray-50 border border-gray-100">{c.icon}</div>
+          <div className="flex-1">
+            <h3 className="font-semibold text-gray-900 text-base">{c.title}</h3>
+            <p className="text-sm text-gray-500 mt-1">{c.desc}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex gap-3 justify-end">
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+            Annuler
+          </button>
+          <button onClick={onConfirm} className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors ${c.btnClass}`}>
+            {c.btn}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Category Assignment Modal ────────────────────────────────────────────────
+
+interface CategoryModalProps {
+  registration: AthleteRegistration | null;
+  onClose: () => void;
+  onSave: (id: string, category: string, weightClass: string) => void;
+}
+
+function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
+  const [category, setCategory] = useState(registration?.category || '');
+  const [weightClass, setWeightClass] = useState(registration?.weight_class || '');
+
+  if (!registration) return null;
+
+  const kyorugiWeights = registration.gender === 'H'
+    ? ['-54kg', '-58kg', '-63kg', '-68kg', '-74kg', '-80kg', '-87kg', '+87kg']
+    : ['-46kg', '-49kg', '-53kg', '-57kg', '-62kg', '-67kg', '-73kg', '+73kg'];
+
+  const poomsaeCategories = ['Individuel H Senior', 'Individuel F Senior', 'Individuel H Junior', 'Individuel F Junior', 'Paire Mixte', 'Équipe H', 'Équipe F'];
+  const casseCategories = ['Cassé H Senior', 'Cassé F Senior', 'Cassé H Junior', 'Cassé F Junior'];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4 p-6">
+        <div className="flex items-center justify-between mb-5">
+          <div>
+            <h3 className="font-semibold text-gray-900 text-base">Modifier la catégorie</h3>
+            <p className="text-sm text-gray-500 mt-0.5">{registration.athlete_name} — {registration.club_name}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Discipline</label>
+            <div className={`flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium ${disciplineConfig[registration.discipline].bg} ${disciplineConfig[registration.discipline].border} ${disciplineConfig[registration.discipline].color}`}>
+              {disciplineConfig[registration.discipline].icon}
+              {disciplineConfig[registration.discipline].label}
+            </div>
+          </div>
+
+          {registration.discipline === 'kyorugi' && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Catégorie de poids</label>
+              <div className="grid grid-cols-4 gap-2">
+                {kyorugiWeights.map(w => (
+                  <button key={w} onClick={() => setWeightClass(w)}
+                    className={`py-2 rounded-lg text-sm font-medium border transition-all ${weightClass === w ? 'bg-red-600 text-white border-red-600' : 'bg-white text-gray-700 border-gray-200 hover:border-red-300 hover:bg-red-50'}`}>
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {registration.discipline === 'poomsae' && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Catégorie Poomsae</label>
+              <div className="space-y-1.5">
+                {poomsaeCategories.map(c => (
+                  <button key={c} onClick={() => setCategory(c)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium border transition-all ${category === c ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-700 border-gray-200 hover:border-purple-300 hover:bg-purple-50'}`}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {registration.discipline === 'casse' && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Catégorie Cassé</label>
+              <div className="space-y-1.5">
+                {casseCategories.map(c => (
+                  <button key={c} onClick={() => setCategory(c)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium border transition-all ${category === c ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-gray-700 border-gray-200 hover:border-amber-300 hover:bg-amber-50'}`}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Notes internes</label>
+            <textarea rows={2} placeholder="Remarques sur cette inscription..." className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" />
+          </div>
+        </div>
+
+        <div className="flex gap-3 justify-end mt-5">
+          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+            Annuler
+          </button>
+          <button onClick={() => onSave(registration.id, category, weightClass)} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+            Enregistrer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function FederationCompetitionRegistrationsPage() {
+  const { profile } = useAuth();
+  const { toasts, addToast, removeToast } = useToast();
+  const supabase = createClient();
+
+  const [competitions, setCompetitions] = useState<Competition[]>(MOCK_COMPETITIONS);
+  const [registrations, setRegistrations] = useState<AthleteRegistration[]>(MOCK_REGISTRATIONS);
+  const [selectedCompetition, setSelectedCompetition] = useState<Competition>(MOCK_COMPETITIONS[0]);
+  const [loading, setLoading] = useState(false);
+
+  // Filters
+  const [search, setSearch] = useState('');
+  const [disciplineFilter, setDisciplineFilter] = useState<'all' | Discipline>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | RegistrationStatus>('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+
+  // Selection
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkAction, setBulkAction] = useState<'confirm' | 'cancel' | 'payment' | 'export' | 'notify' | null>(null);
+
+  // Modals
+  const [editingRegistration, setEditingRegistration] = useState<AthleteRegistration | null>(null);
+  const [showFilters, setShowFilters] = useState(false);
+
+  const permissions = getPermissions(profile?.role);
+
+  // Access guard
+  const canAccess = permissions.canAccessCompetitionAdmin || permissions.canAccessAthleteManagement;
+
+  // ─── Derived Data ─────────────────────────────────────────────────────────
+
+  const filtered = registrations.filter(r => {
+    const matchSearch = !search ||
+      r.athlete_name.toLowerCase().includes(search.toLowerCase()) ||
+      r.club_name.toLowerCase().includes(search.toLowerCase()) ||
+      r.license_no.toLowerCase().includes(search.toLowerCase()) ||
+      r.athlete_code.toLowerCase().includes(search.toLowerCase());
+    const matchDisc = disciplineFilter === 'all' || r.discipline === disciplineFilter;
+    const matchPay = paymentFilter === 'all' || r.payment_status === paymentFilter;
+    const matchStatus = statusFilter === 'all' || r.registration_status === statusFilter;
+    const matchCat = categoryFilter === 'all' || r.category === categoryFilter;
+    return matchSearch && matchDisc && matchPay && matchStatus && matchCat;
+  });
+
+  const categories = Array.from(new Set(registrations.map(r => r.category))).sort();
+
+  const stats = {
+    total: registrations.length,
+    confirmed: registrations.filter(r => r.registration_status === 'confirmed').length,
+    pending: registrations.filter(r => r.registration_status === 'pending').length,
+    cancelled: registrations.filter(r => r.registration_status === 'cancelled').length,
+    paid: registrations.filter(r => r.payment_status === 'payé').length,
+    unpaid: registrations.filter(r => r.payment_status === 'en_attente').length,
+    totalRevenue: registrations.filter(r => r.payment_status === 'payé').reduce((s, r) => s + r.payment_amount, 0),
+    pendingRevenue: registrations.filter(r => r.payment_status === 'en_attente').reduce((s, r) => s + r.payment_amount, 0),
+  };
+
+  // ─── Selection Handlers ───────────────────────────────────────────────────
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filtered.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filtered.map(r => r.id)));
+    }
+  };
+
+  // ─── Bulk Action Handler ──────────────────────────────────────────────────
+
+  const handleBulkConfirm = () => {
+    const count = selectedIds.size;
+    if (bulkAction === 'confirm') {
+      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, registration_status: 'confirmed' as RegistrationStatus } : r));
+      addToast(`${count} inscription(s) confirmée(s)`, 'success');
+    } else if (bulkAction === 'cancel') {
+      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, registration_status: 'cancelled' as RegistrationStatus } : r));
+      addToast(`${count} inscription(s) annulée(s)`, 'success');
+    } else if (bulkAction === 'payment') {
+      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
+      addToast(`${count} paiement(s) marqué(s) comme payé`, 'success');
+    } else if (bulkAction === 'export') {
+      addToast(`Export de ${count} inscription(s) en cours...`, 'info');
+    } else if (bulkAction === 'notify') {
+      addToast(`Notification envoyée à ${count} athlète(s)`, 'success');
+    }
+    setBulkAction(null);
+    setSelectedIds(new Set());
+  };
+
+  // ─── Category Save ────────────────────────────────────────────────────────
+
+  const handleCategorySave = (id: string, category: string, weightClass: string) => {
+    setRegistrations(prev => prev.map(r => r.id === id ? { ...r, category: category || r.category, weight_class: weightClass || r.weight_class } : r));
+    setEditingRegistration(null);
+    addToast('Catégorie mise à jour', 'success');
+  };
+
+  if (!canAccess) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <TopBar />
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="text-center">
+            <Shield size={48} className="text-gray-300 mx-auto mb-4" />
+            <h2 className="text-lg font-semibold text-gray-700">Accès réservé à la fédération</h2>
+            <p className="text-sm text-gray-500 mt-1">Vous n'avez pas les droits pour accéder à cette page.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <TopBar />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      <BulkActionModal
+        action={bulkAction}
+        selectedCount={selectedIds.size}
+        onConfirm={handleBulkConfirm}
+        onClose={() => setBulkAction(null)}
+      />
+
+      <CategoryModal
+        registration={editingRegistration}
+        onClose={() => setEditingRegistration(null)}
+        onSave={handleCategorySave}
+      />
+
+      <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-5">
+
+        {/* ── Header ── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-xs text-gray-400 mb-1">
+              <Shield size={13} />
+              <span>Fédération</span>
+              <ChevronRight size={12} />
+              <span>Compétitions</span>
+              <ChevronRight size={12} />
+              <span className="text-gray-600 font-medium">Inscriptions Athlètes</span>
+            </div>
+            <h1 className="text-xl font-bold text-gray-900">Inscriptions par Compétition</h1>
+            <p className="text-sm text-gray-500 mt-0.5">Gestion des athlètes inscrits, statuts de paiement et affectations de catégories</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => addToast('Données actualisées', 'success')} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
+              <RefreshCw size={14} />
+              Actualiser
+            </button>
+            <button className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+              <Download size={14} />
+              Exporter tout
+            </button>
+          </div>
+        </div>
+
+        {/* ── Competition Selector ── */}
+        <div className="bg-white rounded-xl border border-gray-200 p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Trophy size={15} className="text-orange-500" />
+            <span className="text-sm font-semibold text-gray-700">Sélectionner une compétition</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {competitions.map(comp => (
+              <button key={comp.id} onClick={() => { setSelectedCompetition(comp); setSelectedIds(new Set()); }}
+                className={`text-left p-3 rounded-xl border-2 transition-all ${selectedCompetition.id === comp.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-gray-50 hover:border-blue-300 hover:bg-blue-50/50'}`}>
+                <div className="flex items-start justify-between gap-2 mb-1.5">
+                  <span className="text-sm font-semibold text-gray-900 leading-tight">{comp.name}</span>
+                  <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded-full font-medium ${comp.status === 'open' ? 'bg-green-100 text-green-700' : comp.status === 'upcoming' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>
+                    {comp.status === 'open' ? 'Ouvert' : comp.status === 'upcoming' ? 'À venir' : 'Clôturé'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 text-xs text-gray-500">
+                  <CalendarDays size={11} />
+                  <span>{new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+                  <span className="mx-1">·</span>
+                  <Building2 size={11} />
+                  <span>{comp.city}</span>
+                </div>
+                <div className="mt-2 flex items-center gap-1 text-xs font-medium text-blue-600">
+                  <Users size={11} />
+                  <span>{comp.total_registered} inscrits</span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ── KPI Stats ── */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          {[
+            { label: 'Total inscrits',   value: stats.total,          icon: <Users size={14} />,        color: 'text-gray-700',   bg: 'bg-gray-100' },
+            { label: 'Confirmés',        value: stats.confirmed,      icon: <CheckCircle2 size={14} />, color: 'text-green-700',  bg: 'bg-green-100' },
+            { label: 'En attente',       value: stats.pending,        icon: <Clock size={14} />,        color: 'text-amber-700',  bg: 'bg-amber-100' },
+            { label: 'Annulés',          value: stats.cancelled,      icon: <XCircle size={14} />,      color: 'text-red-700',    bg: 'bg-red-100' },
+            { label: 'Paiements reçus',  value: stats.paid,           icon: <CheckCircle2 size={14} />, color: 'text-green-700',  bg: 'bg-green-100' },
+            { label: 'Paiements att.',   value: stats.unpaid,         icon: <CreditCard size={14} />,   color: 'text-amber-700',  bg: 'bg-amber-100' },
+            { label: 'Revenus perçus',   value: `${stats.totalRevenue.toLocaleString('fr-FR')} DA`,   icon: <DollarSign size={14} />, color: 'text-blue-700',   bg: 'bg-blue-100' },
+            { label: 'Revenus att.',     value: `${stats.pendingRevenue.toLocaleString('fr-FR')} DA`, icon: <DollarSign size={14} />, color: 'text-violet-700', bg: 'bg-violet-100' },
+          ].map((kpi, i) => (
+            <div key={i} className="bg-white rounded-xl border border-gray-200 p-3">
+              <div className={`inline-flex items-center justify-center w-7 h-7 rounded-lg ${kpi.bg} ${kpi.color} mb-2`}>
+                {kpi.icon}
+              </div>
+              <div className={`text-base font-bold ${kpi.color}`}>{kpi.value}</div>
+              <div className="text-xs text-gray-500 mt-0.5 leading-tight">{kpi.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* ── Toolbar ── */}
+        <div className="bg-white rounded-xl border border-gray-200 p-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            {/* Search */}
+            <div className="relative flex-1">
+              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Rechercher par nom, club, licence..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {/* Quick Filters */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <select value={disciplineFilter} onChange={e => setDisciplineFilter(e.target.value as any)}
+                className="text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="all">Toutes disciplines</option>
+                <option value="kyorugi">Kyorugi</option>
+                <option value="poomsae">Poomsae</option>
+                <option value="casse">Cassé</option>
+              </select>
+
+              <select value={paymentFilter} onChange={e => setPaymentFilter(e.target.value as any)}
+                className="text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="all">Tous paiements</option>
+                <option value="payé">Payé</option>
+                <option value="en_attente">En attente</option>
+                <option value="exonéré">Exonéré</option>
+                <option value="annulé">Annulé</option>
+                <option value="remboursé">Remboursé</option>
+              </select>
+
+              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)}
+                className="text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="all">Tous statuts</option>
+                <option value="confirmed">Confirmé</option>
+                <option value="pending">En attente</option>
+                <option value="cancelled">Annulé</option>
+                <option value="waitlisted">Liste d'att.</option>
+              </select>
+
+              <select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}
+                className="text-sm border border-gray-200 rounded-lg px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+                <option value="all">Toutes catégories</option>
+                {categories.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Bulk Actions Bar */}
+          {selectedIds.size > 0 && (
+            <div className="mt-3 flex items-center gap-2 flex-wrap p-2.5 bg-blue-50 rounded-lg border border-blue-200">
+              <span className="text-sm font-semibold text-blue-700">{selectedIds.size} sélectionné(s)</span>
+              <div className="flex items-center gap-2 flex-wrap ml-2">
+                <button onClick={() => setBulkAction('confirm')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors">
+                  <CheckCircle2 size={12} /> Confirmer
+                </button>
+                <button onClick={() => setBulkAction('payment')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+                  <CreditCard size={12} /> Marquer payé
+                </button>
+                <button onClick={() => setBulkAction('notify')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg transition-colors">
+                  <Send size={12} /> Notifier
+                </button>
+                <button onClick={() => setBulkAction('export')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-violet-600 hover:bg-violet-700 rounded-lg transition-colors">
+                  <Download size={12} /> Exporter
+                </button>
+                <button onClick={() => setBulkAction('cancel')} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors">
+                  <Ban size={12} /> Annuler
+                </button>
+                <button onClick={() => setSelectedIds(new Set())} className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors">
+                  <X size={12} /> Désélectionner
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* ── Results Count ── */}
+        <div className="flex items-center justify-between px-1">
+          <span className="text-sm text-gray-500">
+            <span className="font-semibold text-gray-700">{filtered.length}</span> inscription(s) affichée(s)
+            {filtered.length !== registrations.length && <span className="text-gray-400"> sur {registrations.length}</span>}
+          </span>
+          <span className="text-xs text-gray-400">{selectedCompetition.name}</span>
+        </div>
+
+        {/* ── Table ── */}
+        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200">
+                  <th className="w-10 px-3 py-3">
+                    <button onClick={toggleSelectAll} className="text-gray-400 hover:text-gray-600 transition-colors">
+                      {selectedIds.size === filtered.length && filtered.length > 0
+                        ? <CheckSquare size={16} className="text-blue-600" />
+                        : <Square size={16} />}
+                    </button>
+                  </th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Athlète</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Club / Ligue</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Discipline</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Catégorie</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Statut inscription</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Paiement</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Montant</th>
+                  <th className="text-left px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">Date inscription</th>
+                  <th className="w-20 px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="px-4 py-12 text-center">
+                      <Users size={32} className="text-gray-300 mx-auto mb-3" />
+                      <p className="text-sm font-medium text-gray-500">Aucune inscription trouvée</p>
+                      <p className="text-xs text-gray-400 mt-1">Modifiez vos filtres pour afficher des résultats</p>
+                    </td>
+                  </tr>
+                ) : filtered.map(reg => {
+                  const disc = disciplineConfig[reg.discipline];
+                  const pay = paymentStatusConfig[reg.payment_status];
+                  const regStatus = registrationStatusConfig[reg.registration_status];
+                  const isSelected = selectedIds.has(reg.id);
+
+                  return (
+                    <tr key={reg.id} className={`hover:bg-gray-50 transition-colors ${isSelected ? 'bg-blue-50/60' : ''}`}>
+                      <td className="px-3 py-3">
+                        <button onClick={() => toggleSelect(reg.id)} className="text-gray-400 hover:text-blue-600 transition-colors">
+                          {isSelected ? <CheckSquare size={16} className="text-blue-600" /> : <Square size={16} />}
+                        </button>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="font-semibold text-gray-900 text-sm">{reg.athlete_name}</div>
+                        <div className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
+                          <span>{reg.license_no}</span>
+                          <span className="text-gray-300">·</span>
+                          <span>{reg.belt_grade}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="text-sm text-gray-700 font-medium">{reg.club_name}</div>
+                        {reg.ligue_name && <div className="text-xs text-gray-400 mt-0.5">{reg.ligue_name}</div>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold border ${disc.bg} ${disc.color} ${disc.border}`}>
+                          {disc.icon}
+                          {disc.label}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="text-sm text-gray-700">{reg.category}</div>
+                        {reg.weight_class && <div className="text-xs text-gray-400 mt-0.5">{reg.weight_class}</div>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${regStatus.bg} ${regStatus.color}`}>
+                          {regStatus.label}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${pay.bg} ${pay.color}`}>
+                          {pay.icon}
+                          {pay.label}
+                        </span>
+                        {reg.payment_date && <div className="text-xs text-gray-400 mt-0.5">{new Date(reg.payment_date).toLocaleDateString('fr-FR')}</div>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`text-sm font-semibold ${reg.payment_status === 'payé' ? 'text-green-700' : reg.payment_status === 'exonéré' ? 'text-blue-600' : 'text-gray-700'}`}>
+                          {reg.payment_status === 'exonéré' ? 'Exonéré' : `${reg.payment_amount.toLocaleString('fr-FR')} DA`}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="text-xs text-gray-500">{new Date(reg.registered_at).toLocaleDateString('fr-FR')}</div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center justify-center gap-1">
+                          <button onClick={() => setEditingRegistration(reg)} title="Modifier catégorie"
+                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
+                            <Tag size={14} />
+                          </button>
+                          {reg.payment_status === 'en_attente' && (
+                            <button onClick={() => {
+                              setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
+                              addToast('Paiement confirmé', 'success');
+                            }} title="Confirmer paiement"
+                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                              <CreditCard size={14} />
+                            </button>
+                          )}
+                          {reg.registration_status === 'pending' && (
+                            <button onClick={() => {
+                              setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, registration_status: 'confirmed' as RegistrationStatus } : r));
+                              addToast('Inscription confirmée', 'success');
+                            }} title="Confirmer inscription"
+                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                              <UserCheck size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Table Footer */}
+          {filtered.length > 0 && (
+            <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
+              <span className="text-xs text-gray-500">
+                Total paiements confirmés : <span className="font-semibold text-green-700">{stats.totalRevenue.toLocaleString('fr-FR')} DA</span>
+                <span className="mx-2 text-gray-300">|</span>
+                En attente : <span className="font-semibold text-amber-700">{stats.pendingRevenue.toLocaleString('fr-FR')} DA</span>
+              </span>
+              <button className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors">
+                <FileText size={12} />
+                Rapport complet
+              </button>
+            </div>
+          )}
+        </div>
+
+      </div>
+    </div>
+  );
+}

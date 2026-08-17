@@ -1,0 +1,378 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+
+@layer base {
+  :root {
+    --primary: 24 95% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 142 72% 29%;
+    --secondary-foreground: 0 0% 100%;
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --muted: 210 16% 93%;
+    --muted-foreground: 215 16% 47%;
+    --border: 214 32% 91%;
+    --ring: 24 95% 53%;
+    --destructive: 0 84% 60%;
+    --warning: 38 92% 50%;
+    --radius: 0.75rem;
+    --navy: 222 47% 11%;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+  }
+
+  .font-tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* ── Scrollbar hide ── */
+  .scrollbar-none,
+  .no-scrollbar,
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar,
+  .no-scrollbar::-webkit-scrollbar,
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* ── Touch-friendly minimum tap target ── */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* ── Mobile table scroll ── */
+  .table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* ── Safe area padding for iOS home indicator ── */
+  .safe-area-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* ── Prevent text overflow in mobile cards ── */
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .line-clamp-1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .gradient-orange {
+    background: linear-gradient(135deg, #F97316 0%, #EA580C 60%, #C2410C 100%);
+  }
+
+  @keyframes slideInLeft {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(0); }
+  }
+
+  .topbar-slide-in {
+    animation: slideInLeft 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .gradient-green {
+    background: linear-gradient(135deg, #16A34A 0%, #15803D 60%, #166534 100%);
+  }
+
+  .gradient-navy {
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #334155 100%);
+  }
+
+  .gradient-orange-green {
+    background: linear-gradient(135deg, #F97316 0%, #16A34A 100%);
+  }
+
+  .text-gradient-orange {
+    background: linear-gradient(135deg, #F97316, #EA580C);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .text-gradient-og {
+    background: linear-gradient(135deg, #F97316, #16A34A);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .card-shadow {
+    box-shadow: 0 1px 3px 0 rgba(0,0,0,0.07), 0 1px 2px -1px rgba(0,0,0,0.05);
+  }
+
+  .card-shadow-md {
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.08), 0 2px 4px -2px rgba(0,0,0,0.05);
+  }
+
+  .belt-white { background: #f8fafc; border: 2px solid #cbd5e1; color: #475569; }
+  .belt-yellow { background: #fefce8; border: 2px solid #eab308; color: #713f12; }
+  .belt-orange { background: #fff7ed; border: 2px solid #f97316; color: #9a3412; }
+  .belt-green { background: #f0fdf4; border: 2px solid #16a34a; color: #14532d; }
+  .belt-blue { background: #eff6ff; border: 2px solid #3b82f6; color: #1e3a8a; }
+  .belt-red { background: #fef2f2; border: 2px solid #ef4444; color: #7f1d1d; }
+  .belt-black { background: #0f172a; border: 2px solid #0f172a; color: #f8fafc; }
+
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-in-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.4s ease-out;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Responsive Dashboard Utilities ─────────────────────────────────── */
+
+  /* Responsive table wrapper — horizontal scroll on small screens */
+  .table-responsive {
+    @apply overflow-x-auto -mx-4 sm:mx-0;
+  }
+  .table-responsive table {
+    @apply min-w-[600px] w-full;
+  }
+  .table-responsive-sm {
+    @apply overflow-x-auto;
+  }
+  .table-responsive-sm table {
+    @apply min-w-[480px] w-full;
+  }
+
+  /* Stacked panel layout — side-by-side on lg, stacked on mobile */
+  .panel-stack {
+    @apply flex flex-col lg:flex-row gap-4 lg:gap-6;
+  }
+  .panel-stack > .panel-main {
+    @apply flex-1 min-w-0;
+  }
+  .panel-stack > .panel-side {
+    @apply w-full lg:w-72 xl:w-80 shrink-0;
+  }
+
+  /* Collapsible sidebar panel */
+  .sidebar-collapsible {
+    @apply hidden lg:block;
+  }
+  .sidebar-collapsible.is-open {
+    @apply block;
+  }
+
+  /* Filter bar — wraps on mobile */
+  .filter-bar {
+    @apply flex flex-wrap gap-2 items-center;
+  }
+
+  /* KPI grid — 2 cols mobile, 4 cols desktop */
+  .kpi-grid {
+    @apply grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4;
+  }
+
+  /* Safe area bottom padding for mobile bottom bar */
+  .safe-area-pb {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Horizontal scroll tabs (role tabs, category tabs) */
+  .tabs-scroll {
+    @apply flex gap-2 overflow-x-auto pb-1 scrollbar-hide;
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x mandatory;
+  }
+  .tabs-scroll > * {
+    @apply shrink-0;
+    scroll-snap-align: start;
+  }
+
+  /* Hide scrollbar utility */
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Dashboard section spacing */
+  .dashboard-section {
+    @apply space-y-4 sm:space-y-6;
+  }
+
+  /* Card grid — responsive columns */
+  .card-grid-2 {
+    @apply grid grid-cols-1 sm:grid-cols-2 gap-4;
+  }
+  .card-grid-3 {
+    @apply grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4;
+  }
+  .card-grid-4 {
+    @apply grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4;
+  }
+
+  /* Mobile-first page padding */
+  .page-container {
+    @apply max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16;
+  }
+
+  /* Responsive data row — stacks on mobile */
+  .data-row {
+    @apply flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4;
+  }
+
+  /* Truncate with tooltip hint */
+  .cell-truncate {
+    @apply truncate max-w-[120px] sm:max-w-[180px] lg:max-w-none;
+  }
+}
+
+/* ── Keyboard Navigation & Focus Styles ── */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* Remove outline for mouse users, keep for keyboard */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Skip navigation link */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 1rem;
+  z-index: 9999;
+  padding: 0.5rem 1rem;
+  background: #0f172a;
+  color: #ffffff;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 0.1s;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+/* ── CLS Prevention — Reserve space for images ── */
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Prevent layout shift for images without explicit dimensions */
+img[width][height] {
+  aspect-ratio: attr(width) / attr(height);
+}
+
+/* ── Reduced Motion Support ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── High Contrast Mode Support ── */
+@media (forced-colors: active) {
+  .gradient-orange,
+  .gradient-navy {
+    forced-color-adjust: none;
+  }
+}
+
+/* ── Screen Reader Only Utility ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.not-sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+
+/* ── Minimum Touch Target Size (WCAG 2.5.5) ── */
+button,
+[role="button"],
+a,
+input[type="checkbox"],
+input[type="radio"] {
+  min-height: 44px;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+select,
+textarea {
+  min-height: 44px;
+}
+
+/* Exception: inline links in text don't need 44px */
+p a,
+span a,
+li a {
+  min-height: unset;
+}

@@ -1,0 +1,30 @@
+{
+    "name": "TKD365 pro — Plateforme Fédérale de Taekwondo",
+    "short_name": "TKD365 pro",
+    "description": "Plateforme officielle de la Fédération de Taekwondo — compétitions, résultats, grades et gestion des clubs",
+    "start_url": "/home-dashboard",
+    "display": "standalone",
+    "background_color": "#1e3a5f",
+    "theme_color": "#1e3a5f",
+    "orientation": "portrait-primary",
+    "icons": [
+        {
+            "src": "/assets/images/app_logo.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "/assets/images/app_logo.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ],
+    "categories": [
+        "sports",
+        "productivity"
+    ],
+    "lang": "fr",
+    "scope": "/"
+}

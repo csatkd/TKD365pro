@@ -1,0 +1,1303 @@
+'use client';
+import React, { useState, useEffect, useRef } from 'react';
+import AppLogo from '@/components/ui/AppLogo';
+import { Bell, Search, Menu, X, Shield, LogOut, User, ChevronDown, CheckCheck, LayoutGrid, ChevronRight, Home, Trophy, Calendar, Users, Settings, BarChart2, Wrench, Star, Building2,  } from 'lucide-react';
+import Link from 'next/link';
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter, usePathname } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
+import GlobalSearchModal from '@/components/GlobalSearchModal';
+import { getPermissions } from '@/lib/rolePermissions';
+import StaffNotificationPanel from '@/components/StaffNotificationPanel';
+
+
+
+const navLinks = [
+  { label: 'TKD365 pro — Landing Page', href: '/tkd365-landing', key: 'nav-tkd365-landing' },
+  { label: 'Page Fédération Publique', href: '/federation-landing', key: 'nav-federation-landing' },
+  { label: 'Portail d\'Inscription Public', href: '/public-registration', key: 'nav-public-registration' },
+  { label: 'Portail Inscription Athlète', href: '/athlete-registration-portal', key: 'nav-athlete-registration-portal' },
+  { label: 'Inscription Compétition — Public', href: '/competition-entry', key: 'nav-competition-entry' },
+  { label: 'Calendrier Compétitions Public', href: '/competitions-publiques', key: 'nav-competitions-publiques' },
+  { label: 'Portail Athlète — Compétitions & Inscriptions', href: '/public-athlete-portal', key: 'nav-public-athlete-portal' },
+  { label: 'Calendrier Fédéral Unifié', href: '/federal-calendar', key: 'nav-federal-calendar' },
+  { label: 'Vue Fédération — Calendrier Compétitions (Kyorugi, Poomsae, Cassé)', href: '/federation-competition-calendar', key: 'nav-federation-competition-calendar' },
+  { label: 'Calendrier Public des Événements', href: '/public-calendar', key: 'nav-public-calendar' },
+  { label: 'Vitrine Compétitions & Inscriptions', href: '/event-showcase', key: 'nav-event-showcase' },
+  { label: 'Tableau de bord', href: '/home-dashboard', key: 'nav-dashboard' },
+  { label: 'Tableau de Bord Notifications', href: '/notifications-dashboard', key: 'nav-notifications-dashboard' },
+  { label: 'Centre de Notifications', href: '/notifications', key: 'nav-notifications' },
+  { label: 'Messagerie', href: '/messaging', key: 'nav-messaging' },
+  { label: 'Canaux Staff', href: '/staff-channel', key: 'nav-staff-channel' },
+  { label: 'Messagerie Fédérale', href: '/messagerie', key: 'nav-messagerie' },
+  { label: 'Inscriptions Staff', href: '/staff-event-registration', key: 'nav-staff-event-registration' },
+  { label: 'Événements Publics', href: '/events-publics', key: 'nav-events-publics' },
+  { label: 'Mon Espace Athlète', href: '/athlete-dashboard', key: 'nav-athlete-dashboard' },
+  { label: 'Portail Athlète — Self-Service', href: '/athlete-portal', key: 'nav-athlete-portal' },
+  { label: 'Tableau de Bord Compétition Athlète', href: '/athlete-competition-dashboard', key: 'nav-athlete-competition-dashboard' },
+  { label: 'Mon Profil Athlète', href: '/athlete-my-profile', key: 'nav-athlete-my-profile' },
+  { label: 'Tableau de Bord Personnel Athlète', href: '/athlete-personal-dashboard', key: 'nav-athlete-personal-dashboard' },
+  { label: 'Statistiques de Carrière Athlète — Taux de Victoire, Adversaires & Médailles', href: '/athlete-career-stats', key: 'nav-athlete-career-stats' },
+  { label: 'Historique Performance Athlète — Ceinture, Inscriptions & Résultats par Discipline', href: '/athlete-performance-history', key: 'nav-athlete-performance-history' },
+  { label: 'Mon Tableau de Bord Privé — Athlète', href: '/athlete-private-dashboard', key: 'nav-athlete-private-dashboard' },
+  { label: '✦ Dashboard Membre — Profil, Classements, Inscriptions, Brackets, Programme & Certificats', href: '/member-dashboard', key: 'nav-member-dashboard' },
+  { label: 'Statut de mes Candidatures — Compétitions', href: '/athlete-application-status', key: 'nav-athlete-application-status' },
+  { label: '✦ Suivi Inscriptions Compétitions — Timeline, Statuts & Vérification Documents', href: '/athlete-registration-tracker', key: 'nav-athlete-registration-tracker' },
+  { label: 'Mes Résultats de Compétition — Classements, Certificats & Historique', href: '/athlete-competition-results', key: 'nav-athlete-competition-results' },
+  { label: 'Renouvellement Licence — Athlète', href: '/athlete-license-renewal', key: 'nav-athlete-license-renewal' },
+  { label: 'Mes Factures — Espace Membre Privé', href: '/member-invoices', key: 'nav-member-invoices' },
+  { label: 'Espace Athlète — Inscriptions & Grades', href: '/athlete-portal-dashboard', key: 'nav-athlete-portal-dashboard' },
+  { label: 'Espace Athlète — Self-Service (Inscription, Licence, Compétition)', href: '/athlete-self-service', key: 'nav-athlete-self-service' },
+  { label: '✦ Recherche & Inscription Compétitions — Discipline, Catégorie Poids/Ceinture & Aperçu Bracket', href: '/athlete-competition-search-register', key: 'nav-athlete-competition-search-register' },
+  { label: 'Auto-Inscription Compétition — Staging, Catégorie & Certificat Médical', href: '/athlete-competition-self-registration', key: 'nav-athlete-competition-self-registration' },
+  { label: 'Formulaire Inscription Compétition — Discipline, Catégorie & Documents', href: '/athlete-competition-registration-form', key: 'nav-athlete-competition-registration-form' },
+  { label: 'Inscription Compétition — Athlète & Coach (Ceinture, Frais, Approbation Admin)', href: '/competition-registration-submission', key: 'nav-competition-registration-submission' },
+  { label: 'Inscription Athlète — Profil & Compétitions', href: '/athlete-registration-profile', key: 'nav-athlete-registration-profile' },
+  { label: 'Espace Coach', href: '/coach-dashboard', key: 'nav-coach-dashboard' },
+  { label: 'Tableau de Bord Coach — Équipe', href: '/coach-team-dashboard', key: 'nav-coach-team-dashboard' },
+  { label: 'Espace Coach — Athlètes & Compétitions', href: '/coach-screen', key: 'nav-coach-screen' },
+  { label: 'Espace Coach — Compétitions & Progression', href: '/coach-competition-hub', key: 'nav-coach-competition-hub' },
+  { label: 'Portail Coach — Gestion Club', href: '/coach-portal', key: 'nav-coach-portal' },
+  { label: 'Portail Coach Dédié — Athlètes, Roster & Exercices', href: '/coach-dedicated-portal', key: 'nav-coach-dedicated-portal' },
+  { label: 'Workspace Coach — Roster, Ceintures & Compétitions', href: '/coach-workspace', key: 'nav-coach-workspace' },
+  { label: 'Matching Coach — Athlète', href: '/coach-athlete-matching', key: 'nav-coach-athlete-matching' },
+  { label: 'Résultats Athlètes — Coach', href: '/coach-athlete-results', key: 'nav-coach-athlete-results' },
+  { label: 'Revue Scores & Litiges — Coach', href: '/coach-score-dispute-review', key: 'nav-coach-score-dispute-review' },
+  { label: 'Inscriptions Compétition — Suivi Club Coach', href: '/coach-club-registrations', key: 'nav-coach-club-registrations' },
+  { label: '✦ Pool Athlètes Coach — Effectif, Inscriptions par Discipline, Classements & Prochains Matchs', href: '/coach-athlete-pool', key: 'nav-coach-athlete-pool' },
+  { label: '✦ Dashboard Coach — Roster, Grades/Classements, Inscriptions Compétitions, Ressources & Notifications', href: '/coach-management-dashboard', key: 'nav-coach-management-dashboard' },
+  { label: 'Feedback Post-Match — Athlètes (Notation, Réflexion & Notes Coach)', href: '/post-match-feedback', key: 'nav-post-match-feedback' },
+  { label: 'Revue Litiges — Staff Fédéral (Approbation & Scores)', href: '/federation-dispute-review', key: 'nav-federation-dispute-review' },
+  { label: 'Appels Finaux — Directeurs Fédéraux & Autorités Nationales', href: '/federation-director-appeals', key: 'nav-federation-director-appeals' },
+  { label: 'Litiges Résultats — Directeur Fédéral (Preuves, Décision & Rollback Bracket)', href: '/director-match-dispute-review', key: 'nav-director-match-dispute-review' },
+  { label: 'Tableau de Bord Exécutif — Direction Fédérale', href: '/federation-executive-dashboard', key: 'nav-federation-executive-dashboard' },
+  { label: 'Gestion des Arbitres — Disponibilités & Évaluations', href: '/arbiter-management', key: 'nav-arbiter-management' },
+  { label: 'Assignation Arbitres — Tatamis, Conflits & Disponibilités', href: '/arbiter-tatami-assignment', key: 'nav-arbiter-tatami-assignment' },
+  { label: 'Planificateur Staff Fédéral — Tatamis, Compétitions & Disciplines', href: '/federation-staff-scheduler', key: 'nav-federation-staff-scheduler' },
+  { label: 'Tableau de Bord Staff — Assignation Tatamis, Créneaux & Conflits (Kyorugi, Poomsae, Cassé)', href: '/staff-tatami-dashboard', key: 'nav-staff-tatami-dashboard' },
+  { label: 'Générateur Brackets & Appariements — Auto-Seeding par Grade & Catégorie (Staff)', href: '/staff-bracket-generator', key: 'nav-staff-bracket-generator' },
+  { label: 'Éditeur Visuel Brackets — Tirages → Tatami, Drag-Drop, Rings & Sync Tableau de Scores', href: '/bracket-visual-editor', key: 'nav-bracket-visual-editor' },
+  { label: 'Saisie Scores Kyorugi — Points, Pénalités & Vainqueur Temps Réel (Staff)', href: '/staff-kyorugi-scoring', key: 'nav-staff-kyorugi-scoring' },
+  { label: 'Saisie Scores Poomsae — Technique, Présentation & Précision (Staff)', href: '/staff-poomsae-scoring', key: 'nav-staff-poomsae-scoring' },
+  { label: 'Saisie Scores Cassé — Puissance, Précision & Difficulté (Staff)', href: '/staff-casse-scoring', key: 'nav-staff-casse-scoring' },
+  { label: 'Scores en Direct — Athlètes & Coaches (Kyorugi, Poomsae par Catégorie)', href: '/athlete-coach-live-scores', key: 'nav-athlete-coach-live-scores' },
+  { label: 'Espace Arbitre', href: '/referee-dashboard', key: 'nav-referee-dashboard' },
+  { label: 'Espace Arbitre — Compétitions & Scores', href: '/referee-competition-hub', key: 'nav-referee-competition-hub' },
+  { label: 'Interface Scoring Arbitre', href: '/referee-scoring', key: 'nav-referee-scoring' },
+  { label: 'Saisie Scores — Arbitre', href: '/match-scoring-input', key: 'nav-match-scoring-input' },
+  { label: 'Saisie Scores Round par Round — Arbitre', href: '/judge-scoring', key: 'nav-judge-scoring' },
+  { label: 'Interface Arbitre — Saisie Tatami Temps Réel', href: '/arbiter-tatami-scoring', key: 'nav-arbiter-tatami-scoring' },
+  { label: 'Interface Arbitre Temps Réel — Bracket, Scores & Avancement', href: '/referee-interface', key: 'nav-referee-interface' },
+  { label: 'Saisie Scores Temps Réel — Kyorugi / Poomsae / Cassé', href: '/arbiter-score-submission', key: 'nav-arbiter-score-submission' },
+  { label: '✦ Calendrier Interactif — Toutes Compétitions Kyorugi, Poomsae & Cassé (Dates, Rounds, Statuts & Accès Live)', href: '/competition-interactive-calendar', key: 'nav-competition-interactive-calendar' },
+  { label: '✦ Compte à Rebours Live — Kyorugi, Poomsae & Cassé (Rounds, Pause/Reprise & Brackets Temps Réel)', href: '/live-match-countdown', key: 'nav-live-match-countdown' },
+  { label: '✦ Saisie Scores Matchs — Kyorugi, Poomsae & Cassé (Calcul Temps Réel & Progression Brackets)', href: '/score-input', key: 'nav-score-input' },
+  { label: '✦ Tableau de Bord Final — Scores, Classements, Brackets & Projections Médailles', href: '/competition-final-dashboard', key: 'nav-competition-final-dashboard' },
+  { label: 'Espace Club', href: '/club-dashboard', key: 'nav-club-dashboard' },
+  { label: 'Vue d\'ensemble Club', href: '/club-overview', key: 'nav-club-overview' },
+  { label: 'Gestionnaire Club', href: '/club-manager', key: 'nav-club-manager' },
+  { label: 'Gestion des Membres du Club', href: '/club-members-management', key: 'nav-club-members-management' },
+  { label: 'Finance Club — Cotisations & Budget', href: '/club-finance', key: 'nav-club-finance' },
+  { label: 'Abonnements & Facturation Club', href: '/club-subscription-billing', key: 'nav-club-subscription-billing' },
+  { label: 'Recouvrement — Factures en Retard', href: '/staff-overdue-invoices', key: 'nav-staff-overdue-invoices' },
+  { label: 'Agenda du Club — Planning & Événements', href: '/club-agenda', key: 'nav-club-agenda' },
+  { label: 'Documents du Club — Contrats & Certificats', href: '/club-documents', key: 'nav-club-documents' },
+  { label: 'Tableau de Bord Club — Synthèse', href: '/club-summary-dashboard', key: 'nav-club-summary-dashboard' },
+  { label: 'Inscriptions Compétition — Club', href: '/club-competition-registration', key: 'nav-club-competition-registration' },
+  { label: 'Admin Coach & Club', href: '/coach-club-admin', key: 'nav-coach-club-admin' },
+  { label: 'Espace Club — Compétitions & Effectif', href: '/club-competition-hub', key: 'nav-club-competition-hub' },
+  { label: 'Gestion Athlètes Club — Inscriptions & Paiements', href: '/club-staff-athletes', key: 'nav-club-staff-athletes' },
+  { label: '✦ Hub Opérations Club — Profils, Coachs, Membres, Coordonnées, Frais & Communication', href: '/staff-club-hub', key: 'nav-staff-club-hub' },
+  { label: 'Admin Fédération', href: '/federation-admin-dashboard', key: 'nav-federation-admin-dashboard' },
+  { label: 'Hub Administrateur Fédéral', href: '/federation-admin-hub', key: 'nav-federation-admin-hub' },
+  { label: '✦ Panneau Staff Unifié — Inscriptions, Compétitions, Rôles, Athlètes, Formations & Notifications', href: '/staff-panel', key: 'nav-staff-panel' },
+  { label: 'Admin Staff', href: '/staff-admin', key: 'nav-staff-admin' },
+  { label: 'Administration du Staff', href: '/staff-administration', key: 'nav-staff-administration' },
+  { label: 'Oversight Fédéral', href: '/oversight-dashboard', key: 'nav-oversight-dashboard' },
+  { label: 'Revue Dossiers Clubs', href: '/federation-dossier-review', key: 'nav-federation-dossier-review' },
+  { label: 'Revue Dossiers Athlètes — Inscriptions Compétition', href: '/staff-athlete-dossier-review', key: 'nav-staff-athlete-dossier-review' },
+  { label: 'Tableau de Bord Revue Inscriptions — Documents & Approbation', href: '/staff-registration-review', key: 'nav-staff-registration-review' },
+  { label: 'Enregistrement Résultats — Scores, Classements & Médailles (Staff)', href: '/staff-results-recorder', key: 'nav-staff-results-recorder' },
+  { label: 'Tableau de Bord — Inscriptions Athlètes (Validation & Licences)', href: '/federation-registration-review', key: 'nav-federation-registration-review' },
+  { label: 'Registre des Licences TKD — Archives Fédérales', href: '/license-registry', key: 'nav-license-registry' },
+  { label: 'Compétitions', href: '/competitions', key: 'nav-competitions' },
+  { label: 'Définir une Compétition', href: '/competition-definition', key: 'nav-competition-definition' },
+  { label: '✦ Wizard Unifié — Créer une Compétition (Discipline, Catégories, Phases, Tatamis, Règlement & Avancement Auto)', href: '/competition-wizard', key: 'nav-competition-wizard' },
+  { label: 'Créer une Compétition — Discipline, Catégories, Phases, Tatamis & Avancement Auto', href: '/competition-creation', key: 'nav-competition-creation' },
+  { label: 'Nouvelle Compétition — Staff Fédéral (Nom, Date, Lieu, Catégories, Règles & RT)', href: '/federation-competition-setup', key: 'nav-federation-competition-setup' },
+  { label: 'Panel Admin — Compétitions', href: '/competition-admin', key: 'nav-competition-admin' },
+  { label: 'Panel Admin — Événements, Catégories & Tableaux', href: '/admin-event-panel', key: 'nav-admin-event-panel' },
+  { label: 'Configuration Événements — Dates, Tatamis, Juges, Brackets & Catégories', href: '/admin-event-config', key: 'nav-admin-event-config' },
+  { label: 'Instances Compétition — Créer, Cloner, Fenêtres Inscription & Archives', href: '/competition-instance-management', key: 'nav-competition-instance-management' },
+  { label: 'Scoring Juges Kyorugi — Saisie Multi-Juges Round par Round', href: '/kyorugi-judge-scoring', key: 'nav-kyorugi-judge-scoring' },
+  { label: 'Kyorugi', href: '/kyorugi', key: 'nav-kyorugi' },
+  { label: 'Gestion Kyorugi', href: '/kyorugi-manage', key: 'nav-kyorugi-manage' },
+  { label: 'Hub Inscriptions Kyorugi — Revue Staff', href: '/kyorugi-registration-hub', key: 'nav-kyorugi-registration-hub' },
+  { label: 'Inscription Kyorugi — Catégorie Poids, Ceinture, Coach & Paiement', href: '/kyorugi-match-registration', key: 'nav-kyorugi-match-registration' },
+  { label: 'Inscription Kyorugi Multi-Athlètes — Poids, Ceinture, Âge, Double Coach & Paiements', href: '/kyorugi-multi-registration', key: 'nav-kyorugi-multi-registration' },
+  { label: 'Appariements Kyorugi — Round-Robin & Élimination Directe par Catégorie', href: '/kyorugi-match-pairings', key: 'nav-kyorugi-match-pairings' },
+  { label: 'Appariements Kyorugi — Round-Robin, Élimination Directe & Double Élimination', href: '/kyorugi-pairings', key: 'nav-kyorugi-pairings' },
+  { label: 'Tableau Kyorugi', href: '/kyorugi-bracket', key: 'nav-kyorugi-bracket' },
+  { label: 'Tableau Public Kyorugi', href: '/kyorugi-bracket-public', key: 'nav-kyorugi-bracket-public' },
+  { label: 'Vue Spectateurs Kyorugi — Scores & Progression en Direct', href: '/kyorugi-spectator-view', key: 'nav-kyorugi-spectator-view' },
+  { label: 'Vue Spectateurs Kyorugi — Scoring Juges, Rounds & Classements Temps Réel', href: '/kyorugi-judge-spectator-view', key: 'nav-kyorugi-judge-spectator-view' },
+  { label: 'Résultats Finaux Kyorugi — Médailles & Classements', href: '/kyorugi-final-results', key: 'nav-kyorugi-final-results' },
+  { label: 'Publication Résultats Kyorugi — Classements, Podium & Palmarès Clubs', href: '/kyorugi-results-publisher', key: 'nav-kyorugi-results-publisher' },
+  { label: 'Vue Spectateurs — Résultats Finaux Kyorugi, Podium & Palmarès Clubs Temps Réel', href: '/kyorugi-final-spectator-view', key: 'nav-kyorugi-final-spectator-view' },
+  { label: 'Gestion Tableaux en Direct', href: '/live-bracket-management', key: 'nav-live-bracket-management' },
+  { label: 'Vue Live Tableaux — Scores & Classements', href: '/live-bracket-view', key: 'nav-live-bracket-view' },
+  { label: 'Validation des Tableaux', href: '/bracket-approval-gate', key: 'nav-bracket-approval-gate' },
+  { label: 'Catégories Âges & Poids — Kyorugi', href: '/age-weight-categories', key: 'nav-age-weight-categories' },
+  { label: 'Poomsae', href: '/poomsae', key: 'nav-poomsae' },
+  { label: 'Tableau Public Poomsae', href: '/poomsae-bracket-public', key: 'nav-poomsae-bracket-public' },
+  { label: 'Inscriptions Poomsae — Gestion des Formulaires', href: '/poomsae-registration-management', key: 'nav-poomsae-registration-management' },
+  { label: 'Inscription Poomsae — Grade Ceinture, Catégorie Âge, Coach & Paiement', href: '/poomsae-match-registration', key: 'nav-poomsae-match-registration' },
+  { label: 'Scoring Juges Poomsae — Saisie Multi-Juges par Round', href: '/poomsae-judge-scoring', key: 'nav-poomsae-judge-scoring' },
+  { label: 'Résultats Finaux Poomsae — Classements & Palmarès Clubs', href: '/poomsae-final-results', key: 'nav-poomsae-final-results' },
+  { label: 'Vue Spectateurs Poomsae — Scores Juges & Résultats Temps Réel', href: '/poomsae-spectator-view', key: 'nav-poomsae-spectator-view' },
+  { label: 'Inscriptions Cassé — Difficulté Planches, Poids & Paiements', href: '/casse-registration-management', key: 'nav-casse-registration-management' },
+  { label: 'Inscription Cassé — Catégorie Poids, Ceinture, Difficulté, Coach & Paiement', href: '/casse-match-registration', key: 'nav-casse-match-registration' },
+  { label: 'Appariements Poomsae — Round-Robin, Élimination Directe & Double Élimination', href: '/poomsae-pairings', key: 'nav-poomsae-pairings' },
+  { label: 'Appariements Cassé — Round-Robin, Élimination Directe & Double Élimination', href: '/casse-pairings', key: 'nav-casse-pairings' },
+  { label: 'Appariements Poomsae & Cassé — Round-Robin & Élimination Directe par Ceinture, Poids & Difficulté', href: '/poomsae-casse-match-pairings', key: 'nav-poomsae-casse-match-pairings' },
+  { label: 'Scoring Juges Cassé — Saisie Multi-Juges Round par Round (Exécution, Difficulté Planches, Agrégat Temps Réel)', href: '/casse-judge-scoring', key: 'nav-casse-judge-scoring' },
+  { label: 'Résultats Finaux Cassé — Classements & Palmarès Clubs', href: '/casse-final-results', key: 'nav-casse-final-results' },
+  { label: 'Vue Spectateurs Cassé — Scores Juges & Résultats Temps Réel', href: '/casse-spectator-view', key: 'nav-casse-spectator-view' },
+  { label: 'Vue Spectateur Brackets — Kyorugi, Poomsae & Cassé en Temps Réel', href: '/spectator-bracket-view', key: 'nav-spectator-bracket-view' },
+  { label: 'Stats Athlète', href: '/athlete-stats', key: 'nav-athlete-stats' },
+  { label: 'Analytics Athlètes', href: '/athlete-analytics', key: 'nav-athlete-analytics' },
+  { label: 'Profil Complet Athlète — Ceintures, Examens, Assiduité & Classements', href: '/athlete-comprehensive-profile', key: 'nav-athlete-comprehensive-profile' },
+  { label: 'Événements', href: '/events', key: 'nav-events' },
+  { label: 'Pointage Événement', href: '/event-checkin', key: 'nav-event-checkin' },
+  { label: 'Pointage & Pesées — Scan QR', href: '/event-pointage', key: 'nav-event-pointage' },
+  { label: 'Check-in Unifié Jour J — QR, Pesée & Offline', href: '/unified-checkin', key: 'nav-unified-checkin' },
+  { label: 'Matchs en Direct — Public (Scores, Athlètes & Tatami)', href: '/live-matches', key: 'nav-live-matches' },
+  { label: 'Résultats Compétition en Direct — Classements, Podiums & Médailles par Catégorie', href: '/live-competition-results', key: 'nav-live-competition-results' },
+  { label: 'Résultats Matchs', href: '/match-results', key: 'nav-match-results' },
+  { label: 'Résultats & Palmarès', href: '/match-outcomes', key: 'nav-match-outcomes' },
+  { label: 'Tableau de Bord Live', href: '/live-match-dashboard', key: 'nav-live-match-dashboard' },
+  { label: 'Tableau de Bord Opérationnel', href: '/operations-dashboard', key: 'nav-operations-dashboard' },
+  { label: 'Grades', href: '/grades', key: 'nav-grades' },
+  { label: 'Passages de Grade', href: '/passage-grades', key: 'nav-passage-grades' },
+  { label: 'Progression des Grades', href: '/belt-progression', key: 'nav-belt-progression' },
+  { label: 'Examens de Passage — Planification', href: '/belt-exam-scheduling', key: 'nav-belt-exam-scheduling' },
+  { label: 'Sessions d\'Examen de Grade — Candidats, Éligibilité & Approbation', href: '/exam-sessions', key: 'nav-exam-sessions' },
+  { label: 'Saisie Scores Examen — Technique, Présentation & Difficulté par Juge & Round (Staff)', href: '/exam-grade-scoring', key: 'nav-exam-grade-scoring' },
+  { label: 'Examens de Passage — Résultats & Publication', href: '/belt-exam-results', key: 'nav-belt-exam-results' },
+  { label: 'Outils Planificateur — Modèles, Import & Conflits', href: '/exam-planner-tools', key: 'nav-exam-planner-tools' },
+  { label: 'Athlètes', href: '/athletes', key: 'nav-athletes' },
+  { label: 'Profil Athlète', href: '/athlete-profile', key: 'nav-athlete-profile' },
+  { label: 'Fiche Individuelle Athlète — Compétitions, Ceintures & Stats', href: '/athlete-individual-record', key: 'nav-athlete-individual-record' },
+  { label: 'Gestion Athlètes — Fédération', href: '/federation-athlete-management', key: 'nav-federation-athlete-management' },
+  { label: 'Gestion Masse Athlètes — Fédération', href: '/federation-athletes', key: 'nav-federation-athletes' },
+  { label: 'Résultats Compétitions', href: '/competition-outcomes', key: 'nav-competition-outcomes' },
+  { label: 'Résultats Finaux & Classements', href: '/competition-results', key: 'nav-competition-results' },
+  { label: 'Classements Officiels Finaux — Agrégation Scores Juges par Discipline, Poids & Ceinture', href: '/official-final-standings', key: 'nav-official-final-standings' },
+  { label: 'Résultats Officiels — Médaillés & Palmarès', href: '/official-competition-results', key: 'nav-official-competition-results' },
+  { label: 'Résultats Unifiés — Athlètes & Coaches (Médailles, Podiums & Classements)', href: '/unified-competition-results', key: 'nav-unified-competition-results' },
+  { label: 'Publication Classements Nationaux — Rangs & Médailles', href: '/push-competition-results', key: 'nav-push-competition-results' },
+  { label: 'Enregistrement Post-Compétition', href: '/post-competition-recorder', key: 'nav-post-competition-recorder' },
+  { label: 'Archives Compétitions', href: '/competition-archive', key: 'nav-competition-archive' },
+  { label: 'Porte d\'Archivage Formel — Directeur, Snapshot Résultats & Transition Archivé', href: '/competition-archive-gate', key: 'nav-competition-archive-gate' },
+  { label: 'Super Admin — Permissions', href: '/super-admin-permissions', key: 'nav-super-admin-permissions' },
+  { label: 'Panneau de Contrôle Admin', href: '/admin-control-panel', key: 'nav-admin-control-panel' },
+  { label: 'Tableau de Bord Analytique', href: '/analytics-dashboard', key: 'nav-analytics-dashboard' },
+  { label: 'Tableau de Bord IA — Performance', href: '/ai-performance-dashboard', key: 'nav-ai-performance-dashboard' },
+  { label: 'Modèles Accréditations & Certificats', href: '/admin-templates', key: 'nav-admin-templates' },
+  { label: 'Profil Fédération', href: '/federation-profile', key: 'nav-federation-profile' },
+  { label: 'Annuaire des Clubs', href: '/clubs-directory', key: 'nav-clubs-directory' },
+  { label: 'Gestion du Contenu', href: '/admin-content', key: 'nav-admin-content' },
+  { label: 'Journal d\'Audit Admin', href: '/admin-audit-trail', key: 'nav-admin-audit-trail' },
+  { label: 'Journal d\'Audit Complet', href: '/admin-audit-log', key: 'nav-admin-audit-log' },
+  { label: 'Audit Système Staff', href: '/staff-system-audit', key: 'nav-staff-system-audit' },
+  { label: 'Audit Fédération', href: '/federation-audit', key: 'nav-federation-audit' },
+  { label: 'Journal d\'Audit — Conformité & Litiges', href: '/compliance-audit-log', key: 'nav-compliance-audit-log' },
+  { label: 'Populateur de Données', href: '/admin-data-populator', key: 'nav-admin-data-populator' },
+  { label: 'Portail d\'Inscription', href: '/athlete-registration', key: 'nav-athlete-registration' },
+  { label: 'Métriques Fédération Temps Réel — Examens, Compétitions, Ceintures, Clubs & Staff', href: '/federation-metrics-dashboard', key: 'nav-federation-metrics-dashboard' },
+  { label: 'Registre Unifié Athlètes — Ceintures, Examens, Club & Coordonnées', href: '/athlete-registry', key: 'nav-athlete-registry' },
+  { label: 'Base de Données Athlètes', href: '/athlete-database', key: 'nav-athlete-database' },
+  { label: 'Profils Athlètes — Recherche & Filtres', href: '/athlete-profiles', key: 'nav-athlete-profiles' },
+  { label: 'Gestion des Athlètes', href: '/athlete-management', key: 'nav-athlete-management' },
+  { label: 'Module de Pesée', href: '/weigh-in', key: 'nav-weigh-in' },
+  { label: 'Gestion des Inscriptions', href: '/registration-management', key: 'nav-registration-management' },
+  { label: 'Compétitions & Inscriptions', href: '/competition-registration-hub', key: 'nav-competition-registration-hub' },
+  { label: 'Générateur de Rapports Admin', href: '/report-builder', key: 'nav-report-builder' },
+  { label: 'Rapports & Exports Événement', href: '/event-reports', key: 'nav-event-reports' },
+  { label: 'Génération de Tableaux', href: '/bracket-generator', key: 'nav-bracket-generator' },
+  { label: 'Tirages au Sort — Kyorugi par Catégorie', href: '/tirages-au-sort', key: 'nav-tirages-au-sort' },
+  { label: 'Approbation des Tirages — Validation Staff', href: '/tirages-au-sort-approval', key: 'nav-tirages-au-sort-approval' },
+  { label: 'Validation Tirages — Directeur de Compétition (Approbation Officielle & Conflits)', href: '/draw-validation-director', key: 'nav-draw-validation-director' },
+  { label: 'Planification Tatamis — Créneaux & Suivi', href: '/tatami-scheduling', key: 'nav-tatami-scheduling' },
+  { label: 'Feuille de Match — Imprimable', href: '/feuille-de-match', key: 'nav-feuille-de-match' },
+  { label: 'Vérification Présences — Jour J', href: '/competition-day-attendance', key: 'nav-competition-day-attendance' },
+  { label: 'Affectation des Arbitres', href: '/referee-assignment', key: 'nav-referee-assignment' },
+  { label: 'Gestion des Officiels', href: '/officials-management', key: 'nav-officials-management' },
+  { label: 'Gestion des Aires de Combat', href: '/tatami-scoring', key: 'nav-tatami-scoring' },
+  { label: 'Tableau de Bord Tatamis Live', href: '/live-tatami-dashboard', key: 'nav-live-tatami-dashboard' },
+  { label: 'Tableau de Bord Directeur — Multi-Tatamis Temps Réel', href: '/competition-director-dashboard', key: 'nav-competition-director-dashboard' },
+  { label: '✦ Centre de Commandement Temps Réel — Tatamis, Matchs Live, Disciplines, Incidents & Actions Rapides', href: '/competition-command-center', key: 'nav-competition-command-center' },
+  { label: '✦ Incidents Médicaux Tatami — Blessure, Disqualification, Abandon · Notification Médicale & Avancement Bracket', href: '/staff-medical-incident', key: 'nav-staff-medical-incident' },
+  { label: '✦ Validation Pré-Compétition — Brackets, Tatamis, Arbitres, Pesées & Certificats Médicaux · Checklist Go/No-Go', href: '/staff-precompetition-validation', key: 'nav-staff-precompetition-validation' },
+  { label: '✦ Gestion Forfaits — Absences Pesée/Check-in, Avancement Bracket & Suivi Statuts', href: '/staff-forfeit-management', key: 'nav-staff-forfeit-management' },
+  { label: '✦ Workflow Matchs à Égalité Kyorugi — Rounds Égaux, Golden Point & Décision Arbitre (Priorité / Point de Bénéfice)', href: '/kyorugi-tied-match-workflow', key: 'nav-kyorugi-tied-match-workflow' },
+  { label: '✦ Approbation Directeur — Révision Scores Finaux, Signature Numérique & Publication Officielle vers Athlètes & Classements', href: '/director-results-approval', key: 'nav-director-results-approval' },
+  { label: '✦ Statistiques Consolidées — Participation par Discipline, Résultats, Incidents, Classement Clubs & Réconciliation Financière (Export PDF)', href: '/competition-consolidated-stats', key: 'nav-competition-consolidated-stats' },
+  { label: 'Gestion des Juges', href: '/judge-management', key: 'nav-judge-management' },
+  { label: 'Staff Juges — Enregistrement & Certifications', href: '/judge-staff', key: 'nav-judge-staff' },
+  { label: 'Conception Compétitions', href: '/competition-design', key: 'nav-competition-design' },
+  { label: 'Paramètres Compétitions', href: '/competition-settings', key: 'nav-competition-settings' },
+  { label: 'Gestion des Compétitions', href: '/competition-management', key: 'nav-competition-management' },
+  { label: 'Tableaux de Tournoi', href: '/tournament-brackets', key: 'nav-tournament-brackets' },
+  { label: 'Rapports Staff — Export', href: '/staff-reporting', key: 'nav-staff-reporting' },
+  { label: 'Réconciliation Paiements', href: '/staff-payment-reconciliation', key: 'nav-staff-payment-reconciliation' },
+  { label: 'Réconciliation Admin — Reçus vs Attendus', href: '/admin-payment-reconciliation', key: 'nav-admin-payment-reconciliation' },
+  { label: 'Validation Mobile Money — Staff', href: '/staff-mobile-money-validation', key: 'nav-staff-mobile-money-validation' },
+  { label: 'Validation Paiements Inscriptions — Staff', href: '/staff-competition-payment-review', key: 'nav-staff-competition-payment-review' },
+  { label: 'Paiements par Compétition', href: '/competition-payment-management', key: 'nav-competition-payment-management' },
+  { label: 'Tableau d\'Affichage', href: '/scoreboard', key: 'nav-scoreboard' },
+  { label: 'Tableau de Bord Compétition Live', href: '/competition-scoreboard', key: 'nav-competition-scoreboard' },
+  { label: 'Module de Réclamations', href: '/protests-claims', key: 'nav-protests-claims' },
+  { label: 'Diffusion en Direct', href: '/live-results', key: 'nav-live-results' },
+  { label: 'Résultats Streaming Compétition', href: '/competition-stream', key: 'nav-competition-stream' },
+  { label: 'Classements & Palmarès', href: '/rankings-leaderboards', key: 'nav-rankings-leaderboards' },
+  { label: 'Classement Clubs — Médailles Temps Réel', href: '/club-medal-leaderboard', key: 'nav-club-medal-leaderboard' },
+  { label: 'Classement par Catégorie — Genre, Poids & Âge', href: '/category-leaderboard', key: 'nav-category-leaderboard' },
+  { label: 'Classements Fédéraux — Compétitions, Âge & Ceinture', href: '/federation-rankings', key: 'nav-federation-rankings' },
+  { label: 'Streaming & Résultats en Direct', href: '/live-streaming', key: 'nav-live-streaming' },
+  { label: 'Admin Diffusions en Direct', href: '/live-stream-admin', key: 'nav-live-stream-admin' },
+  { label: 'Mode TV — Cérémonie', href: '/tv-ceremony', key: 'nav-tv-ceremony' },
+  { label: 'Interface PSS Daedo/KPNP', href: '/pss-interface', key: 'nav-pss-interface' },
+  { label: 'Orchestration Événement', href: '/event-orchestration', key: 'nav-event-orchestration' },
+  { label: 'Analytics Fédération', href: '/federation-analytics', key: 'nav-federation-analytics' },
+  { label: 'Rapports Fédération', href: '/federation-reporting', key: 'nav-federation-reporting' },
+  { label: 'Rapports Fédération — Compétitions, Paiements & Athlètes', href: '/federation-reports', key: 'nav-federation-reports' },
+  { label: 'Exports Fédération — Résultats & Athlètes', href: '/federation-exports', key: 'nav-federation-exports' },
+  { label: 'Documents Fédéraux', href: '/federation-documents', key: 'nav-federation-documents' },
+  { label: 'Référentiel Fédéral — Circulaires & Règlements', href: '/federation-repository', key: 'nav-federation-repository' },
+  { label: 'Centre de Notifications Fédéral', href: '/federation-notifications', key: 'nav-federation-notifications' },
+  { label: 'Hub Alertes Fédération — Temps Réel', href: '/federation-notification-hub', key: 'nav-federation-notification-hub' },
+  { label: 'Comptes Staff Fédéraux', href: '/federation-staff-accounts', key: 'nav-federation-staff-accounts' },
+  { label: 'Admin Fédéral — Gestion Comptes & Rôles', href: '/federation-admin-staff', key: 'nav-federation-admin-staff' },
+  { label: 'Gestion des Utilisateurs', href: '/user-management', key: 'nav-user-management' },
+  { label: 'Centre d\'Export Admin', href: '/admin-export-center', key: 'nav-admin-export-center' },
+  { label: 'Exports Fédération — Résultats & Athlètes', href: '/federation-exports', key: 'nav-federation-exports' },
+  { label: 'Exports par Compétition — Rosters & Paiements', href: '/federation-competition-exports', key: 'nav-federation-competition-exports' },
+  { label: 'Exports Compétition — PDF Enrichis (Horaire, Brackets, Roster Classé, QR Codes)', href: '/competition-exports-enhanced', key: 'nav-competition-exports-enhanced' },
+  { label: 'Paramètres du Compte', href: '/account-settings', key: 'nav-account-settings' },
+  { label: 'Gestion des Ceintures', href: '/belt-management', key: 'nav-belt-management' },
+  { label: 'Import Athlètes — Staff', href: '/staff-athlete-import', key: 'nav-staff-athlete-import' },
+  { label: 'Import CSV — Fédération/Club', href: '/federation-csv-import', key: 'nav-federation-csv-import' },
+  { label: 'Gestion Compétitions — Fédération', href: '/federation-competitions', key: 'nav-federation-competitions' },
+  { label: 'Planificateur Compétitions Staff — Kyorugi/Poomsae/Cassé', href: '/staff-competition-scheduler', key: 'nav-staff-competition-scheduler' },
+  { label: 'Tableau de Bord Fédéral — Vue d\'ensemble', href: '/federation-overview-dashboard', key: 'nav-federation-overview-dashboard' },
+  { label: 'Annuaire des Athlètes', href: '/athletes-directory', key: 'nav-athletes-directory' },
+  { label: 'Gestion des Comptes Staff', href: '/staff-user-management', key: 'nav-staff-user-management' },
+  { label: 'Finance Compétitions — Staff', href: '/competition-finance', key: 'nav-competition-finance' },
+  { label: 'Validation des Résultats — Staff', href: '/match-result-validation', key: 'nav-match-result-validation' },
+  { label: 'Générateur de Certificats — Staff', href: '/certificate-generator', key: 'nav-certificate-generator' },
+  { label: 'Configuration Système Fédéral', href: '/federation-system-config', key: 'nav-federation-system-config' },
+  { label: 'Configuration Admin — Certifications, Scoring, Tatamis & Politiques', href: '/admin-federation-config', key: 'nav-admin-federation-config' },
+  { label: '✦ Configuration Système Admin — Branding Fédéral, Préférences, Disciplines & Intégrations (Resend, Analytics, Anthropic)', href: '/admin-system-config', key: 'nav-admin-system-config' },
+  { label: 'Paramètres Fédération', href: '/federation-settings', key: 'nav-federation-settings' },
+  { label: 'Export Données Admin — Résultats & Inscriptions', href: '/admin-data-export', key: 'nav-admin-data-export' },
+  { label: 'Tableau de Bord Staff — Temps Réel', href: '/staff-scoreboard', key: 'nav-staff-scoreboard' },
+  { label: 'Gestion Staff Fédéral — Invitations & Accès', href: '/federation-staff-management', key: 'nav-federation-staff-management' },
+  { label: 'Tutoriel Première Connexion', href: '/first-login-tutorial', key: 'nav-first-login-tutorial' },
+  { label: 'Configuration Guidée — Nouveau Staff Fédéral', href: '/federation-staff-setup', key: 'nav-federation-staff-setup' },
+  { label: 'Centre de Diffusion Fédéral', href: '/federation-broadcast-center', key: 'nav-federation-broadcast-center' },
+  { label: 'Messagerie Directe Fédérale', href: '/federation-direct-messaging', key: 'nav-federation-direct-messaging' },
+  { label: 'Mon Profil Personnel', href: '/personal-profile', key: 'nav-personal-profile' },
+  { label: '✦ Mon Compte — Profil, Sécurité & Affiliation Fédérale (Staff)', href: '/personal-account', key: 'nav-personal-account' },
+  { label: 'Vue Financière Fédérale', href: '/federation-payment-overview', key: 'nav-federation-payment-overview' },
+  { label: 'Admin Vérification Paiements — Fédération', href: '/federation-payment-admin', key: 'nav-federation-payment-admin' },
+  { label: 'Créer une Compétition', href: '/competition-setup', key: 'nav-competition-setup' },
+  { label: 'Lancer une Compétition — Wizard Admin', href: '/admin-competition-launch', key: 'nav-admin-competition-launch' },
+  { label: 'Inscription Compétition — Athlète', href: '/competition-enrollment', key: 'nav-competition-enrollment' },
+  { label: 'Portail Inscription Compétitions', href: '/athlete-competition-portal', key: 'nav-athlete-competition-portal' },
+  { label: 'Mon Espace Compétition — Athlète', href: '/athlete-competition-hub', key: 'nav-athlete-competition-hub' },
+  { label: 'Compétitions — Parcourir & S\'inscrire', href: '/athlete-competition-browser', key: 'nav-athlete-competition-browser' },
+  { label: 'Portail Inscription Club — Compétitions', href: '/clubs-competition-portal', key: 'nav-clubs-competition-portal' },
+  { label: 'Portail Inscription Ligue — Compétitions', href: '/ligue-competition-portal', key: 'nav-ligue-competition-portal' },
+  { label: 'Exécution Jour J — Compétition', href: '/competition-day-execution', key: 'nav-competition-day-execution' },
+  { label: 'Inscriptions Athlètes — Fédération', href: '/federation-competition-registrations', key: 'nav-federation-competition-registrations' },
+  { label: 'Publication Résultats Finaux — Fédération', href: '/federation-results-publisher', key: 'nav-federation-results-publisher' },
+  { label: 'Validation & Publication Résultats — Podiums & Classements', href: '/results-validation-publisher', key: 'nav-results-validation-publisher' },
+  { label: 'Porte de Publication Officielle — Validation Directeur & Approbation Résultats Finaux', href: '/results-publication-gate', key: 'nav-results-publication-gate' },
+  { label: 'Révision Officielle — Bouts Scorés, Avancements & Certificats', href: '/officials-bout-review', key: 'nav-officials-bout-review' },
+  { label: 'Résultats Compétitions — Public', href: '/public-competition-results', key: 'nav-public-competition-results' },
+  { label: 'Administration Maître', href: '/master-admin', key: 'nav-master-admin' },
+  { label: 'Stages Techniques — Créations & Inscriptions', href: '/formations/stages', key: 'nav-formations-stages' },
+  { label: 'Attestations de Stage — Génération & Envoi PDF', href: '/formations/certificates', key: 'nav-formations-certificates' },
+{ label: 'Suivi des Formateurs — Disponibilités & Historique', href: '/formations/trainers', key: 'nav-formations-trainers' },
+  { label: 'Analytique Multi-Saisons — Licences, Clubs & Compétitions', href: '/administration/multi-season-analytics', key: 'nav-multi-season-analytics' },
+  { label: 'Notifications Expiration — Licences & Assurances', href: '/email-notifications', key: 'nav-email-notifications' },
+  { label: 'Boîte de Notifications — Arbitres, Officiels & Coaches', href: '/central-notification-inbox', key: 'nav-central-notification-inbox' },
+  { label: '✦ Boîte Unifiée — Résultats, Brackets, Inscriptions & Rôles (Toutes Disciplines)', href: '/unified-inbox', key: 'nav-unified-inbox' },
+  { label: 'Gestion Comptes Staff — Rôles, Accès & Audit', href: '/federation-staff-account-management', key: 'nav-federation-staff-account-management' },
+  { label: 'Mise en Scène Compétitions — Création, Config & Staging', href: '/federation-competition-staging', key: 'nav-federation-competition-staging' },
+  { label: 'Suivi Live Matchs — Scores, Rounds & Tatamis (Coach)', href: '/coach-live-matchups', key: 'nav-coach-live-matchups' },
+];
+
+// Group nav links into categories for the dropdown panel
+const navGroups = [
+  {
+    label: 'Espaces',
+    icon: Home,
+    color: 'text-blue-600',
+    bg: 'bg-blue-50',
+    links: navLinks.filter((l) =>
+      ['nav-tkd365-landing', 'nav-dashboard', 'nav-athlete-dashboard', 'nav-athlete-portal', 'nav-athlete-competition-dashboard', 'nav-athlete-competition-hub', 'nav-athlete-competition-browser', 'nav-athlete-my-profile', 'nav-athlete-personal-dashboard', 'nav-athlete-portal-dashboard', 'nav-athlete-self-service', 'nav-athlete-competition-self-registration', 'nav-competition-registration-submission', 'nav-athlete-license-renewal', 'nav-athlete-application-status', 'nav-athlete-registration-tracker', 'nav-athlete-competition-results', 'nav-member-dashboard', 'nav-coach-dashboard', 'nav-coach-team-dashboard', 'nav-coach-screen', 'nav-coach-competition-hub', 'nav-coach-portal', 'nav-coach-dedicated-portal', 'nav-coach-athlete-results', 'nav-coach-live-matchups', 'nav-coach-club-registrations', 'nav-coach-athlete-pool', 'nav-referee-dashboard', 'nav-referee-competition-hub', 'nav-club-dashboard', 'nav-club-manager', 'nav-club-overview', 'nav-coach-club-admin', 'nav-club-competition-hub', 'nav-club-staff-athletes', 'nav-staff-club-hub', 'nav-federation-landing', 'nav-athlete-registration-portal', 'nav-club-agenda', 'nav-club-documents', 'nav-club-summary-dashboard'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Compétitions',
+    icon: Trophy,
+    color: 'text-orange-600',
+    bg: 'bg-orange-50',
+    links: navLinks.filter((l) =>
+      ['nav-competition-wizard', 'nav-competitions', 'nav-competition-admin', 'nav-kyorugi', 'nav-kyorugi-manage', 'nav-kyorugi-registration-hub', 'nav-kyorugi-match-registration', 'nav-kyorugi-match-pairings', 'nav-kyorugi-bracket', 'nav-kyorugi-bracket-public', 'nav-kyorugi-final-results', 'nav-kyorugi-results-publisher', 'nav-kyorugi-final-spectator-view', 'nav-age-weight-categories', 'nav-poomsae', 'nav-poomsae-bracket-public', 'nav-poomsae-registration-management', 'nav-poomsae-match-registration', 'nav-poomsae-judge-scoring', 'nav-poomsae-final-results', 'nav-match-results', 'nav-match-outcomes', 'nav-competition-outcomes', 'nav-competition-results', 'nav-post-competition-recorder', 'nav-competition-archive', 'nav-designations', 'nav-bracket-generator', 'nav-tatami-scoring', 'nav-live-tatami-dashboard', 'nav-tatami-scheduling', 'nav-feuille-de-match', 'nav-tirages-au-sort', 'nav-judge-management', 'nav-judge-staff', 'nav-scoreboard', 'nav-competition-scoreboard', 'nav-live-results', 'nav-competition-stream', 'nav-live-streaming', 'nav-live-stream-admin', 'nav-protests-claims', 'nav-rankings-leaderboards', 'nav-federation-rankings', 'nav-tv-ceremony', 'nav-pss-interface', 'nav-arbiter-management', 'nav-referee-assignment', 'nav-live-bracket-management', 'nav-live-bracket-view', 'nav-bracket-approval-gate', 'nav-draw-validation-director', 'nav-live-matches', 'nav-live-match-dashboard', 'nav-operations-dashboard', 'nav-competition-settings', 'nav-match-scoring-input', 'nav-event-orchestration', 'nav-federation-analytics', 'nav-tournament-brackets', 'nav-competition-management', 'nav-match-result-validation', 'nav-competition-setup', 'nav-admin-competition-launch', 'nav-competition-enrollment', 'nav-athlete-competition-portal', 'nav-clubs-competition-portal', 'nav-ligue-competition-portal', 'nav-competition-day-execution', 'nav-federation-competition-registrations', 'nav-federation-results-publisher', 'nav-results-validation-publisher', 'nav-results-publication-gate', 'nav-officials-bout-review', 'nav-public-competition-results', 'nav-federation-competitions', 'nav-staff-competition-scheduler', 'nav-arbiter-tatami-scoring', 'nav-federation-competition-staging', 'nav-casse-registration-management', 'nav-casse-match-registration', 'nav-casse-judge-scoring', 'nav-casse-final-results', 'nav-casse-spectator-view', 'nav-spectator-bracket-view'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Athlètes & Membres',
+    icon: Users,
+    color: 'text-teal-600',
+    bg: 'bg-teal-50',
+    links: navLinks.filter((l) =>
+      ['nav-athletes', 'nav-athlete-profile', 'nav-federation-athlete-management', 'nav-federation-athletes', 'nav-athlete-stats', 'nav-members', 'nav-grades', 'nav-passage-grades', 'nav-belt-progression', 'nav-belt-management', 'nav-belt-exam-scheduling', 'nav-exam-sessions', 'nav-exam-grade-scoring', 'nav-belt-exam-results', 'nav-exam-planner-tools', 'nav-staff-profile', 'nav-athlete-registration', 'nav-athlete-database', 'nav-athlete-profiles', 'nav-athlete-management', 'nav-weigh-in', 'nav-registration-management', 'nav-competition-registration-hub', 'nav-staff-athlete-import', 'nav-federation-csv-import', 'nav-athletes-directory'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Événements & Docs',
+    icon: Calendar,
+    color: 'text-violet-600',
+    bg: 'bg-violet-50',
+    links: navLinks.filter((l) =>
+      ['nav-events', 'nav-events-publics', 'nav-event-checkin', 'nav-event-pointage', 'nav-unified-checkin', 'nav-documents-repository', 'nav-exports', 'nav-reports', 'nav-federation-kpis', 'nav-officials-management', 'nav-admin-reporting-dashboard', 'nav-public-calendar', 'nav-federal-calendar', 'nav-federation-reporting', 'nav-federation-documents', 'nav-federation-repository', 'nav-federation-exports', 'nav-federation-competition-exports', 'nav-competition-exports-enhanced', 'nav-federation-reports', 'nav-report-builder'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Clubs & Formations',
+    icon: Building2,
+    color: 'text-green-600',
+    bg: 'bg-green-50',
+    links: navLinks.filter((l) =>
+      ['nav-clubs', 'nav-formations', 'nav-formations-stages', 'nav-formations-certificates', 'nav-formations-trainers', 'nav-frais-participation', 'nav-payment-invoices', 'nav-payment-reconciliation', 'nav-finance', 'nav-clubs-directory', 'nav-federation-profile', 'nav-club-competition-registration', 'nav-club-overview', 'nav-federation-payment-overview', 'nav-federation-payment-admin', 'nav-club-members-management', 'nav-club-finance', 'nav-club-subscription-billing', 'nav-staff-overdue-invoices', 'nav-club-agenda', 'nav-club-documents', 'nav-club-summary-dashboard'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Administration',
+    icon: Shield,
+    color: 'text-red-600',
+    bg: 'bg-red-50',
+    links: navLinks.filter((l) =>
+      ['nav-federation-admin-dashboard', 'nav-federation-overview-dashboard', 'nav-staff-admin', 'nav-staff-administration', 'nav-oversight-dashboard', 'nav-federation-dossier-review', 'nav-staff-athlete-dossier-review', 'nav-staff-registration-review', 'nav-federation-registration-review', 'nav-license-registry', 'nav-admin-users', 'nav-federation-admin-users', 'nav-federation-staff', 'nav-role-management', 'nav-federation-staff-roles', 'nav-federation-ops-admin', 'nav-landing-admin', 'nav-super-admin-roles', 'nav-super-admin-competitions', 'nav-super-admin-staff', 'nav-super-admin-audit-timeline', 'nav-super-admin-account-gen', 'nav-super-admin-users', 'nav-super-admin-clubs', 'nav-super-admin-hub', 'nav-admin-email-templates', 'nav-super-admin-permissions', 'nav-admin-templates', 'nav-admin-content', 'nav-admin-audit-trail', 'nav-admin-audit-log', 'nav-staff-system-audit', 'nav-compliance-audit-log', 'nav-admin-data-populator', 'nav-staff-payment-reconciliation', 'nav-admin-payment-reconciliation', 'nav-staff-mobile-money-validation', 'nav-staff-competition-payment-review', 'nav-competition-payment-management', 'nav-federation-staff-accounts', 'nav-federation-admin-staff', 'nav-user-management', 'nav-admin-export-center', 'nav-staff-user-management', 'nav-competition-finance', 'nav-certificate-generator', 'nav-federation-system-config', 'nav-admin-federation-config', 'nav-admin-system-config', 'nav-admin-data-export', 'nav-staff-scoreboard', 'nav-federation-staff-management', 'nav-federation-settings', 'nav-federation-broadcast-center', 'nav-federation-direct-messaging', 'nav-master-admin', 'nav-multi-season-analytics', 'nav-federation-staff-account-management'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Outils',
+    icon: Wrench,
+    color: 'text-slate-600',
+    bg: 'bg-slate-50',
+    links: navLinks.filter((l) =>
+      ['nav-messaging', 'nav-messagerie', 'nav-notifications', 'nav-notifications-dashboard', 'nav-notification-feed', 'nav-notification-hub', 'nav-notification-inbox', 'nav-athlete-notifications', 'nav-activity-log', 'nav-settings', 'nav-account-management', 'nav-email-notifications', 'nav-user-profile', 'nav-account-profile', 'nav-federation-notifications', 'nav-federation-notification-hub', 'nav-account-settings', 'nav-first-login-tutorial', 'nav-federation-staff-setup', 'nav-personal-profile', 'nav-personal-account', 'nav-central-notification-inbox', 'nav-unified-inbox'].includes(l.key)
+    ),
+  },
+  {
+    label: 'Staff & Métriques',
+    icon: BarChart2,
+    color: 'text-indigo-600',
+    bg: 'bg-indigo-50',
+    links: navLinks.filter((l) =>
+      ['nav-staff-metrics', 'nav-staff-competition-metrics', 'nav-staff-event-registration', 'nav-analytics-dashboard', 'nav-ai-performance-dashboard', 'nav-federation-analytics', 'nav-federation-metrics-dashboard'].includes(l.key)
+    ),
+  },
+];
+
+// Role-based nav group visibility
+const roleNavGroups: Record<string, string[]> = {
+  federation: ['Espaces', 'Administration', 'Compétitions', 'Athlètes & Membres', 'Clubs & Formations', 'Événements & Docs', 'Outils', 'Staff & Métriques'],
+  ligue: ['Espaces', 'Administration', 'Compétitions', 'Athlètes & Membres', 'Clubs & Formations', 'Événements & Docs', 'Outils', 'Staff & Métriques'],
+  club: ['Espaces', 'Compétitions', 'Athlètes & Membres', 'Clubs & Formations', 'Événements & Docs', 'Outils'],
+  coach: ['Espaces', 'Compétitions', 'Athlètes & Membres', 'Outils'],
+  arbitre: ['Espaces', 'Compétitions', 'Outils'],
+  maitre: ['Espaces', 'Athlètes & Membres', 'Compétitions', 'Outils'],
+  athlete: ['Espaces', 'Compétitions', 'Outils'],
+};
+
+// Links that require specific permissions
+const linkPermissionMap: Record<string, keyof ReturnType<typeof getPermissions>> = {
+  'nav-admin-audit-log': 'canAccessAuditLogs',
+  'nav-admin-audit-trail': 'canAccessAuditLogs',
+  'nav-staff-system-audit': 'canAccessAuditLogs',
+  'nav-federation-audit': 'canAccessAuditLogs',
+  'nav-compliance-audit-log': 'canAccessAuditLogs',
+  'nav-federation-exports': 'canAccessExports',
+  'nav-federation-competition-exports': 'canAccessExports',
+  'nav-competition-exports-enhanced': 'canAccessExports',
+  'nav-admin-export-center': 'canAccessExports',
+  'nav-exports': 'canAccessExports',
+  'nav-staff-reporting': 'canAccessExports',
+  'nav-user-management': 'canAccessUserManagement',
+  'nav-federation-staff-accounts': 'canAccessUserManagement',
+  'nav-admin-users': 'canAccessUserManagement',
+  'nav-federation-admin-users': 'canAccessUserManagement',
+  'nav-role-management': 'canManageRoles',
+  'nav-super-admin-permissions': 'canManageRoles',
+  'nav-super-admin-roles': 'canManageRoles',
+  'nav-federation-staff-roles': 'canManageRoles',
+  'nav-admin-data-populator': 'canDeleteRecords',
+  'nav-payment-reconciliation': 'canViewFinancials',
+  'nav-staff-payment-reconciliation': 'canViewFinancials',
+  'nav-admin-payment-reconciliation': 'canViewFinancials',
+  'nav-staff-mobile-money-validation': 'canViewFinancials',
+  'nav-staff-competition-payment-review': 'canViewFinancials',
+  'nav-competition-payment-management': 'canViewFinancials',
+  'nav-payment-invoices': 'canViewFinancials',
+  'nav-finance': 'canViewFinancials',
+  'nav-frais-participation': 'canViewFinancials',
+  'nav-federation-payment-overview': 'canViewFinancials',
+  'nav-federation-payment-admin': 'canViewFinancials',
+  'nav-competition-admin': 'canAccessCompetitionAdmin',
+  'nav-competition-definition': 'canCreateCompetitions',
+  'nav-competition-wizard': 'canCreateCompetitions',
+  'nav-competition-creation': 'canCreateCompetitions',
+  'nav-federation-competition-setup': 'canCreateCompetitions',
+  'nav-competition-setup': 'canCreateCompetitions',
+  'nav-federation-competition-staging': 'canCreateCompetitions',
+  'nav-competition-design': 'canCreateCompetitions',
+  'nav-competition-settings': 'canEditCompetitions',
+  'nav-competition-management': 'canEditCompetitions',
+  'nav-bracket-generator': 'canEditCompetitions',
+  'nav-bracket-approval-gate': 'canEditCompetitions',
+  'nav-draw-validation-director': 'canEditCompetitions',
+  'nav-results-publication-gate': 'canEditCompetitions',
+  'nav-live-bracket-management': 'canEditCompetitions',
+  'nav-competition-day-execution': 'canEditCompetitions',
+  'nav-federation-competition-registrations': 'canAccessCompetitionAdmin',
+  'nav-federation-results-publisher': 'canAccessCompetitionAdmin',
+  'nav-officials-bout-review': 'canAccessCompetitionAdmin',
+  'nav-federation-competitions': 'canAccessCompetitionAdmin',
+  'nav-post-competition-recorder': 'canEditCompetitions',
+  'nav-referee-assignment': 'canAccessRefereeFeatures',
+  'nav-referee-competition-hub': 'canAccessRefereeFeatures',
+  'nav-officials-management': 'canAccessRefereeFeatures',
+  'nav-judge-management': 'canAccessRefereeFeatures',
+  'nav-judge-staff': 'canAccessRefereeFeatures',
+  'nav-tatami-scoring': 'canAccessRefereeFeatures',
+  'nav-live-tatami-dashboard': 'canAccessRefereeFeatures',
+  'nav-tatami-scheduling': 'canManageCompetitions',
+  'nav-feuille-de-match': 'canManageCompetitions',
+  'nav-match-scoring-input': 'canScoreMatches',
+  'nav-referee-scoring': 'canScoreMatches',
+  'nav-arbiter-tatami-scoring': 'canScoreMatches',
+  'nav-athlete-management': 'canAccessAthleteManagement',
+  'nav-athlete-database': 'canAccessAthleteManagement',
+  'nav-athlete-profiles': 'canAccessAthleteManagement',
+  'nav-federation-athlete-management': 'canAccessAthleteManagement',
+  'nav-federation-athletes': 'canAccessAthleteManagement',
+  'nav-registration-management': 'canAccessAthleteManagement',
+  'nav-weigh-in': 'canAccessAthleteManagement',
+  'nav-belt-management': 'canManageBelts',
+  'nav-formations': 'canManageFormations',
+  'nav-formations-stages': 'canManageFormations',
+  'nav-formations-certificates': 'canManageFormations',
+'nav-formations-trainers': 'canManageFormations',
+  'nav-email-notifications': 'canManageFormations',
+  'nav-staff-admin': 'canManageStaff',
+  'nav-staff-administration': 'canManageStaff',
+  'nav-oversight-dashboard': 'canManageStaff',
+  'nav-federation-dossier-review': 'canManageStaff',
+  'nav-staff-athlete-dossier-review': 'canManageStaff',
+  'nav-staff-registration-review': 'canManageStaff',
+  'nav-federation-registration-review': 'canManageStaff',
+  'nav-license-registry': 'canManageStaff',
+  'nav-federation-admin-dashboard': 'canAccessAdminGroup',
+  'nav-federation-overview-dashboard': 'canAccessAdminGroup',
+  'nav-admin-control-panel': 'canAccessAdminGroup',
+  'nav-super-admin-hub': 'canAccessAdminGroup',
+  'nav-master-admin': 'canAccessAdminGroup',
+  'nav-multi-season-analytics': 'canAccessAdminGroup',
+  'nav-super-admin-audit-timeline': 'canAccessAuditLogs',
+  'nav-super-admin-account-gen': 'canAccessAdminGroup',
+  'nav-super-admin-users': 'canAccessAdminGroup',
+  'nav-super-admin-clubs': 'canAccessAdminGroup',
+  'nav-super-admin-staff': 'canAccessAdminGroup',
+  'nav-super-admin-competitions': 'canAccessAdminGroup',
+  'nav-analytics-dashboard': 'canAccessStaffMetrics',
+  'nav-ai-performance-dashboard': 'canAccessStaffMetrics',
+  'nav-staff-metrics': 'canAccessStaffMetrics',
+  'nav-staff-competition-metrics': 'canAccessStaffMetrics',
+  'nav-federation-analytics': 'canAccessStaffMetrics',
+  'nav-federation-kpis': 'canAccessStaffMetrics',
+  'nav-admin-reporting-dashboard': 'canAccessStaffMetrics',
+  'nav-federation-metrics-dashboard': 'canAccessStaffMetrics',
+  'nav-federation-reporting': 'canAccessFederationDocs',
+  'nav-federation-documents': 'canAccessFederationDocs',
+  'nav-federation-profile': 'canAccessFederationDocs',
+  'nav-staff-channel': 'canManageStaff',
+  'nav-staff-event-registration': 'canManageStaff',
+  'nav-federation-settings': 'canAccessAdminGroup',
+  'nav-club-competition-registration': 'canRegisterForCompetitions',
+  'nav-competition-registration-hub': 'canRegisterForCompetitions',
+  'nav-competition-entry': 'canRegisterForCompetitions',
+  'nav-competition-enrollment': 'canRegisterForCompetitions',
+  'nav-athlete-competition-portal': 'canRegisterForCompetitions',
+  'nav-clubs-competition-portal': 'canRegisterForCompetitions',
+};
+
+const roleColors: Record<string, string> = {
+  federation: 'bg-blue-100 text-blue-700',
+  ligue: 'bg-purple-100 text-purple-700',
+  club: 'bg-green-100 text-green-700',
+  coach: 'bg-yellow-100 text-yellow-700',
+  arbitre: 'bg-orange-100 text-orange-700',
+  maitre: 'bg-red-100 text-red-700',
+  athlete: 'bg-teal-100 text-teal-700',
+};
+
+const roleLabels: Record<string, string> = {
+  federation: 'Fédération',
+  ligue: 'Ligue',
+  club: 'Club',
+  coach: 'Coach',
+  arbitre: 'Arbitre',
+  maitre: 'Maître',
+  athlete: 'Athlète',
+};
+
+interface LiveNotif {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+// Collapsible group for the mobile drawer
+function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose }: {
+  label: string;
+  links: typeof navLinks;
+  icon: React.ElementType;
+  color: string;
+  bg: string;
+  onClose: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (links.length === 0) return null;
+  return (
+    <div className="border-b border-navy-100 last:border-0">
+      <button
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between px-4 py-3 text-left min-h-[50px] hover:bg-navy-50/60 active:bg-navy-100 transition-colors"
+        aria-expanded={open}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className={`w-7 h-7 rounded-lg ${bg} flex items-center justify-center shrink-0`}>
+            <GroupIcon size={14} className={color} />
+          </span>
+          <span className="text-sm font-600 text-navy-700">{label}</span>
+          <span className="text-xs text-navy-400 font-500">({links.length})</span>
+        </div>
+        <ChevronRight
+          size={15}
+          className={`text-navy-400 transition-transform duration-200 shrink-0 ${open ? 'rotate-90' : ''}`}
+        />
+      </button>
+      {open && (
+        <div className="pb-1 bg-navy-50/30">
+          {links.map((link) => (
+            <Link
+              key={`drawer-${link.key}`}
+              href={link.href}
+              onClick={onClose}
+              className="flex items-center px-5 py-2.5 text-sm font-500 text-navy-600 hover:text-primary-600 hover:bg-white active:bg-navy-100 transition-colors min-h-[44px] border-l-2 border-transparent hover:border-primary-300 ml-4"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function TopBar() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [liveNotifs, setLiveNotifs] = useState<LiveNotif[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [realtimePulse, setRealtimePulse] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const { user, profile, role, signOut, loading } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const notifRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
+
+  const allowedGroupLabels = role ? (roleNavGroups[role] ?? navGroups.map((g) => g.label)) : navGroups.map((g) => g.label);
+  const mobileNavGroups = navGroups.filter((g) => allowedGroupLabels.includes(g.label));
+  const perms = getPermissions(profile?.role, profile?.isSuperAdmin ?? false);
+
+  // Always render all groups on SSR and first client render to avoid hydration mismatch.
+  // Auth-based filtering only happens after mount.
+  const desktopNavGroups = !mounted
+    ? navGroups
+    : navGroups
+        .filter((g) => {
+          if (!user) return true;
+          return allowedGroupLabels.includes(g.label);
+        })
+        .map((g) => ({
+          ...g,
+          links: g.links.filter((link) => {
+            const permKey = linkPermissionMap[link.key];
+            if (!permKey) return true;
+            return perms[permKey] as boolean;
+          }),
+        }))
+        .filter((g) => g.links.length > 0);
+
+  const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
+
+  useEffect(() => {
+    if (mobileOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!user) return;
+    const supabase = createClient();
+
+    const fetchNotifs = async () => {
+      const { data } = await supabase
+        .from('notifications')
+        .select('id, title, message, type, is_read, created_at')
+        .eq('user_id', user.id)
+        .eq('is_dismissed', false)
+        .order('created_at', { ascending: false })
+        .limit(5);
+      if (data) {
+        setLiveNotifs(data);
+        setUnreadCount(data.filter((n: LiveNotif) => !n.is_read).length);
+      }
+    };
+
+    fetchNotifs();
+
+    const channel = supabase
+      .channel(`topbar-notifs:${user.id}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${user.id}`,
+      }, () => {
+        setRealtimePulse(true);
+        setTimeout(() => setRealtimePulse(false), 2000);
+        fetchNotifs();
+      })
+      .subscribe();
+
+    const matchChannel = supabase
+      .channel('topbar-matches')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'match_scores' }, () => {
+        setRealtimePulse(true);
+        setTimeout(() => setRealtimePulse(false), 2000);
+      })
+      .subscribe();
+
+    const feeChannel = supabase
+      .channel('topbar-fees')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'participation_fees' }, () => {
+        setRealtimePulse(true);
+        setTimeout(() => setRealtimePulse(false), 2000);
+      })
+      .subscribe();
+
+    const regChannel = supabase
+      .channel('topbar-registrations')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'event_registrations' }, () => {
+        setRealtimePulse(true);
+        setTimeout(() => setRealtimePulse(false), 2000);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+      supabase.removeChannel(matchChannel);
+      supabase.removeChannel(feeChannel);
+      supabase.removeChannel(regChannel);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
+      if (navRef.current && !navRef.current.contains(e.target as Node)) setNavOpen(false);
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      setUserMenuOpen(false);
+      setMobileOpen(false);
+      router.push('/sign-up-login-screen');
+      router.refresh();
+    } catch {
+      // ignore
+    }
+  };
+
+  const markAllRead = async () => {
+    if (!user || !liveNotifs.length) return;
+    const supabase = createClient();
+    const unreadIds = liveNotifs.filter((n) => !n.is_read).map((n) => n.id);
+    if (unreadIds.length) {
+      await supabase.from('notifications').update({ is_read: true }).in('id', unreadIds);
+      setLiveNotifs((prev) => prev.map((n) => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    }
+  };
+
+  function timeAgo(iso: string) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'à l\'instant';
+    if (mins < 60) return `il y a ${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `il y a ${hrs}h`;
+    return `il y a ${Math.floor(hrs / 24)} j`;
+  }
+
+  const quickLinks = [
+    { href: '/home-dashboard', label: 'Accueil', icon: Home },
+    { href: '/clubs', label: 'Clubs & Ligues', icon: Building2 },
+    { href: '/athletes', label: 'Athlètes', icon: Users },
+    { href: '/kyorugi-manage', label: 'Kyorugi', icon: Trophy },
+    { href: '/bracket-generator', label: 'Tableaux', icon: Star },
+    { href: '/competitions', label: 'Compétitions', icon: Calendar },
+  ];
+
+  // Return a stable skeleton on the server / before hydration to avoid
+  // @dhiwise/component-tagger line-number attribute mismatches.
+  if (!mounted) {
+    return (
+      <header className="sticky top-0 z-50 w-full border-b border-navy-200/70 bg-white/96 backdrop-blur-md shadow-sm h-16" aria-hidden="true" suppressHydrationWarning />
+    );
+  }
+
+  return (
+    <>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-600"
+        suppressHydrationWarning
+      >
+        Aller au contenu principal
+      </a>
+      <header className="sticky top-0 z-50 w-full border-b border-navy-200/70 bg-white/96 backdrop-blur-md shadow-sm" suppressHydrationWarning>
+        <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-10" suppressHydrationWarning>
+          <div className="flex items-center h-16 gap-2 lg:gap-4" suppressHydrationWarning>
+
+            {/* ── Logo ─────────────────────────────────────────────────── */}
+            <Link
+              href="/home-dashboard"
+              className="flex items-center gap-2.5 shrink-0 group"
+              aria-label="TKD365 pro — Accueil"
+            >
+              <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={34} />
+              <span className="font-display font-800 text-xl tracking-tight text-gradient-og hidden sm:block group-hover:opacity-80 transition-opacity">
+                TKD365 pro
+              </span>
+            </Link>
+
+            {/* ── Separator ────────────────────────────────────────────── */}
+            <div className="hidden lg:block w-px h-6 bg-navy-200 shrink-0" />
+
+            {/* ── Desktop Quick-Access Links ───────────────────────────── */}
+            <nav className="hidden lg:flex items-center gap-0.5 flex-1 min-w-0" ref={navRef} aria-label="Navigation principale">
+              {quickLinks.map(({ href, label, icon }) => {
+                const QuickLinkIcon = icon;
+                const active = mounted && isActive(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 ${
+                      active
+                        ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
+                    }`}
+                    aria-current={active ? 'page' : undefined}
+                  >
+                    {QuickLinkIcon && <QuickLinkIcon size={14} className={active ? 'text-primary-600' : 'text-navy-400'} />}
+                    <span>{label}</span>
+                    {active && <span className="w-1 h-1 rounded-full bg-primary-500 shrink-0" />}
+                  </Link>
+                );
+              })}
+
+              {/* ── "Tout" mega-dropdown ─────────────────────────────── */}
+              <div className="relative shrink-0 ml-1">
+                <button
+                  onClick={() => setNavOpen(!navOpen)}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border ${
+                    navOpen
+                      ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50 border-transparent hover:border-navy-200'
+                  }`}
+                  aria-expanded={navOpen}
+                  aria-haspopup="true"
+                >
+                  <LayoutGrid size={14} className={navOpen ? 'text-primary-600' : 'text-navy-400'} />
+                  <span>Tout</span>
+                  <ChevronDown size={12} className={`transition-transform duration-200 ${navOpen ? 'rotate-180 text-primary-600' : 'text-navy-400'}`} />
+                </button>
+
+                {navOpen && (
+                  <div className="absolute left-0 top-full mt-2 w-[760px] max-w-[calc(100vw-3rem)] bg-white rounded-2xl border border-navy-200 shadow-xl animate-fade-in z-50 overflow-hidden">
+                    {/* Dropdown header */}
+                    <div className="px-5 py-3 border-b border-navy-100 bg-navy-50/50 flex items-center justify-between">
+                      <p className="text-xs font-700 uppercase tracking-widest text-navy-500">Navigation complète</p>
+                      <button
+                        onClick={() => setNavOpen(false)}
+                        className="p-1 rounded-lg hover:bg-navy-200 text-navy-400 transition-colors"
+                        aria-label="Fermer"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                    {/* Dropdown body */}
+                    <div className="p-4 max-h-[65vh] overflow-y-auto">
+                      <div className="grid grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-4">
+                        {desktopNavGroups.map((group) => {
+                          const GroupIcon = group.icon;
+                          return (
+                            <div key={group.label} className="min-w-0">
+                              <div className={`flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg ${group.bg}`}>
+                                <GroupIcon size={13} className={group.color} />
+                                <p className={`text-xs font-700 uppercase tracking-wider ${group.color}`}>
+                                  {group.label}
+                                </p>
+                              </div>
+                              <div className="space-y-0.5">
+                                {group.links.map((link) => (
+                                  <Link
+                                    key={link.key}
+                                    href={link.href}
+                                    onClick={() => setNavOpen(false)}
+                                    className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
+                                      mounted && isActive(link.href)
+                                        ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
+                                    }`}
+                                  >
+                                    {link.label}
+                                  </Link>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </nav>
+
+            {/* ── Right Actions ─────────────────────────────────────────── */}
+            <div className="flex items-center gap-1.5 shrink-0 ml-auto lg:ml-0">
+
+              {/* Search — desktop */}
+              <button
+                onClick={() => setSearchOpen(true)}
+                className="hidden md:flex items-center gap-2 px-3 py-2 rounded-lg bg-navy-50 border border-navy-200/60 text-navy-500 text-sm hover:bg-navy-100 hover:border-navy-300 transition-all duration-150"
+                aria-label="Rechercher"
+              >
+                <Search size={14} />
+                <span className="hidden xl:inline text-navy-400">Rechercher...</span>
+                <kbd className="hidden xl:inline text-[10px] font-600 px-1.5 py-0.5 rounded bg-white border border-navy-200 text-navy-400">⌘K</kbd>
+              </button>
+
+              {/* Search — mobile */}
+              <button
+                onClick={() => setSearchOpen(true)}
+                className="flex md:hidden items-center justify-center w-9 h-9 rounded-lg hover:bg-navy-50 text-navy-500 transition-all duration-150"
+                aria-label="Rechercher"
+              >
+                <Search size={17} />
+              </button>
+
+              {/* Realtime pulse */}
+              <div suppressHydrationWarning>
+                {mounted && realtimePulse && (
+                  <span className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs font-600 border border-green-200 animate-pulse">
+                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block" />
+                    Live
+                  </span>
+                )}
+              </div>
+
+              {/* Staff Notification Panel */}
+              <div suppressHydrationWarning>
+                {mounted && <StaffNotificationPanel />}
+              </div>
+
+              {/* Notifications */}
+              <div className="relative" ref={notifRef}>
+                <button
+                  onClick={() => setNotifOpen(!notifOpen)}
+                  className={`relative w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-150 ${
+                    notifOpen ? 'bg-primary-50 text-primary-600' : 'hover:bg-navy-50 text-navy-500'
+                  }`}
+                  aria-label={`Notifications${mounted && unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
+                  aria-expanded={notifOpen}
+                >
+                  <Bell size={17} className={mounted && realtimePulse ? 'text-primary-600' : ''} />
+                  {mounted && unreadCount > 0 && (
+                    <span className="absolute top-1 right-1 min-w-[16px] h-4 px-0.5 bg-primary-500 rounded-full text-white text-[10px] font-700 flex items-center justify-center leading-none">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl border border-navy-200 shadow-xl animate-fade-in z-50 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-navy-100 bg-navy-50/50 flex items-center justify-between">
+                      <p className="text-sm font-700 text-navy-800 flex items-center gap-2">
+                        Notifications
+                        {unreadCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-700">{unreadCount}</span>
+                        )}
+                      </p>
+                      <div className="flex items-center gap-1">
+                        {unreadCount > 0 && (
+                          <button
+                            onClick={markAllRead}
+                            className="p-1.5 rounded-lg hover:bg-navy-200 text-navy-400 hover:text-navy-600 transition-colors"
+                            title="Tout marquer comme lu"
+                          >
+                            <CheckCheck size={14} />
+                          </button>
+                        )}
+                        <Link
+                          href="/notification-hub"
+                          onClick={() => setNotifOpen(false)}
+                          className="text-xs text-primary-600 hover:text-primary-700 font-600 px-2 py-1 rounded-lg hover:bg-primary-50 transition-colors"
+                        >
+                          Voir tout
+                        </Link>
+                      </div>
+                    </div>
+                    {liveNotifs.length === 0 ? (
+                      <div className="px-4 py-8 text-center">
+                        <Bell size={24} className="text-navy-300 mx-auto mb-2" />
+                        <p className="text-sm text-navy-400">Aucune notification</p>
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-navy-50">
+                        {liveNotifs.map((n) => (
+                          <Link
+                            key={n.id}
+                            href="/notification-hub"
+                            onClick={() => setNotifOpen(false)}
+                            className={`flex items-start gap-3 px-4 py-3 hover:bg-navy-50 transition-colors ${!n.is_read ? 'bg-primary-50/30' : ''}`}
+                          >
+                            {!n.is_read && <span className="mt-2 w-1.5 h-1.5 rounded-full bg-primary-500 shrink-0" />}
+                            <div className={`min-w-0 ${!n.is_read ? '' : 'pl-4'}`}>
+                              <p className="text-sm font-600 text-navy-700 truncate">{n.title}</p>
+                              <p className="text-xs text-navy-500 mt-0.5 truncate">{n.message}</p>
+                              <p className="text-xs text-navy-400 mt-0.5" suppressHydrationWarning>{mounted ? timeAgo(n.created_at) : ''}</p>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Separator */}
+              <div className="hidden sm:block w-px h-6 bg-navy-200 mx-0.5" />
+
+              {/* User menu / Login CTA — stable placeholder until mounted */}
+              <div className="hidden sm:block" suppressHydrationWarning>
+                {!mounted ? (
+                  <div className="w-[88px] h-[34px]" aria-hidden="true" />
+                ) : !loading && user ? (
+                  <div className="relative" ref={userMenuRef}>
+                    <button
+                      onClick={() => setUserMenuOpen(!userMenuOpen)}
+                      className={`hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all duration-150 ${
+                        userMenuOpen
+                          ? 'bg-navy-50 border-navy-300' :'border-navy-200 hover:bg-navy-50 hover:border-navy-300'
+                      }`}
+                      aria-expanded={userMenuOpen}
+                      aria-haspopup="true"
+                    >
+                      <div className="w-7 h-7 rounded-full gradient-orange flex items-center justify-center shrink-0">
+                        <User size={13} className="text-white" />
+                      </div>
+                      <div className="text-left hidden md:block max-w-[110px]">
+                        <p className="text-xs font-600 text-navy-800 leading-tight truncate">
+                          {profile?.fullName || profile?.tkdCode || user?.email?.split('@')[0]}
+                        </p>
+                        {role && (
+                          <span className={`text-[10px] font-600 px-1.5 py-0.5 rounded-md ${roleColors[role]}`}>
+                            {roleLabels[role]}
+                          </span>
+                        )}
+                      </div>
+                      <ChevronDown size={13} className={`text-navy-400 hidden md:block transition-transform duration-200 ${userMenuOpen ? 'rotate-180' : ''}`} />
+                    </button>
+
+                    {userMenuOpen && (
+                      <div className="absolute right-0 top-full mt-2 w-60 bg-white rounded-2xl border border-navy-200 shadow-xl animate-fade-in z-50 overflow-hidden">
+                        <div className="p-4 bg-gradient-to-br from-navy-50 to-white border-b border-navy-100">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full gradient-orange flex items-center justify-center shrink-0">
+                              <User size={16} className="text-white" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-700 text-navy-800 truncate">
+                                {profile?.fullName || user?.email}
+                              </p>
+                              <p className="text-xs text-navy-400 truncate">{user?.email}</p>
+                              {role && (
+                                <span className={`inline-block mt-1 text-xs font-600 px-2 py-0.5 rounded-md ${roleColors[role]}`}>
+                                  {roleLabels[role]}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {profile?.tkdCode && (
+                            <p className="text-xs font-mono text-navy-500 mt-2 px-1">{profile.tkdCode}</p>
+                          )}
+                        </div>
+                        <div className="p-2">
+                          <Link
+                            href="/settings"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-navy-600 hover:bg-navy-50 hover:text-navy-800 transition-colors"
+                          >
+                            <User size={15} className="text-navy-400" />
+                            Mon profil
+                          </Link>
+                          <Link
+                            href="/notification-hub"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-navy-600 hover:bg-navy-50 hover:text-navy-800 transition-colors"
+                          >
+                            <Bell size={15} className="text-navy-400" />
+                            Notifications
+                            {unreadCount > 0 && (
+                              <span className="ml-auto px-1.5 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-700">{unreadCount}</span>
+                            )}
+                          </Link>
+                          <Link
+                            href="/account-settings"
+                            onClick={() => setUserMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-navy-600 hover:bg-navy-50 hover:text-navy-800 transition-colors"
+                          >
+                            <Settings size={15} className="text-navy-400" />
+                            Paramètres
+                          </Link>
+                          <div className="my-1.5 border-t border-navy-100" />
+                          <button
+                            onClick={handleSignOut}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-red-600 hover:bg-red-50 transition-colors"
+                          >
+                            <LogOut size={15} />
+                            Se déconnecter
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : !loading ? (
+                  <Link
+                    href="/sign-up-login-screen"
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all duration-150 active:scale-95 shadow-sm"
+                  >
+                    <Shield size={14} />
+                    Connexion
+                  </Link>
+                ) : (
+                  <div className="w-[88px] h-[34px]" aria-hidden="true" />
+                )}
+              </div>
+
+              {/* Mobile hamburger */}
+              <button
+                onClick={() => setMobileOpen(!mobileOpen)}
+                className={`lg:hidden w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-150 ${
+                  mobileOpen ? 'bg-navy-100 text-navy-700' : 'hover:bg-navy-50 text-navy-500'
+                }`}
+                aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+                aria-expanded={mobileOpen}
+              >
+                {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* ── Mobile Drawer ─────────────────────────────────────────────────── */}
+      {mobileOpen && (
+        <>
+          <div
+            className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+
+          <div
+            className="lg:hidden fixed top-0 left-0 z-50 h-full w-[88vw] max-w-[360px] bg-white shadow-2xl flex flex-col topbar-slide-in"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu de navigation"
+          >
+            {/* Drawer header */}
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-navy-100 bg-white shrink-0">
+              <Link href="/home-dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
+                <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={30} />
+                <span className="font-display font-800 text-lg tracking-tight text-gradient-og">TKD365 pro</span>
+              </Link>
+              <button
+                onClick={() => setMobileOpen(false)}
+                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-navy-100 text-navy-500 transition-colors"
+                aria-label="Fermer le menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* User identity strip */}
+            {mounted && user ? (
+              <div className="px-4 py-3 bg-gradient-to-r from-navy-50 to-white border-b border-navy-100 shrink-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-full gradient-orange flex items-center justify-center shrink-0">
+                    <User size={16} className="text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-700 text-navy-800 truncate">
+                      {profile?.fullName || user?.email?.split('@')[0]}
+                    </p>
+                    {role && (
+                      <span className={`inline-block text-xs font-600 px-2 py-0.5 rounded-md mt-0.5 ${roleColors[role]}`}>
+                        {roleLabels[role]}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Quick links */}
+            <div className="px-3 pt-3 pb-2 border-b border-navy-100 shrink-0">
+              <p className="text-[10px] font-700 uppercase tracking-widest text-navy-400 px-1 mb-2">Accès rapide</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {quickLinks.map(({ href, label, icon }) => {
+                  const QuickLinkIconMobile = icon;
+                  const active = mounted && isActive(href);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex flex-col items-center gap-1 px-2 py-2.5 rounded-xl text-xs font-600 transition-colors ${
+                        active
+                          ? 'bg-primary-50 text-primary-700' :'text-navy-600 hover:bg-navy-50'
+                      }`}
+                    >
+                      {QuickLinkIconMobile && <QuickLinkIconMobile size={16} className={active ? 'text-primary-600' : 'text-navy-400'} />}
+                      <span className="truncate w-full text-center">{label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Scrollable nav groups */}
+            <nav className="flex-1 overflow-y-auto overscroll-contain" aria-label="Navigation mobile">
+              {mobileNavGroups.map((group) => (
+                <DrawerGroup
+                  key={group.label}
+                  label={group.label}
+                  links={group.links}
+                  icon={group.icon}
+                  color={group.color}
+                  bg={group.bg}
+                  onClose={() => setMobileOpen(false)}
+                />
+              ))}
+            </nav>
+
+            {/* Drawer footer */}
+            <div className="shrink-0 border-t border-navy-100 p-3 bg-white" suppressHydrationWarning>
+              {mounted && user ? (
+                <div className="space-y-1">
+                  <Link
+                    href="/settings"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-500 text-navy-600 hover:bg-navy-50 active:bg-navy-100 transition-colors min-h-[48px]"
+                  >
+                    <User size={16} className="text-navy-400 shrink-0" />
+                    Mon profil
+                  </Link>
+                  <Link
+                    href="/notification-hub"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-500 text-navy-600 hover:bg-navy-50 active:bg-navy-100 transition-colors min-h-[48px]"
+                  >
+                    <Bell size={16} className="text-navy-400 shrink-0" />
+                    Notifications
+                    {unreadCount > 0 && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full bg-primary-100 text-primary-700 text-xs font-700">{unreadCount}</span>
+                    )}
+                  </Link>
+                  <button
+                    onClick={handleSignOut}
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-600 text-red-600 hover:bg-red-50 active:bg-red-100 transition-colors min-h-[48px]"
+                  >
+                    <LogOut size={16} className="shrink-0" />
+                    Se déconnecter
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/sign-up-login-screen"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl gradient-orange text-white text-sm font-600 min-h-[52px] active:opacity-90 transition-opacity shadow-sm"
+                >
+                  <Shield size={16} />
+                  Connexion
+                </Link>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      <GlobalSearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+    </>
+  );
+}

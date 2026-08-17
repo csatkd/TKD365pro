@@ -1,0 +1,135 @@
+import React from 'react';
+import AppLogo from '@/components/ui/AppLogo';
+import { Trophy, Award, BookOpen, Users } from 'lucide-react';
+
+
+const features = [
+{ id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae & Casse' },
+{ id: 'feat-grade', icon: Award, label: 'Passages de grade certifiés' },
+{ id: 'feat-form', icon: BookOpen, label: 'Formations coaches, arbitres & maîtres' },
+{ id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues & Fédération' }];
+
+
+const stats = [
+{ id: 'bstat-ath', value: '4 218', label: 'Athlètes' },
+{ id: 'bstat-clubs', value: '312', label: 'Clubs' },
+{ id: 'bstat-comp', value: '63', label: 'Compétitions' },
+{ id: 'bstat-cert', value: '387', label: 'Certifiés' }];
+
+
+export default function BrandPanel() {
+  return (
+    <>
+      {/* Mobile / Tablet top banner */}
+      <div className="lg:hidden relative overflow-hidden gradient-navy py-8 px-6 sm:px-10">
+        <div className="absolute inset-0" aria-hidden="true">
+          <div className="absolute top-0 left-0 w-64 h-64 bg-primary-500/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
+          <div className="absolute bottom-0 right-0 w-48 h-48 bg-secondary-600/15 rounded-full blur-3xl translate-x-1/4 translate-y-1/4" />
+        </div>
+        <div className="relative z-10">
+          {/* Logo row */}
+          <div className="flex items-center gap-3 mb-5">
+            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={40} />
+            <div>
+              <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
+              <p className="text-xs text-navy-200 mt-0.5">L&apos;innovation au service de la gestion du Taekwondo</p>
+            </div>
+          </div>
+
+          {/* Hero text */}
+          <h1 className="text-2xl sm:text-3xl font-800 text-white leading-tight mb-2">
+            Gérez votre <span className="text-gradient-orange">fédération, ligue et club</span> au complet
+          </h1>
+          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations et Certifications.      Tout en une seule plateforme officielle, fiable et évolutive.
+
+          </p>
+
+          {/* Stats row */}
+          <dl className="grid grid-cols-4 gap-2 p-3 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm" aria-label="Statistiques de la plateforme">
+            {stats?.map((s) =>
+            <div key={s?.id} className="text-center">
+                <dt className="text-[10px] sm:text-xs text-navy-200 mt-0.5 order-2">{s?.label}</dt>
+                <dd className="text-base sm:text-lg font-800 text-white font-tabular order-1">{s?.value}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </div>
+      {/* Desktop side panel */}
+      <div className="hidden lg:flex lg:w-[52%] xl:w-[55%] flex-col justify-between relative overflow-hidden">
+        {/* Background gradient */}
+        <div className="absolute inset-0 gradient-navy" aria-hidden="true" />
+        <div className="absolute inset-0" aria-hidden="true">
+          <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary-500/20 rounded-full blur-3xl -translate-x-1/3 -translate-y-1/3" />
+          <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-secondary-600/15 rounded-full blur-3xl translate-x-1/4 translate-y-1/4" />
+          <div className="absolute top-1/2 left-1/2 w-72 h-72 bg-primary-400/10 rounded-full blur-2xl -translate-x-1/2 -translate-y-1/2" />
+        </div>
+        {/* Decorative TKD pattern */}
+        <div className="absolute inset-0 opacity-5" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5]?.map((i) =>
+          <div
+            key={`deco-${i}`}
+            className="absolute border border-white rounded-full"
+            style={{
+              width: `${(i + 1) * 120}px`,
+              height: `${(i + 1) * 120}px`,
+              top: '50%',
+              left: '50%',
+              transform: 'translate(-50%, -50%)'
+            }} />
+          )}
+        </div>
+        <div className="relative z-10 p-10 xl:p-14">
+          {/* Logo */}
+          <div className="flex items-center gap-3 mb-12">
+            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={44} />
+            <div>
+              <span className="font-800 text-xl text-white tracking-tight">FITKD</span>
+              <p className="text-xs text-navy-200 mt-0.5">Fédération Ivoirienne de Taekwondo</p>
+            </div>
+          </div>
+
+          {/* Hero text */}
+          <div className="mb-10">
+            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4">
+              Gérez votre
+              <span className="block text-gradient-orange">fédération</span>
+              au complet
+            </h1>
+            <p className="text-navy-200 text-base leading-relaxed max-w-sm">
+              Compétitions, grades, formations et certifications — tout en une seule plateforme officielle de la FITKD.
+            </p>
+          </div>
+
+          {/* Feature list */}
+          <ul className="space-y-3 mb-10" aria-label="Fonctionnalités principales">
+            {features?.map((f) => {
+              const FeatureIcon = f?.icon;
+              return (
+                <li key={f?.id} className="flex items-center gap-3">
+                  <div className="p-2 rounded-lg bg-white/10 border border-white/10" aria-hidden="true">
+                    <FeatureIcon size={16} className="text-primary-400" />
+                  </div>
+                  <span className="text-sm text-navy-100 font-500">{f?.label}</span>
+                </li>);
+
+            })}
+          </ul>
+        </div>
+        {/* Stats bar */}
+        <div className="relative z-10 mx-8 xl:mx-12 mb-10 p-5 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm">
+          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison 2025–2026</p>
+          <dl className="grid grid-cols-4 gap-4" aria-label="Statistiques de la plateforme">
+            {stats?.map((s) =>
+            <div key={s?.id} className="text-center">
+                <dt className="text-xs text-navy-200 mt-0.5">{s?.label}</dt>
+                <dd className="text-xl font-800 text-white font-tabular">{s?.value}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </div>
+    </>);
+
+
+}

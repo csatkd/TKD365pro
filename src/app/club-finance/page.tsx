@@ -1,0 +1,765 @@
+'use client';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import TopBar from '@/components/TopBar';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { Wallet, PiggyBank, Plus, X, Save, ChevronDown, CheckCircle2, Clock, XCircle, Loader2, RefreshCw, ArrowUpRight, ArrowDownRight, DollarSign, Users, Filter } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type TransactionType = 'cotisation' | 'budget_alloue' | 'revenu' | 'depense' | 'remboursement' | 'subvention';
+type TransactionStatus = 'confirme' | 'en_attente' | 'annule';
+type BudgetCategory = 'cotisations' | 'competitions' | 'formations' | 'equipements' | 'location' | 'administratif' | 'autre';
+
+interface ClubTransaction {
+  id: string;
+  club_id: string | null;
+  year: number;
+  month: number;
+  transaction_date: string;
+  type: TransactionType;
+  category: BudgetCategory;
+  label: string;
+  amount: number;
+  status: TransactionStatus;
+  member_id: string | null;
+  reference: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+interface ClubBudget {
+  id: string;
+  club_id: string | null;
+  year: number;
+  month: number;
+  category: BudgetCategory;
+  label: string;
+  allocated_amount: number;
+  notes: string | null;
+  created_at: string;
+}
+
+interface MonthlyBreakdown {
+  month: number;
+  label: string;
+  revenus: number;
+  depenses: number;
+  cotisations: number;
+  solde: number;
+}
+
+interface TransactionFormData {
+  transaction_date: string;
+  type: TransactionType;
+  category: BudgetCategory;
+  label: string;
+  amount: string;
+  status: TransactionStatus;
+  reference: string;
+  notes: string;
+}
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+const MONTHS_FR = [
+  'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+  'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
+];
+
+const INCOME_TYPES: TransactionType[] = ['cotisation', 'revenu', 'subvention', 'budget_alloue'];
+const EXPENSE_TYPES: TransactionType[] = ['depense', 'remboursement'];
+
+const typeConfig: Record<TransactionType, { label: string; color: string; bg: string; isIncome: boolean }> = {
+  cotisation:    { label: 'Cotisation',    color: 'text-blue-700',   bg: 'bg-blue-100',   isIncome: true },
+  budget_alloue: { label: 'Budget alloué', color: 'text-violet-700', bg: 'bg-violet-100', isIncome: true },
+  revenu:        { label: 'Revenu',        color: 'text-green-700',  bg: 'bg-green-100',  isIncome: true },
+  depense:       { label: 'Dépense',       color: 'text-red-700',    bg: 'bg-red-100',    isIncome: false },
+  remboursement: { label: 'Remboursement', color: 'text-orange-700', bg: 'bg-orange-100', isIncome: false },
+  subvention:    { label: 'Subvention',    color: 'text-teal-700',   bg: 'bg-teal-100',   isIncome: true },
+};
+
+const statusConfig: Record<TransactionStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
+  confirme:   { label: 'Confirmé',   color: 'text-green-700', bg: 'bg-green-100', icon: CheckCircle2 },
+  en_attente: { label: 'En attente', color: 'text-amber-700', bg: 'bg-amber-100', icon: Clock },
+  annule:     { label: 'Annulé',     color: 'text-slate-600', bg: 'bg-slate-100', icon: XCircle },
+};
+
+const categoryLabels: Record<BudgetCategory, string> = {
+  cotisations:  'Cotisations',
+  competitions: 'Compétitions',
+  formations:   'Formations',
+  equipements:  'Équipements',
+  location:     'Location',
+  administratif:'Administratif',
+  autre:        'Autre',
+};
+
+const defaultForm: TransactionFormData = {
+  transaction_date: new Date().toISOString().split('T')[0],
+  type: 'cotisation',
+  category: 'cotisations',
+  label: '',
+  amount: '',
+  status: 'confirme',
+  reference: '',
+  notes: '',
+};
+
+const formatAmount = (n: number) =>
+  new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' DT';
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export default function ClubFinancePage() {
+  const { user, profile } = useAuth();
+  const { toasts, addToast, removeToast } = useToast();
+  const supabase = createClient();
+
+  const currentYear = new Date().getFullYear();
+  const currentMonth = new Date().getMonth() + 1;
+
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState<number | null>(null);
+  const [transactions, setTransactions] = useState<ClubTransaction[]>([]);
+  const [budgets, setBudgets] = useState<ClubBudget[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [formData, setFormData] = useState<TransactionFormData>(defaultForm);
+  const [saving, setSaving] = useState(false);
+  const [filterType, setFilterType] = useState<TransactionType | 'all'>('all');
+  const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'budgets'>('overview');
+
+  // ─── Data Fetching ─────────────────────────────────────────────────────────
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [txRes, budgetRes] = await Promise.all([
+        supabase
+          .from('club_transactions')
+          .select('*')
+          .eq('year', selectedYear)
+          .order('transaction_date', { ascending: false }),
+        supabase
+          .from('club_budgets')
+          .select('*')
+          .eq('year', selectedYear)
+          .order('month', { ascending: true }),
+      ]);
+
+      if (txRes.error) throw txRes.error;
+      if (budgetRes.error) throw budgetRes.error;
+
+      setTransactions((txRes.data as ClubTransaction[]) || []);
+      setBudgets((budgetRes.data as ClubBudget[]) || []);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Erreur de chargement';
+      addToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedYear]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
+
+  // ─── Computed Values ───────────────────────────────────────────────────────
+
+  const filteredTransactions = useMemo(() => {
+    let list = transactions;
+    if (selectedMonth) list = list.filter(t => t.month === selectedMonth);
+    if (filterType !== 'all') list = list.filter(t => t.type === filterType);
+    return list;
+  }, [transactions, selectedMonth, filterType]);
+
+  const summary = useMemo(() => {
+    const confirmed = transactions.filter(t => t.status !== 'annule');
+    const totalRevenu = confirmed.filter(t => INCOME_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
+    const totalDepense = confirmed.filter(t => EXPENSE_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
+    const totalCotisations = confirmed.filter(t => t.type === 'cotisation').reduce((s, t) => s + t.amount, 0);
+    const solde = totalRevenu - totalDepense;
+    const pending = transactions.filter(t => t.status === 'en_attente').reduce((s, t) => s + t.amount, 0);
+    return { totalRevenu, totalDepense, totalCotisations, solde, pending };
+  }, [transactions]);
+
+  const monthlyBreakdown = useMemo((): MonthlyBreakdown[] => {
+    return MONTHS_FR.map((label, idx) => {
+      const m = idx + 1;
+      const monthTx = transactions.filter(t => t.month === m && t.status !== 'annule');
+      const revenus = monthTx.filter(t => INCOME_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
+      const depenses = monthTx.filter(t => EXPENSE_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
+      const cotisations = monthTx.filter(t => t.type === 'cotisation').reduce((s, t) => s + t.amount, 0);
+      return { month: m, label: label.slice(0, 3), revenus, depenses, cotisations, solde: revenus - depenses };
+    });
+  }, [transactions]);
+
+  const categoryBreakdown = useMemo(() => {
+    const cats: Record<BudgetCategory, { revenus: number; depenses: number }> = {
+      cotisations: { revenus: 0, depenses: 0 }, competitions: { revenus: 0, depenses: 0 },
+      formations: { revenus: 0, depenses: 0 }, equipements: { revenus: 0, depenses: 0 },
+      location: { revenus: 0, depenses: 0 }, administratif: { revenus: 0, depenses: 0 }, autre: { revenus: 0, depenses: 0 },
+    };
+    transactions.filter(t => t.status !== 'annule').forEach(t => {
+      if (INCOME_TYPES.includes(t.type)) cats[t.category].revenus += t.amount;
+      else cats[t.category].depenses += t.amount;
+    });
+    return Object.entries(cats)
+      .map(([cat, vals]) => ({ cat: cat as BudgetCategory, label: categoryLabels[cat as BudgetCategory], ...vals }))
+      .filter(c => c.revenus > 0 || c.depenses > 0);
+  }, [transactions]);
+
+  // ─── Handlers ──────────────────────────────────────────────────────────────
+
+  const handleSave = async () => {
+    if (!formData.label.trim() || !formData.amount) {
+      addToast('Libellé et montant requis', 'error'); return;
+    }
+    const amt = parseFloat(formData.amount);
+    if (isNaN(amt) || amt <= 0) { addToast('Montant invalide', 'error'); return; }
+
+    setSaving(true);
+    try {
+      const txDate = new Date(formData.transaction_date);
+      const payload = {
+        year: txDate.getFullYear(),
+        month: txDate.getMonth() + 1,
+        transaction_date: formData.transaction_date,
+        type: formData.type,
+        category: formData.category,
+        label: formData.label.trim(),
+        amount: amt,
+        status: formData.status,
+        reference: formData.reference.trim() || null,
+        notes: formData.notes.trim() || null,
+        created_by: user?.id || null,
+      };
+      const { error } = await supabase.from('club_transactions').insert(payload);
+      if (error) throw error;
+      addToast('Transaction enregistrée', 'success');
+      setShowForm(false);
+      setFormData(defaultForm);
+      fetchData();
+    } catch (err: unknown) {
+      addToast(err instanceof Error ? err.message : 'Erreur', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Supprimer cette transaction ?')) return;
+    const { error } = await supabase.from('club_transactions').delete().eq('id', id);
+    if (error) { addToast(error.message, 'error'); return; }
+    addToast('Transaction supprimée', 'success');
+    fetchData();
+  };
+
+  // ─── Render ────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="min-h-screen bg-slate-50" style={{ fontFamily: 'DM Sans, sans-serif' }}>
+      <TopBar />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      <div className="max-w-7xl mx-auto px-4 py-8">
+
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Finance Club</h1>
+            <p className="text-slate-500 text-sm mt-1">Cotisations · Budgets · Revenus & Dépenses</p>
+          </div>
+          <div className="flex items-center gap-3">
+            {/* Year selector */}
+            <div className="relative">
+              <select
+                value={selectedYear}
+                onChange={e => setSelectedYear(Number(e.target.value))}
+                className="appearance-none bg-white border border-slate-200 rounded-xl px-4 py-2 pr-8 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                {[currentYear - 1, currentYear, currentYear + 1].map(y => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+              <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+            </div>
+            <button
+              onClick={() => { setShowForm(true); setFormData(defaultForm); }}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Nouvelle transaction
+            </button>
+            <button onClick={fetchData} className="p-2 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors">
+              <RefreshCw className="w-4 h-4 text-slate-500" />
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-24">
+            <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+          </div>
+        ) : (
+          <>
+            {/* KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+              <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Solde</span>
+                  <div className={`p-2 rounded-xl ${summary.solde >= 0 ? 'bg-green-100' : 'bg-red-100'}`}>
+                    <Wallet className={`w-4 h-4 ${summary.solde >= 0 ? 'text-green-600' : 'text-red-600'}`} />
+                  </div>
+                </div>
+                <p className={`text-2xl font-bold ${summary.solde >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                  {formatAmount(summary.solde)}
+                </p>
+                <p className="text-xs text-slate-400 mt-1">Revenus − Dépenses</p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Revenus</span>
+                  <div className="p-2 bg-blue-100 rounded-xl">
+                    <ArrowUpRight className="w-4 h-4 text-blue-600" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-slate-900">{formatAmount(summary.totalRevenu)}</p>
+                <p className="text-xs text-slate-400 mt-1">Total {selectedYear}</p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Dépenses</span>
+                  <div className="p-2 bg-red-100 rounded-xl">
+                    <ArrowDownRight className="w-4 h-4 text-red-600" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-slate-900">{formatAmount(summary.totalDepense)}</p>
+                <p className="text-xs text-slate-400 mt-1">Total {selectedYear}</p>
+              </div>
+
+              <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Cotisations</span>
+                  <div className="p-2 bg-violet-100 rounded-xl">
+                    <Users className="w-4 h-4 text-violet-600" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-slate-900">{formatAmount(summary.totalCotisations)}</p>
+                {summary.pending > 0 && (
+                  <p className="text-xs text-amber-600 mt-1 font-medium">{formatAmount(summary.pending)} en attente</p>
+                )}
+              </div>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex gap-1 bg-white border border-slate-200 rounded-2xl p-1 mb-6 w-fit">
+              {(['overview', 'transactions', 'budgets'] as const).map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`px-5 py-2 rounded-xl text-sm font-medium transition-all ${
+                    activeTab === tab
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  {tab === 'overview' ? 'Vue d\'ensemble' : tab === 'transactions' ? 'Transactions' : 'Budgets'}
+                </button>
+              ))}
+            </div>
+
+            {/* ── Overview Tab ── */}
+            {activeTab === 'overview' && (
+              <div className="space-y-6">
+                {/* Monthly Chart */}
+                <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
+                  <h2 className="text-base font-semibold text-slate-800 mb-5">Ventilation mensuelle {selectedYear}</h2>
+                  <ResponsiveContainer width="100%" height={280}>
+                    <BarChart data={monthlyBreakdown} barGap={2}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                      <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false}
+                        tickFormatter={v => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)} />
+                      <Tooltip
+                        formatter={(value: number) => [formatAmount(value), '']}
+                        contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: '12px' }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '12px' }} />
+                      <Bar dataKey="revenus" name="Revenus" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="depenses" name="Dépenses" fill="#f87171" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="cotisations" name="Cotisations" fill="#a78bfa" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Monthly Balance Table */}
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                  <div className="px-6 py-4 border-b border-slate-100">
+                    <h2 className="text-base font-semibold text-slate-800">Résumé du solde mensuel</h2>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-slate-50">
+                          <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Mois</th>
+                          <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Cotisations</th>
+                          <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Revenus</th>
+                          <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Dépenses</th>
+                          <th className="text-right px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Solde</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {monthlyBreakdown.map((row, i) => {
+                          const hasData = row.revenus > 0 || row.depenses > 0;
+                          return (
+                            <tr
+                              key={i}
+                              onClick={() => setSelectedMonth(selectedMonth === row.month ? null : row.month)}
+                              className={`cursor-pointer transition-colors ${
+                                selectedMonth === row.month ? 'bg-blue-50' : hasData ? 'hover:bg-slate-50' : 'opacity-40'
+                              } ${row.month === currentMonth && selectedYear === currentYear ? 'font-semibold' : ''}`}
+                            >
+                              <td className="px-6 py-3 text-slate-700">
+                                <span className="flex items-center gap-2">
+                                  {MONTHS_FR[i]}
+                                  {row.month === currentMonth && selectedYear === currentYear && (
+                                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">Actuel</span>
+                                  )}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-right text-violet-700">{row.cotisations > 0 ? formatAmount(row.cotisations) : '—'}</td>
+                              <td className="px-4 py-3 text-right text-blue-700">{row.revenus > 0 ? formatAmount(row.revenus) : '—'}</td>
+                              <td className="px-4 py-3 text-right text-red-600">{row.depenses > 0 ? formatAmount(row.depenses) : '—'}</td>
+                              <td className={`px-6 py-3 text-right font-semibold ${row.solde >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                {hasData ? formatAmount(row.solde) : '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-slate-50 border-t-2 border-slate-200">
+                          <td className="px-6 py-3 font-bold text-slate-800">Total {selectedYear}</td>
+                          <td className="px-4 py-3 text-right font-bold text-violet-700">{formatAmount(summary.totalCotisations)}</td>
+                          <td className="px-4 py-3 text-right font-bold text-blue-700">{formatAmount(summary.totalRevenu)}</td>
+                          <td className="px-4 py-3 text-right font-bold text-red-600">{formatAmount(summary.totalDepense)}</td>
+                          <td className={`px-6 py-3 text-right font-bold text-lg ${summary.solde >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                            {formatAmount(summary.solde)}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Category Breakdown */}
+                {categoryBreakdown.length > 0 && (
+                  <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div className="px-6 py-4 border-b border-slate-100">
+                      <h2 className="text-base font-semibold text-slate-800">Répartition par catégorie</h2>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+                      {categoryBreakdown.map(c => (
+                        <div key={c.cat} className="px-6 py-4">
+                          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{c.label}</p>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm text-blue-700 font-medium">+{formatAmount(c.revenus)}</span>
+                            <span className="text-sm text-red-600 font-medium">−{formatAmount(c.depenses)}</span>
+                          </div>
+                          <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            {(c.revenus + c.depenses) > 0 && (
+                              <div
+                                className="h-full bg-blue-500 rounded-full"
+                                style={{ width: `${(c.revenus / (c.revenus + c.depenses)) * 100}%` }}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Transactions Tab ── */}
+            {activeTab === 'transactions' && (
+              <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                {/* Filters */}
+                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <Filter className="w-4 h-4 text-slate-400" />
+                    <span className="text-sm text-slate-500">Filtrer :</span>
+                  </div>
+                  {/* Month filter */}
+                  <div className="relative">
+                    <select
+                      value={selectedMonth ?? ''}
+                      onChange={e => setSelectedMonth(e.target.value ? Number(e.target.value) : null)}
+                      className="appearance-none bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 pr-7 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Tous les mois</option>
+                      {MONTHS_FR.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+                    </select>
+                    <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400 pointer-events-none" />
+                  </div>
+                  {/* Type filter */}
+                  <div className="relative">
+                    <select
+                      value={filterType}
+                      onChange={e => setFilterType(e.target.value as TransactionType | 'all')}
+                      className="appearance-none bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 pr-7 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="all">Tous les types</option>
+                      {Object.entries(typeConfig).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                    </select>
+                    <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400 pointer-events-none" />
+                  </div>
+                  <span className="ml-auto text-xs text-slate-400">{filteredTransactions.length} transaction(s)</span>
+                </div>
+
+                {filteredTransactions.length === 0 ? (
+                  <div className="py-16 text-center text-slate-400">
+                    <DollarSign className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm">Aucune transaction trouvée</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-slate-50">
+                          <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Libellé</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Type</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Catégorie</th>
+                          <th className="text-right px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Montant</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Statut</th>
+                          <th className="px-4 py-3"></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {filteredTransactions.map(tx => {
+                          const tc = typeConfig[tx.type];
+                          const sc = statusConfig[tx.status];
+                          const StatusIcon = sc.icon;
+                          const isIncome = INCOME_TYPES.includes(tx.type);
+                          return (
+                            <tr key={tx.id} className="hover:bg-slate-50 transition-colors">
+                              <td className="px-6 py-3 text-slate-600 whitespace-nowrap">
+                                {new Date(tx.transaction_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                              </td>
+                              <td className="px-4 py-3 text-slate-800 font-medium max-w-xs truncate">{tx.label}</td>
+                              <td className="px-4 py-3">
+                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tc.bg} ${tc.color}`}>
+                                  {tc.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3 text-slate-500 text-xs">{categoryLabels[tx.category]}</td>
+                              <td className={`px-4 py-3 text-right font-semibold whitespace-nowrap ${isIncome ? 'text-green-700' : 'text-red-600'}`}>
+                                {isIncome ? '+' : '−'}{formatAmount(tx.amount)}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${sc.bg} ${sc.color}`}>
+                                  <StatusIcon className="w-3 h-3" />{sc.label}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3">
+                                <button
+                                  onClick={() => handleDelete(tx.id)}
+                                  className="text-slate-300 hover:text-red-500 transition-colors"
+                                  title="Supprimer"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Budgets Tab ── */}
+            {activeTab === 'budgets' && (
+              <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h2 className="text-base font-semibold text-slate-800">Budgets alloués {selectedYear}</h2>
+                </div>
+                {budgets.length === 0 ? (
+                  <div className="py-16 text-center text-slate-400">
+                    <PiggyBank className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm">Aucun budget défini pour {selectedYear}</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-slate-50">
+                          <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Mois</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Libellé</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Catégorie</th>
+                          <th className="text-right px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Montant alloué</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {budgets.map(b => (
+                          <tr key={b.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="px-6 py-3 text-slate-600">{MONTHS_FR[b.month - 1]}</td>
+                            <td className="px-4 py-3 text-slate-800 font-medium">{b.label}</td>
+                            <td className="px-4 py-3">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                                {categoryLabels[b.category]}
+                              </span>
+                            </td>
+                            <td className="px-6 py-3 text-right font-semibold text-slate-800">{formatAmount(b.allocated_amount)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-slate-50 border-t-2 border-slate-200">
+                          <td colSpan={3} className="px-6 py-3 font-bold text-slate-800">Total budgets alloués</td>
+                          <td className="px-6 py-3 text-right font-bold text-slate-900">
+                            {formatAmount(budgets.reduce((s, b) => s + b.allocated_amount, 0))}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* ── Add Transaction Modal ── */}
+      {showForm && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+              <h2 className="text-base font-semibold text-slate-800">Nouvelle transaction</h2>
+              <button onClick={() => setShowForm(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Date *</label>
+                  <input
+                    type="date"
+                    value={formData.transaction_date}
+                    onChange={e => setFormData(p => ({ ...p, transaction_date: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Montant (DT) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={formData.amount}
+                    onChange={e => setFormData(p => ({ ...p, amount: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Libellé *</label>
+                <input
+                  type="text"
+                  placeholder="Description de la transaction"
+                  value={formData.label}
+                  onChange={e => setFormData(p => ({ ...p, label: e.target.value }))}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Type</label>
+                  <select
+                    value={formData.type}
+                    onChange={e => setFormData(p => ({ ...p, type: e.target.value as TransactionType }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {Object.entries(typeConfig).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Catégorie</label>
+                  <select
+                    value={formData.category}
+                    onChange={e => setFormData(p => ({ ...p, category: e.target.value as BudgetCategory }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {Object.entries(categoryLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Statut</label>
+                  <select
+                    value={formData.status}
+                    onChange={e => setFormData(p => ({ ...p, status: e.target.value as TransactionStatus }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {Object.entries(statusConfig).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Référence</label>
+                  <input
+                    type="text"
+                    placeholder="N° reçu, virement..."
+                    value={formData.reference}
+                    onChange={e => setFormData(p => ({ ...p, reference: e.target.value }))}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">Notes</label>
+                <textarea
+                  rows={2}
+                  placeholder="Remarques optionnelles..."
+                  value={formData.notes}
+                  onChange={e => setFormData(p => ({ ...p, notes: e.target.value }))}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+                />
+              </div>
+            </div>
+            <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3">
+              <button
+                onClick={() => setShowForm(false)}
+                className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Enregistrer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

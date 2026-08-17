@@ -1,0 +1,3 @@
+-- Migration: Athletes Mock Data Seed
+-- Timestamp: 20260408042000
+-- Mock data removed — athletes are created through the application UI
