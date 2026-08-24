@@ -35,7 +35,7 @@ export default function PageTransition({ children }: { children: React.ReactNode
         animate="animate"
         exit="exit"
         transition={pageTransition}
-        style={{ minHeight: '100%', width: '100%' }}
+        className="min-h-full w-full"
       >
         {children}
       </motion.div>
