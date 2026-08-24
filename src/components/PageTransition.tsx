@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 
@@ -25,6 +25,15 @@ export default function PageTransition({ children }: { children: React.ReactNode
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
   const variants = prefersReducedMotion ? reducedVariants : pageVariants;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
+    return <div className="min-h-full w-full">{children}</div>;
+  }
 
   return (
     <AnimatePresence mode="wait" initial={false}>
