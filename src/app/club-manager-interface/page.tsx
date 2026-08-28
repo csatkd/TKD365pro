@@ -155,11 +155,11 @@ export default function ClubManagerInterfacePage() {
   const fetchAthletes = useCallback(async () => {
     const query = supabase
       .from('athletes')
-      .select('id, full_name, belt_grade, gender, weight_category, age_category, status, license_number, club_name')
-      .order('full_name');
+      .select('id, name, belt, gender, weight_category, age_category, status, license_no, club')
+      .order('name');
 
     if (profile?.clubId) {
-      query.ilike('club_name', `%${profile.clubId}%`);
+      query.ilike('club', `%${profile.clubId}%`);
     }
 
     const { data, error } = await query;
@@ -167,13 +167,13 @@ export default function ClubManagerInterfacePage() {
 
     const mapped: AffiliatedAthlete[] = (data || []).map((a: any) => ({
       id: a.id,
-      fullName: a.full_name,
-      beltGrade: a.belt_grade,
+      fullName: a.name,
+      beltGrade: a.belt,
       gender: a.gender,
       weightCategory: a.weight_category,
       ageCategory: a.age_category,
       status: a.status,
-      licenseNumber: a.license_number,
+      licenseNumber: a.license_no,
       discipline: null,
       federalRank: null,
       points: null,

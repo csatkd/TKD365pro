@@ -3,7 +3,7 @@
 
 -- ─── Indexes for performance ──────────────────────────────────────────────────
 
-CREATE INDEX IF NOT EXISTS idx_athletes_club_name ON public.athletes(club_name);
+CREATE INDEX IF NOT EXISTS idx_athletes_club ON public.athletes(club);
 CREATE INDEX IF NOT EXISTS idx_athletes_status ON public.athletes(status);
 CREATE INDEX IF NOT EXISTS idx_athlete_federal_rankings_discipline ON public.athlete_federal_rankings(discipline);
 CREATE INDEX IF NOT EXISTS idx_athlete_tatami_assignments_discipline ON public.athlete_tatami_assignments(discipline);
