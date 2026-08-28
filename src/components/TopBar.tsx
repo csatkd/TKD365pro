@@ -108,6 +108,7 @@ const navLinks = [
   { label: 'Espace Club — Compétitions & Effectif', href: '/club-competition-hub', key: 'nav-club-competition-hub' },
   { label: 'Gestion Athlètes Club — Inscriptions & Paiements', href: '/club-staff-athletes', key: 'nav-club-staff-athletes' },
   { label: '✦ Hub Opérations Club — Profils, Coachs, Membres, Coordonnées, Frais & Communication', href: '/staff-club-hub', key: 'nav-staff-club-hub' },
+  { label: '✦ Panneau Admin Fédéral — Utilisateurs, Compétitions, Modèles, Ressources & Rapports', href: '/federation-management-panel', key: 'nav-federation-management-panel' },
   { label: 'Admin Fédération', href: '/federation-admin-dashboard', key: 'nav-federation-admin-dashboard' },
   { label: 'Hub Administrateur Fédéral', href: '/federation-admin-hub', key: 'nav-federation-admin-hub' },
   { label: '✦ Panneau Staff Unifié — Inscriptions, Compétitions, Rôles, Athlètes, Formations & Notifications', href: '/staff-panel', key: 'nav-staff-panel' },
