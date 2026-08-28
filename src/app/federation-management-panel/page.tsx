@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
@@ -576,10 +577,10 @@ export default function FederationManagementPanel() {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <p className="text-sm text-navy-500">{filteredCompetitions.length} compétition{filteredCompetitions.length !== 1 ? 's' : ''}</p>
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors">
+                  <Link href="/federation-competition-creation" className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors">
                     <Plus size={12} />
                     Nouvelle compétition
-                  </button>
+                  </Link>
                 </div>
 
                 {/* Lifecycle pipeline summary */}
