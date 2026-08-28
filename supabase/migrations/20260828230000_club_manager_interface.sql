@@ -5,7 +5,6 @@
 
 CREATE INDEX IF NOT EXISTS idx_athletes_club ON public.athletes(club);
 CREATE INDEX IF NOT EXISTS idx_athletes_status ON public.athletes(status);
-CREATE INDEX IF NOT EXISTS idx_athlete_federal_rankings_discipline ON public.athlete_federal_rankings(discipline);
 CREATE INDEX IF NOT EXISTS idx_athlete_tatami_assignments_discipline ON public.athlete_tatami_assignments(discipline);
 CREATE INDEX IF NOT EXISTS idx_athlete_tatami_assignments_match_time ON public.athlete_tatami_assignments(match_time);
 CREATE INDEX IF NOT EXISTS idx_participation_fees_payment_status ON public.participation_fees(payment_status);
@@ -45,33 +44,33 @@ BEGIN
 
   IF existing_user_id IS NOT NULL THEN
 
-    -- Sample federal rankings
-    INSERT INTO public.athlete_federal_rankings (id, athlete_name, belt_grade, discipline, category, rank, points, trend)
+    -- Sample federal rankings (using actual columns: athlete_name, athlete_club, total_points, kyorugi_points, poomsae_points, casse_points, rank_position, rank_delta)
+    INSERT INTO public.athlete_federal_rankings (id, athlete_name, athlete_club, total_points, kyorugi_points, poomsae_points, casse_points, rank_position, rank_delta)
     VALUES
-      (gen_random_uuid(), 'Amadou Diallo', 'noire', 'kyorugi', '-68kg Senior', 3, 1250, 'up'),
-      (gen_random_uuid(), 'Fatou Ndiaye', 'rouge', 'poomsae', 'Féminin Senior', 7, 890, 'stable'),
-      (gen_random_uuid(), 'Ibrahima Sow', 'bleue', 'kyorugi', '-58kg Junior', 12, 640, 'up'),
-      (gen_random_uuid(), 'Mariama Bah', 'verte', 'casse', 'Féminin Cadet', 5, 720, 'down'),
-      (gen_random_uuid(), 'Ousmane Camara', 'noire', 'poomsae', 'Masculin Senior', 2, 1480, 'up')
-    ON CONFLICT (id) DO NOTHING;
+      (gen_random_uuid(), 'Amadou Diallo', 'Club TKD Dakar', 1250, 1250, 0, 0, 3, 1),
+      (gen_random_uuid(), 'Fatou Ndiaye', 'Club TKD Dakar', 890, 0, 890, 0, 7, 0),
+      (gen_random_uuid(), 'Ibrahima Sow', 'Club TKD Dakar', 640, 640, 0, 0, 12, 2),
+      (gen_random_uuid(), 'Mariama Bah', 'Club TKD Dakar', 720, 0, 0, 720, 5, -1),
+      (gen_random_uuid(), 'Ousmane Camara', 'Club TKD Dakar', 1480, 0, 1480, 0, 2, 1)
+    ON CONFLICT (athlete_name) DO NOTHING;
 
-    -- Sample season club rankings
-    INSERT INTO public.season_club_rankings (id, season, rank, total_points, gold_medals, silver_medals, bronze_medals)
+    -- Sample season club rankings (using actual columns: season, club_name, rank_position, medals_total, athletes_count)
+    INSERT INTO public.season_club_rankings (id, season, club_name, rank_position, medals_total, athletes_count)
     VALUES
-      (gen_random_uuid(), '2025-2026', 4, 3840, 3, 5, 7),
-      (gen_random_uuid(), '2024-2025', 6, 2950, 2, 3, 5),
-      (gen_random_uuid(), '2023-2024', 8, 2100, 1, 2, 4)
+      (gen_random_uuid(), '2025-2026', 'Club TKD Dakar', 4, 15, 28),
+      (gen_random_uuid(), '2024-2025', 'Club TKD Dakar', 6, 10, 24),
+      (gen_random_uuid(), '2023-2024', 'Club TKD Dakar', 8, 7, 20)
     ON CONFLICT (id) DO NOTHING;
 
     -- Sample tatami assignments
     SELECT id INTO comp_id FROM public.competitions LIMIT 1;
 
     IF comp_id IS NOT NULL THEN
-      INSERT INTO public.athlete_tatami_assignments (id, athlete_name, athlete_club, competition_id, competition_title, tatami_number, discipline, match_time, category, status)
+      INSERT INTO public.athlete_tatami_assignments (id, athlete_name, athlete_club, competition_id, tatami_number, discipline, match_time, category, status)
       VALUES
-        (gen_random_uuid(), 'Amadou Diallo', 'Club TKD Dakar', comp_id, 'Championnat National 2026', 'T-1', 'kyorugi', NOW() + INTERVAL '2 days 09:00', '-68kg Senior', 'scheduled'),
-        (gen_random_uuid(), 'Fatou Ndiaye', 'Club TKD Dakar', comp_id, 'Championnat National 2026', 'T-3', 'poomsae', NOW() + INTERVAL '2 days 10:30', 'Féminin Senior', 'scheduled'),
-        (gen_random_uuid(), 'Ibrahima Sow', 'Club TKD Dakar', comp_id, 'Championnat National 2026', 'T-2', 'kyorugi', NOW() + INTERVAL '2 days 14:00', '-58kg Junior', 'scheduled')
+        (gen_random_uuid(), 'Amadou Diallo', 'Club TKD Dakar', comp_id, 1, 'kyorugi', NOW() + INTERVAL '2 days', '-68kg Senior', 'scheduled'),
+        (gen_random_uuid(), 'Fatou Ndiaye', 'Club TKD Dakar', comp_id, 3, 'poomsae', NOW() + INTERVAL '2 days 1 hour', 'Féminin Senior', 'scheduled'),
+        (gen_random_uuid(), 'Ibrahima Sow', 'Club TKD Dakar', comp_id, 2, 'kyorugi', NOW() + INTERVAL '2 days 4 hours', '-58kg Junior', 'scheduled')
       ON CONFLICT (id) DO NOTHING;
     END IF;
 

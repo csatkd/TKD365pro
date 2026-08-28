@@ -186,22 +186,33 @@ export default function ClubManagerInterfacePage() {
   const fetchRoster = useCallback(async () => {
     const { data, error } = await supabase
       .from('athlete_federal_rankings')
-      .select('id, athlete_name, belt_grade, discipline, category, rank, points, trend')
-      .order('rank', { ascending: true });
+      .select('id, athlete_name, athlete_club, total_points, kyorugi_points, poomsae_points, casse_points, rank_position, rank_delta')
+      .order('rank_position', { ascending: true });
 
     if (error) { addToast({ type: 'error', message: 'Erreur chargement roster' }); return; }
 
-    const mapped: RosterEntry[] = (data || []).map((r: any) => ({
-      id: r.id,
-      athleteName: r.athlete_name,
-      beltGrade: r.belt_grade,
-      discipline: r.discipline,
-      category: r.category,
-      status: 'actif',
-      federalRank: r.rank,
-      points: r.points,
-      trend: (r.trend as 'up' | 'down' | 'stable') || 'stable',
-    }));
+    const mapped: RosterEntry[] = (data || []).map((r: any) => {
+      // Determine dominant discipline from points
+      const disciplines = [
+        { name: 'kyorugi', pts: r.kyorugi_points || 0 },
+        { name: 'poomsae', pts: r.poomsae_points || 0 },
+        { name: 'casse',   pts: r.casse_points || 0 },
+      ];
+      const dominant = disciplines.reduce((a, b) => a.pts >= b.pts ? a : b);
+      const discipline = dominant.pts > 0 ? dominant.name : null;
+      const trend: 'up' | 'down' | 'stable' = (r.rank_delta || 0) > 0 ? 'up' : (r.rank_delta || 0) < 0 ? 'down' : 'stable';
+      return {
+        id: r.id,
+        athleteName: r.athlete_name,
+        beltGrade: null,
+        discipline,
+        category: null,
+        status: 'actif',
+        federalRank: r.rank_position,
+        points: r.total_points,
+        trend,
+      };
+    });
     setRoster(mapped);
   }, []);
 
@@ -283,7 +294,7 @@ export default function ClubManagerInterfacePage() {
   const fetchClubRankings = useCallback(async () => {
     const { data, error } = await supabase
       .from('season_club_rankings')
-      .select('season, rank, total_points, gold_medals, silver_medals, bronze_medals')
+      .select('season, rank_position, medals_total, athletes_count')
       .order('season', { ascending: false })
       .limit(5);
 
@@ -291,9 +302,9 @@ export default function ClubManagerInterfacePage() {
 
     const mapped: ClubRanking[] = (data || []).map((r: any) => ({
       season: r.season,
-      rank: r.rank,
-      points: r.total_points,
-      medals: (r.gold_medals || 0) + (r.silver_medals || 0) + (r.bronze_medals || 0),
+      rank: r.rank_position,
+      points: null,
+      medals: r.medals_total || 0,
     }));
     setClubRankings(mapped);
   }, []);
