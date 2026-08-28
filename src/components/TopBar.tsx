@@ -59,6 +59,7 @@ const navLinks = [
   { label: 'Espace Coach — Athlètes & Compétitions', href: '/coach-screen', key: 'nav-coach-screen' },
   { label: 'Espace Coach — Compétitions & Progression', href: '/coach-competition-hub', key: 'nav-coach-competition-hub' },
   { label: 'Portail Coach — Gestion Club', href: '/coach-portal', key: 'nav-coach-portal' },
+  { label: '✦ Interface Coach Dédiée — Équipes, Roster, Calendrier, Tatamis & Métriques par Discipline', href: '/coach-interface', key: 'nav-coach-interface' },
   { label: 'Portail Coach Dédié — Athlètes, Roster & Exercices', href: '/coach-dedicated-portal', key: 'nav-coach-dedicated-portal' },
   { label: 'Workspace Coach — Roster, Ceintures & Compétitions', href: '/coach-workspace', key: 'nav-coach-workspace' },
   { label: 'Matching Coach — Athlète', href: '/coach-athlete-matching', key: 'nav-coach-athlete-matching' },
