@@ -9,13 +9,13 @@
     "orientation": "portrait-primary",
     "icons": [
         {
-            "src": "/assets/images/tkd365-pro_logo-1787957381126.jpg",
+            "src": "/assets/images/tkd365-pro_logo-1787957938428.jpg",
             "sizes": "192x192",
             "type": "image/jpeg",
             "purpose": "any maskable"
         },
         {
-            "src": "/assets/images/tkd365-pro_logo-1787957381126.jpg",
+            "src": "/assets/images/tkd365-pro_logo-1787957938428.jpg",
             "sizes": "512x512",
             "type": "image/jpeg",
             "purpose": "any maskable"
