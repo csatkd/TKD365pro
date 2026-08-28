@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
-import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap, X, Save, AlertTriangle, Mail, User, Building2, MapPin, Copy, Calendar, AlignLeft } from 'lucide-react';
+import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap, X, Save, AlertTriangle, Mail, User, Building2, MapPin, Copy, Calendar, AlignLeft, Upload, Link as LinkIcon, Filter } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,17 +78,60 @@ const EMPTY_TEMPLATE_FORM: TemplateForm = {
   weigh_in_deadline_days: 1,
 };
 
+// ─── Extended ResourceItem type ───────────────────────────────────────────────
+
 interface ResourceItem {
   id: string;
   title: string;
-  type: 'document' | 'video' | 'form' | 'guide' | 'regulation';
+  resource_type: 'document' | 'guide' | 'regulation' | 'form' | 'template' | 'video';
   category: string;
-  url: string | null;
-  file_size: string | null;
-  downloads: number;
-  created_at: string;
+  file_name: string | null;
+  file_size: number | null;
+  external_url: string | null;
   is_public: boolean;
+  downloads: number;
+  version: string | null;
+  description: string | null;
+  tags: string[];
+  uploaded_by: string | null;
+  created_at: string;
 }
+
+interface ResourceForm {
+  title: string;
+  description: string;
+  resource_type: 'document' | 'guide' | 'regulation' | 'form' | 'template' | 'video';
+  category: string;
+  external_url: string;
+  is_public: boolean;
+  version: string;
+  tags: string;
+}
+
+const EMPTY_RESOURCE_FORM: ResourceForm = {
+  title: '',
+  description: '',
+  resource_type: 'document',
+  category: 'Administratif',
+  external_url: '',
+  is_public: true,
+  version: '1.0',
+  tags: '',
+};
+
+const RESOURCE_CATEGORIES = [
+  'Réglements', 'Formation', 'Formulaires', 'Gouvernance',
+  'Médical', 'Compétitions', 'Technique', 'Administratif',
+];
+
+const RESOURCE_TYPE_LABELS: Record<string, string> = {
+  document: 'Document',
+  guide: 'Guide',
+  regulation: 'Règlement',
+  form: 'Formulaire',
+  template: 'Modèle',
+  video: 'Vidéo',
+};
 
 interface SystemReport {
   id: string;
@@ -148,12 +191,12 @@ const FALLBACK_TEMPLATES: EventTemplate[] = [
 ];
 
 const FALLBACK_RESOURCES: ResourceItem[] = [
-  { id: '1', title: 'Règlement Officiel Kyorugi 2026', type: 'regulation', category: 'Réglements', url: null, file_size: '2.4 MB', downloads: 1247, created_at: '2026-01-15', is_public: true },
-  { id: '2', title: 'Guide Arbitrage Poomsae', type: 'guide', category: 'Formation', url: null, file_size: '5.1 MB', downloads: 834, created_at: '2026-02-01', is_public: true },
-  { id: '3', title: 'Formulaire Inscription Compétition', type: 'form', category: 'Formulaires', url: null, file_size: '0.3 MB', downloads: 2156, created_at: '2026-01-01', is_public: true },
-  { id: '4', title: 'Vidéo Formation Juges Cassé', type: 'video', category: 'Formation', url: null, file_size: '145 MB', downloads: 312, created_at: '2026-03-10', is_public: false },
-  { id: '5', title: 'Charte Fédérale 2026', type: 'document', category: 'Gouvernance', url: null, file_size: '1.8 MB', downloads: 567, created_at: '2026-01-01', is_public: true },
-  { id: '6', title: 'Protocole Médical Compétitions', type: 'document', category: 'Médical', url: null, file_size: '0.9 MB', downloads: 423, created_at: '2026-04-01', is_public: false },
+  { id: '1', title: 'Règlement Officiel Kyorugi 2026', resource_type: 'regulation', category: 'Réglements', file_name: 'reglement_kyorugi_2026.pdf', file_size: 2457600, external_url: null, downloads: 1247, created_at: '2026-01-15', is_public: true, version: '2.0', description: 'Règlement complet pour les compétitions Kyorugi', tags: ['kyorugi', 'officiel'], uploaded_by: null },
+  { id: '2', title: 'Guide Arbitrage Poomsae', resource_type: 'guide', category: 'Formation', file_name: 'guide_arbitrage_poomsae.pdf', file_size: 5345280, external_url: null, downloads: 834, created_at: '2026-02-01', is_public: true, version: '1.3', description: 'Manuel complet pour les arbitres Poomsae', tags: ['poomsae', 'arbitrage'], uploaded_by: null },
+  { id: '3', title: 'Formulaire Inscription Compétition', resource_type: 'form', category: 'Formulaires', file_name: 'formulaire_inscription.pdf', file_size: 307200, external_url: null, downloads: 2156, created_at: '2026-01-01', is_public: true, version: '3.1', description: 'Formulaire officiel d\'inscription aux compétitions', tags: ['inscription'], uploaded_by: null },
+  { id: '4', title: 'Modèle Compétition Nationale Standard', resource_type: 'template', category: 'Compétitions', file_name: 'modele_competition_nationale.docx', file_size: 245760, external_url: null, downloads: 312, created_at: '2026-03-10', is_public: true, version: '1.0', description: 'Modèle de compétition nationale Kyorugi', tags: ['kyorugi', 'modèle'], uploaded_by: null },
+  { id: '5', title: 'Charte Fédérale 2026', resource_type: 'document', category: 'Gouvernance', file_name: 'charte_federale_2026.pdf', file_size: 1887436, external_url: null, downloads: 567, created_at: '2026-01-01', is_public: true, version: '4.0', description: 'Document officiel de gouvernance fédérale', tags: ['gouvernance', 'officiel'], uploaded_by: null },
+  { id: '6', title: 'Protocole Médical Compétitions', resource_type: 'document', category: 'Médical', file_name: 'protocole_medical.pdf', file_size: 921600, external_url: null, downloads: 423, created_at: '2026-04-01', is_public: false, version: '2.1', description: 'Procédures médicales pour les compétitions', tags: ['médical', 'sécurité'], uploaded_by: null },
 ];
 
 const FALLBACK_REPORTS: SystemReport[] = [
@@ -225,6 +268,7 @@ const RESOURCE_TYPE_ICONS: Record<string, React.ReactNode> = {
   form:       <Edit2 size={14} className="text-green-600" />,
   guide:      <BookOpen size={14} className="text-purple-600" />,
   regulation: <Shield size={14} className="text-orange-600" />,
+  template:   <Layers size={14} className="text-teal-600" />,
 };
 
 const REPORT_TYPE_ICONS: Record<string, React.ReactNode> = {
@@ -1159,6 +1203,407 @@ function DeleteTemplateModal({
   );
 }
 
+// ─── Resource Form Modal ──────────────────────────────────────────────────────
+
+function ResourceFormModal({
+  mode,
+  initial,
+  onClose,
+  onSuccess,
+}: {
+  mode: 'create' | 'edit';
+  initial?: ResourceItem;
+  onClose: () => void;
+  onSuccess: (res: ResourceItem) => void;
+}) {
+  const [form, setForm] = useState<ResourceForm>(() => {
+    if (initial) {
+      return {
+        title: initial.title,
+        description: initial.description || '',
+        resource_type: initial.resource_type,
+        category: initial.category,
+        external_url: initial.external_url || '',
+        is_public: initial.is_public,
+        version: initial.version || '1.0',
+        tags: (initial.tags || []).join(', '),
+      };
+    }
+    return EMPTY_RESOURCE_FORM;
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.title.trim()) {
+      setError('Le titre est obligatoire.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      const tagsArray = form.tags
+        .split(',')
+        .map(t => t.trim())
+        .filter(Boolean);
+
+      const payload = {
+        title: form.title.trim(),
+        description: form.description.trim() || null,
+        resource_type: form.resource_type,
+        category: form.category,
+        external_url: form.external_url.trim() || null,
+        is_public: form.is_public,
+        version: form.version.trim() || '1.0',
+        tags: tagsArray,
+        uploaded_by: user?.id || null,
+      };
+
+      if (mode === 'edit' && initial) {
+        const { data, error: updateErr } = await supabase
+          .from('federation_resources')
+          .update(payload)
+          .eq('id', initial.id)
+          .select('id, title, resource_type, category, file_name, file_size, external_url, is_public, downloads, version, description, tags, uploaded_by, created_at')
+          .single();
+        if (updateErr) throw updateErr;
+        if (data) onSuccess(data as ResourceItem);
+      } else {
+        const { data, error: insertErr } = await supabase
+          .from('federation_resources')
+          .insert({ ...payload, downloads: 0 })
+          .select('id, title, resource_type, category, file_name, file_size, external_url, is_public, downloads, version, description, tags, uploaded_by, created_at')
+          .single();
+        if (insertErr) throw insertErr;
+        if (data) onSuccess(data as ResourceItem);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Erreur lors de l\'enregistrement.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl border border-navy-100 max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100 sticky top-0 bg-white z-10">
+          <div className="flex items-center gap-3">
+            <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${mode === 'create' ? 'from-primary to-orange-600' : 'from-blue-500 to-blue-700'} flex items-center justify-center shadow-sm`}>
+              {mode === 'create' ? <Plus size={16} className="text-white" /> : <Edit2 size={16} className="text-white" />}
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-navy-900">
+                {mode === 'create' ? 'Ajouter une ressource' : 'Modifier la ressource'}
+              </h2>
+              <p className="text-xs text-navy-400">Bibliothèque Ressources Fédérales</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          {error && (
+            <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          {/* Title */}
+          <div>
+            <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+              <FileText size={11} className="inline mr-1" />
+              Titre <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.title}
+              onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+              placeholder="ex: Règlement Officiel Kyorugi 2026"
+              className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              required
+            />
+          </div>
+
+          {/* Type + Category */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Tag size={11} className="inline mr-1" />
+                Type <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.resource_type}
+                onChange={e => setForm(f => ({ ...f, resource_type: e.target.value as ResourceForm['resource_type'] }))}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700"
+              >
+                {Object.entries(RESOURCE_TYPE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Filter size={11} className="inline mr-1" />
+                Catégorie <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.category}
+                onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700"
+              >
+                {RESOURCE_CATEGORIES.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+              <AlignLeft size={11} className="inline mr-1" />
+              Description
+            </label>
+            <textarea
+              value={form.description}
+              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+              placeholder="Description de la ressource…"
+              rows={2}
+              className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+            />
+          </div>
+
+          {/* External URL */}
+          <div>
+            <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+              <LinkIcon size={11} className="inline mr-1" />
+              URL externe (optionnel)
+            </label>
+            <input
+              type="url"
+              value={form.external_url}
+              onChange={e => setForm(f => ({ ...f, external_url: e.target.value }))}
+              placeholder="https://…"
+              className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            />
+          </div>
+
+          {/* Version + Tags */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Star size={11} className="inline mr-1" />
+                Version
+              </label>
+              <input
+                type="text"
+                value={form.version}
+                onChange={e => setForm(f => ({ ...f, version: e.target.value }))}
+                placeholder="ex: 1.0"
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Tag size={11} className="inline mr-1" />
+                Tags (séparés par virgule)
+              </label>
+              <input
+                type="text"
+                value={form.tags}
+                onChange={e => setForm(f => ({ ...f, tags: e.target.value }))}
+                placeholder="ex: kyorugi, officiel"
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+            </div>
+          </div>
+
+          {/* Visibility */}
+          <div className="flex items-center gap-3 p-3 bg-navy-50 rounded-lg border border-navy-100">
+            <button
+              type="button"
+              onClick={() => setForm(f => ({ ...f, is_public: !f.is_public }))}
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${form.is_public ? 'bg-green-500' : 'bg-navy-300'}`}
+            >
+              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform shadow ${form.is_public ? 'translate-x-4' : 'translate-x-0.5'}`} />
+            </button>
+            <div>
+              <p className="text-xs font-semibold text-navy-700">
+                {form.is_public ? <><Globe size={11} className="inline mr-1 text-green-600" />Ressource publique</> : <><Lock size={11} className="inline mr-1 text-navy-500" />Ressource privée</>}
+              </p>
+              <p className="text-xs text-navy-400">
+                {form.is_public ? 'Visible par tous les utilisateurs authentifiés' : 'Visible uniquement par le staff fédéral'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-navy-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm disabled:opacity-60"
+            >
+              {saving ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Save size={14} />}
+              {saving ? 'Enregistrement…' : mode === 'create' ? 'Ajouter la ressource' : 'Enregistrer'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Delete Resource Modal ────────────────────────────────────────────────────
+
+function DeleteResourceModal({
+  resource,
+  onClose,
+  onConfirm,
+  loading,
+}: {
+  resource: ResourceItem;
+  onClose: () => void;
+  onConfirm: () => void;
+  loading: boolean;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-navy-100 p-6 text-center">
+        <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+          <Trash2 size={22} className="text-red-500" />
+        </div>
+        <h3 className="text-base font-bold text-navy-900 mb-1">Supprimer la ressource</h3>
+        <p className="text-sm text-navy-500 mb-1">
+          <span className="font-medium text-navy-700">"{resource.title}"</span>
+        </p>
+        <p className="text-xs text-navy-400 mb-5">Cette action est irréversible. La ressource sera définitivement supprimée.</p>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onClose}
+            className="flex-1 px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={onConfirm}
+            disabled={loading}
+            className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors shadow-sm disabled:opacity-60"
+          >
+            {loading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Trash2 size={14} />}
+            Supprimer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── View Resource Modal ──────────────────────────────────────────────────────
+
+function ViewResourceModal({
+  resource,
+  onClose,
+  onEdit,
+}: {
+  resource: ResourceItem;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const formatBytes = (bytes: number | null) => {
+    if (!bytes) return '—';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1048576).toFixed(1)} MB`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-navy-100">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-navy-50 flex items-center justify-center">
+              {RESOURCE_TYPE_ICONS[resource.resource_type]}
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-navy-900 leading-tight">{resource.title}</h2>
+              <p className="text-xs text-navy-400">{RESOURCE_TYPE_LABELS[resource.resource_type]} · v{resource.version || '1.0'}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="px-6 py-5 space-y-4">
+          {resource.description && (
+            <p className="text-sm text-navy-600 bg-navy-50 p-3 rounded-lg border border-navy-100">{resource.description}</p>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: 'Catégorie', value: resource.category, icon: <Filter size={12} /> },
+              { label: 'Accès', value: resource.is_public ? 'Public' : 'Privé', icon: resource.is_public ? <Globe size={12} className="text-green-600" /> : <Lock size={12} /> },
+              { label: 'Téléchargements', value: resource.downloads.toLocaleString('fr-FR'), icon: <Download size={12} /> },
+              { label: 'Taille', value: formatBytes(resource.file_size), icon: <FileText size={12} /> },
+              { label: 'Ajouté le', value: new Date(resource.created_at).toLocaleDateString('fr-FR'), icon: <Calendar size={12} /> },
+              { label: 'Fichier', value: resource.file_name || '—', icon: <Upload size={12} /> },
+            ].map(item => (
+              <div key={item.label} className="p-3 bg-navy-50 rounded-lg border border-navy-100">
+                <div className="flex items-center gap-1.5 text-xs text-navy-400 mb-1">{item.icon}{item.label}</div>
+                <p className="text-sm font-medium text-navy-700 truncate">{item.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {(resource.tags || []).length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {resource.tags.map(tag => (
+                <span key={tag} className="px-2 py-0.5 bg-primary/10 text-primary rounded-full text-xs font-medium">#{tag}</span>
+              ))}
+            </div>
+          )}
+
+          {resource.external_url && (
+            <a
+              href={resource.external_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 text-sm text-primary hover:underline"
+            >
+              <LinkIcon size={13} />
+              Ouvrir le lien externe
+            </a>
+          )}
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-navy-100">
+            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors">
+              Fermer
+            </button>
+            <button onClick={onEdit} className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors shadow-sm">
+              <Edit2 size={14} />
+              Modifier
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function FederationManagementPanel() {
@@ -1198,7 +1643,14 @@ export default function FederationManagementPanel() {
 
   // Resources state
   const [resources, setResources] = useState<ResourceItem[]>(FALLBACK_RESOURCES);
+  const [resourcesLoading, setResourcesLoading] = useState(false);
   const [resourceTypeFilter, setResourceTypeFilter] = useState<string>('all');
+  const [resourceCategoryFilter, setResourceCategoryFilter] = useState<string>('all');
+  const [showCreateResource, setShowCreateResource] = useState(false);
+  const [editingResource, setEditingResource] = useState<ResourceItem | null>(null);
+  const [viewingResource, setViewingResource] = useState<ResourceItem | null>(null);
+  const [deletingResource, setDeletingResource] = useState<ResourceItem | null>(null);
+  const [deleteResourceLoading, setDeleteResourceLoading] = useState(false);
 
   // Reports state
   const [reports, setReports] = useState<SystemReport[]>(FALLBACK_REPORTS);
@@ -1251,12 +1703,33 @@ export default function FederationManagementPanel() {
     }
   }, []);
 
+  // ─── Resource CRUD Actions ──────────────────────────────────────────────────
+
+  const fetchResources = useCallback(async () => {
+    setResourcesLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('federation_resources')
+        .select('id, title, resource_type, category, file_name, file_size, external_url, is_public, downloads, version, description, tags, uploaded_by, created_at')
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      if (data && data.length > 0) setResources(data as ResourceItem[]);
+    } catch {
+      // fallback to static data already set
+    } finally {
+      setResourcesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isAuthorized) return;
     fetchUsers();
     fetchCompetitions();
     fetchTemplates();
-  }, [isAuthorized, fetchUsers, fetchCompetitions, fetchTemplates]);
+    fetchResources();
+  }, [isAuthorized, fetchUsers, fetchCompetitions, fetchTemplates, fetchResources]);
 
   // ─── Filtered data ──────────────────────────────────────────────────────────
 
@@ -1286,9 +1759,10 @@ export default function FederationManagementPanel() {
   });
 
   const filteredResources = resources.filter(r => {
-    const matchSearch = !search || r.title.toLowerCase().includes(search.toLowerCase()) || r.category.toLowerCase().includes(search.toLowerCase());
-    const matchType = resourceTypeFilter === 'all' || r.type === resourceTypeFilter;
-    return matchSearch && matchType;
+    const matchSearch = !search || r.title.toLowerCase().includes(search.toLowerCase()) || r.category.toLowerCase().includes(search.toLowerCase()) || (r.description?.toLowerCase().includes(search.toLowerCase()));
+    const matchType = resourceTypeFilter === 'all' || r.resource_type === resourceTypeFilter;
+    const matchCat = resourceCategoryFilter === 'all' || r.category === resourceCategoryFilter;
+    return matchSearch && matchType && matchCat;
   });
 
   const filteredReports = reports.filter(r =>
@@ -1374,8 +1848,45 @@ export default function FederationManagementPanel() {
     addToast({ type: 'success', message: `Génération du rapport ${reportType} lancée…` });
   };
 
-  const handleDownloadResource = (title: string) => {
-    addToast({ type: 'success', message: `Téléchargement de "${title}" démarré` });
+  const handleDownloadResource = (res: ResourceItem) => {
+    if (res.external_url) {
+      window.open(res.external_url, '_blank');
+    } else {
+      addToast({ type: 'success', message: `Téléchargement de "${res.title}" démarré` });
+    }
+  };
+
+  const handleResourceCreated = (res: ResourceItem) => {
+    setResources(prev => [res, ...prev]);
+    setShowCreateResource(false);
+    addToast({ type: 'success', message: `Ressource "${res.title}" ajoutée avec succès` });
+  };
+
+  const handleResourceEdited = (res: ResourceItem) => {
+    setResources(prev => prev.map(r => r.id === res.id ? res : r));
+    setEditingResource(null);
+    setViewingResource(null);
+    addToast({ type: 'success', message: `Ressource "${res.title}" mise à jour` });
+  };
+
+  const handleDeleteResource = async () => {
+    if (!deletingResource) return;
+    setDeleteResourceLoading(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('federation_resources')
+        .delete()
+        .eq('id', deletingResource.id);
+      if (error) throw error;
+      setResources(prev => prev.filter(r => r.id !== deletingResource.id));
+      addToast({ type: 'success', message: `Ressource "${deletingResource.title}" supprimée` });
+      setDeletingResource(null);
+    } catch (err: any) {
+      addToast({ type: 'error', message: err.message || 'Erreur lors de la suppression' });
+    } finally {
+      setDeleteResourceLoading(false);
+    }
   };
 
   // ─── Guard ──────────────────────────────────────────────────────────────────
@@ -1463,6 +1974,38 @@ export default function FederationManagementPanel() {
         />
       )}
 
+      {/* Modals — Resources */}
+      {showCreateResource && (
+        <ResourceFormModal
+          mode="create"
+          onClose={() => setShowCreateResource(false)}
+          onSuccess={handleResourceCreated}
+        />
+      )}
+      {editingResource && (
+        <ResourceFormModal
+          mode="edit"
+          initial={editingResource}
+          onClose={() => setEditingResource(null)}
+          onSuccess={handleResourceEdited}
+        />
+      )}
+      {viewingResource && !editingResource && (
+        <ViewResourceModal
+          resource={viewingResource}
+          onClose={() => setViewingResource(null)}
+          onEdit={() => { setEditingResource(viewingResource); setViewingResource(null); }}
+        />
+      )}
+      {deletingResource && (
+        <DeleteResourceModal
+          resource={deletingResource}
+          onClose={() => setDeletingResource(null)}
+          onConfirm={handleDeleteResource}
+          loading={deleteResourceLoading}
+        />
+      )}
+
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
         {/* ── Header ── */}
@@ -1478,7 +2021,7 @@ export default function FederationManagementPanel() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => { fetchUsers(); fetchCompetitions(); fetchTemplates(); addToast({ type: 'success', message: 'Données actualisées' }); }}
+              onClick={() => { fetchUsers(); fetchCompetitions(); fetchTemplates(); fetchResources(); addToast({ type: 'success', message: 'Données actualisées' }); }}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
             >
               <RefreshCw size={14} />
@@ -1598,20 +2141,34 @@ export default function FederationManagementPanel() {
               )}
 
               {activeTab === 'resources' && (
-                <select value={resourceTypeFilter} onChange={e => setResourceTypeFilter(e.target.value)} className="px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700">
-                  <option value="all">Tous les types</option>
-                  <option value="document">Document</option>
-                  <option value="video">Vidéo</option>
-                  <option value="form">Formulaire</option>
-                  <option value="guide">Guide</option>
-                  <option value="regulation">Règlement</option>
-                </select>
+                <>
+                  <select value={resourceTypeFilter} onChange={e => setResourceTypeFilter(e.target.value)} className="px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700">
+                    <option value="all">Tous les types</option>
+                    <option value="document">Document</option>
+                    <option value="guide">Guide</option>
+                    <option value="regulation">Règlement</option>
+                    <option value="form">Formulaire</option>
+                    <option value="template">Modèle</option>
+                    <option value="video">Vidéo</option>
+                  </select>
+                  <select value={resourceCategoryFilter} onChange={e => setResourceCategoryFilter(e.target.value)} className="px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700">
+                    <option value="all">Toutes catégories</option>
+                    {RESOURCE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <button
+                    onClick={() => setShowCreateResource(true)}
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    <Plus size={14} />
+                    Ajouter ressource
+                  </button>
+                </>
               )}
 
-              {(activeTab === 'resources' || activeTab === 'reports') && (
+              {activeTab === 'reports' && (
                 <button className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm whitespace-nowrap">
                   <Plus size={14} />
-                  {activeTab === 'resources' ? 'Ajouter ressource' : 'Générer rapport'}
+                  Générer rapport
                 </button>
               )}
             </div>
@@ -1990,81 +2547,140 @@ export default function FederationManagementPanel() {
             {/* ══════════════════════════════════════════════════════════════ */}
             {activeTab === 'resources' && (
               <div>
+                {/* Stats bar */}
                 <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm text-navy-500">{filteredResources.length} ressource{filteredResources.length !== 1 ? 's' : ''}</p>
-                </div>
-                <div className="overflow-x-auto rounded-lg border border-navy-100">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-navy-50 border-b border-navy-100">
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide">Ressource</th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide hidden sm:table-cell">Catégorie</th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide hidden md:table-cell">Taille</th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide hidden lg:table-cell">Téléchargements</th>
-                        <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide">Accès</th>
-                        <th className="text-right px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-navy-50">
-                      {filteredResources.map((res) => (
-                        <tr key={res.id} className="hover:bg-navy-50/50 transition-colors">
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-lg bg-navy-50 flex items-center justify-center shrink-0">
-                                {RESOURCE_TYPE_ICONS[res.type]}
-                              </div>
-                              <div>
-                                <p className="font-medium text-navy-800 text-sm leading-tight">{res.title}</p>
-                                <p className="text-xs text-navy-400 capitalize">{res.type}</p>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 hidden sm:table-cell">
-                            <span className="text-xs text-navy-600 bg-navy-50 px-2 py-0.5 rounded-full">{res.category}</span>
-                          </td>
-                          <td className="px-4 py-3 hidden md:table-cell">
-                            <span className="text-xs text-navy-500 font-mono">{res.file_size || '—'}</span>
-                          </td>
-                          <td className="px-4 py-3 hidden lg:table-cell">
-                            <div className="flex items-center gap-1 text-xs text-navy-500">
-                              <Download size={11} className="text-navy-400" />
-                              {res.downloads.toLocaleString('fr-FR')}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${res.is_public ? 'bg-green-50 text-green-700' : 'bg-slate-50 text-slate-600'}`}>
-                              {res.is_public ? <Globe size={10} /> : <Lock size={10} />}
-                              {res.is_public ? 'Public' : 'Privé'}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                onClick={() => handleDownloadResource(res.title)}
-                                className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors"
-                                title="Télécharger"
-                              >
-                                <Download size={14} />
-                              </button>
-                              <button className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors" title="Modifier">
-                                <Edit2 size={14} />
-                              </button>
-                              <button className="p-1.5 rounded-lg hover:bg-red-50 text-navy-400 hover:text-red-600 transition-colors" title="Supprimer">
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {filteredResources.length === 0 && (
-                    <div className="py-12 text-center">
-                      <BookOpen size={32} className="mx-auto text-navy-200 mb-2" />
-                      <p className="text-sm text-navy-400">Aucune ressource trouvée</p>
+                  <div className="flex items-center gap-4">
+                    <p className="text-sm text-navy-500">
+                      {resourcesLoading ? 'Chargement…' : `${filteredResources.length} ressource${filteredResources.length !== 1 ? 's' : ''}`}
+                    </p>
+                    <div className="hidden sm:flex items-center gap-2">
+                      {(['document','guide','regulation','form','template'] as const).map(type => {
+                        const count = resources.filter(r => r.resource_type === type).length;
+                        if (!count) return null;
+                        return (
+                          <button
+                            key={type}
+                            onClick={() => setResourceTypeFilter(resourceTypeFilter === type ? 'all' : type)}
+                            className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors ${resourceTypeFilter === type ? 'bg-primary/10 text-primary border-primary/30' : 'bg-navy-50 text-navy-500 border-navy-200 hover:bg-navy-100'}`}
+                          >
+                            {RESOURCE_TYPE_ICONS[type]}
+                            {RESOURCE_TYPE_LABELS[type]} ({count})
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
+                  </div>
+                  <button
+                    onClick={() => setShowCreateResource(true)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors border border-orange-200"
+                  >
+                    <Plus size={12} />
+                    Ajouter
+                  </button>
                 </div>
+
+                {resourcesLoading ? (
+                  <div className="py-12 text-center">
+                    <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-sm text-navy-400">Chargement des ressources…</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto rounded-xl border border-navy-100">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-navy-50 border-b border-navy-100">
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide">Ressource</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide hidden sm:table-cell">Catégorie</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide hidden md:table-cell">Version</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide hidden lg:table-cell">Téléchargements</th>
+                          <th className="text-left px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide">Accès</th>
+                          <th className="text-right px-4 py-3 text-xs font-semibold text-navy-500 uppercase tracking-wide">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-navy-50">
+                        {filteredResources.map((res) => (
+                          <tr key={res.id} className="hover:bg-navy-50/50 transition-colors group">
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-3">
+                                <div className="w-8 h-8 rounded-lg bg-navy-50 flex items-center justify-center shrink-0 group-hover:bg-white transition-colors border border-navy-100">
+                                  {RESOURCE_TYPE_ICONS[res.resource_type]}
+                                </div>
+                                <div>
+                                  <p className="font-medium text-navy-800 text-sm leading-tight">{res.title}</p>
+                                  <p className="text-xs text-navy-400">{RESOURCE_TYPE_LABELS[res.resource_type]}</p>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 hidden sm:table-cell">
+                              <span className="text-xs text-navy-600 bg-navy-50 px-2 py-0.5 rounded-full border border-navy-100">{res.category}</span>
+                            </td>
+                            <td className="px-4 py-3 hidden md:table-cell">
+                              <span className="text-xs text-navy-500 font-mono bg-navy-50 px-1.5 py-0.5 rounded">v{res.version || '1.0'}</span>
+                            </td>
+                            <td className="px-4 py-3 hidden lg:table-cell">
+                              <div className="flex items-center gap-1 text-xs text-navy-500">
+                                <Download size={11} className="text-navy-400" />
+                                {res.downloads.toLocaleString('fr-FR')}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${res.is_public ? 'bg-green-50 text-green-700' : 'bg-slate-50 text-slate-600'}`}>
+                                {res.is_public ? <Globe size={10} /> : <Lock size={10} />}
+                                {res.is_public ? 'Public' : 'Privé'}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <button
+                                  onClick={() => setViewingResource(res)}
+                                  className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors"
+                                  title="Voir les détails"
+                                >
+                                  <Eye size={14} />
+                                </button>
+                                <button
+                                  onClick={() => handleDownloadResource(res)}
+                                  className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors"
+                                  title="Télécharger / Ouvrir"
+                                >
+                                  <Download size={14} />
+                                </button>
+                                <button
+                                  onClick={() => setEditingResource(res)}
+                                  className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors"
+                                  title="Modifier"
+                                >
+                                  <Edit2 size={14} />
+                                </button>
+                                <button
+                                  onClick={() => setDeletingResource(res)}
+                                  className="p-1.5 rounded-lg hover:bg-red-50 text-navy-400 hover:text-red-600 transition-colors"
+                                  title="Supprimer"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {filteredResources.length === 0 && (
+                      <div className="py-12 text-center">
+                        <BookOpen size={32} className="mx-auto text-navy-200 mb-2" />
+                        <p className="text-sm text-navy-500 font-medium mb-1">Aucune ressource trouvée</p>
+                        <p className="text-xs text-navy-400 mb-3">Ajoutez des documents, guides ou modèles de compétition</p>
+                        <button
+                          onClick={() => setShowCreateResource(true)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
+                        >
+                          <Plus size={12} />
+                          Ajouter la première ressource
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -2119,7 +2735,7 @@ export default function FederationManagementPanel() {
                         </span>
                         {report.status === 'ready' && (
                           <button
-                            onClick={() => handleDownloadResource(report.title)}
+                                                      onClick={() => handleDownloadResource({ title: report.title, id: report.id, resource_type: 'document', category: 'Rapports', file_name: null, file_size: null, external_url: null, is_public: false, downloads: 0, version: null, description: null, tags: [], uploaded_by: null, created_at: report.generated_at })}
                             className="flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
                           >
                             <Download size={11} />
