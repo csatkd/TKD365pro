@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
-import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap,  } from 'lucide-react';
+import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap, X, Save, AlertTriangle, Mail, User, Building2, MapPin } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +69,27 @@ interface SystemReport {
   period: string;
   status: 'ready' | 'generating' | 'failed';
   size: string;
+}
+
+// ─── Modal Types ──────────────────────────────────────────────────────────────
+
+interface AddUserForm {
+  email: string;
+  full_name: string;
+  role: string;
+  club_id: string;
+  ligue_id: string;
+  tkd_code: string;
+}
+
+interface EditUserForm {
+  full_name: string;
+  role: string;
+  club_id: string;
+  ligue_id: string;
+  tkd_code: string;
+  is_active: boolean;
+  is_super_admin: boolean;
 }
 
 // ─── Static fallback data ─────────────────────────────────────────────────────
@@ -135,9 +156,9 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 const ROLE_LABELS: Record<string, string> = {
-  federation: 'Fédération',
+  federation: 'Staff Fédéral',
   ligue:      'Ligue',
-  club:       'Club',
+  club:       'Gestionnaire Club',
   coach:      'Coach',
   arbitre:    'Arbitre',
   maitre:     'Maître',
@@ -203,6 +224,554 @@ const KPI_CARDS: KPICard[] = [
   { label: 'Ressources Publiées', value: '94', sub: '12 403 téléchargements', icon: BookOpen, color: 'text-green-600', bg: 'bg-green-50' },
 ];
 
+// ─── Add User Modal ───────────────────────────────────────────────────────────
+
+function AddUserModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: (user: UserRow) => void }) {
+  const [form, setForm] = useState<AddUserForm>({
+    email: '', full_name: '', role: 'athlete', club_id: '', ligue_id: '', tkd_code: '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.email.trim() || !form.full_name.trim()) {
+      setError('L\'email et le nom complet sont obligatoires.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      // Insert into user_invitations to track the invite
+      const { error: invErr } = await supabase
+        .from('user_invitations')
+        .insert({
+          email: form.email.trim().toLowerCase(),
+          role: form.role,
+          status: 'pending',
+        });
+      if (invErr && !invErr.message.includes('duplicate')) throw invErr;
+
+      // Also upsert into user_profiles (for direct admin creation)
+      const { data, error: profErr } = await supabase
+        .from('user_profiles')
+        .upsert({
+          email: form.email.trim().toLowerCase(),
+          full_name: form.full_name.trim(),
+          role: form.role,
+          is_active: true,
+          is_super_admin: false,
+          tkd_code: form.tkd_code.trim() || null,
+          club_id: form.club_id.trim() || null,
+          ligue_id: form.ligue_id.trim() || null,
+        }, { onConflict: 'email' })
+        .select('id, email, full_name, role, is_active, is_super_admin, created_at, tkd_code, club_id, ligue_id')
+        .single();
+
+      if (profErr) throw profErr;
+      if (data) onSuccess(data as UserRow);
+    } catch (err: any) {
+      setError(err.message || 'Erreur lors de la création de l\'utilisateur.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-navy-100">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-orange-600 flex items-center justify-center shadow-sm">
+              <Plus size={16} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-navy-900">Ajouter un utilisateur</h2>
+              <p className="text-xs text-navy-400">Créer un nouveau compte et assigner un rôle</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          {error && (
+            <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Mail size={11} className="inline mr-1" />
+                Email <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                placeholder="utilisateur@federation.dz"
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                required
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <User size={11} className="inline mr-1" />
+                Nom complet <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={form.full_name}
+                onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
+                placeholder="Prénom Nom"
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Shield size={11} className="inline mr-1" />
+                Rôle <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.role}
+                onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-white"
+              >
+                {Object.entries(ROLE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Tag size={11} className="inline mr-1" />
+                Code TKD
+              </label>
+              <input
+                type="text"
+                value={form.tkd_code}
+                onChange={e => setForm(f => ({ ...f, tkd_code: e.target.value }))}
+                placeholder="ex: COA-ALG-01"
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+            </div>
+
+            {(form.role === 'coach' || form.role === 'club' || form.role === 'athlete') && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                  <Building2 size={11} className="inline mr-1" />
+                  ID Club (optionnel)
+                </label>
+                <input
+                  type="text"
+                  value={form.club_id}
+                  onChange={e => setForm(f => ({ ...f, club_id: e.target.value }))}
+                  placeholder="UUID du club"
+                  className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+              </div>
+            )}
+
+            {form.role === 'ligue' && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                  <MapPin size={11} className="inline mr-1" />
+                  ID Ligue (optionnel)
+                </label>
+                <input
+                  type="text"
+                  value={form.ligue_id}
+                  onChange={e => setForm(f => ({ ...f, ligue_id: e.target.value }))}
+                  placeholder="UUID de la ligue"
+                  className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Role description */}
+          <div className="p-3 bg-navy-50 rounded-lg border border-navy-100">
+            <p className="text-xs text-navy-500">
+              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border mr-2 ${ROLE_COLORS[form.role] || 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                {ROLE_LABELS[form.role] || form.role}
+              </span>
+              {form.role === 'federation' && 'Accès complet à la gestion fédérale, compétitions et utilisateurs.'}
+              {form.role === 'ligue' && 'Gestion des clubs et athlètes de la ligue régionale.'}
+              {form.role === 'club' && 'Gestion des membres, inscriptions et finances du club.'}
+              {form.role === 'coach' && 'Suivi des athlètes, planification des entraînements et compétitions.'}
+              {form.role === 'arbitre' && 'Arbitrage des matchs et notation des compétitions.'}
+              {form.role === 'maitre' && 'Enseignement, examens de ceintures et formations techniques.'}
+              {form.role === 'athlete' && 'Inscription aux compétitions, suivi des performances et grades.'}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-navy-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm disabled:opacity-60"
+            >
+              {saving ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Plus size={14} />
+              )}
+              {saving ? 'Création…' : 'Créer l\'utilisateur'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Edit User Modal ──────────────────────────────────────────────────────────
+
+function EditUserModal({ user, onClose, onSuccess }: { user: UserRow; onClose: () => void; onSuccess: (updated: UserRow) => void }) {
+  const [form, setForm] = useState<EditUserForm>({
+    full_name: user.full_name || '',
+    role: user.role,
+    club_id: user.club_id || '',
+    ligue_id: user.ligue_id || '',
+    tkd_code: user.tkd_code || '',
+    is_active: user.is_active,
+    is_super_admin: user.is_super_admin,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.full_name.trim()) {
+      setError('Le nom complet est obligatoire.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { data, error: updateErr } = await supabase
+        .from('user_profiles')
+        .update({
+          full_name: form.full_name.trim(),
+          role: form.role,
+          club_id: form.club_id.trim() || null,
+          ligue_id: form.ligue_id.trim() || null,
+          tkd_code: form.tkd_code.trim() || null,
+          is_active: form.is_active,
+          is_super_admin: form.is_super_admin,
+        })
+        .eq('id', user.id)
+        .select('id, email, full_name, role, is_active, is_super_admin, created_at, tkd_code, club_id, ligue_id')
+        .single();
+
+      if (updateErr) throw updateErr;
+      if (data) onSuccess(data as UserRow);
+    } catch (err: any) {
+      setError(err.message || 'Erreur lors de la mise à jour.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-navy-100">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center shadow-sm">
+              <Edit2 size={16} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-navy-900">Modifier l'utilisateur</h2>
+              <p className="text-xs text-navy-400">{user.email}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
+          {error && (
+            <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <User size={11} className="inline mr-1" />
+                Nom complet <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={form.full_name}
+                onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Shield size={11} className="inline mr-1" />
+                Rôle <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.role}
+                onChange={e => setForm(f => ({ ...f, role: e.target.value }))}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-white"
+              >
+                {Object.entries(ROLE_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Tag size={11} className="inline mr-1" />
+                Code TKD
+              </label>
+              <input
+                type="text"
+                value={form.tkd_code}
+                onChange={e => setForm(f => ({ ...f, tkd_code: e.target.value }))}
+                placeholder="ex: COA-ALG-01"
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+            </div>
+
+            {(form.role === 'coach' || form.role === 'club' || form.role === 'athlete') && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                  <Building2 size={11} className="inline mr-1" />
+                  ID Club
+                </label>
+                <input
+                  type="text"
+                  value={form.club_id}
+                  onChange={e => setForm(f => ({ ...f, club_id: e.target.value }))}
+                  placeholder="UUID du club"
+                  className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+              </div>
+            )}
+
+            {form.role === 'ligue' && (
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                  <MapPin size={11} className="inline mr-1" />
+                  ID Ligue
+                </label>
+                <input
+                  type="text"
+                  value={form.ligue_id}
+                  onChange={e => setForm(f => ({ ...f, ligue_id: e.target.value }))}
+                  placeholder="UUID de la ligue"
+                  className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Status & Permissions */}
+          <div className="space-y-2 p-3 bg-navy-50 rounded-lg border border-navy-100">
+            <p className="text-xs font-semibold text-navy-600 mb-2">Statut & Permissions</p>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <div
+                onClick={() => setForm(f => ({ ...f, is_active: !f.is_active }))}
+                className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer ${form.is_active ? 'bg-green-500' : 'bg-navy-200'}`}
+              >
+                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${form.is_active ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </div>
+              <span className="text-sm text-navy-700 font-medium">
+                Compte {form.is_active ? 'actif' : 'désactivé'}
+              </span>
+              <span className={`ml-auto text-xs px-2 py-0.5 rounded-full font-medium ${form.is_active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
+                {form.is_active ? 'Actif' : 'Inactif'}
+              </span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer group">
+              <div
+                onClick={() => setForm(f => ({ ...f, is_super_admin: !f.is_super_admin }))}
+                className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer ${form.is_super_admin ? 'bg-amber-500' : 'bg-navy-200'}`}
+              >
+                <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${form.is_super_admin ? 'translate-x-5' : 'translate-x-0.5'}`} />
+              </div>
+              <span className="text-sm text-navy-700 font-medium">Super Admin</span>
+              <Crown size={13} className={`ml-auto ${form.is_super_admin ? 'text-amber-500' : 'text-navy-300'}`} />
+            </label>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-navy-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-60"
+            >
+              {saving ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <Save size={14} />
+              )}
+              {saving ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Deactivate Confirm Modal ─────────────────────────────────────────────────
+
+function DeactivateConfirmModal({ user, onClose, onConfirm, loading }: {
+  user: UserRow;
+  onClose: () => void;
+  onConfirm: () => void;
+  loading: boolean;
+}) {
+  const isDeactivating = user.is_active;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-navy-100">
+        <div className="px-6 py-5 text-center">
+          <div className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4 ${isDeactivating ? 'bg-red-50' : 'bg-green-50'}`}>
+            {isDeactivating ? <UserX size={24} className="text-red-500" /> : <UserCheck size={24} className="text-green-500" />}
+          </div>
+          <h3 className="text-base font-bold text-navy-900 mb-1">
+            {isDeactivating ? 'Désactiver l\'utilisateur' : 'Réactiver l\'utilisateur'}
+          </h3>
+          <p className="text-sm text-navy-500 mb-1">
+            <span className="font-medium text-navy-700">{user.full_name || user.email}</span>
+          </p>
+          <p className="text-xs text-navy-400 mb-5">
+            {isDeactivating
+              ? 'Cet utilisateur ne pourra plus se connecter à la plateforme.'
+              : 'Cet utilisateur pourra à nouveau accéder à la plateforme.'}
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={loading}
+              className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors shadow-sm disabled:opacity-60 ${isDeactivating ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'}`}
+            >
+              {loading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : null}
+              {isDeactivating ? 'Désactiver' : 'Réactiver'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── View User Modal ──────────────────────────────────────────────────────────
+
+function ViewUserModal({ user, onClose, onEdit }: { user: UserRow; onClose: () => void; onEdit: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md border border-navy-100">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100">
+          <h2 className="text-base font-bold text-navy-900">Profil utilisateur</h2>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="px-6 py-5 space-y-4">
+          {/* Avatar + name */}
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary/20 to-orange-100 flex items-center justify-center text-xl font-bold text-primary shrink-0">
+              {(user.full_name || user.email).charAt(0).toUpperCase()}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="font-bold text-navy-900 text-base">{user.full_name || '—'}</p>
+                {user.is_super_admin && <Crown size={14} className="text-amber-500" />}
+              </div>
+              <p className="text-sm text-navy-400">{user.email}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ROLE_COLORS[user.role] || 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                  {ROLE_LABELS[user.role] || user.role}
+                </span>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${user.is_active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
+                  {user.is_active ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
+                  {user.is_active ? 'Actif' : 'Inactif'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Details grid */}
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { label: 'Code TKD', value: user.tkd_code || '—', icon: <Tag size={12} /> },
+              { label: 'Inscription', value: new Date(user.created_at).toLocaleDateString('fr-FR'), icon: <Clock size={12} /> },
+              { label: 'Club ID', value: user.club_id || '—', icon: <Building2 size={12} /> },
+              { label: 'Ligue ID', value: user.ligue_id || '—', icon: <MapPin size={12} /> },
+            ].map(item => (
+              <div key={item.label} className="p-3 bg-navy-50 rounded-lg border border-navy-100">
+                <div className="flex items-center gap-1.5 text-xs text-navy-400 mb-1">
+                  {item.icon}
+                  {item.label}
+                </div>
+                <p className="text-sm font-medium text-navy-700 truncate">{item.value}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-navy-100">
+            <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors">
+              Fermer
+            </button>
+            <button onClick={onEdit} className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors shadow-sm">
+              <Edit2 size={14} />
+              Modifier
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function FederationManagementPanel() {
@@ -217,6 +786,13 @@ export default function FederationManagementPanel() {
   const [users, setUsers] = useState<UserRow[]>(FALLBACK_USERS);
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+
+  // CRUD modal state
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null);
+  const [viewingUser, setViewingUser] = useState<UserRow | null>(null);
+  const [deactivatingUser, setDeactivatingUser] = useState<UserRow | null>(null);
+  const [deactivateLoading, setDeactivateLoading] = useState(false);
 
   // Competitions state
   const [competitions, setCompetitions] = useState<CompetitionRow[]>(FALLBACK_COMPETITIONS);
@@ -300,20 +876,38 @@ export default function FederationManagementPanel() {
     !search || r.title.toLowerCase().includes(search.toLowerCase()) || r.period.toLowerCase().includes(search.toLowerCase())
   );
 
-  // ─── Actions ────────────────────────────────────────────────────────────────
+  // ─── User CRUD Actions ──────────────────────────────────────────────────────
 
-  const handleToggleUserStatus = async (userId: string, currentStatus: boolean) => {
+  const handleUserAdded = (newUser: UserRow) => {
+    setUsers(prev => [newUser, ...prev.filter(u => u.id !== newUser.id)]);
+    setShowAddModal(false);
+    addToast({ type: 'success', message: `Utilisateur "${newUser.full_name || newUser.email}" créé avec succès` });
+  };
+
+  const handleUserEdited = (updated: UserRow) => {
+    setUsers(prev => prev.map(u => u.id === updated.id ? updated : u));
+    setEditingUser(null);
+    setViewingUser(null);
+    addToast({ type: 'success', message: `Profil de "${updated.full_name || updated.email}" mis à jour` });
+  };
+
+  const handleToggleUserStatus = async () => {
+    if (!deactivatingUser) return;
+    setDeactivateLoading(true);
     try {
       const supabase = createClient();
       const { error } = await supabase
         .from('user_profiles')
-        .update({ is_active: !currentStatus })
-        .eq('id', userId);
+        .update({ is_active: !deactivatingUser.is_active })
+        .eq('id', deactivatingUser.id);
       if (error) throw error;
-      setUsers(prev => prev.map(u => u.id === userId ? { ...u, is_active: !currentStatus } : u));
-      addToast({ type: 'success', message: `Utilisateur ${!currentStatus ? 'activé' : 'désactivé'} avec succès` });
+      setUsers(prev => prev.map(u => u.id === deactivatingUser.id ? { ...u, is_active: !deactivatingUser.is_active } : u));
+      addToast({ type: 'success', message: `Utilisateur ${!deactivatingUser.is_active ? 'activé' : 'désactivé'} avec succès` });
+      setDeactivatingUser(null);
     } catch {
       addToast({ type: 'error', message: 'Erreur lors de la mise à jour du statut' });
+    } finally {
+      setDeactivateLoading(false);
     }
   };
 
@@ -346,6 +940,36 @@ export default function FederationManagementPanel() {
     <div className="min-h-screen bg-slate-50">
       <TopBar />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      {/* Modals */}
+      {showAddModal && (
+        <AddUserModal
+          onClose={() => setShowAddModal(false)}
+          onSuccess={handleUserAdded}
+        />
+      )}
+      {editingUser && (
+        <EditUserModal
+          user={editingUser}
+          onClose={() => setEditingUser(null)}
+          onSuccess={handleUserEdited}
+        />
+      )}
+      {viewingUser && !editingUser && (
+        <ViewUserModal
+          user={viewingUser}
+          onClose={() => setViewingUser(null)}
+          onEdit={() => { setEditingUser(viewingUser); setViewingUser(null); }}
+        />
+      )}
+      {deactivatingUser && (
+        <DeactivateConfirmModal
+          user={deactivatingUser}
+          onClose={() => setDeactivatingUser(null)}
+          onConfirm={handleToggleUserStatus}
+          loading={deactivateLoading}
+        />
+      )}
 
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
@@ -486,13 +1110,42 @@ export default function FederationManagementPanel() {
             {/* ══════════════════════════════════════════════════════════════ */}
             {activeTab === 'users' && (
               <div>
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-sm text-navy-500">{filteredUsers.length} utilisateur{filteredUsers.length !== 1 ? 's' : ''} trouvé{filteredUsers.length !== 1 ? 's' : ''}</p>
-                  <button className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors">
-                    <Plus size={12} />
-                    Inviter un utilisateur
-                  </button>
+                {/* Stats bar */}
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm text-navy-500">{filteredUsers.length} utilisateur{filteredUsers.length !== 1 ? 's' : ''} trouvé{filteredUsers.length !== 1 ? 's' : ''}</p>
+                    <span className="text-navy-200">·</span>
+                    <span className="text-xs text-green-600 font-medium">{users.filter(u => u.is_active).length} actifs</span>
+                    <span className="text-navy-200">·</span>
+                    <span className="text-xs text-red-500 font-medium">{users.filter(u => !u.is_active).length} inactifs</span>
+                  </div>
+                  <div className="ml-auto flex items-center gap-2">
+                    {/* Role distribution pills */}
+                    {Object.entries(ROLE_LABELS).slice(0, 4).map(([k]) => {
+                      const count = users.filter(u => u.role === k).length;
+                      if (count === 0) return null;
+                      return (
+                        <button
+                          key={k}
+                          onClick={() => setRoleFilter(roleFilter === k ? 'all' : k)}
+                          className={`hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-all ${
+                            roleFilter === k ? ROLE_COLORS[k] + ' ring-2 ring-offset-1 ring-current' : ROLE_COLORS[k]
+                          }`}
+                        >
+                          {count} {ROLE_LABELS[k]}
+                        </button>
+                      );
+                    })}
+                    <button
+                      onClick={() => setShowAddModal(true)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm"
+                    >
+                      <Plus size={12} />
+                      Ajouter un utilisateur
+                    </button>
+                  </div>
                 </div>
+
                 <div className="overflow-x-auto rounded-lg border border-navy-100">
                   <table className="w-full text-sm">
                     <thead>
@@ -506,53 +1159,61 @@ export default function FederationManagementPanel() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-navy-50">
-                      {filteredUsers.map((user) => (
-                        <tr key={user.id} className="hover:bg-navy-50/50 transition-colors">
+                      {filteredUsers.map((u) => (
+                        <tr key={u.id} className="hover:bg-navy-50/50 transition-colors group">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/20 to-orange-100 flex items-center justify-center text-xs font-bold text-primary shrink-0">
-                                {(user.full_name || user.email).charAt(0).toUpperCase()}
+                                {(u.full_name || u.email).charAt(0).toUpperCase()}
                               </div>
                               <div>
                                 <p className="font-medium text-navy-800 text-sm leading-tight">
-                                  {user.full_name || '—'}
-                                  {user.is_super_admin && <Crown size={11} className="inline ml-1 text-amber-500" />}
+                                  {u.full_name || '—'}
+                                  {u.is_super_admin && <Crown size={11} className="inline ml-1 text-amber-500" />}
                                 </p>
-                                <p className="text-xs text-navy-400">{user.email}</p>
+                                <p className="text-xs text-navy-400">{u.email}</p>
                               </div>
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ROLE_COLORS[user.role] || 'bg-gray-100 text-gray-600 border-gray-200'}`}>
-                              {ROLE_LABELS[user.role] || user.role}
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${ROLE_COLORS[u.role] || 'bg-gray-100 text-gray-600 border-gray-200'}`}>
+                              {ROLE_LABELS[u.role] || u.role}
                             </span>
                           </td>
                           <td className="px-4 py-3 hidden md:table-cell">
-                            <span className="text-xs font-mono text-navy-500">{user.tkd_code || '—'}</span>
+                            <span className="text-xs font-mono text-navy-500">{u.tkd_code || '—'}</span>
                           </td>
                           <td className="px-4 py-3 hidden lg:table-cell">
-                            <span className="text-xs text-navy-400">{new Date(user.created_at).toLocaleDateString('fr-FR')}</span>
+                            <span className="text-xs text-navy-400">{new Date(u.created_at).toLocaleDateString('fr-FR')}</span>
                           </td>
                           <td className="px-4 py-3">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${user.is_active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
-                              {user.is_active ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
-                              {user.is_active ? 'Actif' : 'Inactif'}
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${u.is_active ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
+                              {u.is_active ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
+                              {u.is_active ? 'Actif' : 'Inactif'}
                             </span>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-end gap-1">
-                              <button className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors" title="Voir le profil">
+                              <button
+                                onClick={() => setViewingUser(u)}
+                                className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors"
+                                title="Voir le profil"
+                              >
                                 <Eye size={14} />
                               </button>
-                              <button className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors" title="Modifier">
+                              <button
+                                onClick={() => setEditingUser(u)}
+                                className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors"
+                                title="Modifier"
+                              >
                                 <Edit2 size={14} />
                               </button>
                               <button
-                                onClick={() => handleToggleUserStatus(user.id, user.is_active)}
-                                className={`p-1.5 rounded-lg transition-colors ${user.is_active ? 'hover:bg-red-50 text-navy-400 hover:text-red-600' : 'hover:bg-green-50 text-navy-400 hover:text-green-600'}`}
-                                title={user.is_active ? 'Désactiver' : 'Activer'}
+                                onClick={() => setDeactivatingUser(u)}
+                                className={`p-1.5 rounded-lg transition-colors ${u.is_active ? 'hover:bg-red-50 text-navy-400 hover:text-red-600' : 'hover:bg-green-50 text-navy-400 hover:text-green-600'}`}
+                                title={u.is_active ? 'Désactiver' : 'Réactiver'}
                               >
-                                {user.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
+                                {u.is_active ? <UserX size={14} /> : <UserCheck size={14} />}
                               </button>
                             </div>
                           </td>
@@ -564,6 +1225,13 @@ export default function FederationManagementPanel() {
                     <div className="py-12 text-center">
                       <Users size={32} className="mx-auto text-navy-200 mb-2" />
                       <p className="text-sm text-navy-400">Aucun utilisateur trouvé</p>
+                      <button
+                        onClick={() => setShowAddModal(true)}
+                        className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
+                      >
+                        <Plus size={12} />
+                        Ajouter le premier utilisateur
+                      </button>
                     </div>
                   )}
                 </div>
