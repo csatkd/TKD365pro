@@ -86,7 +86,7 @@ const testimonials = [
   club: 'Club Olympique Abidjan',
   belt: '2e Dan',
   quote: 'La plateforme FITKD a transformé ma façon de suivre mes performances. Je peux analyser chaque combat, voir mes statistiques en temps réel et planifier mes entraînements avec mon coach depuis n\'importe où.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1aae76709-1778484084496.png",
+  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1f03387cd-1787947909103.png",
   alt: 'Portrait de Kouassi Yao Armand, champion national de taekwondo de Côte d\'Ivoire',
   medals: '5 Or · 2 Argent'
 },
@@ -169,6 +169,7 @@ export default function FederationLandingPage() {
           gradePassages: gradeCount != null && gradeCount > 0 ? formatCount(gradeCount) : '1 047'
         });
       } catch {
+
 
 
 
@@ -430,8 +431,7 @@ export default function FederationLandingPage() {
                           <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                             <div className={`h-full bg-gradient-to-r ${event.color} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
                           </div>
-                        </div>
-                  }
+                        </div>}
                       <Link href="/event-checkout" className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 text-xs font-600 text-slate-600 hover:text-orange-600 transition-all duration-200 active:scale-95">
                         S'inscrire <ArrowRight size={12} />
                       </Link>

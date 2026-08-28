@@ -2,9 +2,10 @@
 -- Timestamp: 20260828220000
 
 -- ─── Extend athlete_tatami_assignments if needed ──────────────────────────────
+-- Note: discipline, time_slot_start (match_time), category_name, assignment_status already exist
+-- Only add columns that are truly missing
 
 ALTER TABLE public.athlete_tatami_assignments
-  ADD COLUMN IF NOT EXISTS discipline TEXT,
   ADD COLUMN IF NOT EXISTS match_time TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS category TEXT,
   ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'planifié';
@@ -21,8 +22,9 @@ ALTER TABLE public.athlete_performance_metrics
 
 -- ─── Performance Indexes ──────────────────────────────────────────────────────
 
-CREATE INDEX IF NOT EXISTS idx_athlete_tatami_assignments_athlete_id
-  ON public.athlete_tatami_assignments(athlete_id);
+-- Note: athlete_tatami_assignments does not have an athlete_id column;
+-- it uses athlete_name/athlete_club text fields instead.
+-- Index on athlete_id is therefore omitted for that table.
 
 CREATE INDEX IF NOT EXISTS idx_athlete_tatami_assignments_match_time
   ON public.athlete_tatami_assignments(match_time);
