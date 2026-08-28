@@ -98,6 +98,7 @@ const navLinks = [
   { label: 'Espace Club', href: '/club-dashboard', key: 'nav-club-dashboard' },
   { label: 'Vue d\'ensemble Club', href: '/club-overview', key: 'nav-club-overview' },
   { label: 'Gestionnaire Club', href: '/club-manager', key: 'nav-club-manager' },
+  { label: '✦ Interface Gestionnaire Club — Athlètes Affiliés, Roster, Compétitions, Tatamis & Revenus', href: '/club-manager-interface', key: 'nav-club-manager-interface' },
   { label: 'Gestion des Membres du Club', href: '/club-members-management', key: 'nav-club-members-management' },
   { label: 'Finance Club — Cotisations & Budget', href: '/club-finance', key: 'nav-club-finance' },
   { label: 'Abonnements & Facturation Club', href: '/club-subscription-billing', key: 'nav-club-subscription-billing' },
