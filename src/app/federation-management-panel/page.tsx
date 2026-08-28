@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
-import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap, X, Save, AlertTriangle, Mail, User, Building2, MapPin } from 'lucide-react';
+import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap, X, Save, AlertTriangle, Mail, User, Building2, MapPin, Copy, Calendar, AlignLeft } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +38,8 @@ interface CompetitionRow {
   registration_count?: number;
 }
 
+// ─── Extended EventTemplate type ─────────────────────────────────────────────
+
 interface EventTemplate {
   id: string;
   name: string;
@@ -47,7 +49,34 @@ interface EventTemplate {
   is_default: boolean;
   created_at: string;
   description: string | null;
+  registration_deadline_days: number | null;
+  late_registration_days: number | null;
+  weigh_in_deadline_days: number | null;
 }
+
+interface TemplateForm {
+  name: string;
+  discipline: string;
+  description: string;
+  category_count: number;
+  tatami_count: number;
+  is_default: boolean;
+  registration_deadline_days: number;
+  late_registration_days: number;
+  weigh_in_deadline_days: number;
+}
+
+const EMPTY_TEMPLATE_FORM: TemplateForm = {
+  name: '',
+  discipline: 'kyorugi',
+  description: '',
+  category_count: 8,
+  tatami_count: 4,
+  is_default: false,
+  registration_deadline_days: 14,
+  late_registration_days: 7,
+  weigh_in_deadline_days: 1,
+};
 
 interface ResourceItem {
   id: string;
@@ -772,6 +801,364 @@ function ViewUserModal({ user, onClose, onEdit }: { user: UserRow; onClose: () =
   );
 }
 
+// ─── Template Create/Edit Modal ───────────────────────────────────────────────
+
+function TemplateFormModal({
+  mode,
+  initial,
+  onClose,
+  onSuccess,
+}: {
+  mode: 'create' | 'edit' | 'duplicate';
+  initial?: EventTemplate;
+  onClose: () => void;
+  onSuccess: (tpl: EventTemplate) => void;
+}) {
+  const [form, setForm] = useState<TemplateForm>(() => {
+    if (initial) {
+      return {
+        name: mode === 'duplicate' ? `Copie de ${initial.name}` : initial.name,
+        discipline: initial.discipline,
+        description: initial.description || '',
+        category_count: initial.category_count,
+        tatami_count: initial.tatami_count,
+        is_default: mode === 'duplicate' ? false : initial.is_default,
+        registration_deadline_days: initial.registration_deadline_days ?? 14,
+        late_registration_days: initial.late_registration_days ?? 7,
+        weigh_in_deadline_days: initial.weigh_in_deadline_days ?? 1,
+      };
+    }
+    return EMPTY_TEMPLATE_FORM;
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const titleMap = {
+    create: 'Nouveau modèle',
+    edit: 'Modifier le modèle',
+    duplicate: 'Dupliquer le modèle',
+  };
+  const iconBg = {
+    create: 'from-primary to-orange-600',
+    edit: 'from-blue-500 to-blue-700',
+    duplicate: 'from-purple-500 to-purple-700',
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!form.name.trim()) {
+      setError('Le nom du modèle est obligatoire.');
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const payload = {
+        name: form.name.trim(),
+        discipline: form.discipline,
+        description: form.description.trim() || null,
+        category_count: form.category_count,
+        tatami_count: form.tatami_count,
+        is_default: form.is_default,
+        registration_deadline_days: form.registration_deadline_days,
+        late_registration_days: form.late_registration_days,
+        weigh_in_deadline_days: form.weigh_in_deadline_days,
+      };
+
+      if (mode === 'edit' && initial) {
+        const { data, error: updateErr } = await supabase
+          .from('event_templates')
+          .update(payload)
+          .eq('id', initial.id)
+          .select('id, name, discipline, description, category_count, tatami_count, is_default, created_at, registration_deadline_days, late_registration_days, weigh_in_deadline_days')
+          .single();
+        if (updateErr) throw updateErr;
+        if (data) onSuccess(data as EventTemplate);
+      } else {
+        const { data, error: insertErr } = await supabase
+          .from('event_templates')
+          .insert(payload)
+          .select('id, name, discipline, description, category_count, tatami_count, is_default, created_at, registration_deadline_days, late_registration_days, weigh_in_deadline_days')
+          .single();
+        if (insertErr) throw insertErr;
+        if (data) onSuccess(data as EventTemplate);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Erreur lors de l\'enregistrement.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const setNum = (field: keyof TemplateForm, val: string) => {
+    const n = parseInt(val, 10);
+    if (!isNaN(n) && n >= 0) setForm(f => ({ ...f, [field]: n }));
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl border border-navy-100 max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100 sticky top-0 bg-white z-10">
+          <div className="flex items-center gap-3">
+            <div className={`w-9 h-9 rounded-xl bg-gradient-to-br ${iconBg[mode]} flex items-center justify-center shadow-sm`}>
+              {mode === 'create' ? <Plus size={16} className="text-white" /> :
+               mode === 'duplicate' ? <Copy size={16} className="text-white" /> :
+               <Edit2 size={16} className="text-white" />}
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-navy-900">{titleMap[mode]}</h2>
+              <p className="text-xs text-navy-400">Modèle de compétition réutilisable</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <X size={16} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-5">
+          {error && (
+            <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          {/* Name */}
+          <div>
+            <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+              <Layers size={11} className="inline mr-1" />
+              Nom du modèle <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={form.name}
+              onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+              placeholder="ex: Championnat National Kyorugi"
+              className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              required
+            />
+          </div>
+
+          {/* Discipline */}
+          <div>
+            <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+              <Trophy size={11} className="inline mr-1" />
+              Discipline <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {[
+                { key: 'kyorugi', label: 'Kyorugi', color: 'bg-red-50 text-red-700 border-red-200' },
+                { key: 'poomsae', label: 'Poomsae', color: 'bg-blue-50 text-blue-700 border-blue-200' },
+                { key: 'casse',   label: 'Cassé',   color: 'bg-amber-50 text-amber-700 border-amber-200' },
+                { key: 'multi',   label: 'Multi',   color: 'bg-purple-50 text-purple-700 border-purple-200' },
+              ].map(d => (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => setForm(f => ({ ...f, discipline: d.key }))}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-all ${
+                    form.discipline === d.key
+                      ? d.color + ' ring-2 ring-offset-1 ring-current shadow-sm'
+                      : 'bg-white text-navy-500 border-navy-200 hover:bg-navy-50'
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+              <AlignLeft size={11} className="inline mr-1" />
+              Description
+            </label>
+            <textarea
+              value={form.description}
+              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+              placeholder="Description du modèle et cas d'utilisation…"
+              rows={2}
+              className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
+            />
+          </div>
+
+          {/* Tatami & Categories */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Target size={11} className="inline mr-1" />
+                Nombre de tatamis
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={form.tatami_count}
+                onChange={e => setNum('tatami_count', e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+              <p className="text-xs text-navy-400 mt-1">Tatamis de compétition</p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-navy-600 mb-1.5">
+                <Tag size={11} className="inline mr-1" />
+                Nombre de catégories
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={form.category_count}
+                onChange={e => setNum('category_count', e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              />
+              <p className="text-xs text-navy-400 mt-1">Catégories de compétition</p>
+            </div>
+          </div>
+
+          {/* Deadline configurations */}
+          <div className="p-4 bg-navy-50 rounded-xl border border-navy-100 space-y-3">
+            <p className="text-xs font-semibold text-navy-600 flex items-center gap-1.5">
+              <Calendar size={12} />
+              Configuration des délais (jours avant la compétition)
+            </p>
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-navy-500 mb-1">Clôture inscriptions</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={form.registration_deadline_days}
+                  onChange={e => setNum('registration_deadline_days', e.target.value)}
+                  className="w-full px-2 py-1.5 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-white"
+                />
+                <p className="text-xs text-navy-400 mt-0.5">jours avant</p>
+              </div>
+              <div>
+                <label className="block text-xs text-navy-500 mb-1">Inscriptions tardives</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={form.late_registration_days}
+                  onChange={e => setNum('late_registration_days', e.target.value)}
+                  className="w-full px-2 py-1.5 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-white"
+                />
+                <p className="text-xs text-navy-400 mt-0.5">jours avant</p>
+              </div>
+              <div>
+                <label className="block text-xs text-navy-500 mb-1">Pesée</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={7}
+                  value={form.weigh_in_deadline_days}
+                  onChange={e => setNum('weigh_in_deadline_days', e.target.value)}
+                  className="w-full px-2 py-1.5 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary bg-white"
+                />
+                <p className="text-xs text-navy-400 mt-0.5">jours avant</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Default toggle */}
+          <label className="flex items-center gap-3 cursor-pointer p-3 rounded-lg border border-navy-100 hover:bg-navy-50 transition-colors">
+            <div
+              onClick={() => setForm(f => ({ ...f, is_default: !f.is_default }))}
+              className={`relative w-10 h-5 rounded-full transition-colors cursor-pointer ${form.is_default ? 'bg-amber-500' : 'bg-navy-200'}`}
+            >
+              <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${form.is_default ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-navy-700 flex items-center gap-1.5">
+                <Star size={13} className={form.is_default ? 'text-amber-500' : 'text-navy-300'} />
+                Modèle par défaut
+              </p>
+              <p className="text-xs text-navy-400">Proposé en premier lors de la création d'une compétition</p>
+            </div>
+          </label>
+
+          <div className="flex items-center justify-end gap-3 pt-2 border-t border-navy-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className={`flex items-center gap-2 px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors shadow-sm disabled:opacity-60 ${
+                mode === 'edit' ? 'bg-blue-600 hover:bg-blue-700' :
+                mode === 'duplicate'? 'bg-purple-600 hover:bg-purple-700' : 'bg-primary hover:bg-primary-600'
+              }`}
+            >
+              {saving ? (
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : mode === 'edit' ? <Save size={14} /> : mode === 'duplicate' ? <Copy size={14} /> : <Plus size={14} />}
+              {saving ? 'Enregistrement…' :
+               mode === 'edit' ? 'Enregistrer' :
+               mode === 'duplicate' ? 'Dupliquer' : 'Créer le modèle'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Delete Template Confirm Modal ───────────────────────────────────────────
+
+function DeleteTemplateModal({
+  template,
+  onClose,
+  onConfirm,
+  loading,
+}: {
+  template: EventTemplate;
+  onClose: () => void;
+  onConfirm: () => void;
+  loading: boolean;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-navy-100">
+        <div className="px-6 py-5 text-center">
+          <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+            <Trash2 size={24} className="text-red-500" />
+          </div>
+          <h3 className="text-base font-bold text-navy-900 mb-1">Supprimer le modèle</h3>
+          <p className="text-sm font-medium text-navy-700 mb-1">{template.name}</p>
+          <p className="text-xs text-navy-400 mb-5">
+            Cette action est irréversible. Le modèle sera définitivement supprimé.
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onClose}
+              className="flex-1 px-4 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={loading}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition-colors shadow-sm disabled:opacity-60"
+            >
+              {loading ? <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <Trash2 size={14} />}
+              Supprimer
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function FederationManagementPanel() {
@@ -799,8 +1186,15 @@ export default function FederationManagementPanel() {
   const [disciplineFilter, setDisciplineFilter] = useState<string>('all');
   const [compStatusFilter, setCompStatusFilter] = useState<string>('all');
 
-  // Templates state
-  const [templates, setTemplates] = useState<EventTemplate[]>(FALLBACK_TEMPLATES);
+  // Templates state — now with full CRUD
+  const [templates, setTemplates] = useState<EventTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [templateDisciplineFilter, setTemplateDisciplineFilter] = useState<string>('all');
+  const [showCreateTemplate, setShowCreateTemplate] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<EventTemplate | null>(null);
+  const [duplicatingTemplate, setDuplicatingTemplate] = useState<EventTemplate | null>(null);
+  const [deletingTemplate, setDeletingTemplate] = useState<EventTemplate | null>(null);
+  const [deleteTemplateLoading, setDeleteTemplateLoading] = useState(false);
 
   // Resources state
   const [resources, setResources] = useState<ResourceItem[]>(FALLBACK_RESOURCES);
@@ -835,11 +1229,34 @@ export default function FederationManagementPanel() {
     } catch { /* use fallback */ }
   }, []);
 
+  const fetchTemplates = useCallback(async () => {
+    setTemplatesLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from('event_templates')
+        .select('id, name, discipline, description, category_count, tatami_count, is_default, created_at, registration_deadline_days, late_registration_days, weigh_in_deadline_days')
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (!error && data) {
+        setTemplates(data as EventTemplate[]);
+      } else {
+        // Fallback to static data if table doesn't exist yet
+        setTemplates(FALLBACK_TEMPLATES as EventTemplate[]);
+      }
+    } catch {
+      setTemplates(FALLBACK_TEMPLATES as EventTemplate[]);
+    } finally {
+      setTemplatesLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isAuthorized) return;
     fetchUsers();
     fetchCompetitions();
-  }, [isAuthorized, fetchUsers, fetchCompetitions]);
+    fetchTemplates();
+  }, [isAuthorized, fetchUsers, fetchCompetitions, fetchTemplates]);
 
   // ─── Filtered data ──────────────────────────────────────────────────────────
 
@@ -862,9 +1279,11 @@ export default function FederationManagementPanel() {
     return matchSearch && matchDisc && matchStatus;
   });
 
-  const filteredTemplates = templates.filter(t =>
-    !search || t.name.toLowerCase().includes(search.toLowerCase()) || (t.description?.toLowerCase().includes(search.toLowerCase()))
-  );
+  const filteredTemplates = templates.filter(t => {
+    const matchSearch = !search || t.name.toLowerCase().includes(search.toLowerCase()) || (t.description?.toLowerCase().includes(search.toLowerCase()));
+    const matchDisc = templateDisciplineFilter === 'all' || t.discipline === templateDisciplineFilter;
+    return matchSearch && matchDisc;
+  });
 
   const filteredResources = resources.filter(r => {
     const matchSearch = !search || r.title.toLowerCase().includes(search.toLowerCase()) || r.category.toLowerCase().includes(search.toLowerCase());
@@ -911,6 +1330,46 @@ export default function FederationManagementPanel() {
     }
   };
 
+  // ─── Template CRUD Actions ──────────────────────────────────────────────────
+
+  const handleTemplateCreated = (tpl: EventTemplate) => {
+    setTemplates(prev => [tpl, ...prev]);
+    setShowCreateTemplate(false);
+    addToast({ type: 'success', message: `Modèle "${tpl.name}" créé avec succès` });
+  };
+
+  const handleTemplateEdited = (tpl: EventTemplate) => {
+    setTemplates(prev => prev.map(t => t.id === tpl.id ? tpl : t));
+    setEditingTemplate(null);
+    addToast({ type: 'success', message: `Modèle "${tpl.name}" mis à jour` });
+  };
+
+  const handleTemplateDuplicated = (tpl: EventTemplate) => {
+    setTemplates(prev => [tpl, ...prev]);
+    setDuplicatingTemplate(null);
+    addToast({ type: 'success', message: `Modèle dupliqué : "${tpl.name}"` });
+  };
+
+  const handleDeleteTemplate = async () => {
+    if (!deletingTemplate) return;
+    setDeleteTemplateLoading(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('event_templates')
+        .delete()
+        .eq('id', deletingTemplate.id);
+      if (error) throw error;
+      setTemplates(prev => prev.filter(t => t.id !== deletingTemplate.id));
+      addToast({ type: 'success', message: `Modèle "${deletingTemplate.name}" supprimé` });
+      setDeletingTemplate(null);
+    } catch (err: any) {
+      addToast({ type: 'error', message: err.message || 'Erreur lors de la suppression' });
+    } finally {
+      setDeleteTemplateLoading(false);
+    }
+  };
+
   const handleGenerateReport = (reportType: string) => {
     addToast({ type: 'success', message: `Génération du rapport ${reportType} lancée…` });
   };
@@ -941,7 +1400,7 @@ export default function FederationManagementPanel() {
       <TopBar />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
-      {/* Modals */}
+      {/* Modals — Users */}
       {showAddModal && (
         <AddUserModal
           onClose={() => setShowAddModal(false)}
@@ -971,6 +1430,39 @@ export default function FederationManagementPanel() {
         />
       )}
 
+      {/* Modals — Templates */}
+      {showCreateTemplate && (
+        <TemplateFormModal
+          mode="create"
+          onClose={() => setShowCreateTemplate(false)}
+          onSuccess={handleTemplateCreated}
+        />
+      )}
+      {editingTemplate && (
+        <TemplateFormModal
+          mode="edit"
+          initial={editingTemplate}
+          onClose={() => setEditingTemplate(null)}
+          onSuccess={handleTemplateEdited}
+        />
+      )}
+      {duplicatingTemplate && (
+        <TemplateFormModal
+          mode="duplicate"
+          initial={duplicatingTemplate}
+          onClose={() => setDuplicatingTemplate(null)}
+          onSuccess={handleTemplateDuplicated}
+        />
+      )}
+      {deletingTemplate && (
+        <DeleteTemplateModal
+          template={deletingTemplate}
+          onClose={() => setDeletingTemplate(null)}
+          onConfirm={handleDeleteTemplate}
+          loading={deleteTemplateLoading}
+        />
+      )}
+
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
         {/* ── Header ── */}
@@ -986,7 +1478,7 @@ export default function FederationManagementPanel() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={() => { fetchUsers(); fetchCompetitions(); addToast({ type: 'success', message: 'Données actualisées' }); }}
+              onClick={() => { fetchUsers(); fetchCompetitions(); fetchTemplates(); addToast({ type: 'success', message: 'Données actualisées' }); }}
               className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-navy-600 bg-white border border-navy-200 rounded-lg hover:bg-navy-50 transition-colors"
             >
               <RefreshCw size={14} />
@@ -1086,6 +1578,25 @@ export default function FederationManagementPanel() {
                 </>
               )}
 
+              {activeTab === 'templates' && (
+                <>
+                  <select value={templateDisciplineFilter} onChange={e => setTemplateDisciplineFilter(e.target.value)} className="px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700">
+                    <option value="all">Toutes disciplines</option>
+                    <option value="kyorugi">Kyorugi</option>
+                    <option value="poomsae">Poomsae</option>
+                    <option value="casse">Cassé</option>
+                    <option value="multi">Multi</option>
+                  </select>
+                  <button
+                    onClick={() => setShowCreateTemplate(true)}
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm whitespace-nowrap"
+                  >
+                    <Plus size={14} />
+                    Nouveau modèle
+                  </button>
+                </>
+              )}
+
               {activeTab === 'resources' && (
                 <select value={resourceTypeFilter} onChange={e => setResourceTypeFilter(e.target.value)} className="px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700">
                   <option value="all">Tous les types</option>
@@ -1097,10 +1608,10 @@ export default function FederationManagementPanel() {
                 </select>
               )}
 
-              {(activeTab === 'templates' || activeTab === 'resources' || activeTab === 'reports') && (
+              {(activeTab === 'resources' || activeTab === 'reports') && (
                 <button className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary-600 transition-colors shadow-sm whitespace-nowrap">
                   <Plus size={14} />
-                  {activeTab === 'templates' ? 'Nouveau modèle' : activeTab === 'resources' ? 'Ajouter ressource' : 'Générer rapport'}
+                  {activeTab === 'resources' ? 'Ajouter ressource' : 'Générer rapport'}
                 </button>
               )}
             </div>
@@ -1120,7 +1631,6 @@ export default function FederationManagementPanel() {
                     <span className="text-xs text-red-500 font-medium">{users.filter(u => !u.is_active).length} inactifs</span>
                   </div>
                   <div className="ml-auto flex items-center gap-2">
-                    {/* Role distribution pills */}
                     {Object.entries(ROLE_LABELS).slice(0, 4).map(([k]) => {
                       const count = users.filter(u => u.role === k).length;
                       if (count === 0) return null;
@@ -1314,69 +1824,164 @@ export default function FederationManagementPanel() {
             )}
 
             {/* ══════════════════════════════════════════════════════════════ */}
-            {/* TAB: EVENT TEMPLATES */}
+            {/* TAB: EVENT TEMPLATES — FULL CRUD */}
             {/* ══════════════════════════════════════════════════════════════ */}
             {activeTab === 'templates' && (
               <div>
-                <div className="flex items-center justify-between mb-4">
-                  <p className="text-sm text-navy-500">{filteredTemplates.length} modèle{filteredTemplates.length !== 1 ? 's' : ''} disponible{filteredTemplates.length !== 1 ? 's' : ''}</p>
+                {/* Stats bar */}
+                <div className="flex flex-wrap items-center gap-3 mb-4">
+                  <p className="text-sm text-navy-500">
+                    {filteredTemplates.length} modèle{filteredTemplates.length !== 1 ? 's' : ''} disponible{filteredTemplates.length !== 1 ? 's' : ''}
+                  </p>
+                  <div className="flex items-center gap-2 ml-auto">
+                    {/* Discipline quick-filters */}
+                    {(['kyorugi', 'poomsae', 'casse', 'multi'] as const).map(disc => {
+                      const count = templates.filter(t => t.discipline === disc).length;
+                      if (count === 0) return null;
+                      return (
+                        <button
+                          key={disc}
+                          onClick={() => setTemplateDisciplineFilter(templateDisciplineFilter === disc ? 'all' : disc)}
+                          className={`hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border transition-all ${
+                            templateDisciplineFilter === disc
+                              ? DISCIPLINE_COLORS[disc] + ' ring-2 ring-offset-1 ring-current'
+                              : DISCIPLINE_COLORS[disc]
+                          }`}
+                        >
+                          {count} {disc.charAt(0).toUpperCase() + disc.slice(1)}
+                        </button>
+                      );
+                    })}
+                    <span className="text-xs text-navy-400 hidden sm:inline">
+                      {templates.filter(t => t.is_default).length} par défaut
+                    </span>
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {filteredTemplates.map((tpl) => (
-                    <div key={tpl.id} className="bg-white rounded-xl border border-navy-100 p-5 hover:border-primary/30 hover:shadow-sm transition-all">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${DISCIPLINE_COLORS[tpl.discipline] || 'bg-gray-50 text-gray-600'}`}>
-                            <Layers size={18} />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-semibold text-navy-800 text-sm">{tpl.name}</p>
-                              {tpl.is_default && (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                                  <Star size={9} />
-                                  Défaut
-                                </span>
-                              )}
+
+                {templatesLoading ? (
+                  <div className="py-12 text-center">
+                    <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+                    <p className="text-sm text-navy-400">Chargement des modèles…</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {filteredTemplates.map((tpl) => (
+                      <div key={tpl.id} className="bg-white rounded-xl border border-navy-100 p-5 hover:border-primary/30 hover:shadow-sm transition-all group">
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${DISCIPLINE_COLORS[tpl.discipline] || 'bg-gray-50 text-gray-600'}`}>
+                              <Layers size={18} />
                             </div>
-                            <p className={`text-xs font-medium capitalize mt-0.5 ${DISCIPLINE_COLORS[tpl.discipline]?.split(' ')[1] || 'text-gray-600'}`}>{tpl.discipline}</p>
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="font-semibold text-navy-800 text-sm">{tpl.name}</p>
+                                {tpl.is_default && (
+                                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                    <Star size={9} />
+                                    Défaut
+                                  </span>
+                                )}
+                              </div>
+                              <p className={`text-xs font-medium capitalize mt-0.5 ${DISCIPLINE_COLORS[tpl.discipline]?.split(' ')[1] || 'text-gray-600'}`}>{tpl.discipline}</p>
+                            </div>
+                          </div>
+                          {/* Action buttons */}
+                          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={() => setDuplicatingTemplate(tpl)}
+                              className="p-1.5 rounded-lg hover:bg-purple-50 text-navy-400 hover:text-purple-600 transition-colors"
+                              title="Dupliquer"
+                            >
+                              <Copy size={13} />
+                            </button>
+                            <button
+                              onClick={() => setEditingTemplate(tpl)}
+                              className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors"
+                              title="Modifier"
+                            >
+                              <Edit2 size={13} />
+                            </button>
+                            <button
+                              onClick={() => setDeletingTemplate(tpl)}
+                              className="p-1.5 rounded-lg hover:bg-red-50 text-navy-400 hover:text-red-600 transition-colors"
+                              title="Supprimer"
+                            >
+                              <Trash2 size={13} />
+                            </button>
                           </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
-                            <Edit2 size={13} />
-                          </button>
-                          <button className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
-                            <Trash2 size={13} />
+
+                        {tpl.description && (
+                          <p className="text-xs text-navy-500 mb-3 leading-relaxed line-clamp-2">{tpl.description}</p>
+                        )}
+
+                        {/* Preset stats */}
+                        <div className="flex items-center gap-4 py-3 border-t border-navy-50">
+                          <div className="flex items-center gap-1.5 text-xs text-navy-500">
+                            <Tag size={11} className="text-navy-400" />
+                            <span>{tpl.category_count} catégories</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-xs text-navy-500">
+                            <Target size={11} className="text-navy-400" />
+                            <span>{tpl.tatami_count} tatamis</span>
+                          </div>
+                          {tpl.registration_deadline_days != null && (
+                            <div className="flex items-center gap-1.5 text-xs text-navy-500">
+                              <Calendar size={11} className="text-navy-400" />
+                              <span>J-{tpl.registration_deadline_days}</span>
+                            </div>
+                          )}
+                          <button
+                            onClick={() => setDuplicatingTemplate(tpl)}
+                            className="ml-auto flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
+                          >
+                            <Zap size={11} />
+                            Utiliser
                           </button>
                         </div>
+
+                        {/* Deadline config pills */}
+                        {(tpl.registration_deadline_days != null || tpl.late_registration_days != null || tpl.weigh_in_deadline_days != null) && (
+                          <div className="flex flex-wrap gap-1.5 pt-2 border-t border-navy-50">
+                            {tpl.registration_deadline_days != null && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-700 border border-blue-100">
+                                <Clock size={9} />
+                                Inscriptions J-{tpl.registration_deadline_days}
+                              </span>
+                            )}
+                            {tpl.late_registration_days != null && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-amber-50 text-amber-700 border border-amber-100">
+                                <Clock size={9} />
+                                Tardif J-{tpl.late_registration_days}
+                              </span>
+                            )}
+                            {tpl.weigh_in_deadline_days != null && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-green-50 text-green-700 border border-green-100">
+                                <Clock size={9} />
+                                Pesée J-{tpl.weigh_in_deadline_days}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      {tpl.description && (
-                        <p className="text-xs text-navy-500 mb-3 leading-relaxed">{tpl.description}</p>
-                      )}
-                      <div className="flex items-center gap-4 pt-3 border-t border-navy-50">
-                        <div className="flex items-center gap-1.5 text-xs text-navy-500">
-                          <Tag size={11} className="text-navy-400" />
-                          <span>{tpl.category_count} catégories</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs text-navy-500">
-                          <Target size={11} className="text-navy-400" />
-                          <span>{tpl.tatami_count} tatamis</span>
-                        </div>
-                        <button className="ml-auto flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors">
-                          <Zap size={11} />
-                          Utiliser
+                    ))}
+
+                    {/* Empty state */}
+                    {filteredTemplates.length === 0 && !templatesLoading && (
+                      <div className="col-span-2 py-12 text-center">
+                        <Layers size={32} className="mx-auto text-navy-200 mb-2" />
+                        <p className="text-sm text-navy-400 mb-3">Aucun modèle trouvé</p>
+                        <button
+                          onClick={() => setShowCreateTemplate(true)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-primary bg-orange-50 rounded-lg hover:bg-orange-100 transition-colors"
+                        >
+                          <Plus size={12} />
+                          Créer le premier modèle
                         </button>
                       </div>
-                    </div>
-                  ))}
-                  {filteredTemplates.length === 0 && (
-                    <div className="col-span-2 py-12 text-center">
-                      <Layers size={32} className="mx-auto text-navy-200 mb-2" />
-                      <p className="text-sm text-navy-400">Aucun modèle trouvé</p>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
