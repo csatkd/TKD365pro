@@ -69,14 +69,14 @@ CREATE POLICY "staff_manage_performance_metrics"
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-      AND up.role IN ('federation', 'super_admin', 'staff', 'maitre')
+      AND up.role IN ('federation', 'maitre')
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-      AND up.role IN ('federation', 'super_admin', 'staff', 'maitre')
+      AND up.role IN ('federation', 'maitre')
     )
   );
 
