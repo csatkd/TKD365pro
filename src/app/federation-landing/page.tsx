@@ -86,7 +86,7 @@ const testimonials = [
   club: 'Club Olympique Abidjan',
   belt: '2e Dan',
   quote: 'La plateforme FITKD a transformé ma façon de suivre mes performances. Je peux analyser chaque combat, voir mes statistiques en temps réel et planifier mes entraînements avec mon coach depuis n\'importe où.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_14ed5336a-1787948120257.png",
+  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1aae76709-1778484084496.png",
   alt: 'Portrait de Kouassi Yao Armand, champion national de taekwondo de Côte d\'Ivoire',
   medals: '5 Or · 2 Argent'
 },
@@ -169,6 +169,7 @@ export default function FederationLandingPage() {
           gradePassages: gradeCount != null && gradeCount > 0 ? formatCount(gradeCount) : '1 047'
         });
       } catch {
+
 
 
 
@@ -437,8 +438,7 @@ export default function FederationLandingPage() {
                         S'inscrire <ArrowRight size={12} />
                       </Link>
                     </div>
-                  </div>;
-            })}
+                  </div>;})}
             </div>
         }
         </div>

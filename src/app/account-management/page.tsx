@@ -916,8 +916,7 @@ export default function AccountManagementPage() {
                                     cred.is_revoked
                                       ? 'bg-red-100 text-red-700'
                                       : isExpired
-                                      ? 'bg-amber-100 text-amber-700'
-                                      : 'bg-emerald-100 text-emerald-700'
+                                      ? 'bg-amber-100 text-amber-700' :'bg-emerald-100 text-emerald-700'
                                   }`}>
                                     {cred.is_revoked ? 'Révoqué' : isExpired ? 'Expiré' : 'Actif'}
                                   </span>

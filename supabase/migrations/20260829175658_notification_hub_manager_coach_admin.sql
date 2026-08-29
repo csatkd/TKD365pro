@@ -79,6 +79,14 @@ BEGIN
   ) THEN
     IF NOT EXISTS (
       SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'staff_competition_alerts' AND column_name = 'alert_type'
+    ) THEN
+      ALTER TABLE public.staff_competition_alerts ADD COLUMN alert_type TEXT NOT NULL DEFAULT 'system';
+      RAISE NOTICE 'Added alert_type column to staff_competition_alerts';
+    END IF;
+
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'staff_competition_alerts' AND column_name = 'is_resolved'
     ) THEN
       ALTER TABLE public.staff_competition_alerts ADD COLUMN is_resolved BOOLEAN NOT NULL DEFAULT FALSE;
@@ -462,6 +470,9 @@ BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.tables
     WHERE table_schema = 'public' AND table_name = 'staff_competition_alerts'
+  ) AND EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'staff_competition_alerts' AND column_name = 'alert_type'
   ) AND NOT EXISTS (
     SELECT 1 FROM public.staff_competition_alerts LIMIT 1
   ) THEN
@@ -470,5 +481,7 @@ BEGIN
       ('system', 'info', 'Hub de notifications activé', 'Le hub de notifications temps réel pour gestionnaires de clubs, coachs et admins est maintenant opérationnel.', ARRAY['club', 'coach', 'federation', 'ligue'], FALSE),
       ('system', 'info', 'Abonnements temps réel configurés', 'Les canaux temps réel pour compétitions, scores et événements système sont actifs.', ARRAY['federation', 'ligue'], FALSE);
     RAISE NOTICE 'Inserted sample system alerts';
+  ELSE
+    RAISE NOTICE 'Skipping sample alerts insert — table missing alert_type column or already has data';
   END IF;
 END $$;

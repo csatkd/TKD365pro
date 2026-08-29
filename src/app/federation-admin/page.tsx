@@ -165,13 +165,13 @@ export default function FederationAdminPage() {
   const fetchStats = useCallback(async () => {
     try {
       const [
-        { count: athletesCount },
-        { count: clubsCount },
-        { count: compsCount },
-        { count: activeCompsCount },
-        { count: pendingUsersCount },
-        { count: participationsCount },
-        { count: staffCount },
+        athletesResult,
+        clubsResult,
+        compsResult,
+        activeCompsResult,
+        pendingUsersResult,
+        participationsResult,
+        staffResult,
       ] = await Promise.all([
         supabase.from('user_profiles').select('*', { count: 'exact', head: true }).eq('role', 'athlete'),
         supabase.from('clubs').select('*', { count: 'exact', head: true }),
@@ -181,6 +181,14 @@ export default function FederationAdminPage() {
         supabase.from('event_registrations').select('*', { count: 'exact', head: true }),
         supabase.from('user_profiles').select('*', { count: 'exact', head: true }).in('role', ['federation', 'ligue', 'maitre', 'arbitre', 'coach']),
       ]);
+
+      const athletesCount = athletesResult.count;
+      const clubsCount = clubsResult.count;
+      const compsCount = compsResult.count;
+      const activeCompsCount = activeCompsResult.count;
+      const pendingUsersCount = pendingUsersResult.count;
+      const participationsCount = participationsResult.count;
+      const staffCount = staffResult.count;
 
       setStats({
         totalAthletes: athletesCount ?? 0,
