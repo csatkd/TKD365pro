@@ -4,6 +4,7 @@
 
 -- Add missing columns to live_match_scores if they don't exist
 ALTER TABLE public.live_match_scores
+  ADD COLUMN IF NOT EXISTS tatami_number INTEGER,
   ADD COLUMN IF NOT EXISTS discipline TEXT DEFAULT 'kyorugi',
   ADD COLUMN IF NOT EXISTS athlete_name TEXT,
   ADD COLUMN IF NOT EXISTS score_data JSONB,
