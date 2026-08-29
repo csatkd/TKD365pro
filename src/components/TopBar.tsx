@@ -34,6 +34,7 @@ const navLinks = [
   { label: 'Messagerie Fédérale', href: '/messagerie', key: 'nav-messagerie' },
   { label: 'Inscriptions Staff', href: '/staff-event-registration', key: 'nav-staff-event-registration' },
   { label: 'Événements Publics', href: '/events-publics', key: 'nav-events-publics' },
+  { label: '✦ Hub Centralisé Athlète — Compétitions Inscrites, Délais de Soumission, Résultats & Classements par Discipline', href: '/athlete-central-hub', key: 'nav-athlete-central-hub' },
   { label: 'Mon Espace Athlète', href: '/athlete-dashboard', key: 'nav-athlete-dashboard' },
   { label: 'Portail Athlète — Self-Service', href: '/athlete-portal', key: 'nav-athlete-portal' },
   { label: 'Tableau de Bord Compétition Athlète', href: '/athlete-competition-dashboard', key: 'nav-athlete-competition-dashboard' },
