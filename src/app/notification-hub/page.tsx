@@ -4,19 +4,18 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FederationRole } from '@/contexts/AuthContext';
-import { Bell, BellOff, CheckCheck, Check, Archive, ArchiveRestore, Search, X, Trophy, Swords, CalendarDays, UserCog, Shield, BookOpen, Star, Award, RefreshCw, Inbox, ChevronRight, Info, Users, Filter, Zap, Clock, LayoutGrid, TrendingUp, CreditCard, Target, Activity, Dumbbell, TrendingDown, ClipboardCheck, UserCheck, Megaphone, AlarmClock, ChevronDown, ChevronUp, CheckCircle2, AlertCircle, Loader2, Wifi, WifiOff,  } from 'lucide-react';
+import { Bell, Check, Archive, ArchiveRestore, Trophy, Swords, Shield, Star, Inbox, ChevronRight, Info, Users, Clock, TrendingUp, CreditCard, Target, Activity, Dumbbell, TrendingDown, ClipboardCheck, AlarmClock, CheckCircle2, AlertCircle, Wifi, WifiOff, Building2, Layers, Radio, AlertTriangle, CalendarDays, Award, BookOpen, UserCog, LayoutGrid, ArrowUpRight, ShieldAlert, Cpu, GitBranch,  } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type NotifType =
   | 'match_result' | 'event_update' | 'certification' | 'role_action'
   | 'designation' | 'formation' | 'competition' | 'grade' | 'payment' | 'score'
   | 'training_assignment' | 'performance_alert'
-  | 'registration_confirmation' | 'check_in_reminder';
+  | 'registration_confirmation'| 'check_in_reminder' |'system_event'| 'score_change' | 'competition_update' | 'bracket_update' |'admin_alert' | 'club_alert' | 'coach_alert';
 
 type NotifPriority = 'high' | 'medium' | 'low';
-type ViewMode = 'hub' | 'inbox' | 'archived';
+type ViewMode = 'dashboard' | 'competition' | 'scores' | 'system' | 'inbox' | 'archived';
 type StatusFilter = 'all' | 'unread' | 'read';
-type HubCategory = 'registrations' | 'payments' | 'announcements' | 'checkins';
 
 interface Notification {
   id: string;
@@ -36,105 +35,32 @@ interface Notification {
   createdAt: string;
 }
 
-// ─── Category Config ──────────────────────────────────────────────────────────
-interface HubCategoryConfig {
-  key: HubCategory;
-  label: string;
-  sublabel: string;
-  icon: React.ElementType;
-  color: string;
-  bg: string;
-  border: string;
-  gradient: string;
-  types: NotifType[];
-  roleDescriptions: Partial<Record<FederationRole, string>>;
+interface SystemAlert {
+  id: string;
+  alertType: string;
+  severity: 'critical' | 'warning' | 'info';
+  title: string;
+  message: string;
+  targetRoles: string[];
+  isResolved: boolean;
+  createdAt: string;
+  resolvedAt?: string | null;
+  resolvedBy?: string | null;
 }
 
-const hubCategories: HubCategoryConfig[] = [
-  {
-    key: 'registrations',
-    label: 'Confirmations d\'Inscription',
-    sublabel: 'Statut de vos inscriptions aux compétitions',
-    icon: ClipboardCheck,
-    color: 'text-emerald-700',
-    bg: 'bg-emerald-50',
-    border: 'border-emerald-200',
-    gradient: 'from-emerald-600 to-teal-600',
-    types: ['competition', 'registration_confirmation', 'certification', 'grade'],
-    roleDescriptions: {
-      athlete: 'Confirmations d\'inscription aux compétitions, passages de grade, certifications',
-      club: 'Inscriptions de vos athlètes, confirmations de dossiers club',
-      coach: 'Inscriptions de vos athlètes, désignations officielles',
-      federation: 'Nouvelles inscriptions reçues, dossiers en attente de validation',
-      ligue: 'Inscriptions des clubs de votre ligue, validations en cours',
-      arbitre: 'Désignations officielles, confirmations de mission',
-      maitre: 'Passages de grade approuvés, certifications délivrées',
-    },
-  },
-  {
-    key: 'payments',
-    label: 'Statuts de Paiement',
-    sublabel: 'Suivi des paiements et transactions',
-    icon: CreditCard,
-    color: 'text-blue-700',
-    bg: 'bg-blue-50',
-    border: 'border-blue-200',
-    gradient: 'from-blue-600 to-indigo-600',
-    types: ['payment'],
-    roleDescriptions: {
-      athlete: 'Confirmations de paiement, remboursements, paiements en attente',
-      club: 'Paiements des inscriptions de votre club, frais de participation',
-      coach: 'Statuts des paiements liés à vos athlètes',
-      federation: 'Paiements reçus, en attente de vérification, réconciliation',
-      ligue: 'Vue d\'ensemble des paiements de votre ligue',
-      arbitre: 'Indemnités et frais de déplacement',
-      maitre: 'Frais de passage de grade, paiements reçus',
-    },
-  },
-  {
-    key: 'announcements',
-    label: 'Annonces Compétitions',
-    sublabel: 'Actualités et mises à jour des compétitions',
-    icon: Megaphone,
-    color: 'text-orange-700',
-    bg: 'bg-orange-50',
-    border: 'border-orange-200',
-    gradient: 'from-orange-600 to-red-600',
-    types: ['competition', 'event_update', 'score', 'match_result', 'designation'],
-    roleDescriptions: {
-      athlete: 'Ouvertures d\'inscriptions, résultats, modifications de programme',
-      club: 'Annonces officielles, changements de règlement, résultats',
-      coach: 'Résultats de vos athlètes, modifications de tableaux, désignations',
-      federation: 'Nouvelles compétitions, changements de statut, résultats officiels',
-      ligue: 'Compétitions de votre ligue, annonces régionales',
-      arbitre: 'Désignations, modifications de planning, résultats de matchs',
-      maitre: 'Événements de grade, formations, annonces fédérales',
-    },
-  },
-  {
-    key: 'checkins',
-    label: 'Rappels de Pointage',
-    sublabel: 'Rappels de présence et check-in jour J',
-    icon: AlarmClock,
-    color: 'text-violet-700',
-    bg: 'bg-violet-50',
-    border: 'border-violet-200',
-    gradient: 'from-violet-600 to-purple-600',
-    types: ['check_in_reminder', 'event_update', 'training_assignment'],
-    roleDescriptions: {
-      athlete: 'Rappels de pesée, pointage jour J, horaires de passage',
-      club: 'Pointage de vos athlètes, présences confirmées/absentes',
-      coach: 'Présences de vos athlètes, rappels de séances d\'entraînement',
-      federation: 'Taux de présence, absences non justifiées, alertes jour J',
-      ligue: 'Présences des clubs de votre ligue',
-      arbitre: 'Rappels de présence sur tatami, horaires d\'arbitrage',
-      maitre: 'Présences aux séances de grade, rappels d\'examens',
-    },
-  },
-];
+interface CompetitionUpdate {
+  id: string;
+  competitionId: string;
+  competitionName: string;
+  updateType: string;
+  oldValue?: string | null;
+  newValue?: string | null;
+  changedBy?: string | null;
+  createdAt: string;
+}
 
-// ─── Notification Type Config ─────────────────────────────────────────────────
-const typeConfig: Record<NotifType, { label: string; icon: React.ElementType; color: string; bg: string; border: string }> = {
+// ─── Config ───────────────────────────────────────────────────────────────────
+const typeConfig: Record<string, { label: string; icon: React.ElementType; color: string; bg: string; border: string }> = {
   match_result:              { label: 'Résultats',         icon: Swords,          color: 'text-red-600',     bg: 'bg-red-50',     border: 'border-red-200' },
   event_update:              { label: 'Événements',        icon: CalendarDays,    color: 'text-blue-600',    bg: 'bg-blue-50',    border: 'border-blue-200' },
   certification:             { label: 'Certifications',    icon: Award,           color: 'text-yellow-600',  bg: 'bg-yellow-50',  border: 'border-yellow-200' },
@@ -146,35 +72,58 @@ const typeConfig: Record<NotifType, { label: string; icon: React.ElementType; co
   payment:                   { label: 'Paiements',         icon: CreditCard,      color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
   score:                     { label: 'Scores',            icon: Target,          color: 'text-rose-600',    bg: 'bg-rose-50',    border: 'border-rose-200' },
   training_assignment:       { label: 'Entraînement',      icon: Dumbbell,        color: 'text-cyan-600',    bg: 'bg-cyan-50',    border: 'border-cyan-200' },
-  performance_alert:         { label: 'Perf. Alerte',      icon: TrendingDown,    color: 'text-amber-600',   bg: 'bg-amber-50',   border: 'border-amber-200' },
+  performance_alert:         { label: 'Performance',       icon: TrendingDown,    color: 'text-amber-600',   bg: 'bg-amber-50',   border: 'border-amber-200' },
   registration_confirmation: { label: 'Inscription',       icon: ClipboardCheck,  color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
   check_in_reminder:         { label: 'Pointage',          icon: AlarmClock,      color: 'text-violet-600',  bg: 'bg-violet-50',  border: 'border-violet-200' },
+  system_event:              { label: 'Système',           icon: Cpu,             color: 'text-slate-600',   bg: 'bg-slate-50',   border: 'border-slate-200' },
+  score_change:              { label: 'Changement Score',  icon: Target,          color: 'text-rose-600',    bg: 'bg-rose-50',    border: 'border-rose-200' },
+  competition_update:        { label: 'Mise à jour Comp.', icon: Trophy,          color: 'text-orange-600',  bg: 'bg-orange-50',  border: 'border-orange-200' },
+  bracket_update:            { label: 'Tableau',           icon: GitBranch,       color: 'text-indigo-600',  bg: 'bg-indigo-50',  border: 'border-indigo-200' },
+  admin_alert:               { label: 'Alerte Admin',      icon: ShieldAlert,     color: 'text-red-600',     bg: 'bg-red-50',     border: 'border-red-200' },
+  club_alert:                { label: 'Alerte Club',       icon: Building2,       color: 'text-blue-600',    bg: 'bg-blue-50',    border: 'border-blue-200' },
+  coach_alert:               { label: 'Alerte Coach',      icon: Users,           color: 'text-teal-600',    bg: 'bg-teal-50',    border: 'border-teal-200' },
 };
 
-const priorityConfig: Record<NotifPriority, { label: string; color: string; dot: string; icon: React.ElementType }> = {
-  high:   { label: 'Urgent', color: 'text-red-600 bg-red-50 border-red-200',          dot: 'bg-red-500',    icon: AlertCircle },
-  medium: { label: 'Normal', color: 'text-orange-500 bg-orange-50 border-orange-200', dot: 'bg-orange-400', icon: Info },
-  low:    { label: 'Info',   color: 'text-green-600 bg-green-50 border-green-200',    dot: 'bg-green-500',  icon: CheckCircle2 },
+const priorityConfig: Record<NotifPriority, { label: string; color: string; dot: string; icon: React.ElementType; badge: string }> = {
+  high:   { label: 'Urgent',  color: 'text-red-600 bg-red-50 border-red-200',          dot: 'bg-red-500',    icon: AlertCircle,   badge: 'bg-red-500' },
+  medium: { label: 'Normal',  color: 'text-orange-500 bg-orange-50 border-orange-200', dot: 'bg-orange-400', icon: Info,          badge: 'bg-orange-400' },
+  low:    { label: 'Info',    color: 'text-green-600 bg-green-50 border-green-200',    dot: 'bg-green-500',  icon: CheckCircle2,  badge: 'bg-green-500' },
 };
 
 // Role-based relevant types
 const roleRelevantTypes: Record<FederationRole, NotifType[]> = {
-  federation: ['match_result', 'event_update', 'certification', 'role_action', 'designation', 'formation', 'competition', 'grade', 'payment', 'score', 'performance_alert', 'registration_confirmation', 'check_in_reminder'],
-  ligue:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'payment', 'registration_confirmation', 'check_in_reminder'],
-  club:       ['match_result', 'event_update', 'competition', 'formation', 'payment', 'training_assignment', 'registration_confirmation', 'check_in_reminder'],
-  coach:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder'],
-  arbitre:    ['match_result', 'competition', 'designation', 'score', 'check_in_reminder'],
-  maitre:     ['grade', 'certification', 'formation', 'event_update', 'training_assignment', 'registration_confirmation', 'check_in_reminder'],
-  athlete:    ['match_result', 'event_update', 'competition', 'grade', 'certification', 'payment', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder'],
+  federation: ['match_result', 'event_update', 'certification', 'role_action', 'designation', 'formation', 'competition', 'grade', 'payment', 'score', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'system_event', 'score_change', 'competition_update', 'bracket_update', 'admin_alert'],
+  ligue:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'payment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'bracket_update', 'admin_alert'],
+  club:       ['match_result', 'event_update', 'competition', 'formation', 'payment', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'score_change', 'club_alert', 'bracket_update'],
+  coach:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'score_change', 'competition_update', 'coach_alert', 'bracket_update'],
+  arbitre:    ['match_result', 'competition', 'designation', 'score', 'check_in_reminder', 'score_change', 'bracket_update'],
+  maitre:     ['grade', 'certification', 'formation', 'event_update', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'system_event'],
+  athlete:    ['match_result', 'event_update', 'competition', 'grade', 'certification', 'payment', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'score_change'],
 };
+
+// Role labels
+const roleLabel: Record<FederationRole, string> = {
+  federation: 'Fédération', ligue: 'Ligue', club: 'Gestionnaire Club',
+  coach: 'Coach', arbitre: 'Arbitre', maitre: 'Maître', athlete: 'Athlète',
+};
+
+// View tabs config
+const viewTabs: { key: ViewMode; label: string; icon: React.ElementType; roles: FederationRole[] }[] = [
+  { key: 'dashboard', label: 'Tableau de Bord', icon: LayoutGrid, roles: ['federation', 'ligue', 'club', 'coach', 'arbitre', 'maitre', 'athlete'] },
+  { key: 'competition', label: 'Compétitions', icon: Trophy, roles: ['federation', 'ligue', 'club', 'coach', 'arbitre'] },
+  { key: 'scores', label: 'Scores & Résultats', icon: Target, roles: ['federation', 'ligue', 'club', 'coach', 'arbitre'] },
+  { key: 'system', label: 'Événements Système', icon: Cpu, roles: ['federation', 'ligue', 'club', 'coach'] },
+  { key: 'inbox', label: 'Boîte de Réception', icon: Inbox, roles: ['federation', 'ligue', 'club', 'coach', 'arbitre', 'maitre', 'athlete'] },
+  { key: 'archived', label: 'Archives', icon: Archive, roles: ['federation', 'ligue', 'club', 'coach', 'arbitre', 'maitre', 'athlete'] },
+];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function mapRow(row: Record<string, unknown>): Notification {
   return {
     id:          row.id as string,
     userId:      row.user_id as string,
-    type:        row.type as NotifType,
-    priority:    row.priority as NotifPriority,
+    type:        (row.type as NotifType) ?? 'event_update',
+    priority:    (row.priority as NotifPriority) ?? 'low',
     title:       row.title as string,
     message:     row.message as string,
     meta:        row.meta as string | null,
@@ -201,158 +150,182 @@ function timeAgo(iso: string): string {
   return `il y a ${days} jours`;
 }
 
-// ─── Category Panel Component ─────────────────────────────────────────────────
-interface CategoryPanelProps {
-  category: HubCategoryConfig;
-  notifications: Notification[];
-  role: FederationRole | null;
-  onMarkRead: (id: string) => void;
-  onArchive: (id: string) => void;
-  onOpen: (n: Notification) => void;
-  selectedId?: string;
+// ─── Alert Card Component ─────────────────────────────────────────────────────
+interface AlertCardProps {
+  alert: SystemAlert;
+  onResolve: (id: string) => void;
 }
 
-function CategoryPanel({ category, notifications, role, onMarkRead, onArchive, onOpen, selectedId }: CategoryPanelProps) {
-  const [expanded, setExpanded] = useState(true);
-  const relevant = notifications.filter(
-    (n) => !n.isDismissed && category.types.includes(n.type)
-  );
-  const unread = relevant.filter((n) => !n.isRead).length;
-  const description = role ? (category.roleDescriptions[role] ?? '') : '';
-  const CatIcon = category.icon;
+function AlertCard({ alert, onResolve }: AlertCardProps) {
+  const severityConfig = {
+    critical: { color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-300', icon: ShieldAlert, badge: 'bg-red-500', label: 'Critique' },
+    warning:  { color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-300', icon: AlertTriangle, badge: 'bg-orange-500', label: 'Avertissement' },
+    info:     { color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-300', icon: Info, badge: 'bg-blue-500', label: 'Information' },
+  };
+  const cfg = severityConfig[alert.severity];
+  const SevIcon = cfg.icon;
 
   return (
-    <div className={`bg-white rounded-2xl border ${category.border} shadow-sm overflow-hidden`}>
-      {/* Panel Header */}
-      <button
-        onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center gap-3 p-4 hover:bg-gray-50/60 transition-colors text-left"
-      >
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br ${category.gradient} shadow-sm flex-shrink-0`}>
-          <CatIcon size={20} className="text-white" />
+    <div className={`rounded-2xl border-2 ${cfg.border} ${cfg.bg} p-4 transition-all ${alert.isResolved ? 'opacity-60' : ''}`}>
+      <div className="flex items-start gap-3">
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${alert.isResolved ? 'bg-gray-100' : cfg.bg} border ${cfg.border}`}>
+          {alert.isResolved
+            ? <CheckCircle2 size={18} className="text-gray-400" />
+            : <SevIcon size={18} className={cfg.color} />
+          }
         </div>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-bold text-gray-900">{category.label}</span>
-            {unread > 0 && (
-              <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${category.bg} ${category.color} border ${category.border}`}>
-                {unread} non lu{unread > 1 ? 'es' : 'e'}
-              </span>
-            )}
+          <div className="flex items-center gap-2 flex-wrap mb-1">
+            <span className={`text-xs font-bold px-2 py-0.5 rounded-full text-white ${alert.isResolved ? 'bg-gray-400' : cfg.badge}`}>
+              {alert.isResolved ? 'Résolu' : cfg.label}
+            </span>
+            <span className="text-xs text-gray-500">{timeAgo(alert.createdAt)}</span>
           </div>
-          {description && (
-            <p className="text-xs text-gray-500 mt-0.5 truncate">{description}</p>
-          )}
-        </div>
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <span className="text-xs text-gray-400">{relevant.length}</span>
-          {expanded ? <ChevronUp size={16} className="text-gray-400" /> : <ChevronDown size={16} className="text-gray-400" />}
-        </div>
-      </button>
-
-      {/* Panel Body */}
-      {expanded && (
-        <div className={`border-t ${category.border}`}>
-          {relevant.length === 0 ? (
-            <div className="p-6 text-center">
-              <div className={`w-10 h-10 rounded-xl ${category.bg} flex items-center justify-center mx-auto mb-2`}>
-                <CatIcon size={18} className={category.color} />
-              </div>
-              <p className="text-xs font-medium text-gray-500">Aucune notification dans cette catégorie</p>
-              <p className="text-xs text-gray-400 mt-0.5">Vous êtes à jour !</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-100">
-              {relevant.slice(0, 5).map((n) => {
-                const cfg = typeConfig[n.type] ?? typeConfig['event_update'];
-                const NIcon = cfg.icon;
-                const pCfg = priorityConfig[n.priority];
-                const PIcon = pCfg.icon;
-                const isActive = selectedId === n.id;
-
-                return (
-                  <div
-                    key={n.id}
-                    onClick={() => onOpen(n)}
-                    className={`group flex items-start gap-3 p-3.5 cursor-pointer transition-colors ${
-                      isActive ? 'bg-primary-50' : 'hover:bg-gray-50'
-                    } ${!n.isRead ? 'border-l-2 border-l-primary-500' : ''}`}
-                  >
-                    {/* Unread dot */}
-                    <div className="mt-1 flex-shrink-0">
-                      {!n.isRead
-                        ? <span className="w-2.5 h-2.5 rounded-full bg-primary-500 block" />
-                        : <span className="w-2.5 h-2.5 rounded-full bg-transparent block" />
-                      }
-                    </div>
-
-                    {/* Icon */}
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${cfg.bg} border ${cfg.border}`}>
-                      <NIcon size={15} className={cfg.color} />
-                    </div>
-
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-1">
-                        <p className={`text-xs leading-snug ${!n.isRead ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'} line-clamp-2`}>
-                          {n.title}
-                        </p>
-                        <span className="text-xs text-gray-400 whitespace-nowrap flex-shrink-0 ml-1">
-                          {timeAgo(n.createdAt)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{n.message}</p>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <span className={`flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>
-                          <NIcon size={9} />
-                          {cfg.label}
-                        </span>
-                        <span className={`flex items-center gap-0.5 text-xs px-1.5 py-0.5 rounded-full border ${pCfg.color}`}>
-                          <PIcon size={9} />
-                          {pCfg.label}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Hover actions */}
-                    <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                      {!n.isRead && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); onMarkRead(n.id); }}
-                          title="Marquer comme lu"
-                          className="p-1 rounded-lg bg-primary-50 text-primary-600 hover:bg-primary-100 transition-colors"
-                        >
-                          <Check size={12} />
-                        </button>
-                      )}
-                      <button
-                        onClick={(e) => { e.stopPropagation(); onArchive(n.id); }}
-                        title="Archiver"
-                        className="p-1 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors"
-                      >
-                        <Archive size={12} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-              {relevant.length > 5 && (
-                <div className={`px-4 py-2.5 ${category.bg}`}>
-                  <p className="text-xs text-center font-medium" style={{ color: 'inherit' }}>
-                    <span className={category.color}>+{relevant.length - 5} autres notifications</span>
-                    <span className="text-gray-500"> — passez en vue Boîte de réception pour tout voir</span>
-                  </p>
-                </div>
-              )}
+          <p className={`text-sm font-bold ${alert.isResolved ? 'text-gray-500' : cfg.color}`}>{alert.title}</p>
+          <p className="text-xs text-gray-600 mt-0.5 leading-relaxed">{alert.message}</p>
+          {alert.targetRoles?.length > 0 && (
+            <div className="flex items-center gap-1 mt-2 flex-wrap">
+              <Users size={11} className="text-gray-400" />
+              {alert.targetRoles.map((r) => (
+                <span key={r} className="text-xs bg-white border border-gray-200 text-gray-600 px-1.5 py-0.5 rounded-full">{r}</span>
+              ))}
             </div>
           )}
         </div>
-      )}
+        {!alert.isResolved && (
+          <button
+            onClick={() => onResolve(alert.id)}
+            className="flex-shrink-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-white border border-gray-200 text-gray-600 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Check size={12} /> Résoudre
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-// ─── Notification Detail Panel ────────────────────────────────────────────────
+// ─── Competition Update Card ──────────────────────────────────────────────────
+interface CompUpdateCardProps {
+  update: CompetitionUpdate;
+}
+
+function CompUpdateCard({ update }: CompUpdateCardProps) {
+  const updateTypeConfig: Record<string, { icon: React.ElementType; color: string; bg: string; label: string }> = {
+    status_change:    { icon: Activity,    color: 'text-orange-600', bg: 'bg-orange-50', label: 'Changement Statut' },
+    score_update:     { icon: Target,      color: 'text-rose-600',   bg: 'bg-rose-50',   label: 'Score Mis à Jour' },
+    bracket_change:   { icon: GitBranch,   color: 'text-indigo-600', bg: 'bg-indigo-50', label: 'Tableau Modifié' },
+    registration:     { icon: ClipboardCheck, color: 'text-emerald-600', bg: 'bg-emerald-50', label: 'Inscription' },
+    phase_transition: { icon: Layers,      color: 'text-violet-600', bg: 'bg-violet-50', label: 'Phase Transition' },
+    result_published: { icon: Trophy,      color: 'text-amber-600',  bg: 'bg-amber-50',  label: 'Résultats Publiés' },
+  };
+  const cfg = updateTypeConfig[update.updateType] ?? { icon: Info, color: 'text-gray-600', bg: 'bg-gray-50', label: update.updateType };
+  const UIcon = cfg.icon;
+
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-3.5 hover:border-gray-300 hover:shadow-sm transition-all">
+      <div className="flex items-start gap-3">
+        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${cfg.bg}`}>
+          <UIcon size={15} className={cfg.color} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
+            <span className="text-xs text-gray-400 whitespace-nowrap">{timeAgo(update.createdAt)}</span>
+          </div>
+          <p className="text-sm font-semibold text-gray-900 mt-1 truncate">{update.competitionName}</p>
+          {update.oldValue && update.newValue && (
+            <div className="flex items-center gap-1.5 mt-1">
+              <span className="text-xs text-gray-400 line-through truncate max-w-[80px]">{update.oldValue}</span>
+              <ArrowUpRight size={12} className="text-gray-400 flex-shrink-0" />
+              <span className="text-xs font-medium text-gray-700 truncate max-w-[80px]">{update.newValue}</span>
+            </div>
+          )}
+          {update.changedBy && (
+            <p className="text-xs text-gray-400 mt-0.5">Par {update.changedBy}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Notification Row ─────────────────────────────────────────────────────────
+interface NotifRowProps {
+  n: Notification;
+  isActive: boolean;
+  isNew: boolean;
+  isSelected: boolean;
+  onOpen: (n: Notification) => void;
+  onMarkRead: (id: string) => void;
+  onArchive: (id: string) => void;
+  onUnarchive: (id: string) => void;
+  onToggleSelect: (id: string) => void;
+  viewMode: ViewMode;
+}
+
+function NotifRow({ n, isActive, isNew, isSelected, onOpen, onMarkRead, onArchive, onUnarchive, onToggleSelect, viewMode }: NotifRowProps) {
+  const cfg = typeConfig[n.type] ?? typeConfig['event_update'];
+  const NIcon = cfg.icon;
+  const pCfg = priorityConfig[n.priority];
+
+  return (
+    <div
+      onClick={() => onOpen(n)}
+      className={`group bg-white rounded-2xl border transition-all cursor-pointer ${
+        isNew ? 'ring-2 ring-primary-400 border-primary-300 shadow-sm' :
+        isActive ? 'border-primary-400 shadow-md ring-1 ring-primary-200': 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
+      } ${!n.isRead ? 'border-l-4 border-l-primary-500' : ''}`}
+    >
+      <div className="p-4 flex items-start gap-3">
+        <div className="mt-0.5 flex-shrink-0" onClick={(e) => { e.stopPropagation(); onToggleSelect(n.id); }}>
+          <input type="checkbox" checked={isSelected} onChange={() => {}} className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+        </div>
+        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${cfg.bg} ${cfg.border} border`}>
+          <NIcon size={18} className={cfg.color} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>{cfg.label}</span>
+              <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${pCfg.color}`}>{pCfg.label}</span>
+              {!n.isRead && <span className="w-2 h-2 rounded-full bg-primary-500 flex-shrink-0" />}
+              {isNew && <span className="text-xs font-bold text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded-full border border-primary-200 animate-pulse">Nouveau</span>}
+            </div>
+            <span className="text-xs text-gray-400 whitespace-nowrap flex items-center gap-1 flex-shrink-0">
+              <Clock size={11} />{timeAgo(n.createdAt)}
+            </span>
+          </div>
+          <p className={`text-sm mt-1.5 ${!n.isRead ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'}`}>{n.title}</p>
+          <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
+          {n.roleTarget && (
+            <span className="inline-flex items-center gap-1 mt-1.5 text-xs text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full border border-violet-200">
+              <Users size={10} />{n.roleTarget}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
+          {!n.isRead && (
+            <button onClick={(e) => { e.stopPropagation(); onMarkRead(n.id); }} className="p-1.5 rounded-lg bg-primary-50 text-primary-600 hover:bg-primary-100 transition-colors" title="Marquer comme lu">
+              <Check size={13} />
+            </button>
+          )}
+          {viewMode !== 'archived' ? (
+            <button onClick={(e) => { e.stopPropagation(); onArchive(n.id); }} className="p-1.5 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors" title="Archiver">
+              <Archive size={13} />
+            </button>
+          ) : (
+            <button onClick={(e) => { e.stopPropagation(); onUnarchive(n.id); }} className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors" title="Restaurer">
+              <ArchiveRestore size={13} />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Detail Panel ─────────────────────────────────────────────────────────────
 interface DetailPanelProps {
   notif: Notification | null;
   onClose: () => void;
@@ -383,40 +356,27 @@ function DetailPanel({ notif, onClose, onArchive, onUnarchive, viewMode }: Detai
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm sticky top-4">
       <div className="p-5 border-b border-gray-100">
         <div className="flex items-center justify-between mb-4">
-          <button
-            onClick={onClose}
-            className="lg:hidden flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700"
-          >
-            <ChevronRight size={16} className="rotate-180" />
-            Retour
+          <button onClick={onClose} className="lg:hidden flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700">
+            <ChevronRight size={16} className="rotate-180" /> Retour
           </button>
           <div className="flex items-center gap-2 ml-auto">
             {viewMode !== 'archived' ? (
-              <button
-                onClick={() => onArchive(notif.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
-              >
+              <button onClick={() => onArchive(notif.id)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
                 <Archive size={13} /> Archiver
               </button>
             ) : (
-              <button
-                onClick={() => onUnarchive(notif.id)}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 transition-colors"
-              >
+              <button onClick={() => onUnarchive(notif.id)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 transition-colors">
                 <ArchiveRestore size={13} /> Restaurer
               </button>
             )}
           </div>
         </div>
-
         <div className="flex items-center gap-2 flex-wrap mb-3">
           <span className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>
-            <DetailIcon size={12} />
-            {cfg.label}
+            <DetailIcon size={12} />{cfg.label}
           </span>
           <span className={`flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border ${pCfg.color}`}>
-            <PIcon size={12} />
-            {pCfg.label}
+            <PIcon size={12} />{pCfg.label}
           </span>
           {notif.isRead && (
             <span className="flex items-center gap-1 text-xs text-gray-400 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-200">
@@ -424,17 +384,14 @@ function DetailPanel({ notif, onClose, onArchive, onUnarchive, viewMode }: Detai
             </span>
           )}
         </div>
-
         <h2 className="text-base font-bold text-gray-900 leading-snug">{notif.title}</h2>
         <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
           <Clock size={11} />
           {timeAgo(notif.createdAt)} · {new Date(notif.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
-
       <div className="p-5 space-y-4">
         <p className="text-sm text-gray-700 leading-relaxed">{notif.message}</p>
-
         {notif.roleTarget && (
           <div className="flex items-center gap-2 p-3 bg-violet-50 rounded-xl border border-violet-200">
             <Users size={15} className="text-violet-600 flex-shrink-0" />
@@ -444,7 +401,6 @@ function DetailPanel({ notif, onClose, onArchive, onUnarchive, viewMode }: Detai
             </div>
           </div>
         )}
-
         {notif.sourceType && (
           <div className="flex items-center gap-2 p-3 bg-gray-50 rounded-xl border border-gray-200">
             <Info size={15} className="text-gray-500 flex-shrink-0" />
@@ -454,21 +410,15 @@ function DetailPanel({ notif, onClose, onArchive, onUnarchive, viewMode }: Detai
             </div>
           </div>
         )}
-
         {notif.meta && (
           <div className="p-3 bg-gray-50 rounded-xl border border-gray-200">
             <p className="text-xs font-semibold text-gray-600 mb-1">Métadonnées</p>
             <p className="text-xs text-gray-500 font-mono break-all">{notif.meta}</p>
           </div>
         )}
-
         {notif.actionUrl && (
-          <a
-            href={notif.actionUrl}
-            className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-primary-600 text-white text-sm font-semibold rounded-xl hover:bg-primary-700 transition-colors"
-          >
-            {notif.actionLabel ?? 'Voir les détails'}
-            <ChevronRight size={16} />
+          <a href={notif.actionUrl} className="flex items-center justify-center gap-2 w-full px-4 py-2.5 bg-primary-600 text-white text-sm font-semibold rounded-xl hover:bg-primary-700 transition-colors">
+            {notif.actionLabel ?? 'Voir les détails'}<ChevronRight size={16} />
           </a>
         )}
       </div>
@@ -482,8 +432,11 @@ export default function NotificationHubPage() {
   const { user, role, loading: authLoading } = useAuth();
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [systemAlerts, setSystemAlerts] = useState<SystemAlert[]>([]);
+  const [competitionUpdates, setCompetitionUpdates] = useState<CompetitionUpdate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<ViewMode>('hub');
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('dashboard');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [search, setSearch] = useState('');
   const [selectedNotif, setSelectedNotif] = useState<Notification | null>(null);
@@ -492,6 +445,7 @@ export default function NotificationHubPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [roleFilterOn, setRoleFilterOn] = useState(false);
   const [newNotifIds, setNewNotifIds] = useState<Set<string>>(new Set());
+  const [showResolved, setShowResolved] = useState(false);
   const pulseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const triggerPulse = useCallback(() => {
@@ -500,7 +454,7 @@ export default function NotificationHubPage() {
     pulseTimer.current = setTimeout(() => setRealtimePulse(false), 3000);
   }, []);
 
-  // ── Fetch ──────────────────────────────────────────────────────────────────
+  // ── Fetch notifications ────────────────────────────────────────────────────
   const fetchNotifications = useCallback(async () => {
     if (!user) return;
     setLoading(true);
@@ -514,10 +468,74 @@ export default function NotificationHubPage() {
     setLoading(false);
   }, [user, supabase]);
 
+  // ── Fetch system alerts ────────────────────────────────────────────────────
+  const fetchSystemAlerts = useCallback(async () => {
+    if (!user) return;
+    setAlertsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('staff_competition_alerts')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (!error && data) {
+        setSystemAlerts(data.map((row: Record<string, unknown>) => ({
+          id: row.id as string,
+          alertType: (row.alert_type ?? row.type ?? 'system') as string,
+          severity: (row.severity ?? 'info') as 'critical' | 'warning' | 'info',
+          title: (row.title ?? row.alert_title ?? 'Alerte système') as string,
+          message: (row.message ?? row.description ?? '') as string,
+          targetRoles: (row.target_roles ?? []) as string[],
+          isResolved: (row.is_resolved ?? false) as boolean,
+          createdAt: row.created_at as string,
+          resolvedAt: row.resolved_at as string | null,
+          resolvedBy: row.resolved_by as string | null,
+        })));
+      }
+    } catch {
+      // Table may not exist yet
+    }
+    setAlertsLoading(false);
+  }, [user, supabase]);
+
+  // ── Fetch competition updates ──────────────────────────────────────────────
+  const fetchCompetitionUpdates = useCallback(async () => {
+    if (!user) return;
+    try {
+      const { data, error } = await supabase
+        .from('competition_workflow_notifications')
+        .select('*, competitions(name)')
+        .order('created_at', { ascending: false })
+        .limit(30);
+      if (!error && data) {
+        setCompetitionUpdates(data.map((row: Record<string, unknown>) => {
+          const comp = row.competitions as Record<string, unknown> | null;
+          return {
+            id: row.id as string,
+            competitionId: (row.competition_id ?? '') as string,
+            competitionName: (comp?.name ?? row.competition_name ?? 'Compétition') as string,
+            updateType: (row.notification_type ?? row.update_type ?? 'status_change') as string,
+            oldValue: row.old_value as string | null,
+            newValue: row.new_value as string | null,
+            changedBy: row.triggered_by as string | null,
+            createdAt: row.created_at as string,
+          };
+        }));
+      }
+    } catch {
+      // Table may not exist yet
+    }
+  }, [user, supabase]);
+
   useEffect(() => {
-    if (!authLoading && user) fetchNotifications();
-    else if (!authLoading && !user) setLoading(false);
-  }, [authLoading, user, fetchNotifications]);
+    if (!authLoading && user) {
+      fetchNotifications();
+      fetchSystemAlerts();
+      fetchCompetitionUpdates();
+    } else if (!authLoading && !user) {
+      setLoading(false);
+    }
+  }, [authLoading, user, fetchNotifications, fetchSystemAlerts, fetchCompetitionUpdates]);
 
   // ── Real-time subscriptions ────────────────────────────────────────────────
   useEffect(() => {
@@ -525,7 +543,7 @@ export default function NotificationHubPage() {
 
     // Main notifications channel
     const notifChannel = supabase
-      .channel(`notification_hub_v2:${user.id}`)
+      .channel(`notification_hub_mgr:${user.id}`)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'notifications',
         filter: `user_id=eq.${user.id}`,
@@ -550,133 +568,123 @@ export default function NotificationHubPage() {
           setSelectedNotif((prev) => (prev?.id === deletedId ? null : prev));
         }
       })
-      .on('system', {}, (status) => {
-        setRealtimeConnected(status === 'SUBSCRIBED');
-      })
-      .subscribe((status) => {
-        setRealtimeConnected(status === 'SUBSCRIBED');
-      });
+      .on('system', {}, (status) => { setRealtimeConnected(status === 'SUBSCRIBED'); })
+      .subscribe((status) => { setRealtimeConnected(status === 'SUBSCRIBED'); });
 
-    // Registration confirmations — event_registrations table
+    // Competition updates channel
+    const compChannel = supabase
+      .channel('hub-mgr-competitions')
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'competitions',
+      }, () => { triggerPulse(); fetchNotifications(); fetchCompetitionUpdates(); })
+      .subscribe();
+
+    // Competition workflow notifications
+    const workflowChannel = supabase
+      .channel('hub-mgr-workflow')
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'competition_workflow_notifications',
+      }, () => { triggerPulse(); fetchCompetitionUpdates(); })
+      .subscribe();
+
+    // Live match scores — score changes
+    const scoreChannel = supabase
+      .channel('hub-mgr-scores')
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'live_match_scores',
+      }, () => { triggerPulse(); })
+      .subscribe();
+
+    // Kyorugi judge scores
+    const kyorugiScoreChannel = supabase
+      .channel('hub-mgr-kyorugi-scores')
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'kyorugi_judge_scores',
+      }, () => { triggerPulse(); })
+      .subscribe();
+
+    // Staff competition alerts — system events
+    const alertsChannel = supabase
+      .channel('hub-mgr-alerts')
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'staff_competition_alerts',
+      }, () => { triggerPulse(); fetchSystemAlerts(); })
+      .subscribe();
+
+    // Bracket updates
+    const bracketChannel = supabase
+      .channel('hub-mgr-brackets')
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'bracket_approval_requests',
+      }, () => { triggerPulse(); fetchNotifications(); })
+      .subscribe();
+
+    // Registration updates
     const regChannel = supabase
-      .channel(`hub-registrations:${user.id}`)
+      .channel(`hub-mgr-registrations:${user.id}`)
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'event_registrations',
         filter: `user_id=eq.${user.id}`,
       }, () => { triggerPulse(); fetchNotifications(); })
       .subscribe();
 
-    // Payment status updates
+    // Payment status
     const paymentChannel = supabase
-      .channel('hub-payments-v2')
+      .channel('hub-mgr-payments')
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'competition_entry_payments',
       }, () => { triggerPulse(); })
       .subscribe();
 
-    // Competition announcements
-    const compChannel = supabase
-      .channel('hub-competitions-v2')
+    // Audit logs — system events for admins
+    const auditChannel = supabase
+      .channel('hub-mgr-audit')
       .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'competitions',
-      }, () => { triggerPulse(); fetchNotifications(); })
-      .subscribe();
-
-    // Check-in / event check-ins
-    const checkinChannel = supabase
-      .channel(`hub-checkins:${user.id}`)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'event_checkins',
-        filter: `user_id=eq.${user.id}`,
-      }, () => { triggerPulse(); fetchNotifications(); })
-      .subscribe();
-
-    // Bracket approvals
-    const bracketChannel = supabase
-      .channel('hub-bracket-v2')
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'bracket_approval_requests',
-      }, () => { triggerPulse(); fetchNotifications(); })
-      .subscribe();
-
-    // Live scores
-    const scoreChannel = supabase
-      .channel('hub-scores-v2')
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'live_match_scores',
+        event: 'INSERT', schema: 'public', table: 'audit_logs',
       }, () => { triggerPulse(); })
-      .subscribe();
-
-    // Training assignments
-    const trainingChannel = supabase
-      .channel(`hub-training-v2:${user.id}`)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'training_sessions',
-        filter: `athlete_id=eq.${user.id}`,
-      }, () => { triggerPulse(); fetchNotifications(); })
-      .subscribe();
-
-    // Grade passages — athlete receives grade result notifications
-    const gradeChannel = supabase
-      .channel(`hub-grades-v2:${user.id}`)
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'grade_passages',
-        filter: `athlete_id=eq.${user.id}`,
-      }, (payload) => {
-        triggerPulse();
-        if (payload.eventType === 'UPDATE') {
-          // DB trigger inserts a notification — fetch after short delay
-          setTimeout(() => fetchNotifications(), 600);
-        } else {
-          fetchNotifications();
-        }
-      })
-      .subscribe();
-
-    // Competition public entries — federation staff alerts on new portal submissions
-    const publicEntriesChannel = supabase
-      .channel('hub-public-entries-v2')
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'competition_public_entries',
-      }, (payload) => {
-        triggerPulse();
-        if (payload.eventType === 'INSERT') {
-          setTimeout(() => fetchNotifications(), 800);
-        } else {
-          fetchNotifications();
-        }
-      })
-      .subscribe();
-
-    // Participation fees — federation staff alerts on new fee payments
-    const feesChannel = supabase
-      .channel('hub-fees-v2')
-      .on('postgres_changes', {
-        event: '*', schema: 'public', table: 'participation_fees',
-      }, (payload) => {
-        triggerPulse();
-        if (payload.eventType === 'INSERT') {
-          setTimeout(() => fetchNotifications(), 800);
-        } else {
-          fetchNotifications();
-        }
-      })
       .subscribe();
 
     return () => {
       supabase.removeChannel(notifChannel);
+      supabase.removeChannel(compChannel);
+      supabase.removeChannel(workflowChannel);
+      supabase.removeChannel(scoreChannel);
+      supabase.removeChannel(kyorugiScoreChannel);
+      supabase.removeChannel(alertsChannel);
+      supabase.removeChannel(bracketChannel);
       supabase.removeChannel(regChannel);
       supabase.removeChannel(paymentChannel);
-      supabase.removeChannel(compChannel);
-      supabase.removeChannel(checkinChannel);
-      supabase.removeChannel(bracketChannel);
-      supabase.removeChannel(scoreChannel);
-      supabase.removeChannel(trainingChannel);
-      supabase.removeChannel(gradeChannel);
-      supabase.removeChannel(publicEntriesChannel);
-      supabase.removeChannel(feesChannel);
+      supabase.removeChannel(auditChannel);
     };
-  }, [user, supabase, fetchNotifications, triggerPulse]);
+  }, [user, supabase, fetchNotifications, fetchSystemAlerts, fetchCompetitionUpdates, triggerPulse]);
+
+  // ── Filtering ──────────────────────────────────────────────────────────────
+  const relevantTypes = role ? roleRelevantTypes[role] : (Object.keys(typeConfig) as NotifType[]);
+
+  const competitionTypes: NotifType[] = ['competition', 'competition_update', 'event_update', 'bracket_update', 'registration_confirmation', 'check_in_reminder'];
+  const scoreTypes: NotifType[] = ['score', 'score_change', 'match_result', 'performance_alert'];
+  const systemTypes: NotifType[] = ['system_event', 'admin_alert', 'club_alert', 'coach_alert', 'role_action', 'designation'];
+
+  const getFilteredByView = (notifs: Notification[]) => {
+    if (viewMode === 'competition') return notifs.filter((n) => !n.isDismissed && competitionTypes.includes(n.type));
+    if (viewMode === 'scores') return notifs.filter((n) => !n.isDismissed && scoreTypes.includes(n.type));
+    if (viewMode === 'system') return notifs.filter((n) => !n.isDismissed && systemTypes.includes(n.type));
+    return notifs;
+  };
+
+  const inboxFiltered = notifications.filter((n) => {
+    if (viewMode === 'archived' && !n.isDismissed) return false;
+    if (viewMode !== 'archived' && viewMode !== 'dashboard' && n.isDismissed) return false;
+    if (viewMode === 'inbox' && n.isDismissed) return false;
+    if (statusFilter === 'unread' && n.isRead) return false;
+    if (statusFilter === 'read' && !n.isRead) return false;
+    if (roleFilterOn && !relevantTypes.includes(n.type)) return false;
+    if (search) {
+      const q = search.toLowerCase();
+      if (!n.title.toLowerCase().includes(q) && !n.message.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
 
   // ── Actions ────────────────────────────────────────────────────────────────
   const markRead = useCallback(async (id: string) => {
@@ -694,6 +702,13 @@ export default function NotificationHubPage() {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isDismissed: false } : n)));
     await supabase.from('notifications').update({ is_dismissed: false }).eq('id', id);
   }, [supabase]);
+
+  const resolveAlert = useCallback(async (id: string) => {
+    setSystemAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, isResolved: true } : a)));
+    try {
+      await supabase.from('staff_competition_alerts').update({ is_resolved: true, resolved_at: new Date().toISOString(), resolved_by: user?.id }).eq('id', id);
+    } catch { /* ignore */ }
+  }, [supabase, user]);
 
   const archiveSelected = async () => {
     const ids = Array.from(selectedIds);
@@ -724,22 +739,6 @@ export default function NotificationHubPage() {
     });
   };
 
-  // ── Filtering ──────────────────────────────────────────────────────────────
-  const relevantTypes = role ? roleRelevantTypes[role] : (Object.keys(typeConfig) as NotifType[]);
-
-  const inboxFiltered = notifications.filter((n) => {
-    if (viewMode === 'archived' && !n.isDismissed) return false;
-    if (viewMode !== 'archived' && n.isDismissed) return false;
-    if (statusFilter === 'unread' && n.isRead) return false;
-    if (statusFilter === 'read' && !n.isRead) return false;
-    if (roleFilterOn && !relevantTypes.includes(n.type)) return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!n.title.toLowerCase().includes(q) && !n.message.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  });
-
   const markAllRead = async () => {
     if (!user) return;
     const unreadIds = inboxFiltered.filter((n) => !n.isRead).map((n) => n.id);
@@ -748,20 +747,15 @@ export default function NotificationHubPage() {
     await supabase.from('notifications').update({ is_read: true }).in('id', unreadIds);
   };
 
+  const viewFiltered = viewMode === 'inbox' || viewMode === 'archived' ? inboxFiltered : getFilteredByView(inboxFiltered);
+
   const unreadCount = notifications.filter((n) => !n.isRead && !n.isDismissed).length;
   const archivedCount = notifications.filter((n) => n.isDismissed).length;
+  const activeAlerts = systemAlerts.filter((a) => !a.isResolved);
+  const criticalAlerts = activeAlerts.filter((a) => a.severity === 'critical');
 
-  // Category counts for hub view
-  const categoryCounts = hubCategories.reduce<Record<HubCategory, { total: number; unread: number }>>((acc, cat) => {
-    const catNotifs = notifications.filter((n) => !n.isDismissed && cat.types.includes(n.type));
-    acc[cat.key] = { total: catNotifs.length, unread: catNotifs.filter((n) => !n.isRead).length };
-    return acc;
-  }, {} as Record<HubCategory, { total: number; unread: number }>);
-
-  const roleLabel: Record<FederationRole, string> = {
-    federation: 'Fédération', ligue: 'Ligue', club: 'Club', coach: 'Coach',
-    arbitre: 'Arbitre', maitre: 'Maître', athlete: 'Athlète',
-  };
+  // Available tabs for current role
+  const availableTabs = viewTabs.filter((t) => !role || t.roles.includes(role));
 
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
@@ -774,8 +768,8 @@ export default function NotificationHubPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="relative">
-                <div className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-sm flex items-center justify-center border border-white/20">
-                  <Bell size={28} className="text-white" />
+                <div className="w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-sm flex items-center justify-center">
+                  <Radio size={28} className="text-white" />
                 </div>
                 {realtimePulse && (
                   <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary-400 rounded-full animate-ping" />
@@ -788,7 +782,7 @@ export default function NotificationHubPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-2xl font-bold tracking-tight">Hub de Notifications</h1>
+                  <h1 className="text-2xl font-bold tracking-tight">Hub de Notifications Temps Réel</h1>
                   <span className={`flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${
                     realtimeConnected
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :'bg-gray-500/20 text-gray-300 border-gray-500/30'
@@ -800,13 +794,17 @@ export default function NotificationHubPage() {
                   </span>
                   {realtimePulse && (
                     <span className="flex items-center gap-1 text-xs bg-yellow-500/20 text-yellow-300 border border-yellow-500/30 px-2 py-0.5 rounded-full">
-                      <Activity size={10} className="animate-pulse" />
-                      Mise à jour
+                      <Activity size={10} className="animate-pulse" /> Mise à jour
+                    </span>
+                  )}
+                  {criticalAlerts.length > 0 && (
+                    <span className="flex items-center gap-1 text-xs bg-red-500/20 text-red-300 border border-red-500/30 px-2 py-0.5 rounded-full animate-pulse">
+                      <ShieldAlert size={10} /> {criticalAlerts.length} alerte{criticalAlerts.length > 1 ? 's' : ''} critique{criticalAlerts.length > 1 ? 's' : ''}
                     </span>
                   )}
                 </div>
                 <p className="text-white/70 text-sm mt-0.5">
-                  Inscriptions · Paiements · Annonces · Pointage
+                  Compétitions · Scores · Événements Système
                   {role && <span className="ml-2 text-white/50">— {roleLabel[role]}</span>}
                 </p>
               </div>
@@ -820,9 +818,14 @@ export default function NotificationHubPage() {
                 <span className="text-xs text-white/60">non lues</span>
               </div>
               <div className="flex items-center gap-2 bg-white/10 rounded-xl px-4 py-2 border border-white/20">
-                <Archive size={16} className="text-white/60" />
-                <span className="text-sm font-semibold">{archivedCount}</span>
-                <span className="text-xs text-white/60">archivées</span>
+                <ShieldAlert size={16} className={criticalAlerts.length > 0 ? 'text-red-300' : 'text-white/60'} />
+                <span className="text-sm font-semibold">{activeAlerts.length}</span>
+                <span className="text-xs text-white/60">alertes actives</span>
+              </div>
+              <div className="flex items-center gap-2 bg-white/10 rounded-xl px-4 py-2 border border-white/20">
+                <Trophy size={16} className="text-amber-300" />
+                <span className="text-sm font-semibold">{competitionUpdates.length}</span>
+                <span className="text-xs text-white/60">mises à jour comp.</span>
               </div>
               <div className="flex items-center gap-2 bg-white/10 rounded-xl px-4 py-2 border border-white/20">
                 <TrendingUp size={16} className="text-emerald-300" />
@@ -834,27 +837,24 @@ export default function NotificationHubPage() {
 
           {/* View Mode Tabs */}
           <div className="flex gap-2 mt-6 overflow-x-auto pb-1">
-            {[
-              { key: 'hub' as ViewMode, label: 'Vue Hub', icon: LayoutGrid },
-              { key: 'inbox' as ViewMode, label: 'Boîte de réception', icon: Inbox },
-              { key: 'archived' as ViewMode, label: 'Archives', icon: Archive },
-            ].map(({ key, label, icon }) => {
+            {availableTabs.map(({ key, label, icon }) => {
               const TabIcon = icon;
+              const count = key === 'inbox' ? unreadCount : key === 'system' ? activeAlerts.length : 0;
               return (
                 <button
                   key={key}
-                  onClick={() => setViewMode(key)}
+                  onClick={() => { setViewMode(key); setSelectedNotif(null); }}
                   className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
                     viewMode === key
-                      ? 'bg-white text-navy-900 shadow-md'
-                      : 'bg-white/10 text-white/80 hover:bg-white/20 border border-white/20'
+                      ? 'bg-white text-navy-900 shadow-sm'
+                      : 'text-white/70 hover:text-white hover:bg-white/10'
                   }`}
                 >
                   <TabIcon size={15} />
                   {label}
-                  {key === 'inbox' && unreadCount > 0 && (
-                    <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${viewMode === key ? 'bg-red-500 text-white' : 'bg-white/20 text-white'}`}>
-                      {unreadCount}
+                  {count > 0 && (
+                    <span className="ml-1 text-xs bg-red-500 text-white rounded-full px-1.5 py-0.5 font-bold">
+                      {count}
                     </span>
                   )}
                 </button>
@@ -864,341 +864,144 @@ export default function NotificationHubPage() {
         </div>
       </div>
 
+      {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-
-        {/* ── HUB VIEW ──────────────────────────────────────────────────── */}
-        {viewMode === 'hub' && (
-          <div className="flex flex-col lg:flex-row gap-6">
-            {/* Left: Category Panels */}
-            <div className={`flex-1 min-w-0 space-y-4 ${selectedNotif ? 'hidden lg:block' : ''}`}>
-
-              {/* Role summary banner */}
-              {role && (
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary-50 border border-primary-200 flex items-center justify-center flex-shrink-0">
-                      <UserCheck size={20} className="text-primary-600" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-gray-900">
-                        Notifications pour votre rôle — <span className="text-primary-600">{roleLabel[role]}</span>
-                      </p>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {relevantTypes.length} types de notifications pertinents · {unreadCount} non lues
-                      </p>
-                    </div>
-                    <button
-                      onClick={fetchNotifications}
-                      className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 transition-colors flex-shrink-0"
-                      title="Actualiser"
-                    >
-                      <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-                    </button>
-                  </div>
-
-                  {/* Category summary chips */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4">
-                    {hubCategories.map((cat) => {
-                      const CatIcon = cat.icon;
-                      const counts = categoryCounts[cat.key];
-                      return (
-                        <div key={cat.key} className={`flex items-center gap-2 p-2.5 rounded-xl border ${cat.border} ${cat.bg}`}>
-                          <CatIcon size={16} className={cat.color} />
-                          <div className="min-w-0">
-                            <p className={`text-xs font-bold ${cat.color}`}>{counts.unread}</p>
-                            <p className="text-xs text-gray-500 truncate leading-tight">{cat.label.split(' ')[0]}</p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {loading ? (
-                <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-                  <Loader2 size={28} className="mx-auto text-gray-300 animate-spin mb-3" />
-                  <p className="text-sm text-gray-500">Chargement des notifications…</p>
-                </div>
-              ) : !user ? (
-                <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-                  <Shield size={32} className="mx-auto text-gray-300 mb-3" />
-                  <p className="text-sm text-gray-500">Connectez-vous pour voir vos notifications.</p>
-                </div>
-              ) : (
-                hubCategories.map((cat) => (
-                  <CategoryPanel
-                    key={cat.key}
-                    category={cat}
-                    notifications={notifications}
-                    role={role}
-                    onMarkRead={markRead}
-                    onArchive={archiveNotif}
-                    onOpen={openNotif}
-                    selectedId={selectedNotif?.id}
-                  />
-                ))
-              )}
+        {/* System Alerts Banner */}
+        {(viewMode === 'dashboard' || viewMode === 'system') && activeAlerts.length > 0 && (
+          <div className="mb-6 space-y-3">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-sm font-bold text-gray-700 flex items-center gap-2">
+                <ShieldAlert size={15} className="text-red-500" /> Alertes Système Actives ({activeAlerts.length})
+              </h2>
+              <button
+                onClick={() => setShowResolved(!showResolved)}
+                className="text-xs text-gray-500 hover:text-gray-700 underline"
+              >
+                {showResolved ? 'Masquer résolues' : 'Voir résolues'}
+              </button>
             </div>
+            {(showResolved ? systemAlerts : activeAlerts).map((alert) => (
+              <AlertCard key={alert.id} alert={alert} onResolve={resolveAlert} />
+            ))}
+          </div>
+        )}
 
-            {/* Right: Detail + Real-time legend */}
-            <div className={`w-full lg:w-96 flex-shrink-0 space-y-4 ${selectedNotif ? '' : 'hidden lg:block'}`}>
-              <DetailPanel
-                notif={selectedNotif}
-                onClose={() => setSelectedNotif(null)}
-                onArchive={archiveNotif}
-                onUnarchive={unarchiveNotif}
-                viewMode={viewMode}
-              />
-
-              {/* Real-time sources */}
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
-                <div className="flex items-center gap-2 mb-3">
-                  <Activity size={15} className="text-emerald-600" />
-                  <p className="text-xs font-semibold text-gray-700">Sources temps réel actives</p>
-                  <span className={`ml-auto w-2 h-2 rounded-full ${realtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-gray-300'}`} />
-                </div>
-                <div className="space-y-2">
-                  {[
-                    { icon: ClipboardCheck, label: 'Confirmations d\'inscription', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-                    { icon: CreditCard,     label: 'Statuts de paiement',          color: 'text-blue-600',    bg: 'bg-blue-50' },
-                    { icon: Megaphone,      label: 'Annonces compétitions',        color: 'text-orange-600',  bg: 'bg-orange-50' },
-                    { icon: AlarmClock,     label: 'Rappels de pointage',          color: 'text-violet-600',  bg: 'bg-violet-50' },
-                    { icon: Shield,         label: 'Approbations tableaux',        color: 'text-indigo-600',  bg: 'bg-indigo-50' },
-                    { icon: Target,         label: 'Scores en direct',             color: 'text-rose-600',    bg: 'bg-rose-50' },
-                  ].map(({ icon, label, color, bg }) => {
-                    const SrcIcon = icon;
-                    return (
-                      <div key={label} className="flex items-center gap-2">
-                        <div className={`w-6 h-6 rounded-lg flex items-center justify-center ${bg}`}>
-                          <SrcIcon size={12} className={color} />
-                        </div>
-                        <span className="text-xs text-gray-600">{label}</span>
-                        <span className={`ml-auto w-2 h-2 rounded-full ${realtimeConnected ? 'bg-emerald-400 animate-pulse' : 'bg-gray-300'}`} />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Role-relevant types */}
-              {role && (
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <Zap size={15} className="text-primary-600" />
-                    <p className="text-xs font-semibold text-gray-700">Types pertinents — {roleLabel[role]}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {relevantTypes.map((t) => {
-                      const cfg = typeConfig[t];
-                      if (!cfg) return null;
-                      const RoleIcon = cfg.icon;
-                      return (
-                        <span key={t} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>
-                          <RoleIcon size={10} />
-                          {cfg.label}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+        {/* Competition Updates */}
+        {(viewMode === 'dashboard' || viewMode === 'competition') && competitionUpdates.length > 0 && (
+          <div className="mb-6">
+            <h2 className="text-sm font-bold text-gray-700 flex items-center gap-2 mb-3">
+              <Trophy size={15} className="text-orange-500" /> Mises à Jour Compétitions Récentes
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {competitionUpdates.slice(0, 6).map((upd) => (
+                <CompUpdateCard key={upd.id} update={upd} />
+              ))}
             </div>
           </div>
         )}
 
-        {/* ── INBOX / ARCHIVED VIEW ─────────────────────────────────────── */}
-        {(viewMode === 'inbox' || viewMode === 'archived') && (
-          <div className="flex flex-col lg:flex-row gap-6">
-            <div className={`flex-1 min-w-0 ${selectedNotif ? 'hidden lg:block' : ''}`}>
+        {/* Toolbar */}
+        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 mb-4">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                placeholder="Rechercher..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+              <Info size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {(['all', 'unread', 'read'] as StatusFilter[]).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setStatusFilter(f)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                    statusFilter === f ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {f === 'all' ? 'Tous' : f === 'unread' ? 'Non lus' : 'Lus'}
+                </button>
+              ))}
+              {role && (
+                <button
+                  onClick={() => setRoleFilterOn(!roleFilterOn)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                    roleFilterOn ? 'bg-violet-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  <Shield size={12} /> Filtre rôle
+                </button>
+              )}
+              {selectedIds.size > 0 && (
+                <>
+                  <button onClick={markSelectedRead} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary-50 text-primary-700 rounded-lg hover:bg-primary-100 transition-colors">
+                    <Check size={12} /> Lu ({selectedIds.size})
+                  </button>
+                  <button onClick={archiveSelected} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
+                    <Archive size={12} /> Archiver ({selectedIds.size})
+                  </button>
+                </>
+              )}
+              {unreadCount > 0 && (
+                <button onClick={markAllRead} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-emerald-50 text-emerald-700 rounded-lg hover:bg-emerald-100 transition-colors">
+                  <CheckCircle2 size={12} /> Tout lire
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
 
-              {/* Toolbar */}
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm mb-4">
-                <div className="p-4 flex flex-col sm:flex-row gap-3">
-                  <div className="relative flex-1">
-                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                      type="text"
-                      placeholder="Rechercher une notification…"
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      className="w-full pl-9 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-400"
-                    />
-                    {search && (
-                      <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                        <X size={14} />
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <select
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                      className="text-xs border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500/30"
-                    >
-                      <option value="all">Tous statuts</option>
-                      <option value="unread">Non lues</option>
-                      <option value="read">Lues</option>
-                    </select>
-                    <button
-                      onClick={() => setRoleFilterOn((v) => !v)}
-                      className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-colors ${
-                        roleFilterOn ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-                      }`}
-                    >
-                      <Filter size={13} /> Mon rôle
-                    </button>
-                    <button
-                      onClick={fetchNotifications}
-                      className="p-2 rounded-xl border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 transition-colors"
-                    >
-                      <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
-                    </button>
-                  </div>
+        {/* Notifications List + Detail Panel */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 space-y-2">
+            {alertsLoading || loading ? (
+              <div className="flex items-center justify-center py-16">
+                <div className="flex flex-col items-center gap-3">
+                  <div className="w-10 h-10 rounded-full border-4 border-primary-200 border-t-primary-600 animate-spin" />
+                  <p className="text-sm text-gray-500">Chargement...</p>
                 </div>
-
-                {inboxFiltered.length > 0 && (
-                  <div className="px-4 pb-3 flex items-center gap-3 border-t border-gray-100 pt-3">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.size === inboxFiltered.length && inboxFiltered.length > 0}
-                        onChange={() => {
-                          if (selectedIds.size === inboxFiltered.length) setSelectedIds(new Set());
-                          else setSelectedIds(new Set(inboxFiltered.map((n) => n.id)));
-                        }}
-                        className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                      />
-                      <span className="text-xs text-gray-500">
-                        {selectedIds.size > 0 ? `${selectedIds.size} sélectionnée(s)` : 'Tout sélectionner'}
-                      </span>
-                    </label>
-                    {selectedIds.size > 0 && (
-                      <div className="flex items-center gap-2 ml-auto">
-                        <button onClick={markSelectedRead} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary-50 text-primary-700 rounded-lg hover:bg-primary-100 transition-colors">
-                          <CheckCheck size={13} /> Marquer lues
-                        </button>
-                        <button onClick={archiveSelected} className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
-                          <Archive size={13} /> Archiver
-                        </button>
-                      </div>
-                    )}
-                    {selectedIds.size === 0 && unreadCount > 0 && viewMode === 'inbox' && (
-                      <button onClick={markAllRead} className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-primary-50 text-primary-700 rounded-lg hover:bg-primary-100 transition-colors">
-                        <CheckCheck size={13} /> Tout marquer comme lu
-                      </button>
-                    )}
-                  </div>
-                )}
               </div>
-
-              {/* Notification List */}
-              <div className="space-y-2">
-                {loading ? (
-                  <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-                    <Loader2 size={28} className="mx-auto text-gray-300 animate-spin mb-3" />
-                    <p className="text-sm text-gray-500">Chargement…</p>
-                  </div>
-                ) : !user ? (
-                  <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-                    <Shield size={32} className="mx-auto text-gray-300 mb-3" />
-                    <p className="text-sm text-gray-500">Connectez-vous pour voir vos notifications.</p>
-                  </div>
-                ) : inboxFiltered.length === 0 ? (
-                  <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
-                    <BellOff size={32} className="mx-auto text-gray-300 mb-3" />
-                    <p className="text-sm font-medium text-gray-600">Aucune notification</p>
-                    <p className="text-xs text-gray-400 mt-1">
-                      {search ? 'Aucun résultat pour cette recherche.' : 'Vous êtes à jour !'}
-                    </p>
-                  </div>
-                ) : (
-                  inboxFiltered.map((n) => {
-                    const cfg = typeConfig[n.type] ?? typeConfig['event_update'];
-                    const NIcon = cfg.icon;
-                    const pCfg = priorityConfig[n.priority];
-                    const isSelected = selectedIds.has(n.id);
-                    const isActive = selectedNotif?.id === n.id;
-                    const isNew = newNotifIds.has(n.id);
-
-                    return (
-                      <div
-                        key={n.id}
-                        onClick={() => openNotif(n)}
-                        className={`group bg-white rounded-2xl border transition-all cursor-pointer ${
-                          isNew ? 'ring-2 ring-primary-400 border-primary-300' : isActive ?'border-primary-400 shadow-md ring-1 ring-primary-200': 'border-gray-200 hover:border-gray-300 hover:shadow-sm'
-                        } ${!n.isRead ? 'border-l-4 border-l-primary-500' : ''}`}
-                      >
-                        <div className="p-4 flex items-start gap-3">
-                          <div className="mt-0.5 flex-shrink-0" onClick={(e) => { e.stopPropagation(); toggleSelect(n.id); }}>
-                            <input type="checkbox" checked={isSelected} onChange={() => {}} className="w-4 h-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
-                          </div>
-                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${cfg.bg} ${cfg.border} border`}>
-                            <NIcon size={18} className={cfg.color} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${cfg.bg} ${cfg.color} ${cfg.border}`}>{cfg.label}</span>
-                                <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${pCfg.color}`}>{pCfg.label}</span>
-                                {!n.isRead && <span className="w-2 h-2 rounded-full bg-primary-500 flex-shrink-0" />}
-                                {isNew && <span className="text-xs font-bold text-primary-600 bg-primary-50 px-1.5 py-0.5 rounded-full border border-primary-200 animate-pulse">Nouveau</span>}
-                              </div>
-                              <span className="text-xs text-gray-400 whitespace-nowrap flex items-center gap-1 flex-shrink-0">
-                                <Clock size={11} />
-                                {timeAgo(n.createdAt)}
-                              </span>
-                            </div>
-                            <p className={`text-sm mt-1.5 ${!n.isRead ? 'font-semibold text-gray-900' : 'font-medium text-gray-700'}`}>{n.title}</p>
-                            <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
-                            {n.roleTarget && (
-                              <span className="inline-flex items-center gap-1 mt-1.5 text-xs text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full border border-violet-200">
-                                <Users size={10} />
-                                {n.roleTarget}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-                            {!n.isRead && (
-                              <button onClick={(e) => { e.stopPropagation(); markRead(n.id); }} className="p-1.5 rounded-lg bg-primary-50 text-primary-600 hover:bg-primary-100 transition-colors">
-                                <Check size={13} />
-                              </button>
-                            )}
-                            {viewMode === 'inbox' ? (
-                              <button onClick={(e) => { e.stopPropagation(); archiveNotif(n.id); }} className="p-1.5 rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors">
-                                <Archive size={13} />
-                              </button>
-                            ) : (
-                              <button onClick={(e) => { e.stopPropagation(); unarchiveNotif(n.id); }} className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 transition-colors">
-                                <ArchiveRestore size={13} />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-              {inboxFiltered.length > 0 && (
-                <p className="text-center text-xs text-gray-400 mt-4">
-                  {inboxFiltered.length} notification{inboxFiltered.length > 1 ? 's' : ''} affichée{inboxFiltered.length > 1 ? 's' : ''}
+            ) : viewFiltered.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center">
+                <div className="w-16 h-16 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-4">
+                  <Inbox size={28} className="text-gray-300" />
+                </div>
+                <p className="text-sm font-medium text-gray-600">Aucune notification</p>
+                <p className="text-xs text-gray-400 mt-1">
+                  {viewMode === 'archived' ? `${archivedCount} notifications archivées` : 'Tout est à jour !'}
                 </p>
-              )}
-            </div>
-
-            {/* Right: Detail */}
-            <div className={`w-full lg:w-96 flex-shrink-0 ${selectedNotif ? '' : 'hidden lg:block'}`}>
-              <DetailPanel
-                notif={selectedNotif}
-                onClose={() => setSelectedNotif(null)}
-                onArchive={archiveNotif}
-                onUnarchive={unarchiveNotif}
-                viewMode={viewMode}
-              />
-            </div>
+              </div>
+            ) : (
+              viewFiltered.map((n) => (
+                <NotifRow
+                  key={n.id}
+                  n={n}
+                  isActive={selectedNotif?.id === n.id}
+                  isNew={newNotifIds.has(n.id)}
+                  isSelected={selectedIds.has(n.id)}
+                  onOpen={openNotif}
+                  onMarkRead={markRead}
+                  onArchive={archiveNotif}
+                  onUnarchive={unarchiveNotif}
+                  onToggleSelect={toggleSelect}
+                  viewMode={viewMode}
+                />
+              ))
+            )}
           </div>
-        )}
+          <div className="lg:col-span-1">
+            <DetailPanel
+              notif={selectedNotif}
+              onClose={() => setSelectedNotif(null)}
+              onArchive={archiveNotif}
+              onUnarchive={unarchiveNotif}
+              viewMode={viewMode}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -28,6 +28,7 @@ const navLinks = [
   { label: 'Tableau de bord', href: '/home-dashboard', key: 'nav-dashboard' },
   { label: 'Tableau de Bord Notifications', href: '/notifications-dashboard', key: 'nav-notifications-dashboard' },
   { label: 'Centre de Notifications', href: '/notifications', key: 'nav-notifications' },
+  { label: '✦ Hub Notifications Temps Réel — Gestionnaires Club, Coachs & Admins (Compétitions, Scores & Événements Système)', href: '/notification-hub', key: 'nav-notification-hub' },
   { label: 'Messagerie', href: '/messaging', key: 'nav-messaging' },
   { label: 'Canaux Staff', href: '/staff-channel', key: 'nav-staff-channel' },
   { label: 'Messagerie Fédérale', href: '/messagerie', key: 'nav-messagerie' },
