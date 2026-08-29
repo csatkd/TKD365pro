@@ -175,6 +175,7 @@ const navLinks = [
   { label: 'Scoring Juges Cassé — Saisie Multi-Juges Round par Round (Exécution, Difficulté Planches, Agrégat Temps Réel)', href: '/casse-judge-scoring', key: 'nav-casse-judge-scoring' },
   { label: 'Résultats Finaux Cassé — Classements & Palmarès Clubs', href: '/casse-final-results', key: 'nav-casse-final-results' },
   { label: 'Vue Spectateurs Cassé — Scores Juges & Résultats Temps Réel', href: '/casse-spectator-view', key: 'nav-casse-spectator-view' },
+  { label: '✦ Vue Publique Spectateurs — Scores Matchs, Classements & Palmarès Médailles Temps Réel (Tous Tatamis & Compétitions)', href: '/public-spectator-view', key: 'nav-public-spectator-view' },
   { label: 'Vue Spectateur Brackets — Kyorugi, Poomsae & Cassé en Temps Réel', href: '/spectator-bracket-view', key: 'nav-spectator-bracket-view' },
   { label: 'Stats Athlète', href: '/athlete-stats', key: 'nav-athlete-stats' },
   { label: 'Analytics Athlètes', href: '/athlete-analytics', key: 'nav-athlete-analytics' },
