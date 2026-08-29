@@ -238,6 +238,7 @@ export default function FederationLandingPage() {
 
 
 
+
         // keep fallback values
       } finally {setLoadingStats(false);}} // ── Fetch upcoming events ───────────────────────────────────────────────
     async function fetchEvents() {try {const today = new Date().toISOString().split('T')[0];const { data, error } = await supabase.from('tkd_events').select('id, title, event_type, event_level, date_start, date_end, city, venue, participant_limit, participants_count').in('event_status', ['publié', 'en cours']).gte('date_start', today).order('date_start', { ascending: true }).limit(4);if (!error && data && data.length > 0) {const mapped: LiveEvent[] = data.map((e) => ({ id: e.id, title: e.title, type: e.event_type ?? 'Kyorugi', date: formatEventDate(e.date_start, e.date_end), city: e.city ?? '', venue: e.venue ?? '', level: e.event_level ?? 'National', spots: e.participant_limit ?? 100, registered: e.participants_count ?? 0, color: TYPE_COLORS[e.event_type ?? 'Kyorugi'] ?? 'from-orange-500 to-red-600' }));setEvents(mapped);}} catch {
@@ -439,8 +440,7 @@ export default function FederationLandingPage() {
                       </Link>
                     </div>
                   </div>;})}
-            </div>
-        }
+            </div>}
         </div>
       </section>
 

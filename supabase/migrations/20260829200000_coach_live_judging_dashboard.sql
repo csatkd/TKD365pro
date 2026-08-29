@@ -57,7 +57,7 @@ CREATE POLICY "staff_read_all_role_assignments"
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-      AND up.role IN ('federation', 'maitre', 'admin')
+      AND up.role IN ('federation', 'maitre')
     )
   );
 
