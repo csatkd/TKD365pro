@@ -84,6 +84,7 @@ const navLinks = [
   { label: 'Générateur Brackets & Appariements — Auto-Seeding par Grade & Catégorie (Staff)', href: '/staff-bracket-generator', key: 'nav-staff-bracket-generator' },
   { label: '✦ Gestion Brackets Tournoi — Création, Auto-Seeding par Rang/Poids/Catégorie, Tatamis & Statuts Temps Réel (Admin/Coach)', href: '/tournament-bracket-management', key: 'nav-tournament-bracket-management' },
   { label: 'Éditeur Visuel Brackets — Tirages → Tatami, Drag-Drop, Rings & Sync Tableau de Scores', href: '/bracket-visual-editor', key: 'nav-bracket-visual-editor' },
+  { label: '✦ Interface Juge & Scoreur — Saisie Scores Kyorugi/Poomsae/Cassé & Diffusion Temps Réel (Coachs & Athlètes)', href: '/judge-scorer-interface', key: 'nav-judge-scorer-interface' },
   { label: 'Saisie Scores Kyorugi — Points, Pénalités & Vainqueur Temps Réel (Staff)', href: '/staff-kyorugi-scoring', key: 'nav-staff-kyorugi-scoring' },
   { label: 'Saisie Scores Poomsae — Technique, Présentation & Précision (Staff)', href: '/staff-poomsae-scoring', key: 'nav-staff-poomsae-scoring' },
   { label: 'Saisie Scores Cassé — Puissance, Précision & Difficulté (Staff)', href: '/staff-casse-scoring', key: 'nav-staff-casse-scoring' },
