@@ -760,7 +760,7 @@ export default function LoginForm() {
                 type="submit"
                 disabled={isLoading}
                 aria-busy={isLoading}
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 disabled:opacity-60 transition-all duration-150 active:scale-[0.98] card-shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-orange-600"
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 disabled:opacity-60 transition-all duration-150 active:scale-[0.98] card-shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-orange-600 bg-[rgba(3,226,22,0)]"
               >
                 {isLoading ? (
                   <><Loader2 size={16} className="animate-spin" /><span>Connexion en cours...</span></>
