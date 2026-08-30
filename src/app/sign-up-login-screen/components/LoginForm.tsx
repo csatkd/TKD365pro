@@ -622,7 +622,7 @@ export default function LoginForm() {
           <div id="login-panel" role="tabpanel">
             {/* Format hint */}
             <div className="mb-4 p-3.5 rounded-xl bg-navy-50 border border-navy-100 flex items-start gap-3" role="note">
-              <Shield size={16} className="text-primary-500 shrink-0 mt-0.5" />
+              <Shield size={16} className="text-primary-500 shrink-0 mt-0.5 bg-[rgba(175,254,183,0)]" />
               <div>
                 <p className="text-xs font-600 text-navy-700">Identifiant accepté</p>
                 <p className="text-xs text-navy-600 mt-0.5">
