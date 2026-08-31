@@ -154,9 +154,9 @@ async function alertEventRegistrationConfirmation(_params: {
 
 
 
+
   // Placeholder: integrate with your email service here
-}function RegistrationModal({ event,
-  onClose,
+}function RegistrationModal({ event, onClose,
   onSuccess
 
 
@@ -822,7 +822,7 @@ export default function PublicEventsPage() {
               <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-600 border border-primary-500/30">
                 Calendrier officiel
               </span>
-              <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-secondary-400 text-xs font-600 border border-secondary-600/30">
+              <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(252,252,252,1)]">
                 Inscriptions ouvertes
               </span>
             </div>
