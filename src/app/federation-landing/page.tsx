@@ -242,6 +242,7 @@ export default function FederationLandingPage() {
 
 
 
+
         // keep fallback values
       } finally {setLoadingStats(false);}} // ── Fetch upcoming events ───────────────────────────────────────────────
     async function fetchEvents() {try {const today = new Date().toISOString().split('T')[0];const { data, error } = await supabase.from('tkd_events').select('id, title, event_type, event_level, date_start, date_end, city, venue, participant_limit, participants_count').in('event_status', ['publié', 'en cours']).gte('date_start', today).order('date_start', { ascending: true }).limit(4);if (!error && data && data.length > 0) {const mapped: LiveEvent[] = data.map((e) => ({ id: e.id, title: e.title, type: e.event_type ?? 'Kyorugi', date: formatEventDate(e.date_start, e.date_end), city: e.city ?? '', venue: e.venue ?? '', level: e.event_level ?? 'National', spots: e.participant_limit ?? 100, registered: e.participants_count ?? 0, color: TYPE_COLORS[e.event_type ?? 'Kyorugi'] ?? 'from-orange-500 to-red-600' }));setEvents(mapped);}} catch {
@@ -360,7 +361,7 @@ export default function FederationLandingPage() {
             </div>
             <h1 className="text-3xl sm:text-5xl font-800 leading-tight mb-4 text-white">
               La Fédération Nationale
-              <span className="block text-gradient-orange mt-1 bg-neutral-50">de Taekwondo</span>
+              <span className="block mt-1 bg-neutral-50 text-[rgba(255,255,255,0)]">de Taekwondo</span>
             </h1>
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed mb-8 max-w-xl">
               Rejoignez {loadingStats ? '...' : stats.athletes} athlètes, {loadingStats ? '...' : stats.clubs} clubs et des centaines de compétitions nationales et internationales. Gérez vos licences, suivez vos performances et progressez avec les meilleurs.
@@ -457,8 +458,7 @@ export default function FederationLandingPage() {
               <p className="text-slate-400 text-sm mt-1">Top athlètes de la saison 2025–2026</p>
             </div>
             <div className="flex items-center gap-2 bg-slate-100 rounded-xl p-1 self-start sm:self-auto">
-              {(['kyorugi', 'poomsae'] as const).map((t) => <button key={t} onClick={() => setActiveTab(t)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-600 transition-all duration-200 capitalize ${activeTab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
+              {(['kyorugi', 'poomsae'] as const).map((t) => <button key={t} onClick={() => setActiveTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-600 transition-all duration-200 capitalize ${activeTab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
                   {t.charAt(0).toUpperCase() + t.slice(1)}
                 </button>
             )}
