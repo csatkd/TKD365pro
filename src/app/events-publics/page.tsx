@@ -152,9 +152,9 @@ async function alertEventRegistrationConfirmation(_params: {
   clubName?: string;
 }): Promise<void> {
 
+
   // Placeholder: integrate with your email service here
-}
-function RegistrationModal({
+}function RegistrationModal({
   event,
   onClose,
   onSuccess
@@ -828,7 +828,7 @@ export default function PublicEventsPage() {
             </div>
             <h1 className="text-3xl lg:text-4xl font-800 text-white leading-tight">
               Événements & Compétitions
-              <span className="block text-gradient-orange">Taekwondo</span>
+              <span className="block text-gradient-orange bg-[rgba(252,252,252,1)]">Taekwondo</span>
             </h1>
             <p className="mt-3 text-navy-300 text-sm lg:text-base max-w-xl">
               Découvrez les prochains événements Kyorugi, Poomsae et Casse. Soumettez votre demande d'inscription directement en ligne.
