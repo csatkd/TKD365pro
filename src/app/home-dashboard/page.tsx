@@ -222,12 +222,12 @@ export default function HomeDashboardPage() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-600 border border-primary-500/30">
+                <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-600 border border-primary-500/30 font-semibold">
                   Saison {new Date().getFullYear()}
                 </span>
                 {profile && <RoleBadge role={role} />}
                 {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre &&
-                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(254,250,235,1)]">
+                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(254,250,235,1)] font-semibold">
                     En direct
                   </span>
                 }
