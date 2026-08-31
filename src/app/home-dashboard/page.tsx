@@ -243,7 +243,7 @@ export default function HomeDashboardPage() {
 
                 <>
                     Fédération Nationale
-                    <span className="block text-neutral-50 bg-white">de Taekwondo</span>
+                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">de Taekwondo</span>
                   </>
                 }
               </h1>
