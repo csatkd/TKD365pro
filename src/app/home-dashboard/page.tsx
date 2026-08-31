@@ -20,7 +20,7 @@ import { useRealtimeDashboard } from '@/hooks/useRealtimeDashboard';
 
 
 // ── Live Competition Banner ────────────────────────────────────────────────────
-function LiveCompetitionBanner({ broadcastCount, broadcastTitle }: { broadcastCount: number; broadcastTitle: string | null }) {
+function LiveCompetitionBanner({ broadcastCount, broadcastTitle }: {broadcastCount: number;broadcastTitle: string | null;}) {
   const [dismissed, setDismissed] = useState(false);
   if (dismissed) return null;
 
@@ -35,21 +35,21 @@ function LiveCompetitionBanner({ broadcastCount, broadcastTitle }: { broadcastCo
             <Radio className="w-4 h-4" />
           </span>
           <span className="text-sm font-600 truncate">
-            {hasActiveBroadcast ? (
-              <>
+            {hasActiveBroadcast ?
+            <>
                 <span className="hidden sm:inline">Diffusion en direct — </span>
                 <span className="font-700">{broadcastCount} broadcast{broadcastCount > 1 ? 's' : ''} actif{broadcastCount > 1 ? 's' : ''}</span>
-                {broadcastTitle && (
-                  <span className="hidden sm:inline text-red-100"> · {broadcastTitle}</span>
-                )}
-              </>
-            ) : (
-              <>
+                {broadcastTitle &&
+              <span className="hidden sm:inline text-red-100"> · {broadcastTitle}</span>
+              }
+              </> :
+
+            <>
                 <span className="hidden sm:inline">Compétitions en direct — </span>
                 <span className="font-700">2 événements actifs</span>
                 <span className="hidden sm:inline text-green-100"> · Championnat National Kyorugi &amp; Open Poomsae</span>
               </>
-            )}
+            }
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -68,50 +68,50 @@ function LiveCompetitionBanner({ broadcastCount, broadcastTitle }: { broadcastCo
           </button>
         </div>
       </div>
-    </div>
-  );
+    </div>);
+
 }
 
 // ── Realtime Live Counters Pill Row ───────────────────────────────────────────
 function RealtimeLivePills({
   registrations,
   recentRegistrations,
-  unreadMessages,
-}: {
-  registrations: number;
-  recentRegistrations: number;
-  unreadMessages: number;
-}) {
+  unreadMessages
+
+
+
+
+}: {registrations: number;recentRegistrations: number;unreadMessages: number;}) {
   if (registrations === 0 && unreadMessages === 0) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {registrations > 0 && (
-        <Link
-          href="/registration-management"
-          className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-600 hover:bg-emerald-100 transition-colors"
-        >
+      {registrations > 0 &&
+      <Link
+        href="/registration-management"
+        className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-600 hover:bg-emerald-100 transition-colors">
+
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
           <UserPlus size={11} />
           <span>{registrations.toLocaleString('fr-FR')} inscriptions</span>
-          {recentRegistrations > 0 && (
-            <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-emerald-200 text-emerald-800 text-[10px] font-700">
+          {recentRegistrations > 0 &&
+        <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-emerald-200 text-emerald-800 text-[10px] font-700">
               +{recentRegistrations} aujourd&apos;hui
             </span>
-          )}
+        }
         </Link>
-      )}
-      {unreadMessages > 0 && (
-        <Link
-          href="/federation-direct-messaging"
-          className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-600 hover:bg-blue-100 transition-colors"
-        >
+      }
+      {unreadMessages > 0 &&
+      <Link
+        href="/federation-direct-messaging"
+        className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-600 hover:bg-blue-100 transition-colors">
+
           <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
           <MessageSquare size={11} />
           <span>{unreadMessages} message{unreadMessages > 1 ? 's' : ''} non lu{unreadMessages > 1 ? 's' : ''}</span>
         </Link>
-      )}
-    </div>
-  );
+      }
+    </div>);
+
 }
 
 // ── Mobile Quick-Action Bar ────────────────────────────────────────────────────
@@ -137,21 +137,21 @@ function MobileQuickBar() {
           <span className="text-[10px] font-600 text-navy-700 leading-tight">Alertes</span>
         </Link>
       </div>
-    </div>
-  );
+    </div>);
+
 }
 
 // ── Role Badge for Hero ────────────────────────────────────────────────────────
-function RoleBadge({ role }: { role: string | null }) {
+function RoleBadge({ role }: {role: string | null;}) {
   if (!role) return null;
-  const config: Record<string, { label: string; icon: React.ElementType; color: string }> = {
+  const config: Record<string, {label: string;icon: React.ElementType;color: string;}> = {
     coach: { label: 'Coach / Entraîneur', icon: Dumbbell, color: 'bg-purple-500/20 text-purple-200 border-purple-400/30' },
     club: { label: 'Gestionnaire de Club', icon: Building2, color: 'bg-secondary-500/20 text-secondary-200 border-secondary-400/30' },
     federation: { label: 'Fédération Nationale', icon: Globe, color: 'bg-primary-500/20 text-primary-200 border-primary-400/30' },
     ligue: { label: 'Ligue Régionale', icon: Globe, color: 'bg-blue-500/20 text-blue-200 border-blue-400/30' },
     arbitre: { label: 'Arbitre', icon: Trophy, color: 'bg-amber-500/20 text-amber-200 border-amber-400/30' },
     maitre: { label: 'Maître de Salle', icon: Trophy, color: 'bg-red-500/20 text-red-200 border-red-400/30' },
-    athlete: { label: 'Athlète', icon: Trophy, color: 'bg-green-500/20 text-green-200 border-green-400/30' },
+    athlete: { label: 'Athlète', icon: Trophy, color: 'bg-green-500/20 text-green-200 border-green-400/30' }
   };
   const c = config[role];
   if (!c) return null;
@@ -160,8 +160,8 @@ function RoleBadge({ role }: { role: string | null }) {
     <span className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-600 border ${c.color}`}>
       <Icon size={12} />
       {c.label}
-    </span>
-  );
+    </span>);
+
 }
 
 export default function HomeDashboardPage() {
@@ -181,36 +181,36 @@ export default function HomeDashboardPage() {
   const isMaitre = role === 'maitre';
   // For other roles (null/unauthenticated) show full public overview
 
-  const heroTitle = isCoach
-    ? 'Mon Espace Coach'
-    : isClubManager
-    ? 'Mon Club'
-    : isAthlete
-    ? 'Mon Espace Athlète'
-    : isArbitre
-    ? 'Espace Arbitre'
-    : isMaitre
-    ? 'Espace Maître' :'Fédération Nationale';
+  const heroTitle = isCoach ?
+  'Mon Espace Coach' :
+  isClubManager ?
+  'Mon Club' :
+  isAthlete ?
+  'Mon Espace Athlète' :
+  isArbitre ?
+  'Espace Arbitre' :
+  isMaitre ?
+  'Espace Maître' : 'Fédération Nationale';
 
-  const heroSubtitle = isCoach
-    ? 'Suivi de vos athlètes, planification et résultats de compétition'
-    : isClubManager
-    ? 'Gestion des événements, membres et inscriptions de votre club'
-    : isAthlete
-    ? 'Vos compétitions, résultats, grades et notifications personnalisées'
-    : isArbitre
-    ? 'Vos désignations, évaluations et compétitions à arbitrer'
-    : isMaitre
-    ? 'Gestion de vos élèves, passages de grades et formations'
-    : 'Plateforme officielle de gestion des compétitions Kyorugi, Poomsae et Casse — Passages de grades et Formations certifiées.';
+  const heroSubtitle = isCoach ?
+  'Suivi de vos athlètes, planification et résultats de compétition' :
+  isClubManager ?
+  'Gestion des événements, membres et inscriptions de votre club' :
+  isAthlete ?
+  'Vos compétitions, résultats, grades et notifications personnalisées' :
+  isArbitre ?
+  'Vos désignations, évaluations et compétitions à arbitrer' :
+  isMaitre ?
+  'Gestion de vos élèves, passages de grades et formations' :
+  'Plateforme officielle de gestion des compétitions Kyorugi, Poomsae et Casse — Passages de grades et Formations certifiées.';
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 lg:pb-0">
       <TopBar />
       <LiveCompetitionBanner
         broadcastCount={rtDashboard.activeBroadcastCount}
-        broadcastTitle={rtDashboard.latestBroadcastTitle}
-      />
+        broadcastTitle={rtDashboard.latestBroadcastTitle} />
+
 
       {/* Hero Banner */}
       <div className="gradient-navy relative overflow-hidden">
@@ -226,44 +226,44 @@ export default function HomeDashboardPage() {
                   Saison {new Date().getFullYear()}
                 </span>
                 {profile && <RoleBadge role={role} />}
-                {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre && (
-                  <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(254,250,235,1)]">
+                {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre &&
+                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(254,250,235,1)]">
                     En direct
                   </span>
-                )}
+                }
               </div>
               <h1 className="text-xl sm:text-3xl lg:text-4xl font-800 text-white leading-tight">
-                {isCoach || isClubManager || isAthlete || isArbitre || isMaitre ? (
-                  <>
+                {isCoach || isClubManager || isAthlete || isArbitre || isMaitre ?
+                <>
                     {heroTitle}
-                    {profile?.fullName && (
-                      <span className="block text-gradient-orange">{profile.fullName}</span>
-                    )}
-                  </>
-                ) : (
-                  <>
+                    {profile?.fullName &&
+                  <span className="block text-gradient-orange">{profile.fullName}</span>
+                  }
+                  </> :
+
+                <>
                     Fédération Nationale
-                    <span className="block text-gradient-orange">de Taekwondo</span>
+                    <span className="block text-neutral-50 bg-white">de Taekwondo</span>
                   </>
-                )}
+                }
               </h1>
               <p className="mt-1.5 text-navy-300 text-xs sm:text-sm lg:text-base max-w-xl">{heroSubtitle}</p>
 
               {/* ── Realtime live pills ── */}
-              {rtDashboard.ready && (
-                <div className="mt-3">
+              {rtDashboard.ready &&
+              <div className="mt-3">
                   <RealtimeLivePills
-                    registrations={rtDashboard.totalRegistrations}
-                    recentRegistrations={rtDashboard.recentRegistrations}
-                    unreadMessages={rtDashboard.unreadMessageCount}
-                  />
+                  registrations={rtDashboard.totalRegistrations}
+                  recentRegistrations={rtDashboard.recentRegistrations}
+                  unreadMessages={rtDashboard.unreadMessageCount} />
+
                 </div>
-              )}
+              }
             </div>
             {/* CTA buttons — hidden on mobile (replaced by bottom bar) */}
             <div className="hidden sm:flex flex-wrap gap-3">
-              {isCoach && (
-                <>
+              {isCoach &&
+              <>
                   <Link href="/athlete-management" className="flex items-center gap-2 px-5 py-3 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all duration-150 active:scale-95 card-shadow-md min-h-[44px]">
                     Mes Athlètes
                   </Link>
@@ -271,9 +271,9 @@ export default function HomeDashboardPage() {
                     Espace Coach
                   </Link>
                 </>
-              )}
-              {isClubManager && (
-                <>
+              }
+              {isClubManager &&
+              <>
                   <Link href="/events" className="flex items-center gap-2 px-5 py-3 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all duration-150 active:scale-95 card-shadow-md min-h-[44px]">
                     Mes Événements
                   </Link>
@@ -281,9 +281,9 @@ export default function HomeDashboardPage() {
                     Tableau de bord Club
                   </Link>
                 </>
-              )}
-              {isAthlete && (
-                <>
+              }
+              {isAthlete &&
+              <>
                   <Link href="/athlete-portal" className="flex items-center gap-2 px-5 py-3 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all duration-150 active:scale-95 card-shadow-md min-h-[44px]">
                     Mon Portail
                   </Link>
@@ -291,9 +291,9 @@ export default function HomeDashboardPage() {
                     Mes Compétitions
                   </Link>
                 </>
-              )}
-              {isArbitre && (
-                <>
+              }
+              {isArbitre &&
+              <>
                   <Link href="/referee-dashboard" className="flex items-center gap-2 px-5 py-3 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all duration-150 active:scale-95 card-shadow-md min-h-[44px]">
                     Mes Désignations
                   </Link>
@@ -301,9 +301,9 @@ export default function HomeDashboardPage() {
                     Saisie Scores
                   </Link>
                 </>
-              )}
-              {isMaitre && (
-                <>
+              }
+              {isMaitre &&
+              <>
                   <Link href="/passage-grades" className="flex items-center gap-2 px-5 py-3 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all duration-150 active:scale-95 card-shadow-md min-h-[44px]">
                     Passages de Grade
                   </Link>
@@ -311,9 +311,9 @@ export default function HomeDashboardPage() {
                     Mes Élèves
                   </Link>
                 </>
-              )}
-              {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre && (
-                <>
+              }
+              {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre &&
+              <>
                   <a href="/sign-up-login-screen" className="flex items-center gap-2 px-5 py-3 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all duration-150 active:scale-95 card-shadow-md min-h-[44px]">
                     Accéder à mon espace
                   </a>
@@ -324,32 +324,32 @@ export default function HomeDashboardPage() {
                     Profils Athlètes
                   </Link>
                 </>
-              )}
+              }
             </div>
             {/* Mobile CTA */}
             <div className="flex sm:hidden gap-2">
-              {isCoach ? (
-                <Link href="/athlete-management" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
+              {isCoach ?
+              <Link href="/athlete-management" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
                   Mes Athlètes
-                </Link>
-              ) : isClubManager ? (
-                <Link href="/events" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
+                </Link> :
+              isClubManager ?
+              <Link href="/events" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
                   Mes Événements
-                </Link>
-              ) : isAthlete ? (
-                <Link href="/athlete-portal" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
+                </Link> :
+              isAthlete ?
+              <Link href="/athlete-portal" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
                   Mon Portail
-                </Link>
-              ) : isArbitre ? (
-                <Link href="/referee-dashboard" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
+                </Link> :
+              isArbitre ?
+              <Link href="/referee-dashboard" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
                   Mes Désignations
-                </Link>
-              ) : isMaitre ? (
-                <Link href="/passage-grades" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
+                </Link> :
+              isMaitre ?
+              <Link href="/passage-grades" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
                   Passages de Grade
-                </Link>
-              ) : (
-                <>
+                </Link> :
+
+              <>
                   <a href="/sign-up-login-screen" className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-orange text-white text-sm font-700 active:scale-95 transition-all min-h-[44px]">
                     Accéder à mon espace
                   </a>
@@ -357,54 +357,54 @@ export default function HomeDashboardPage() {
                     Calendrier
                   </Link>
                 </>
-              )}
+              }
             </div>
           </div>
         </div>
       </div>
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 py-5 sm:py-8 space-y-5 sm:space-y-8">
-        {loading ? (
-          // Loading skeleton
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="bg-white rounded-xl border border-navy-100 p-5 card-shadow animate-pulse">
+        {loading ?
+        // Loading skeleton
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+            {[1, 2, 3, 4].map((i) =>
+          <div key={i} className="bg-white rounded-xl border border-navy-100 p-5 card-shadow animate-pulse">
                 <div className="w-10 h-10 bg-navy-100 rounded-xl mb-4" />
                 <div className="h-7 bg-navy-100 rounded w-1/2 mb-2" />
                 <div className="h-4 bg-navy-50 rounded w-3/4" />
               </div>
-            ))}
-          </div>
-        ) : isCoach ? (
-          // ── Coach View: only their athletes ──────────────────────────────────
-          <CoachDashboardView />
-        ) : isClubManager ? (
-          // ── Club Manager View: only their events ─────────────────────────────
-          <ClubManagerDashboardView />
-        ) : isAthlete ? (
-          // ── Athlete View: personal stats + competitions + rankings ────────────
-          <>
+          )}
+          </div> :
+        isCoach ?
+        // ── Coach View: only their athletes ──────────────────────────────────
+        <CoachDashboardView /> :
+        isClubManager ?
+        // ── Club Manager View: only their events ─────────────────────────────
+        <ClubManagerDashboardView /> :
+        isAthlete ?
+        // ── Athlete View: personal stats + competitions + rankings ────────────
+        <>
             <RoleKPIs />
             <EventsSection />
             <RankingsSection />
-          </>
-        ) : isArbitre ? (
-          // ── Referee View: competitions + rankings only ────────────────────────
-          <>
+          </> :
+        isArbitre ?
+        // ── Referee View: competitions + rankings only ────────────────────────
+        <>
             <RoleKPIs />
             <EventsSection />
             <RankingsSection />
-          </>
-        ) : isMaitre ? (
-          // ── Maître View: athletes + grades + formations ───────────────────────
-          <>
+          </> :
+        isMaitre ?
+        // ── Maître View: athletes + grades + formations ───────────────────────
+        <>
             <RoleKPIs />
             <EventsSection />
             <ActivityAndFormations />
-          </>
-        ) : (
-          // ── Federation / Full Overview (federation, ligue, super_admin, spectator) ──
-          <>
+          </> :
+
+        // ── Federation / Full Overview (federation, ligue, super_admin, spectator) ──
+        <>
             <HeroStats />
             {perms.canAccessStaffMetrics && <RoleKPIs />}
             {(isFederationStaff || profile?.isSuperAdmin) && <FederationReportingPanels />}
@@ -413,10 +413,10 @@ export default function HomeDashboardPage() {
             <RankingsSection />
             <ActivityAndFormations />
           </>
-        )}
+        }
       </div>
       <DashboardFooter />
       <MobileQuickBar />
-    </div>
-  );
+    </div>);
+
 }
