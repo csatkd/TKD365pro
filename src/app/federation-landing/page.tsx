@@ -356,7 +356,7 @@ export default function FederationLandingPage() {
                 ✓ Plateforme officielle
               </span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-800 text-white leading-tight mb-4">
+            <h1 className="text-3xl sm:text-5xl font-800 leading-tight mb-4 text-white">
               La Fédération Nationale
               <span className="block text-gradient-orange mt-1">de Taekwondo</span>
             </h1>
