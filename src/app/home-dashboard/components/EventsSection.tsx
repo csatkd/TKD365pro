@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Calendar, MapPin, Users, ChevronRight, ChevronLeft, Clock, CheckCircle, Play } from 'lucide-react';
 
@@ -32,6 +32,9 @@ const typeColors: Record<string, string> = {
   Poomsae: 'bg-blue-100 text-blue-700 border-blue-200',
   Casse: 'bg-amber-100 text-amber-700 border-amber-200',
   'Multi-disciplines': 'bg-purple-100 text-purple-700 border-purple-200',
+  Formation: 'bg-green-100 text-green-700 border-green-200',
+  'Démonstration': 'bg-pink-100 text-pink-700 border-pink-200',
+  'Passage de Grade': 'bg-indigo-100 text-indigo-700 border-indigo-200',
 };
 
 const statusConfig: Record<EventStatus, { label: string; icon: React.ElementType; color: string }> = {
@@ -41,6 +44,41 @@ const statusConfig: Record<EventStatus, { label: string; icon: React.ElementType
 };
 
 const EVENTS_PER_PAGE = 6;
+
+// Map tkd_event_status enum values → internal EventStatus
+function mapStatus(raw: string): EventStatus {
+  const s = raw.toLowerCase();
+  if (s === 'en cours') return 'ongoing';
+  if (s === 'terminé' || s === 'annulé') return 'completed';
+  // 'brouillon' and 'publié' are treated as upcoming
+  return 'upcoming';
+}
+
+function mapRow(row: Record<string, unknown>): TKDEvent {
+  const start = row.date_start
+    ? new Date(String(row.date_start)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  const end = row.date_end
+    ? new Date(String(row.date_end)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
+  const dateStr = start && end && start !== end ? `${start} – ${end}` : start;
+
+  const location = [row.venue, row.city].filter(Boolean).join(', ') || String(row.address ?? '');
+
+  return {
+    id: String(row.id),
+    title: String(row.title ?? ''),
+    type: String(row.event_type ?? 'Kyorugi'),
+    status: mapStatus(String(row.event_status ?? 'publié')),
+    date: dateStr,
+    location,
+    participants: Number(row.participants_count ?? 0),
+    maxParticipants: Number(row.participant_limit ?? 0),
+    categories: Array.isArray(row.categories) ? (row.categories as string[]) : [],
+    organizer: String(row.organizer ?? ''),
+    level: String(row.event_level ?? ''),
+  };
+}
 
 function EventCard({ event }: { event: TKDEvent }) {
   const sc = statusConfig[event.status];
@@ -121,51 +159,51 @@ export default function EventsSection() {
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [page, setPage] = useState(0);
 
-  useEffect(() => {
-    const fetchEvents = async () => {
-      const supabase = createClient();
-      const { data } = await supabase
-        .from('competitions')
-        .select('id, name, type, status, start_date, end_date, location, current_participants, max_participants, organizer, level, categories')
-        .order('start_date', { ascending: true })
-        .limit(30);
+  const fetchEvents = useCallback(async () => {
+    const supabase = createClient();
+    const { data } = await supabase
+      .from('tkd_events')
+      .select('id, title, event_type, event_status, event_level, date_start, date_end, venue, city, address, organizer, participant_limit, participants_count, categories')
+      .in('event_status', ['publié', 'en cours', 'terminé'])
+      .order('date_start', { ascending: true })
+      .limit(60);
 
-      if (data && data.length > 0) {
-        const mapped: TKDEvent[] = data.map((c: Record<string, unknown>) => {
-          const start = c.start_date ? new Date(String(c.start_date)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-          const end = c.end_date ? new Date(String(c.end_date)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-          const dateStr = start && end && start !== end ? `${start} – ${end}` : start;
-
-          const rawStatus = String(c.status ?? '').toLowerCase();
-          let status: EventStatus = 'upcoming';
-          if (rawStatus.includes('cours') || rawStatus === 'ongoing' || rawStatus === 'active') status = 'ongoing';
-          else if (rawStatus.includes('termin') || rawStatus === 'completed' || rawStatus === 'done') status = 'completed';
-
-          const cats = Array.isArray(c.categories) ? c.categories as string[] : [];
-
-          return {
-            id: String(c.id),
-            title: String(c.name ?? ''),
-            type: String(c.type ?? 'Kyorugi'),
-            status,
-            date: dateStr,
-            location: String(c.location ?? ''),
-            participants: Number(c.current_participants ?? 0),
-            maxParticipants: Number(c.max_participants ?? 0),
-            categories: cats,
-            organizer: String(c.organizer ?? ''),
-            level: String(c.level ?? ''),
-          };
-        });
-        setEvents(mapped);
-      } else {
-        setEvents([]);
-      }
-      setLoading(false);
-    };
-
-    fetchEvents();
+    if (data && data.length > 0) {
+      setEvents(data.map((row) => mapRow(row as Record<string, unknown>)));
+    } else {
+      setEvents([]);
+    }
+    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    fetchEvents();
+
+    // Real-time subscription: auto-refresh on INSERT or UPDATE in tkd_events
+    const supabase = createClient();
+    const channel = supabase
+      .channel('home-dashboard-tkd-events')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'tkd_events' },
+        () => { fetchEvents(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'tkd_events' },
+        () => { fetchEvents(); }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'tkd_events' },
+        () => { fetchEvents(); }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchEvents]);
 
   const filtered = events.filter((e) => {
     const matchStatus = activeTab === 'all' || e.status === activeTab;
