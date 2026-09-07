@@ -40,7 +40,7 @@ export default function BrandPanel() {
           <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold">
             Gérez votre <span className="text-white font-semibold">fédération, ligue et club</span> avec professionnalisme
           </h1>
-          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations et Certifications.      Tout en une seule plateforme officielle, fiable et évolutive.
+          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations, Certifications et autres activités.      Tout en une seule plateforme officielle, fiable et évolutive.
 
           </p>
 
