@@ -186,6 +186,7 @@ const navLinks = [
   { label: 'Profil Complet Athlète — Ceintures, Examens, Assiduité & Classements', href: '/athlete-comprehensive-profile', key: 'nav-athlete-comprehensive-profile' },
   { label: 'Événements', href: '/events', key: 'nav-events' },
   { label: '✦ Gestion Événements — Staff Fédéral (Kyorugi, Poomsae & Cassé · Créer, Modifier, Supprimer)', href: '/federation-events-management', key: 'nav-federation-events-management' },
+  { label: '✦ Planification Événements — Admin Fédéral (Calendrier, Fenêtres Inscription, Disciplines & Capacité)', href: '/federation-event-scheduler', key: 'nav-federation-event-scheduler' },
   { label: 'Pointage Événement', href: '/event-checkin', key: 'nav-event-checkin' },
   { label: 'Pointage & Pesées — Scan QR', href: '/event-pointage', key: 'nav-event-pointage' },
   { label: 'Check-in Unifié Jour J — QR, Pesée & Offline', href: '/unified-checkin', key: 'nav-unified-checkin' },
@@ -395,7 +396,7 @@ const navGroups = [
     color: 'text-violet-600',
     bg: 'bg-violet-50',
     links: navLinks.filter((l) =>
-      ['nav-events', 'nav-federation-events-management', 'nav-events-publics', 'nav-event-checkin', 'nav-event-pointage', 'nav-unified-checkin', 'nav-documents-repository', 'nav-exports', 'nav-reports', 'nav-federation-kpis', 'nav-officials-management', 'nav-admin-reporting-dashboard', 'nav-public-calendar', 'nav-federal-calendar', 'nav-federation-reporting', 'nav-federation-documents', 'nav-federation-repository', 'nav-federation-exports', 'nav-federation-competition-exports', 'nav-competition-exports-enhanced', 'nav-federation-reports', 'nav-report-builder'].includes(l.key)
+      ['nav-events', 'nav-federation-events-management', 'nav-federation-event-scheduler', 'nav-events-publics', 'nav-event-checkin', 'nav-event-pointage', 'nav-unified-checkin', 'nav-documents-repository', 'nav-exports', 'nav-reports', 'nav-federation-kpis', 'nav-officials-management', 'nav-admin-reporting-dashboard', 'nav-public-calendar', 'nav-federal-calendar', 'nav-federation-reporting', 'nav-federation-documents', 'nav-federation-repository', 'nav-federation-exports', 'nav-federation-competition-exports', 'nav-competition-exports-enhanced', 'nav-federation-reports', 'nav-report-builder'].includes(l.key)
     ),
   },
   {
