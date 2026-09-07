@@ -57,6 +57,7 @@ interface Athlete {
   age: number;
   gender: string;
   status: string;
+  email?: string;
 }
 
 interface EventAthleteAssignment {
@@ -154,7 +155,7 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
     try {
       const { data, error } = await supabase
         .from('athletes')
-        .select('id, name, license_no, club, belt, age, gender, status')
+        .select('id, name, license_no, club, belt, age, gender, status, email')
         .or(`name.ilike.%${q}%,license_no.ilike.%${q}%,club.ilike.%${q}%`)
         .eq('status', 'actif')
         .limit(30);
@@ -187,6 +188,21 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
       if (error) throw error;
       toastSuccess(`${athlete.name} ajouté à l'événement`);
       await loadAssignments();
+      // Send email confirmation
+      fetch('/api/email/event-assignment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'assigned',
+          athleteName: athlete.name,
+          athleteEmail: athlete.email ?? undefined,
+          eventTitle: event.title,
+          eventType: event.event_type,
+          eventDate: event.date_start,
+          eventVenue: event.venue ?? undefined,
+          eventCity: event.city ?? undefined,
+        }),
+      }).catch(() => {/* silent — email failure should not block UI */});
     } catch (err: unknown) {
       toastError(err instanceof Error ? err.message : 'Erreur lors de l\'ajout');
     } finally {
@@ -203,6 +219,23 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
         .eq('id', assignment.id);
       if (error) throw error;
       toastSuccess(`Athlète retiré de l'événement`);
+      // Send removal email if we have athlete info
+      if (assignment.athlete) {
+        fetch('/api/email/event-assignment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'removed',
+            athleteName: assignment.athlete.name,
+            athleteEmail: (assignment.athlete as Athlete).email ?? undefined,
+            eventTitle: event.title,
+            eventType: event.event_type,
+            eventDate: event.date_start,
+            eventVenue: event.venue ?? undefined,
+            eventCity: event.city ?? undefined,
+          }),
+        }).catch(() => {/* silent */});
+      }
       await loadAssignments();
     } catch (err: unknown) {
       toastError(err instanceof Error ? err.message : 'Erreur lors du retrait');
