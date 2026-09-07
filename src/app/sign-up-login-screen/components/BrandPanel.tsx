@@ -91,7 +91,7 @@ export default function BrandPanel() {
 
           {/* Hero text */}
           <div className="mb-10">
-            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4">
+            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4 text-center">
               Gérez votre
               <span className="block text-gradient-orange">fédération, ligue et club </span>
               avec professionnalisme
