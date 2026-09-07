@@ -1,0 +1,839 @@
+'use client';
+import React, { useState, useEffect, useCallback } from 'react';
+import TopBar from '@/components/TopBar';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast, ToastContainer } from '@/components/ui/Toast';
+import {
+  Plus, Pencil, Trash2, Eye, Search, Calendar, MapPin, Users, X,
+  Swords, Star, Layers, Clock, CheckCircle2, AlertCircle, ChevronDown,
+  Mail, Phone, Flag, CalendarDays, Shield, Filter, RefreshCw,
+} from 'lucide-react';
+import Icon from '@/components/ui/AppIcon';
+
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type EventType = 'Kyorugi' | 'Poomsae' | 'Casse';
+type EventStatus = 'brouillon' | 'publié' | 'en cours' | 'terminé' | 'annulé';
+type EventLevel = 'Local' | 'Régional' | 'National' | 'International';
+type ModalMode = 'create' | 'edit' | 'view' | 'delete';
+
+interface TkdEvent {
+  id: string;
+  title: string;
+  event_type: EventType;
+  event_status: EventStatus;
+  event_level: EventLevel;
+  description?: string;
+  date_start: string;
+  date_end?: string;
+  time_start?: string;
+  time_end?: string;
+  registration_deadline?: string;
+  venue?: string;
+  city?: string;
+  address?: string;
+  organizer?: string;
+  organizer_level?: string;
+  participant_limit: number;
+  participants_count: number;
+  categories: string[];
+  contact_email?: string;
+  contact_phone?: string;
+  notes?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+
+const TYPE_CONFIG: Record<EventType, { icon: React.ElementType; color: string; bg: string; border: string; dot: string; label: string }> = {
+  Kyorugi: { icon: Swords,  color: 'text-blue-700',    bg: 'bg-blue-50',    border: 'border-blue-200',    dot: 'bg-blue-500',    label: 'Kyorugi' },
+  Poomsae: { icon: Star,    color: 'text-purple-700',  bg: 'bg-purple-50',  border: 'border-purple-200',  dot: 'bg-purple-500',  label: 'Poomsae' },
+  Casse:   { icon: Layers,  color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200',  dot: 'bg-orange-500',  label: 'Cassé' },
+};
+
+const STATUS_CONFIG: Record<EventStatus, { icon: React.ElementType; color: string; bg: string; label: string }> = {
+  brouillon:  { icon: Clock,        color: 'text-slate-600',  bg: 'bg-slate-100',  label: 'Brouillon' },
+  'publié':   { icon: Flag,         color: 'text-blue-700',   bg: 'bg-blue-100',   label: 'Publié' },
+  'en cours': { icon: AlertCircle,  color: 'text-orange-700', bg: 'bg-orange-100', label: 'En cours' },
+  'terminé':  { icon: CheckCircle2, color: 'text-green-700',  bg: 'bg-green-100',  label: 'Terminé' },
+  'annulé':   { icon: X,            color: 'text-red-700',    bg: 'bg-red-100',    label: 'Annulé' },
+};
+
+const LEVEL_COLORS: Record<EventLevel, string> = {
+  Local:         'bg-slate-100 text-slate-700',
+  Régional:      'bg-blue-100 text-blue-700',
+  National:      'bg-indigo-100 text-indigo-700',
+  International: 'bg-purple-100 text-purple-700',
+};
+
+const ALL_TYPES: EventType[] = ['Kyorugi', 'Poomsae', 'Casse'];
+const ALL_STATUSES: EventStatus[] = ['brouillon', 'publié', 'en cours', 'terminé', 'annulé'];
+const ALL_LEVELS: EventLevel[] = ['Local', 'Régional', 'National', 'International'];
+const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
+
+function formatDate(d?: string) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatDateRange(start: string, end?: string) {
+  if (!end || end === start) return formatDate(start);
+  return `${formatDate(start)} – ${formatDate(end)}`;
+}
+
+// ─── Event Form Modal ─────────────────────────────────────────────────────────
+
+interface EventModalProps {
+  mode: ModalMode;
+  event?: TkdEvent;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
+  const supabase = createClient();
+  const { user } = useAuth();
+  const { success: toastSuccess, error: toastError } = useToast();
+
+  const isView   = mode === 'view';
+  const isDelete = mode === 'delete';
+  const isCreate = mode === 'create';
+
+  const [saving, setSaving] = useState(false);
+  const [catInput, setCatInput] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [form, setForm] = useState<Partial<TkdEvent>>(
+    event ?? {
+      event_type: 'Kyorugi',
+      event_status: 'brouillon',
+      event_level: 'National',
+      organizer_level: 'Fédération',
+      participant_limit: 0,
+      participants_count: 0,
+      categories: [],
+    }
+  );
+
+  const set = (k: keyof TkdEvent, v: unknown) => {
+    setForm(f => ({ ...f, [k]: v }));
+    setFieldErrors(fe => ({ ...fe, [k]: '' }));
+  };
+
+  const addCategory = () => {
+    const val = catInput.trim();
+    if (!val) return;
+    set('categories', [...(form.categories ?? []), val]);
+    setCatInput('');
+  };
+
+  const removeCategory = (i: number) => {
+    set('categories', (form.categories ?? []).filter((_, idx) => idx !== i));
+  };
+
+  const validate = (): boolean => {
+    const errs: Record<string, string> = {};
+    if (!form.title?.trim()) errs.title = 'Le titre est obligatoire.';
+    if (!form.date_start) errs.date_start = 'La date de début est obligatoire.';
+    if (form.contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.contact_email)) {
+      errs.contact_email = 'Format d\'email invalide.';
+    }
+    if (form.date_end && form.date_start && form.date_end < form.date_start) {
+      errs.date_end = 'La date de fin ne peut pas précéder la date de début.';
+    }
+    if (form.registration_deadline && form.date_start && form.registration_deadline > form.date_start) {
+      errs.registration_deadline = 'La clôture des inscriptions doit être avant la date de début.';
+    }
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
+  };
+
+  const handleSave = async () => {
+    if (!validate()) return;
+    setSaving(true);
+    try {
+      const payload = {
+        title:                 form.title?.trim(),
+        event_type:            form.event_type ?? 'Kyorugi',
+        event_status:          form.event_status ?? 'brouillon',
+        event_level:           form.event_level ?? 'National',
+        description:           form.description ?? null,
+        date_start:            form.date_start,
+        date_end:              form.date_end ?? null,
+        time_start:            form.time_start ?? null,
+        time_end:              form.time_end ?? null,
+        registration_deadline: form.registration_deadline ?? null,
+        venue:                 form.venue ?? null,
+        city:                  form.city ?? null,
+        address:               form.address ?? null,
+        organizer:             form.organizer ?? null,
+        organizer_level:       form.organizer_level ?? 'Fédération',
+        participant_limit:     form.participant_limit ?? 0,
+        participants_count:    form.participants_count ?? 0,
+        categories:            form.categories ?? [],
+        contact_email:         form.contact_email ?? null,
+        contact_phone:         form.contact_phone ?? null,
+        notes:                 form.notes ?? null,
+        created_by:            user?.id ?? null,
+      };
+
+      let dbError;
+      if (isCreate) {
+        const { error } = await supabase.from('tkd_events').insert(payload);
+        dbError = error;
+      } else if (mode === 'edit' && event) {
+        const { error } = await supabase.from('tkd_events').update(payload).eq('id', event.id);
+        dbError = error;
+      }
+
+      if (dbError) throw dbError;
+      toastSuccess(isCreate ? 'Événement créé avec succès' : 'Événement mis à jour');
+      onSaved();
+      onClose();
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!event) return;
+    setSaving(true);
+    try {
+      const { error } = await supabase.from('tkd_events').delete().eq('id', event.id);
+      if (error) throw error;
+      toastSuccess('Événement supprimé');
+      onSaved();
+      onClose();
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur lors de la suppression');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputCls = (field: string) =>
+    `w-full px-3.5 py-2.5 rounded-xl border text-sm text-navy-800 focus:outline-none focus:ring-2 transition-all ${
+      fieldErrors[field]
+        ? 'border-red-400 focus:ring-red-100' :'border-navy-200 focus:ring-blue-200 focus:border-blue-400'
+    }`;
+
+  const TypeIcon = form.event_type ? TYPE_CONFIG[form.event_type].icon : Swords;
+  const typeCfg  = form.event_type ? TYPE_CONFIG[form.event_type] : TYPE_CONFIG.Kyorugi;
+
+  const modalTitles: Record<ModalMode, string> = {
+    create: 'Nouvel événement',
+    edit:   'Modifier l\'événement',
+    view:   'Détails de l\'événement',
+    delete: 'Supprimer l\'événement',
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100 shrink-0">
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-xl ${typeCfg.bg}`}>
+              <TypeIcon size={18} className={typeCfg.color} />
+            </div>
+            <div>
+              <h2 className="text-base font-700 text-navy-800">{modalTitles[mode]}</h2>
+              {event && <p className="text-xs text-navy-400 mt-0.5 truncate max-w-xs">{event.title}</p>}
+            </div>
+          </div>
+          <button onClick={onClose} className="p-2 rounded-lg hover:bg-navy-50 text-navy-400 transition-colors">
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="overflow-y-auto flex-1 px-6 py-5">
+          {isDelete ? (
+            <div className="text-center py-8">
+              <div className="w-16 h-16 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
+                <Trash2 size={26} className="text-red-600" />
+              </div>
+              <p className="text-navy-700 font-600 mb-2">Confirmer la suppression ?</p>
+              <p className="text-sm font-600 text-navy-800">« {event?.title} »</p>
+              <p className="text-xs text-navy-400 mt-3">Cette action est irréversible.</p>
+            </div>
+          ) : isView && event ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap gap-2">
+                {(() => { const sc = STATUS_CONFIG[event.event_status]; const SI = sc.icon; return (
+                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-600 ${sc.bg} ${sc.color}`}>
+                    <SI size={12} />{sc.label}
+                  </span>
+                ); })()}
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-600 ${typeCfg.bg} ${typeCfg.color} border ${typeCfg.border}`}>
+                  {event.event_type}
+                </span>
+                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-600 ${LEVEL_COLORS[event.event_level]}`}>
+                  {event.event_level}
+                </span>
+              </div>
+              {event.description && (
+                <p className="text-sm text-navy-600 leading-relaxed bg-navy-50 rounded-xl p-4">{event.description}</p>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <InfoRow icon={CalendarDays} label="Dates" value={formatDateRange(event.date_start, event.date_end)} />
+                {(event.time_start || event.time_end) && (
+                  <InfoRow icon={Clock} label="Horaires" value={`${event.time_start ?? ''} – ${event.time_end ?? ''}`} />
+                )}
+                {event.registration_deadline && (
+                  <InfoRow icon={Calendar} label="Clôture inscriptions" value={formatDate(event.registration_deadline)} />
+                )}
+                {event.city && (
+                  <InfoRow icon={MapPin} label="Ville / Lieu" value={`${event.city}${event.venue ? ` — ${event.venue}` : ''}`} />
+                )}
+                {event.organizer && (
+                  <InfoRow icon={Flag} label="Organisateur" value={`${event.organizer} (${event.organizer_level ?? ''})`} />
+                )}
+                <InfoRow icon={Users} label="Participants" value={`${event.participants_count} / ${event.participant_limit > 0 ? event.participant_limit : '∞'}`} />
+                {event.contact_email && <InfoRow icon={Mail} label="Email" value={event.contact_email} />}
+                {event.contact_phone && <InfoRow icon={Phone} label="Téléphone" value={event.contact_phone} />}
+              </div>
+              {(event.categories?.length ?? 0) > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {event.categories?.map((c, i) => (
+                    <span key={i} className="px-2.5 py-1 rounded-lg bg-navy-100 text-navy-700 text-xs font-500">{c}</span>
+                  ))}
+                </div>
+              )}
+              {event.notes && (
+                <div className="bg-amber-50 border border-amber-100 rounded-xl p-3">
+                  <p className="text-xs font-600 text-amber-700 mb-1">Notes internes</p>
+                  <p className="text-sm text-navy-700">{event.notes}</p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {/* Title */}
+              <div>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Titre <span className="text-red-500">*</span></label>
+                <input type="text" value={form.title ?? ''} onChange={e => set('title', e.target.value)}
+                  placeholder="Nom de l'événement" className={inputCls('title')} />
+                {fieldErrors.title && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{fieldErrors.title}</p>}
+              </div>
+
+              {/* Type / Status / Level */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Discipline <span className="text-red-500">*</span></label>
+                  <select value={form.event_type ?? 'Kyorugi'} onChange={e => set('event_type', e.target.value as EventType)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white">
+                    {ALL_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Statut</label>
+                  <select value={form.event_status ?? 'brouillon'} onChange={e => set('event_status', e.target.value as EventStatus)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white">
+                    {ALL_STATUSES.map(s => <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Niveau</label>
+                  <select value={form.event_level ?? 'National'} onChange={e => set('event_level', e.target.value as EventLevel)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white">
+                    {ALL_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* Dates */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Date début <span className="text-red-500">*</span></label>
+                  <input type="date" value={form.date_start ?? ''} onChange={e => set('date_start', e.target.value)} className={inputCls('date_start')} />
+                  {fieldErrors.date_start && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{fieldErrors.date_start}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Date fin</label>
+                  <input type="date" value={form.date_end ?? ''} onChange={e => set('date_end', e.target.value)} className={inputCls('date_end')} />
+                  {fieldErrors.date_end && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{fieldErrors.date_end}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Clôture inscriptions</label>
+                  <input type="date" value={form.registration_deadline ?? ''} onChange={e => set('registration_deadline', e.target.value)} className={inputCls('registration_deadline')} />
+                  {fieldErrors.registration_deadline && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{fieldErrors.registration_deadline}</p>}
+                </div>
+              </div>
+
+              {/* Times */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Heure début</label>
+                  <input type="time" value={form.time_start ?? ''} onChange={e => set('time_start', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Heure fin</label>
+                  <input type="time" value={form.time_end ?? ''} onChange={e => set('time_end', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+              </div>
+
+              {/* Location */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Ville</label>
+                  <input type="text" value={form.city ?? ''} onChange={e => set('city', e.target.value)} placeholder="Ex: Tunis"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Lieu / Salle</label>
+                  <input type="text" value={form.venue ?? ''} onChange={e => set('venue', e.target.value)} placeholder="Ex: Salle Omnisports"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Adresse complète</label>
+                <input type="text" value={form.address ?? ''} onChange={e => set('address', e.target.value)} placeholder="Adresse"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+              </div>
+
+              {/* Organizer */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Organisateur</label>
+                  <input type="text" value={form.organizer ?? ''} onChange={e => set('organizer', e.target.value)} placeholder="Nom de l'organisateur"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Niveau organisateur</label>
+                  <select value={form.organizer_level ?? 'Fédération'} onChange={e => set('organizer_level', e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white">
+                    {ORGANIZER_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {/* Participants */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Limite participants <span className="text-navy-400 font-400">(0 = illimité)</span></label>
+                  <input type="number" min={0} value={form.participant_limit ?? 0} onChange={e => set('participant_limit', parseInt(e.target.value) || 0)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Participants inscrits</label>
+                  <input type="number" min={0} value={form.participants_count ?? 0} onChange={e => set('participants_count', parseInt(e.target.value) || 0)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+              </div>
+
+              {/* Categories */}
+              <div>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Catégories</label>
+                <div className="flex gap-2 mb-2">
+                  <input type="text" value={catInput} onChange={e => setCatInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCategory(); } }}
+                    placeholder="Ex: U18 -55kg"
+                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                  <button type="button" onClick={addCategory}
+                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-600 transition-colors">
+                    <Plus size={15} />
+                  </button>
+                </div>
+                {(form.categories ?? []).length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {(form.categories ?? []).map((c, i) => (
+                      <span key={i} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-navy-100 text-navy-700 text-xs font-500">
+                        {c}
+                        <button onClick={() => removeCategory(i)} className="hover:text-red-500 transition-colors"><X size={11} /></button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Contact */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Email contact</label>
+                  <input type="email" value={form.contact_email ?? ''} onChange={e => set('contact_email', e.target.value)} placeholder="contact@example.com"
+                    className={inputCls('contact_email')} />
+                  {fieldErrors.contact_email && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{fieldErrors.contact_email}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>
+                  <input type="tel" value={form.contact_phone ?? ''} onChange={e => set('contact_phone', e.target.value)} placeholder="+216 XX XXX XXX"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Description</label>
+                <textarea rows={3} value={form.description ?? ''} onChange={e => set('description', e.target.value)}
+                  placeholder="Description de l'événement..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 resize-none" />
+              </div>
+
+              {/* Notes */}
+              <div>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Notes internes <span className="text-navy-400 font-400">(staff uniquement)</span></label>
+                <textarea rows={2} value={form.notes ?? ''} onChange={e => set('notes', e.target.value)}
+                  placeholder="Notes réservées au staff fédéral..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 resize-none" />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-navy-100 shrink-0 bg-slate-50">
+          <button onClick={onClose} className="px-4 py-2 rounded-xl border border-navy-200 text-sm font-600 text-navy-600 hover:bg-navy-100 transition-colors">
+            {isView ? 'Fermer' : 'Annuler'}
+          </button>
+          {!isView && (
+            <button
+              onClick={isDelete ? handleDelete : handleSave}
+              disabled={saving}
+              className={`px-5 py-2 rounded-xl text-sm font-600 text-white transition-colors disabled:opacity-60 ${
+                isDelete ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              {saving ? 'En cours...' : isDelete ? 'Supprimer' : isCreate ? 'Créer l\'événement' : 'Enregistrer'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="w-7 h-7 rounded-lg bg-navy-100 flex items-center justify-center shrink-0 mt-0.5">
+        <Icon size={13} className="text-navy-500" />
+      </div>
+      <div>
+        <p className="text-xs text-navy-400 font-500">{label}</p>
+        <p className="text-sm text-navy-700 font-500 mt-0.5">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Event Row ────────────────────────────────────────────────────────────────
+
+function EventRow({ event, onView, onEdit, onDelete }: {
+  event: TkdEvent;
+  onView: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const tc = TYPE_CONFIG[event.event_type];
+  const sc = STATUS_CONFIG[event.event_status];
+  const TypeIcon = tc.icon;
+  const StatusIcon = sc.icon;
+
+  return (
+    <tr className="border-b border-navy-50 hover:bg-blue-50/30 transition-colors group">
+      <td className="px-5 py-4">
+        <div className="flex items-center gap-3">
+          <div className={`p-2 rounded-xl ${tc.bg} shrink-0`}>
+            <TypeIcon size={15} className={tc.color} />
+          </div>
+          <div className="min-w-0">
+            <p className="font-600 text-navy-800 text-sm line-clamp-1">{event.title}</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className={`text-xs font-600 px-2 py-0.5 rounded-full ${tc.bg} ${tc.color}`}>{event.event_type}</span>
+              <span className={`text-xs font-500 px-1.5 py-0.5 rounded ${LEVEL_COLORS[event.event_level]}`}>{event.event_level}</span>
+            </div>
+          </div>
+        </div>
+      </td>
+      <td className="px-4 py-4 text-xs text-navy-600 hidden md:table-cell whitespace-nowrap">
+        <div className="flex items-center gap-1.5">
+          <CalendarDays size={12} className="text-navy-400 shrink-0" />
+          {formatDateRange(event.date_start, event.date_end)}
+        </div>
+        {event.registration_deadline && (
+          <div className="flex items-center gap-1.5 mt-1 text-navy-400">
+            <Clock size={11} className="shrink-0" />
+            <span>Clôture: {formatDate(event.registration_deadline)}</span>
+          </div>
+        )}
+      </td>
+      <td className="px-4 py-4 text-xs text-navy-500 hidden lg:table-cell">
+        {event.city ? (
+          <div className="flex items-center gap-1.5">
+            <MapPin size={12} className="text-navy-400 shrink-0" />
+            <span>{event.city}{event.venue ? ` — ${event.venue}` : ''}</span>
+          </div>
+        ) : '—'}
+      </td>
+      <td className="px-4 py-4 hidden sm:table-cell">
+        <div className="flex items-center gap-1.5 text-xs">
+          <Users size={12} className="text-navy-400" />
+          <span className="font-600 text-navy-700">
+            {event.participants_count}
+            {event.participant_limit > 0 ? ` / ${event.participant_limit}` : ''}
+          </span>
+        </div>
+        {event.participant_limit > 0 && (
+          <div className="mt-1.5 h-1 bg-navy-100 rounded-full w-20 overflow-hidden">
+            <div
+              className={`h-full rounded-full ${
+                (event.participants_count / event.participant_limit) >= 0.9 ? 'bg-red-500' :
+                (event.participants_count / event.participant_limit) >= 0.7 ? 'bg-amber-500' : 'bg-blue-500'
+              }`}
+              style={{ width: `${Math.min(100, Math.round((event.participants_count / event.participant_limit) * 100))}%` }}
+            />
+          </div>
+        )}
+      </td>
+      <td className="px-4 py-4">
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-600 ${sc.bg} ${sc.color}`}>
+          <StatusIcon size={11} />{sc.label}
+        </span>
+      </td>
+      <td className="px-4 py-4">
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button onClick={onView} title="Voir"
+            className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
+            <Eye size={14} />
+          </button>
+          <button onClick={onEdit} title="Modifier"
+            className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors">
+            <Pencil size={14} />
+          </button>
+          <button onClick={onDelete} title="Supprimer"
+            className="p-1.5 rounded-lg hover:bg-red-50 text-navy-400 hover:text-red-500 transition-colors">
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function FederationEventsManagementPage() {
+  const supabase = createClient();
+  const { role, isSuperAdmin, user } = useAuth();
+  const { success: toastSuccess, error: toastError, toasts, removeToast } = useToast();
+
+  const [events, setEvents] = useState<TkdEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [filterType, setFilterType] = useState<EventType | 'Tous'>('Tous');
+  const [filterStatus, setFilterStatus] = useState<EventStatus | 'Tous'>('Tous');
+  const [modal, setModal] = useState<{ mode: ModalMode; event?: TkdEvent } | null>(null);
+
+  const canManage = isSuperAdmin || ['federation', 'ligue'].includes(role ?? '');
+
+  const loadEvents = useCallback(async () => {
+    setLoading(true);
+    try {
+      let query = supabase.from('tkd_events').select('*').order('date_start', { ascending: true });
+      if (filterType !== 'Tous') query = query.eq('event_type', filterType);
+      if (filterStatus !== 'Tous') query = query.eq('event_status', filterStatus);
+      const { data, error } = await query;
+      if (error) throw error;
+      setEvents((data ?? []) as TkdEvent[]);
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur de chargement');
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase, filterType, filterStatus, toastError]);
+
+  useEffect(() => { loadEvents(); }, [loadEvents]);
+
+  const filtered = events.filter(e =>
+    !search ||
+    e.title.toLowerCase().includes(search.toLowerCase()) ||
+    e.city?.toLowerCase().includes(search.toLowerCase()) ||
+    e.organizer?.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const stats = {
+    total:    events.length,
+    kyorugi:  events.filter(e => e.event_type === 'Kyorugi').length,
+    poomsae:  events.filter(e => e.event_type === 'Poomsae').length,
+    casse:    events.filter(e => e.event_type === 'Casse').length,
+    published: events.filter(e => e.event_status === 'publié').length,
+    ongoing:   events.filter(e => e.event_status === 'en cours').length,
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <TopBar />
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
+
+      <main className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 py-8">
+
+        {/* Page header */}
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-8">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <div className="p-1.5 rounded-lg bg-blue-100">
+                <Shield size={16} className="text-blue-700" />
+              </div>
+              <span className="text-xs font-600 text-blue-700 uppercase tracking-wide">Staff Fédéral</span>
+            </div>
+            <h1 className="text-2xl font-800 text-navy-900 tracking-tight">Gestion des Événements</h1>
+            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et supprimez les événements Kyorugi, Poomsae et Cassé</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={loadEvents} disabled={loading}
+              className="p-2.5 rounded-xl border border-navy-200 text-navy-500 hover:bg-white hover:text-navy-700 transition-colors disabled:opacity-50">
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            </button>
+            {canManage && (
+              <button onClick={() => setModal({ mode: 'create' })}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-600 transition-all active:scale-95 shadow-sm">
+                <Plus size={16} />
+                Nouvel événement
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+          {[
+            { label: 'Total',     value: stats.total,     icon: CalendarDays, color: 'text-navy-600',   bg: 'bg-navy-100' },
+            { label: 'Kyorugi',  value: stats.kyorugi,   icon: Swords,       color: 'text-blue-600',   bg: 'bg-blue-100' },
+            { label: 'Poomsae',  value: stats.poomsae,   icon: Star,         color: 'text-purple-600', bg: 'bg-purple-100' },
+            { label: 'Cassé',    value: stats.casse,     icon: Layers,       color: 'text-orange-600', bg: 'bg-orange-100' },
+            { label: 'Publiés',  value: stats.published, icon: Flag,         color: 'text-green-600',  bg: 'bg-green-100' },
+            { label: 'En cours', value: stats.ongoing,   icon: AlertCircle,  color: 'text-amber-600',  bg: 'bg-amber-100' },
+          ].map(s => {
+            const SI = s.icon;
+            return (
+              <div key={s.label} className="bg-white rounded-2xl border border-navy-100 shadow-sm p-4 flex items-center gap-3">
+                <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center shrink-0`}>
+                  <SI size={16} className={s.color} />
+                </div>
+                <div>
+                  <p className="text-xl font-800 text-navy-800 leading-none">{s.value}</p>
+                  <p className="text-xs text-navy-500 mt-0.5">{s.label}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Filters */}
+        <div className="bg-white rounded-2xl border border-navy-100 shadow-sm p-4 mb-5">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-navy-400" />
+              <input type="text" value={search} onChange={e => setSearch(e.target.value)}
+                placeholder="Rechercher par titre, ville ou organisateur..."
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400" />
+            </div>
+            <div className="flex items-center gap-2">
+              <Filter size={14} className="text-navy-400 shrink-0" />
+              <div className="relative">
+                <select value={filterType} onChange={e => setFilterType(e.target.value as EventType | 'Tous')}
+                  className="pl-3 pr-8 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white appearance-none cursor-pointer">
+                  <option value="Tous">Toutes disciplines</option>
+                  {ALL_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
+              </div>
+              <div className="relative">
+                <select value={filterStatus} onChange={e => setFilterStatus(e.target.value as EventStatus | 'Tous')}
+                  className="pl-3 pr-8 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-700 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-white appearance-none cursor-pointer">
+                  <option value="Tous">Tous statuts</option>
+                  {ALL_STATUSES.map(s => <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>)}
+                </select>
+                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
+              </div>
+              {(filterType !== 'Tous' || filterStatus !== 'Tous' || search) && (
+                <button onClick={() => { setSearch(''); setFilterType('Tous'); setFilterStatus('Tous'); }}
+                  className="px-3 py-2.5 rounded-xl text-xs font-600 text-navy-500 hover:text-navy-700 hover:bg-navy-50 transition-colors whitespace-nowrap">
+                  Effacer
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Results count */}
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-sm text-navy-500">
+            {loading ? 'Chargement...' : `${filtered.length} événement${filtered.length !== 1 ? 's' : ''}`}
+          </p>
+        </div>
+
+        {/* Table */}
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-16 border-b border-navy-50 animate-pulse bg-navy-50/30" />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-navy-100 shadow-sm text-center py-20">
+            <div className="w-16 h-16 rounded-2xl bg-navy-100 flex items-center justify-center mx-auto mb-4">
+              <CalendarDays size={28} className="text-navy-400" />
+            </div>
+            <p className="text-navy-600 font-600 mb-1">Aucun événement trouvé</p>
+            <p className="text-sm text-navy-400">
+              {search || filterType !== 'Tous' || filterStatus !== 'Tous' ?'Essayez de modifier vos filtres'
+                : canManage
+                  ? 'Créez votre premier événement en cliquant sur « Nouvel événement »' :'Aucun événement disponible pour le moment'}
+            </p>
+            {canManage && !search && filterType === 'Tous' && filterStatus === 'Tous' && (
+              <button onClick={() => setModal({ mode: 'create' })}
+                className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-600 transition-colors">
+                <Plus size={15} />
+                Créer un événement
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-navy-100 bg-slate-50">
+                  <th className="text-left px-5 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide">Événement</th>
+                  <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden md:table-cell">Dates</th>
+                  <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden lg:table-cell">Lieu</th>
+                  <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden sm:table-cell">Participants</th>
+                  <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide">Statut</th>
+                  <th className="px-4 py-3.5 w-28" />
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map(e => (
+                  <EventRow
+                    key={e.id}
+                    event={e}
+                    onView={() => setModal({ mode: 'view', event: e })}
+                    onEdit={() => canManage ? setModal({ mode: 'edit', event: e }) : toastError('Accès non autorisé')}
+                    onDelete={() => canManage ? setModal({ mode: 'delete', event: e }) : toastError('Accès non autorisé')}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </main>
+
+      {modal && (
+        <EventModal
+          mode={modal.mode}
+          event={modal.event}
+          onClose={() => setModal(null)}
+          onSaved={loadEvents}
+        />
+      )}
+    </div>
+  );
+}
