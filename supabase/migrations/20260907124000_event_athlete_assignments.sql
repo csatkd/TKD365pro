@@ -39,7 +39,7 @@ CREATE POLICY "eaa_insert_staff"
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-        AND up.role IN ('federation', 'ligue', 'super_admin', 'maitre')
+        AND up.role IN ('federation', 'ligue', 'maitre')
     )
   );
 
@@ -51,7 +51,7 @@ CREATE POLICY "eaa_delete_staff"
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-        AND up.role IN ('federation', 'ligue', 'super_admin', 'maitre')
+        AND up.role IN ('federation', 'ligue', 'maitre')
     )
   );
 
@@ -63,13 +63,13 @@ CREATE POLICY "eaa_update_staff"
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-        AND up.role IN ('federation', 'ligue', 'super_admin', 'maitre')
+        AND up.role IN ('federation', 'ligue', 'maitre')
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.user_profiles up
       WHERE up.id = auth.uid()
-        AND up.role IN ('federation', 'ligue', 'super_admin', 'maitre')
+        AND up.role IN ('federation', 'ligue', 'maitre')
     )
   );
