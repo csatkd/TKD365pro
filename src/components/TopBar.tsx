@@ -100,6 +100,7 @@ const navLinks = [
   { label: 'Interface Arbitre — Saisie Tatami Temps Réel', href: '/arbiter-tatami-scoring', key: 'nav-arbiter-tatami-scoring' },
   { label: 'Interface Arbitre Temps Réel — Bracket, Scores & Avancement', href: '/referee-interface', key: 'nav-referee-interface' },
   { label: 'Saisie Scores Temps Réel — Kyorugi / Poomsae / Cassé', href: '/arbiter-score-submission', key: 'nav-arbiter-score-submission' },
+  { label: '✦ Saisie Scores Live — Arbitre (Kyorugi, Poomsae & Cassé · Pénalités, Résultats & Temps Réel)', href: '/arbitre-live-scoring', key: 'nav-arbitre-live-scoring' },
   { label: '✦ Calendrier Interactif — Toutes Compétitions Kyorugi, Poomsae & Cassé (Dates, Rounds, Statuts & Accès Live)', href: '/competition-interactive-calendar', key: 'nav-competition-interactive-calendar' },
   { label: '✦ Compte à Rebours Live — Kyorugi, Poomsae & Cassé (Rounds, Pause/Reprise & Brackets Temps Réel)', href: '/live-match-countdown', key: 'nav-live-match-countdown' },
   { label: '✦ Saisie Scores Matchs — Kyorugi, Poomsae & Cassé (Calcul Temps Réel & Progression Brackets)', href: '/score-input', key: 'nav-score-input' },
