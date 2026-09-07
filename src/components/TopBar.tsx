@@ -73,6 +73,7 @@ const navLinks = [
   { label: '✦ Pool Athlètes Coach — Effectif, Inscriptions par Discipline, Classements & Prochains Matchs', href: '/coach-athlete-pool', key: 'nav-coach-athlete-pool' },
   { label: '✦ Dashboard Coach — Roster, Grades/Classements, Inscriptions Compétitions, Ressources & Notifications', href: '/coach-management-dashboard', key: 'nav-coach-management-dashboard' },
   { label: '✦ Dashboard Coach Dédié — Athlètes Assignés, Suivi Soumissions & Rôles Jugement/Notation Matchs en Direct', href: '/coach-live-judging-dashboard', key: 'nav-coach-live-judging-dashboard' },
+  { label: '✦ Écran Coach — Athlètes Assignés, Inscriptions Événements, Résultats Matchs en Direct & Stats par Discipline', href: '/coach-athlete-dashboard', key: 'nav-coach-athlete-dashboard' },
   { label: 'Feedback Post-Match — Athlètes (Notation, Réflexion & Notes Coach)', href: '/post-match-feedback', key: 'nav-post-match-feedback' },
   { label: 'Revue Litiges — Staff Fédéral (Approbation & Scores)', href: '/federation-dispute-review', key: 'nav-federation-dispute-review' },
   { label: 'Appels Finaux — Directeurs Fédéraux & Autorités Nationales', href: '/federation-director-appeals', key: 'nav-federation-director-appeals' },
