@@ -93,13 +93,14 @@ export default function BrandPanel() {
           <div className="mb-10">
             <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4">
               Gérez votre
-              <span className="block text-gradient-orange">fédération</span>
-              au complet
+              <span className="block text-gradient-orange">fédération, ligue et club </span>
+              avec professionnalisme
             </h1>
             <p className="text-navy-200 text-base leading-relaxed max-w-sm">
-              Compétitions, grades, formations et certifications — tout en une seule plateforme officielle de la FITKD.
+            Compétitions, Passages de grades, Formations et Certifications.      Tout en une seule plateforme officielle, fiable et évolutive.
             </p>
           </div>
+
 
           {/* Feature list */}
           <ul className="space-y-3 mb-10" aria-label="Fonctionnalités principales">
