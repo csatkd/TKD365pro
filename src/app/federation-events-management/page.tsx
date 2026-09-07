@@ -8,6 +8,7 @@ import {
   Plus, Pencil, Trash2, Eye, Search, Calendar, MapPin, Users, X,
   Swords, Star, Layers, Clock, CheckCircle2, AlertCircle, ChevronDown,
   Mail, Phone, Flag, CalendarDays, Shield, Filter, RefreshCw,
+  UserPlus, UserMinus, UserCheck, ChevronLeft,
 } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 
@@ -47,6 +48,27 @@ interface TkdEvent {
   updated_at: string;
 }
 
+interface Athlete {
+  id: string;
+  name: string;
+  license_no: string;
+  club: string;
+  belt: string;
+  age: number;
+  gender: string;
+  status: string;
+}
+
+interface EventAthleteAssignment {
+  id: string;
+  event_id: string;
+  athlete_id: string;
+  category?: string;
+  notes?: string;
+  assigned_at: string;
+  athlete?: Athlete;
+}
+
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const TYPE_CONFIG: Record<EventType, { icon: React.ElementType; color: string; bg: string; border: string; dot: string; label: string }> = {
@@ -83,6 +105,320 @@ function formatDate(d?: string) {
 function formatDateRange(start: string, end?: string) {
   if (!end || end === start) return formatDate(start);
   return `${formatDate(start)} – ${formatDate(end)}`;
+}
+
+// ─── Athlete Assignment Panel ─────────────────────────────────────────────────
+
+interface AthleteAssignmentPanelProps {
+  event: TkdEvent;
+  onClose: () => void;
+}
+
+function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps) {
+  const supabase = createClient();
+  const { user } = useAuth();
+  const { success: toastSuccess, error: toastError } = useToast();
+
+  const [assignments, setAssignments] = useState<EventAthleteAssignment[]>([]);
+  const [allAthletes, setAllAthletes] = useState<Athlete[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [loadingAssignments, setLoadingAssignments] = useState(true);
+  const [loadingAthletes, setLoadingAthletes] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'assigned' | 'add'>('assigned');
+
+  const typeCfg = TYPE_CONFIG[event.event_type];
+  const TypeIcon = typeCfg.icon;
+
+  const loadAssignments = useCallback(async () => {
+    setLoadingAssignments(true);
+    try {
+      const { data, error } = await supabase
+        .from('event_athlete_assignments')
+        .select('*, athlete:athletes(id, name, license_no, club, belt, age, gender, status)')
+        .eq('event_id', event.id)
+        .order('assigned_at', { ascending: false });
+      if (error) throw error;
+      setAssignments((data ?? []) as EventAthleteAssignment[]);
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur de chargement');
+    } finally {
+      setLoadingAssignments(false);
+    }
+  }, [supabase, event.id, toastError]);
+
+  const searchAthletes = useCallback(async (q: string) => {
+    if (!q.trim()) { setAllAthletes([]); return; }
+    setLoadingAthletes(true);
+    try {
+      const { data, error } = await supabase
+        .from('athletes')
+        .select('id, name, license_no, club, belt, age, gender, status')
+        .or(`name.ilike.%${q}%,license_no.ilike.%${q}%,club.ilike.%${q}%`)
+        .eq('status', 'actif')
+        .limit(30);
+      if (error) throw error;
+      setAllAthletes((data ?? []) as Athlete[]);
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur de recherche');
+    } finally {
+      setLoadingAthletes(false);
+    }
+  }, [supabase, toastError]);
+
+  useEffect(() => { loadAssignments(); }, [loadAssignments]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => { searchAthletes(searchQuery); }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery, searchAthletes]);
+
+  const assignedIds = new Set(assignments.map(a => a.athlete_id));
+
+  const handleAdd = async (athlete: Athlete) => {
+    setAddingId(athlete.id);
+    try {
+      const { error } = await supabase.from('event_athlete_assignments').insert({
+        event_id: event.id,
+        athlete_id: athlete.id,
+        assigned_by: user?.id ?? null,
+      });
+      if (error) throw error;
+      toastSuccess(`${athlete.name} ajouté à l'événement`);
+      await loadAssignments();
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur lors de l\'ajout');
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  const handleRemove = async (assignment: EventAthleteAssignment) => {
+    setRemovingId(assignment.id);
+    try {
+      const { error } = await supabase
+        .from('event_athlete_assignments')
+        .delete()
+        .eq('id', assignment.id);
+      if (error) throw error;
+      toastSuccess(`Athlète retiré de l'événement`);
+      await loadAssignments();
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur lors du retrait');
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
+  const beltColors: Record<string, string> = {
+    blanche: 'bg-gray-100 text-gray-700',
+    jaune:   'bg-yellow-100 text-yellow-700',
+    orange:  'bg-orange-100 text-orange-700',
+    verte:   'bg-green-100 text-green-700',
+    bleue:   'bg-blue-100 text-blue-700',
+    rouge:   'bg-red-100 text-red-700',
+    '1dan':  'bg-slate-800 text-white',
+    '2dan':  'bg-slate-800 text-white',
+    '3dan':  'bg-slate-800 text-white',
+    '4dan':  'bg-slate-800 text-white',
+    '5dan':  'bg-slate-800 text-white',
+    '6dan':  'bg-slate-800 text-white',
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      {/* Backdrop */}
+      <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+
+      {/* Panel */}
+      <div className="w-full max-w-xl bg-white shadow-2xl flex flex-col h-full overflow-hidden">
+        {/* Header */}
+        <div className={`px-5 py-4 border-b border-navy-100 shrink-0 ${typeCfg.bg}`}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/60 text-navy-500 transition-colors">
+                <ChevronLeft size={18} />
+              </button>
+              <div className={`p-2 rounded-xl bg-white/70`}>
+                <TypeIcon size={16} className={typeCfg.color} />
+              </div>
+              <div>
+                <h2 className="text-sm font-700 text-navy-800 line-clamp-1">{event.title}</h2>
+                <p className="text-xs text-navy-500 mt-0.5">Gestion des athlètes</p>
+              </div>
+            </div>
+            <div className={`px-2.5 py-1 rounded-full text-xs font-700 ${typeCfg.bg} ${typeCfg.color} border ${typeCfg.border}`}>
+              {assignments.length} athlète{assignments.length !== 1 ? 's' : ''}
+            </div>
+          </div>
+
+          {/* Tabs */}
+          <div className="flex gap-1 mt-3">
+            <button
+              onClick={() => setActiveTab('assigned')}
+              className={`flex-1 py-2 rounded-xl text-xs font-600 transition-colors ${
+                activeTab === 'assigned' ?'bg-white text-navy-800 shadow-sm' :'text-navy-500 hover:text-navy-700'
+              }`}
+            >
+              <UserCheck size={13} className="inline mr-1.5" />
+              Athlètes assignés ({assignments.length})
+            </button>
+            <button
+              onClick={() => setActiveTab('add')}
+              className={`flex-1 py-2 rounded-xl text-xs font-600 transition-colors ${
+                activeTab === 'add' ?'bg-white text-navy-800 shadow-sm' :'text-navy-500 hover:text-navy-700'
+              }`}
+            >
+              <UserPlus size={13} className="inline mr-1.5" />
+              Ajouter des athlètes
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto">
+          {activeTab === 'assigned' ? (
+            <div className="p-4">
+              {loadingAssignments ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="h-16 rounded-xl bg-navy-50 animate-pulse" />
+                  ))}
+                </div>
+              ) : assignments.length === 0 ? (
+                <div className="text-center py-16">
+                  <div className="w-14 h-14 rounded-2xl bg-navy-100 flex items-center justify-center mx-auto mb-3">
+                    <Users size={24} className="text-navy-400" />
+                  </div>
+                  <p className="text-navy-600 font-600 text-sm mb-1">Aucun athlète assigné</p>
+                  <p className="text-xs text-navy-400 mb-4">Utilisez l'onglet « Ajouter » pour assigner des athlètes</p>
+                  <button
+                    onClick={() => setActiveTab('add')}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-600 transition-colors"
+                  >
+                    <UserPlus size={13} />
+                    Ajouter des athlètes
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {assignments.map(a => {
+                    const ath = a.athlete;
+                    if (!ath) return null;
+                    return (
+                      <div key={a.id} className="flex items-center gap-3 p-3 rounded-xl border border-navy-100 bg-white hover:border-navy-200 transition-colors group">
+                        <div className="w-9 h-9 rounded-xl bg-navy-100 flex items-center justify-center shrink-0 text-xs font-700 text-navy-600">
+                          {ath.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-600 text-navy-800 truncate">{ath.name}</p>
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <span className="text-xs text-navy-400">{ath.license_no}</span>
+                            {ath.club && <span className="text-xs text-navy-500 truncate max-w-[120px]">{ath.club}</span>}
+                            <span className={`text-xs px-1.5 py-0.5 rounded font-500 ${beltColors[ath.belt] ?? 'bg-navy-100 text-navy-600'}`}>
+                              {ath.belt}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleRemove(a)}
+                          disabled={removingId === a.id}
+                          title="Retirer de l'événement"
+                          className="p-2 rounded-lg hover:bg-red-50 text-navy-300 hover:text-red-500 transition-colors disabled:opacity-50 opacity-0 group-hover:opacity-100"
+                        >
+                          {removingId === a.id ? (
+                            <RefreshCw size={14} className="animate-spin" />
+                          ) : (
+                            <UserMinus size={14} />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-4">
+              {/* Search */}
+              <div className="relative mb-4">
+                <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-navy-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Rechercher par nom, licence ou club..."
+                  className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+                  autoFocus
+                />
+                {loadingAthletes && (
+                  <RefreshCw size={13} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-navy-400 animate-spin" />
+                )}
+              </div>
+
+              {!searchQuery.trim() ? (
+                <div className="text-center py-12">
+                  <div className="w-12 h-12 rounded-2xl bg-navy-100 flex items-center justify-center mx-auto mb-3">
+                    <Search size={20} className="text-navy-400" />
+                  </div>
+                  <p className="text-sm text-navy-500">Tapez un nom, numéro de licence ou club</p>
+                </div>
+              ) : allAthletes.length === 0 && !loadingAthletes ? (
+                <div className="text-center py-12">
+                  <p className="text-sm text-navy-500">Aucun athlète trouvé pour « {searchQuery} »</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {allAthletes.map(ath => {
+                    const isAssigned = assignedIds.has(ath.id);
+                    return (
+                      <div key={ath.id} className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${
+                        isAssigned ? 'border-green-200 bg-green-50' : 'border-navy-100 bg-white hover:border-navy-200'
+                      }`}>
+                        <div className="w-9 h-9 rounded-xl bg-navy-100 flex items-center justify-center shrink-0 text-xs font-700 text-navy-600">
+                          {ath.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-600 text-navy-800 truncate">{ath.name}</p>
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                            <span className="text-xs text-navy-400">{ath.license_no}</span>
+                            {ath.club && <span className="text-xs text-navy-500 truncate max-w-[120px]">{ath.club}</span>}
+                            <span className={`text-xs px-1.5 py-0.5 rounded font-500 ${beltColors[ath.belt] ?? 'bg-navy-100 text-navy-600'}`}>
+                              {ath.belt}
+                            </span>
+                          </div>
+                        </div>
+                        {isAssigned ? (
+                          <span className="flex items-center gap-1 text-xs font-600 text-green-600 shrink-0">
+                            <UserCheck size={13} />
+                            Assigné
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => handleAdd(ath)}
+                            disabled={addingId === ath.id}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-600 transition-colors disabled:opacity-60 shrink-0"
+                          >
+                            {addingId === ath.id ? (
+                              <RefreshCw size={12} className="animate-spin" />
+                            ) : (
+                              <UserPlus size={12} />
+                            )}
+                            Ajouter
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // ─── Event Form Modal ─────────────────────────────────────────────────────────
@@ -526,11 +862,12 @@ function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label:
 
 // ─── Event Row ────────────────────────────────────────────────────────────────
 
-function EventRow({ event, onView, onEdit, onDelete }: {
+function EventRow({ event, onView, onEdit, onDelete, onManageAthletes }: {
   event: TkdEvent;
   onView: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onManageAthletes: () => void;
 }) {
   const tc = TYPE_CONFIG[event.event_type];
   const sc = STATUS_CONFIG[event.event_status];
@@ -600,6 +937,10 @@ function EventRow({ event, onView, onEdit, onDelete }: {
       </td>
       <td className="px-4 py-4">
         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <button onClick={onManageAthletes} title="Gérer les athlètes"
+            className="p-1.5 rounded-lg hover:bg-green-50 text-navy-400 hover:text-green-600 transition-colors">
+            <UserPlus size={14} />
+          </button>
           <button onClick={onView} title="Voir"
             className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
             <Eye size={14} />
@@ -631,6 +972,7 @@ export default function FederationEventsManagementPage() {
   const [filterType, setFilterType] = useState<EventType | 'Tous'>('Tous');
   const [filterStatus, setFilterStatus] = useState<EventStatus | 'Tous'>('Tous');
   const [modal, setModal] = useState<{ mode: ModalMode; event?: TkdEvent } | null>(null);
+  const [athletePanel, setAthletePanel] = useState<TkdEvent | null>(null);
 
   const canManage = isSuperAdmin || ['federation', 'ligue'].includes(role ?? '');
 
@@ -685,7 +1027,7 @@ export default function FederationEventsManagementPage() {
               <span className="text-xs font-600 text-blue-700 uppercase tracking-wide">Staff Fédéral</span>
             </div>
             <h1 className="text-2xl font-800 text-navy-900 tracking-tight">Gestion des Événements</h1>
-            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et supprimez les événements Kyorugi, Poomsae et Cassé</p>
+            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et gérez les athlètes pour chaque événement Kyorugi, Poomsae et Cassé</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={loadEvents} disabled={loading}
@@ -769,6 +1111,12 @@ export default function FederationEventsManagementPage() {
           <p className="text-sm text-navy-500">
             {loading ? 'Chargement...' : `${filtered.length} événement${filtered.length !== 1 ? 's' : ''}`}
           </p>
+          {canManage && (
+            <p className="text-xs text-navy-400 flex items-center gap-1">
+              <UserPlus size={12} />
+              Survolez une ligne pour gérer les athlètes
+            </p>
+          )}
         </div>
 
         {/* Table */}
@@ -807,7 +1155,7 @@ export default function FederationEventsManagementPage() {
                   <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden lg:table-cell">Lieu</th>
                   <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden sm:table-cell">Participants</th>
                   <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide">Statut</th>
-                  <th className="px-4 py-3.5 w-28" />
+                  <th className="px-4 py-3.5 w-32" />
                 </tr>
               </thead>
               <tbody>
@@ -818,6 +1166,7 @@ export default function FederationEventsManagementPage() {
                     onView={() => setModal({ mode: 'view', event: e })}
                     onEdit={() => canManage ? setModal({ mode: 'edit', event: e }) : toastError('Accès non autorisé')}
                     onDelete={() => canManage ? setModal({ mode: 'delete', event: e }) : toastError('Accès non autorisé')}
+                    onManageAthletes={() => canManage ? setAthletePanel(e) : toastError('Accès non autorisé')}
                   />
                 ))}
               </tbody>
@@ -832,6 +1181,13 @@ export default function FederationEventsManagementPage() {
           event={modal.event}
           onClose={() => setModal(null)}
           onSaved={loadEvents}
+        />
+      )}
+
+      {athletePanel && (
+        <AthleteAssignmentPanel
+          event={athletePanel}
+          onClose={() => setAthletePanel(null)}
         />
       )}
     </div>
