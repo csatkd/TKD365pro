@@ -119,7 +119,7 @@ export default function BrandPanel() {
         </div>
         {/* Stats bar */}
         <div className="relative z-10 mx-8 xl:mx-12 mb-10 p-5 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm">
-          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison 2025–2026</p>
+          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison 2026</p>
           <dl className="grid grid-cols-4 gap-4" aria-label="Statistiques de la plateforme">
             {stats?.map((s) =>
             <div key={s?.id} className="text-center">
