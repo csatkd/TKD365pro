@@ -97,7 +97,7 @@ export default function BrandPanel() {
               avec professionnalisme
             </h1>
             <p className="text-navy-200 text-base leading-relaxed max-w-sm">
-            Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités.    Tout en une seule plateforme officielle, fiable et évolutive.
+            Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités.            Tout en une seule plateforme officielle, fiable et évolutive.
             </p>
           </div>
 
