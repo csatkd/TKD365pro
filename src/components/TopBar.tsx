@@ -47,6 +47,7 @@ const navLinks = [
   { label: 'Statut de mes Candidatures — Compétitions', href: '/athlete-application-status', key: 'nav-athlete-application-status' },
   { label: '✦ Suivi Inscriptions Compétitions — Timeline, Statuts & Vérification Documents', href: '/athlete-registration-tracker', key: 'nav-athlete-registration-tracker' },
   { label: 'Mes Résultats de Compétition — Classements, Certificats & Historique', href: '/athlete-competition-results', key: 'nav-athlete-competition-results' },
+  { label: '✦ Mes Résultats Matchs — Scores Finaux, Vainqueurs & Classements par Discipline (Athlète)', href: '/athlete-match-results', key: 'nav-athlete-match-results' },
   { label: 'Renouvellement Licence — Athlète', href: '/athlete-license-renewal', key: 'nav-athlete-license-renewal' },
   { label: 'Mes Factures — Espace Membre Privé', href: '/member-invoices', key: 'nav-member-invoices' },
   { label: 'Espace Athlète — Inscriptions & Grades', href: '/athlete-portal-dashboard', key: 'nav-athlete-portal-dashboard' },
