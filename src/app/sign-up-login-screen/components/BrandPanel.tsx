@@ -84,8 +84,8 @@ export default function BrandPanel() {
           <div className="flex items-center gap-3 mb-12">
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={44} />
             <div>
-              <span className="font-800 text-xl text-white tracking-tight">FITKD</span>
-              <p className="text-xs text-navy-200 mt-0.5">Fédération Ivoirienne de Taekwondo</p>
+              <span className="font-800 text-xl text-white tracking-tight">TKD365 pro</span>
+              <p className="text-xs text-navy-200 mt-0.5">L'innovation au service de la gestion du Taekwondo</p>
             </div>
           </div>
 
