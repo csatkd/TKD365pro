@@ -6,7 +6,7 @@ import { Trophy, Award, BookOpen, Users } from 'lucide-react';
 const features = [
 { id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae & Casse' },
 { id: 'feat-grade', icon: Award, label: 'Passages de grade certifiés' },
-{ id: 'feat-form', icon: BookOpen, label: 'Formations coachs, arbitres & maîtres de salles' },
+{ id: 'feat-form', icon: BookOpen, label: 'Formations coachs, arbitres, instructeurs & maîtres de salles' },
 { id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédération' }];
 
 
@@ -40,7 +40,7 @@ export default function BrandPanel() {
           <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold">
             Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre et activité</span> avec professionnalisme
           </h1>
-          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations, Certifications, Training Camp et autre activités. Tout en une seule plateforme officielle, fiable et évolutive..
+          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive.
 
           </p>
 
