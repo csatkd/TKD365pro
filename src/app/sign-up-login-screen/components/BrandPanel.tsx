@@ -7,7 +7,7 @@ const features = [
 { id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae & Casse' },
 { id: 'feat-grade', icon: Award, label: 'Passages de grade certifiés' },
 { id: 'feat-form', icon: BookOpen, label: 'Formations coachs, arbitres, instructeurs & maîtres de salles' },
-{ id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédération' }];
+{ id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédérations' }];
 
 
 const stats = [
