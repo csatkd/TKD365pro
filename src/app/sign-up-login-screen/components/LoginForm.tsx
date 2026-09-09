@@ -13,9 +13,9 @@ import SuperAdminPanel from './SuperAdminPanel';
 const SIGNUP_ROLES = [
   { value: 'athlete',  label: 'Athlète',  description: 'Compétitions, grades, résultats', icon: '🥋' },
   { value: 'coach',    label: 'Coach',    description: 'Suivi des athlètes, équipes',      icon: '🏅' },
-  { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des matchs',             icon: '⚖️' },
+  { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des compétitions',       icon: '⚖️' },
   { value: 'club',     label: 'Club',     description: 'Gestion du club et des membres',   icon: '🏢' },
-  { value: 'maitre',   label: 'Maître',   description: 'Passages de grades, formations',   icon: '🎓' },
+  { value: 'maitre',   label: 'Maître / Instructeurs',   description: 'Passages de grades, formations',   icon: '🎓' },
 ];
 
 // Role → dashboard route mapping
