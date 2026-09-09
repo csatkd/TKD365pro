@@ -364,7 +364,7 @@ export default function LoginForm() {
           </h2>
           <p className="text-sm text-navy-600 mt-1.5">
             {formMode === 'login' ?'Saisissez votre code TKD ou e-mail et votre mot de passe / PIN pour accéder à votre espace.'
-              : formMode === 'signup' ?'Inscrivez-vous pour accéder à la plateforme FITKD.' :'Saisissez votre e-mail pour recevoir un lien de réinitialisation.'}
+              : formMode === 'signup' ?'Inscrivez-vous pour accéder à la plateforme.' :'Saisissez votre e-mail pour recevoir un lien de réinitialisation.'}
           </p>
         </div>
 
