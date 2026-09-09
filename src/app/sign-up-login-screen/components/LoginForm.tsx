@@ -14,7 +14,7 @@ const SIGNUP_ROLES = [
   { value: 'athlete',  label: 'Athlète',  description: 'Compétitions, grades, résultats', icon: '🥋' },
   { value: 'coach',    label: 'Coach',    description: 'Suivi des athlètes, compétiteurs et équipes',  icon: '🏅' },
   { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des compétitions',       icon: '⚖️' },
-  { value: 'club',     label: 'Club / Centre', description: 'Gestion du club, centre et des membres',   icon: '🏢' },
+  { value: 'club',     label: 'Club / Centre', description: 'Gestion du club, du centre et des membres',   icon: '🏢' },
   { value: 'maitre', label: 'Maître / Instructeur', description: 'Passages de grades, formations', icon: '🎓' },
 ];
 
