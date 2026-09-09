@@ -15,7 +15,7 @@ const SIGNUP_ROLES = [
   { value: 'coach',    label: 'Coach',    description: 'Suivi des athlètes, équipes',      icon: '🏅' },
   { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des compétitions',       icon: '⚖️' },
   { value: 'club',     label: 'Club',     description: 'Gestion du club et des membres',   icon: '🏢' },
-  { value: 'maitre',   label: 'Maître / Instructeurs',   description: 'Passages de grades, formations',   icon: '🎓' },
+  { value: 'maitre', label: 'Maître / Instructeur', description: 'Passages de grades, formations', icon: '🎓' },
 ];
 
 // Role → dashboard route mapping
@@ -87,7 +87,7 @@ export default function LoginForm() {
     if (num < 200) return 'Club';
     if (num < 300) return 'Coach';
     if (num < 400) return 'Arbitre';
-    if (num < 500) return 'Maître';
+    if (num < 500) return 'Maître / Instructeur';
     return 'Athlète';
   };
 
