@@ -38,7 +38,7 @@ export default function BrandPanel() {
 
           {/* Hero text */}
           <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold">
-            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre et activité</span> avec professionnalisme
+            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autre activité</span> avec professionnalisme
           </h1>
           <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive.
 
@@ -93,7 +93,7 @@ export default function BrandPanel() {
           <div className="mb-10">
             <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4 text-center">
               Gérez sans stress votre
-              <span className="block text-gradient-orange">fédération, ligue, club, centre et activité</span>
+              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autre activité</span>
               avec professionnalisme
             </h1>
             <p className="text-navy-200 text-base leading-relaxed max-w-sm">
