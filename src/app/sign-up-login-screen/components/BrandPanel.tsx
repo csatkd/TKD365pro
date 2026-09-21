@@ -93,7 +93,8 @@ export default function BrandPanel() {
           <div className="mb-10">
             <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4 text-center">
               Gérez sans stress votre
-              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autre activité</span>
+              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif
+et autre activité</span>
               avec professionnalisme
             </h1>
             <p className="text-navy-200 text-base leading-relaxed max-w-sm">
@@ -104,17 +105,16 @@ export default function BrandPanel() {
 
           {/* Feature list */}
           <ul className="space-y-3 mb-10" aria-label="Fonctionnalités principales">
-            {features?.map((f) => {
-              const FeatureIcon = f?.icon;
-              return (
-                <li key={f?.id} className="flex items-center gap-3">
+            {features?.map((f) => {const FeatureIcon = f?.icon;
+                return (
+                  <li key={f?.id} className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-white/10 border border-white/10" aria-hidden="true">
                     <FeatureIcon size={16} className="text-primary-400" />
                   </div>
                   <span className="text-sm text-navy-100 font-500">{f?.label}</span>
                 </li>);
 
-            })}
+              })}
           </ul>
         </div>
         {/* Stats bar */}
