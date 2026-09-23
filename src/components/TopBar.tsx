@@ -79,6 +79,7 @@ const navLinks = [
   { label: 'Appels Finaux — Directeurs Fédéraux & Autorités Nationales', href: '/federation-director-appeals', key: 'nav-federation-director-appeals' },
   { label: 'Litiges Résultats — Directeur Fédéral (Preuves, Décision & Rollback Bracket)', href: '/director-match-dispute-review', key: 'nav-director-match-dispute-review' },
   { label: 'Tableau de Bord Exécutif — Direction Fédérale', href: '/federation-executive-dashboard', key: 'nav-federation-executive-dashboard' },
+  { label: '✦ Admin Directeur Fédéral — Rôles, Approbation Événements & Audit Permissions', href: '/federation-director-admin', key: 'nav-federation-director-admin' },
   { label: 'Gestion des Arbitres — Disponibilités & Évaluations', href: '/arbiter-management', key: 'nav-arbiter-management' },
   { label: 'Assignation Arbitres — Tatamis, Conflits & Disponibilités', href: '/arbiter-tatami-assignment', key: 'nav-arbiter-tatami-assignment' },
   { label: 'Planificateur Staff Fédéral — Tatamis, Compétitions & Disciplines', href: '/federation-staff-scheduler', key: 'nav-federation-staff-scheduler' },
