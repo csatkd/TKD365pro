@@ -1,13 +1,11 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import {
-  Zap, Plus, Users, Trophy, Search, X, Save, Clock,
-  RefreshCw, Loader2, CheckCircle2, AlertCircle, XCircle, Weight
-} from 'lucide-react';
+import { Zap, Plus, Users, Trophy, Search, X, Save, Clock, RefreshCw, Loader2, CheckCircle2, AlertCircle, XCircle, Weight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import EventCreateEditModal from '@/components/EventCreateEditModal';
 
 type RegStatus = 'pending' | 'approved' | 'rejected' | 'waitlisted';
 type PaymentStatus = 'en_attente' | 'payé' | 'exonéré' | 'remboursé';
@@ -103,6 +101,10 @@ export default function CasseRegistrationManagementPage() {
   const [statusFilter, setStatusFilter] = useState<RegStatus | 'all'>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<BoardDifficulty | 'all'>('all');
   const [form, setForm] = useState(emptyForm);
+
+  // Event modal state
+  const [showEventModal, setShowEventModal] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<Competition | null>(null);
 
   const weightCategories = form.athlete_gender === 'F' ? WEIGHT_CATEGORIES_F : WEIGHT_CATEGORIES_M;
 
@@ -245,6 +247,13 @@ export default function CasseRegistrationManagementPage() {
                 className="p-2 rounded-xl bg-white/10 border border-white/20 text-white hover:bg-white/20 transition-all"
               >
                 <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+              </button>
+              <button
+                onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 border border-white/30 text-white text-sm font-600 hover:bg-white/25 transition-all"
+              >
+                <Plus size={14} />
+                Nouvelle compétition
               </button>
               <button
                 onClick={() => setActiveView('form')}
@@ -621,6 +630,17 @@ export default function CasseRegistrationManagementPage() {
           </div>
         )}
       </div>
+
+      {/* Event Create/Edit Modal */}
+      {showEventModal && (
+        <EventCreateEditModal
+          event={editingEvent}
+          lockedType="Casse"
+          onClose={() => { setShowEventModal(false); setEditingEvent(null); }}
+          onSaved={fetchData}
+          addToast={addToast}
+        />
+      )}
     </div>
   );
 }
