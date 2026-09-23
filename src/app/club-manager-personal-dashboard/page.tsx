@@ -7,6 +7,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Link from 'next/link';
+import Icon from '@/components/ui/AppIcon';
+
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
