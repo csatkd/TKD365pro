@@ -1,7 +1,9 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Calendar, MapPin, Users, ChevronRight, ChevronLeft, Clock, CheckCircle, Play } from 'lucide-react';
+import { Calendar, MapPin, Users, ChevronRight, ChevronLeft, Clock, CheckCircle, Play, UserPlus } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import AthleteRegistrationModal from '@/components/AthleteRegistrationModal';
 
 type EventStatus = 'upcoming' | 'ongoing' | 'completed';
 type EventType = 'Kyorugi' | 'Poomsae' | 'Casse' | 'Multi-disciplines' | string;
@@ -80,7 +82,7 @@ function mapRow(row: Record<string, unknown>): TKDEvent {
   };
 }
 
-function EventCard({ event }: { event: TKDEvent }) {
+function EventCard({ event, onRegisterAthlete }: { event: TKDEvent; onRegisterAthlete?: (event: TKDEvent) => void }) {
   const sc = statusConfig[event.status];
   const StatusIcon = sc.icon;
   const fillPct = event.maxParticipants > 0 ? Math.round((event.participants / event.maxParticipants) * 100) : 0;
@@ -143,9 +145,21 @@ function EventCard({ event }: { event: TKDEvent }) {
             <p className="text-xs text-navy-400">{event.organizer}</p>
             <p className="text-xs font-600 text-navy-600">{event.level}</p>
           </div>
-          <button className="flex items-center gap-1 text-xs font-600 text-primary-600 hover:text-primary-700 transition-colors">
-            Détails <ChevronRight size={14} />
-          </button>
+          <div className="flex items-center gap-2">
+            {onRegisterAthlete && event.status !== 'completed' && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onRegisterAthlete(event); }}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-600 text-xs font-600 transition-colors"
+                title="Inscrire un athlète"
+              >
+                <UserPlus size={12} />
+                <span className="hidden sm:inline">Inscrire</span>
+              </button>
+            )}
+            <button className="flex items-center gap-1 text-xs font-600 text-primary-600 hover:text-primary-700 transition-colors">
+              Détails <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -153,11 +167,16 @@ function EventCard({ event }: { event: TKDEvent }) {
 }
 
 export default function EventsSection() {
+  const { profile } = useAuth();
   const [events, setEvents] = useState<TKDEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<EventStatus | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [page, setPage] = useState(0);
+  const [registrationEvent, setRegistrationEvent] = useState<TKDEvent | null>(null);
+
+  // Show "Inscrire" button only for coaches and club managers
+  const canRegisterAthletes = profile?.role === 'coach' || profile?.role === 'club';
 
   const fetchEvents = useCallback(async () => {
     const supabase = createClient();
@@ -282,7 +301,11 @@ export default function EventsSection() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {paginated.map((event) => (
-            <EventCard key={event.id} event={event} />
+            <EventCard
+              key={event.id}
+              event={event}
+              onRegisterAthlete={canRegisterAthletes ? setRegistrationEvent : undefined}
+            />
           ))}
         </div>
       )}
@@ -305,6 +328,14 @@ export default function EventsSection() {
             <ChevronRight size={16} />
           </button>
         </div>
+      )}
+
+      {/* Athlete Registration Modal */}
+      {registrationEvent && (
+        <AthleteRegistrationModal
+          event={registrationEvent}
+          onClose={() => setRegistrationEvent(null)}
+        />
       )}
     </section>
   );
