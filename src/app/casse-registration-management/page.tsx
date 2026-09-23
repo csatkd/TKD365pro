@@ -225,7 +225,7 @@ export default function CasseRegistrationManagementPage() {
                 <div className="p-2 rounded-xl bg-primary-500/20 border border-primary-500/30">
                   <Zap size={20} className="text-primary-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Inscriptions Cassé</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Inscriptions aux Compétitions de Casse</h1>
               </div>
               <p className="text-navy-300 text-sm">Gestion des inscriptions — Difficulté des planches, catégorie de poids &amp; suivi paiements</p>
             </div>
@@ -282,7 +282,7 @@ export default function CasseRegistrationManagementPage() {
           /* ── Registration Form ── */
           <div className="bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100">
-              <h2 className="text-lg font-700 text-navy-800">Nouvelle inscription Cassé</h2>
+              <h2 className="text-lg font-700 text-navy-800">Nouvelle inscription Casse</h2>
               <button
                 onClick={() => setActiveView('list')}
                 className="p-2 rounded-xl hover:bg-slate-100 text-navy-400 hover:text-navy-600 transition-all"
