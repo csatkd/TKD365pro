@@ -172,7 +172,7 @@ export default function KyorugiManagePage() {
     const matchError = matchResult.error;
     setSaving(false);
     if (matchError) addToast({ type: 'error', message: matchError.message });
-    else { addToast({ type: 'success', message: 'Match sauvegardé' }); setEditingMatch(null); fetchData(); }
+    else { addToast({ type: 'success', message: 'Combat sauvegardé' }); setEditingMatch(null); fetchData(); }
   };
 
   const updateMatchScore = async () => {
@@ -225,7 +225,7 @@ export default function KyorugiManagePage() {
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-800 text-white">Gestion des Compétitions Kyorugi (Combats)</h1>
               </div>
-              <p className="text-navy-300 text-sm">Catégories, matchs, scores — individuel et par équipe</p>
+              <p className="text-navy-300 text-sm">Catégories, combatss, scores — individuel et par équipe</p>
             </div>
             <div className="flex items-center gap-2">
               <select value={selectedComp?.id || ''} onChange={(e) => setSelectedComp(competitions.find(c => c.id === e.target.value) || null)}
@@ -252,7 +252,7 @@ export default function KyorugiManagePage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
               {[
                 { label: 'Catégories', value: categories.length, color: 'bg-blue-50 text-blue-700', icon: Grid3X3 },
-                { label: 'Total matchs', value: totalMatches, color: 'bg-navy-50 text-navy-700', icon: Swords },
+                { label: 'Total combats', value: totalMatches, color: 'bg-navy-50 text-navy-700', icon: Swords },
                 { label: 'En cours', value: inProgressMatches, color: 'bg-orange-50 text-orange-700', icon: Play },
                 { label: 'Terminés', value: completedMatches, color: 'bg-green-50 text-green-700', icon: CheckCircle2 },
               ].map((kpi) => {
@@ -269,7 +269,7 @@ export default function KyorugiManagePage() {
             <div className="flex flex-wrap gap-2 mb-6">
               {[
                 { key: 'categories', label: 'Catégories', icon: Grid3X3 },
-                { key: 'matches', label: 'Matchs', icon: Swords },
+                { key: 'matches', label: 'Combats', icon: Swords },
                 { key: 'results', label: 'Résultats & Podium', icon: Trophy },
               ].map((t) => {
                 const Icon = t.icon;
@@ -349,20 +349,20 @@ export default function KyorugiManagePage() {
               </div>
             )}
 
-            {activeTab === 'matches' && (
+            {activeTab === 'combats' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="font-700 text-navy-800">Matchs</h2>
+                  <h2 className="font-700 text-navy-800">Combats</h2>
                   <button onClick={() => setEditingMatch({ match_status: 'scheduled', tatami: 1, match_number: matches.length + 1, red_score: 0, blue_score: 0, red_penalties: 0, blue_penalties: 0 })}
                     className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-all">
-                    <Plus size={14} />Nouveau match
+                    <Plus size={14} />Nouveau combat
                   </button>
                 </div>
 
                 {editingMatch && (
                   <div className="bg-white rounded-2xl border border-primary-200 p-5 shadow-sm">
                     <div className="flex items-center justify-between mb-4">
-                      <h3 className="font-700 text-navy-800">{editingMatch.id ? 'Modifier le match' : 'Nouveau match'}</h3>
+                      <h3 className="font-700 text-navy-800">{editingMatch.id ? 'Modifier le combat' : 'Nouveau combat'}</h3>
                       <button onClick={() => setEditingMatch(null)} className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400"><X size={16} /></button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -376,7 +376,7 @@ export default function KyorugiManagePage() {
                           <option value="">Sélectionner...</option>
                           {ROUNDS.map(r => <option key={r} value={r}>{r}</option>)}
                         </select></div>
-                      <div><label className="block text-xs font-600 text-navy-600 mb-1.5">N° Match</label>
+                      <div><label className="block text-xs font-600 text-navy-600 mb-1.5">N° Combat</label>
                         <input type="number" value={editingMatch.match_number ?? 1} onChange={(e) => setEditingMatch({ ...editingMatch, match_number: parseInt(e.target.value) })} className={inputClass} /></div>
                       <div><label className="block text-xs font-600 text-navy-600 mb-1.5">Tatami</label>
                         <input type="number" min={1} value={editingMatch.tatami ?? 1} onChange={(e) => setEditingMatch({ ...editingMatch, tatami: parseInt(e.target.value) })} className={inputClass} /></div>
@@ -384,13 +384,13 @@ export default function KyorugiManagePage() {
                         <select value={editingMatch.match_status || 'scheduled'} onChange={(e) => setEditingMatch({ ...editingMatch, match_status: e.target.value as MatchStatus })} className={inputClass}>
                           <option value="scheduled">Planifié</option><option value="in_progress">En cours</option><option value="completed">Terminé</option><option value="cancelled">Annulé</option>
                         </select></div>
-                      <div><label className="block text-xs font-600 text-red-600 mb-1.5">🔴 Coin Rouge — Nom</label>
-                        <input type="text" value={editingMatch.red_name || ''} onChange={(e) => setEditingMatch({ ...editingMatch, red_name: e.target.value })} placeholder="Athlète rouge" className={inputClass} /></div>
+                      <div><label className="block text-xs font-600 text-red-600 mb-1.5">🔴 Plastron Rouge — Nom</label>
+                        <input type="text" value={editingMatch.red_name || ''} onChange={(e) => setEditingMatch({ ...editingMatch, red_name: e.target.value })} placeholder="Athlète en rouge" className={inputClass} /></div>
                       <div><label className="block text-xs font-600 text-red-600 mb-1.5">🔴 Club Rouge</label>
                         <input type="text" value={editingMatch.red_club || ''} onChange={(e) => setEditingMatch({ ...editingMatch, red_club: e.target.value })} placeholder="Club" className={inputClass} /></div>
-                      <div><label className="block text-xs font-600 text-blue-600 mb-1.5">🔵 Coin Bleu — Nom</label>
-                        <input type="text" value={editingMatch.blue_name || ''} onChange={(e) => setEditingMatch({ ...editingMatch, blue_name: e.target.value })} placeholder="Athlète bleu" className={inputClass} /></div>
-                      <div><label className="block text-xs font-600 text-blue-600 mb-1.5">🔵 Club Bleu</label>
+                      <div><label className="block text-xs font-600 text-blue-600 mb-1.5">🔵 Plastron Bleu — Nom</label>
+                        <input type="text" value={editingMatch.blue_name || ''} onChange={(e) => setEditingMatch({ ...editingMatch, blue_name: e.target.value })} placeholder="Athlète en bleu" className={inputClass} /></div>
+                      <div><label className="block text-xs font-600 text-blue-600 mb-1.5">🔵 Club en Bleu</label>
                         <input type="text" value={editingMatch.blue_club || ''} onChange={(e) => setEditingMatch({ ...editingMatch, blue_club: e.target.value })} placeholder="Club" className={inputClass} /></div>
                     </div>
                     <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-navy-100">
@@ -406,7 +406,7 @@ export default function KyorugiManagePage() {
                   <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-900/60 backdrop-blur-sm">
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
                       <div className="px-6 py-4 border-b border-navy-100 flex items-center justify-between">
-                        <h3 className="font-700 text-navy-800">Score — Match #{scoringMatch.match_number}</h3>
+                        <h3 className="font-700 text-navy-800">Score — Combat #{scoringMatch.match_number}</h3>
                         <button onClick={() => setScoringMatch(null)} className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400"><X size={16} /></button>
                       </div>
                       <div className="p-6 space-y-4">
@@ -468,13 +468,13 @@ export default function KyorugiManagePage() {
                     <table className="w-full min-w-[800px]">
                       <thead className="bg-navy-50">
                         <tr>
-                          {['#', 'Tour', 'Tatami', 'Coin Rouge', 'Score', 'Coin Bleu', 'Statut', 'Actions'].map(h => (
+                          {['#', 'Tour', 'Tatami', 'Plastron Rouge', 'Score', 'Plastron Bleu', 'Statut', 'Actions'].map(h => (
                             <th key={h} className="px-4 py-3 text-left text-xs font-700 text-navy-500 uppercase tracking-wide">{h}</th>
                           ))}
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-navy-50">
-                        {matches.map((match) => {
+                        {matches.map((combat) => {
                           const sc = statusConfig[match.match_status];
                           const StatusIcon = sc.icon;
                           return (
@@ -507,7 +507,7 @@ export default function KyorugiManagePage() {
                           );
                         })}
                         {matches.length === 0 && (
-                          <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-navy-400">Aucun match. Créez les matchs de la compétition.</td></tr>
+                          <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-navy-400">Aucun combat. Créez les combats de la compétition.</td></tr>
                         )}
                       </tbody>
                     </table>
