@@ -225,7 +225,7 @@ export default function KyorugiManagePage() {
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-800 text-white">Gestion des Compétitions Kyorugi (Combats)</h1>
               </div>
-              <p className="text-navy-300 text-sm">Catégories, combatss, scores — individuel et par équipe</p>
+              <p className="text-navy-300 text-sm">Catégories, combats, scores — individuel et par équipe</p>
             </div>
             <div className="flex items-center gap-2">
               <select value={selectedComp?.id || ''} onChange={(e) => setSelectedComp(competitions.find(c => c.id === e.target.value) || null)}
