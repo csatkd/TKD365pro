@@ -452,7 +452,7 @@ export default function KyorugiPage() {
                 <div className="p-2 rounded-xl bg-primary-500/20 border border-primary-500/30">
                   <Swords size={20} className="text-primary-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Espace Kyorugi</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Espace Compétition de Combats (Kyorugi)</h1>
               </div>
               <p className="text-navy-300 text-sm">Inscriptions aux compétitions de Kyorugi — individuel et par équipe</p>
             </div>
