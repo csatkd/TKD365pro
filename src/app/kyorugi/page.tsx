@@ -454,7 +454,7 @@ export default function KyorugiPage() {
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-800 text-white">Espace Compétition de Combats (Kyorugi)</h1>
               </div>
-              <p className="text-navy-300 text-sm">Inscriptions aux compétitions de Kyorugi — individuel et par équipe</p>
+              <p className="text-navy-300 text-sm">Inscriptions aux compétitions de Kyorugi (Combats) — individuel et par équipe</p>
             </div>
             <button onClick={fetchData} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-600 hover:bg-white/20 transition-all">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -468,7 +468,7 @@ export default function KyorugiPage() {
         {/* View tabs */}
         <div className="flex flex-wrap gap-2 mb-6">
           {[
-            { key: 'competitions', label: 'Compétitions Kyorugi', icon: Trophy },
+            { key: 'competitions', label: 'Compétitions Kyorugi (Combats)', icon: Trophy },
             { key: 'register', label: 'S\'inscrire', icon: Plus },
             { key: 'registrations', label: 'Mes inscriptions', icon: Users },
             { key: 'manage', label: 'Gérer les inscriptions', icon: Shield },
@@ -488,7 +488,7 @@ export default function KyorugiPage() {
         {activeView === 'competitions' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm text-navy-500">{competitions.length} compétition{competitions.length !== 1 ? 's' : ''} Kyorugi</p>
+              <p className="text-sm text-navy-500">{competitions.length} compétition{competitions.length !== 1 ? 's' : ''} Kyorugi (Combats)</p>
               <button
                 onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-all shadow-sm"
@@ -551,7 +551,7 @@ export default function KyorugiPage() {
               ))}
               {competitions.length === 0 && !loading && (
                 <div className="sm:col-span-2 lg:col-span-3 bg-white rounded-xl border border-navy-100 p-8 text-center">
-                  <p className="text-sm text-navy-400 mb-3">Aucune compétition Kyorugi disponible pour le moment.</p>
+                  <p className="text-sm text-navy-400 mb-3">Aucune compétition Kyorugi (Combat) disponible pour le moment.</p>
                   <button
                     onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-all"
@@ -570,7 +570,7 @@ export default function KyorugiPage() {
           <div className="max-w-3xl mx-auto">
             <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
               <div className="px-6 py-5 border-b border-navy-100 bg-primary-50">
-                <h2 className="font-700 text-navy-800 text-lg">Formulaire d'inscription Kyorugi</h2>
+                <h2 className="font-700 text-navy-800 text-lg">Formulaire d'inscription Kyorugi (Combat)</h2>
                 <p className="text-sm text-navy-500 mt-0.5">Remplissez le formulaire pour inscrire votre club à une compétition</p>
               </div>
               <div className="px-6 py-5 space-y-6">
@@ -1039,7 +1039,7 @@ export default function KyorugiPage() {
 
             <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
               <div className="px-5 py-4 border-b border-navy-100 flex items-center justify-between">
-                <h2 className="font-700 text-navy-800">Inscriptions Kyorugi</h2>
+                <h2 className="font-700 text-navy-800">Inscriptions Kyorugi (Combat)</h2>
                 <span className="text-xs text-navy-400">{filteredRegs.length} inscription(s)</span>
               </div>
               <div className="overflow-x-auto">
@@ -1118,7 +1118,7 @@ export default function KyorugiPage() {
       {showEventModal && (
         <EventCreateEditModal
           event={editingEvent}
-          lockedType="Kyorugi"
+          lockedType="Kyorugi (Combats)"
           onClose={() => { setShowEventModal(false); setEditingEvent(null); }}
           onSaved={fetchData}
           addToast={addToast}
