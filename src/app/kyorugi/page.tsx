@@ -488,7 +488,7 @@ export default function KyorugiPage() {
         {activeView === 'competitions' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm text-navy-500">{competitions.length} Compétition{competitions.length !== 1 ? 's' : ''} Kyorugi</p>
+              <p className="text-sm text-navy-500">{competitions.length} Compétition{competitions.length !== 1 ? 's' : ''} Kyorugi (Combat)</p>
               <button
                 onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-all shadow-sm"
@@ -1118,7 +1118,7 @@ export default function KyorugiPage() {
       {showEventModal && (
         <EventCreateEditModal
           event={editingEvent}
-          lockedType="Kyorugi (Combats)"
+          lockedType="Kyorugi"
           onClose={() => { setShowEventModal(false); setEditingEvent(null); }}
           onSaved={fetchData}
           addToast={addToast}
