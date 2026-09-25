@@ -202,7 +202,7 @@ export default function HomeDashboardPage() {
   'Vos désignations, évaluations et compétitions à arbitrer' :
   isMaitre ?
   'Gestion de vos élèves, passages de grades et formations' :
-  'La plateforme N°1 fiable et évolutive de gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Passages de grades, Formations certifiées, Test Match, Training Camp et autres activités.';
+  'Espace fédérale dédié à la gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Passages de grades, Formations certifiées, Test Match, Training Camp et autres activités.';
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 lg:pb-0">
