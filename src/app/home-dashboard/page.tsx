@@ -202,7 +202,7 @@ export default function HomeDashboardPage() {
   'Vos désignations, évaluations et compétitions à arbitrer' :
   isMaitre ?
   'Gestion de vos élèves, passages de grades et formations' :
-  'Plateforme officielle de gestion des compétitions Kyorugi, Poomsae et Casse — Passages de grades et Formations certifiées.';
+  'Plateforme de gestion des compétitions Kyorugi (Combats), Poomsae (Techniques & Formes) et Casse — Passages de grades, Formations certifiées et autres activités.';
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 lg:pb-0">
@@ -242,7 +242,7 @@ export default function HomeDashboardPage() {
                   </> :
 
                 <>
-                    Fédération Nationale
+                    Fédération Ivoirienne
                     <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">de Taekwondo</span>
                   </>
                 }
