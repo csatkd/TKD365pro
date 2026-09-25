@@ -227,7 +227,7 @@ export default function HomeDashboardPage() {
                 </span>
                 {profile && <RoleBadge role={role} />}
                 {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre &&
-                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(254,250,235,1)] font-medium">
+                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border text-[rgba(254,250,235,1)] font-medium border-neutral-50">
                     En direct
                   </span>
                 }
