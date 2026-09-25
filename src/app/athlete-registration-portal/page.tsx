@@ -422,7 +422,7 @@ export default function AthleteRegistrationPortalPage() {
           {/* Title */}
           {step !== 'success' && (
             <div className="text-center mb-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/20 border border-white-500/30 text-white-300 text-xs font-semibold mb-3">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/20 border border-white-500/30 text-white text-xs font-semibold mb-3">
                 <ClipboardList size={12} />
                 Inscription Athlète — Portail Auto-Service
               </div>
