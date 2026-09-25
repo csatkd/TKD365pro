@@ -452,7 +452,7 @@ export default function KyorugiPage() {
                 <div className="p-2 rounded-xl bg-primary-500/20 border border-primary-500/30">
                   <Swords size={20} className="text-primary-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Espace Compétition de Combats (Kyorugi)</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Espace Compétition de Kyorugi (Combats)</h1>
               </div>
               <p className="text-navy-300 text-sm">Inscriptions aux compétitions de Kyorugi (Combats) — individuel et par équipe</p>
             </div>
@@ -488,7 +488,7 @@ export default function KyorugiPage() {
         {activeView === 'competitions' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm text-navy-500">{competitions.length} compétition{competitions.length !== 1 ? 's' : ''} Kyorugi (Combats)</p>
+              <p className="text-sm text-navy-500">{competitions.length} Compétition{competitions.length !== 1 ? 's' : ''} Kyorugi</p>
               <button
                 onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-all shadow-sm"
