@@ -222,7 +222,7 @@ export default function HomeDashboardPage() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-600 border border-primary-500/30 font-medium">
+                <span className="px-3 py-1 rounded-full bg-primary-500/20 text-xs font-600 border border-primary-500/30 font-medium text-orange-50">
                   Saison {new Date().getFullYear()}
                 </span>
                 {profile && <RoleBadge role={role} />}
