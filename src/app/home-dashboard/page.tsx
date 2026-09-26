@@ -202,7 +202,7 @@ export default function HomeDashboardPage() {
   'Vos désignations, évaluations et compétitions à arbitrer' :
   isMaitre ?
   'Gestion de vos élèves, passages de grades et formations' :
-  'Espace fédérale dédié à la gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Passages de grades, Formations certifiées, Test Match, Training Camp et autres activités.';
+  '[ Espace réservé à la FITKD pour la gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Classements nationaux — Passages de grades, Formations certifiées, Test Match, Training Camp et autres activités.]';
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 lg:pb-0">
@@ -222,12 +222,12 @@ export default function HomeDashboardPage() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="px-3 py-1 rounded-full bg-primary-500/20 text-xs font-600 border font-medium text-orange-50 border-orange-50">
+                <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-600 border border-primary-500/30 font-medium">
                   Saison {new Date().getFullYear()}
                 </span>
                 {profile && <RoleBadge role={role} />}
                 {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre &&
-                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border text-[rgba(254,250,235,1)] font-medium border-neutral-50">
+                <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-xs font-600 border border-secondary-600/30 text-[rgba(254,250,235,1)] font-medium">
                     En direct
                   </span>
                 }
