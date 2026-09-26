@@ -115,7 +115,7 @@ export default function HeroStats() {
         const trendColor = stat.trend === 'up' ? 'text-secondary-600' : stat.trend === 'down' ? 'text-red-500' : 'text-navy-400';
         const c = colorMap[stat.color];
         return (
-          <div key={stat.id} className={`relative bg-gradient-to-br ${c.bg} rounded-xl border ${c.border} p-3.5 sm:p-5 card-shadow hover:card-shadow-md transition-all duration-200`}>
+          <div key={stat.id} className={`relative bg-orange-50 bg-gradient-to-br ${c.bg} rounded-xl border ${c.border} p-3.5 sm:p-5 card-shadow hover:card-shadow-md transition-all duration-200`}>
             <div className="flex items-start justify-between mb-2.5 sm:mb-4">
               <div className={`p-2 sm:p-2.5 rounded-xl ${c.icon}`}>
                 <StatIcon size={16} className="sm:w-5 sm:h-5" />
