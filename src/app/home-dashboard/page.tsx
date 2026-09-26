@@ -147,7 +147,7 @@ function RoleBadge({ role }: {role: string | null;}) {
   const config: Record<string, {label: string;icon: React.ElementType;color: string;}> = {
     coach: { label: 'Coach / Entraîneur', icon: Dumbbell, color: 'bg-purple-500/20 text-purple-200 border-purple-400/30' },
     club: { label: 'Gestionnaire de Club', icon: Building2, color: 'bg-secondary-500/20 text-secondary-200 border-secondary-400/30' },
-    federation: { label: 'Fédération Nationale', icon: Globe, color: 'bg-primary-500/20 text-primary-200 border-primary-400/30' },
+    federation: { label: 'Fédération Ivoirienne de Taekwondo', icon: Globe, color: 'bg-primary-500/20 text-primary-200 border-primary-400/30' },
     ligue: { label: 'Ligue Régionale', icon: Globe, color: 'bg-blue-500/20 text-blue-200 border-blue-400/30' },
     arbitre: { label: 'Arbitre', icon: Trophy, color: 'bg-amber-500/20 text-amber-200 border-amber-400/30' },
     maitre: { label: 'Maître de Salle', icon: Trophy, color: 'bg-red-500/20 text-red-200 border-red-400/30' },
@@ -190,7 +190,7 @@ export default function HomeDashboardPage() {
   isArbitre ?
   'Espace Arbitre' :
   isMaitre ?
-  'Espace Maître' : 'Fédération Nationale';
+  'Espace Maître' : 'Fédération Ivoirienne de Taekwondo';
 
   const heroSubtitle = isCoach ?
   'Suivi de vos athlètes, planification et résultats de compétition' :
