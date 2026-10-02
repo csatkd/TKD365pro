@@ -32,7 +32,7 @@ export default function BrandPanel() {
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={40} />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
-              <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie - Numérisation - Digitalisation - Innovation</p>
+              <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie</p>
             </div>
           </div>
 
@@ -85,7 +85,7 @@ export default function BrandPanel() {
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={44} />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
-              <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie - Numérisation - Digitalisation - Innovation</p>
+              <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie</p>
             </div>
           </div>
 
