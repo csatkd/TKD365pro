@@ -481,7 +481,7 @@ export default function LoginForm() {
                 <input
                   id="signup-fullname"
                   type="text"
-                  placeholder="Prénom Nom"
+                  placeholder="Nom Prénom"
                   autoComplete="name"
                   value={signUpFullName}
                   onChange={(e) => { setSignUpFullName(e.target.value); setSignUpError(''); }}
