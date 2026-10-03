@@ -425,7 +425,7 @@ export default function TKD365LandingPage() {
             <div className="space-y-8">
               <div className="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 rounded-full px-4 py-1.5">
                 <div className="w-2 h-2 rounded-full bg-orange-400 animate-pulse" />
-                <span className="text-xs font-semibold text-orange-300 tracking-wide uppercase">Plateforme officielle de gestion</span>
+                <span className="text-xs font-semibold text-orange-300 tracking-wide uppercase">Plateforme officielle de gestion tout en un</span>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight">
@@ -822,7 +822,7 @@ export default function TKD365LandingPage() {
               <div>
                 <span className="text-base font-bold text-white">TKD</span>
                 <span className="text-base font-bold text-orange-400">365</span>
-                <div className="text-xs text-white/30">Plateforme de gestion du Taekwondo</div>
+                <div className="text-xs text-white/30">est un produit et service de la société sportive CSA sarl (Confidence Sports Academy)</div>
               </div>
             </div>
 
