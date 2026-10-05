@@ -232,7 +232,7 @@ export default function HomeDashboardPage() {
                   </span>
                 }
               </div>
-              <h1 className="text-xl sm:text-3xl lg:text-4xl font-800 text-white leading-tight">
+              <h1 className="text-xl sm:text-3xl lg:text-4xl font-800 text-white leading-tight text-center">
                 {isCoach || isClubManager || isAthlete || isArbitre || isMaitre ?
                 <>
                     {heroTitle}
