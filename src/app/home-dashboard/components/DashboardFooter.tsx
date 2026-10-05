@@ -10,8 +10,8 @@ export default function DashboardFooter() {
           <div className="flex items-center gap-3">
             <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={32} />
             <div>
-              <span className="font-800 text-sm text-gradient-og">FITKD</span>
-              <p className="text-xs text-navy-400">Fédération Ivoirienne de Taekwondo — Plateforme Officielle (TKD365 pro)</p>
+              <span className="font-800 text-sm text-gradient-og">TKD365 pro</span>
+              <p className="text-xs text-navy-400">Espace ré&servé: Fédération Ivoirienne de Taekwondo — Plateforme Officielle</p>
             </div>
           </div>
           <div className="flex items-center gap-6 text-xs text-navy-400">
