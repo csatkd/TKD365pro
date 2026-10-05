@@ -93,8 +93,8 @@ export default function BrandPanel() {
           <div className="mb-10">
             <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4 text-center">
               Gérez sans stress votre
-              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif
-et autre activité</span>
+              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autres activités
+              </span>
               avec professionnalisme
             </h1>
             <p className="text-navy-200 text-base leading-relaxed max-w-sm">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp, sorties éducatives et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
