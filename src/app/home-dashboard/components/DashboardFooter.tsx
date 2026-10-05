@@ -20,7 +20,7 @@ export default function DashboardFooter() {
             <Link href="#" className="hover:text-primary-600 transition-colors">Contact FITKD</Link>
             <Link href="/sign-up-login-screen" className="text-primary-600 font-600 hover:text-primary-700 transition-colors">Connexion</Link>
           </div>
-          <p className="text-xs text-navy-300">© 2026 FITKD. Tous droits réservés.</p>
+          <p className="text-xs text-navy-300">© 2026 CSA sarl. Tous droits réservés.</p>
         </div>
       </div>
     </footer>
