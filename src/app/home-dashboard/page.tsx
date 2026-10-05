@@ -242,8 +242,8 @@ export default function HomeDashboardPage() {
                   </> :
 
                 <>
-                    Fédération Ivoirienne de
-                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">Taekwondo   (FITKD)</span>
+                    Fédération Ivoirienne
+                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">de Taekwondo (FITKD)</span>
                   </>
                 }
               </h1>
