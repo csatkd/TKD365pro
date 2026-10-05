@@ -11,7 +11,7 @@ export default function DashboardFooter() {
             <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={32} />
             <div>
               <span className="font-800 text-sm text-gradient-og">TKD365 pro</span>
-              <p className="text-xs text-navy-400">Fédération Ivoirienne de Taekwondo — Plateforme Officielle</p>
+              <p className="text-xs text-navy-400">Plateforme Officielle</p>
             </div>
           </div>
           <div className="flex items-center gap-6 text-xs text-navy-400">
@@ -23,6 +23,6 @@ export default function DashboardFooter() {
           <p className="text-xs text-navy-300">© 2026 CSA sarl. Tous droits réservés.</p>
         </div>
       </div>
-    </footer>
-  );
+    </footer>);
+
 }
