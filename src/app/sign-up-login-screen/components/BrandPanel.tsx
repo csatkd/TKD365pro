@@ -5,7 +5,7 @@ import { Trophy, Award, BookOpen, Users } from 'lucide-react';
 
 const features = [
 { id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae, Casse et Ranking National' },
-{ id: 'feat-grade', icon: Award, label: 'Passages de grade certifiés (Keup, Poom, Dan)' },
+{ id: 'feat-grade', icon: Award, label: 'Passages de grades certifiés (Keup, Poom, Dan)' },
 { id: 'feat-form', icon: BookOpen, label: 'Formations coachs, arbitres, instructeurs & maîtres de salles' },
 { id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédérations' }];
 
