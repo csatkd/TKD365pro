@@ -247,7 +247,7 @@ export default function HomeDashboardPage() {
                   </>
                 }
               </h1>
-              <p className="mt-1.5 text-navy-300 text-xs sm:text-sm lg:text-base max-w-xl">{heroSubtitle}</p>
+              <p className="mt-1.5 text-navy-300 text-xs sm:text-sm lg:text-base max-w-xl text-justify">{heroSubtitle}</p>
 
               {/* ── Realtime live pills ── */}
               {rtDashboard.ready &&
