@@ -19,7 +19,8 @@ EXCEPTION
     RAISE NOTICE 'Could not add archivé to tkd_event_status: %', SQLERRM;
 END $$;
 
--- Index to efficiently query non-archived events
-CREATE INDEX IF NOT EXISTS idx_tkd_events_not_archived
-  ON public.tkd_events(event_status)
-  WHERE event_status != 'archivé';
+-- Index to efficiently query events by status
+-- Note: partial index on new enum value cannot be used in the same transaction;
+-- a plain index on event_status is used instead.
+CREATE INDEX IF NOT EXISTS idx_tkd_events_status
+  ON public.tkd_events(event_status);

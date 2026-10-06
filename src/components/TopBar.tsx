@@ -25,6 +25,7 @@ const navLinks = [
   { label: 'Calendrier Public des Événements', href: '/public-calendar', key: 'nav-public-calendar' },
   { label: 'Vitrine Compétitions & Inscriptions', href: '/event-showcase', key: 'nav-event-showcase' },
   { label: '✦ Gestion Athlètes — Staff Fédéral (Import, Profils, Ceintures, Clubs & Inscriptions)', href: '/federation-athlete-profiles', key: 'nav-federation-athlete-profiles' },
+  { label: '✦ Gestion Profils Athlètes — Enregistrement, Ceintures, Clubs & Accréditations (Temps Réel)', href: '/athlete-profile-management', key: 'nav-athlete-profile-management' },
   { label: '✦ Athlètes Inscrits — Vue Globale (Filtres Événement/Catégorie/Statut & Actions Groupées)', href: '/enrolled-athletes-overview', key: 'nav-enrolled-athletes-overview' },
   { label: 'Tableau de bord', href: '/home-dashboard', key: 'nav-dashboard' },
   { label: 'Tableau de Bord Notifications', href: '/notifications-dashboard', key: 'nav-notifications-dashboard' },
