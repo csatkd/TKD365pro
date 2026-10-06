@@ -12,6 +12,7 @@ import RoleKPIs from './components/RoleKPIs';
 import FederationReportingPanels from './components/FederationReportingPanels';
 import CoachDashboardView from './components/CoachDashboardView';
 import ClubManagerDashboardView from './components/ClubManagerDashboardView';
+import NotificationCenter from './components/NotificationCenter';
 import { useAuth } from '@/contexts/AuthContext';
 import { Radio, Swords, Trophy, Bell, ChevronRight, X, Dumbbell, Building2, Globe, UserPlus, MessageSquare } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
@@ -377,13 +378,20 @@ export default function HomeDashboardPage() {
           </div> :
         isCoach ?
         // ── Coach View: only their athletes ──────────────────────────────────
-        <CoachDashboardView /> :
+        <>
+            <NotificationCenter userId={profile?.id ?? null} />
+            <CoachDashboardView />
+          </> :
         isClubManager ?
         // ── Club Manager View: only their events ─────────────────────────────
-        <ClubManagerDashboardView /> :
+        <>
+            <NotificationCenter userId={profile?.id ?? null} />
+            <ClubManagerDashboardView />
+          </> :
         isAthlete ?
         // ── Athlete View: personal stats + competitions + rankings ────────────
         <>
+            <NotificationCenter userId={profile?.id ?? null} />
             <RoleKPIs />
             <EventsSection />
             <RankingsSection />
@@ -391,6 +399,7 @@ export default function HomeDashboardPage() {
         isArbitre ?
         // ── Referee View: competitions + rankings only ────────────────────────
         <>
+            <NotificationCenter userId={profile?.id ?? null} />
             <RoleKPIs />
             <EventsSection />
             <RankingsSection />
@@ -398,6 +407,7 @@ export default function HomeDashboardPage() {
         isMaitre ?
         // ── Maître View: athletes + grades + formations ───────────────────────
         <>
+            <NotificationCenter userId={profile?.id ?? null} />
             <RoleKPIs />
             <EventsSection />
             <ActivityAndFormations />
@@ -407,6 +417,7 @@ export default function HomeDashboardPage() {
         <>
             <HeroStats />
             {perms.canAccessStaffMetrics && <RoleKPIs />}
+            <NotificationCenter userId={profile?.id ?? null} />
             {(isFederationStaff || profile?.isSuperAdmin) && <FederationReportingPanels />}
             <EventsSection />
             <ChartsRow />
