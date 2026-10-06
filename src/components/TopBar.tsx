@@ -42,6 +42,7 @@ const navLinks = [
   { label: 'Portail Athlète — Self-Service', href: '/athlete-portal', key: 'nav-athlete-portal' },
   { label: 'Tableau de Bord Compétition Athlète', href: '/athlete-competition-dashboard', key: 'nav-athlete-competition-dashboard' },
   { label: 'Mon Profil Athlète', href: '/athlete-my-profile', key: 'nav-athlete-my-profile' },
+  { label: '✦ Mon Profil Athlète — Infos, Ceinture, Catégorie, Club, Historique Compétitions, Classements & Progression par Discipline', href: '/athlete-profile-self', key: 'nav-athlete-profile-self' },
   { label: 'Tableau de Bord Personnel Athlète', href: '/athlete-personal-dashboard', key: 'nav-athlete-personal-dashboard' },
   { label: '✦ Espace Personnel Athlète — Inscriptions Compétitions, Statuts, Événements à Venir, Historique & Médailles par Discipline', href: '/athlete-competition-enrollments', key: 'nav-athlete-competition-enrollments' },
   { label: 'Statistiques de Carrière Athlète — Taux de Victoire, Adversaires & Médailles', href: '/athlete-career-stats', key: 'nav-athlete-career-stats' },
