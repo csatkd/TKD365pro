@@ -96,13 +96,8 @@
     background: linear-gradient(135deg, #F97316 0%, #EA580C 60%, #C2410C 100%);
   }
 
-  @keyframes slideInLeft {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(0); }
-  }
-
   .topbar-slide-in {
-    animation: slideInLeft 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    /* animation removed */
   }
 
   .gradient-green {
@@ -148,21 +143,11 @@
   .belt-black { background: #0f172a; border: 2px solid #0f172a; color: #f8fafc; }
 
   .animate-fade-in {
-    animation: fadeIn 0.3s ease-in-out;
-  }
-
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
+    /* animation removed */
   }
 
   .animate-slide-up {
-    animation: slideUp 0.4s ease-out;
-  }
-
-  @keyframes slideUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
+    /* animation removed */
   }
 
   /* ── Responsive Dashboard Utilities ─────────────────────────────────── */
