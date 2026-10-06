@@ -8,7 +8,7 @@ import {
   Plus, Pencil, Trash2, Eye, Search, Calendar, MapPin, Users, X,
   Swords, Star, Layers, Clock, CheckCircle2, AlertCircle, ChevronDown,
   Mail, Phone, Flag, CalendarDays, Shield, Filter, RefreshCw,
-  UserPlus, UserMinus, UserCheck, ChevronLeft,
+  UserPlus, UserMinus, UserCheck, ChevronLeft, Archive, ArchiveRestore,
 } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 
@@ -16,9 +16,9 @@ import Icon from '@/components/ui/AppIcon';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type EventType = 'Kyorugi' | 'Poomsae' | 'Casse';
-type EventStatus = 'brouillon' | 'publié' | 'en cours' | 'terminé' | 'annulé';
+type EventStatus = 'brouillon' | 'publié' | 'en cours' | 'terminé' | 'annulé' | 'archivé';
 type EventLevel = 'Local' | 'Régional' | 'National' | 'International';
-type ModalMode = 'create' | 'edit' | 'view' | 'delete';
+type ModalMode = 'create' | 'edit' | 'view' | 'delete' | 'archive' | 'unarchive';
 
 interface TkdEvent {
   id: string;
@@ -79,11 +79,12 @@ const TYPE_CONFIG: Record<EventType, { icon: React.ElementType; color: string; b
 };
 
 const STATUS_CONFIG: Record<EventStatus, { icon: React.ElementType; color: string; bg: string; label: string }> = {
-  brouillon:  { icon: Clock,        color: 'text-slate-600',  bg: 'bg-slate-100',  label: 'Brouillon' },
-  'publié':   { icon: Flag,         color: 'text-blue-700',   bg: 'bg-blue-100',   label: 'Publié' },
-  'en cours': { icon: AlertCircle,  color: 'text-orange-700', bg: 'bg-orange-100', label: 'En cours' },
-  'terminé':  { icon: CheckCircle2, color: 'text-green-700',  bg: 'bg-green-100',  label: 'Terminé' },
-  'annulé':   { icon: X,            color: 'text-red-700',    bg: 'bg-red-100',    label: 'Annulé' },
+  brouillon:  { icon: Clock,          color: 'text-slate-600',  bg: 'bg-slate-100',  label: 'Brouillon' },
+  'publié':   { icon: Flag,           color: 'text-blue-700',   bg: 'bg-blue-100',   label: 'Publié' },
+  'en cours': { icon: AlertCircle,    color: 'text-orange-700', bg: 'bg-orange-100', label: 'En cours' },
+  'terminé':  { icon: CheckCircle2,   color: 'text-green-700',  bg: 'bg-green-100',  label: 'Terminé' },
+  'annulé':   { icon: X,              color: 'text-red-700',    bg: 'bg-red-100',    label: 'Annulé' },
+  'archivé':  { icon: Archive,        color: 'text-slate-500',  bg: 'bg-slate-100',  label: 'Archivé' },
 };
 
 const LEVEL_COLORS: Record<EventLevel, string> = {
@@ -94,7 +95,7 @@ const LEVEL_COLORS: Record<EventLevel, string> = {
 };
 
 const ALL_TYPES: EventType[] = ['Kyorugi', 'Poomsae', 'Casse'];
-const ALL_STATUSES: EventStatus[] = ['brouillon', 'publié', 'en cours', 'terminé', 'annulé'];
+const ALL_STATUSES: EventStatus[] = ['brouillon', 'publié', 'en cours', 'terminé', 'annulé', 'archivé'];
 const ALL_LEVELS: EventLevel[] = ['Local', 'Régional', 'National', 'International'];
 const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
 
@@ -188,7 +189,6 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
       if (error) throw error;
       toastSuccess(`${athlete.name} ajouté à l'événement`);
       await loadAssignments();
-      // Send email confirmation
       fetch('/api/email/event-assignment', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -202,7 +202,7 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
           eventVenue: event.venue ?? undefined,
           eventCity: event.city ?? undefined,
         }),
-      }).catch(() => {/* silent — email failure should not block UI */});
+      }).catch(() => {/* silent */});
     } catch (err: unknown) {
       toastError(err instanceof Error ? err.message : 'Erreur lors de l\'ajout');
     } finally {
@@ -219,7 +219,6 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
         .eq('id', assignment.id);
       if (error) throw error;
       toastSuccess(`Athlète retiré de l'événement`);
-      // Send removal email if we have athlete info
       if (assignment.athlete) {
         fetch('/api/email/event-assignment', {
           method: 'POST',
@@ -261,12 +260,8 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
 
   return (
     <div className="fixed inset-0 z-50 flex">
-      {/* Backdrop */}
       <div className="flex-1 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-
-      {/* Panel */}
       <div className="w-full max-w-xl bg-white shadow-2xl flex flex-col h-full overflow-hidden">
-        {/* Header */}
         <div className={`px-5 py-4 border-b border-navy-100 shrink-0 ${typeCfg.bg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -285,13 +280,11 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
               {assignments.length} athlète{assignments.length !== 1 ? 's' : ''}
             </div>
           </div>
-
-          {/* Tabs */}
           <div className="flex gap-1 mt-3">
             <button
               onClick={() => setActiveTab('assigned')}
               className={`flex-1 py-2 rounded-xl text-xs font-600 transition-colors ${
-                activeTab === 'assigned' ?'bg-white text-navy-800 shadow-sm' :'text-navy-500 hover:text-navy-700'
+                activeTab === 'assigned' ? 'bg-white text-navy-800 shadow-sm' : 'text-navy-500 hover:text-navy-700'
               }`}
             >
               <UserCheck size={13} className="inline mr-1.5" />
@@ -300,7 +293,7 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
             <button
               onClick={() => setActiveTab('add')}
               className={`flex-1 py-2 rounded-xl text-xs font-600 transition-colors ${
-                activeTab === 'add' ?'bg-white text-navy-800 shadow-sm' :'text-navy-500 hover:text-navy-700'
+                activeTab === 'add' ? 'bg-white text-navy-800 shadow-sm' : 'text-navy-500 hover:text-navy-700'
               }`}
             >
               <UserPlus size={13} className="inline mr-1.5" />
@@ -308,8 +301,6 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
             </button>
           </div>
         </div>
-
-        {/* Body */}
         <div className="flex-1 overflow-y-auto">
           {activeTab === 'assigned' ? (
             <div className="p-4">
@@ -374,7 +365,6 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
             </div>
           ) : (
             <div className="p-4">
-              {/* Search */}
               <div className="relative mb-4">
                 <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-navy-400" />
                 <input
@@ -389,7 +379,6 @@ function AthleteAssignmentPanel({ event, onClose }: AthleteAssignmentPanelProps)
                   <RefreshCw size={13} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-navy-400 animate-spin" />
                 )}
               </div>
-
               {!searchQuery.trim() ? (
                 <div className="text-center py-12">
                   <div className="w-12 h-12 rounded-2xl bg-navy-100 flex items-center justify-center mx-auto mb-3">
@@ -468,9 +457,12 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
   const { user } = useAuth();
   const { success: toastSuccess, error: toastError } = useToast();
 
-  const isView   = mode === 'view';
-  const isDelete = mode === 'delete';
-  const isCreate = mode === 'create';
+  const isView      = mode === 'view';
+  const isDelete    = mode === 'delete';
+  const isArchive   = mode === 'archive';
+  const isUnarchive = mode === 'unarchive';
+  const isCreate    = mode === 'create';
+  const isConfirmOnly = isDelete || isArchive || isUnarchive;
 
   const [saving, setSaving] = useState(false);
   const [catInput, setCatInput] = useState('');
@@ -585,20 +577,42 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
     }
   };
 
+  const handleArchive = async () => {
+    if (!event) return;
+    setSaving(true);
+    try {
+      const newStatus: EventStatus = isArchive ? 'archivé' : 'brouillon';
+      const { error } = await supabase
+        .from('tkd_events')
+        .update({ event_status: newStatus })
+        .eq('id', event.id);
+      if (error) throw error;
+      toastSuccess(isArchive ? 'Événement archivé' : 'Événement restauré');
+      onSaved();
+      onClose();
+    } catch (err: unknown) {
+      toastError(err instanceof Error ? err.message : 'Erreur lors de l\'opération');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const inputCls = (field: string) =>
     `w-full px-3.5 py-2.5 rounded-xl border text-sm text-navy-800 focus:outline-none focus:ring-2 transition-all ${
       fieldErrors[field]
-        ? 'border-red-400 focus:ring-red-100' :'border-navy-200 focus:ring-blue-200 focus:border-blue-400'
+        ? 'border-red-400 focus:ring-red-100' : 'border-navy-200 focus:ring-blue-200 focus:border-blue-400'
     }`;
 
   const TypeIcon = form.event_type ? TYPE_CONFIG[form.event_type].icon : Swords;
   const typeCfg  = form.event_type ? TYPE_CONFIG[form.event_type] : TYPE_CONFIG.Kyorugi;
 
   const modalTitles: Record<ModalMode, string> = {
-    create: 'Nouvel événement',
-    edit:   'Modifier l\'événement',
-    view:   'Détails de l\'événement',
-    delete: 'Supprimer l\'événement',
+    create:    'Nouvel événement',
+    edit:      'Modifier l\'événement',
+    view:      'Détails de l\'événement',
+    delete:    'Supprimer l\'événement',
+    archive:   'Archiver l\'événement',
+    unarchive: 'Restaurer l\'événement',
   };
 
   return (
@@ -607,8 +621,10 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100 shrink-0">
           <div className="flex items-center gap-3">
-            <div className={`p-2 rounded-xl ${typeCfg.bg}`}>
-              <TypeIcon size={18} className={typeCfg.color} />
+            <div className={`p-2 rounded-xl ${isArchive ? 'bg-amber-50' : isUnarchive ? 'bg-green-50' : typeCfg.bg}`}>
+              {isArchive ? <Archive size={18} className="text-amber-600" /> :
+               isUnarchive ? <ArchiveRestore size={18} className="text-green-600" /> :
+               <TypeIcon size={18} className={typeCfg.color} />}
             </div>
             <div>
               <h2 className="text-base font-700 text-navy-800">{modalTitles[mode]}</h2>
@@ -629,7 +645,25 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
               </div>
               <p className="text-navy-700 font-600 mb-2">Confirmer la suppression ?</p>
               <p className="text-sm font-600 text-navy-800">« {event?.title} »</p>
-              <p className="text-xs text-navy-400 mt-3">Cette action est irréversible.</p>
+              <p className="text-xs text-navy-400 mt-3">Cette action est irréversible. L'événement sera définitivement supprimé.</p>
+            </div>
+          ) : isArchive ? (
+            <div className="text-center py-8">
+              <div className="w-16 h-16 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+                <Archive size={26} className="text-amber-600" />
+              </div>
+              <p className="text-navy-700 font-600 mb-2">Archiver cet événement ?</p>
+              <p className="text-sm font-600 text-navy-800">« {event?.title} »</p>
+              <p className="text-xs text-navy-400 mt-3">L'événement sera marqué comme archivé et masqué des vues actives. Vous pourrez le restaurer à tout moment.</p>
+            </div>
+          ) : isUnarchive ? (
+            <div className="text-center py-8">
+              <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+                <ArchiveRestore size={26} className="text-green-600" />
+              </div>
+              <p className="text-navy-700 font-600 mb-2">Restaurer cet événement ?</p>
+              <p className="text-sm font-600 text-navy-800">« {event?.title} »</p>
+              <p className="text-xs text-navy-400 mt-3">L'événement sera remis en statut « Brouillon » et redeviendra visible dans les vues actives.</p>
             </div>
           ) : isView && event ? (
             <div className="space-y-5">
@@ -864,13 +898,14 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
           </button>
           {!isView && (
             <button
-              onClick={isDelete ? handleDelete : handleSave}
+              onClick={isDelete ? handleDelete : isConfirmOnly ? handleArchive : handleSave}
               disabled={saving}
               className={`px-5 py-2 rounded-xl text-sm font-600 text-white transition-colors disabled:opacity-60 ${
-                isDelete ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'
+                isDelete    ? 'bg-red-600 hover:bg-red-700' : isArchive   ?'bg-amber-600 hover:bg-amber-700': isUnarchive ?'bg-green-600 hover:bg-green-700': 'bg-blue-600 hover:bg-blue-700'
               }`}
             >
-              {saving ? 'En cours...' : isDelete ? 'Supprimer' : isCreate ? 'Créer l\'événement' : 'Enregistrer'}
+              {saving ? 'En cours...' :
+               isDelete    ? 'Supprimer définitivement': isArchive   ?'Archiver': isUnarchive ?'Restaurer': isCreate    ?'Créer l\'événement' : 'Enregistrer'}
             </button>
           )}
         </div>
@@ -895,20 +930,23 @@ function InfoRow({ icon: Icon, label, value }: { icon: React.ElementType; label:
 
 // ─── Event Row ────────────────────────────────────────────────────────────────
 
-function EventRow({ event, onView, onEdit, onDelete, onManageAthletes }: {
+function EventRow({ event, onView, onEdit, onDelete, onArchive, onUnarchive, onManageAthletes }: {
   event: TkdEvent;
   onView: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onArchive: () => void;
+  onUnarchive: () => void;
   onManageAthletes: () => void;
 }) {
   const tc = TYPE_CONFIG[event.event_type];
   const sc = STATUS_CONFIG[event.event_status];
   const TypeIcon = tc.icon;
   const StatusIcon = sc.icon;
+  const isArchived = event.event_status === 'archivé';
 
   return (
-    <tr className="border-b border-navy-50 hover:bg-blue-50/30 transition-colors group">
+    <tr className={`border-b border-navy-50 hover:bg-blue-50/30 transition-colors group ${isArchived ? 'opacity-60' : ''}`}>
       <td className="px-5 py-4">
         <div className="flex items-center gap-3">
           <div className={`p-2 rounded-xl ${tc.bg} shrink-0`}>
@@ -970,19 +1008,34 @@ function EventRow({ event, onView, onEdit, onDelete, onManageAthletes }: {
       </td>
       <td className="px-4 py-4">
         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <button onClick={onManageAthletes} title="Gérer les athlètes"
-            className="p-1.5 rounded-lg hover:bg-green-50 text-navy-400 hover:text-green-600 transition-colors">
-            <UserPlus size={14} />
-          </button>
+          {!isArchived && (
+            <button onClick={onManageAthletes} title="Gérer les athlètes"
+              className="p-1.5 rounded-lg hover:bg-green-50 text-navy-400 hover:text-green-600 transition-colors">
+              <UserPlus size={14} />
+            </button>
+          )}
           <button onClick={onView} title="Voir"
             className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 hover:text-navy-700 transition-colors">
             <Eye size={14} />
           </button>
-          <button onClick={onEdit} title="Modifier"
-            className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors">
-            <Pencil size={14} />
-          </button>
-          <button onClick={onDelete} title="Supprimer"
+          {!isArchived && (
+            <button onClick={onEdit} title="Modifier"
+              className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors">
+              <Pencil size={14} />
+            </button>
+          )}
+          {isArchived ? (
+            <button onClick={onUnarchive} title="Restaurer"
+              className="p-1.5 rounded-lg hover:bg-green-50 text-navy-400 hover:text-green-600 transition-colors">
+              <ArchiveRestore size={14} />
+            </button>
+          ) : (
+            <button onClick={onArchive} title="Archiver"
+              className="p-1.5 rounded-lg hover:bg-amber-50 text-navy-400 hover:text-amber-600 transition-colors">
+              <Archive size={14} />
+            </button>
+          )}
+          <button onClick={onDelete} title="Supprimer définitivement"
             className="p-1.5 rounded-lg hover:bg-red-50 text-navy-400 hover:text-red-500 transition-colors">
             <Trash2 size={14} />
           </button>
@@ -1004,6 +1057,7 @@ export default function FederationEventsManagementPage() {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<EventType | 'Tous'>('Tous');
   const [filterStatus, setFilterStatus] = useState<EventStatus | 'Tous'>('Tous');
+  const [showArchived, setShowArchived] = useState(false);
   const [modal, setModal] = useState<{ mode: ModalMode; event?: TkdEvent } | null>(null);
   const [athletePanel, setAthletePanel] = useState<TkdEvent | null>(null);
 
@@ -1014,7 +1068,11 @@ export default function FederationEventsManagementPage() {
     try {
       let query = supabase.from('tkd_events').select('*').order('date_start', { ascending: true });
       if (filterType !== 'Tous') query = query.eq('event_type', filterType);
-      if (filterStatus !== 'Tous') query = query.eq('event_status', filterStatus);
+      if (filterStatus !== 'Tous') {
+        query = query.eq('event_status', filterStatus);
+      } else if (!showArchived) {
+        query = query.neq('event_status', 'archivé');
+      }
       const { data, error } = await query;
       if (error) throw error;
       setEvents((data ?? []) as TkdEvent[]);
@@ -1023,9 +1081,20 @@ export default function FederationEventsManagementPage() {
     } finally {
       setLoading(false);
     }
-  }, [supabase, filterType, filterStatus, toastError]);
+  }, [supabase, filterType, filterStatus, showArchived, toastError]);
 
   useEffect(() => { loadEvents(); }, [loadEvents]);
+
+  // Real-time subscription
+  useEffect(() => {
+    const channel = supabase
+      .channel('fed-events-mgmt-realtime')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tkd_events' }, () => loadEvents())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'tkd_events' }, () => loadEvents())
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tkd_events' }, () => loadEvents())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [supabase, loadEvents]);
 
   const filtered = events.filter(e =>
     !search ||
@@ -1040,7 +1109,7 @@ export default function FederationEventsManagementPage() {
     poomsae:  events.filter(e => e.event_type === 'Poomsae').length,
     casse:    events.filter(e => e.event_type === 'Casse').length,
     published: events.filter(e => e.event_status === 'publié').length,
-    ongoing:   events.filter(e => e.event_status === 'en cours').length,
+    archived:  events.filter(e => e.event_status === 'archivé').length,
   };
 
   return (
@@ -1060,7 +1129,7 @@ export default function FederationEventsManagementPage() {
               <span className="text-xs font-600 text-blue-700 uppercase tracking-wide">Staff Fédéral</span>
             </div>
             <h1 className="text-2xl font-800 text-navy-900 tracking-tight">Gestion des Événements</h1>
-            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et gérez les athlètes pour chaque événement Kyorugi, Poomsae et Cassé</p>
+            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et archivez les événements Kyorugi, Poomsae et Cassé — synchronisés en temps réel</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={loadEvents} disabled={loading}
@@ -1080,12 +1149,12 @@ export default function FederationEventsManagementPage() {
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
           {[
-            { label: 'Total',     value: stats.total,     icon: CalendarDays, color: 'text-navy-600',   bg: 'bg-navy-100' },
-            { label: 'Kyorugi',  value: stats.kyorugi,   icon: Swords,       color: 'text-blue-600',   bg: 'bg-blue-100' },
-            { label: 'Poomsae',  value: stats.poomsae,   icon: Star,         color: 'text-purple-600', bg: 'bg-purple-100' },
-            { label: 'Cassé',    value: stats.casse,     icon: Layers,       color: 'text-orange-600', bg: 'bg-orange-100' },
-            { label: 'Publiés',  value: stats.published, icon: Flag,         color: 'text-green-600',  bg: 'bg-green-100' },
-            { label: 'En cours', value: stats.ongoing,   icon: AlertCircle,  color: 'text-amber-600',  bg: 'bg-amber-100' },
+            { label: 'Total',    value: stats.total,     icon: CalendarDays, color: 'text-navy-600',   bg: 'bg-navy-100' },
+            { label: 'Kyorugi', value: stats.kyorugi,   icon: Swords,       color: 'text-blue-600',   bg: 'bg-blue-100' },
+            { label: 'Poomsae', value: stats.poomsae,   icon: Star,         color: 'text-purple-600', bg: 'bg-purple-100' },
+            { label: 'Cassé',   value: stats.casse,     icon: Layers,       color: 'text-orange-600', bg: 'bg-orange-100' },
+            { label: 'Publiés', value: stats.published, icon: Flag,         color: 'text-green-600',  bg: 'bg-green-100' },
+            { label: 'Archivés',value: stats.archived,  icon: Archive,      color: 'text-slate-500',  bg: 'bg-slate-100' },
           ].map(s => {
             const SI = s.icon;
             return (
@@ -1111,7 +1180,7 @@ export default function FederationEventsManagementPage() {
                 placeholder="Rechercher par titre, ville ou organisateur..."
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400" />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Filter size={14} className="text-navy-400 shrink-0" />
               <div className="relative">
                 <select value={filterType} onChange={e => setFilterType(e.target.value as EventType | 'Tous')}
@@ -1129,6 +1198,17 @@ export default function FederationEventsManagementPage() {
                 </select>
                 <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
               </div>
+              {/* Archive toggle */}
+              <button
+                onClick={() => { setShowArchived(v => !v); setFilterStatus('Tous'); }}
+                className={`flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-600 transition-colors ${
+                  showArchived
+                    ? 'bg-slate-700 border-slate-700 text-white' :'border-navy-200 text-navy-500 hover:bg-navy-50'
+                }`}
+              >
+                <Archive size={13} />
+                {showArchived ? 'Masquer archivés' : 'Voir archivés'}
+              </button>
               {(filterType !== 'Tous' || filterStatus !== 'Tous' || search) && (
                 <button onClick={() => { setSearch(''); setFilterType('Tous'); setFilterStatus('Tous'); }}
                   className="px-3 py-2.5 rounded-xl text-xs font-600 text-navy-500 hover:text-navy-700 hover:bg-navy-50 transition-colors whitespace-nowrap">
@@ -1142,12 +1222,12 @@ export default function FederationEventsManagementPage() {
         {/* Results count */}
         <div className="flex items-center justify-between mb-3">
           <p className="text-sm text-navy-500">
-            {loading ? 'Chargement...' : `${filtered.length} événement${filtered.length !== 1 ? 's' : ''}`}
+            {loading ? 'Chargement...' : `${filtered.length} événement${filtered.length !== 1 ? 's' : ''}${showArchived ? ' (archivés inclus)' : ''}`}
           </p>
           {canManage && (
             <p className="text-xs text-navy-400 flex items-center gap-1">
-              <UserPlus size={12} />
-              Survolez une ligne pour gérer les athlètes
+              <Archive size={12} />
+              Survolez une ligne pour archiver ou modifier
             </p>
           )}
         </div>
@@ -1188,7 +1268,7 @@ export default function FederationEventsManagementPage() {
                   <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden lg:table-cell">Lieu</th>
                   <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide hidden sm:table-cell">Participants</th>
                   <th className="text-left px-4 py-3.5 text-xs font-700 text-navy-500 uppercase tracking-wide">Statut</th>
-                  <th className="px-4 py-3.5 w-32" />
+                  <th className="px-4 py-3.5 w-36" />
                 </tr>
               </thead>
               <tbody>
@@ -1199,6 +1279,8 @@ export default function FederationEventsManagementPage() {
                     onView={() => setModal({ mode: 'view', event: e })}
                     onEdit={() => canManage ? setModal({ mode: 'edit', event: e }) : toastError('Accès non autorisé')}
                     onDelete={() => canManage ? setModal({ mode: 'delete', event: e }) : toastError('Accès non autorisé')}
+                    onArchive={() => canManage ? setModal({ mode: 'archive', event: e }) : toastError('Accès non autorisé')}
+                    onUnarchive={() => canManage ? setModal({ mode: 'unarchive', event: e }) : toastError('Accès non autorisé')}
                     onManageAthletes={() => canManage ? setAthletePanel(e) : toastError('Accès non autorisé')}
                   />
                 ))}
