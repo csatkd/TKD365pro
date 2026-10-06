@@ -5,6 +5,7 @@ import { Trophy, Star, Award, RefreshCw, TrendingUp, BarChart2 } from 'lucide-re
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import AthleteDetailModal from './components/AthleteDetailModal';
+import ExportShareButtons from '@/components/ExportShareButtons';
 
 import { useBatchedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
 
@@ -168,6 +169,71 @@ export default function RankingsLeaderboardsPage() {
 
   const topClubs = Object.values(clubRankings).sort((a, b) => b.wins - a.wins).slice(0, 10);
 
+  // ─── Export data ─────────────────────────────────────────────────────────────
+  const leaderboardExportRows = filteredLB.map(e => ({
+    rang: e.rank_position,
+    nom: e.entity_name,
+    type: e.entity_type,
+    categorie: e.category_name || '—',
+    or: e.gold_medals,
+    argent: e.silver_medals,
+    bronze: e.bronze_medals,
+    points: e.total_points,
+    participants: e.participants_count,
+  }));
+
+  const leaderboardColumns = [
+    { header: 'Rang', key: 'rang', width: 14 },
+    { header: 'Nom', key: 'nom', width: 36 },
+    { header: 'Type', key: 'type', width: 20 },
+    { header: 'Catégorie', key: 'categorie', width: 28 },
+    { header: '🥇 Or', key: 'or', width: 14 },
+    { header: '🥈 Argent', key: 'argent', width: 18 },
+    { header: '🥉 Bronze', key: 'bronze', width: 18 },
+    { header: 'Points', key: 'points', width: 16 },
+    { header: 'Participants', key: 'participants', width: 20 },
+  ];
+
+  const athleteRankingExportRows = topAthletes.map((a, idx) => ({
+    rang: idx + 1,
+    athlete: a.name,
+    club: a.club || '—',
+    victoires: a.wins,
+    defaites: a.losses,
+  }));
+
+  const athleteRankingColumns = [
+    { header: 'Rang', key: 'rang', width: 14 },
+    { header: 'Athlète', key: 'athlete', width: 40 },
+    { header: 'Club', key: 'club', width: 36 },
+    { header: 'Victoires', key: 'victoires', width: 20 },
+    { header: 'Défaites', key: 'defaites', width: 20 },
+  ];
+
+  const recentResultsExportRows = recentResults.slice(0, 50).map(m => ({
+    tatami: `T${m.tatami}`,
+    round: m.round_name,
+    rouge: m.red_name,
+    club_rouge: m.red_club,
+    score: `${m.red_score}—${m.blue_score}`,
+    bleu: m.blue_name,
+    club_bleu: m.blue_club,
+    vainqueur: m.winner_side === 'red' ? m.red_name : m.winner_side === 'blue' ? m.blue_name : '—',
+    methode: m.win_method,
+  }));
+
+  const recentResultsColumns = [
+    { header: 'Tatami', key: 'tatami', width: 16 },
+    { header: 'Round', key: 'round', width: 24 },
+    { header: 'Athlète Rouge', key: 'rouge', width: 30 },
+    { header: 'Club Rouge', key: 'club_rouge', width: 26 },
+    { header: 'Score', key: 'score', width: 16 },
+    { header: 'Athlète Bleu', key: 'bleu', width: 30 },
+    { header: 'Club Bleu', key: 'club_bleu', width: 26 },
+    { header: 'Vainqueur', key: 'vainqueur', width: 30 },
+    { header: 'Méthode', key: 'methode', width: 22 },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Schema markup */}
@@ -265,13 +331,23 @@ export default function RankingsLeaderboardsPage() {
         {activeTab === 'leaderboards' && (
           <div className="space-y-6">
             {/* Entity filter */}
-            <div className="flex gap-2 flex-wrap">
-              {['all', 'athlete', 'club', 'team', 'ligue'].map(type => (
-                <button key={type} onClick={() => setEntityFilter(type)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-600 transition-all ${entityFilter === type ? 'bg-primary-500 text-white' : 'bg-white border border-navy-200 text-navy-600 hover:bg-navy-50'}`}>
-                  {type === 'all' ? 'Tous' : type === 'athlete' ? 'Athlètes' : type === 'club' ? 'Clubs' : type === 'team' ? 'Équipes' : 'Ligues'}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 flex-wrap justify-between">
+              <div className="flex gap-2 flex-wrap">
+                {['all', 'athlete', 'club', 'team', 'ligue'].map(type => (
+                  <button key={type} onClick={() => setEntityFilter(type)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-600 transition-all ${entityFilter === type ? 'bg-primary-500 text-white' : 'bg-white border border-navy-200 text-navy-600 hover:bg-navy-50'}`}>
+                    {type === 'all' ? 'Tous' : type === 'athlete' ? 'Athlètes' : type === 'club' ? 'Clubs' : type === 'team' ? 'Équipes' : 'Ligues'}
+                  </button>
+                ))}
+              </div>
+              <ExportShareButtons
+                title="Classements Officiels — Palmarès"
+                subtitle={competitions.find(c => c.id === selectedComp)?.name}
+                columns={leaderboardColumns}
+                rows={leaderboardExportRows}
+                filename="classements-officiels"
+                size="sm"
+              />
             </div>
 
             {filteredLB.length === 0 ? (
@@ -336,9 +412,19 @@ export default function RankingsLeaderboardsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Top Athletes */}
             <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
-              <div className="px-5 py-4 border-b border-navy-100 flex items-center gap-2">
-                <Star size={16} className="text-yellow-500" />
-                <h3 className="font-700 text-navy-800">Meilleurs Athlètes</h3>
+              <div className="px-5 py-4 border-b border-navy-100 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Star size={16} className="text-yellow-500" />
+                  <h3 className="font-700 text-navy-800">Meilleurs Athlètes</h3>
+                </div>
+                <ExportShareButtons
+                  title="Classement Athlètes — Victoires"
+                  subtitle={competitions.find(c => c.id === selectedComp)?.name}
+                  columns={athleteRankingColumns}
+                  rows={athleteRankingExportRows}
+                  filename="classement-athletes"
+                  size="sm"
+                />
               </div>
               <div className="divide-y divide-navy-50">
                 {topAthletes.slice(0, 10).map((a, idx) => (
@@ -384,9 +470,19 @@ export default function RankingsLeaderboardsPage() {
 
             {/* Recent Results */}
             <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
-              <div className="px-5 py-4 border-b border-navy-100 flex items-center gap-2">
-                <TrendingUp size={16} className="text-green-500" />
-                <h3 className="font-700 text-navy-800">Résultats Récents</h3>
+              <div className="px-5 py-4 border-b border-navy-100 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={16} className="text-green-500" />
+                  <h3 className="font-700 text-navy-800">Résultats Récents</h3>
+                </div>
+                <ExportShareButtons
+                  title="Résultats Récents des Matchs"
+                  subtitle={competitions.find(c => c.id === selectedComp)?.name}
+                  columns={recentResultsColumns}
+                  rows={recentResultsExportRows}
+                  filename="resultats-recents"
+                  size="sm"
+                />
               </div>
               <div className="divide-y divide-navy-50 max-h-[500px] overflow-y-auto">
                 {recentResults.slice(0, 20).map(match => (

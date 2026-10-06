@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { GripVertical, Plus, Trash2, Loader2, CheckCircle2, AlertTriangle, Zap, LayoutGrid, ArrowRight, Users, Swords, ChevronDown, ChevronUp, Save, Monitor, Shield, Trophy, Clock } from 'lucide-react';
+import ExportShareButtons from '@/components/ExportShareButtons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -576,6 +577,55 @@ export default function BracketVisualEditorPage() {
   const syncedCount = matchOrders.filter(m => m.synced_to_tatami).length;
   const confirmedRings = ringAssignments.filter(r => r.assignment_status === 'confirmed').length;
 
+  // ─── Export data ─────────────────────────────────────────────────────────────
+  const matchOrderExportRows = matchOrders
+    .sort((a, b) => a.ring_number - b.ring_number || a.match_sequence - b.match_sequence)
+    .map(m => ({
+      tatami: `Tatami ${m.ring_number}`,
+      sequence: m.match_sequence,
+      round: m.round_name,
+      rouge: m.red_athlete,
+      club_rouge: m.red_club,
+      bleu: m.blue_athlete,
+      club_bleu: m.blue_club,
+      heure: m.estimated_start_time,
+      duree: `${m.match_duration_mins} min`,
+      statut: m.is_locked ? 'Verrouillé' : m.synced_to_tatami ? 'Synchronisé' : 'En attente',
+    }));
+
+  const matchOrderColumns = [
+    { header: 'Tatami', key: 'tatami', width: 20 },
+    { header: '#', key: 'sequence', width: 10 },
+    { header: 'Round', key: 'round', width: 24 },
+    { header: 'Athlète Rouge', key: 'rouge', width: 30 },
+    { header: 'Club Rouge', key: 'club_rouge', width: 26 },
+    { header: 'Athlète Bleu', key: 'bleu', width: 30 },
+    { header: 'Club Bleu', key: 'club_bleu', width: 26 },
+    { header: 'Heure', key: 'heure', width: 18 },
+    { header: 'Durée', key: 'duree', width: 14 },
+    { header: 'Statut', key: 'statut', width: 20 },
+  ];
+
+  const ringExportRows = ringAssignments.map(r => ({
+    tatami: r.ring_name,
+    categorie: r.category_name,
+    discipline: r.discipline,
+    statut: r.assignment_status === 'confirmed' ? 'Confirmé' : r.assignment_status === 'assigned' ? 'Assigné' : r.assignment_status === 'conflict' ? 'Conflit' : 'En attente',
+    competiteurs: competitors.filter(c => c.ring_number === r.ring_number).length,
+    matchs: matchOrders.filter(m => m.ring_number === r.ring_number).length,
+    synchronises: matchOrders.filter(m => m.ring_number === r.ring_number && m.synced_to_tatami).length,
+  }));
+
+  const ringColumns = [
+    { header: 'Tatami', key: 'tatami', width: 22 },
+    { header: 'Catégorie', key: 'categorie', width: 30 },
+    { header: 'Discipline', key: 'discipline', width: 22 },
+    { header: 'Statut', key: 'statut', width: 20 },
+    { header: 'Compétiteurs', key: 'competiteurs', width: 22 },
+    { header: 'Matchs', key: 'matchs', width: 16 },
+    { header: 'Synchronisés', key: 'synchronises', width: 22 },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
@@ -595,7 +645,17 @@ export default function BracketVisualEditorPage() {
             </div>
             <p className="text-sm text-slate-500 ml-10">Tirages → Tatami : placement, rings, ordre des matchs & sync tableau de scores</p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {session && (
+              <ExportShareButtons
+                title={`Brackets — ${selectedCompData?.name ?? ''}`}
+                subtitle={selectedCatData ? `Catégorie : ${selectedCatData.name}` : undefined}
+                columns={activeTab === 'matches' ? matchOrderColumns : ringColumns}
+                rows={activeTab === 'matches' ? matchOrderExportRows : ringExportRows}
+                filename={`brackets-${selectedCompData?.name?.toLowerCase().replace(/\s+/g, '-') ?? 'export'}`}
+                size="sm"
+              />
+            )}
             {session && (
               <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold ${STATUS_CONFIG[session.editor_status].bg} ${STATUS_CONFIG[session.editor_status].text}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[session.editor_status].dot}`} />

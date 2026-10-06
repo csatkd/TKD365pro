@@ -5,6 +5,7 @@ import { Trophy, Plus, Swords, Star, ChevronDown, X, Save, CheckCircle2, Clock, 
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { alertMatchAssignment } from '@/lib/emailAlerts';
+import ExportShareButtons from '@/components/ExportShareButtons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type EventType = 'Kyorugi' | 'Poomsae';
@@ -438,6 +439,75 @@ export default function MatchResultsPage() {
 
   const stageOrder: BracketStage[] = ['poules', 'quarts', 'demis', 'petite_finale', 'finale'];
 
+  // ─── Export data helpers ─────────────────────────────────────────────────────
+  const matchSummaryExportRows = matchScores?.map(s => ({
+    match: `#${s.match_number}`,
+    rouge: s.athlete_red_name,
+    club_rouge: s.athlete_red_club || '—',
+    score_rouge: s.score_red,
+    score_bleu: s.score_blue,
+    bleu: s.athlete_blue_name,
+    club_bleu: s.athlete_blue_club || '—',
+    vainqueur: s.winner_side === 'red' ? s.athlete_red_name : s.winner_side === 'blue' ? s.athlete_blue_name : s.winner_side === 'draw' ? 'Nul' : '—',
+    penalites_rouge: s.penalties_red,
+    penalites_bleu: s.penalties_blue,
+  })) ?? [];
+
+  const matchSummaryColumns = [
+    { header: 'Match', key: 'match', width: 14 },
+    { header: 'Athlète Rouge', key: 'rouge', width: 30 },
+    { header: 'Club Rouge', key: 'club_rouge', width: 28 },
+    { header: 'Score Rouge', key: 'score_rouge', width: 20 },
+    { header: 'Score Bleu', key: 'score_bleu', width: 20 },
+    { header: 'Athlète Bleu', key: 'bleu', width: 30 },
+    { header: 'Club Bleu', key: 'club_bleu', width: 28 },
+    { header: 'Vainqueur', key: 'vainqueur', width: 30 },
+    { header: 'Pén. Rouge', key: 'penalites_rouge', width: 18 },
+    { header: 'Pén. Bleu', key: 'penalites_bleu', width: 18 },
+  ];
+
+  const poomsaeExportRows = poomsaeRankings?.map(r => ({
+    rang: r.rank_position || '—',
+    athlete: r.athlete_name,
+    club: r.athlete_club || '—',
+    poomsae: r.poomsae_name,
+    precision: r.score_accuracy?.toFixed(2),
+    presentation: r.score_presentation?.toFixed(2),
+    deductions: `-${r.deductions?.toFixed(2)}`,
+    score_final: r.final_score?.toFixed(2) || r.score_total?.toFixed(2),
+  })) ?? [];
+
+  const poomsaeColumns = [
+    { header: 'Rang', key: 'rang', width: 14 },
+    { header: 'Athlète', key: 'athlete', width: 34 },
+    { header: 'Club', key: 'club', width: 30 },
+    { header: 'Poomsae', key: 'poomsae', width: 28 },
+    { header: 'Précision', key: 'precision', width: 20 },
+    { header: 'Présentation', key: 'presentation', width: 22 },
+    { header: 'Déductions', key: 'deductions', width: 20 },
+    { header: 'Score Final', key: 'score_final', width: 20 },
+  ];
+
+  const bracketExportRows = stageOrder
+    .filter(s => bracketByStage?.[s]?.length > 0)
+    .flatMap(s =>
+      (bracketByStage?.[s] ?? []).map(e => ({
+        phase: stageLabels[s],
+        position: e.position,
+        athlete: e.athlete_name || '—',
+        club: e.athlete_club || '—',
+        vainqueur: e.is_winner ? 'Oui' : 'Non',
+      }))
+    );
+
+  const bracketColumns = [
+    { header: 'Phase', key: 'phase', width: 28 },
+    { header: 'Position', key: 'position', width: 18 },
+    { header: 'Athlète', key: 'athlete', width: 36 },
+    { header: 'Club', key: 'club', width: 30 },
+    { header: 'Vainqueur', key: 'vainqueur', width: 20 },
+  ];
+
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-navy-50/30">
@@ -617,16 +687,26 @@ export default function MatchResultsPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
                       <h2 className="text-base font-700 text-navy-800">
                         Scores — {selectedRound.category} · {stageLabels[selectedRound.stage]}
                       </h2>
-                      <button
-                        onClick={() => { resetScoreForm(); setShowScoreModal(true); }}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all"
-                      >
-                        <Plus size={15} /> Ajouter un match
-                      </button>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <ExportShareButtons
+                          title={`Résumé Matchs — ${selectedRound.category} · ${stageLabels[selectedRound.stage]}`}
+                          subtitle={`Compétition : ${selectedComp?.name ?? ''} · ${activeTab}`}
+                          columns={matchSummaryColumns}
+                          rows={matchSummaryExportRows}
+                          filename={`matchs-kyorugi-${selectedRound.category}`}
+                          size="sm"
+                        />
+                        <button
+                          onClick={() => { resetScoreForm(); setShowScoreModal(true); }}
+                          className="flex items-center gap-2 px-4 py-2 rounded-lg gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all"
+                        >
+                          <Plus size={15} /> Ajouter un match
+                        </button>
+                      </div>
                     </div>
 
                     {matchScores?.length === 0 ? (
@@ -740,16 +820,26 @@ export default function MatchResultsPage() {
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
                       <h2 className="text-base font-700 text-navy-800">
                         Classement — {selectedRound.category} · {stageLabels[selectedRound.stage]}
                       </h2>
-                      <button
-                        onClick={() => { resetPoomsaeForm(); setShowPoomsaeModal(true); }}
-                        className="flex items-center gap-2 px-4 py-2 rounded-lg gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all"
-                      >
-                        <Plus size={15} /> Ajouter un athlète
-                      </button>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <ExportShareButtons
+                          title={`Classement Poomsae — ${selectedRound.category} · ${stageLabels[selectedRound.stage]}`}
+                          subtitle={`Compétition : ${selectedComp?.name ?? ''} · Poomsae`}
+                          columns={poomsaeColumns}
+                          rows={poomsaeExportRows}
+                          filename={`classement-poomsae-${selectedRound.category}`}
+                          size="sm"
+                        />
+                        <button
+                          onClick={() => { resetPoomsaeForm(); setShowPoomsaeModal(true); }}
+                          className="flex items-center gap-2 px-4 py-2 rounded-lg gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all"
+                        >
+                          <Plus size={15} /> Ajouter un athlète
+                        </button>
+                      </div>
                     </div>
 
                     {poomsaeRankings?.length === 0 ? (
@@ -821,10 +911,18 @@ export default function MatchResultsPage() {
             {/* ── BRACKET VIEW ── */}
             {view === 'bracket' && (
               <div>
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
                   <h2 className="text-base font-700 text-navy-800">
                     Bracket Final — {activeTab} · {selectedComp?.name}
                   </h2>
+                  <ExportShareButtons
+                    title={`Bracket Final — ${activeTab}`}
+                    subtitle={`Compétition : ${selectedComp?.name ?? ''}`}
+                    columns={bracketColumns}
+                    rows={bracketExportRows}
+                    filename={`bracket-${activeTab.toLowerCase()}`}
+                    size="sm"
+                  />
                 </div>
 
                 {Object.keys(bracketByStage || {}).length === 0 ? (
