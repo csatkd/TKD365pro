@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Swords, Trophy, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Crown, ChevronDown, ChevronRight, Save, Search, Zap, RotateCcw } from 'lucide-react';
+import { Swords, Trophy, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Crown, Save, Search, Zap, RotateCcw, Pause, Timer, AlertTriangle, ChevronRight, Shield, ListOrdered,  } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -56,68 +56,249 @@ interface NewMatchForm {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_CONFIG: Record<MatchStatus, { label: string; color: string; icon: React.ReactNode }> = {
-  pending:     { label: 'En attente',  color: 'bg-slate-100 text-slate-600',   icon: <Clock size={12} /> },
-  in_progress: { label: 'En cours',    color: 'bg-amber-100 text-amber-700',   icon: <Play size={12} /> },
-  completed:   { label: 'Terminé',     color: 'bg-green-100 text-green-700',   icon: <CheckCircle2 size={12} /> },
-  cancelled:   { label: 'Annulé',      color: 'bg-red-100 text-red-600',       icon: <X size={12} /> },
-};
-
 const ROUND_OPTIONS = ['Préliminaires', 'Quarts de finale', 'Demi-finales', 'Finale', 'Petite finale', 'Round 1', 'Round 2', 'Round 3'];
 const CATEGORY_OPTIONS = ['Poids léger', 'Poids moyen', 'Poids lourd', 'Toutes catégories', '-45kg', '-49kg', '-53kg', '-57kg', '-62kg', '-67kg', '-73kg', '-80kg', '+80kg'];
+const DEFAULT_ROUND_SECS = 120;
 
-// ─── Score Counter ────────────────────────────────────────────────────────────
+// ─── Round Timer ──────────────────────────────────────────────────────────────
 
-function ScoreCounter({
-  value, onChange, disabled, label, color = 'blue',
-}: {
-  value: number; onChange: (v: number) => void;
-  disabled?: boolean; label: string; color?: 'red' | 'blue' | 'amber';
-}) {
-  const colorMap = {
-    red:   { btn: 'bg-red-500 hover:bg-red-600',     text: 'text-red-700',   border: 'border-red-200',   label: 'text-red-600' },
-    blue:  { btn: 'bg-blue-500 hover:bg-blue-600',   text: 'text-blue-700',  border: 'border-blue-200',  label: 'text-blue-600' },
-    amber: { btn: 'bg-amber-500 hover:bg-amber-600', text: 'text-amber-700', border: 'border-amber-200', label: 'text-amber-600' },
-  };
-  const c = colorMap[color];
+function RoundTimer({ matchStatus }: { matchStatus: MatchStatus }) {
+  const [seconds, setSeconds] = useState(DEFAULT_ROUND_SECS);
+  const [running, setRunning] = useState(false);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const isLocked = matchStatus === 'completed' || matchStatus === 'cancelled';
+
+  useEffect(() => {
+    if (running && seconds > 0) {
+      intervalRef.current = setInterval(() => setSeconds(s => s - 1), 1000);
+    } else {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      if (seconds === 0) setRunning(false);
+    }
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [running, seconds]);
+
+  const toggle = () => { if (!isLocked) setRunning(r => !r); };
+  const reset = () => { setRunning(false); setSeconds(DEFAULT_ROUND_SECS); };
+
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  const pct = (seconds / DEFAULT_ROUND_SECS) * 100;
+  const urgent = seconds <= 30 && seconds > 0;
+  const expired = seconds === 0;
+
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <span className={`text-xs font-semibold uppercase tracking-wide ${c.label}`}>{label}</span>
+    <div className={`flex flex-col items-center gap-3 px-6 py-4 rounded-2xl border-2 transition-all ${
+      expired ? 'border-red-400 bg-red-950/30' : urgent ?'border-amber-400 bg-amber-950/20': running ?'border-emerald-500 bg-emerald-950/20': 'border-slate-600 bg-slate-800/50'
+    }`}>
+      {/* Progress arc */}
+      <div className="relative w-28 h-28">
+        <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
+          <circle
+            cx="50" cy="50" r="44" fill="none"
+            stroke={expired ? '#ef4444' : urgent ? '#f59e0b' : running ? '#10b981' : '#64748b'}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={`${2 * Math.PI * 44}`}
+            strokeDashoffset={`${2 * Math.PI * 44 * (1 - pct / 100)}`}
+            style={{ transition: 'stroke-dashoffset 1s linear, stroke 0.3s' }}
+          />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className={`text-3xl font-black tabular-nums leading-none ${
+            expired ? 'text-red-400' : urgent ? 'text-amber-400' : 'text-white'
+          }`}>
+            {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+          </span>
+          {expired && <span className="text-xs text-red-400 font-bold mt-0.5 animate-pulse">TEMPS!</span>}
+        </div>
+      </div>
+
+      {/* Controls */}
       <div className="flex items-center gap-2">
         <button
-          onClick={() => onChange(Math.max(0, value - 1))}
-          disabled={disabled || value <= 0}
-          className="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed font-bold"
+          onClick={reset}
+          disabled={isLocked}
+          className="p-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 transition-colors disabled:opacity-40"
+          title="Réinitialiser"
         >
-          <Minus size={14} />
+          <RotateCcw size={14} />
         </button>
-        <div className={`w-16 h-12 flex items-center justify-center text-2xl font-bold ${c.text} border-2 ${c.border} rounded-xl bg-white`}>
-          {value}
-        </div>
         <button
-          onClick={() => onChange(Math.min(99, value + 1))}
-          disabled={disabled || value >= 99}
-          className={`w-9 h-9 rounded-xl text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${c.btn}`}
+          onClick={toggle}
+          disabled={isLocked || expired}
+          className={`flex items-center gap-1.5 px-5 py-2 rounded-xl font-bold text-sm transition-all disabled:opacity-40 ${
+            running
+              ? 'bg-amber-500 hover:bg-amber-400 text-white' :'bg-emerald-500 hover:bg-emerald-400 text-white'
+          }`}
         >
-          <Plus size={14} />
+          {running ? <><Pause size={14} /> Pause</> : <><Play size={14} /> {seconds < DEFAULT_ROUND_SECS ? 'Reprendre' : 'Démarrer'}</>}
         </button>
+      </div>
+      <p className="text-xs text-slate-500 font-medium">Chrono du round</p>
+    </div>
+  );
+}
+
+// ─── Big Score Button ─────────────────────────────────────────────────────────
+
+function BigScoreButton({
+  value, onAdd, onSub, disabled, side,
+}: {
+  value: number; onAdd: () => void; onSub: () => void;
+  disabled?: boolean; side: 'red' | 'blue';
+}) {
+  const isRed = side === 'red';
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <button
+        onClick={onAdd}
+        disabled={disabled}
+        className={`w-full py-5 rounded-2xl text-white font-black text-xl transition-all active:scale-95 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed ${
+          isRed
+            ? 'bg-red-600 hover:bg-red-500 shadow-red-900/40'
+            : 'bg-blue-600 hover:bg-blue-500 shadow-blue-900/40'
+        }`}
+      >
+        <Plus size={28} className="mx-auto" />
+      </button>
+      <div className={`text-7xl font-black tabular-nums leading-none ${isRed ? 'text-red-400' : 'text-blue-400'}`}>
+        {value}
+      </div>
+      <button
+        onClick={onSub}
+        disabled={disabled || value <= 0}
+        className="w-full py-3 rounded-2xl bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+      >
+        <Minus size={20} className="mx-auto" />
+      </button>
+    </div>
+  );
+}
+
+// ─── Opponent Summary Card ────────────────────────────────────────────────────
+
+function OpponentSummary({
+  name, club, score, gamJeom, effectiveScore, side, isWinner,
+}: {
+  name: string; club: string; score: number; gamJeom: number;
+  effectiveScore: number; side: 'red' | 'blue'; isWinner: boolean;
+}) {
+  const isRed = side === 'red';
+  return (
+    <div className={`rounded-2xl border-2 p-4 transition-all ${
+      isWinner
+        ? isRed ? 'border-red-400 bg-red-950/40' : 'border-blue-400 bg-blue-950/40' :'border-slate-700 bg-slate-800/60'
+    }`}>
+      <div className={`flex items-center gap-2 mb-3 ${isRed ? '' : 'flex-row-reverse'}`}>
+        <div className={`w-4 h-4 rounded-full shrink-0 ${isRed ? 'bg-red-500' : 'bg-blue-500'}`} />
+        <div className={`flex-1 min-w-0 ${isRed ? '' : 'text-right'}`}>
+          <p className="text-white font-bold text-sm truncate">{name}</p>
+          <p className="text-slate-400 text-xs truncate">{club || '—'}</p>
+        </div>
+        {isWinner && <Crown size={16} className={isRed ? 'text-red-400' : 'text-blue-400'} />}
+      </div>
+      <div className={`grid grid-cols-3 gap-2 text-center`}>
+        <div className="bg-slate-900/60 rounded-xl py-2">
+          <p className={`text-2xl font-black ${isRed ? 'text-red-400' : 'text-blue-400'}`}>{effectiveScore}</p>
+          <p className="text-xs text-slate-500">Score eff.</p>
+        </div>
+        <div className="bg-slate-900/60 rounded-xl py-2">
+          <p className="text-2xl font-black text-slate-300">{score}</p>
+          <p className="text-xs text-slate-500">Points</p>
+        </div>
+        <div className="bg-slate-900/60 rounded-xl py-2">
+          <p className="text-2xl font-black text-amber-400">{gamJeom}</p>
+          <p className="text-xs text-slate-500">Gam-Jeom</p>
+        </div>
       </div>
     </div>
   );
 }
 
-// ─── Match Card ───────────────────────────────────────────────────────────────
+// ─── Result Confirmation Overlay ──────────────────────────────────────────────
 
-function MatchCard({
-  match,
-  onUpdate,
-  onDelete,
+function ResultConfirmOverlay({
+  match, redScore, blueScore, redGamJeom, blueGamJeom,
+  redEffective, blueEffective, winner, onConfirm, onCancel, saving,
+}: {
+  match: LiveMatch; redScore: number; blueScore: number;
+  redGamJeom: number; blueGamJeom: number;
+  redEffective: number; blueEffective: number;
+  winner: WinnerSide; onConfirm: () => void; onCancel: () => void; saving: boolean;
+}) {
+  const winnerName = winner === 'red' ? match.red_athlete_name : winner === 'blue' ? match.blue_athlete_name : '';
+  const winnerColor = winner === 'red' ? 'text-red-400' : 'text-blue-400';
+  const winnerBg = winner === 'red' ? 'from-red-950/80 to-slate-900/95' : 'from-blue-950/80 to-slate-900/95';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className={`w-full max-w-md rounded-3xl border border-slate-700 bg-gradient-to-b ${winnerBg} shadow-2xl overflow-hidden`}>
+        <div className="p-6 text-center space-y-4">
+          <div className="flex items-center justify-center gap-2 mb-2">
+            <Trophy size={28} className={winnerColor} />
+            <h2 className="text-xl font-black text-white">Confirmer le résultat</h2>
+          </div>
+
+          {winner ? (
+            <div className={`text-2xl font-black ${winnerColor}`}>
+              🏆 {winnerName}
+            </div>
+          ) : (
+            <div className="text-amber-400 font-bold flex items-center justify-center gap-2">
+              <AlertTriangle size={18} /> Aucun vainqueur désigné
+            </div>
+          )}
+
+          {/* Score summary */}
+          <div className="bg-slate-900/70 rounded-2xl p-4 flex items-center justify-around">
+            <div className="text-center">
+              <p className="text-xs text-slate-400 mb-1 truncate max-w-[100px]">{match.red_athlete_name}</p>
+              <p className="text-4xl font-black text-red-400">{redEffective}</p>
+              <p className="text-xs text-slate-500">{redScore} pts · {redGamJeom} GJ</p>
+            </div>
+            <div className="text-slate-600 text-2xl font-bold">vs</div>
+            <div className="text-center">
+              <p className="text-xs text-slate-400 mb-1 truncate max-w-[100px]">{match.blue_athlete_name}</p>
+              <p className="text-4xl font-black text-blue-400">{blueEffective}</p>
+              <p className="text-xs text-slate-500">{blueScore} pts · {blueGamJeom} GJ</p>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <button
+              onClick={onCancel}
+              disabled={saving}
+              className="flex-1 py-3 rounded-2xl border border-slate-600 text-slate-300 font-semibold hover:bg-slate-800 transition-colors"
+            >
+              Annuler
+            </button>
+            <button
+              onClick={onConfirm}
+              disabled={saving || !winner}
+              className="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+              Valider
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Active Match Workstation ─────────────────────────────────────────────────
+
+function ActiveMatchWorkstation({
+  match, onUpdate, onClose,
 }: {
   match: LiveMatch;
   onUpdate: (id: string, updates: Partial<LiveMatch>) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
+  onClose: () => void;
 }) {
-  const [expanded, setExpanded] = useState(match.bout_status === 'in_progress');
   const [redScore, setRedScore] = useState(match.red_score);
   const [blueScore, setBlueScore] = useState(match.blue_score);
   const [redGamJeom, setRedGamJeom] = useState(match.red_gam_jeom);
@@ -127,282 +308,342 @@ function MatchCard({
   );
   const [notes, setNotes] = useState(match.notes || '');
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
-  const isCompleted = match.bout_status === 'completed';
-  const isCancelled = match.bout_status === 'cancelled';
-  const isLocked = isCompleted || isCancelled;
+  const isLocked = match.bout_status === 'completed' || match.bout_status === 'cancelled';
 
-  // Effective scores (gam-jeom adds to opponent)
   const redEffective = redScore + Math.floor(blueGamJeom / 2);
   const blueEffective = blueScore + Math.floor(redGamJeom / 2);
 
-  const handleSave = async (newStatus: MatchStatus) => {
+  // Auto-suggest winner based on effective score
+  const suggestedWinner: WinnerSide = redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : '';
+
+  const handleSave = async (status: MatchStatus) => {
     setSaving(true);
     try {
-      const winnerValue = winner === 'red' ? 'red' : winner === 'blue' ? 'blue' : 'none';
       await onUpdate(match.id, {
-        red_score: redScore,
-        blue_score: blueScore,
-        red_gam_jeom: redGamJeom,
-        blue_gam_jeom: blueGamJeom,
-        winner: winnerValue,
-        bout_status: newStatus,
+        red_score: redScore, blue_score: blueScore,
+        red_gam_jeom: redGamJeom, blue_gam_jeom: blueGamJeom,
+        winner: winner || 'none', bout_status: status,
         notes: notes || null,
       });
     } finally {
       setSaving(false);
+      setShowConfirm(false);
     }
   };
 
-  const handleDelete = async () => {
-    if (!confirm('Supprimer ce match ?')) return;
-    setDeleting(true);
-    try {
-      await onDelete(match.id);
-    } finally {
-      setDeleting(false);
-    }
+  const handleConfirmResult = async () => {
+    await handleSave('completed');
+    onClose();
   };
 
   return (
-    <div className={`border rounded-2xl overflow-hidden transition-all ${
-      isCompleted ? 'border-green-200 bg-green-50/20' :
-      match.bout_status === 'in_progress' ? 'border-amber-300 bg-amber-50/20 shadow-md' :
-      isCancelled ? 'border-red-200 bg-red-50/10 opacity-70': 'border-slate-200 bg-white'
-    }`}>
-      {/* Header */}
-      <button
-        onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50/50 transition-colors text-left"
-      >
-        <div className="flex items-center gap-2 flex-wrap min-w-0">
-          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold shrink-0 ${STATUS_CONFIG[match.bout_status].color}`}>
-            {STATUS_CONFIG[match.bout_status].icon}
-            {STATUS_CONFIG[match.bout_status].label}
-          </span>
-          {match.tatami_name && (
-            <span className="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full shrink-0">{match.tatami_name}</span>
-          )}
-          {match.category_name && (
-            <span className="text-xs text-slate-500 shrink-0">{match.category_name}</span>
-          )}
-          {match.round_name && (
-            <span className="text-xs font-medium text-slate-600 shrink-0">· {match.round_name}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 shrink-0 ml-2">
-          {isCompleted && match.winner !== 'none' && (
-            <span className="flex items-center gap-1 text-xs font-semibold text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
-              <Trophy size={11} />
-              {match.winner === 'red' ? match.red_athlete_name : match.blue_athlete_name}
-            </span>
-          )}
-          {expanded ? <ChevronDown size={16} className="text-slate-400" /> : <ChevronRight size={16} className="text-slate-400" />}
-        </div>
-      </button>
-
-      {/* Athletes summary (always visible) */}
-      <div className="px-4 pb-3 flex items-center gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="w-3 h-3 rounded-full bg-red-500 shrink-0" />
-            <span className="text-sm font-semibold text-slate-800 truncate">{match.red_athlete_name}</span>
-            <span className="text-xs text-slate-400 truncate hidden sm:block">{match.red_club}</span>
+    <div className="fixed inset-0 z-40 bg-slate-950 flex flex-col overflow-hidden">
+      {/* Top bar */}
+      <div className="flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800 shrink-0">
+        <div className="flex items-center gap-3">
+          <Shield size={18} className="text-primary-400" />
+          <div>
+            <p className="text-white font-bold text-sm leading-tight">
+              {match.category_name || 'Match'}{match.round_name ? ` · ${match.round_name}` : ''}
+            </p>
+            <p className="text-slate-400 text-xs">{match.tatami_name || `Tatami ${match.tatami_number}`}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xl font-black text-red-600">{redEffective}</span>
-          <span className="text-slate-300 font-bold">–</span>
-          <span className="text-xl font-black text-blue-600">{blueEffective}</span>
-        </div>
-        <div className="flex-1 min-w-0 text-right">
-          <div className="flex items-center justify-end gap-2">
-            <span className="text-xs text-slate-400 truncate hidden sm:block">{match.blue_club}</span>
-            <span className="text-sm font-semibold text-slate-800 truncate">{match.blue_athlete_name}</span>
-            <span className="w-3 h-3 rounded-full bg-blue-500 shrink-0" />
-          </div>
+        <div className="flex items-center gap-2">
+          {match.bout_status === 'pending' && (
+            <button
+              onClick={() => handleSave('in_progress')}
+              disabled={saving}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold rounded-xl transition-colors"
+            >
+              <Play size={12} /> Démarrer
+            </button>
+          )}
+          {match.bout_status === 'in_progress' && (
+            <button
+              onClick={() => handleSave('in_progress')}
+              disabled={saving}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition-colors"
+            >
+              {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Sauvegarder
+            </button>
+          )}
+          <button
+            onClick={onClose}
+            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors"
+          >
+            <X size={16} />
+          </button>
         </div>
       </div>
 
-      {/* Expanded scoring panel */}
-      {expanded && !isLocked && (
-        <div className="border-t border-slate-100 px-4 pt-4 pb-4 space-y-4">
-          {/* Score inputs */}
-          <div className="grid grid-cols-2 gap-4 bg-slate-50 rounded-2xl p-4">
-            {/* Red side */}
+      {/* Main workstation */}
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+
+          {/* Opponent summaries */}
+          <div className="grid grid-cols-2 gap-4">
+            <OpponentSummary
+              name={match.red_athlete_name} club={match.red_club}
+              score={redScore} gamJeom={redGamJeom} effectiveScore={redEffective}
+              side="red" isWinner={winner === 'red'}
+            />
+            <OpponentSummary
+              name={match.blue_athlete_name} club={match.blue_club}
+              score={blueScore} gamJeom={blueGamJeom} effectiveScore={blueEffective}
+              side="blue" isWinner={winner === 'blue'}
+            />
+          </div>
+
+          {/* Score controls + timer */}
+          <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-start">
+            {/* Red score */}
             <div className="space-y-3">
+              <p className="text-center text-xs font-bold text-red-400 uppercase tracking-widest">Rouge — Points</p>
+              <BigScoreButton
+                value={redScore}
+                onAdd={() => !isLocked && setRedScore(s => Math.min(99, s + 1))}
+                onSub={() => !isLocked && setRedScore(s => Math.max(0, s - 1))}
+                disabled={isLocked} side="red"
+              />
+              <div className="mt-2">
+                <p className="text-center text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Gam-Jeom</p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    onClick={() => !isLocked && setRedGamJeom(s => Math.max(0, s - 1))}
+                    disabled={isLocked || redGamJeom <= 0}
+                    className="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center transition-colors disabled:opacity-30"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="text-3xl font-black text-amber-400 w-10 text-center">{redGamJeom}</span>
+                  <button
+                    onClick={() => !isLocked && setRedGamJeom(s => Math.min(99, s + 1))}
+                    disabled={isLocked}
+                    className="w-10 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center transition-colors disabled:opacity-30"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Center: timer + vs */}
+            <div className="flex flex-col items-center gap-4 pt-6">
+              <RoundTimer matchStatus={match.bout_status} />
+              <div className="text-slate-600 font-black text-2xl">VS</div>
+            </div>
+
+            {/* Blue score */}
+            <div className="space-y-3">
+              <p className="text-center text-xs font-bold text-blue-400 uppercase tracking-widest">Bleu — Points</p>
+              <BigScoreButton
+                value={blueScore}
+                onAdd={() => !isLocked && setBlueScore(s => Math.min(99, s + 1))}
+                onSub={() => !isLocked && setBlueScore(s => Math.max(0, s - 1))}
+                disabled={isLocked} side="blue"
+              />
+              <div className="mt-2">
+                <p className="text-center text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Gam-Jeom</p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    onClick={() => !isLocked && setBlueGamJeom(s => Math.max(0, s - 1))}
+                    disabled={isLocked || blueGamJeom <= 0}
+                    className="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center transition-colors disabled:opacity-30"
+                  >
+                    <Minus size={14} />
+                  </button>
+                  <span className="text-3xl font-black text-amber-400 w-10 text-center">{blueGamJeom}</span>
+                  <button
+                    onClick={() => !isLocked && setBlueGamJeom(s => Math.min(99, s + 1))}
+                    disabled={isLocked}
+                    className="w-10 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center transition-colors disabled:opacity-30"
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Winner designation */}
+          {!isLocked && (
+            <div className="space-y-2">
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-3 h-3 rounded-full bg-red-500" />
-                <p className="text-xs font-bold text-red-600 uppercase tracking-wide truncate">{match.red_athlete_name}</p>
+                <Crown size={14} className="text-slate-400" />
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Désigner le vainqueur</p>
+                {suggestedWinner && !winner && (
+                  <span className="text-xs text-amber-400 bg-amber-950/40 border border-amber-800 px-2 py-0.5 rounded-full">
+                    Suggestion: {suggestedWinner === 'red' ? match.red_athlete_name : match.blue_athlete_name}
+                  </span>
+                )}
               </div>
-              <ScoreCounter value={redScore} onChange={setRedScore} label="Points" color="red" />
-              <ScoreCounter value={redGamJeom} onChange={setRedGamJeom} label="Gam-Jeom" color="amber" />
-            </div>
-            {/* Blue side */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-end gap-2 mb-1">
-                <p className="text-xs font-bold text-blue-600 uppercase tracking-wide truncate">{match.blue_athlete_name}</p>
-                <span className="w-3 h-3 rounded-full bg-blue-500" />
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => setWinner(winner === 'red' ? '' : 'red')}
+                  className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 transition-all font-bold ${
+                    winner === 'red' ?'border-red-500 bg-red-950/50 text-red-300' :'border-slate-700 bg-slate-800/50 text-slate-400 hover:border-red-700'
+                  }`}
+                >
+                  <span className="w-4 h-4 rounded-full bg-red-500 shrink-0" />
+                  <span className="truncate text-sm">{match.red_athlete_name}</span>
+                  {winner === 'red' && <Crown size={14} className="text-red-400 ml-auto shrink-0" />}
+                </button>
+                <button
+                  onClick={() => setWinner(winner === 'blue' ? '' : 'blue')}
+                  className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border-2 transition-all font-bold ${
+                    winner === 'blue' ?'border-blue-500 bg-blue-950/50 text-blue-300' :'border-slate-700 bg-slate-800/50 text-slate-400 hover:border-blue-700'
+                  }`}
+                >
+                  <span className="w-4 h-4 rounded-full bg-blue-500 shrink-0" />
+                  <span className="truncate text-sm">{match.blue_athlete_name}</span>
+                  {winner === 'blue' && <Crown size={14} className="text-blue-400 ml-auto shrink-0" />}
+                </button>
               </div>
-              <ScoreCounter value={blueScore} onChange={setBlueScore} label="Points" color="blue" />
-              <ScoreCounter value={blueGamJeom} onChange={setBlueGamJeom} label="Gam-Jeom" color="amber" />
             </div>
-          </div>
-
-          {/* Effective score display */}
-          <div className="flex items-center justify-center gap-4 bg-white border border-slate-200 rounded-xl py-3">
-            <div className="text-center">
-              <p className="text-xs text-slate-400 mb-0.5">Score effectif</p>
-              <p className="text-3xl font-black text-red-600">{redEffective}</p>
-            </div>
-            <div className="text-slate-300 text-2xl font-bold">vs</div>
-            <div className="text-center">
-              <p className="text-xs text-slate-400 mb-0.5">Score effectif</p>
-              <p className="text-3xl font-black text-blue-600">{blueEffective}</p>
-            </div>
-          </div>
-
-          {/* Winner selection */}
-          <div>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Désigner le vainqueur</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => setWinner(winner === 'red' ? '' : 'red')}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 transition-all text-sm font-semibold ${
-                  winner === 'red' ?'border-red-400 bg-red-50 text-red-700' :'border-slate-200 bg-white text-slate-600 hover:border-red-200'
-                }`}
-              >
-                <span className="w-3 h-3 rounded-full bg-red-500 shrink-0" />
-                <span className="truncate">{match.red_athlete_name}</span>
-                {winner === 'red' && <Crown size={14} className="text-red-500 shrink-0 ml-auto" />}
-              </button>
-              <button
-                onClick={() => setWinner(winner === 'blue' ? '' : 'blue')}
-                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 transition-all text-sm font-semibold ${
-                  winner === 'blue' ?'border-blue-400 bg-blue-50 text-blue-700' :'border-slate-200 bg-white text-slate-600 hover:border-blue-200'
-                }`}
-              >
-                <span className="w-3 h-3 rounded-full bg-blue-500 shrink-0" />
-                <span className="truncate">{match.blue_athlete_name}</span>
-                {winner === 'blue' && <Crown size={14} className="text-blue-500 shrink-0 ml-auto" />}
-              </button>
-            </div>
-          </div>
+          )}
 
           {/* Notes */}
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            placeholder="Notes (DSQ, RSC, abandon, blessure…)"
-            rows={2}
-            className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-300 resize-none"
-          />
-
-          {/* Action buttons */}
-          <div className="flex gap-2 flex-wrap">
-            {match.bout_status === 'pending' && (
-              <button
-                onClick={() => handleSave('in_progress')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
-              >
-                {saving ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-                Démarrer
-              </button>
-            )}
-            {match.bout_status === 'in_progress' && (
-              <button
-                onClick={() => handleSave('in_progress')}
-                disabled={saving}
-                className="flex items-center gap-1.5 px-4 py-2 bg-slate-600 hover:bg-slate-700 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50"
-              >
-                {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                Sauvegarder
-              </button>
-            )}
-            <button
-              onClick={() => handleSave('completed')}
-              disabled={saving || !winner}
-              className="flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-              Valider résultat
-            </button>
-            <button
-              onClick={() => handleSave('cancelled')}
-              disabled={saving}
-              className="flex items-center gap-1.5 px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 ml-auto"
-            >
-              <X size={14} /> Annuler
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Completed result display */}
-      {expanded && isCompleted && (
-        <div className="border-t border-slate-100 px-4 pt-4 pb-4 space-y-3">
-          <div className="flex items-center gap-2 text-sm text-green-700 bg-green-50 border border-green-200 rounded-xl px-3 py-2.5">
-            <CheckCircle2 size={15} />
-            <span>
-              Résultat validé —{' '}
-              <strong>
-                {match.winner === 'red' ? match.red_athlete_name : match.winner === 'blue' ? match.blue_athlete_name : 'Nul'}
-              </strong>{' '}
-              remporte le match
-            </span>
-          </div>
-          {match.notes && (
-            <p className="text-xs text-slate-500 italic">{match.notes}</p>
+          {!isLocked && (
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Notes (DSQ, RSC, abandon, blessure…)"
+              rows={2}
+              className="w-full text-sm border border-slate-700 rounded-2xl px-4 py-3 bg-slate-900 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
+            />
           )}
-          <div className="flex gap-2">
+
+          {/* Completed result */}
+          {isLocked && (
+            <div className="bg-emerald-950/40 border border-emerald-700 rounded-2xl px-5 py-4 flex items-center gap-3">
+              <CheckCircle2 size={20} className="text-emerald-400 shrink-0" />
+              <div>
+                <p className="text-emerald-300 font-bold text-sm">Résultat validé</p>
+                <p className="text-slate-400 text-xs">
+                  Vainqueur : <strong className="text-white">
+                    {match.winner === 'red' ? match.red_athlete_name : match.winner === 'blue' ? match.blue_athlete_name : 'Nul'}
+                  </strong>
+                  {match.notes && ` · ${match.notes}`}
+                </p>
+              </div>
+              <button
+                onClick={() => onUpdate(match.id, { bout_status: 'in_progress', winner: 'none' })}
+                className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
+              >
+                <RotateCcw size={12} /> Rouvrir
+              </button>
+            </div>
+          )}
+
+          {/* Validate result CTA */}
+          {!isLocked && (
             <button
-              onClick={() => onUpdate(match.id, { bout_status: 'in_progress', winner: 'none' })}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              onClick={() => setShowConfirm(true)}
+              disabled={!winner || saving}
+              className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base transition-all active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/40"
             >
-              <RotateCcw size={12} /> Rouvrir
+              <CheckCircle2 size={20} /> Valider le résultat du match
             </button>
-            <button
-              onClick={handleDelete}
-              disabled={deleting}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors ml-auto"
-            >
-              {deleting ? <Loader2 size={12} className="animate-spin" /> : <X size={12} />} Supprimer
-            </button>
-          </div>
+          )}
         </div>
+      </div>
+
+      {/* Confirmation overlay */}
+      {showConfirm && (
+        <ResultConfirmOverlay
+          match={match}
+          redScore={redScore} blueScore={blueScore}
+          redGamJeom={redGamJeom} blueGamJeom={blueGamJeom}
+          redEffective={redEffective} blueEffective={blueEffective}
+          winner={winner}
+          onConfirm={handleConfirmResult}
+          onCancel={() => setShowConfirm(false)}
+          saving={saving}
+        />
       )}
     </div>
   );
 }
 
-// ─── New Match Form ───────────────────────────────────────────────────────────
+// ─── Match Queue Item ─────────────────────────────────────────────────────────
+
+function MatchQueueItem({
+  match, isActive, onClick,
+}: {
+  match: LiveMatch; isActive: boolean; onClick: () => void;
+}) {
+  const redEffective = match.red_score + Math.floor(match.blue_gam_jeom / 2);
+  const blueEffective = match.blue_score + Math.floor(match.red_gam_jeom / 2);
+
+  const statusDot: Record<MatchStatus, string> = {
+    pending: 'bg-slate-500',
+    in_progress: 'bg-amber-400 animate-pulse',
+    completed: 'bg-emerald-500',
+    cancelled: 'bg-red-500',
+  };
+
+  return (
+    <button
+      onClick={onClick}
+      className={`w-full text-left px-3 py-3 rounded-xl border transition-all ${
+        isActive
+          ? 'border-primary-500 bg-primary-950/40'
+          : match.bout_status === 'in_progress' ?'border-amber-700/60 bg-amber-950/20 hover:border-amber-600'
+          : match.bout_status === 'completed' ?'border-emerald-800/40 bg-emerald-950/10 hover:border-emerald-700' :'border-slate-700 bg-slate-800/40 hover:border-slate-600'
+      }`}
+    >
+      <div className="flex items-center gap-2 mb-1.5">
+        <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot[match.bout_status]}`} />
+        <span className="text-xs text-slate-400 truncate flex-1">
+          {match.category_name || '—'}{match.round_name ? ` · ${match.round_name}` : ''}
+        </span>
+        {isActive && <ChevronRight size={12} className="text-primary-400 shrink-0" />}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 mb-0.5">
+            <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
+            <span className="text-xs text-slate-200 font-semibold truncate">{match.red_athlete_name}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+            <span className="text-xs text-slate-200 font-semibold truncate">{match.blue_athlete_name}</span>
+          </div>
+        </div>
+        {match.bout_status !== 'pending' && (
+          <div className="text-right shrink-0">
+            <span className="text-sm font-black text-red-400">{redEffective}</span>
+            <span className="text-slate-600 mx-1">–</span>
+            <span className="text-sm font-black text-blue-400">{blueEffective}</span>
+          </div>
+        )}
+        {match.bout_status === 'completed' && match.winner !== 'none' && (
+          <Trophy size={12} className="text-amber-400 shrink-0" />
+        )}
+      </div>
+    </button>
+  );
+}
+
+// ─── New Match Modal ──────────────────────────────────────────────────────────
 
 function NewMatchModal({
-  competitionId,
-  onClose,
-  onCreated,
-  addToast,
+  competitionId, onClose, onCreated, addToast,
 }: {
-  competitionId: string | null;
-  onClose: () => void;
-  onCreated: () => void;
-  addToast: (t: { type: string; message: string }) => void;
+  competitionId: string | null; onClose: () => void;
+  onCreated: () => void; addToast: (t: { type: string; message: string }) => void;
 }) {
   const supabase = createClient();
   const [form, setForm] = useState<NewMatchForm>({
-    red_athlete_name: '',
-    red_club: '',
-    blue_athlete_name: '',
-    blue_club: '',
-    category_name: '',
-    round_name: '',
-    tatami_number: '1',
-    tatami_name: 'Tatami 1',
+    red_athlete_name: '', red_club: '',
+    blue_athlete_name: '', blue_club: '',
+    category_name: '', round_name: '',
+    tatami_number: '1', tatami_name: 'Tatami 1',
   });
   const [saving, setSaving] = useState(false);
-
   const set = (k: keyof NewMatchForm, v: string) => setForm(f => ({ ...f, [k]: v }));
 
   const handleCreate = async () => {
@@ -413,8 +654,7 @@ function NewMatchModal({
     setSaving(true);
     const { error } = await supabase.from('referee_bouts').insert({
       competition_id: competitionId || null,
-      bout_type: 'kyorugi',
-      bout_status: 'pending',
+      bout_type: 'kyorugi', bout_status: 'pending',
       red_athlete_name: form.red_athlete_name.trim(),
       red_club: form.red_club.trim() || null,
       blue_athlete_name: form.blue_athlete_name.trim(),
@@ -423,118 +663,69 @@ function NewMatchModal({
       round_name: form.round_name.trim() || null,
       tatami_number: parseInt(form.tatami_number) || 1,
       tatami_name: form.tatami_name.trim() || null,
-      red_score: 0,
-      blue_score: 0,
-      red_gam_jeom: 0,
-      blue_gam_jeom: 0,
-      winner: 'none',
-      duration_secs: 0,
-      time_remaining_secs: 120,
-      is_running: false,
+      red_score: 0, blue_score: 0,
+      red_gam_jeom: 0, blue_gam_jeom: 0,
+      winner: 'none', duration_secs: 0,
+      time_remaining_secs: 120, is_running: false,
     });
     setSaving(false);
-    if (error) {
-      addToast({ type: 'error', message: error.message });
-      return;
-    }
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
     addToast({ type: 'success', message: 'Match créé avec succès' });
     onCreated();
     onClose();
   };
 
-  const inputCls = 'w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white';
+  const inputCls = 'w-full px-3 py-2.5 rounded-xl border border-slate-600 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-slate-800';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-5 border-b border-slate-100 sticky top-0 bg-white z-10">
-          <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
-            <Swords size={16} className="text-primary-600" /> Nouveau match
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
+          <h3 className="text-base font-bold text-white flex items-center gap-2">
+            <Swords size={16} className="text-primary-400" /> Nouveau match
           </h3>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400">
-            <X size={16} />
-          </button>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400"><X size={16} /></button>
         </div>
         <div className="p-5 space-y-4">
-          {/* Red athlete */}
-          <div className="bg-red-50 border border-red-100 rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-3 h-3 rounded-full bg-red-500" />
-              <p className="text-sm font-bold text-red-700">Athlète Rouge</p>
-            </div>
+          <div className="bg-red-950/30 border border-red-900/50 rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-red-500" /><p className="text-sm font-bold text-red-400">Athlète Rouge</p></div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nom *</label>
-                <input className={inputCls} placeholder="Nom complet" value={form.red_athlete_name}
-                  onChange={e => set('red_athlete_name', e.target.value)} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Club</label>
-                <input className={inputCls} placeholder="Club" value={form.red_club}
-                  onChange={e => set('red_club', e.target.value)} />
-              </div>
+              <div><label className="block text-xs font-semibold text-slate-400 mb-1">Nom *</label><input className={inputCls} placeholder="Nom complet" value={form.red_athlete_name} onChange={e => set('red_athlete_name', e.target.value)} /></div>
+              <div><label className="block text-xs font-semibold text-slate-400 mb-1">Club</label><input className={inputCls} placeholder="Club" value={form.red_club} onChange={e => set('red_club', e.target.value)} /></div>
             </div>
           </div>
-
-          {/* Blue athlete */}
-          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-3 h-3 rounded-full bg-blue-500" />
-              <p className="text-sm font-bold text-blue-700">Athlète Bleu</p>
-            </div>
+          <div className="bg-blue-950/30 border border-blue-900/50 rounded-xl p-4 space-y-3">
+            <div className="flex items-center gap-2"><span className="w-3 h-3 rounded-full bg-blue-500" /><p className="text-sm font-bold text-blue-400">Athlète Bleu</p></div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nom *</label>
-                <input className={inputCls} placeholder="Nom complet" value={form.blue_athlete_name}
-                  onChange={e => set('blue_athlete_name', e.target.value)} />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Club</label>
-                <input className={inputCls} placeholder="Club" value={form.blue_club}
-                  onChange={e => set('blue_club', e.target.value)} />
-              </div>
+              <div><label className="block text-xs font-semibold text-slate-400 mb-1">Nom *</label><input className={inputCls} placeholder="Nom complet" value={form.blue_athlete_name} onChange={e => set('blue_athlete_name', e.target.value)} /></div>
+              <div><label className="block text-xs font-semibold text-slate-400 mb-1">Club</label><input className={inputCls} placeholder="Club" value={form.blue_club} onChange={e => set('blue_club', e.target.value)} /></div>
             </div>
           </div>
-
-          {/* Match details */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Catégorie</label>
+            <div><label className="block text-xs font-semibold text-slate-400 mb-1">Catégorie</label>
               <select className={inputCls} value={form.category_name} onChange={e => set('category_name', e.target.value)}>
                 <option value="">— Sélectionner —</option>
                 {CATEGORY_OPTIONS.map(c => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Round</label>
+            <div><label className="block text-xs font-semibold text-slate-400 mb-1">Round</label>
               <select className={inputCls} value={form.round_name} onChange={e => set('round_name', e.target.value)}>
                 <option value="">— Sélectionner —</option>
                 {ROUND_OPTIONS.map(r => <option key={r} value={r}>{r}</option>)}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">N° Tatami</label>
-              <input type="number" min="1" max="20" className={inputCls} value={form.tatami_number}
-                onChange={e => set('tatami_number', e.target.value)} />
+            <div><label className="block text-xs font-semibold text-slate-400 mb-1">N° Tatami</label>
+              <input type="number" min="1" max="20" className={inputCls} value={form.tatami_number} onChange={e => set('tatami_number', e.target.value)} />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Nom Tatami</label>
-              <input className={inputCls} placeholder="ex: Tatami A" value={form.tatami_name}
-                onChange={e => set('tatami_name', e.target.value)} />
+            <div><label className="block text-xs font-semibold text-slate-400 mb-1">Nom Tatami</label>
+              <input className={inputCls} placeholder="ex: Tatami A" value={form.tatami_name} onChange={e => set('tatami_name', e.target.value)} />
             </div>
           </div>
         </div>
-        <div className="flex gap-3 p-5 pt-0 sticky bottom-0 bg-white border-t border-slate-100">
-          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50">
-            Annuler
-          </button>
-          <button
-            onClick={handleCreate}
-            disabled={saving}
-            className="flex-1 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-bold hover:bg-primary-700 disabled:opacity-50 flex items-center justify-center gap-2"
-          >
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-            Créer le match
+        <div className="flex gap-3 p-5 pt-0 sticky bottom-0 bg-slate-900 border-t border-slate-800">
+          <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-slate-700 text-sm font-semibold text-slate-400 hover:bg-slate-800">Annuler</button>
+          <button onClick={handleCreate} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-bold hover:bg-primary-700 disabled:opacity-50 flex items-center justify-center gap-2">
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Créer le match
           </button>
         </div>
       </div>
@@ -557,54 +748,31 @@ export default function LiveMatchScoreRecorderPage() {
   const [showNewModal, setShowNewModal] = useState(false);
   const [filterStatus, setFilterStatus] = useState<MatchStatus | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0 });
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
-  // ── Load competitions ──
   const loadCompetitions = useCallback(async () => {
-    const { data } = await supabase
-      .from('competitions')
-      .select('id, name, date_start, city, status')
+    const { data } = await supabase.from('competitions').select('id, name, date_start, city, status')
       .in('status', ['active', 'in_progress', 'ongoing', 'published', 'open'])
-      .order('date_start', { ascending: false })
-      .limit(20);
+      .order('date_start', { ascending: false }).limit(20);
     if (data && data.length > 0) {
-      setCompetitions(data);
-      setSelectedCompId(data[0].id);
+      setCompetitions(data); setSelectedCompId(data[0].id);
     } else {
-      // Load any competitions if no active ones
-      const { data: all } = await supabase
-        .from('competitions')
-        .select('id, name, date_start, city, status')
-        .order('date_start', { ascending: false })
-        .limit(10);
-      if (all) {
-        setCompetitions(all);
-        if (all.length > 0) setSelectedCompId(all[0].id);
-      }
+      const { data: all } = await supabase.from('competitions').select('id, name, date_start, city, status')
+        .order('date_start', { ascending: false }).limit(10);
+      if (all) { setCompetitions(all); if (all.length > 0) setSelectedCompId(all[0].id); }
     }
   }, [supabase]);
 
-  // ── Load matches ──
   const loadMatches = useCallback(async () => {
     setLoading(true);
-    let query = supabase
-      .from('referee_bouts')
-      .select('*')
-      .eq('bout_type', 'kyorugi')
-      .order('created_at', { ascending: false });
-
-    if (selectedCompId) {
-      query = query.eq('competition_id', selectedCompId);
-    }
-
+    let query = supabase.from('referee_bouts').select('*').eq('bout_type', 'kyorugi').order('created_at', { ascending: false });
+    if (selectedCompId) query = query.eq('competition_id', selectedCompId);
     const { data, error } = await query;
     setLoading(false);
-    if (error) {
-      addToast({ type: 'error', message: error.message });
-      return;
-    }
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
     const rows = (data || []) as LiveMatch[];
     setMatches(rows);
     setStats({
@@ -615,64 +783,36 @@ export default function LiveMatchScoreRecorderPage() {
     });
   }, [supabase, selectedCompId, addToast]);
 
-  // ── Realtime subscription ──
   const setupRealtime = useCallback(() => {
-    if (channelRef.current) {
-      supabase.removeChannel(channelRef.current);
-    }
-    const channel = supabase
-      .channel('live-match-recorder')
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'referee_bouts',
-      }, () => {
-        loadMatches();
-      })
-      .subscribe(status => {
-        setIsOnline(status === 'SUBSCRIBED');
-      });
+    if (channelRef.current) supabase.removeChannel(channelRef.current);
+    const channel = supabase.channel('live-match-recorder')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referee_bouts' }, () => loadMatches())
+      .subscribe(status => setIsOnline(status === 'SUBSCRIBED'));
     channelRef.current = channel;
   }, [supabase, loadMatches]);
 
+  useEffect(() => { loadCompetitions(); }, [loadCompetitions]);
   useEffect(() => {
-    loadCompetitions();
-  }, [loadCompetitions]);
-
-  useEffect(() => {
-    loadMatches();
-    setupRealtime();
-    return () => {
-      if (channelRef.current) supabase.removeChannel(channelRef.current);
-    };
+    loadMatches(); setupRealtime();
+    return () => { if (channelRef.current) supabase.removeChannel(channelRef.current); };
   }, [loadMatches, setupRealtime]);
 
-  // ── Update match ──
   const handleUpdate = useCallback(async (id: string, updates: Partial<LiveMatch>) => {
-    const { error } = await supabase
-      .from('referee_bouts')
-      .update({ ...updates, updated_at: new Date().toISOString() })
-      .eq('id', id);
-    if (error) {
-      addToast({ type: 'error', message: error.message });
-      return;
-    }
+    const { error } = await supabase.from('referee_bouts').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
     addToast({ type: 'success', message: 'Match mis à jour' });
     await loadMatches();
   }, [supabase, addToast, loadMatches]);
 
-  // ── Delete match ──
   const handleDelete = useCallback(async (id: string) => {
+    if (!confirm('Supprimer ce match ?')) return;
     const { error } = await supabase.from('referee_bouts').delete().eq('id', id);
-    if (error) {
-      addToast({ type: 'error', message: error.message });
-      return;
-    }
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
     addToast({ type: 'success', message: 'Match supprimé' });
+    if (activeMatchId === id) setActiveMatchId(null);
     await loadMatches();
-  }, [supabase, addToast, loadMatches]);
+  }, [supabase, addToast, loadMatches, activeMatchId]);
 
-  // ── Filtered matches ──
   const filteredMatches = matches.filter(m => {
     const statusOk = filterStatus === 'all' || m.bout_status === filterStatus;
     const searchOk = !searchQuery ||
@@ -684,8 +824,10 @@ export default function LiveMatchScoreRecorderPage() {
     return statusOk && searchOk;
   });
 
+  const activeMatch = activeMatchId ? matches.find(m => m.id === activeMatchId) : null;
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-950">
       <TopBar />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
@@ -698,48 +840,49 @@ export default function LiveMatchScoreRecorderPage() {
         />
       )}
 
-      <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
+      {activeMatch && (
+        <ActiveMatchWorkstation
+          match={activeMatch}
+          onUpdate={handleUpdate}
+          onClose={() => setActiveMatchId(null)}
+        />
+      )}
+
+      <div className="max-w-6xl mx-auto px-4 py-6">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <Swords size={22} className="text-primary-600" />
-              <h1 className="text-2xl font-black text-slate-900">Saisie Scores Live</h1>
+              <Shield size={22} className="text-primary-400" />
+              <h1 className="text-2xl font-black text-white">Poste Arbitre</h1>
               <span className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${
-                isOnline ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'
+                isOnline ? 'bg-emerald-900/60 text-emerald-400 border border-emerald-800' : 'bg-red-900/60 text-red-400 border border-red-800'
               }`}>
                 {isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
                 {isOnline ? 'Temps réel' : 'Hors ligne'}
               </span>
             </div>
-            <p className="text-sm text-slate-500">Enregistrement des scores, vainqueurs et statuts de matchs en direct</p>
+            <p className="text-sm text-slate-500">Station de travail dédiée — saisie des scores, chrono et validation des résultats</p>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              onClick={loadMatches}
-              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 transition-colors"
-              title="Actualiser"
-            >
+            <button onClick={loadMatches} className="p-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-400 transition-colors" title="Actualiser">
               <RefreshCw size={16} />
             </button>
-            <button
-              onClick={() => setShowNewModal(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition-colors shadow-sm"
-            >
+            <button onClick={() => setShowNewModal(true)} className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-bold rounded-xl transition-colors shadow-sm">
               <Plus size={16} /> Nouveau match
             </button>
           </div>
         </div>
 
-        {/* Stats cards */}
-        <div className="grid grid-cols-4 gap-3">
+        {/* Stats */}
+        <div className="grid grid-cols-4 gap-3 mb-6">
           {[
-            { label: 'Total', value: stats.total, color: 'bg-slate-100 text-slate-700', icon: <Swords size={14} /> },
-            { label: 'En attente', value: stats.pending, color: 'bg-slate-100 text-slate-600', icon: <Clock size={14} /> },
-            { label: 'En cours', value: stats.inProgress, color: 'bg-amber-100 text-amber-700', icon: <Zap size={14} /> },
-            { label: 'Terminés', value: stats.completed, color: 'bg-green-100 text-green-700', icon: <Trophy size={14} /> },
+            { label: 'Total', value: stats.total, color: 'bg-slate-800 text-slate-300 border-slate-700', icon: <ListOrdered size={14} /> },
+            { label: 'En attente', value: stats.pending, color: 'bg-slate-800 text-slate-400 border-slate-700', icon: <Clock size={14} /> },
+            { label: 'En cours', value: stats.inProgress, color: 'bg-amber-950/60 text-amber-400 border-amber-800', icon: <Zap size={14} /> },
+            { label: 'Terminés', value: stats.completed, color: 'bg-emerald-950/60 text-emerald-400 border-emerald-800', icon: <Trophy size={14} /> },
           ].map(s => (
-            <div key={s.label} className={`rounded-2xl p-3 ${s.color} flex flex-col items-center gap-1`}>
+            <div key={s.label} className={`rounded-2xl p-3 border ${s.color} flex flex-col items-center gap-1`}>
               {s.icon}
               <p className="text-2xl font-black">{s.value}</p>
               <p className="text-xs font-semibold opacity-80">{s.label}</p>
@@ -747,95 +890,125 @@ export default function LiveMatchScoreRecorderPage() {
           ))}
         </div>
 
-        {/* Competition selector */}
-        {competitions.length > 0 && (
-          <div className="bg-white border border-slate-200 rounded-2xl p-4">
-            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Compétition</label>
-            <select
-              value={selectedCompId}
-              onChange={e => setSelectedCompId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white"
-            >
-              <option value="">— Tous les matchs —</option>
-              {competitions.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name}{c.city ? ` · ${c.city}` : ''}{c.date_start ? ` (${new Date(c.date_start).toLocaleDateString('fr-FR')})` : ''}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+        <div className="grid grid-cols-[280px_1fr] gap-5">
+          {/* Left sidebar: queue */}
+          <div className="space-y-4">
+            {/* Competition selector */}
+            {competitions.length > 0 && (
+              <div className="bg-slate-900 border border-slate-700 rounded-2xl p-4">
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Compétition</label>
+                <select
+                  value={selectedCompId}
+                  onChange={e => setSelectedCompId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-700 text-sm text-slate-200 bg-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  <option value="">— Tous les matchs —</option>
+                  {competitions.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}{c.city ? ` · ${c.city}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-        {/* Filters */}
-        <div className="flex gap-2 flex-wrap items-center">
-          <div className="relative flex-1 min-w-48">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Rechercher un athlète, club…"
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-300"
-            />
-          </div>
-          <div className="flex gap-1.5">
-            {(['all', 'pending', 'in_progress', 'completed'] as const).map(s => (
-              <button
-                key={s}
-                onClick={() => setFilterStatus(s)}
-                className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                  filterStatus === s
-                    ? 'bg-primary-600 text-white' :'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {s === 'all' ? 'Tous' : s === 'pending' ? 'En attente' : s === 'in_progress' ? 'En cours' : 'Terminés'}
-              </button>
-            ))}
-          </div>
-        </div>
+            {/* Search + filter */}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="text"
+                  placeholder="Rechercher…"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-700 text-sm bg-slate-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div className="flex gap-1 flex-wrap">
+                {(['all', 'pending', 'in_progress', 'completed'] as const).map(s => (
+                  <button
+                    key={s}
+                    onClick={() => setFilterStatus(s)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                      filterStatus === s ? 'bg-primary-600 text-white' : 'bg-slate-800 border border-slate-700 text-slate-400 hover:bg-slate-700'
+                    }`}
+                  >
+                    {s === 'all' ? 'Tous' : s === 'pending' ? 'Attente' : s === 'in_progress' ? 'En cours' : 'Terminés'}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {/* Match list */}
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 size={28} className="animate-spin text-primary-500" />
+            {/* Match queue */}
+            <div className="bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-800 flex items-center gap-2">
+                <ListOrdered size={14} className="text-slate-400" />
+                <span className="text-xs font-bold text-slate-400 uppercase tracking-wide">File des matchs</span>
+                <span className="ml-auto text-xs text-slate-600">{filteredMatches.length}</span>
+              </div>
+              <div className="p-2 space-y-1.5 max-h-[calc(100vh-420px)] overflow-y-auto">
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 size={20} className="animate-spin text-primary-500" />
+                  </div>
+                ) : filteredMatches.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Swords size={28} className="text-slate-700 mx-auto mb-2" />
+                    <p className="text-slate-500 text-xs">Aucun match</p>
+                    <button onClick={() => setShowNewModal(true)} className="mt-3 text-xs text-primary-400 hover:text-primary-300 font-semibold flex items-center gap-1 mx-auto">
+                      <Plus size={12} /> Créer un match
+                    </button>
+                  </div>
+                ) : (
+                  filteredMatches.map(m => (
+                    <MatchQueueItem
+                      key={m.id}
+                      match={m}
+                      isActive={activeMatchId === m.id}
+                      onClick={() => setActiveMatchId(activeMatchId === m.id ? null : m.id)}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
           </div>
-        ) : filteredMatches.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
-            <Swords size={40} className="text-slate-300 mx-auto mb-3" />
-            <p className="text-slate-500 font-semibold">Aucun match trouvé</p>
-            <p className="text-sm text-slate-400 mt-1">
-              {matches.length === 0
-                ? 'Créez votre premier match pour commencer la saisie des scores' :'Aucun match ne correspond aux filtres sélectionnés'}
-            </p>
-            {matches.length === 0 && (
-              <button
-                onClick={() => setShowNewModal(true)}
-                className="mt-4 flex items-center gap-2 px-4 py-2 bg-primary-600 text-white text-sm font-bold rounded-xl mx-auto hover:bg-primary-700 transition-colors"
-              >
-                <Plus size={14} /> Créer un match
-              </button>
+
+          {/* Right: workstation prompt */}
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl flex flex-col items-center justify-center min-h-[500px] p-8 text-center">
+            {activeMatchId && !activeMatch ? (
+              <Loader2 size={32} className="animate-spin text-primary-500" />
+            ) : (
+              <>
+                <div className="w-20 h-20 rounded-3xl bg-slate-800 border border-slate-700 flex items-center justify-center mb-5">
+                  <Shield size={36} className="text-slate-600" />
+                </div>
+                <h2 className="text-xl font-black text-white mb-2">Station Arbitre</h2>
+                <p className="text-slate-500 text-sm max-w-xs mb-6">
+                  Sélectionnez un match dans la file pour ouvrir le poste de travail plein écran avec chrono, scores et validation.
+                </p>
+                <div className="grid grid-cols-3 gap-3 w-full max-w-sm text-left">
+                  {[
+                    { icon: <Timer size={16} className="text-emerald-400" />, label: 'Chrono du round', desc: 'Démarrer / pause / reset' },
+                    { icon: <Swords size={16} className="text-red-400" />, label: 'Scores en direct', desc: 'Points + Gam-Jeom' },
+                    { icon: <CheckCircle2 size={16} className="text-amber-400" />, label: 'Validation', desc: 'Confirmation instantanée' },
+                  ].map(f => (
+                    <div key={f.label} className="bg-slate-800/60 border border-slate-700 rounded-xl p-3">
+                      <div className="mb-2">{f.icon}</div>
+                      <p className="text-xs font-bold text-slate-300">{f.label}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">{f.desc}</p>
+                    </div>
+                  ))}
+                </div>
+                {stats.inProgress > 0 && (
+                  <div className="mt-5 flex items-center gap-2 text-xs text-amber-400 bg-amber-950/30 border border-amber-800/50 px-3 py-2 rounded-xl">
+                    <Zap size={12} className="animate-pulse" />
+                    {stats.inProgress} match{stats.inProgress > 1 ? 's' : ''} en cours — sélectionnez-en un
+                  </div>
+                )}
+              </>
             )}
           </div>
-        ) : (
-          <div className="space-y-3">
-            {filteredMatches.map(match => (
-              <MatchCard
-                key={match.id}
-                match={match}
-                onUpdate={handleUpdate}
-                onDelete={handleDelete}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Summary footer */}
-        {filteredMatches.length > 0 && (
-          <div className="text-center text-xs text-slate-400 pb-4">
-            {filteredMatches.length} match{filteredMatches.length > 1 ? 's' : ''} affiché{filteredMatches.length > 1 ? 's' : ''}
-            {filterStatus !== 'all' || searchQuery ? ` (filtrés sur ${matches.length} total)` : ''}
-          </div>
-        )}
+        </div>
       </div>
     </div>
   );
