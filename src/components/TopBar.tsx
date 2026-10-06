@@ -98,6 +98,7 @@ const navLinks = [
   { label: 'Saisie Scores Poomsae — Technique, Présentation & Précision (Staff)', href: '/staff-poomsae-scoring', key: 'nav-staff-poomsae-scoring' },
   { label: 'Saisie Scores Cassé — Puissance, Précision & Difficulté (Staff)', href: '/staff-casse-scoring', key: 'nav-staff-casse-scoring' },
   { label: '✦ Résultats Matchs en Direct — Kyorugi, Poomsae & Cassé (Staff)', href: '/staff-live-match-results', key: 'nav-staff-live-match-results' },
+  { label: '✦ Saisie Scores Live Compétition — Points, Gam-Jeom, Vainqueurs & Statuts Matchs (Temps Réel)', href: '/live-match-score-recorder', key: 'nav-live-match-score-recorder' },
   { label: 'Scores en Direct — Athlètes & Coaches (Kyorugi, Poomsae par Catégorie)', href: '/athlete-coach-live-scores', key: 'nav-athlete-coach-live-scores' },
   { label: 'Espace Arbitre', href: '/referee-dashboard', key: 'nav-referee-dashboard' },
   { label: 'Espace Arbitre — Compétitions & Scores', href: '/referee-competition-hub', key: 'nav-referee-competition-hub' },

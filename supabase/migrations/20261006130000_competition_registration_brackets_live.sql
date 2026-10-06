@@ -52,8 +52,26 @@ CREATE POLICY "car_auth_delete"
   FOR DELETE TO authenticated USING (true);
 
 -- Enable realtime on key tables
-ALTER PUBLICATION supabase_realtime ADD TABLE public.competition_athlete_registrations;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.kyorugi_match_pairings;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'competition_athlete_registrations'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.competition_athlete_registrations;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'kyorugi_match_pairings'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.kyorugi_match_pairings;
+  END IF;
+END $$;
 
 -- Seed sample registrations if competitions exist
 DO $$
