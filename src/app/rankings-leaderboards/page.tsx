@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Trophy, Star, Award, RefreshCw, TrendingUp, BarChart2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import AthleteDetailModal from './components/AthleteDetailModal';
 
 import { useBatchedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
 
@@ -70,6 +71,7 @@ export default function RankingsLeaderboardsPage() {
   const [entityFilter, setEntityFilter] = useState<string>('all');
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'leaderboards' | 'results'>('leaderboards');
+  const [selectedAthlete, setSelectedAthlete] = useState<{ name: string; club?: string } | null>(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -292,14 +294,24 @@ export default function RankingsLeaderboardsPage() {
                     <tbody className="divide-y divide-navy-50">
                       {filteredLB.map(entry => {
                         const medalCfg = medalColors[entry.rank_position as keyof typeof medalColors];
+                        const isAthlete = entry.entity_type === 'athlete';
                         return (
-                          <tr key={entry.id} className={`hover:bg-slate-50 transition-colors ${entry.rank_position <= 3 ? (medalCfg?.bg || '') : ''}`}>
+                          <tr
+                            key={entry.id}
+                            onClick={() => isAthlete && setSelectedAthlete({ name: entry.entity_name })}
+                            className={`transition-colors ${entry.rank_position <= 3 ? (medalCfg?.bg || '') : ''} ${isAthlete ? 'cursor-pointer hover:bg-primary-50' : 'hover:bg-slate-50'}`}
+                          >
                             <td className="px-4 py-3">
                               <div className={`w-8 h-8 rounded-full flex items-center justify-center font-800 text-sm ${entry.rank_position === 1 ? 'bg-yellow-100 text-yellow-700' : entry.rank_position === 2 ? 'bg-slate-100 text-slate-600' : entry.rank_position === 3 ? 'bg-orange-100 text-orange-700' : 'bg-navy-50 text-navy-600'}`}>
                                 {entry.rank_position <= 3 ? (medalCfg?.icon || entry.rank_position) : entry.rank_position}
                               </div>
                             </td>
-                            <td className="px-4 py-3 font-700 text-navy-800">{entry.entity_name}</td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                <span className="font-700 text-navy-800">{entry.entity_name}</span>
+                                {isAthlete && <span className="text-xs text-primary-400 opacity-0 group-hover:opacity-100">→</span>}
+                              </div>
+                            </td>
                             <td className="px-4 py-3">
                               <span className="px-2 py-0.5 rounded-lg bg-navy-50 text-navy-600 text-xs font-600 capitalize">{entry.entity_type}</span>
                             </td>
@@ -330,7 +342,11 @@ export default function RankingsLeaderboardsPage() {
               </div>
               <div className="divide-y divide-navy-50">
                 {topAthletes.slice(0, 10).map((a, idx) => (
-                  <div key={a.name} className="px-5 py-3 flex items-center gap-3">
+                  <div
+                    key={a.name}
+                    onClick={() => setSelectedAthlete({ name: a.name, club: a.club })}
+                    className="px-5 py-3 flex items-center gap-3 cursor-pointer hover:bg-primary-50 transition-colors"
+                  >
                     <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-800 ${idx === 0 ? 'bg-yellow-100 text-yellow-700' : idx === 1 ? 'bg-slate-100 text-slate-600' : idx === 2 ? 'bg-orange-100 text-orange-700' : 'bg-navy-50 text-navy-500'}`}>{idx + 1}</span>
                     <div className="flex-1 min-w-0">
                       <div className="font-600 text-navy-800 text-sm truncate">{a.name}</div>
@@ -396,6 +412,14 @@ export default function RankingsLeaderboardsPage() {
           </div>
         )}
       </div>
+
+      {selectedAthlete && (
+        <AthleteDetailModal
+          athleteName={selectedAthlete.name}
+          athleteClub={selectedAthlete.club}
+          onClose={() => setSelectedAthlete(null)}
+        />
+      )}
     </div>
   );
 }
