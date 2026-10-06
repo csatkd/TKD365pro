@@ -106,10 +106,10 @@ export function useRealtimeDashboard(userId?: string | null): DashboardRealtimeS
       usersRes,
       rankingsRes,
     ] = await Promise.all([
-      // Active (sent) broadcasts
+      // Active (sent) broadcasts — use federation_broadcasts table
       supabase
-        .from('broadcasts')
-        .select('id, title, broadcast_type, sent_at')
+        .from('federation_broadcasts')
+        .select('id, subject, broadcast_type, sent_at')
         .eq('status', 'sent')
         .order('sent_at', { ascending: false })
         .limit(10),
@@ -196,7 +196,7 @@ export function useRealtimeDashboard(userId?: string | null): DashboardRealtimeS
 
     setState({
       activeBroadcastCount: broadcasts.length,
-      latestBroadcastTitle: latest?.title ?? null,
+      latestBroadcastTitle: latest?.subject ?? null,
       latestBroadcastType: latest?.broadcast_type ?? null,
       totalRegistrations: totalRegRes.count ?? 0,
       recentRegistrations: recentRegRes.count ?? 0,
@@ -215,10 +215,10 @@ export function useRealtimeDashboard(userId?: string | null): DashboardRealtimeS
 
     const supabase = createClient();
 
-    // Channel 1: broadcasts
+    // Channel 1: federation_broadcasts
     const broadcastChannel = supabase
-      .channel('rt:dashboard:broadcasts')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'broadcasts' }, () => {
+      .channel('rt:dashboard:federation_broadcasts')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'federation_broadcasts' }, () => {
         fetchAll();
       })
       .subscribe();
