@@ -94,6 +94,7 @@ const navLinks = [
   { label: 'Générateur Brackets & Appariements — Auto-Seeding par Grade & Catégorie (Staff)', href: '/staff-bracket-generator', key: 'nav-staff-bracket-generator' },
   { label: '✦ Gestion Brackets Tournoi — Création, Auto-Seeding par Rang/Poids/Catégorie, Tatamis & Statuts Temps Réel (Admin/Coach)', href: '/tournament-bracket-management', key: 'nav-tournament-bracket-management' },
   { label: '✦ Brackets Tournoi Staff Fédéral — Pools Catégories Poids, Seeding, Édition & Avancement Rounds Temps Réel', href: '/federation-tournament-brackets', key: 'nav-federation-tournament-brackets' },
+  { label: '✦ Calendrier Tournoi — Planification Matchs, Rings & Appariements Athlètes par Pool Bracket (Staff Fédéral)', href: '/tournament-match-calendar', key: 'nav-tournament-match-calendar' },
   { label: 'Éditeur Visuel Brackets — Tirages → Tatami, Drag-Drop, Rings & Sync Tableau de Scores', href: '/bracket-visual-editor', key: 'nav-bracket-visual-editor' },
   { label: '✦ Interface Juge & Scoreur — Saisie Scores Kyorugi/Poomsae/Cassé & Diffusion Temps Réel (Coachs & Athlètes)', href: '/judge-scorer-interface', key: 'nav-judge-scorer-interface' },
   { label: '✦ Enregistrement Scores Combats — Saisie Arbitres, Médailles, Résultats & Brackets Tournoi (Toutes Disciplines)', href: '/bout-scores-recorder', key: 'nav-bout-scores-recorder' },
