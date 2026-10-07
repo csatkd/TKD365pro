@@ -37,8 +37,8 @@ export default function BrandPanel() {
           </div>
 
           {/* Hero text */}
-          <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold">
-            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autres activités</span> de Taekwondo avec professionnalisme
+          <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold text-center">
+            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif<br />&nbsp;et autres activités</span> de Taekwondo avec professionnalisme
           </h1>
           <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
 
