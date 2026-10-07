@@ -161,7 +161,7 @@ export default function EventCreateEditModal({
       entry_fee: form.entry_fee,
     };
 
-    let error;
+    let error: Error | null = null;
     if (isEdit) {
       ({ error } = await supabase.from('competitions').update(payload).eq('id', event!.id));
     } else {
@@ -170,7 +170,7 @@ export default function EventCreateEditModal({
 
     setSaving(false);
     if (error) {
-      addToast({ type: 'error', message: error.message });
+      addToast({ type: 'error', message: (error as any).message });
     } else {
       addToast({
         type: 'success',

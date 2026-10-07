@@ -45,13 +45,13 @@ CREATE OR REPLACE VIEW public.tournament_ring_status AS
 SELECT
   lms.competition_id,
   lms.tatami_number AS ring_number,
-  lms.tatami_name AS ring_name,
+  CONCAT('Ring ', lms.tatami_number) AS ring_name,
   COUNT(*) FILTER (WHERE lms.bout_status = 'in_progress') AS active_matches,
   COUNT(*) FILTER (WHERE lms.bout_status = 'pending') AS pending_matches,
   COUNT(*) FILTER (WHERE lms.bout_status = 'completed') AS completed_matches,
   MAX(lms.updated_at) AS last_activity
 FROM public.live_match_scores lms
-GROUP BY lms.competition_id, lms.tatami_number, lms.tatami_name;
+GROUP BY lms.competition_id, lms.tatami_number;
 
 -- Grant read access
 GRANT SELECT ON public.tournament_ring_status TO authenticated;
