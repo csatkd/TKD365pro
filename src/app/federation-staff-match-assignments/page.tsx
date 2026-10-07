@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Shield, Gavel, Search, RefreshCw, Wifi, WifiOff, CheckCircle2, Clock, XCircle, Plus, Save, Loader2, Trash2, Users, MapPin, Award, Edit2, X } from 'lucide-react';
+import { Shield, Gavel, Search, RefreshCw, Wifi, WifiOff, CheckCircle2, Clock, XCircle, Plus, Save, Loader2, Trash2, Users, MapPin, Award, Edit2, X, AlertTriangle, AlertCircle, Info } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,6 +45,16 @@ interface UserProfile {
   role: string;
 }
 
+interface JudgeProfile {
+  id: string;
+  user_id: string | null;
+  full_name: string;
+  specialization: string;
+  judge_grade: string;
+  overall_availability: string;
+  discipline_qualifications: string[];
+}
+
 interface MatchOfficialAssignment {
   id: string;
   competition_id: string | null;
@@ -60,6 +70,15 @@ interface MatchOfficialAssignment {
   assigned_by: string | null;
   created_at: string;
   updated_at: string;
+  validation_flags?: ValidationFlags;
+}
+
+interface ValidationFlags {
+  double_booked: boolean;
+  unavailable: boolean;
+  unqualified: boolean;
+  has_warnings: boolean;
+  warnings: string[];
 }
 
 interface AssignmentForm {
@@ -106,6 +125,48 @@ const DEFAULT_FORM: AssignmentForm = {
   notes: '',
 };
 
+// ─── Validation Warnings Component ───────────────────────────────────────────
+
+function ValidationWarnings({ flags, compact = false }: { flags: ValidationFlags | null; compact?: boolean }) {
+  if (!flags || !flags.has_warnings) return null;
+
+  if (compact) {
+    return (
+      <span title={flags.warnings.join('\n')} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs bg-amber-900/40 text-amber-400 border border-amber-700/50">
+        <AlertTriangle size={10} />
+        {flags.warnings.length}
+      </span>
+    );
+  }
+
+  return (
+    <div className="rounded-lg border border-amber-700/50 bg-amber-900/20 p-3 space-y-1.5">
+      <div className="flex items-center gap-2 text-amber-400 text-xs font-semibold">
+        <AlertTriangle size={13} />
+        Alertes de validation
+      </div>
+      {flags.double_booked && (
+        <div className="flex items-start gap-2 text-xs text-amber-300">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-red-400" />
+          <span>Double assignation : cet officiel est déjà assigné à ce ring/round.</span>
+        </div>
+      )}
+      {flags.unavailable && (
+        <div className="flex items-start gap-2 text-xs text-amber-300">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-orange-400" />
+          <span>Indisponibilité : cet officiel a déclaré une indisponibilité pour cette période.</span>
+        </div>
+      )}
+      {flags.unqualified && (
+        <div className="flex items-start gap-2 text-xs text-amber-300">
+          <AlertCircle size={12} className="mt-0.5 shrink-0 text-yellow-400" />
+          <span>Qualification : ce juge n&apos;est pas qualifié pour cette discipline.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function FederationStaffMatchAssignmentsPage() {
@@ -117,6 +178,7 @@ export default function FederationStaffMatchAssignmentsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [matches, setMatches] = useState<TournamentMatch[]>([]);
   const [userProfiles, setUserProfiles] = useState<UserProfile[]>([]);
+  const [judgeProfiles, setJudgeProfiles] = useState<JudgeProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isConnected, setIsConnected] = useState(true);
@@ -128,7 +190,10 @@ export default function FederationStaffMatchAssignmentsPage() {
   const [filterRole, setFilterRole] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterRing, setFilterRing] = useState<string>('all');
+  const [filterWarnings, setFilterWarnings] = useState(false);
   const [activeTab, setActiveTab] = useState<'assignments' | 'by-ring' | 'by-round'>('assignments');
+  const [validationResult, setValidationResult] = useState<ValidationFlags | null>(null);
+  const [validating, setValidating] = useState(false);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   // ── Data loading ────────────────────────────────────────────────────────────
@@ -136,17 +201,19 @@ export default function FederationStaffMatchAssignmentsPage() {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [assignRes, compRes, matchRes, userRes] = await Promise.all([
+      const [assignRes, compRes, matchRes, userRes, judgeRes] = await Promise.all([
         supabase.from('match_official_assignments').select('*').order('created_at', { ascending: false }),
         supabase.from('competitions').select('id, name, date_start, city, status').order('date_start', { ascending: false }),
         supabase.from('tournament_match_calendar').select('*').order('match_date').order('match_time'),
         supabase.from('user_profiles').select('id, full_name, email, role').order('full_name'),
+        supabase.from('judge_profiles').select('id, user_id, full_name, specialization, judge_grade, overall_availability, discipline_qualifications').order('full_name'),
       ]);
 
       if (assignRes.data) setAssignments(assignRes.data as MatchOfficialAssignment[]);
       if (compRes.data) setCompetitions(compRes.data as Competition[]);
       if (matchRes.data) setMatches(matchRes.data as TournamentMatch[]);
       if (userRes.data) setUserProfiles(userRes.data as UserProfile[]);
+      if (judgeRes.data) setJudgeProfiles(judgeRes.data as JudgeProfile[]);
     } catch {
       showToast('Erreur lors du chargement des données', 'error');
     } finally {
@@ -177,6 +244,64 @@ export default function FederationStaffMatchAssignmentsPage() {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
+  // ── Validation ──────────────────────────────────────────────────────────────
+
+  const runValidation = useCallback(async (f: AssignmentForm, excludeId?: string): Promise<ValidationFlags | null> => {
+    if (!f.competition_id || (!f.official_id && !f.official_name)) return null;
+
+    setValidating(true);
+    try {
+      // Find judge profile linked to the selected user
+      const judgeProfile = judgeProfiles.find(jp =>
+        jp.user_id === f.official_id ||
+        jp.full_name.toLowerCase() === f.official_name.toLowerCase()
+      );
+
+      // Get match date from selected match
+      const selectedMatch = matches.find(m => m.id === f.match_calendar_id);
+      const matchDate = selectedMatch?.match_date ? selectedMatch.match_date.split('T')[0] : null;
+
+      const { data, error } = await supabase.rpc('validate_match_assignment', {
+        p_official_id: f.official_id || null,
+        p_official_name: f.official_name,
+        p_competition_id: f.competition_id,
+        p_ring_number: f.ring_number,
+        p_round_label: f.round_label,
+        p_discipline: f.discipline,
+        p_official_role: f.official_role,
+        p_judge_profile_id: judgeProfile?.id ?? null,
+        p_match_date: matchDate,
+        p_exclude_id: excludeId ?? null,
+      });
+
+      if (error) {
+        console.error('Validation RPC error:', error);
+        return null;
+      }
+
+      return data as ValidationFlags;
+    } catch (err) {
+      console.error('Validation error:', err);
+      return null;
+    } finally {
+      setValidating(false);
+    }
+  }, [judgeProfiles, matches, supabase]);
+
+  // Auto-validate when key form fields change
+  useEffect(() => {
+    if (!showModal) { setValidationResult(null); return; }
+    if (!form.competition_id || (!form.official_id && !form.official_name)) {
+      setValidationResult(null);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      const result = await runValidation(form, editingAssignment?.id);
+      setValidationResult(result);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [form.official_id, form.official_name, form.competition_id, form.ring_number, form.round_label, form.discipline, form.official_role, showModal]);
+
   // ── Helpers ─────────────────────────────────────────────────────────────────
 
   const getCompetitionName = (id: string | null) =>
@@ -205,7 +330,8 @@ export default function FederationStaffMatchAssignmentsPage() {
     const matchRole = filterRole === 'all' || a.official_role === filterRole;
     const matchStatus = filterStatus === 'all' || a.assignment_status === filterStatus;
     const matchRing = filterRing === 'all' || a.ring_number === filterRing;
-    return matchSearch && matchComp && matchRole && matchStatus && matchRing;
+    const matchWarnings = !filterWarnings || (a.validation_flags?.has_warnings === true);
+    return matchSearch && matchComp && matchRole && matchStatus && matchRing && matchWarnings;
   });
 
   // ── By-ring grouping ─────────────────────────────────────────────────────────
@@ -231,6 +357,7 @@ export default function FederationStaffMatchAssignmentsPage() {
   const openCreate = () => {
     setEditingAssignment(null);
     setForm(DEFAULT_FORM);
+    setValidationResult(null);
     setShowModal(true);
   };
 
@@ -248,12 +375,23 @@ export default function FederationStaffMatchAssignmentsPage() {
       assignment_status: a.assignment_status,
       notes: a.notes,
     });
+    setValidationResult(null);
     setShowModal(true);
   };
 
   const handleSave = async () => {
     if (!form.competition_id) { showToast('Veuillez sélectionner une compétition', 'error'); return; }
     if (!form.official_name && !form.official_id) { showToast('Veuillez renseigner le nom de l\'officiel', 'error'); return; }
+
+    // Run final validation before save
+    const finalValidation = await runValidation(form, editingAssignment?.id);
+    setValidationResult(finalValidation);
+
+    // Block save only on double-booking (hard error); warn for others
+    if (finalValidation?.double_booked) {
+      showToast('Impossible de sauvegarder : double assignation détectée sur ce ring/round.', 'error');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -270,16 +408,17 @@ export default function FederationStaffMatchAssignmentsPage() {
         assignment_status: form.assignment_status,
         notes: form.notes,
         assigned_by: user?.id ?? null,
+        validation_flags: finalValidation ?? {},
       };
 
       if (editingAssignment) {
         const { error } = await supabase.from('match_official_assignments').update(payload).eq('id', editingAssignment.id);
         if (error) throw error;
-        showToast('Assignation mise à jour', 'success');
+        showToast(finalValidation?.has_warnings ? 'Assignation mise à jour (avec alertes)' : 'Assignation mise à jour', finalValidation?.has_warnings ? 'warning' : 'success');
       } else {
         const { error } = await supabase.from('match_official_assignments').insert(payload);
         if (error) throw error;
-        showToast('Assignation créée avec succès', 'success');
+        showToast(finalValidation?.has_warnings ? 'Assignation créée (avec alertes)' : 'Assignation créée avec succès', finalValidation?.has_warnings ? 'warning' : 'success');
       }
       setShowModal(false);
     } catch (err: unknown) {
@@ -305,6 +444,7 @@ export default function FederationStaffMatchAssignmentsPage() {
   // ── Render ───────────────────────────────────────────────────────────────────
 
   const uniqueRings = Array.from(new Set(assignments.map(a => a.ring_number).filter(Boolean)));
+  const warningCount = assignments.filter(a => a.validation_flags?.has_warnings).length;
 
   return (
     <div className="min-h-screen bg-[#0f1117]">
@@ -351,18 +491,27 @@ export default function FederationStaffMatchAssignmentsPage() {
         </div>
 
         {/* Stats Row */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6">
           {[
             { label: 'Total assignations', value: assignments.length, color: 'text-violet-400', bg: 'bg-violet-900/20 border-violet-800/40' },
             { label: 'Confirmées', value: assignments.filter(a => a.assignment_status === 'confirmed').length, color: 'text-emerald-400', bg: 'bg-emerald-900/20 border-emerald-800/40' },
             { label: 'En attente', value: assignments.filter(a => a.assignment_status === 'pending').length, color: 'text-amber-400', bg: 'bg-amber-900/20 border-amber-800/40' },
             { label: 'Rings actifs', value: uniqueRings.length, color: 'text-sky-400', bg: 'bg-sky-900/20 border-sky-800/40' },
+            { label: 'Alertes validation', value: warningCount, color: warningCount > 0 ? 'text-red-400' : 'text-slate-400', bg: warningCount > 0 ? 'bg-red-900/20 border-red-800/40' : 'bg-slate-900/20 border-slate-800/40' },
           ].map(stat => (
             <div key={stat.label} className={`rounded-xl border p-4 ${stat.bg}`}>
               <div className={`text-2xl font-bold ${stat.color}`}>{stat.value}</div>
               <div className="text-xs text-slate-400 mt-0.5">{stat.label}</div>
             </div>
           ))}
+        </div>
+
+        {/* Validation Legend */}
+        <div className="bg-slate-900/40 border border-slate-800 rounded-xl px-4 py-3 mb-6 flex flex-wrap gap-4 items-center text-xs text-slate-400">
+          <span className="flex items-center gap-1.5 font-medium text-slate-300"><Info size={13} className="text-violet-400" /> Validations automatiques :</span>
+          <span className="flex items-center gap-1.5"><AlertCircle size={12} className="text-red-400" /> Double assignation (bloquant)</span>
+          <span className="flex items-center gap-1.5"><AlertCircle size={12} className="text-orange-400" /> Indisponibilité déclarée</span>
+          <span className="flex items-center gap-1.5"><AlertCircle size={12} className="text-yellow-400" /> Juge non qualifié pour la discipline</span>
         </div>
 
         {/* Filters */}
@@ -411,6 +560,13 @@ export default function FederationStaffMatchAssignmentsPage() {
               <option value="all">Tous rings</option>
               {uniqueRings.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
+            <button
+              onClick={() => setFilterWarnings(v => !v)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${filterWarnings ? 'bg-amber-900/40 text-amber-400 border-amber-700/50' : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white'}`}
+            >
+              <AlertTriangle size={13} />
+              Alertes seulement
+            </button>
           </div>
         </div>
 
@@ -484,7 +640,10 @@ export default function FederationStaffMatchAssignmentsPage() {
           competitions={competitions}
           filteredMatches={filteredMatches}
           userProfiles={userProfiles}
+          judgeProfiles={judgeProfiles}
           saving={saving}
+          validating={validating}
+          validationResult={validationResult}
           isEditing={!!editingAssignment}
           onSave={handleSave}
           onClose={() => setShowModal(false)}
@@ -520,14 +679,17 @@ function AssignmentsTable({ assignments, getCompetitionName, getMatchLabel, getO
               <th className="text-left px-4 py-3 text-slate-400 font-medium">Discipline</th>
               <th className="text-left px-4 py-3 text-slate-400 font-medium">Compétition</th>
               <th className="text-left px-4 py-3 text-slate-400 font-medium">Statut</th>
+              <th className="text-left px-4 py-3 text-slate-400 font-medium">Alertes</th>
               <th className="text-right px-4 py-3 text-slate-400 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
             {assignments.map(a => {
               const sc = STATUS_CONFIG[a.assignment_status] ?? STATUS_CONFIG.pending;
+              const flags = a.validation_flags;
+              const hasWarnings = flags?.has_warnings;
               return (
-                <tr key={a.id} className="hover:bg-slate-800/30 transition-colors">
+                <tr key={a.id} className={`hover:bg-slate-800/30 transition-colors ${hasWarnings ? 'border-l-2 border-l-amber-600/60' : ''}`}>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <div className="w-7 h-7 rounded-full bg-violet-900/50 flex items-center justify-center text-violet-400 text-xs font-bold">
@@ -565,6 +727,29 @@ function AssignmentsTable({ assignments, getCompetitionName, getMatchLabel, getO
                     </select>
                   </td>
                   <td className="px-4 py-3">
+                    {hasWarnings && flags ? (
+                      <div className="flex flex-col gap-0.5">
+                        {flags.double_booked && (
+                          <span className="inline-flex items-center gap-1 text-xs text-red-400" title="Double assignation">
+                            <AlertCircle size={11} className="text-red-400" /> Double
+                          </span>
+                        )}
+                        {flags.unavailable && (
+                          <span className="inline-flex items-center gap-1 text-xs text-orange-400" title="Indisponibilité">
+                            <AlertCircle size={11} className="text-orange-400" /> Indispo.
+                          </span>
+                        )}
+                        {flags.unqualified && (
+                          <span className="inline-flex items-center gap-1 text-xs text-yellow-400" title="Non qualifié">
+                            <AlertCircle size={11} className="text-yellow-400" /> Non qualifié
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-600">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-2">
                       <button onClick={() => onEdit(a)} className="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition-colors">
                         <Edit2 size={14} />
@@ -598,51 +783,61 @@ interface GroupViewProps {
 function ByRingView({ byRing = {}, getCompetitionName, getOfficialName, onEdit, onDelete }: GroupViewProps) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-      {Object.entries(byRing).map(([ring, items]) => (
-        <div key={ring} className="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/80">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-sky-900/50 flex items-center justify-center">
-                <MapPin size={14} className="text-sky-400" />
+      {Object.entries(byRing).map(([ring, items]) => {
+        const ringWarnings = items.filter(a => a.validation_flags?.has_warnings).length;
+        return (
+          <div key={ring} className="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-900/80">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-sky-900/50 flex items-center justify-center">
+                  <MapPin size={14} className="text-sky-400" />
+                </div>
+                <span className="text-white font-semibold text-sm">{ring}</span>
+                {ringWarnings > 0 && (
+                  <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-400 border border-amber-700/50">
+                    <AlertTriangle size={9} /> {ringWarnings}
+                  </span>
+                )}
               </div>
-              <span className="text-white font-semibold text-sm">{ring}</span>
+              <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{items.length} officiel{items.length > 1 ? 's' : ''}</span>
             </div>
-            <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">{items.length} officiel{items.length > 1 ? 's' : ''}</span>
-          </div>
-          <div className="divide-y divide-slate-800/60">
-            {items.map(a => {
-              const sc = STATUS_CONFIG[a.assignment_status] ?? STATUS_CONFIG.pending;
-              return (
-                <div key={a.id} className="px-4 py-3 hover:bg-slate-800/30 transition-colors">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium ${a.official_role === 'referee' ? 'bg-sky-900/40 text-sky-400' : 'bg-purple-900/40 text-purple-400'}`}>
-                          {a.official_role === 'referee' ? <Shield size={9} /> : <Gavel size={9} />}
-                          {a.official_role === 'referee' ? 'Arbitre' : 'Juge'}
-                        </span>
-                        <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border ${sc.color}`}>
-                          {sc.icon} {sc.label}
-                        </span>
+            <div className="divide-y divide-slate-800/60">
+              {items.map(a => {
+                const sc = STATUS_CONFIG[a.assignment_status] ?? STATUS_CONFIG.pending;
+                const flags = a.validation_flags;
+                return (
+                  <div key={a.id} className={`px-4 py-3 hover:bg-slate-800/30 transition-colors ${flags?.has_warnings ? 'border-l-2 border-l-amber-600/60' : ''}`}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium ${a.official_role === 'referee' ? 'bg-sky-900/40 text-sky-400' : 'bg-purple-900/40 text-purple-400'}`}>
+                            {a.official_role === 'referee' ? <Shield size={9} /> : <Gavel size={9} />}
+                            {a.official_role === 'referee' ? 'Arbitre' : 'Juge'}
+                          </span>
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border ${sc.color}`}>
+                            {sc.icon} {sc.label}
+                          </span>
+                          {flags?.has_warnings && <ValidationWarnings flags={flags} compact />}
+                        </div>
+                        <p className="text-white text-sm font-medium truncate">{a.official_name || getOfficialName(a.official_id)}</p>
+                        <p className="text-slate-500 text-xs mt-0.5 truncate">{a.round_label || getCompetitionName(a.competition_id)}</p>
                       </div>
-                      <p className="text-white text-sm font-medium truncate">{a.official_name || getOfficialName(a.official_id)}</p>
-                      <p className="text-slate-500 text-xs mt-0.5 truncate">{a.round_label || getCompetitionName(a.competition_id)}</p>
-                    </div>
-                    <div className="flex gap-1 shrink-0">
-                      <button onClick={() => onEdit(a)} className="p-1 rounded hover:bg-slate-700 text-slate-500 hover:text-white transition-colors">
-                        <Edit2 size={12} />
-                      </button>
-                      <button onClick={() => onDelete(a.id)} className="p-1 rounded hover:bg-red-900/40 text-slate-500 hover:text-red-400 transition-colors">
-                        <Trash2 size={12} />
-                      </button>
+                      <div className="flex gap-1 shrink-0">
+                        <button onClick={() => onEdit(a)} className="p-1 rounded hover:bg-slate-700 text-slate-500 hover:text-white transition-colors">
+                          <Edit2 size={12} />
+                        </button>
+                        <button onClick={() => onDelete(a.id)} className="p-1 rounded hover:bg-red-900/40 text-slate-500 hover:text-red-400 transition-colors">
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -666,8 +861,9 @@ function ByRoundView({ byRound = {}, getCompetitionName, getOfficialName, onEdit
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-0 divide-y divide-slate-800/60 sm:divide-y-0">
             {items.map(a => {
               const sc = STATUS_CONFIG[a.assignment_status] ?? STATUS_CONFIG.pending;
+              const flags = a.validation_flags;
               return (
-                <div key={a.id} className="px-4 py-3 hover:bg-slate-800/30 transition-colors border-b border-slate-800/40 sm:border-b-0 sm:border-r sm:border-slate-800/40 last:border-0">
+                <div key={a.id} className={`px-4 py-3 hover:bg-slate-800/30 transition-colors border-b border-slate-800/40 sm:border-b-0 sm:border-r sm:border-slate-800/40 last:border-0 ${flags?.has_warnings ? 'border-l-2 border-l-amber-600/60' : ''}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-1 flex-wrap">
@@ -678,6 +874,7 @@ function ByRoundView({ byRound = {}, getCompetitionName, getOfficialName, onEdit
                         <span className="text-xs text-slate-500 flex items-center gap-0.5">
                           <MapPin size={9} /> {a.ring_number}
                         </span>
+                        {flags?.has_warnings && <ValidationWarnings flags={flags} compact />}
                       </div>
                       <p className="text-white text-sm font-medium truncate">{a.official_name || getOfficialName(a.official_id)}</p>
                       <div className="flex items-center gap-1 mt-1">
@@ -713,13 +910,16 @@ interface ModalProps {
   competitions: Competition[];
   filteredMatches: TournamentMatch[];
   userProfiles: UserProfile[];
+  judgeProfiles: JudgeProfile[];
   saving: boolean;
+  validating: boolean;
+  validationResult: ValidationFlags | null;
   isEditing: boolean;
   onSave: () => void;
   onClose: () => void;
 }
 
-function AssignmentModal({ form, setForm, competitions, filteredMatches, userProfiles, saving, isEditing, onSave, onClose }: ModalProps) {
+function AssignmentModal({ form, setForm, competitions, filteredMatches, userProfiles, judgeProfiles, saving, validating, validationResult, isEditing, onSave, onClose }: ModalProps) {
   const update = (field: keyof AssignmentForm, value: string) =>
     setForm(prev => ({ ...prev, [field]: value }));
 
@@ -742,6 +942,12 @@ function AssignmentModal({ form, setForm, competitions, filteredMatches, userPro
       update('match_calendar_id', id);
     }
   };
+
+  // Find linked judge profile for qualification display
+  const linkedJudge = judgeProfiles.find(jp =>
+    jp.user_id === form.official_id ||
+    jp.full_name.toLowerCase() === form.official_name.toLowerCase()
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
@@ -803,6 +1009,29 @@ function AssignmentModal({ form, setForm, competitions, filteredMatches, userPro
               {userProfiles.map(u => <option key={u.id} value={u.id}>{u.full_name} ({u.role})</option>)}
             </select>
           </div>
+
+          {/* Judge profile info */}
+          {linkedJudge && (
+            <div className="rounded-lg border border-slate-700 bg-slate-800/60 px-3 py-2.5 text-xs space-y-1">
+              <div className="flex items-center gap-2 text-slate-300 font-medium">
+                <Gavel size={12} className="text-violet-400" />
+                Profil juge lié : {linkedJudge.full_name}
+              </div>
+              <div className="flex flex-wrap gap-2 text-slate-400">
+                <span>Grade : <span className="text-slate-200">{linkedJudge.judge_grade}</span></span>
+                <span>Spécialisation : <span className="text-slate-200 capitalize">{linkedJudge.specialization}</span></span>
+                <span>Disponibilité : <span className={`${linkedJudge.overall_availability === 'available' ? 'text-emerald-400' : 'text-amber-400'}`}>{linkedJudge.overall_availability}</span></span>
+              </div>
+              {linkedJudge.discipline_qualifications?.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-slate-500">Qualifications :</span>
+                  {linkedJudge.discipline_qualifications.map(d => (
+                    <span key={d} className="px-1.5 py-0.5 rounded bg-violet-900/40 text-violet-300 text-xs capitalize">{d}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Official Name */}
           <div>
@@ -897,6 +1126,27 @@ function AssignmentModal({ form, setForm, competitions, filteredMatches, userPro
               className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 resize-none"
             />
           </div>
+
+          {/* Validation status indicator */}
+          {validating && (
+            <div className="flex items-center gap-2 text-xs text-slate-400 py-1">
+              <Loader2 size={12} className="animate-spin text-violet-400" />
+              Vérification en cours...
+            </div>
+          )}
+
+          {/* Validation warnings */}
+          {!validating && validationResult && (
+            <ValidationWarnings flags={validationResult} />
+          )}
+
+          {/* All clear */}
+          {!validating && validationResult && !validationResult.has_warnings && (
+            <div className="flex items-center gap-2 text-xs text-emerald-400 bg-emerald-900/20 border border-emerald-700/40 rounded-lg px-3 py-2">
+              <CheckCircle2 size={13} />
+              Aucun conflit détecté — assignation valide
+            </div>
+          )}
         </div>
 
         {/* Modal Footer */}
@@ -906,8 +1156,9 @@ function AssignmentModal({ form, setForm, competitions, filteredMatches, userPro
           </button>
           <button
             onClick={onSave}
-            disabled={saving}
-            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold transition-colors disabled:opacity-50"
+            disabled={saving || validating || validationResult?.double_booked === true}
+            title={validationResult?.double_booked ? 'Impossible : double assignation détectée' : undefined}
+            className="flex items-center gap-2 px-5 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
             {isEditing ? 'Mettre à jour' : 'Créer l\'assignation'}
