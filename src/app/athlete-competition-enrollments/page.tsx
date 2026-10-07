@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import Icon from '@/components/ui/AppIcon';
+
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
