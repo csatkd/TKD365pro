@@ -123,13 +123,13 @@ function getMedalFromRank(rank: number | null, label: string | null): string | n
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function KpiCard({ icon: IconComp, label, value, sub, color, accent }: {
+function KpiCard({ icon: Icon, label, value, sub, color, accent }: {
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>; label: string; value: number | string; sub?: string; color: string; accent?: string;
 }) {
   return (
     <div className={`bg-white rounded-2xl border border-gray-100 p-5 flex items-start gap-4 shadow-sm hover:shadow-md transition-all duration-200 ${accent ? `border-l-4 ${accent}` : ''}`}>
       <div className={`w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 ${color}`}>
-        <IconComp className="w-6 h-6" />
+        <Icon className="w-6 h-6" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-2xl font-bold text-gray-900 leading-tight">{value}</p>

@@ -40,7 +40,7 @@ USING (true);
 
 -- Index for faster bracket dashboard queries
 CREATE INDEX IF NOT EXISTS idx_bracket_gen_sessions_comp_status
-  ON public.bracket_generation_sessions(competition_id, bracket_status);
+  ON public.bracket_generation_sessions(competition_id, status);
 
 CREATE INDEX IF NOT EXISTS idx_bracket_athlete_seeds_session
   ON public.bracket_athlete_seeds(session_id, seed_number);

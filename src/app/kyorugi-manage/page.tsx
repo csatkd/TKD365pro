@@ -475,23 +475,23 @@ export default function KyorugiManagePage() {
                       </thead>
                       <tbody className="divide-y divide-navy-50">
                         {matches.map((combat) => {
-                          const sc = statusConfig[match.match_status];
+                          const sc = statusConfig[combat.match_status];
                           const StatusIcon = sc.icon;
                           return (
-                            <tr key={match.id} className={`hover:bg-navy-50/50 transition-colors ${match.match_status === 'in_progress' ? 'bg-orange-50/30' : ''}`}>
-                              <td className="px-4 py-3 text-sm font-700 text-navy-600">#{match.match_number}</td>
-                              <td className="px-4 py-3 text-xs text-navy-600">{match.round_name}</td>
-                              <td className="px-4 py-3 text-xs text-navy-500">T{match.tatami}</td>
-                              <td className="px-4 py-3"><p className="text-sm font-600 text-red-700">{match.red_name || '—'}</p><p className="text-xs text-navy-400">{match.red_club}</p></td>
+                            <tr key={combat.id} className={`hover:bg-navy-50/50 transition-colors ${combat.match_status === 'in_progress' ? 'bg-orange-50/30' : ''}`}>
+                              <td className="px-4 py-3 text-sm font-700 text-navy-600">#{combat.match_number}</td>
+                              <td className="px-4 py-3 text-xs text-navy-600">{combat.round_name}</td>
+                              <td className="px-4 py-3 text-xs text-navy-500">T{combat.tatami}</td>
+                              <td className="px-4 py-3"><p className="text-sm font-600 text-red-700">{combat.red_name || '—'}</p><p className="text-xs text-navy-400">{combat.red_club}</p></td>
                               <td className="px-4 py-3 text-center">
                                 <div className="flex items-center gap-2 justify-center">
-                                  <span className={`text-lg font-800 ${match.winner_side === 'red' ? 'text-red-600' : 'text-navy-600'}`}>{match.red_score}</span>
+                                  <span className={`text-lg font-800 ${combat.winner_side === 'red' ? 'text-red-600' : 'text-navy-600'}`}>{combat.red_score}</span>
                                   <span className="text-navy-300 text-sm">—</span>
-                                  <span className={`text-lg font-800 ${match.winner_side === 'blue' ? 'text-blue-600' : 'text-navy-600'}`}>{match.blue_score}</span>
+                                  <span className={`text-lg font-800 ${combat.winner_side === 'blue' ? 'text-blue-600' : 'text-navy-600'}`}>{combat.blue_score}</span>
                                 </div>
-                                {match.win_method && <p className="text-xs text-navy-400 text-center">{match.win_method}</p>}
+                                {combat.win_method && <p className="text-xs text-navy-400 text-center">{combat.win_method}</p>}
                               </td>
-                              <td className="px-4 py-3"><p className="text-sm font-600 text-blue-700">{match.blue_name || '—'}</p><p className="text-xs text-navy-400">{match.blue_club}</p></td>
+                              <td className="px-4 py-3"><p className="text-sm font-600 text-blue-700">{combat.blue_name || '—'}</p><p className="text-xs text-navy-400">{combat.blue_club}</p></td>
                               <td className="px-4 py-3">
                                 <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 ${sc.color}`}>
                                   <StatusIcon size={11} />{sc.label}
@@ -499,8 +499,8 @@ export default function KyorugiManagePage() {
                               </td>
                               <td className="px-4 py-3">
                                 <div className="flex items-center gap-1">
-                                  <button onClick={() => setScoringMatch(match)} className="px-2 py-1 rounded-lg bg-primary-50 text-primary-700 text-xs font-600 hover:bg-primary-100 transition-colors">Score</button>
-                                  <button onClick={() => setEditingMatch(match)} className="p-1.5 rounded-lg hover:bg-navy-50 text-navy-400 transition-colors"><Pencil size={13} /></button>
+                                  <button onClick={() => setScoringMatch(combat)} className="px-2 py-1 rounded-lg bg-primary-50 text-primary-700 text-xs font-600 hover:bg-primary-100 transition-colors">Score</button>
+                                  <button onClick={() => setEditingMatch(combat)} className="p-1.5 rounded-lg hover:bg-navy-50 text-navy-400 transition-colors"><Pencil size={13} /></button>
                                 </div>
                               </td>
                             </tr>

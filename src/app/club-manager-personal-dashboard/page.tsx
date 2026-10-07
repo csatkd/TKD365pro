@@ -121,10 +121,10 @@ function KpiCard({ icon: IconComp, label, value, sub, colorClass, accentClass }:
 
 function RegStatusBadge({ status }: { status: string }) {
   const cfg = regStatusConfig[status] ?? { label: status, color: 'text-gray-600', bg: 'bg-gray-50 border-gray-200', icon: AlertCircle };
-  const Icon = cfg.icon as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  const IconComp = cfg.icon as React.ComponentType<React.SVGProps<SVGSVGElement>>;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border ${cfg.bg} ${cfg.color}`}>
-      <Icon className="w-3 h-3" />
+      <IconComp className="w-3 h-3" />
       {cfg.label}
     </span>
   );
@@ -133,10 +133,10 @@ function RegStatusBadge({ status }: { status: string }) {
 function DisciplineBadge({ discipline }: { discipline: string | null }) {
   if (!discipline) return <span className="text-gray-400 text-xs">—</span>;
   const cfg = disciplineConfig[discipline] ?? { label: discipline, color: 'text-gray-600', bg: 'bg-gray-50', icon: Activity };
-  const Icon = cfg.icon as React.ComponentType<React.SVGProps<SVGSVGElement>>;
+  const IconComp = cfg.icon as React.ComponentType<React.SVGProps<SVGSVGElement>>;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${cfg.bg} ${cfg.color}`}>
-      <Icon className="w-3 h-3" />
+      <IconComp className="w-3 h-3" />
       {cfg.label}
     </span>
   );
