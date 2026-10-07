@@ -95,6 +95,7 @@ const navLinks = [
   { label: '✦ Gestion Brackets Tournoi — Création, Auto-Seeding par Rang/Poids/Catégorie, Tatamis & Statuts Temps Réel (Admin/Coach)', href: '/tournament-bracket-management', key: 'nav-tournament-bracket-management' },
   { label: '✦ Brackets Tournoi Staff Fédéral — Pools Catégories Poids, Seeding, Édition & Avancement Rounds Temps Réel', href: '/federation-tournament-brackets', key: 'nav-federation-tournament-brackets' },
   { label: '✦ Configuration Brackets Tournoi — Algorithme Seeding, Assignation Poules & Structure Rounds (Avant Compétition)', href: '/tournament-bracket-config', key: 'nav-tournament-bracket-config' },
+  { label: '✦ Hub Tournoi en Direct — Matchs Actifs, Scores Live, Progression Brackets & Assignation Rings (Temps Réel)', href: '/tournament-live-hub', key: 'nav-tournament-live-hub' },
   { label: '✦ Calendrier Tournoi — Planification Matchs, Rings & Appariements Athlètes par Pool Bracket (Staff Fédéral)', href: '/tournament-match-calendar', key: 'nav-tournament-match-calendar' },
   { label: '✦ Résultats Tournoi Public — Brackets Finaux, Classements par Catégorie Poids/Discipline & Progression Athlètes', href: '/tournament-public-results', key: 'nav-tournament-public-results' },
   { label: '✦ Dashboard Athlète/Coach — Position Bracket, Matchs à Venir, Adversaires & Résultats Temps Réel', href: '/athlete-coach-bracket-dashboard', key: 'nav-athlete-coach-bracket-dashboard' },
