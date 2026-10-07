@@ -1,16 +1,16 @@
 -- ─── Tournament Live Hub ──────────────────────────────────────────────────────
--- Enables realtime on live_match_scores and bracket_pools (already exist)
+-- Enables realtime on referee_bouts and bracket_pools (already exist)
 -- Adds a hub_ring_assignments view for ring status aggregation
 
--- Enable realtime on live_match_scores if not already
+-- Enable realtime on referee_bouts if not already
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_publication_tables
     WHERE pubname = 'supabase_realtime'
-      AND tablename = 'live_match_scores'
+      AND tablename = 'referee_bouts'
   ) THEN
-    ALTER PUBLICATION supabase_realtime ADD TABLE live_match_scores;
+    ALTER PUBLICATION supabase_realtime ADD TABLE referee_bouts;
   END IF;
 END $$;
 
@@ -39,19 +39,19 @@ BEGIN
 END $$;
 
 -- ─── View: tournament_ring_status ─────────────────────────────────────────────
--- Aggregates ring activity from live_match_scores for the hub dashboard
+-- Aggregates ring activity from referee_bouts for the hub dashboard
 
 CREATE OR REPLACE VIEW public.tournament_ring_status AS
 SELECT
-  lms.competition_id,
-  lms.tatami_number AS ring_number,
-  CONCAT('Ring ', lms.tatami_number) AS ring_name,
-  COUNT(*) FILTER (WHERE lms.bout_status = 'in_progress') AS active_matches,
-  COUNT(*) FILTER (WHERE lms.bout_status = 'pending') AS pending_matches,
-  COUNT(*) FILTER (WHERE lms.bout_status = 'completed') AS completed_matches,
-  MAX(lms.updated_at) AS last_activity
-FROM public.live_match_scores lms
-GROUP BY lms.competition_id, lms.tatami_number;
+  rb.competition_id,
+  rb.tatami_number AS ring_number,
+  CONCAT('Ring ', rb.tatami_number) AS ring_name,
+  COUNT(*) FILTER (WHERE rb.bout_status = 'in_progress') AS active_matches,
+  COUNT(*) FILTER (WHERE rb.bout_status = 'pending') AS pending_matches,
+  COUNT(*) FILTER (WHERE rb.bout_status = 'completed') AS completed_matches,
+  MAX(rb.updated_at) AS last_activity
+FROM public.referee_bouts rb
+GROUP BY rb.competition_id, rb.tatami_number;
 
 -- Grant read access
 GRANT SELECT ON public.tournament_ring_status TO authenticated;
@@ -79,17 +79,17 @@ GROUP BY bp.competition_id, bp.bracket_config_id, bc.discipline, bc.category_nam
 GRANT SELECT ON public.tournament_pool_progress TO authenticated;
 GRANT SELECT ON public.tournament_pool_progress TO anon;
 
--- ─── RLS: ensure live_match_scores is readable ────────────────────────────────
--- Allow authenticated users to read all live match scores (hub is read-only)
+-- ─── RLS: ensure referee_bouts is readable ────────────────────────────────────
+-- Allow authenticated users to read all bouts (hub is read-only)
 DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
-    WHERE tablename = 'live_match_scores'
-      AND policyname = 'live_match_scores_hub_read'
+    WHERE tablename = 'referee_bouts'
+      AND policyname = 'referee_bouts_hub_read'
   ) THEN
-    CREATE POLICY live_match_scores_hub_read
-      ON public.live_match_scores
+    CREATE POLICY referee_bouts_hub_read
+      ON public.referee_bouts
       FOR SELECT
       TO authenticated
       USING (true);
@@ -101,11 +101,11 @@ DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_policies
-    WHERE tablename = 'live_match_scores'
-      AND policyname = 'live_match_scores_anon_read'
+    WHERE tablename = 'referee_bouts'
+      AND policyname = 'referee_bouts_anon_read'
   ) THEN
-    CREATE POLICY live_match_scores_anon_read
-      ON public.live_match_scores
+    CREATE POLICY referee_bouts_anon_read
+      ON public.referee_bouts
       FOR SELECT
       TO anon
       USING (true);

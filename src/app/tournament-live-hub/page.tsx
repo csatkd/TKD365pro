@@ -385,7 +385,7 @@ export default function TournamentLiveHubPage() {
   const fetchMatches = useCallback(async (compId: string) => {
     if (!compId) return;
     const { data, error } = await supabase
-      .from('live_match_scores')
+      .from('referee_bouts')
       .select('*')
       .eq('competition_id', compId)
       .order('updated_at', { ascending: false })
@@ -447,7 +447,7 @@ export default function TournamentLiveHubPage() {
       .on('postgres_changes', {
         event: '*',
         schema: 'public',
-        table: 'live_match_scores',
+        table: 'referee_bouts',
         filter: `competition_id=eq.${selectedCompId}`,
       }, (payload) => {
         setConnected(true);
