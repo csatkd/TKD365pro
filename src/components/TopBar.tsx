@@ -107,6 +107,7 @@ const navLinks = [
   { label: '✦ Saisie Scores Live Compétition — Points, Gam-Jeom, Vainqueurs & Statuts Matchs (Temps Réel)', href: '/live-match-score-recorder', key: 'nav-live-match-score-recorder' },
   { label: '✦ Arbitrage Tournoi — Scores, Avertissements (Kyong-Go/Gam-Jeom) & Résultats Matchs en Temps Réel', href: '/referee-tournament-scoring', key: 'nav-referee-tournament-scoring' },
   { label: '✦ Assignation Arbitres & Juges — Disponibilités, Rôles, Tatamis & Sync Temps Réel', href: '/referee-judge-assignments', key: 'nav-referee-judge-assignments' },
+  { label: '✦ Profils Officiels — Disponibilités, Accréditations, Qualifications & Coordonnées (Juges & Arbitres)', href: '/federation-official-profiles', key: 'nav-federation-official-profiles' },
   { label: '✦ Assignation Officiels Matchs & Rings — Arbitres & Juges par Round (Staff Fédéral)', href: '/federation-staff-match-assignments', key: 'nav-federation-staff-match-assignments' },
   { label: '✦ Détails Événement — Règlement, Programme par Discipline/Round, Équipes & Gestion Inscriptions/Brackets', href: '/event-details', key: 'nav-event-details' },
   { label: 'Scores en Direct — Athlètes & Coaches (Kyorugi, Poomsae par Catégorie)', href: '/athlete-coach-live-scores', key: 'nav-athlete-coach-live-scores' },
