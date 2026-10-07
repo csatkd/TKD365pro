@@ -62,7 +62,7 @@ GRANT SELECT ON public.tournament_ring_status TO anon;
 
 CREATE OR REPLACE VIEW public.tournament_pool_progress AS
 SELECT
-  bp.competition_id,
+  bc.competition_id,
   bp.bracket_config_id,
   bc.discipline,
   bc.category_name,
@@ -73,7 +73,7 @@ SELECT
   SUM(bp.athlete_count) AS total_athletes
 FROM public.bracket_pools bp
 JOIN public.bracket_configs bc ON bc.id = bp.bracket_config_id
-GROUP BY bp.competition_id, bp.bracket_config_id, bc.discipline, bc.category_name;
+GROUP BY bc.competition_id, bp.bracket_config_id, bc.discipline, bc.category_name;
 
 -- Grant read access
 GRANT SELECT ON public.tournament_pool_progress TO authenticated;
