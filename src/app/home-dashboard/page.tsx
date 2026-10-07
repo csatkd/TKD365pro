@@ -203,7 +203,7 @@ export default function HomeDashboardPage() {
   'Vos désignations, évaluations et compétitions à arbitrer' :
   isMaitre ?
   'Gestion de vos élèves, passages de grades et formations' :
-  'Espace réservé à la FITKD pour la gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Classements nationaux des athlètes (Ranking) — Passages de grades, Formations certifiées, Test Match, Training Camp, Sorties éducatives et autres activités.';
+  'Espace réservé à la fédération pour la gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Classements nationaux des athlètes (Ranking) — Passages de grades, Formations certifiées, Test Match, Training Camp, Sorties éducatives et autres activités.';
 
   return (
     <div className="min-h-screen bg-slate-50 pb-16 lg:pb-0">
@@ -244,7 +244,7 @@ export default function HomeDashboardPage() {
 
                 <>
                     Fédération Ivoirienne de
-                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">Taekwondo (FITKD)</span>
+                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">Taekwondo - Tableau de bord</span>
                   </>
                 }
               </h1>
