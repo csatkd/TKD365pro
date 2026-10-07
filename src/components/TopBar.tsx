@@ -24,6 +24,7 @@ const navLinks = [
   { label: 'Vue Fédération — Calendrier Compétitions (Kyorugi, Poomsae, Cassé)', href: '/federation-competition-calendar', key: 'nav-federation-competition-calendar' },
   { label: 'Calendrier Public des Événements', href: '/public-calendar', key: 'nav-public-calendar' },
   { label: 'Vitrine Compétitions & Inscriptions', href: '/event-showcase', key: 'nav-event-showcase' },
+  { label: '✦ Gestion Centralisée Clubs & Athlètes — Recherche, Filtres, Actions Groupées & Mises à Jour Statut (Staff Fédéral)', href: '/federation-clubs-athletes-management', key: 'nav-federation-clubs-athletes-management' },
   { label: '✦ Gestion Athlètes — Staff Fédéral (Import, Profils, Ceintures, Clubs & Inscriptions)', href: '/federation-athlete-profiles', key: 'nav-federation-athlete-profiles' },
   { label: '✦ Gestion Profils Athlètes — Enregistrement, Ceintures, Clubs & Accréditations (Temps Réel)', href: '/athlete-profile-management', key: 'nav-athlete-profile-management' },
   { label: '✦ Inscriptions & Brackets Compétition — Catégories/Ceintures, Génération Auto & Résultats Live', href: '/competition-registration-brackets', key: 'nav-competition-registration-brackets' },
