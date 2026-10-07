@@ -243,8 +243,8 @@ export default function HomeDashboardPage() {
                   </> :
 
                 <>
-                    Fédération Ivoirienne de
-                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">Taekwondo - Tableau de bord</span>
+                    Fédération Ivoirienne de Taekwondo
+                    <span className="block text-neutral-50 bg-[rgba(255,255,255,0)]">- Tableau de bord -</span>
                   </>
                 }
               </h1>
