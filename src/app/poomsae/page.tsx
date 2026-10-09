@@ -1,10 +1,11 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
-import { Star, Plus, Users, Trophy, Calendar, MapPin, Search, X, Save, Clock, UserCheck, Shield, RefreshCw, Upload, Image as ImageIcon, Loader2, BarChart2, Award } from 'lucide-react';
+import { Star, Plus, Users, Trophy, Calendar, MapPin, Search, X, Save, Clock, UserCheck, Shield, RefreshCw, Upload, Image as ImageIcon, Loader2, BarChart2, Award, Edit2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import EventCreateEditModal from '@/components/EventCreateEditModal';
 
 type RegType = 'individual' | 'team' | 'pair';
 type RegStatus = 'pending' | 'approved' | 'rejected' | 'waitlisted';
@@ -93,6 +94,10 @@ export default function PoomsaePage() {
   const [statusFilter, setStatusFilter] = useState<RegStatus | 'all'>('all');
   const [beltFilter, setBeltFilter] = useState<string>('all');
   const [showScoreModal, setShowScoreModal] = useState(false);
+
+  // Event modal state
+  const [showEventModal, setShowEventModal] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<Competition | null>(null);
 
   // Photo upload
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -382,6 +387,17 @@ export default function PoomsaePage() {
         </div>
       )}
 
+      {/* Event Create/Edit Modal */}
+      {showEventModal && (
+        <EventCreateEditModal
+          event={editingEvent}
+          lockedType="Poomsae"
+          onClose={() => { setShowEventModal(false); setEditingEvent(null); }}
+          onSaved={fetchData}
+          addToast={addToast}
+        />
+      )}
+
       {/* Header */}
       <div className="gradient-navy relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
@@ -429,37 +445,65 @@ export default function PoomsaePage() {
 
         {/* ── Competitions ── */}
         {activeView === 'competitions' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {competitions.map((comp) => (
-              <div key={comp.id} className={`bg-white rounded-2xl border p-5 cursor-pointer transition-all hover:shadow-md ${selectedComp?.id === comp.id ? 'border-amber-400 ring-2 ring-amber-200' : 'border-navy-100'}`}
-                onClick={() => setSelectedComp(comp)}>
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="p-2 rounded-xl bg-amber-50">
-                    <Star size={18} className="text-amber-600" />
+          <div className="space-y-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm text-navy-500">{competitions.length} compétition{competitions.length !== 1 ? 's' : ''} Poomsae</p>
+              <button
+                onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-600 hover:bg-amber-600 transition-all shadow-sm"
+              >
+                <Plus size={15} />
+                Nouvelle compétition
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {competitions.map((comp) => (
+                <div key={comp.id} className={`bg-white rounded-2xl border p-5 cursor-pointer transition-all hover:shadow-md ${selectedComp?.id === comp.id ? 'border-amber-400 ring-2 ring-amber-200' : 'border-navy-100'}`}
+                  onClick={() => setSelectedComp(comp)}>
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="p-2 rounded-xl bg-amber-50">
+                      <Star size={18} className="text-amber-600" />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setEditingEvent(comp); setShowEventModal(true); }}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+                        title="Modifier"
+                      >
+                        <Edit2 size={13} />
+                      </button>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-600 ${comp.status === 'à venir' ? 'bg-blue-100 text-blue-700' : comp.status === 'en cours' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>
+                        {comp.status}
+                      </span>
+                    </div>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-xs font-600 ${comp.status === 'à venir' ? 'bg-blue-100 text-blue-700' : comp.status === 'en cours' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-600'}`}>
-                    {comp.status}
-                  </span>
+                  <h3 className="font-700 text-navy-800 text-sm mb-2">{comp.name}</h3>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs text-navy-500"><Calendar size={12} /><span>{comp.date_start}</span></div>
+                    <div className="flex items-center gap-2 text-xs text-navy-500"><MapPin size={12} /><span>{comp.location}</span></div>
+                    {comp.registration_deadline && (
+                      <div className="flex items-center gap-2 text-xs text-orange-600"><Clock size={12} /><span>Clôture: {comp.registration_deadline}</span></div>
+                    )}
+                  </div>
+                  <button onClick={(e) => { e.stopPropagation(); setSelectedComp(comp); setActiveView('register'); }}
+                    className="mt-4 w-full py-2 rounded-xl bg-amber-50 text-amber-700 text-sm font-600 hover:bg-amber-100 transition-all">
+                    S'inscrire
+                  </button>
                 </div>
-                <h3 className="font-700 text-navy-800 text-sm mb-2">{comp.name}</h3>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-xs text-navy-500"><Calendar size={12} /><span>{comp.date_start}</span></div>
-                  <div className="flex items-center gap-2 text-xs text-navy-500"><MapPin size={12} /><span>{comp.location}</span></div>
-                  {comp.registration_deadline && (
-                    <div className="flex items-center gap-2 text-xs text-orange-600"><Clock size={12} /><span>Clôture: {comp.registration_deadline}</span></div>
-                  )}
+              ))}
+              {competitions.length === 0 && !loading && (
+                <div className="sm:col-span-3 bg-white rounded-xl border border-navy-100 p-8 text-center">
+                  <p className="text-sm text-navy-400 mb-3">Aucune compétition Poomsae disponible pour le moment.</p>
+                  <button
+                    onClick={() => { setEditingEvent(null); setShowEventModal(true); }}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-600 hover:bg-amber-600 transition-all"
+                  >
+                    <Plus size={14} />
+                    Créer la première compétition
+                  </button>
                 </div>
-                <button onClick={(e) => { e.stopPropagation(); setSelectedComp(comp); setActiveView('register'); }}
-                  className="mt-4 w-full py-2 rounded-xl bg-amber-50 text-amber-700 text-sm font-600 hover:bg-amber-100 transition-all">
-                  S'inscrire
-                </button>
-              </div>
-            ))}
-            {competitions.length === 0 && !loading && (
-              <div className="sm:col-span-3 bg-white rounded-xl border border-navy-100 p-8 text-center text-sm text-navy-400">
-                Aucune compétition Poomsae disponible pour le moment.
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
 

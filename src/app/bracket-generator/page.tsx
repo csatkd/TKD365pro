@@ -329,7 +329,7 @@ export default function BracketGeneratorPage() {
                 <div className="p-2 rounded-xl bg-purple-500/20 border border-purple-500/30">
                   <GitBranch size={20} className="text-purple-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Génération de Tableaux</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Création des Tableaux de Compétition</h1>
               </div>
               <p className="text-navy-300 text-sm">Tirages au sort automatiques — élimination directe, double, repêchage, Round Robin, poules</p>
             </div>

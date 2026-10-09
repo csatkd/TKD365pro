@@ -4,10 +4,10 @@ import { Trophy, Award, BookOpen, Users } from 'lucide-react';
 
 
 const features = [
-{ id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae & Casse' },
-{ id: 'feat-grade', icon: Award, label: 'Passages de grade certifiés' },
-{ id: 'feat-form', icon: BookOpen, label: 'Formations coaches, arbitres & maîtres' },
-{ id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues & Fédération' }];
+{ id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae, Casse et Classement National' },
+{ id: 'feat-grade', icon: Award, label: 'Passages de grades certifiés (Keup, Poom, Dan)' },
+{ id: 'feat-form', icon: BookOpen, label: 'Formations coachs, arbitres, instructeurs & maîtres de salles' },
+{ id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédérations' }];
 
 
 const stats = [
@@ -29,18 +29,18 @@ export default function BrandPanel() {
         <div className="relative z-10">
           {/* Logo row */}
           <div className="flex items-center gap-3 mb-5">
-            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={40} />
+            <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={40} />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
-              <p className="text-xs text-navy-200 mt-0.5">L&apos;innovation au service de la gestion du Taekwondo</p>
+              <p className="text-xs text-navy-200 mt-0.5">Précision & Contrôle</p>
             </div>
           </div>
 
           {/* Hero text */}
-          <h1 className="text-2xl sm:text-3xl font-800 text-white leading-tight mb-2">
-            Gérez votre <span className="text-gradient-orange">fédération, ligue et club</span> au complet
+          <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold text-center">
+            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif<br />&nbsp;et autres activités</span> de Taekwondo avec professionnalisme
           </h1>
-          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">Compétitions, Passages de grades, Formations et Certifications.      Tout en une seule plateforme officielle, fiable et évolutive.
+          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
 
           </p>
 
@@ -82,29 +82,30 @@ export default function BrandPanel() {
         <div className="relative z-10 p-10 xl:p-14">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-12">
-            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={44} />
+            <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={44} />
             <div>
-              <span className="font-800 text-xl text-white tracking-tight">FITKD</span>
-              <p className="text-xs text-navy-200 mt-0.5">Fédération Ivoirienne de Taekwondo</p>
+              <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
+              <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie</p>
             </div>
           </div>
 
           {/* Hero text */}
           <div className="mb-10">
-            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4">
-              Gérez votre
-              <span className="block text-gradient-orange">fédération</span>
-              au complet
+            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4 text-center">
+              Gérez sans stress votre
+              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autres activités
+              </span>
+              de Taekwondo avec professionnalisme
             </h1>
-            <p className="text-navy-200 text-base leading-relaxed max-w-sm">
-              Compétitions, grades, formations et certifications — tout en une seule plateforme officielle de la FITKD.
+            <p className="text-navy-200 text-base leading-relaxed max-w-sm text-justify">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp, sorties éducatives et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
+
             </p>
           </div>
 
+
           {/* Feature list */}
           <ul className="space-y-3 mb-10" aria-label="Fonctionnalités principales">
-            {features?.map((f) => {
-              const FeatureIcon = f?.icon;
+            {features?.map((f) => {const FeatureIcon = f?.icon;
               return (
                 <li key={f?.id} className="flex items-center gap-3">
                   <div className="p-2 rounded-lg bg-white/10 border border-white/10" aria-hidden="true">
@@ -118,7 +119,7 @@ export default function BrandPanel() {
         </div>
         {/* Stats bar */}
         <div className="relative z-10 mx-8 xl:mx-12 mb-10 p-5 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm">
-          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison 2025–2026</p>
+          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison 2026</p>
           <dl className="grid grid-cols-4 gap-4" aria-label="Statistiques de la plateforme">
             {stats?.map((s) =>
             <div key={s?.id} className="text-center">

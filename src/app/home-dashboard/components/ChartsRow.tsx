@@ -1,7 +1,8 @@
 'use client';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { createClient } from '@/lib/supabase/client';
+import { Zap } from 'lucide-react';
 
 interface MonthlyDataPoint {
   mois: string;
@@ -9,6 +10,7 @@ interface MonthlyDataPoint {
   grades: number;
   formations: number;
   athletes: number;
+  matchs: number;
 }
 
 interface BeltDataPoint {
@@ -77,103 +79,126 @@ function useInView(rootMargin = '100px'): [React.RefObject<HTMLDivElement>, bool
 }
 
 export default function ChartsRow() {
-  const [activeMetric, setActiveMetric] = useState<'competitions' | 'grades' | 'formations' | 'athletes'>('grades');
+  const [activeMetric, setActiveMetric] = useState<'competitions' | 'grades' | 'formations' | 'athletes' | 'matchs'>('grades');
   const [monthlyData, setMonthlyData] = useState<MonthlyDataPoint[]>([]);
   const [beltData, setBeltData] = useState<BeltDataPoint[]>([]);
+  const [liveMatchFlash, setLiveMatchFlash] = useState(false);
+  const [lastMatchUpdate, setLastMatchUpdate] = useState<Date | null>(null);
   const [areaRef, areaInView] = useInView();
   const [beltRef, beltInView] = useInView();
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const supabase = createClient();
+  const buildMonthlyData = useCallback(async () => {
+    const supabase = createClient();
 
-      // Fetch monthly activity data
-      const { data: compData } = await supabase
-        .from('competitions')
+    const [compRes, gradeRes, formationRes, athleteRes, matchRes] = await Promise.all([
+      supabase.from('competitions').select('id, created_at').order('created_at', { ascending: true }),
+      supabase.from('grade_passages').select('id, created_at').order('created_at', { ascending: true }),
+      supabase.from('formations').select('id, created_at').order('created_at', { ascending: true }),
+      supabase.from('athletes').select('id, created_at').order('created_at', { ascending: true }),
+      supabase.from('referee_bouts')
         .select('id, created_at')
-        .order('created_at', { ascending: true });
+        .in('bout_status', ['completed', 'in_progress'])
+        .order('created_at', { ascending: true }),
+    ]);
 
-      const { data: gradeData } = await supabase
-        .from('grade_passages')
-        .select('id, created_at')
-        .order('created_at', { ascending: true });
+    const monthMap: Record<string, MonthlyDataPoint> = {};
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+      monthMap[key] = { mois: key, competitions: 0, grades: 0, formations: 0, athletes: 0, matchs: 0 };
+    }
 
-      const { data: formationData } = await supabase
-        .from('formations')
-        .select('id, created_at')
-        .order('created_at', { ascending: true });
-
-      const { data: athleteData } = await supabase
-        .from('athletes')
-        .select('id, created_at')
-        .order('created_at', { ascending: true });
-
-      // Build monthly aggregation from last 7 months
-      const monthMap: Record<string, MonthlyDataPoint> = {};
-      const now = new Date();
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const addToMonth = (items: Array<{ created_at: string }> | null, field: keyof MonthlyDataPoint) => {
+      (items ?? []).forEach((item) => {
+        const d = new Date(item.created_at);
         const key = d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
-        monthMap[key] = { mois: key, competitions: 0, grades: 0, formations: 0, athletes: 0 };
-      }
-
-      const addToMonth = (items: Array<{ created_at: string }> | null, field: keyof MonthlyDataPoint) => {
-        (items ?? []).forEach((item) => {
-          const d = new Date(item.created_at);
-          const key = d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
-          if (monthMap[key]) (monthMap[key][field] as number)++;
-        });
-      };
-
-      addToMonth(compData, 'competitions');
-      addToMonth(gradeData, 'grades');
-      addToMonth(formationData, 'formations');
-      addToMonth(athleteData, 'athletes');
-
-      const monthly = Object.values(monthMap);
-      setMonthlyData(monthly.length > 0 ? monthly : []);
-
-      // Fetch belt pass rate data
-      const { data: beltPassData } = await supabase
-        .from('grade_passages')
-        .select('belt_level, status');
-
-      if (beltPassData && beltPassData.length > 0) {
-        const beltMap: Record<string, { total: number; passed: number }> = {};
-        beltPassData.forEach((g: { belt_level: string | null; status: string | null }) => {
-          const belt = g.belt_level ?? 'Autre';
-          if (!beltMap[belt]) beltMap[belt] = { total: 0, passed: 0 };
-          beltMap[belt].total++;
-          if (g.status === 'passed' || g.status === 'validé' || g.status === 'reçu') {
-            beltMap[belt].passed++;
-          }
-        });
-
-        const beltArr: BeltDataPoint[] = Object.entries(beltMap).map(([belt, v]) => {
-          const colors = BELT_COLORS[belt] ?? { fill: '#f1f5f9', stroke: '#64748b' };
-          return {
-            belt,
-            total: v.total,
-            passed: v.passed,
-            rate: v.total > 0 ? Math.round((v.passed / v.total) * 100) : 0,
-            fill: colors.fill,
-            stroke: colors.stroke,
-          };
-        });
-        setBeltData(beltArr);
-      } else {
-        setBeltData([]);
-      }
+        if (monthMap[key]) (monthMap[key][field] as number)++;
+      });
     };
 
-    fetchData();
+    addToMonth(compRes.data, 'competitions');
+    addToMonth(gradeRes.data, 'grades');
+    addToMonth(formationRes.data, 'formations');
+    addToMonth(athleteRes.data, 'athletes');
+    addToMonth(matchRes.data, 'matchs');
+
+    setMonthlyData(Object.values(monthMap));
   }, []);
+
+  const buildBeltData = useCallback(async () => {
+    const supabase = createClient();
+    const { data: beltPassData } = await supabase
+      .from('grade_passages')
+      .select('belt_level, status');
+
+    if (beltPassData && beltPassData.length > 0) {
+      const beltMap: Record<string, { total: number; passed: number }> = {};
+      beltPassData.forEach((g: { belt_level: string | null; status: string | null }) => {
+        const belt = g.belt_level ?? 'Autre';
+        if (!beltMap[belt]) beltMap[belt] = { total: 0, passed: 0 };
+        beltMap[belt].total++;
+        if (g.status === 'passed' || g.status === 'validé' || g.status === 'reçu') {
+          beltMap[belt].passed++;
+        }
+      });
+
+      const beltArr: BeltDataPoint[] = Object.entries(beltMap).map(([belt, v]) => {
+        const colors = BELT_COLORS[belt] ?? { fill: '#f1f5f9', stroke: '#64748b' };
+        return {
+          belt,
+          total: v.total,
+          passed: v.passed,
+          rate: v.total > 0 ? Math.round((v.passed / v.total) * 100) : 0,
+          fill: colors.fill,
+          stroke: colors.stroke,
+        };
+      });
+      setBeltData(beltArr);
+    } else {
+      setBeltData([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    buildMonthlyData();
+    buildBeltData();
+  }, [buildMonthlyData, buildBeltData]);
+
+  // Subscribe to referee_bouts changes for live auto-refresh
+  useEffect(() => {
+    const supabase = createClient();
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const channel = supabase
+      .channel('chartsrow:referee_bouts')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'referee_bouts' },
+        () => {
+          if (debounceTimer) clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(async () => {
+            await buildMonthlyData();
+            setLiveMatchFlash(true);
+            setLastMatchUpdate(new Date());
+            setTimeout(() => setLiveMatchFlash(false), 3000);
+          }, 600);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      supabase.removeChannel(channel);
+    };
+  }, [buildMonthlyData]);
 
   const metricConfig = {
     competitions: { label: 'Compétitions', color: '#F97316', gradId: 'gradComp' },
     grades:       { label: 'Grades',        color: '#16A34A', gradId: 'gradGrades' },
     formations:   { label: 'Formations',    color: '#3B82F6', gradId: 'gradForm' },
     athletes:     { label: 'Athlètes',      color: '#8B5CF6', gradId: 'gradAth' },
+    matchs:       { label: 'Matchs live',   color: '#EF4444', gradId: 'gradMatchs' },
   };
 
   const mc = metricConfig[activeMetric];
@@ -186,9 +211,21 @@ export default function ChartsRow() {
       {/* Monthly Activity Chart */}
       <div className="xl:col-span-3 bg-white rounded-xl border border-navy-100 card-shadow p-4 sm:p-6">
         <div className="flex flex-col gap-3 mb-4 sm:mb-5">
-          <div>
-            <h3 className="text-sm sm:text-base font-700 text-navy-800">Activité mensuelle</h3>
-            <p className="text-xs text-navy-400 mt-0.5">7 derniers mois</p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm sm:text-base font-700 text-navy-800">Activité mensuelle</h3>
+              <p className="text-xs text-navy-400 mt-0.5">7 derniers mois</p>
+            </div>
+            {liveMatchFlash && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 bg-emerald-100 text-emerald-700 border border-emerald-200 animate-pulse">
+                <Zap size={10} /> Matchs mis à jour
+                {lastMatchUpdate && (
+                  <span className="ml-1 text-emerald-600">
+                    {lastMatchUpdate.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
+              </span>
+            )}
           </div>
           <div className="flex gap-2 flex-wrap">
             {(Object.keys(metricConfig) as Array<keyof typeof metricConfig>).map((key) => (
@@ -201,6 +238,11 @@ export default function ChartsRow() {
                 style={activeMetric === key ? { backgroundColor: metricConfig[key].color, borderColor: metricConfig[key].color } : {}}
               >
                 {metricConfig[key].label}
+                {key === 'matchs' && (
+                  <span className="ml-1 inline-flex items-center justify-center w-3 h-3 rounded-full bg-red-500/20 border border-red-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                  </span>
+                )}
               </button>
             ))}
           </div>

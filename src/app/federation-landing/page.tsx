@@ -235,6 +235,15 @@ export default function FederationLandingPage() {
 
 
 
+
+
+
+
+
+
+
+
+
         // keep fallback values
       } finally {setLoadingStats(false);}} // ── Fetch upcoming events ───────────────────────────────────────────────
     async function fetchEvents() {try {const today = new Date().toISOString().split('T')[0];const { data, error } = await supabase.from('tkd_events').select('id, title, event_type, event_level, date_start, date_end, city, venue, participant_limit, participants_count').in('event_status', ['publié', 'en cours']).gte('date_start', today).order('date_start', { ascending: true }).limit(4);if (!error && data && data.length > 0) {const mapped: LiveEvent[] = data.map((e) => ({ id: e.id, title: e.title, type: e.event_type ?? 'Kyorugi', date: formatEventDate(e.date_start, e.date_end), city: e.city ?? '', venue: e.venue ?? '', level: e.event_level ?? 'National', spots: e.participant_limit ?? 100, registered: e.participants_count ?? 0, color: TYPE_COLORS[e.event_type ?? 'Kyorugi'] ?? 'from-orange-500 to-red-600' }));setEvents(mapped);}} catch {
@@ -271,7 +280,7 @@ export default function FederationLandingPage() {
 
         // keep fallback
       } finally {setLoadingEvents(false);}} // ── Fetch leaderboard ───────────────────────────────────────────────────
-    async function fetchLeaderboard() {try {const currentSeason = '2025-2026';const { data, error } = await supabase.from('season_athlete_rankings').select('rank_position, athlete_name, club_name, category, total_points, gold, silver').eq('season', currentSeason).order('rank_position', { ascending: true }).limit(5);if (!error && data && data.length > 0) {const mapped: RankedAthlete[] = data.map((r, i) => ({ rank: r.rank_position ?? i + 1, name: r.athlete_name, club: r.club_name ?? '', category: r.category ?? '', points: r.total_points ?? 0, gold: r.gold ?? 0, silver: r.silver ?? 0 }));setLeaderboard(mapped);}} catch {
+    async function fetchLeaderboard() {try {const currentSeason = '2027';const { data, error } = await supabase.from('season_athlete_rankings').select('rank_position, athlete_name, club_name, category, total_points, gold, silver').eq('season', currentSeason).order('rank_position', { ascending: true }).limit(5);if (!error && data && data.length > 0) {const mapped: RankedAthlete[] = data.map((r, i) => ({ rank: r.rank_position ?? i + 1, name: r.athlete_name, club: r.club_name ?? '', category: r.category ?? '', points: r.total_points ?? 0, gold: r.gold ?? 0, silver: r.silver ?? 0 }));setLeaderboard(mapped);}} catch {
 
 
 
@@ -302,8 +311,8 @@ export default function FederationLandingPage() {
         // keep fallback
       } finally {setLoadingLeaderboard(false);}}fetchStats();fetchEvents();fetchLeaderboard();}, []);const statsConfig = [{ value: stats.athletes, label: 'Athlètes licenciés', icon: Users, color: 'text-orange-500' }, { value: stats.clubs, label: 'Clubs affiliés', icon: Shield, color: 'text-teal-500' }, { value: stats.competitions, label: 'Compétitions / saison', icon: Trophy, color: 'text-amber-500' }, { value: stats.ligues, label: 'Ligues régionales', icon: Globe, color: 'text-blue-500' }, { value: stats.gradePassages, label: 'Passages de grade', icon: Award, color: 'text-purple-500' }, { value: '97%', label: 'Taux de satisfaction', icon: Star, color: 'text-rose-500' }];return <div className="min-h-screen bg-slate-50 font-sans">
       {/* Schema markup */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Fédération Nationale de Taekwondo', description: 'Plateforme de gestion des compétitions, grades et formations de taekwondo', url: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/federation-landing`, applicationCategory: 'SportsApplication', offers: { '@type': 'Offer', price: '0', priceCurrency: 'DZD' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', ratingCount: '847' } }) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Fédération Nationale de Taekwondo', description: 'Plateforme officielle de la Fédération Nationale de Taekwondo', url: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/federation-landing`, publisher: { '@type': 'Organization', name: 'Fédération Nationale de Taekwondo', logo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/assets/images/app_logo.png` } }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme de gestion des compétitions, grades, formations et activités de taekwondo', url: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/federation-landing`, applicationCategory: 'SportsApplication', offers: { '@type': 'Offer', price: '0', priceCurrency: 'DZD' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', ratingCount: '847' } }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme officielle de la Fédération Ivoirienne de Taekwondo', url: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/federation-landing`, publisher: { '@type': 'Organization', name: 'Fédération Ivoirienne de Taekwondo', logo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/assets/images/app_logo.png` } }) }} />
 
       {/* ── Nav ── */}
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-sm">
@@ -313,8 +322,8 @@ export default function FederationLandingPage() {
               <Trophy size={16} className="text-white" />
             </div>
             <div>
-              <div className="text-sm font-800 text-slate-800 leading-none">FNT</div>
-              <div className="text-xs text-slate-400 leading-none mt-0.5 hidden sm:block">Fédération Nationale de Taekwondo</div>
+              <div className="text-sm font-800 text-slate-800 leading-none">FITKD</div>
+              <div className="text-xs text-slate-400 leading-none mt-0.5 hidden sm:block">Fédération Ivoirienne de Taekwondo</div>
             </div>
           </div>
           <div className="hidden md:flex items-center gap-6">
@@ -341,19 +350,19 @@ export default function FederationLandingPage() {
           <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-orange-500/5 rounded-full blur-3xl" />
         </div>
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6">
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 bg-[rgba(252,252,252,0)]">
           <div className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 mb-6">
               <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-600 border border-orange-500/30">
-                🏆 Saison 2025–2026
+                🏆 Saison 2027
               </span>
               <span className="px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-600 border border-teal-500/30">
                 ✓ Plateforme officielle
               </span>
             </div>
-            <h1 className="text-3xl sm:text-5xl font-800 text-white leading-tight mb-4">
-              La Fédération Nationale
-              <span className="block text-gradient-orange mt-1">de Taekwondo</span>
+            <h1 className="text-3xl sm:text-5xl font-800 leading-tight mb-4 text-white">
+              La Fédération Ivoirienne
+              <span className="block mt-1 bg-[rgba(250,250,250,0)] text-white">de Taekwondo</span>
             </h1>
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed mb-8 max-w-xl">
               Rejoignez {loadingStats ? '...' : stats.athletes} athlètes, {loadingStats ? '...' : stats.clubs} clubs et des centaines de compétitions nationales et internationales. Gérez vos licences, suivez vos performances et progressez avec les meilleurs.
@@ -430,17 +439,13 @@ export default function FederationLandingPage() {
                           <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                             <div className={`h-full bg-gradient-to-r ${event.color} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
                           </div>
-                        </div>
-                  }
+                        </div>}
                       <Link href="/event-checkout" className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 text-xs font-600 text-slate-600 hover:text-orange-600 transition-all duration-200 active:scale-95">
                         S'inscrire <ArrowRight size={12} />
                       </Link>
                     </div>
-                  </div>;
-
-            })}
-            </div>
-        }
+                  </div>;})}
+            </div>}
         </div>
       </section>
 
@@ -451,17 +456,12 @@ export default function FederationLandingPage() {
             <div>
               <div className="text-xs font-700 text-amber-500 uppercase tracking-widest mb-2">Palmarès</div>
               <h2 className="text-2xl sm:text-3xl font-800 text-slate-800">Classement national</h2>
-              <p className="text-slate-400 text-sm mt-1">Top athlètes de la saison 2025–2026</p>
+              <p className="text-slate-400 text-sm mt-1">Top athlètes de la saison 2027</p>
             </div>
             <div className="flex items-center gap-2 bg-slate-100 rounded-xl p-1 self-start sm:self-auto">
-              {(['kyorugi', 'poomsae'] as const).map((t) =>
-            <button
-              key={t}
-              onClick={() => setActiveTab(t)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-600 transition-all duration-200 capitalize ${activeTab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
+              {(['kyorugi', 'poomsae'] as const).map((t) => <button key={t} onClick={() => setActiveTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-600 transition-all duration-200 capitalize ${activeTab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
                   {t.charAt(0).toUpperCase() + t.slice(1)}
-                </button>
-            )}
+                </button>)}
             </div>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -621,7 +621,7 @@ export default function FederationLandingPage() {
               <div className="w-7 h-7 rounded-lg gradient-orange flex items-center justify-center">
                 <Trophy size={14} className="text-white" />
               </div>
-              <span className="text-sm font-700 text-white">Fédération Nationale de Taekwondo</span>
+              <span className="text-sm font-700 text-white">Fédération Ivoirienne de Taekwondo</span>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
               <Link href="/events-publics" className="text-xs text-slate-400 hover:text-white transition-colors">Événements</Link>
@@ -629,7 +629,7 @@ export default function FederationLandingPage() {
               <Link href="/clubs-directory" className="text-xs text-slate-400 hover:text-white transition-colors">Clubs</Link>
               <Link href="/sign-up-login-screen" className="text-xs text-slate-400 hover:text-white transition-colors">Connexion</Link>
             </div>
-            <div className="text-xs text-slate-500">© {mounted ? new Date().getFullYear() : '2026'} FNT. Tous droits réservés.</div>
+            <div className="text-xs text-slate-500">© {mounted ? new Date().getFullYear() : '2026'} FITKD. Tous droits réservés.</div>
           </div>
         </div>
       </footer>

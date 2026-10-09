@@ -421,7 +421,7 @@ export default function ActivityLogPage() {
                   Journal d'activité
                 </span>
               </div>
-              <h1 className="text-2xl lg:text-3xl font-800 text-white">Historique des Actions</h1>
+              <h1 className="text-2xl lg:text-3xl font-800 text-white">Historique des actions sur la plateforme</h1>
               <p className="mt-1 text-navy-300 text-sm">Traçabilité complète des opérations fédérales</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">

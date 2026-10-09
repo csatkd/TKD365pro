@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   icons: {
     icon: [{ url: '/favicon.ico', type: 'image/x-icon' }],
-    apple: [{ url: '/assets/images/app_logo.png' }],
+    apple: [{ url: '/assets/images/tkd365-pro_logo-1787957938428.jpg' }],
   },
   alternates: {
     canonical: '/',
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/assets/images/app_logo.png',
+        url: '/assets/images/tkd365-pro_logo-1787957938428.jpg',
         width: 1200,
         height: 630,
         alt: 'TKD365 pro — Plateforme de gestion fédérale de taekwondo',
@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'TKD365 pro — Gestion Taekwondo',
     description: 'Gérez compétitions, grades et formations. 12 847 athlètes,847 clubs.',
-    images: ['/assets/images/app_logo.png'],
+    images: ['/assets/images/tkd365-pro_logo-1787957938428.jpg'],
   },
 };
 
@@ -61,11 +61,11 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-title" content="TKD365 pro" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="theme-color" content="#1e3a5f" />
-        <link rel="apple-touch-icon" href="/assets/images/app_logo.png" />
+        <link rel="apple-touch-icon" href="/assets/images/tkd365-pro_logo-1787957938428.jpg" />
         {/* Preload critical logo asset for LCP */}
         <link
           rel="preload"
-          href="/assets/images/app_logo.png"
+          href="/assets/images/tkd365-pro_logo-1787957938428.jpg"
           as="image"
           type="image/png"
         />
@@ -78,7 +78,7 @@ export default function RootLayout({
               '@type': 'Organization',
               name: 'Fédération Nationale de Taekwondo',
               url: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-              logo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/assets/images/app_logo.png`,
+              logo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'}/assets/images/tkd365-pro_logo-1787957938428.jpg`,
               description: 'Plateforme complète de gestion des compétitions, grades et formations de taekwondo',
               sameAs: [],
               contactPoint: {
@@ -161,8 +161,8 @@ export default function RootLayout({
           }}
         />
 
-        <script type="module" async src="https://static.rocket.new/rocket-web.js?_cfg=https%3A%2F%2Ftkdplatfor6426back.builtwithrocket.new&_be=https%3A%2F%2Fappanalytics.rocket.new&_v=0.1.20" />
-        <script type="module" defer src="https://static.rocket.new/rocket-shot.js?v=0.0.2" /></head>
+        <script type="module" async src="https://static.rocket.new/rocket-web.js?_cfg=https%3A%2F%2Ftkdplatfor6426back.builtwithrocket.new&_be=https%3A%2F%2Fappanalytics.rocket.new&_v=0.1.21" />
+        <script type="module" defer src="https://static.rocket.new/rocket-shot.js?v=0.0.3" /></head>
       <body suppressHydrationWarning>
         <GoogleAnalyticsTracker />
         <ClientProviders>

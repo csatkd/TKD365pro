@@ -10,8 +10,8 @@ export default function DashboardFooter() {
           <div className="flex items-center gap-3">
             <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={32} />
             <div>
-              <span className="font-800 text-sm text-gradient-og">FITKD</span>
-              <p className="text-xs text-navy-400">Fédération Ivoirienne de Taekwondo — Plateforme Officielle</p>
+              <span className="font-800 text-sm text-gradient-og">TKD365 pro</span>
+              <p className="text-xs text-navy-400">Précision & Contôle</p>
             </div>
           </div>
           <div className="flex items-center gap-6 text-xs text-navy-400">
@@ -20,9 +20,9 @@ export default function DashboardFooter() {
             <Link href="#" className="hover:text-primary-600 transition-colors">Contact FITKD</Link>
             <Link href="/sign-up-login-screen" className="text-primary-600 font-600 hover:text-primary-700 transition-colors">Connexion</Link>
           </div>
-          <p className="text-xs text-navy-300">© 2026 FITKD. Tous droits réservés.</p>
+          <p className="text-xs text-navy-300">© 2026 CSA sarl. Tous droits réservés.</p>
         </div>
       </div>
-    </footer>
-  );
+    </footer>);
+
 }

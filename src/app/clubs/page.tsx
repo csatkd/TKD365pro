@@ -716,7 +716,7 @@ export default function ClubsPage() {
         <ManageClubModal
           club={managedClub}
           onClose={() => setManagedClub(null)}
-          onSaved={() => { toastSuccess('Informations du club enregistrées.'); loadData(); }}
+          onSaved={() => { loadData(); }}
         />
       )}
 
@@ -1075,6 +1075,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
   onSaved: () => void;
 }) {
   const isClub = level === 'club';
+  const { success: toastSuccess, error: toastError } = useToast();
   const [form, setForm] = useState({
     name: '',
     code: '',
@@ -1086,7 +1087,6 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
     ligueId: ligues[0]?.id ?? '',
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   function validate(): boolean {
@@ -1103,7 +1103,6 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
   async function handleCreate() {
     if (!validate()) return;
     setSaving(true);
-    setError(null);
     const supabase = createClient();
 
     let err;
@@ -1137,8 +1136,9 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
 
     setSaving(false);
     if (err) {
-      setError(err.message);
+      toastError(err.message);
     } else {
+      toastSuccess(isClub ? 'Club créé avec succès' : 'Ligue créée avec succès');
       onSaved();
       onClose();
     }
@@ -1160,12 +1160,6 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
           </div>
         </div>
         <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
-          {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2">
-              <AlertCircle size={14} className="text-red-500 mt-0.5 shrink-0" />
-              <p className="text-xs text-red-700">{error}</p>
-            </div>
-          )}
           <div>
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom {isClub ? 'du club' : 'de la ligue'} *</label>
             <input type="text" value={form.name} onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFieldErrors(fe => ({ ...fe, name: '' })); }} placeholder={isClub ? 'Ex: Club Olympique Tunis' : 'Ex: Ligue de Tunis'} className={inputClass('name')} />
@@ -1234,6 +1228,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
 
 function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose: () => void; onSaved?: () => void }) {
   const [activeSection, setActiveSection] = useState<'membres' | 'parametres'>('parametres');
+  const { success: toastSuccess, error: toastError } = useToast();
   const [form, setForm] = useState({
     name: club.name,
     phone: club.phone,
@@ -1242,8 +1237,6 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
     president: club.president,
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   function validate(): boolean {
@@ -1259,7 +1252,6 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
   async function handleSaveClub() {
     if (!validate()) return;
     setSaving(true);
-    setError(null);
     const supabase = createClient();
     const { error: err } = await supabase
       .from('clubs')
@@ -1272,7 +1264,12 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
       })
       .eq('id', club.id);
     setSaving(false);
-    if (err) { setError(err.message); } else { setSaved(true); onSaved?.(); }
+    if (err) {
+      toastError(err.message);
+    } else {
+      toastSuccess('Modifications enregistrées avec succès.');
+      onSaved?.();
+    }
   }
 
   const inputClass = (field: string) =>
@@ -1340,18 +1337,6 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
           {activeSection === 'parametres' && (
             <div className="space-y-4">
               <p className="text-sm font-700 text-navy-700">Informations du club</p>
-              {error && (
-                <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2">
-                  <AlertCircle size={14} className="text-red-500 mt-0.5 shrink-0" />
-                  <p className="text-xs text-red-700">{error}</p>
-                </div>
-              )}
-              {saved && (
-                <div className="p-3 rounded-xl bg-green-50 border border-green-200 flex items-start gap-2">
-                  <CheckCircle2 size={14} className="text-green-600 mt-0.5 shrink-0" />
-                  <p className="text-xs text-green-700">Modifications enregistrées avec succès.</p>
-                </div>
-              )}
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-600 text-navy-500 mb-1">Nom du club *</label>
@@ -1396,6 +1381,7 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
 // ─── Manage Ligue Modal ───────────────────────────────────────────────────────
 
 function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onClose: () => void; onSaved?: () => void }) {
+  const { success: toastSuccess, error: toastError } = useToast();
   const [form, setForm] = useState({
     name: ligue.name,
     region: ligue.region,
@@ -1405,8 +1391,6 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
     president: ligue.president,
   });
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   function validate(): boolean {
@@ -1422,7 +1406,6 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
   async function handleSaveLigue() {
     if (!validate()) return;
     setSaving(true);
-    setError(null);
     const supabase = createClient();
     const { error: err } = await supabase
       .from('ligues')
@@ -1436,7 +1419,12 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
       })
       .eq('id', ligue.id);
     setSaving(false);
-    if (err) { setError(err.message); } else { setSaved(true); onSaved?.(); }
+    if (err) {
+      toastError(err.message);
+    } else {
+      toastSuccess('Modifications enregistrées avec succès.');
+      onSaved?.();
+    }
   }
 
   const inputClass = (field: string) =>
@@ -1461,18 +1449,6 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
         </div>
 
         <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
-          {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2">
-              <AlertCircle size={14} className="text-red-500 mt-0.5 shrink-0" />
-              <p className="text-xs text-red-700">{error}</p>
-            </div>
-          )}
-          {saved && (
-            <div className="p-3 rounded-xl bg-green-50 border border-green-200 flex items-start gap-2">
-              <CheckCircle2 size={14} className="text-green-600 mt-0.5 shrink-0" />
-              <p className="text-xs text-green-700">Modifications enregistrées avec succès.</p>
-            </div>
-          )}
           <div>
             <label className="block text-xs font-600 text-navy-500 mb-1">Nom de la ligue *</label>
             <input value={form.name} onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFieldErrors(fe => ({ ...fe, name: '' })); }} className={inputClass('name')} />

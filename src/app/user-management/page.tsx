@@ -113,7 +113,7 @@ function StatusBadge({ status }: { status: string | null }) {
 
 export default function UserManagementPage() {
   const supabase = createClient();
-  const { showToast } = useToast();
+    const { success: toastSuccess, error: toastError, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('users');
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -219,14 +219,14 @@ export default function UserManagementPage() {
         });
       }
 
-      showToast('Utilisateur enregistré avec succès. En attente d\'activation.', 'success');
+      toastSuccess('Utilisateur enregistré avec succès. En attente d\'activation.');
       setForm(EMPTY_FORM);
       setFormErrors({});
       loadUsers();
       setActiveTab('users');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erreur lors de l\'enregistrement';
-      showToast(msg, 'error');
+      toastError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -243,10 +243,10 @@ export default function UserManagementPage() {
         .update({ status: newStatus, is_active: newActive })
         .eq('id', user.id);
       if (error) throw error;
-      showToast(`Utilisateur ${newActive ? 'activé' : 'désactivé'} avec succès.`, 'success');
+      toastSuccess(`Utilisateur ${newActive ? 'activé' : 'désactivé'} avec succès.`);
       loadUsers();
     } catch {
-      showToast('Erreur lors de la mise à jour du statut.', 'error');
+      toastError('Erreur lors de la mise à jour du statut.');
     }
   }
 
@@ -267,11 +267,11 @@ export default function UserManagementPage() {
         .update({ role: editRole, status: editStatus, is_active: editStatus === 'active' })
         .eq('id', editUser.id);
       if (error) throw error;
-      showToast('Utilisateur mis à jour.', 'success');
+      toastSuccess('Utilisateur mis à jour.');
       setEditUser(null);
       loadUsers();
     } catch {
-      showToast('Erreur lors de la mise à jour.', 'error');
+      toastError('Erreur lors de la mise à jour.');
     } finally {
       setEditSaving(false);
     }
@@ -284,10 +284,10 @@ export default function UserManagementPage() {
     try {
       const { error } = await supabase.from('user_profiles').delete().eq('id', user.id);
       if (error) throw error;
-      showToast('Utilisateur supprimé.', 'success');
+      toastSuccess('Utilisateur supprimé.');
       loadUsers();
     } catch {
-      showToast('Erreur lors de la suppression.', 'error');
+      toastError('Erreur lors de la suppression.');
     }
   }
 
@@ -309,9 +309,9 @@ export default function UserManagementPage() {
           ...perm,
         }).eq('role', perm.role);
       }
-      showToast('Permissions enregistrées.', 'success');
+      toastSuccess('Permissions enregistrées.');
     } catch {
-      showToast('Permissions sauvegardées localement (table non disponible).', 'info' as 'success');
+      toastSuccess('Permissions sauvegardées localement (table non disponible).');
     } finally {
       setPermSaving(false);
     }
@@ -322,7 +322,7 @@ export default function UserManagementPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
 

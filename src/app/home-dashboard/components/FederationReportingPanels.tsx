@@ -72,13 +72,18 @@ export default function FederationReportingPanels() {
       // Fetch completed competitions
       const { data: compData } = await supabase
         .from('competitions')
-        .select('id, name, type, current_participants, end_date')
-        .or('status.eq.completed,status.eq.terminée,status.ilike.termin%')
+        .select('id, name, type, current_participants, end_date, status')
         .order('end_date', { ascending: false })
         .limit(4);
 
       if (compData && compData.length > 0) {
-        setCompletedEvents(compData.map((c: Record<string, unknown>) => ({
+        // Show all competitions (completed or otherwise) sorted by end_date
+        const completedOrAll = compData.filter((c: Record<string, unknown>) => {
+          const s = String(c.status ?? '').toLowerCase();
+          return s.includes('termin') || s === 'completed' || s === 'archivé';
+        });
+        const toShow = completedOrAll.length > 0 ? completedOrAll : compData;
+        setCompletedEvents(toShow.map((c: Record<string, unknown>) => ({
           name: String(c.name ?? ''),
           type: String(c.type ?? ''),
           participants: Number(c.current_participants ?? 0),

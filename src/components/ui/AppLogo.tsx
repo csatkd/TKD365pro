@@ -13,7 +13,7 @@ interface AppLogoProps {
 }
 
 const AppLogo = memo(function AppLogo({
-  src = '/assets/images/TKD365_Pro_logo-1782897140650.png',
+  src = '/assets/images/tkd365-pro_logo-1787957938428.jpg',
   iconName = 'SparklesIcon',
   size = 64,
   className = '',

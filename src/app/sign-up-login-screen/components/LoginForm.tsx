@@ -12,10 +12,10 @@ import SuperAdminPanel from './SuperAdminPanel';
 // Available roles for self-registration
 const SIGNUP_ROLES = [
   { value: 'athlete',  label: 'Athlète',  description: 'Compétitions, grades, résultats', icon: '🥋' },
-  { value: 'coach',    label: 'Coach',    description: 'Suivi des athlètes, équipes',      icon: '🏅' },
-  { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des matchs',             icon: '⚖️' },
-  { value: 'club',     label: 'Club',     description: 'Gestion du club et des membres',   icon: '🏢' },
-  { value: 'maitre',   label: 'Maître',   description: 'Passages de grades, formations',   icon: '🎓' },
+  { value: 'coach',    label: 'Coach',    description: 'Suivi des athlètes, compétiteurs et équipes',  icon: '🏅' },
+  { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des compétitions',       icon: '⚖️' },
+  { value: 'club',     label: 'Club / Centre', description: 'Gestion du club, du centre et des membres',   icon: '🏢' },
+  { value: 'maitre', label: 'Maître / Instructeur', description: 'Passages de grades, formations', icon: '🎓' },
 ];
 
 // Role → dashboard route mapping
@@ -87,7 +87,7 @@ export default function LoginForm() {
     if (num < 200) return 'Club';
     if (num < 300) return 'Coach';
     if (num < 400) return 'Arbitre';
-    if (num < 500) return 'Maître';
+    if (num < 500) return 'Maître / Instructeur';
     return 'Athlète';
   };
 
@@ -364,7 +364,7 @@ export default function LoginForm() {
           </h2>
           <p className="text-sm text-navy-600 mt-1.5">
             {formMode === 'login' ?'Saisissez votre code TKD ou e-mail et votre mot de passe / PIN pour accéder à votre espace.'
-              : formMode === 'signup' ?'Inscrivez-vous pour accéder à la plateforme FITKD.' :'Saisissez votre e-mail pour recevoir un lien de réinitialisation.'}
+              : formMode === 'signup' ?'Inscrivez-vous pour accéder à la plateforme.' :'Saisissez votre e-mail pour recevoir un lien de réinitialisation.'}
           </p>
         </div>
 
@@ -481,7 +481,7 @@ export default function LoginForm() {
                 <input
                   id="signup-fullname"
                   type="text"
-                  placeholder="Prénom Nom"
+                  placeholder="Nom Prénom"
                   autoComplete="name"
                   value={signUpFullName}
                   onChange={(e) => { setSignUpFullName(e.target.value); setSignUpError(''); }}
@@ -622,7 +622,7 @@ export default function LoginForm() {
           <div id="login-panel" role="tabpanel">
             {/* Format hint */}
             <div className="mb-4 p-3.5 rounded-xl bg-navy-50 border border-navy-100 flex items-start gap-3" role="note">
-              <Shield size={16} className="text-primary-500 shrink-0 mt-0.5" />
+              <Shield size={16} className="text-primary-500 shrink-0 mt-0.5 bg-[rgba(175,254,183,0)]" />
               <div>
                 <p className="text-xs font-600 text-navy-700">Identifiant accepté</p>
                 <p className="text-xs text-navy-600 mt-0.5">
@@ -760,7 +760,7 @@ export default function LoginForm() {
                 type="submit"
                 disabled={isLoading}
                 aria-busy={isLoading}
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 disabled:opacity-60 transition-all duration-150 active:scale-[0.98] card-shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-orange-600"
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 disabled:opacity-60 transition-all duration-150 active:scale-[0.98] card-shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-orange-600 bg-[rgba(3,226,22,0)]"
               >
                 {isLoading ? (
                   <><Loader2 size={16} className="animate-spin" /><span>Connexion en cours...</span></>
