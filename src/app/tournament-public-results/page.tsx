@@ -3,7 +3,9 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
-import { Trophy, Medal, Search, ChevronDown, ChevronUp, TrendingUp, Users, BarChart2, Award, Loader2, RefreshCw, Globe, Target, Activity, Shield, Hash } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { exportStandings, type ExportDataset, type ExportFormat } from '@/lib/standingsExport';
+import { Trophy, Medal, Search, ChevronDown, ChevronUp, TrendingUp, Users, BarChart2, Award, Loader2, RefreshCw, Globe, Target, Activity, Shield, Hash, Download, FileText, FileSpreadsheet, FileJson } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -191,6 +193,10 @@ function StatCard({ icon, label, value, sub, color }: { icon: React.ReactNode; l
 export default function TournamentPublicResultsPage() {
   const supabase = createClient();
   const { addToast } = useToast();
+  const { profile, isSuperAdmin } = useAuth();
+  const canExport = isSuperAdmin || ['federation', 'ligue', 'maitre'].includes(profile?.role ?? '');
+  const [exportDataset, setExportDataset] = useState<ExportDataset>('standings');
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
 
   // State
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -459,6 +465,28 @@ export default function TournamentPublicResultsPage() {
     setDisciplineFilter('all');
   };
 
+  const handleExport = async (format: ExportFormat) => {
+    if (!selectedComp || standings.length === 0 || exportingFormat) return;
+    setExportingFormat(format);
+    try {
+      const count = await exportStandings(format, exportDataset, standings, {
+        competitionName: selectedComp.name,
+        city: selectedComp.city,
+        dateStart: selectedComp.date_start,
+        dateEnd: selectedComp.date_end,
+      });
+      if (count === 0) {
+        addToast('Aucune donnée à exporter pour cette sélection', 'error');
+      } else {
+        addToast(`Export ${format.toUpperCase()} généré (${count} lignes)`, 'success');
+      }
+    } catch {
+      addToast(`Erreur lors de l'export ${format.toUpperCase()}`, 'error');
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
   const formatDate = (d: string | null) => {
     if (!d) return '—';
     return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
@@ -549,6 +577,44 @@ export default function TournamentPublicResultsPage() {
               <span className={`px-2 py-0.5 rounded-full font-semibold ${selectedComp.status === 'completed' || selectedComp.status === 'archived' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
                 {selectedComp.status}
               </span>
+            </div>
+          )}
+
+          {canExport && selectedComp && (
+            <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center gap-3">
+              <div className="flex items-center gap-2 shrink-0">
+                <Download className="w-4 h-4 text-slate-400" />
+                <span className="text-sm font-semibold text-slate-700">Exporter :</span>
+              </div>
+              <select
+                value={exportDataset}
+                onChange={e => setExportDataset(e.target.value as ExportDataset)}
+                className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
+              >
+                <option value="standings">Classements finaux</option>
+                <option value="medals">Médaillés</option>
+                <option value="athletes">Fiches athlètes</option>
+              </select>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { fmt: 'pdf', label: 'PDF', icon: <FileText className="w-4 h-4 text-red-500" /> },
+                  { fmt: 'excel', label: 'Excel', icon: <FileSpreadsheet className="w-4 h-4 text-green-600" /> },
+                  { fmt: 'json', label: 'JSON', icon: <FileJson className="w-4 h-4 text-blue-600" /> },
+                ] as { fmt: ExportFormat; label: string; icon: React.ReactNode }[]).map(opt => (
+                  <button
+                    key={opt.fmt}
+                    onClick={() => handleExport(opt.fmt)}
+                    disabled={standings.length === 0 || exportingFormat !== null}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {exportingFormat === opt.fmt ? <Loader2 className="w-4 h-4 animate-spin" /> : opt.icon}
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {standings.length === 0 && !loading && (
+                <span className="text-xs text-slate-400">Aucun résultat final disponible pour cette compétition.</span>
+              )}
             </div>
           )}
         </div>
