@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
-import { GitBranch, Shuffle, Trophy, Users, Zap, Star, Swords, Plus, Trash2, CheckCircle2, Eye, Edit2, Shield, ChevronDown, ChevronUp, Activity, MapPin, Hash, ArrowRight, BarChart2, Loader2, X, Save, Play, RotateCcw, AlertTriangle, AlertCircle, ShieldCheck, Link2, Link2Off, Search } from 'lucide-react';
+import { GitBranch, Shuffle, Trophy, Users, Zap, Star, Swords, Plus, Trash2, CheckCircle2, Eye, Edit2, Shield, ChevronDown, ChevronUp, Activity, MapPin, Hash, ArrowRight, BarChart2, Loader2, X, Save, Play, RotateCcw, AlertTriangle, AlertCircle, ShieldCheck, Link2, Link2Off, Search, ListChecks, Clock } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +70,9 @@ interface BracketSession {
   isSaving: boolean;
   issues?: ValidationIssue[];
   isValidating?: boolean;
+  created_at?: string | null;
+  updated_at?: string | null;
+  published_at?: string | null;
 }
 
 interface TatamiEntry {
@@ -95,7 +98,7 @@ interface AthleteForm {
   age_category: string;
 }
 
-type ActiveTab = 'brackets' | 'tatamis' | 'overview';
+type ActiveTab = 'brackets' | 'tracker' | 'tatamis' | 'overview';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -283,6 +286,11 @@ export default function TournamentBracketManagementPage() {
   // KPIs
   const [kpis, setKpis] = useState({ totalBrackets: 0, publishedBrackets: 0, totalTatamis: 0, activeTatamis: 0 });
 
+  // Tracker (status / validation overview)
+  const [trackerStatusFilter, setTrackerStatusFilter] = useState<'all' | BracketStatus>('all');
+  const [trackerValidating, setTrackerValidating] = useState(false);
+  const [trackerSearch, setTrackerSearch] = useState('');
+
   // ─── Auth guard ───────────────────────────────────────────────────────────
 
   const userRole = profile?.role ?? '';
@@ -360,6 +368,9 @@ export default function TournamentBracketManagementPage() {
           total_athletes: s.total_athletes ?? 0,
           total_matchups: s.total_matchups ?? 0,
           generation_notes: s.generation_notes ?? '',
+          created_at: s.created_at ?? null,
+          updated_at: s.updated_at ?? null,
+          published_at: s.published_at ?? null,
           seeds: (seedData || []).map((sd: any) => ({
             id: sd.id,
             athlete_id: sd.athlete_id ?? null,
@@ -593,6 +604,43 @@ export default function TournamentBracketManagementPage() {
     if (errs === 0 && warns === 0) showToast('Bracket valide — prêt à publier', 'success');
     else if (errs === 0) showToast(`Bracket valide avec ${warns} avertissement(s)`, 'success');
     else showToast(`${errs} erreur(s) bloquante(s) détectée(s)`, 'error');
+  };
+
+  const validateAllForTracker = useCallback(async () => {
+    const targets = sessions.filter(s => s.id && s.status !== 'archived');
+    if (targets.length === 0) return;
+    setTrackerValidating(true);
+    try {
+      const results = await Promise.all(targets.map(async (s) => {
+        const { data, error } = await supabase.rpc('validate_bracket_session', { p_session_id: s.id });
+        if (error) {
+          console.log('tracker validate error:', error.message);
+          return { id: s.id as string, issues: [{ severity: 'error', code: 'VALIDATION_FAILED', message: error.message, seed_id: null }] as ValidationIssue[] };
+        }
+        const issues: ValidationIssue[] = (data || []).map((r: any) => ({
+          severity: r.severity === 'error' ? 'error' : 'warning',
+          code: r.code ?? '',
+          message: r.message ?? '',
+          seed_id: r.seed_id ?? null,
+        }));
+        return { id: s.id as string, issues };
+      }));
+      setSessions(prev => prev.map(s => {
+        const r = results.find(x => x.id === s.id);
+        return r ? { ...s, issues: r.issues } : s;
+      }));
+    } catch (e: any) {
+      console.log('tracker validate all error:', e.message);
+    } finally {
+      setTrackerValidating(false);
+    }
+  }, [sessions, supabase]);
+
+  const formatDateTime = (iso?: string | null): string => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
   };
 
   // ─── Seed editing ─────────────────────────────────────────────────────────
@@ -883,6 +931,7 @@ export default function TournamentBracketManagementPage() {
           <div className="flex gap-1 bg-slate-100 rounded-xl p-1 w-fit">
             {([
               { key: 'brackets', label: 'Brackets', icon: <GitBranch size={14} /> },
+              { key: 'tracker',  label: 'Suivi statuts', icon: <ListChecks size={14} /> },
               { key: 'tatamis',  label: 'Tatamis',  icon: <MapPin size={14} /> },
               { key: 'overview', label: 'Vue d\'ensemble', icon: <BarChart2 size={14} /> },
             ] as { key: ActiveTab; label: string; icon: React.ReactNode }[]).map(tab => (
@@ -1384,6 +1433,202 @@ export default function TournamentBracketManagementPage() {
               )}
             </div>
           )}
+
+          {/* ══════════════════════════════════════════════════════════════
+              TAB: TRACKER (status, validation state, publication timeline)
+          ══════════════════════════════════════════════════════════════ */}
+          {activeTab === 'tracker' && (() => {
+            const trackedStatuses: BracketStatus[] = ['draft', 'preview', 'published'];
+            const q = trackerSearch.trim().toLowerCase();
+            const visible = sessions.filter(s =>
+              (trackerStatusFilter === 'all' ? true : s.status === trackerStatusFilter) &&
+              (q === '' || s.category_name.toLowerCase().includes(q))
+            );
+            const validationOf = (s: BracketSession): 'unknown' | 'error' | 'warning' | 'ok' => {
+              if (!s.issues) return 'unknown';
+              if (s.issues.some(i => i.severity === 'error')) return 'error';
+              if (s.issues.some(i => i.severity === 'warning')) return 'warning';
+              return 'ok';
+            };
+            const countBy = (st: BracketStatus) => sessions.filter(s => s.status === st).length;
+            const blocked = sessions.filter(s => s.status !== 'published' && s.status !== 'archived' && validationOf(s) === 'error').length;
+            const ready = sessions.filter(s => s.status !== 'published' && s.status !== 'archived' && (validationOf(s) === 'ok' || validationOf(s) === 'warning')).length;
+            const timeline = [...sessions]
+              .filter(s => s.status === 'published' && s.published_at)
+              .sort((a, b) => new Date(b.published_at as string).getTime() - new Date(a.published_at as string).getTime());
+
+            return (
+              <div className="space-y-4">
+                {/* Status summary */}
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                  {trackedStatuses.map(st => {
+                    const cfg = STATUS_CONFIG[st];
+                    return (
+                      <button
+                        key={st}
+                        onClick={() => setTrackerStatusFilter(trackerStatusFilter === st ? 'all' : st)}
+                        className={`text-left rounded-xl border p-4 transition-all ${cfg.bg} ${cfg.border} ${trackerStatusFilter === st ? 'ring-2 ring-primary-400' : ''}`}
+                      >
+                        <span className={`flex items-center gap-1.5 text-xs font-600 ${cfg.color}`}>{cfg.icon}{cfg.label}</span>
+                        <p className="text-2xl font-700 text-navy-900 mt-2">{countBy(st)}</p>
+                        <p className="text-xs text-slate-500">bracket{countBy(st) !== 1 ? 's' : ''}</p>
+                      </button>
+                    );
+                  })}
+                  <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+                    <span className="flex items-center gap-1.5 text-xs font-600 text-red-700"><AlertCircle size={12} />Bloqués</span>
+                    <p className="text-2xl font-700 text-navy-900 mt-2">{blocked}</p>
+                    <p className="text-xs text-slate-500">erreur(s) de validation</p>
+                  </div>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <span className="flex items-center gap-1.5 text-xs font-600 text-emerald-700"><ShieldCheck size={12} />Prêts</span>
+                    <p className="text-2xl font-700 text-navy-900 mt-2">{ready}</p>
+                    <p className="text-xs text-slate-500">à publier</p>
+                  </div>
+                </div>
+
+                {/* Toolbar */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="relative">
+                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        value={trackerSearch}
+                        onChange={e => setTrackerSearch(e.target.value)}
+                        placeholder="Rechercher une catégorie…"
+                        className="pl-8 pr-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 w-full sm:w-64"
+                      />
+                    </div>
+                    <select
+                      value={trackerStatusFilter}
+                      onChange={e => setTrackerStatusFilter(e.target.value as 'all' | BracketStatus)}
+                      className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm text-navy-800 font-500 focus:outline-none focus:ring-2 focus:ring-primary-300"
+                    >
+                      <option value="all">Tous les statuts</option>
+                      {trackedStatuses.map(st => <option key={st} value={st}>{STATUS_CONFIG[st].label}</option>)}
+                      <option value="archived">{STATUS_CONFIG.archived.label}</option>
+                    </select>
+                  </div>
+                  <button
+                    onClick={validateAllForTracker}
+                    disabled={trackerValidating || sessions.length === 0}
+                    className="flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 disabled:opacity-50 transition-all"
+                  >
+                    {trackerValidating ? <Loader2 size={14} className="animate-spin" /> : <ShieldCheck size={14} />}
+                    Valider tous les brackets
+                  </button>
+                </div>
+
+                {/* Bracket table */}
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-left">
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Bracket</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Statut</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Validation</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Athlètes</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Créé</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Modifié</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500">Publié</th>
+                          <th className="px-4 py-3 text-xs font-600 text-slate-500 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visible.map(s => {
+                          const disc = getDisciplineConfig(s.discipline);
+                          const stCfg = STATUS_CONFIG[s.status];
+                          const v = validationOf(s);
+                          const errs = s.issues?.filter(i => i.severity === 'error').length ?? 0;
+                          const warns = s.issues?.filter(i => i.severity === 'warning').length ?? 0;
+                          return (
+                            <tr key={s.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60 align-top">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  <span className={`w-7 h-7 rounded-lg ${disc.bg} flex items-center justify-center shrink-0`}><span className={disc.color}>{disc.icon}</span></span>
+                                  <div className="min-w-0">
+                                    <p className="font-700 text-navy-800 truncate max-w-[220px]">{s.category_name || 'Sans nom'}</p>
+                                    <p className="text-xs text-slate-400">{disc.label}</p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3">
+                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 border ${stCfg.bg} ${stCfg.color} ${stCfg.border}`}>{stCfg.icon}{stCfg.label}</span>
+                              </td>
+                              <td className="px-4 py-3">
+                                {s.isValidating ? (
+                                  <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Loader2 size={12} className="animate-spin" />Validation…</span>
+                                ) : v === 'unknown' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 bg-slate-100 text-slate-500 border border-slate-200">Non vérifié</span>
+                                ) : v === 'error' ? (
+                                  <div>
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 bg-red-50 text-red-700 border border-red-200"><AlertCircle size={12} />{errs} erreur{errs !== 1 ? 's' : ''}</span>
+                                    {warns > 0 && <span className="ml-1 text-xs text-amber-600">+{warns} avert.</span>}
+                                    <ul className="mt-1 space-y-0.5">
+                                      {s.issues?.filter(i => i.severity === 'error').slice(0, 2).map((i, idx) => (
+                                        <li key={idx} className="text-xs text-red-600 max-w-[240px] truncate" title={i.message}>{ISSUE_LABELS[i.code] ?? i.code}</li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                ) : v === 'warning' ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 bg-amber-50 text-amber-700 border border-amber-200"><AlertTriangle size={12} />{warns} avertissement{warns !== 1 ? 's' : ''}</span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 bg-emerald-50 text-emerald-700 border border-emerald-200"><ShieldCheck size={12} />Valide</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3 text-navy-700">{s.total_athletes}</td>
+                              <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDateTime(s.created_at)}</td>
+                              <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{formatDateTime(s.updated_at)}</td>
+                              <td className="px-4 py-3 text-xs whitespace-nowrap">
+                                {s.status === 'published'
+                                  ? <span className="text-emerald-700 font-600">{formatDateTime(s.published_at)}</span>
+                                  : <span className="text-slate-400">Non publié</span>}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                <button
+                                  onClick={() => { if (s.id) handleValidateClick(s.id); }}
+                                  disabled={s.isValidating || !s.id}
+                                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-600 text-navy-700 hover:bg-slate-100 disabled:opacity-50"
+                                >
+                                  Valider
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {visible.length === 0 && (
+                          <tr><td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-400">Aucun bracket pour ce filtre</td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Publication timeline */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                  <h3 className="font-700 text-navy-900 text-sm mb-4 flex items-center gap-2"><Clock size={15} className="text-primary-600" />Chronologie de publication</h3>
+                  {timeline.length === 0 ? (
+                    <p className="text-sm text-slate-400 text-center py-4">Aucun bracket publié pour le moment</p>
+                  ) : (
+                    <ol className="relative border-l-2 border-emerald-200 ml-2 space-y-4">
+                      {timeline.map(s => {
+                        const disc = getDisciplineConfig(s.discipline);
+                        return (
+                          <li key={s.id} className="ml-4">
+                            <span className="absolute -left-[7px] mt-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
+                            <p className="text-xs text-slate-400">{formatDateTime(s.published_at)}</p>
+                            <p className="text-sm font-700 text-navy-800">{s.category_name || 'Sans nom'}</p>
+                            <p className="text-xs text-slate-500"><span className={disc.color}>{disc.label}</span> · {s.total_athletes} athlètes · {s.total_matchups} matchups</p>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ══════════════════════════════════════════════════════════════
               TAB: TATAMIS
