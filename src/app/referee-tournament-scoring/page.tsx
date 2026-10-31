@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Shield, Play, Pause, RotateCcw, Plus, Minus, X, Loader2, Wifi, WifiOff, RefreshCw, Trophy, CheckCircle2, Flag, Crown, Timer, Swords, ChevronRight, Search, Zap, Save, AlertCircle, Ban, Star, Clock, ListOrdered,  } from 'lucide-react';
+import BoutJournalTimeline from '@/components/BoutJournalTimeline';
+import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventInput } from '@/lib/boutJournal';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,10 +34,12 @@ interface TournamentBout {
   category_name: string | null;
   round_name: string | null;
   red_athlete_name: string | null;
+  red_athlete_id?: string | null;
   red_club: string | null;
   red_score: number;
   red_gam_jeom: number;
   blue_athlete_name: string | null;
+  blue_athlete_id?: string | null;
   blue_club: string | null;
   blue_score: number;
   blue_gam_jeom: number;
@@ -45,6 +49,8 @@ interface TournamentBout {
   is_running: boolean;
   referee_name: string | null;
   notes: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -350,11 +356,13 @@ function ScoreColumn({
 // ─── Active Bout Workstation ──────────────────────────────────────────────────
 
 function ActiveBoutWorkstation({
-  bout, onUpdate, onClose,
+  bout, onUpdate, onClose, onLogEvent, events,
 }: {
   bout: TournamentBout;
-  onUpdate: (id: string, updates: Partial<TournamentBout>) => Promise<void>;
+  onUpdate: (id: string, updates: Partial<TournamentBout>, silent?: boolean) => Promise<void>;
   onClose: () => void;
+  onLogEvent: (bout: TournamentBout, ev: BoutEventInput) => Promise<void>;
+  events: BoutEvent[];
 }) {
   const [redScore, setRedScore] = useState(bout.red_score);
   const [blueScore, setBlueScore] = useState(bout.blue_score);
@@ -373,17 +381,47 @@ function ActiveBoutWorkstation({
   const blueEffective = blueScore + Math.floor(redGamJeom / 2);
   const suggestedWinner: WinnerSide = redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : 'none';
 
+  const snapshot = (over: Partial<{ r: number; b: number; rg: number; bg: number }> = {}) => ({
+    red_score: over.r ?? redScore,
+    blue_score: over.b ?? blueScore,
+    red_gam_jeom: over.rg ?? redGamJeom,
+    blue_gam_jeom: over.bg ?? blueGamJeom,
+  });
+
+  const changePoints = (side: 'red' | 'blue', delta: 1 | -1) => {
+    if (isLocked) return;
+    const cur = side === 'red' ? redScore : blueScore;
+    const next = Math.max(0, Math.min(99, cur + delta));
+    if (next === cur) return;
+    if (side === 'red') setRedScore(next); else setBlueScore(next);
+    void onLogEvent(bout, {
+      event_type: delta > 0 ? 'point' : 'point_removed', side, delta: next - cur,
+      ...snapshot(side === 'red' ? { r: next } : { b: next }),
+    });
+    void onUpdate(bout.id, side === 'red' ? { red_score: next } : { blue_score: next }, true);
+  };
+
+  const addGamJeom = (side: 'red' | 'blue', note: string) => {
+    const cur = side === 'red' ? redGamJeom : blueGamJeom;
+    const next = Math.min(99, cur + 1);
+    if (side === 'red') setRedGamJeom(next); else setBlueGamJeom(next);
+    void onLogEvent(bout, {
+      event_type: 'gam_jeom', side, delta: next - cur, note,
+      ...snapshot(side === 'red' ? { rg: next } : { bg: next }),
+    });
+    void onUpdate(bout.id, side === 'red' ? { red_gam_jeom: next } : { blue_gam_jeom: next }, true);
+  };
+
   const handleAddWarning = (side: 'red' | 'blue', type: WarningSeverity, reason: string) => {
+    if (isLocked) return;
     setWarnings(w => [...w, { side, type, reason, timestamp: Date.now() }]);
     if (type === 'gam-jeom') {
-      if (side === 'red') setRedGamJeom(g => Math.min(99, g + 1));
-      else setBlueGamJeom(g => Math.min(99, g + 1));
+      addGamJeom(side, reason);
     } else {
       // 2 Kyong-Go = 1 Gam-Jeom
       const kyongGoCount = warnings.filter(w => w.side === side && w.type === 'kyong-go').length + 1;
       if (kyongGoCount % 2 === 0) {
-        if (side === 'red') setRedGamJeom(g => Math.min(99, g + 1));
-        else setBlueGamJeom(g => Math.min(99, g + 1));
+        addGamJeom(side, `2 Kyong-Go — ${reason}`);
       }
     }
   };
@@ -391,7 +429,8 @@ function ActiveBoutWorkstation({
   const handleSave = async (status: BoutStatus) => {
     setSaving(true);
     try {
-      await onUpdate(bout.id, {
+      const nowIso = new Date().toISOString();
+      const updates: Partial<TournamentBout> = {
         red_score: redScore,
         blue_score: blueScore,
         red_gam_jeom: redGamJeom,
@@ -400,6 +439,15 @@ function ActiveBoutWorkstation({
         bout_status: status,
         notes: notes || null,
         time_remaining_secs: timeRemaining,
+      };
+      if (status === 'in_progress' && !bout.started_at) updates.started_at = nowIso;
+      if (status === 'completed') updates.ended_at = nowIso;
+      await onUpdate(bout.id, updates);
+      await onLogEvent(bout, {
+        event_type: status === 'completed' ? 'result_confirmed' : bout.bout_status === 'pending' ? 'bout_started' : 'bout_saved',
+        side: status === 'completed' && (winner === 'red' || winner === 'blue') ? winner : null,
+        ...snapshot(),
+        note: status === 'completed' ? (notes || null) : null,
       });
     } finally {
       setSaving(false);
@@ -473,8 +521,8 @@ function ActiveBoutWorkstation({
               gamJeom={redGamJeom}
               isWinner={winner === 'red'}
               isLocked={isLocked}
-              onScoreAdd={() => !isLocked && setRedScore(s => Math.min(99, s + 1))}
-              onScoreSub={() => !isLocked && setRedScore(s => Math.max(0, s - 1))}
+              onScoreAdd={() => changePoints('red', 1)}
+              onScoreSub={() => changePoints('red', -1)}
               onAddWarning={(type, reason) => handleAddWarning('red', type, reason)}
             />
 
@@ -505,8 +553,8 @@ function ActiveBoutWorkstation({
               gamJeom={blueGamJeom}
               isWinner={winner === 'blue'}
               isLocked={isLocked}
-              onScoreAdd={() => !isLocked && setBlueScore(s => Math.min(99, s + 1))}
-              onScoreSub={() => !isLocked && setBlueScore(s => Math.max(0, s - 1))}
+              onScoreAdd={() => changePoints('blue', 1)}
+              onScoreSub={() => changePoints('blue', -1)}
               onAddWarning={(type, reason) => handleAddWarning('blue', type, reason)}
             />
           </div>
@@ -539,6 +587,9 @@ function ActiveBoutWorkstation({
               </div>
             </div>
           )}
+
+          {/* Journal des actions */}
+          <BoutJournalTimeline events={events} />
 
           {/* Winner designation */}
           {!isLocked && (
@@ -764,13 +815,19 @@ function NewBoutModal({
       return;
     }
     setSaving(true);
+    const [redAthleteId, blueAthleteId] = await Promise.all([
+      findAthleteIdByName(supabase, form.red_athlete_name),
+      findAthleteIdByName(supabase, form.blue_athlete_name),
+    ]);
     const { error } = await supabase.from('referee_bouts').insert({
       competition_id: competitionId || null,
       bout_type: 'kyorugi',
       bout_status: 'pending',
       red_athlete_name: form.red_athlete_name.trim(),
+      red_athlete_id: redAthleteId,
       red_club: form.red_club.trim() || null,
       blue_athlete_name: form.blue_athlete_name.trim(),
+      blue_athlete_id: blueAthleteId,
       blue_club: form.blue_club.trim() || null,
       category_name: form.category_name.trim() || null,
       round_name: form.round_name.trim() || null,
@@ -864,6 +921,7 @@ export default function RefereeTournamentScoringPage() {
   const [filterStatus, setFilterStatus] = useState<BoutStatus | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
+  const [events, setEvents] = useState<BoutEvent[]>([]);
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
@@ -916,15 +974,46 @@ export default function RefereeTournamentScoringPage() {
     return () => { if (channelRef.current) supabase.removeChannel(channelRef.current); };
   }, [loadBouts, setupRealtime]);
 
-  const handleUpdate = useCallback(async (id: string, updates: Partial<TournamentBout>) => {
+  const handleUpdate = useCallback(async (id: string, updates: Partial<TournamentBout>, silent?: boolean) => {
     const { error } = await supabase
       .from('referee_bouts')
       .update({ ...updates, updated_at: new Date().toISOString() })
       .eq('id', id);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
-    addToast({ type: 'success', message: 'Match mis à jour' });
+    if (!silent) addToast({ type: 'success', message: 'Match mis à jour' });
     await loadBouts();
   }, [supabase, addToast, loadBouts]);
+
+  const refreshEvents = useCallback(async (boutId: string) => {
+    setEvents(await loadBoutEvents(supabase, { boutId }));
+  }, [supabase]);
+
+  const handleLogEvent = useCallback(async (bout: TournamentBout, ev: BoutEventInput) => {
+    const errMsg = await insertBoutEvent(
+      supabase,
+      {
+        boutId: bout.id,
+        competitionId: bout.competition_id,
+        redAthleteId: bout.red_athlete_id,
+        redAthleteName: bout.red_athlete_name,
+        blueAthleteId: bout.blue_athlete_id,
+        blueAthleteName: bout.blue_athlete_name,
+      },
+      ev,
+      { id: user?.id ?? null, name: (user as { email?: string } | null)?.email ?? null },
+    );
+    if (errMsg) { addToast({ type: 'error', message: errMsg }); return; }
+    await refreshEvents(bout.id);
+  }, [supabase, user, addToast, refreshEvents]);
+
+  useEffect(() => {
+    if (!activeBoutId) { setEvents([]); return; }
+    refreshEvents(activeBoutId);
+    const ch = supabase.channel(`bout-events-${activeBoutId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_events', filter: `bout_id=eq.${activeBoutId}` }, () => refreshEvents(activeBoutId))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [activeBoutId, supabase, refreshEvents]);
 
   const filteredBouts = bouts.filter(b => {
     const statusOk = filterStatus === 'all' || b.bout_status === filterStatus;
@@ -960,6 +1049,8 @@ export default function RefereeTournamentScoringPage() {
           bout={activeBout}
           onUpdate={handleUpdate}
           onClose={() => setActiveBoutId(null)}
+          onLogEvent={handleLogEvent}
+          events={events}
         />
       )}
 
