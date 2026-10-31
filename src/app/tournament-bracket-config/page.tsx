@@ -4,7 +4,8 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
-import { GitBranch, Settings, Users, Plus, Trash2, CheckCircle2, Edit2, ChevronDown, ChevronUp, Loader2, X, Save, Lock, Unlock, Shuffle, Swords, Star, Zap, Hash, Trophy, Layers, Clock, Target, ArrowRight, AlertCircle, Calendar, RefreshCw } from 'lucide-react';
+import { GitBranch, Settings, Users, Plus, Trash2, CheckCircle2, Edit2, ChevronDown, ChevronUp, Loader2, X, Save, Lock, Unlock, Shuffle, Swords, Star, Zap, Hash, Trophy, Layers, Clock, Target, ArrowRight, AlertCircle, Calendar, RefreshCw, Eye } from 'lucide-react';
+import BracketPreview from './components/BracketPreview';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +17,7 @@ type SeedingAlgorithm = 'ranking_points' | 'belt_rank' | 'weight_category' | 'be
 type ConfigStatus = 'draft' | 'ready' | 'locked' | 'active';
 type PoolStatus = 'pending' | 'seeded' | 'locked' | 'active' | 'completed';
 type RoundType = 'pool_play' | 'round_of_64' | 'round_of_32' | 'round_of_16' | 'quarterfinal' | 'semifinal' | 'bronze_final' | 'final' | 'repechage_round';
-type ActiveTab = 'configs' | 'pools' | 'rounds';
+type ActiveTab = 'configs' | 'pools' | 'rounds' | 'preview';
 
 interface Competition {
   id: string;
@@ -231,6 +232,7 @@ export default function TournamentBracketConfigPage() {
   const [savingSeed, setSavingSeed] = useState(false);
   const [filterDiscipline, setFilterDiscipline] = useState<Discipline | 'all'>('all');
   const [generatingConfigId, setGeneratingConfigId] = useState<string | null>(null);
+  const [previewRefreshKey, setPreviewRefreshKey] = useState(0);
 
   // ─── Fetch competitions ───────────────────────────────────────────────────
 
@@ -496,6 +498,7 @@ export default function TournamentBracketConfigPage() {
 
       await supabase.from('bracket_configs').update({ config_status: 'active' }).eq('id', config.id);
       showToast(`${rows.length} match${rows.length > 1 ? 's' : ''} généré${rows.length > 1 ? 's' : ''} automatiquement`, 'success');
+      setPreviewRefreshKey(k => k + 1);
       fetchConfigs();
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Erreur inconnue';
@@ -710,6 +713,7 @@ export default function TournamentBracketConfigPage() {
                 { key: 'configs', label: 'Configurations', icon: <Settings size={14} /> },
                 { key: 'pools', label: 'Poules & Seeding', icon: <Layers size={14} /> },
                 { key: 'rounds', label: 'Structure Rounds', icon: <Hash size={14} /> },
+                { key: 'preview', label: 'Aperçu Bracket', icon: <Eye size={14} /> },
               ] as { key: ActiveTab; label: string; icon: React.ReactNode }[]).map(tab => (
                 <button
                   key={tab.key}
@@ -824,6 +828,12 @@ export default function TournamentBracketConfigPage() {
                                   className="px-2.5 py-1.5 bg-primary-50 text-primary-700 border border-primary-200 rounded-lg text-xs font-semibold hover:bg-primary-100 transition-colors flex items-center gap-1"
                                 >
                                   <Users size={12} /> Poules
+                                </button>
+                                <button
+                                  onClick={() => { setSelectedConfigId(config.id); setActiveTab('preview'); }}
+                                  className="px-2.5 py-1.5 bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold hover:bg-slate-100 transition-colors flex items-center gap-1"
+                                >
+                                  <Eye size={12} /> Aperçu
                                 </button>
                                 <button
                                   onClick={() => { setSelectedConfigId(config.id); setActiveTab('rounds'); }}
@@ -1185,6 +1195,40 @@ export default function TournamentBracketConfigPage() {
                         ))}
                       </div>
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ══════════════════════════════════════════════════════════════
+                TAB: BRACKET PREVIEW
+            ══════════════════════════════════════════════════════════════ */}
+            {activeTab === 'preview' && (
+              <div>
+                <div className="bracket-no-print bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-5">
+                  <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">Configuration à visualiser</label>
+                  <select
+                    value={selectedConfigId}
+                    onChange={e => setSelectedConfigId(e.target.value)}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white"
+                  >
+                    <option value="">— Sélectionner une configuration —</option>
+                    {filteredConfigs.map(c => (
+                      <option key={c.id} value={c.id}>{c.category_name} ({DISCIPLINES.find(d => d.value === c.discipline)?.label})</option>
+                    ))}
+                  </select>
+                </div>
+                {selectedConfig ? (
+                  <BracketPreview
+                    key={selectedConfig.id}
+                    config={selectedConfig}
+                    competitionName={competitions.find(c => c.id === selectedCompetition)?.name || ''}
+                    refreshKey={previewRefreshKey}
+                  />
+                ) : (
+                  <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+                    <Eye size={36} className="text-slate-300 mx-auto mb-3" />
+                    <p className="text-slate-500 font-medium">Sélectionnez une configuration pour afficher le bracket</p>
                   </div>
                 )}
               </div>
