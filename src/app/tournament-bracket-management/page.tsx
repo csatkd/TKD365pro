@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
-import { GitBranch, Shuffle, Trophy, Users, Zap, Star, Swords, Plus, Trash2, CheckCircle2, Eye, Edit2, Shield, ChevronDown, ChevronUp, Activity, MapPin, Hash, ArrowRight, BarChart2, Loader2, X, Save, Play, RotateCcw } from 'lucide-react';
+import { GitBranch, Shuffle, Trophy, Users, Zap, Star, Swords, Plus, Trash2, CheckCircle2, Eye, Edit2, Shield, ChevronDown, ChevronUp, Activity, MapPin, Hash, ArrowRight, BarChart2, Loader2, X, Save, Play, RotateCcw, AlertTriangle, AlertCircle, ShieldCheck, Link2, Link2Off, Search } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +14,24 @@ type Discipline = 'kyorugi' | 'poomsae' | 'casse';
 type SeedingMethod = 'belt_and_category' | 'belt_rank' | 'weight_category' | 'random';
 type BracketStatus = 'draft' | 'preview' | 'published' | 'archived';
 type TatamiStatus = 'available' | 'active' | 'break' | 'closed';
+
+interface DirectoryAthlete {
+  id: string;
+  name: string;
+  club: string;
+  belt: string;
+  weight: string;
+  category: string;
+  status: string;
+  license_no: string;
+}
+
+interface ValidationIssue {
+  severity: 'error' | 'warning';
+  code: string;
+  message: string;
+  seed_id: string | null;
+}
 
 interface Competition {
   id: string;
@@ -25,6 +43,7 @@ interface Competition {
 
 interface AthleteSeed {
   id?: string;
+  athlete_id?: string | null;
   athlete_name: string;
   athlete_club: string;
   belt_rank: string;
@@ -49,6 +68,8 @@ interface BracketSession {
   seeds: AthleteSeed[];
   isExpanded: boolean;
   isSaving: boolean;
+  issues?: ValidationIssue[];
+  isValidating?: boolean;
 }
 
 interface TatamiEntry {
@@ -66,6 +87,7 @@ interface TatamiEntry {
 }
 
 interface AthleteForm {
+  athlete_id?: string | null;
   athlete_name: string;
   athlete_club: string;
   belt_rank: string;
@@ -118,8 +140,36 @@ const TATAMI_STATUS_CONFIG: Record<TatamiStatus, { label: string; color: string;
 };
 
 const EMPTY_ATHLETE: AthleteForm = {
-  athlete_name: '', athlete_club: '', belt_rank: 'Ceinture Noire 1er Dan',
+  athlete_id: null, athlete_name: '', athlete_club: '', belt_rank: 'Ceinture Noire 1er Dan',
   weight_category: '', age_category: '',
+};
+
+const BELT_ID_TO_RANK: Record<string, string> = {
+  blanche: 'Ceinture Blanche',
+  jaune: 'Ceinture Jaune',
+  orange: 'Ceinture Jaune',
+  verte: 'Ceinture Verte',
+  bleue: 'Ceinture Bleue',
+  rouge: 'Ceinture Rouge',
+  '1dan': 'Ceinture Noire 1er Dan',
+  '2dan': 'Ceinture Noire 2e Dan',
+  '3dan': 'Ceinture Noire 3e Dan',
+  '4dan': 'Ceinture Noire 4e Dan',
+  '5dan': 'Ceinture Noire 4e Dan',
+  '6dan': 'Ceinture Noire 4e Dan',
+};
+
+const ISSUE_LABELS: Record<string, string> = {
+  MIN_ATHLETES: 'Effectif insuffisant',
+  UNLINKED: 'Slot non lié',
+  DUPLICATE_ATHLETE: 'Athlète en double',
+  DUPLICATE_SEED: 'Seed en double',
+  SLOT_OVERFLOW: 'Slot surchargé',
+  INACTIVE_ATHLETE: 'Athlète inactif',
+  ALREADY_IN_OTHER_BRACKET: 'Déjà dans un autre bracket',
+  ODD_COUNT: 'Nombre impair',
+  LICENSE_INVALID: 'Licence',
+  MEDICAL_INVALID: 'Certificat médical',
 };
 
 const ALLOWED_ROLES = ['coach', 'federation', 'maitre', 'club', 'ligue', 'admin', 'staff'];
@@ -152,6 +202,7 @@ function autoSeedAthletes(athletes: AthleteForm[], method: SeedingMethod): Athle
   return sorted.map((a, i) => {
     const slot = i < Math.ceil(n / 2) ? i + 1 : n - i;
     return {
+      athlete_id: a.athlete_id ?? null,
       athlete_name: a.athlete_name,
       athlete_club: a.athlete_club,
       belt_rank: a.belt_rank,
@@ -204,6 +255,16 @@ export default function TournamentBracketManagementPage() {
   });
   const [athleteForms, setAthleteForms] = useState<AthleteForm[]>([{ ...EMPTY_ATHLETE }]);
 
+  // Athlete directory (for linking slots to real athlete records)
+  const [directory, setDirectory] = useState<DirectoryAthlete[]>([]);
+  const [pickerRow, setPickerRow] = useState<number | null>(null);
+  const [pickerQuery, setPickerQuery] = useState('');
+
+  // Seed editing (existing brackets)
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [seedPicker, setSeedPicker] = useState<{ sessionId: string; seedId: string } | null>(null);
+  const [seedPickerQuery, setSeedPickerQuery] = useState('');
+
   // Tatami state
   const [tatamis, setTatamis] = useState<TatamiEntry[]>([]);
   const [showNewTatami, setShowNewTatami] = useState(false);
@@ -246,6 +307,29 @@ export default function TournamentBracketManagementPage() {
     } catch (e: any) { console.log('load competitions error:', e.message); }
   }, [supabase, selectedCompId]);
 
+  // ─── Load athlete directory ───────────────────────────────────────────────
+
+  const loadDirectory = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('athletes')
+        .select('id, name, club, belt, weight, category, status, license_no')
+        .order('name', { ascending: true })
+        .limit(1000);
+      if (error) { console.log('athletes directory error:', error.message); return; }
+      setDirectory((data || []).map((a: any) => ({
+        id: a.id,
+        name: a.name ?? '',
+        club: a.club ?? '',
+        belt: a.belt ?? '',
+        weight: a.weight ?? '',
+        category: a.category ?? '',
+        status: a.status ?? '',
+        license_no: a.license_no ?? '',
+      })));
+    } catch (e: any) { console.log('load directory error:', e.message); }
+  }, [supabase]);
+
   // ─── Load bracket sessions ────────────────────────────────────────────────
 
   const loadSessions = useCallback(async (compId: string) => {
@@ -278,6 +362,7 @@ export default function TournamentBracketManagementPage() {
           generation_notes: s.generation_notes ?? '',
           seeds: (seedData || []).map((sd: any) => ({
             id: sd.id,
+            athlete_id: sd.athlete_id ?? null,
             athlete_name: sd.athlete_name ?? '',
             athlete_club: sd.athlete_club ?? '',
             belt_rank: sd.belt_rank ?? '',
@@ -292,7 +377,10 @@ export default function TournamentBracketManagementPage() {
           isSaving: false,
         });
       }
-      setSessions(sessionList);
+      setSessions(prev => sessionList.map(ns => {
+        const old = prev.find(p => p.id === ns.id);
+        return old ? { ...ns, isExpanded: old.isExpanded, issues: old.issues } : ns;
+      }));
     } catch (e: any) { console.log('load sessions error:', e.message); }
   }, [supabase]);
 
@@ -329,10 +417,11 @@ export default function TournamentBracketManagementPage() {
     const init = async () => {
       setLoading(true);
       await loadCompetitions();
+      await loadDirectory();
       setLoading(false);
     };
     init();
-  }, [loadCompetitions]);
+  }, [loadCompetitions, loadDirectory]);
 
   useEffect(() => {
     if (!selectedCompId) return;
@@ -376,9 +465,14 @@ export default function TournamentBracketManagementPage() {
     if (!newBracket.competition_id) { showToast('Sélectionnez une compétition', 'error'); return; }
     const validAthletes = athleteForms.filter(a => a.athlete_name.trim());
     if (validAthletes.length < 2) { showToast('Minimum 2 athlètes requis', 'error'); return; }
+    if (validAthletes.some(a => !a.athlete_id)) { showToast('Chaque athlète doit être lié à un enregistrement de l\'annuaire', 'error'); return; }
+    const linkedIds = validAthletes.map(a => a.athlete_id as string);
+    if (new Set(linkedIds).size !== linkedIds.length) { showToast('Un athlète apparaît plusieurs fois dans la liste', 'error'); return; }
 
     const seeds = autoSeedAthletes(validAthletes, newBracket.seeding_method);
     const matchupCount = Math.ceil(seeds.length / 2);
+    const requestedStatus = newBracket.status;
+    const initialStatus: BracketStatus = requestedStatus === 'published' ? 'preview' : requestedStatus;
 
     try {
       const { data: sess, error: sessErr } = await supabase
@@ -388,7 +482,7 @@ export default function TournamentBracketManagementPage() {
           discipline: newBracket.discipline,
           category_name: newBracket.category_name,
           seeding_method: newBracket.seeding_method,
-          status: newBracket.status,
+          status: initialStatus,
           total_athletes: validAthletes.length,
           total_matchups: matchupCount,
           generation_notes: newBracket.generation_notes,
@@ -401,6 +495,9 @@ export default function TournamentBracketManagementPage() {
       const seedRows = seeds.map(s => ({
         session_id: sess.id,
         competition_id: newBracket.competition_id,
+        discipline: newBracket.discipline,
+        category_name: newBracket.category_name,
+        athlete_id: s.athlete_id ?? null,
         athlete_name: s.athlete_name,
         athlete_club: s.athlete_club,
         belt_rank: s.belt_rank,
@@ -413,9 +510,19 @@ export default function TournamentBracketManagementPage() {
       }));
 
       const { error: seedErr } = await supabase.from('bracket_athlete_seeds').insert(seedRows);
-      if (seedErr) { console.log('create seeds error:', seedErr.message); }
+      if (seedErr) {
+        console.log('create seeds error:', seedErr.message);
+        await supabase.from('bracket_generation_sessions').delete().eq('id', sess.id);
+        showToast(`Erreur création des seeds : ${seedErr.message}`, 'error');
+        return;
+      }
 
-      showToast(`Bracket créé — ${validAthletes.length} athlètes auto-seedés`, 'success');
+      showToast(
+        requestedStatus === 'published'
+          ? `Bracket créé en prévisualisation — validez puis publiez (${validAthletes.length} athlètes)`
+          : `Bracket créé — ${validAthletes.length} athlètes auto-seedés`,
+        'success'
+      );
       setShowNewBracket(false);
       setAthleteForms([{ ...EMPTY_ATHLETE }]);
       setNewBracket(p => ({ ...p, category_name: '', generation_notes: '' }));
@@ -428,14 +535,184 @@ export default function TournamentBracketManagementPage() {
   const handleUpdateStatus = async (sessionId: string, newStatus: BracketStatus) => {
     setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isSaving: true } : s));
     try {
+      if (newStatus === 'published') {
+        const issues = await runValidation(sessionId);
+        const blocking = issues.filter(i => i.severity === 'error');
+        if (blocking.length > 0) {
+          setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isSaving: false, isExpanded: true } : s));
+          showToast(`Publication bloquée : ${blocking.length} erreur(s) à corriger`, 'error');
+          return;
+        }
+      }
       const { error } = await supabase
         .from('bracket_generation_sessions')
         .update({ status: newStatus })
         .eq('id', sessionId);
-      if (error) { console.log('update status error:', error.message); showToast('Erreur mise à jour statut', 'error'); return; }
+      if (error) {
+        console.log('update status error:', error.message);
+        setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isSaving: false } : s));
+        showToast(`Erreur mise à jour statut : ${error.message}`, 'error');
+        return;
+      }
       setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, status: newStatus, isSaving: false } : s));
       showToast(`Statut mis à jour : ${STATUS_CONFIG[newStatus].label}`, 'success');
     } catch (e: any) { console.log('update status error:', e.message); setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isSaving: false } : s)); }
+  };
+
+  // ─── Validation ───────────────────────────────────────────────────────────
+
+  const runValidation = async (sessionId: string): Promise<ValidationIssue[]> => {
+    setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isValidating: true } : s));
+    try {
+      const { data, error } = await supabase.rpc('validate_bracket_session', { p_session_id: sessionId });
+      if (error) {
+        console.log('validate bracket error:', error.message);
+        showToast(`Erreur de validation : ${error.message}`, 'error');
+        setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isValidating: false } : s));
+        return [{ severity: 'error', code: 'VALIDATION_FAILED', message: error.message, seed_id: null }];
+      }
+      const issues: ValidationIssue[] = (data || []).map((r: any) => ({
+        severity: r.severity === 'error' ? 'error' : 'warning',
+        code: r.code ?? '',
+        message: r.message ?? '',
+        seed_id: r.seed_id ?? null,
+      }));
+      setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, issues, isValidating: false } : s));
+      return issues;
+    } catch (e: any) {
+      console.log('validate bracket error:', e.message);
+      setSessions(prev => prev.map(s => s.id === sessionId ? { ...s, isValidating: false } : s));
+      return [{ severity: 'error', code: 'VALIDATION_FAILED', message: e.message, seed_id: null }];
+    }
+  };
+
+  const handleValidateClick = async (sessionId: string) => {
+    const issues = await runValidation(sessionId);
+    const errs = issues.filter(i => i.severity === 'error').length;
+    const warns = issues.filter(i => i.severity === 'warning').length;
+    if (errs === 0 && warns === 0) showToast('Bracket valide — prêt à publier', 'success');
+    else if (errs === 0) showToast(`Bracket valide avec ${warns} avertissement(s)`, 'success');
+    else showToast(`${errs} erreur(s) bloquante(s) détectée(s)`, 'error');
+  };
+
+  // ─── Seed editing ─────────────────────────────────────────────────────────
+
+  const refreshSession = async (sessionId: string) => {
+    if (selectedCompId) await loadSessions(selectedCompId);
+    await runValidation(sessionId);
+  };
+
+  const syncSessionCounts = async (sessionId: string) => {
+    const { data } = await supabase
+      .from('bracket_athlete_seeds')
+      .select('id, is_bye, matchup_slot')
+      .eq('session_id', sessionId);
+    const rows = data || [];
+    const real = rows.filter((r: any) => !r.is_bye).length;
+    const slots = new Set(rows.map((r: any) => r.matchup_slot)).size;
+    await supabase.from('bracket_generation_sessions').update({ total_athletes: real, total_matchups: slots }).eq('id', sessionId);
+  };
+
+  const unpublishIfNeeded = async (sess: BracketSession) => {
+    if (sess.status === 'published' && sess.id) {
+      await supabase.from('bracket_generation_sessions').update({ status: 'preview' }).eq('id', sess.id);
+    }
+  };
+
+  const handleLinkSeed = async (sess: BracketSession, seedId: string, athlete: DirectoryAthlete) => {
+    if (!sess.id) return;
+    if (sess.seeds.some(s => s.athlete_id === athlete.id && s.id !== seedId)) {
+      showToast('Cet athlète est déjà placé dans ce bracket', 'error');
+      return;
+    }
+    const rankLabel = BELT_ID_TO_RANK[athlete.belt] ?? 'Ceinture Blanche';
+    const rankOrder = BELT_RANKS.find(b => b.label === rankLabel)?.order ?? 99;
+    await unpublishIfNeeded(sess);
+    const { error } = await supabase.from('bracket_athlete_seeds').update({
+      athlete_id: athlete.id,
+      athlete_name: athlete.name,
+      athlete_club: athlete.club,
+      belt_rank: rankLabel,
+      belt_rank_order: rankOrder,
+      weight_category: athlete.weight,
+      age_category: athlete.category,
+      is_bye: false,
+    }).eq('id', seedId);
+    if (error) { console.log('link seed error:', error.message); showToast(`Erreur liaison : ${error.message}`, 'error'); return; }
+    setSeedPicker(null);
+    setSeedPickerQuery('');
+    await syncSessionCounts(sess.id);
+    await refreshSession(sess.id);
+    showToast('Athlète lié au slot', 'success');
+  };
+
+  const handleToggleBye = async (sess: BracketSession, seed: AthleteSeed) => {
+    if (!sess.id || !seed.id) return;
+    await unpublishIfNeeded(sess);
+    const makeBye = !seed.is_bye;
+    const { error } = await supabase.from('bracket_athlete_seeds').update(
+      makeBye
+        ? { is_bye: true, athlete_id: null, athlete_name: 'BYE', athlete_club: '', belt_rank: '', belt_rank_order: 99 }
+        : { is_bye: false, athlete_name: '' }
+    ).eq('id', seed.id);
+    if (error) { console.log('toggle bye error:', error.message); showToast(`Erreur BYE : ${error.message}`, 'error'); return; }
+    await syncSessionCounts(sess.id);
+    await refreshSession(sess.id);
+  };
+
+  const handleUnlinkSeed = async (sess: BracketSession, seed: AthleteSeed) => {
+    if (!sess.id || !seed.id) return;
+    await unpublishIfNeeded(sess);
+    const { error } = await supabase.from('bracket_athlete_seeds').update({ athlete_id: null }).eq('id', seed.id);
+    if (error) { console.log('unlink seed error:', error.message); showToast(`Erreur : ${error.message}`, 'error'); return; }
+    await refreshSession(sess.id);
+  };
+
+  const handleRemoveSeed = async (sess: BracketSession, seed: AthleteSeed) => {
+    if (!sess.id || !seed.id) return;
+    if (!confirm('Retirer cette entrée du bracket ?')) return;
+    await unpublishIfNeeded(sess);
+    const { error } = await supabase.from('bracket_athlete_seeds').delete().eq('id', seed.id);
+    if (error) { console.log('remove seed error:', error.message); showToast(`Erreur suppression : ${error.message}`, 'error'); return; }
+    await syncSessionCounts(sess.id);
+    await refreshSession(sess.id);
+    showToast('Entrée retirée', 'success');
+  };
+
+  const handleAddSeed = async (sess: BracketSession) => {
+    if (!sess.id) return;
+    await unpublishIfNeeded(sess);
+    const nextSeed = sess.seeds.reduce((m, s) => Math.max(m, s.seed_number), 0) + 1;
+    const slotCounts: Record<number, number> = {};
+    sess.seeds.forEach(s => { slotCounts[s.matchup_slot] = (slotCounts[s.matchup_slot] ?? 0) + 1; });
+    const openSlot = Object.entries(slotCounts).find(([, c]) => c < 2)?.[0];
+    const maxSlot = sess.seeds.reduce((m, s) => Math.max(m, s.matchup_slot), 0);
+    const { error } = await supabase.from('bracket_athlete_seeds').insert({
+      session_id: sess.id,
+      competition_id: sess.competition_id,
+      discipline: sess.discipline,
+      category_name: sess.category_name,
+      athlete_name: '',
+      seed_number: nextSeed,
+      matchup_slot: openSlot ? Number(openSlot) : maxSlot + 1,
+      is_bye: false,
+    });
+    if (error) { console.log('add seed error:', error.message); showToast(`Erreur ajout : ${error.message}`, 'error'); return; }
+    await syncSessionCounts(sess.id);
+    await refreshSession(sess.id);
+  };
+
+  const handleSwapSlots = async (sess: BracketSession, a: AthleteSeed, b: AthleteSeed) => {
+    if (!sess.id || !a.id || !b.id) return;
+    await unpublishIfNeeded(sess);
+    const r1 = await supabase.from('bracket_athlete_seeds').update({ matchup_slot: b.matchup_slot, seed_number: b.seed_number }).eq('id', a.id);
+    const r2 = await supabase.from('bracket_athlete_seeds').update({ matchup_slot: a.matchup_slot, seed_number: a.seed_number }).eq('id', b.id);
+    if (r1.error || r2.error) {
+      const msg = r1.error?.message ?? r2.error?.message ?? '';
+      console.log('swap error:', msg);
+      showToast(`Erreur échange : ${msg}`, 'error');
+    }
+    await refreshSession(sess.id);
   };
 
   // ─── Delete bracket ───────────────────────────────────────────────────────
@@ -695,7 +972,7 @@ export default function TournamentBracketManagementPage() {
                           onChange={e => setNewBracket(p => ({ ...p, status: e.target.value as BracketStatus }))}
                           className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300"
                         >
-                          {(Object.keys(STATUS_CONFIG) as BracketStatus[]).map(s => (
+                          {(Object.keys(STATUS_CONFIG) as BracketStatus[]).filter(s => s !== 'published').map(s => (
                             <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>
                           ))}
                         </select>
@@ -705,7 +982,7 @@ export default function TournamentBracketManagementPage() {
                     {/* Athletes table */}
                     <div>
                       <div className="flex items-center justify-between mb-2">
-                        <label className="text-xs font-600 text-slate-600">Athlètes ({athleteForms.filter(a => a.athlete_name.trim()).length} valides)</label>
+                        <label className="text-xs font-600 text-slate-600">Athlètes ({athleteForms.filter(a => a.athlete_name.trim()).length} sélectionnés · {athleteForms.filter(a => a.athlete_id).length} liés)</label>
                         <button onClick={addAthleteRow} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-600 hover:bg-slate-200 transition-colors">
                           <Plus size={12} />Ajouter
                         </button>
@@ -724,7 +1001,64 @@ export default function TournamentBracketManagementPage() {
                               {athleteForms.map((a, idx) => (
                                 <tr key={idx} className="hover:bg-slate-50">
                                   <td className="px-3 py-2">
-                                    <input type="text" value={a.athlete_name} onChange={e => updateAthleteRow(idx, 'athlete_name', e.target.value)} placeholder="Nom Prénom" className="w-full px-2 py-1 rounded border border-slate-200 text-xs text-navy-800 focus:outline-none focus:ring-1 focus:ring-primary-300" />
+                                    <div className="relative">
+                                      <button
+                                        type="button"
+                                        onClick={() => { setPickerRow(pickerRow === idx ? null : idx); setPickerQuery(''); }}
+                                        className={`w-full flex items-center gap-1.5 px-2 py-1 rounded border text-xs text-left focus:outline-none focus:ring-1 focus:ring-primary-300 ${a.athlete_id ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-400'}`}
+                                      >
+                                        {a.athlete_id ? <Link2 size={11} className="shrink-0" /> : <Search size={11} className="shrink-0" />}
+                                        <span className="truncate">{a.athlete_name || 'Choisir un athlète…'}</span>
+                                      </button>
+                                      {pickerRow === idx && (
+                                        <div className="absolute z-20 mt-1 w-72 bg-white border border-slate-200 rounded-lg shadow-lg">
+                                          <input
+                                            autoFocus
+                                            type="text"
+                                            value={pickerQuery}
+                                            onChange={e => setPickerQuery(e.target.value)}
+                                            placeholder="Nom, club ou licence…"
+                                            className="w-full px-3 py-2 text-xs border-b border-slate-100 focus:outline-none"
+                                          />
+                                          <div className="max-h-56 overflow-y-auto">
+                                            {directory
+                                              .filter(d => d.status === 'actif')
+                                              .filter(d => !athleteForms.some((f, i) => i !== idx && f.athlete_id === d.id))
+                                              .filter(d => {
+                                                const q = pickerQuery.trim().toLowerCase();
+                                                return !q || d.name.toLowerCase().includes(q) || d.club.toLowerCase().includes(q) || d.license_no.toLowerCase().includes(q);
+                                              })
+                                              .slice(0, 50)
+                                              .map(d => (
+                                                <button
+                                                  key={d.id}
+                                                  type="button"
+                                                  onClick={() => {
+                                                    const rank = BELT_ID_TO_RANK[d.belt] ?? 'Ceinture Blanche';
+                                                    setAthleteForms(prev => prev.map((f, i) => i === idx ? {
+                                                      ...f,
+                                                      athlete_id: d.id,
+                                                      athlete_name: d.name,
+                                                      athlete_club: d.club,
+                                                      belt_rank: rank,
+                                                      weight_category: d.weight || f.weight_category,
+                                                      age_category: d.category || f.age_category,
+                                                    } : f));
+                                                    setPickerRow(null);
+                                                  }}
+                                                  className="w-full text-left px-3 py-2 hover:bg-slate-50 border-b border-slate-50 last:border-0"
+                                                >
+                                                  <p className="text-xs font-600 text-navy-800 truncate">{d.name}</p>
+                                                  <p className="text-xs text-slate-400 truncate">{d.club || '—'} · {d.license_no}</p>
+                                                </button>
+                                              ))}
+                                            {directory.filter(d => d.status === 'actif').length === 0 && (
+                                              <p className="px-3 py-3 text-xs text-slate-400">Aucun athlète actif dans l&apos;annuaire</p>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
                                   </td>
                                   <td className="px-3 py-2">
                                     <input type="text" value={a.athlete_club} onChange={e => updateAthleteRow(idx, 'athlete_club', e.target.value)} placeholder="Club" className="w-full px-2 py-1 rounded border border-slate-200 text-xs text-navy-800 focus:outline-none focus:ring-1 focus:ring-primary-300" />
@@ -846,6 +1180,11 @@ export default function TournamentBracketManagementPage() {
                             </div>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            {sess.status !== 'archived' && (
+                              <button onClick={() => sess.id && handleValidateClick(sess.id)} disabled={sess.isValidating} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 text-xs font-600 hover:bg-amber-100 transition-colors disabled:opacity-50">
+                                {sess.isValidating ? <Loader2 size={11} className="animate-spin" /> : <ShieldCheck size={11} />}Valider
+                              </button>
+                            )}
                             {/* Status transitions */}
                             {sess.status === 'draft' && (
                               <button onClick={() => sess.id && handleUpdateStatus(sess.id, 'preview')} disabled={sess.isSaving} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-600 hover:bg-blue-100 transition-colors disabled:opacity-50">
@@ -853,7 +1192,12 @@ export default function TournamentBracketManagementPage() {
                               </button>
                             )}
                             {sess.status === 'preview' && (
-                              <button onClick={() => sess.id && handleUpdateStatus(sess.id, 'published')} disabled={sess.isSaving} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-600 hover:bg-emerald-100 transition-colors disabled:opacity-50">
+                              <button
+                                onClick={() => sess.id && handleUpdateStatus(sess.id, 'published')}
+                                disabled={sess.isSaving || (sess.issues ?? []).some(i => i.severity === 'error')}
+                                title={(sess.issues ?? []).some(i => i.severity === 'error') ? 'Corrigez les erreurs de validation avant de publier' : 'Valider et publier'}
+                                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-600 hover:bg-emerald-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
                                 {sess.isSaving ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}Publier
                               </button>
                             )}
@@ -876,34 +1220,158 @@ export default function TournamentBracketManagementPage() {
                           </div>
                         </div>
 
-                        {/* Expanded seeds */}
-                        {sess.isExpanded && sess.seeds.length > 0 && (
-                          <div className="border-t border-slate-100 px-5 py-4">
-                            <p className="text-xs font-700 text-slate-500 mb-3 flex items-center gap-1.5">
-                              <Shuffle size={12} />Appariements auto-seedés
+                        {/* Validation results */}
+                        {sess.isExpanded && sess.issues && (
+                          <div className="border-t border-slate-100 px-5 py-4 space-y-1.5">
+                            <p className="text-xs font-700 text-slate-500 mb-2 flex items-center gap-1.5">
+                              <ShieldCheck size={12} />Validation avant publication
                             </p>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                              {groupMatchups(sess.seeds).map(m => (
-                                <div key={m.slot} className="flex items-center gap-2 bg-slate-50 rounded-lg border border-slate-200 px-3 py-2.5">
-                                  <span className="text-xs font-700 text-slate-400 w-6 shrink-0">#{m.slot}</span>
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-600 text-navy-800 truncate">{m.a.athlete_name}</p>
-                                    <p className="text-xs text-slate-400 truncate">{m.a.belt_rank}</p>
-                                  </div>
-                                  <span className="text-slate-300 text-xs font-700 shrink-0">vs</span>
-                                  <div className="flex-1 min-w-0 text-right">
-                                    {m.b ? (
-                                      <>
-                                        <p className="text-xs font-600 text-navy-800 truncate">{m.b.athlete_name}</p>
-                                        <p className="text-xs text-slate-400 truncate">{m.b.belt_rank}</p>
-                                      </>
-                                    ) : (
-                                      <span className="text-xs text-slate-400 italic">BYE</span>
-                                    )}
-                                  </div>
+                            {sess.issues.length === 0 ? (
+                              <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-600 text-emerald-700">
+                                <CheckCircle2 size={13} />Aucun problème détecté — le bracket peut être publié
+                              </div>
+                            ) : (
+                              sess.issues.map((iss, i) => (
+                                <div key={`${iss.code}-${i}`} className={`flex items-start gap-2 px-3 py-2 rounded-lg border text-xs ${iss.severity === 'error' ? 'bg-red-50 border-red-200 text-red-700' : 'bg-amber-50 border-amber-200 text-amber-700'}`}>
+                                  {iss.severity === 'error' ? <AlertCircle size={13} className="shrink-0 mt-0.5" /> : <AlertTriangle size={13} className="shrink-0 mt-0.5" />}
+                                  <span><span className="font-700">{ISSUE_LABELS[iss.code] ?? iss.code} : </span>{iss.message}</span>
                                 </div>
-                              ))}
+                              ))
+                            )}
+                          </div>
+                        )}
+
+                        {/* Expanded seeds */}
+                        {sess.isExpanded && (
+                          <div className="border-t border-slate-100 px-5 py-4">
+                            <div className="flex items-center justify-between mb-3">
+                              <p className="text-xs font-700 text-slate-500 flex items-center gap-1.5">
+                                <Shuffle size={12} />Appariements
+                              </p>
+                              {sess.status !== 'archived' && (
+                                <button
+                                  onClick={() => setEditingSessionId(editingSessionId === sess.id ? null : sess.id ?? null)}
+                                  className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-600 transition-colors ${editingSessionId === sess.id ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                                >
+                                  <Edit2 size={11} />{editingSessionId === sess.id ? 'Terminer l\'édition' : 'Éditer les slots'}
+                                </button>
+                              )}
                             </div>
+
+                            {editingSessionId === sess.id ? (
+                              <div className="space-y-2">
+                                {sess.status === 'published' && (
+                                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                    Toute modification repasse ce bracket en « Prévisualisation » : il faudra le valider et le republier.
+                                  </p>
+                                )}
+                                {[...sess.seeds].sort((a, b) => a.matchup_slot - b.matchup_slot || a.seed_number - b.seed_number).map((sd, sIdx, arr) => {
+                                  const seedIssues = (sess.issues ?? []).filter(i => i.seed_id && i.seed_id === sd.id);
+                                  const isPickerOpen = seedPicker?.seedId === sd.id;
+                                  return (
+                                    <div key={sd.id ?? sIdx} className={`rounded-lg border px-3 py-2 ${seedIssues.some(i => i.severity === 'error') ? 'border-red-200 bg-red-50/40' : 'border-slate-200 bg-slate-50'}`}>
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs font-700 text-slate-400 w-14 shrink-0">Slot {sd.matchup_slot}</span>
+                                        <span className="text-xs text-slate-400 w-10 shrink-0">S{sd.seed_number}</span>
+                                        <div className="flex-1 min-w-0">
+                                          {sd.is_bye ? (
+                                            <span className="text-xs italic text-slate-400">BYE</span>
+                                          ) : (
+                                            <div className="flex items-center gap-1.5 min-w-0">
+                                              {sd.athlete_id ? <Link2 size={12} className="text-emerald-600 shrink-0" /> : <Link2Off size={12} className="text-red-500 shrink-0" />}
+                                              <span className="text-xs font-600 text-navy-800 truncate">{sd.athlete_name || 'Slot vide'}</span>
+                                              {sd.athlete_club && <span className="text-xs text-slate-400 truncate hidden sm:inline">· {sd.athlete_club}</span>}
+                                            </div>
+                                          )}
+                                        </div>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          {!sd.is_bye && (
+                                            <button
+                                              onClick={() => { setSeedPicker(isPickerOpen ? null : { sessionId: sess.id ?? '', seedId: sd.id ?? '' }); setSeedPickerQuery(''); }}
+                                              className="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 text-xs font-600 hover:bg-blue-100 transition-colors"
+                                            >
+                                              {sd.athlete_id ? 'Changer' : 'Lier'}
+                                            </button>
+                                          )}
+                                          {!sd.is_bye && sd.athlete_id && (
+                                            <button onClick={() => handleUnlinkSeed(sess, sd)} title="Délier" className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors">
+                                              <Link2Off size={12} />
+                                            </button>
+                                          )}
+                                          <button onClick={() => handleToggleBye(sess, sd)} className="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-600 hover:bg-slate-200 transition-colors">
+                                            {sd.is_bye ? 'Retirer BYE' : 'BYE'}
+                                          </button>
+                                          {sIdx < arr.length - 1 && (
+                                            <button onClick={() => handleSwapSlots(sess, sd, arr[sIdx + 1])} title="Échanger avec l'entrée suivante" className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors">
+                                              <ChevronDown size={14} />
+                                            </button>
+                                          )}
+                                          <button onClick={() => handleRemoveSeed(sess, sd)} className="p-1 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 transition-colors">
+                                            <Trash2 size={12} />
+                                          </button>
+                                        </div>
+                                      </div>
+                                      {isPickerOpen && (
+                                        <div className="mt-2 bg-white border border-slate-200 rounded-lg">
+                                          <input
+                                            autoFocus
+                                            type="text"
+                                            value={seedPickerQuery}
+                                            onChange={e => setSeedPickerQuery(e.target.value)}
+                                            placeholder="Rechercher par nom, club ou licence…"
+                                            className="w-full px-3 py-2 text-xs border-b border-slate-100 focus:outline-none"
+                                          />
+                                          <div className="max-h-48 overflow-y-auto">
+                                            {directory
+                                              .filter(d => d.status === 'actif')
+                                              .filter(d => !sess.seeds.some(x => x.athlete_id === d.id && x.id !== sd.id))
+                                              .filter(d => {
+                                                const q = seedPickerQuery.trim().toLowerCase();
+                                                return !q || d.name.toLowerCase().includes(q) || d.club.toLowerCase().includes(q) || d.license_no.toLowerCase().includes(q);
+                                              })
+                                              .slice(0, 50)
+                                              .map(d => (
+                                                <button key={d.id} onClick={() => handleLinkSeed(sess, sd.id ?? '', d)} className="w-full text-left px-3 py-2 hover:bg-slate-50 border-b border-slate-50 last:border-0">
+                                                  <p className="text-xs font-600 text-navy-800 truncate">{d.name}</p>
+                                                  <p className="text-xs text-slate-400 truncate">{d.club || '—'} · {d.license_no}</p>
+                                                </button>
+                                              ))}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                <button onClick={() => handleAddSeed(sess)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-600 hover:bg-slate-200 transition-colors">
+                                  <Plus size={12} />Ajouter une entrée
+                                </button>
+                              </div>
+                            ) : sess.seeds.length > 0 ? (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                {groupMatchups(sess.seeds).map(m => (
+                                  <div key={m.slot} className="flex items-center gap-2 bg-slate-50 rounded-lg border border-slate-200 px-3 py-2.5">
+                                    <span className="text-xs font-700 text-slate-400 w-6 shrink-0">#{m.slot}</span>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-xs font-600 text-navy-800 truncate">{m.a.is_bye ? 'BYE' : (m.a.athlete_name || 'Slot vide')}</p>
+                                      <p className="text-xs text-slate-400 truncate">{m.a.belt_rank}</p>
+                                    </div>
+                                    <span className="text-slate-300 text-xs font-700 shrink-0">vs</span>
+                                    <div className="flex-1 min-w-0 text-right">
+                                      {m.b ? (
+                                        <>
+                                          <p className="text-xs font-600 text-navy-800 truncate">{m.b.is_bye ? 'BYE' : (m.b.athlete_name || 'Slot vide')}</p>
+                                          <p className="text-xs text-slate-400 truncate">{m.b.belt_rank}</p>
+                                        </>
+                                      ) : (
+                                        <span className="text-xs text-slate-400 italic">BYE</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-xs text-slate-400">Aucune entrée dans ce bracket</p>
+                            )}
                             {sess.generation_notes && (
                               <p className="mt-3 text-xs text-slate-500 italic">{sess.generation_notes}</p>
                             )}
