@@ -230,6 +230,7 @@ export default function TournamentBracketConfigPage() {
   const [savingPool, setSavingPool] = useState(false);
   const [savingSeed, setSavingSeed] = useState(false);
   const [filterDiscipline, setFilterDiscipline] = useState<Discipline | 'all'>('all');
+  const [generatingConfigId, setGeneratingConfigId] = useState<string | null>(null);
 
   // ─── Fetch competitions ───────────────────────────────────────────────────
 
@@ -395,6 +396,116 @@ export default function TournamentBracketConfigPage() {
   };
 
   // ─── Delete config ────────────────────────────────────────────────────────
+
+  // ─── Generate matches from seeded pools ───────────────────────────────────
+
+  const handleGenerateMatches = async (config: BracketConfig) => {
+    if (!config.competition_id) { showToast('Compétition manquante', 'error'); return; }
+    setGeneratingConfigId(config.id);
+    try {
+      const { data: poolData, error: poolErr } = await supabase
+        .from('bracket_pools')
+        .select('*')
+        .eq('bracket_config_id', config.id)
+        .order('pool_number', { ascending: true });
+      if (poolErr) throw poolErr;
+
+      const { data: roundData } = await supabase
+        .from('bracket_round_configs')
+        .select('round_label, scheduled_start')
+        .eq('bracket_config_id', config.id)
+        .order('round_number', { ascending: true })
+        .limit(1);
+      const firstRoundLabel = roundData?.[0]?.round_label || 'Tour de qualification';
+      const startIso = roundData?.[0]?.scheduled_start as string | null | undefined;
+      const startDate = startIso ? new Date(startIso) : null;
+      const matchDate = startDate ? startDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
+      const matchTime = startDate ? startDate.toISOString().slice(11, 19) : '09:00:00';
+
+      const rows: Record<string, unknown>[] = [];
+      for (const pool of poolData || []) {
+        const { data: seedData } = await supabase
+          .from('bracket_pool_seeds')
+          .select('*')
+          .eq('pool_id', pool.id)
+          .eq('is_withdrawn', false)
+          .order('seed_number', { ascending: true });
+        const seeds = (seedData || []) as PoolSeed[];
+        if (seeds.length < 2) continue;
+
+        let matchNumber = 1;
+        if (config.bracket_format === 'round_robin' || config.bracket_format === 'pool_then_elimination') {
+          for (let i = 0; i < seeds.length; i++) {
+            for (let j = i + 1; j < seeds.length; j++) {
+              rows.push({
+                competition_id: config.competition_id,
+                pool_label: pool.pool_label,
+                discipline: config.discipline,
+                ring_number: pool.ring_number ? `Ring ${pool.ring_number}` : 'Ring 1',
+                match_date: matchDate,
+                match_time: matchTime,
+                round_label: config.bracket_format === 'round_robin' ? 'Round Robin' : 'Phase de Poules',
+                match_number: matchNumber++,
+                athlete_a_name: seeds[i].athlete_name,
+                athlete_a_club: seeds[i].athlete_club || '',
+                athlete_b_name: seeds[j].athlete_name,
+                athlete_b_club: seeds[j].athlete_club || '',
+                status: 'scheduled',
+                notes: `Auto-généré — ${config.category_name}`,
+                created_by: user?.id ?? null,
+              });
+            }
+          }
+        } else {
+          const n = seeds.length;
+          let size = 2;
+          while (size < n) size *= 2;
+          for (let i = 0; i < size / 2; i++) {
+            const high = seeds[i];
+            const low = seeds[size - 1 - i];
+            if (!high) continue;
+            if (!low && !config.allow_byes) continue;
+            rows.push({
+              competition_id: config.competition_id,
+              pool_label: pool.pool_label,
+              discipline: config.discipline,
+              ring_number: pool.ring_number ? `Ring ${pool.ring_number}` : 'Ring 1',
+              match_date: matchDate,
+              match_time: matchTime,
+              round_label: firstRoundLabel,
+              match_number: matchNumber++,
+              athlete_a_name: high.athlete_name,
+              athlete_a_club: high.athlete_club || '',
+              athlete_b_name: low ? low.athlete_name : 'BYE',
+              athlete_b_club: low ? (low.athlete_club || '') : '',
+              status: 'scheduled',
+              notes: `Auto-généré — ${config.category_name}${low ? '' : ' (exempt)'}`,
+              created_by: user?.id ?? null,
+            });
+          }
+        }
+      }
+
+      if (rows.length === 0) {
+        showToast('Aucun athlète seedé: ajoutez au moins 2 athlètes par poule', 'error');
+        return;
+      }
+
+      const { error: insErr } = await supabase.from('tournament_match_calendar').insert(rows);
+      if (insErr) throw insErr;
+
+      await supabase.from('bracket_configs').update({ config_status: 'active' }).eq('id', config.id);
+      showToast(`${rows.length} match${rows.length > 1 ? 's' : ''} généré${rows.length > 1 ? 's' : ''} automatiquement`, 'success');
+      fetchConfigs();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur inconnue';
+      showToast('Erreur génération matchs: ' + message, 'error');
+    } finally {
+      setGeneratingConfigId(null);
+    }
+  };
+
+  // ─── Delete config (handler below) ────────────────────────────────────────
 
   const handleDeleteConfig = async (configId: string) => {
     const { error } = await supabase.from('bracket_configs').delete().eq('id', configId);
@@ -697,6 +808,15 @@ export default function TournamentBracketConfigPage() {
                                 {config.config_status === 'locked' && (
                                   <button onClick={() => handleUpdateStatus(config.id, 'ready')} className="px-2.5 py-1.5 bg-slate-50 text-slate-600 border border-slate-200 rounded-lg text-xs font-semibold hover:bg-slate-100 transition-colors flex items-center gap-1">
                                     <Unlock size={12} /> Déverrouiller
+                                  </button>
+                                )}
+                                {(config.config_status === 'ready' || config.config_status === 'locked') && (
+                                  <button
+                                    onClick={() => handleGenerateMatches(config)}
+                                    disabled={generatingConfigId === config.id}
+                                    className="px-2.5 py-1.5 bg-primary-600 text-white border border-primary-600 rounded-lg text-xs font-semibold hover:bg-primary-700 transition-colors flex items-center gap-1 disabled:opacity-60"
+                                  >
+                                    {generatingConfigId === config.id ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />} Générer les matchs
                                   </button>
                                 )}
                                 <button
