@@ -13,6 +13,7 @@ import FederationReportingPanels from './components/FederationReportingPanels';
 import CoachDashboardView from './components/CoachDashboardView';
 import ClubManagerDashboardView from './components/ClubManagerDashboardView';
 import NotificationCenter from './components/NotificationCenter';
+import LiveMatchAlerts from './components/LiveMatchAlerts';
 import { useAuth } from '@/contexts/AuthContext';
 import { Radio, Swords, Trophy, Bell, ChevronRight, X, Dumbbell, Building2, Globe, UserPlus, MessageSquare } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
@@ -379,6 +380,7 @@ export default function HomeDashboardPage() {
         isCoach ?
         // ── Coach View: only their athletes ──────────────────────────────────
         <>
+            <LiveMatchAlerts userId={profile?.id ?? null} userEmail={profile?.email ?? null} fullName={profile?.fullName ?? null} role={role} />
             <NotificationCenter userId={profile?.id ?? null} />
             <CoachDashboardView />
           </> :
@@ -391,6 +393,7 @@ export default function HomeDashboardPage() {
         isAthlete ?
         // ── Athlete View: personal stats + competitions + rankings ────────────
         <>
+            <LiveMatchAlerts userId={profile?.id ?? null} userEmail={profile?.email ?? null} fullName={profile?.fullName ?? null} role={role} />
             <NotificationCenter userId={profile?.id ?? null} />
             <RoleKPIs />
             <EventsSection />
