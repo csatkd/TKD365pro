@@ -7,7 +7,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
-import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Flag, X, Crown, RotateCcw, Play, Pause, Send, Layers, Activity } from 'lucide-react';
+import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Flag, X, Crown, RotateCcw, Play, Pause, Send, Layers, Activity, CloudOff, UploadCloud } from 'lucide-react';
+import {
+  enqueueScore, getQueue, removeFromQueue, cachePairings, readCachedPairings,
+  cacheCompetitions, readCachedCompetitions, isNetworkError, QueuedScore,
+} from '@/lib/offlineScoreQueue';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -26,7 +30,58 @@ interface MatchPairing {
   round_name?: string;
   tatami_number?: number;
   status?: string;
+  winner_name?: string | null;
+  score_red?: string | null;
+  score_blue?: string | null;
 }
+
+interface PairingRow {
+  id: string;
+  competition_id: string;
+  weight_category?: string | null;
+  belt_grade?: string | null;
+  age_category?: string | null;
+  gender?: string | null;
+  round_number?: number | null;
+  match_number?: number | null;
+  athlete1_name?: string | null;
+  athlete2_name?: string | null;
+  athlete1_club?: string | null;
+  tatami?: string | null;
+  status?: string | null;
+  winner_name?: string | null;
+  score_athlete1?: string | null;
+  score_athlete2?: string | null;
+  is_bye?: boolean | null;
+}
+
+function mapPairingRow(r: PairingRow, discipline: Discipline): MatchPairing {
+  const category = discipline === 'kyorugi'
+    ? [r.weight_category, r.age_category, r.gender].filter(Boolean).join(' · ')
+    : [r.belt_grade, r.age_category, r.gender].filter(Boolean).join(' · ');
+  const tatamiNum = r.tatami ? parseInt(String(r.tatami).replace(/\D/g, ''), 10) : NaN;
+  return {
+    id: r.id,
+    competition_id: r.competition_id,
+    category_name: category || undefined,
+    athlete_red: r.athlete1_name || undefined,
+    athlete_blue: r.athlete2_name || undefined,
+    athlete_name: r.athlete1_name || undefined,
+    club: r.athlete1_club || undefined,
+    round_name: r.round_number ? `Round ${r.round_number} · Match ${r.match_number ?? 1}` : undefined,
+    tatami_number: Number.isNaN(tatamiNum) ? undefined : tatamiNum,
+    status: r.status || undefined,
+    winner_name: r.winner_name || null,
+    score_red: r.score_athlete1 || null,
+    score_blue: r.score_athlete2 || null,
+  };
+}
+
+const PAIRING_TABLE: Record<Discipline, string> = {
+  kyorugi: 'kyorugi_match_pairings',
+  poomsae: 'poomsae_match_pairings',
+  casse: 'casse_match_pairings',
+};
 
 interface KyorugiState {
   red_score: number; blue_score: number;
@@ -103,16 +158,18 @@ function NumInput({ label, value, onChange, min = 0, max, step = 1, disabled }: 
 }) {
   return (
     <div className="flex flex-col items-center gap-1">
-      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide text-center leading-tight">{label}</span>
-      <div className="flex items-center gap-1.5">
+      <span className="text-xs sm:text-sm font-semibold text-slate-500 uppercase tracking-wide text-center leading-tight">{label}</span>
+      <div className="flex items-center gap-2">
         <button onClick={() => onChange(Math.max(min, value - step))} disabled={disabled || value <= min}
-          className="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center font-bold disabled:opacity-40 touch-manipulation transition-colors">
-          <Minus size={12} />
+          aria-label={`${label} moins`}
+          className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-700 flex items-center justify-center font-bold disabled:opacity-40 touch-manipulation select-none transition-colors">
+          <Minus size={20} />
         </button>
-        <span className="w-10 text-center text-xl font-black text-slate-800">{value}</span>
+        <span className="w-10 sm:w-12 text-center text-2xl sm:text-3xl font-black text-slate-800 tabular-nums">{value}</span>
         <button onClick={() => onChange(max !== undefined ? Math.min(max, value + step) : value + step)} disabled={disabled}
-          className="w-8 h-8 rounded-lg bg-slate-700 hover:bg-slate-800 text-white flex items-center justify-center font-bold disabled:opacity-40 touch-manipulation transition-colors">
-          <Plus size={12} />
+          aria-label={`${label} plus`}
+          className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-700 hover:bg-slate-800 active:bg-slate-900 text-white flex items-center justify-center font-bold disabled:opacity-40 touch-manipulation select-none transition-colors">
+          <Plus size={20} />
         </button>
       </div>
     </div>
@@ -194,30 +251,32 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
           <div className="bg-slate-700/60 rounded-xl px-3 py-2">
             <div className="text-xs font-semibold text-slate-400 mb-0.5">Round</div>
             <div className="flex items-center gap-1.5">
-              <button onClick={() => update({ round: Math.max(1, state.round - 1) })} className="text-slate-400 hover:text-white touch-manipulation"><Minus size={12} /></button>
-              <span className="text-white font-black text-lg w-5 text-center">{state.round}</span>
-              <button onClick={() => update({ round: Math.min(4, state.round + 1) })} className="text-slate-400 hover:text-white touch-manipulation"><Plus size={12} /></button>
+              <button onClick={() => update({ round: Math.max(1, state.round - 1) })} aria-label="Round précédent" className="w-11 h-11 rounded-lg bg-slate-600/60 text-slate-200 hover:text-white flex items-center justify-center touch-manipulation select-none"><Minus size={18} /></button>
+              <span className="text-white font-black text-2xl w-7 text-center">{state.round}</span>
+              <button onClick={() => update({ round: Math.min(4, state.round + 1) })} aria-label="Round suivant" className="w-11 h-11 rounded-lg bg-slate-600/60 text-slate-200 hover:text-white flex items-center justify-center touch-manipulation select-none"><Plus size={18} /></button>
             </div>
           </div>
           <div>
-            <div className={`text-5xl font-black tabular-nums tracking-tight ${timerColor}`}>{formatTime(state.time_remaining)}</div>
+            <div className={`text-5xl sm:text-6xl font-black tabular-nums tracking-tight ${timerColor}`}>{formatTime(state.time_remaining)}</div>
             <div className="text-xs text-slate-500 mt-0.5">Temps restant</div>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button onClick={() => update({ is_running: !state.is_running })}
-            className={`h-14 w-14 rounded-2xl flex items-center justify-center font-bold transition-all touch-manipulation shadow-md ${state.is_running ? 'bg-amber-500 hover:bg-amber-400 text-white' : 'bg-emerald-500 hover:bg-emerald-400 text-white'}`}>
-            {state.is_running ? <Pause size={22} /> : <Play size={22} />}
+            aria-label={state.is_running ? 'Pause' : 'Démarrer'}
+            className={`h-16 w-16 sm:h-20 sm:w-20 rounded-2xl flex items-center justify-center font-bold transition-all touch-manipulation select-none shadow-md ${state.is_running ? 'bg-amber-500 hover:bg-amber-400 text-white' : 'bg-emerald-500 hover:bg-emerald-400 text-white'}`}>
+            {state.is_running ? <Pause size={28} /> : <Play size={28} />}
           </button>
           <button onClick={() => update({ time_remaining: 120, is_running: false })}
-            className="h-14 w-14 rounded-2xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center touch-manipulation transition-colors">
-            <RotateCcw size={18} />
+            aria-label="Réinitialiser le chrono"
+            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center touch-manipulation select-none transition-colors">
+            <RotateCcw size={22} />
           </button>
         </div>
       </div>
 
       {/* Scoreboard */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 min-[560px]:grid-cols-3 gap-3">
         {/* Red */}
         <div className="bg-gradient-to-b from-red-50 to-red-100/50 border border-red-200 rounded-2xl p-4 space-y-3">
           <div className="text-center">
@@ -244,7 +303,7 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
             <div className="text-xs font-semibold text-slate-500 text-center">Vainqueur</div>
             {(['red', 'blue', 'draw'] as BoutWinner[]).map(w => (
               <button key={w} onClick={() => update({ winner: w })}
-                className={`w-full py-2 rounded-xl text-xs font-bold border transition-all touch-manipulation ${state.winner === w
+                className={`w-full min-h-[48px] py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all touch-manipulation select-none ${state.winner === w
                   ? w === 'red' ? 'bg-red-500 text-white border-red-500 shadow-md' : w === 'blue' ? 'bg-blue-500 text-white border-blue-500 shadow-md' : 'bg-slate-600 text-white border-slate-600 shadow-md'
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
                 {w === 'red' ? '🔴 Rouge' : w === 'blue' ? '🔵 Bleu' : '🤝 Nul'}
@@ -254,7 +313,7 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
           <div className="w-full">
             <div className="text-xs font-semibold text-slate-500 text-center mb-1">Décision</div>
             <select value={state.decision} onChange={e => update({ decision: e.target.value as DecisionType })}
-              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+              className="w-full min-h-[48px] px-2 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
               {Object.entries(DECISION_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
@@ -289,7 +348,7 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
       </div>
 
       <button onClick={() => setShowConfirm(true)} disabled={saving || state.winner === 'none'}
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8e] text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
+        className="w-full min-h-[60px] py-4 rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8e] text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         Soumettre le résultat Kyorugi
       </button>
@@ -333,9 +392,9 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
               </div>
             </div>
             <div className="flex gap-3 p-5 pt-0">
-              <button onClick={() => setShowConfirm(false)} className="flex-1 py-3.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 touch-manipulation">Annuler</button>
+              <button onClick={() => setShowConfirm(false)} className="flex-1 min-h-[56px] py-3.5 rounded-xl border border-slate-200 text-base font-semibold text-slate-600 hover:bg-slate-50 touch-manipulation">Annuler</button>
               <button onClick={() => { setShowConfirm(false); onSubmit(state); }} disabled={saving}
-                className="flex-1 py-3.5 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold hover:bg-[#2d5a8e] disabled:opacity-50 flex items-center justify-center gap-2 touch-manipulation">
+                className="flex-1 min-h-[56px] py-3.5 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold hover:bg-[#2d5a8e] disabled:opacity-50 flex items-center justify-center gap-2 touch-manipulation">
                 {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
                 Confirmer
               </button>
@@ -369,7 +428,7 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
     onSubmit(athletes);
   };
 
-  const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white';
+  const inputCls = 'w-full min-h-[48px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white';
 
   return (
     <div className="space-y-4">
@@ -384,7 +443,7 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
               </div>
               {athletes.length > 1 && (
                 <button onClick={() => setAthletes(prev => prev.filter((_, i) => i !== idx))}
-                  className="p-1.5 rounded-lg hover:bg-purple-200 text-purple-500 touch-manipulation"><X size={14} /></button>
+                  className="w-11 h-11 rounded-xl hover:bg-purple-200 text-purple-500 flex items-center justify-center touch-manipulation"><X size={18} /></button>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -404,7 +463,7 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
               <input className={inputCls} placeholder="ex: Taegeuk 5, Koryo, Keumgang..." value={a.poomsae_name}
                 onChange={e => updateAthlete(idx, { poomsae_name: e.target.value })} />
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 min-[480px]:grid-cols-3 gap-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Précision (0–10)</label>
                 <input type="number" step="0.1" min="0" max="10" className={inputCls} placeholder="0.0"
@@ -430,7 +489,7 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
       })}
 
       <button onClick={() => setAthletes(prev => [...prev, defaultPoomsae()])}
-        className="w-full py-3 rounded-xl border-2 border-dashed border-purple-300 text-purple-600 text-sm font-semibold hover:bg-purple-50 flex items-center justify-center gap-2 touch-manipulation transition-colors">
+        className="w-full min-h-[56px] py-3 rounded-xl border-2 border-dashed border-purple-300 text-purple-600 text-base font-semibold hover:bg-purple-50 flex items-center justify-center gap-2 touch-manipulation transition-colors">
         <Plus size={16} /> Ajouter un athlète
       </button>
 
@@ -445,7 +504,7 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
       )}
 
       <button onClick={handleSubmit} disabled={saving}
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-purple-800 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
+        className="w-full min-h-[60px] py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-purple-800 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         Soumettre les scores Poomsae
       </button>
@@ -476,8 +535,8 @@ function CassePanel({ pairing, onSubmit, saving }: {
     onSubmit(attempts);
   };
 
-  const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-300 bg-white';
-  const selectCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300';
+  const inputCls = 'w-full min-h-[48px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-300 bg-white';
+  const selectCls = 'w-full min-h-[48px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300';
 
   return (
     <div className="space-y-4">
@@ -493,7 +552,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
               </div>
               {attempts.length > 1 && (
                 <button onClick={() => setAttempts(prev => prev.filter((_, i) => i !== idx))}
-                  className="p-1.5 rounded-lg hover:bg-orange-200 text-orange-500 touch-manipulation"><X size={14} /></button>
+                  className="w-11 h-11 rounded-xl hover:bg-orange-200 text-orange-500 flex items-center justify-center touch-manipulation"><X size={18} /></button>
               )}
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -547,10 +606,10 @@ function CassePanel({ pairing, onSubmit, saving }: {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex items-center gap-3 cursor-pointer min-h-[48px]">
                 <input type="checkbox" checked={a.success} onChange={e => updateAttempt(idx, { success: e.target.checked })}
-                  className="w-4 h-4 rounded border-slate-300 text-orange-600 focus:ring-orange-300" />
-                <span className="text-sm font-semibold text-slate-700">Tentative réussie</span>
+                  className="w-7 h-7 rounded border-slate-300 text-orange-600 focus:ring-orange-300" />
+                <span className="text-base font-semibold text-slate-700">Tentative réussie</span>
               </label>
             </div>
             <div>
@@ -573,7 +632,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
       })}
 
       <button onClick={() => setAttempts(prev => [...prev, defaultCasse()])}
-        className="w-full py-3 rounded-xl border-2 border-dashed border-orange-300 text-orange-600 text-sm font-semibold hover:bg-orange-50 flex items-center justify-center gap-2 touch-manipulation transition-colors">
+        className="w-full min-h-[56px] py-3 rounded-xl border-2 border-dashed border-orange-300 text-orange-600 text-base font-semibold hover:bg-orange-50 flex items-center justify-center gap-2 touch-manipulation transition-colors">
         <Plus size={16} /> Ajouter une tentative
       </button>
 
@@ -588,7 +647,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
       )}
 
       <button onClick={handleSubmit} disabled={saving}
-        className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
+        className="w-full min-h-[60px] py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         Soumettre les scores Cassé
       </button>
@@ -615,36 +674,48 @@ export default function ArbitreLiveScoringPage() {
   const [isOnline, setIsOnline] = useState(true);
   const [submittedCount, setSubmittedCount] = useState(0);
   const [showSuccess, setShowSuccess] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
+
+  const refreshPending = useCallback(() => setPendingCount(getQueue().length), []);
 
   // Online status
   useEffect(() => {
+    setIsOnline(navigator.onLine);
+    refreshPending();
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     return () => { window.removeEventListener('online', handleOnline); window.removeEventListener('offline', handleOffline); };
-  }, []);
+  }, [refreshPending]);
 
-  // Load competitions
+  // Load competitions (falls back to the local cache when offline)
   useEffect(() => {
     const load = async () => {
       setLoadingComps(true);
+      const applyList = (list: Competition[]) => {
+        setCompetitions(list);
+        if (activeCompetition?.id) {
+          setSelectedCompId(activeCompetition.id);
+        } else if (list.length > 0) {
+          setSelectedCompId(prev => prev || list[0].id);
+        }
+      };
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('competitions')
           .select('id, name')
           .order('created_at', { ascending: false })
           .limit(20);
+        if (error) throw error;
         if (data) {
-          setCompetitions(data);
-          if (activeCompetition?.id) {
-            setSelectedCompId(activeCompetition.id);
-          } else if (data.length > 0) {
-            setSelectedCompId(data[0].id);
-          }
+          cacheCompetitions(data);
+          applyList(data);
         }
       } catch {
-        // silent
+        applyList(readCachedCompetitions<Competition>());
       } finally {
         setLoadingComps(false);
       }
@@ -652,152 +723,303 @@ export default function ArbitreLiveScoringPage() {
     load();
   }, [activeCompetition]);
 
-  // Load pairings based on discipline + competition
-  useEffect(() => {
+  // Load pairings based on discipline + competition (real pairing columns)
+  const fetchPairings = useCallback(async (silent = false) => {
     if (!selectedCompId) { setPairings([]); return; }
-    const load = async () => {
-      setLoadingPairings(true);
-      setPairings([]);
-      setSelectedPairing(null);
-      try {
-        let data: MatchPairing[] | null = null;
-        if (discipline === 'kyorugi') {
-          const { data: d } = await supabase
-            .from('kyorugi_match_pairings')
-            .select('id, competition_id, category_name, athlete_red, athlete_blue, round_name, tatami_number, status')
-            .eq('competition_id', selectedCompId)
-            .order('created_at', { ascending: true })
-            .limit(50);
-          data = d as MatchPairing[] | null;
-        } else if (discipline === 'poomsae') {
-          const { data: d } = await supabase
-            .from('poomsae_match_pairings')
-            .select('id, competition_id, category_name, athlete_red, athlete_blue, round_name, tatami_number, status')
-            .eq('competition_id', selectedCompId)
-            .order('created_at', { ascending: true })
-            .limit(50);
-          data = d as MatchPairing[] | null;
-        } else {
-          const { data: d } = await supabase
-            .from('casse_match_pairings')
-            .select('id, competition_id, category_name, athlete_red, athlete_blue, round_name, tatami_number, status')
-            .eq('competition_id', selectedCompId)
-            .order('created_at', { ascending: true })
-            .limit(50);
-          data = d as MatchPairing[] | null;
-        }
-        setPairings(data || []);
-      } catch {
-        // silent
-      } finally {
-        setLoadingPairings(false);
-      }
+    if (!silent) setLoadingPairings(true);
+    const applyPairings = (mapped: MatchPairing[]) => {
+      setPairings(mapped);
+      setSelectedPairing(prev => (prev ? mapped.find(m => m.id === prev.id) ?? prev : null));
     };
-    load();
+    try {
+      const { data, error } = await supabase
+        .from(PAIRING_TABLE[discipline])
+        .select('*')
+        .eq('competition_id', selectedCompId)
+        .eq('is_bye', false)
+        .order('round_number', { ascending: true })
+        .order('match_number', { ascending: true })
+        .limit(200);
+      if (error) throw error;
+      const mapped = ((data ?? []) as PairingRow[]).map(r => mapPairingRow(r, discipline));
+      cachePairings(selectedCompId, discipline, mapped);
+      applyPairings(mapped);
+    } catch {
+      const cached = readCachedPairings<MatchPairing>(selectedCompId, discipline);
+      if (cached.length > 0) applyPairings(cached);
+    } finally {
+      if (!silent) setLoadingPairings(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [discipline, selectedCompId]);
 
-  // Submit Kyorugi
-  const handleKyorugiSubmit = async (state: KyorugiState) => {
-    setSaving(true);
-    try {
-      const payload = {
-        competition_id: selectedCompId || null,
-        pairing_id: selectedPairing?.id || null,
-        category_name: selectedPairing?.category_name || null,
-        red_athlete: selectedPairing?.athlete_red || null,
-        blue_athlete: selectedPairing?.athlete_blue || null,
-        red_score: state.red_score,
-        blue_score: state.blue_score,
-        red_gam_jeom: state.red_gam_jeom,
-        blue_gam_jeom: state.blue_gam_jeom,
-        round_number: state.round,
-        winner: state.winner === 'none' ? null : state.winner,
-        decision_type: state.decision,
-        notes: state.notes || null,
-        submitted_by: user?.id || null,
-        submitted_at: new Date().toISOString(),
+  useEffect(() => {
+    setSelectedPairing(null);
+    fetchPairings();
+  }, [fetchPairings]);
+
+  // Realtime: every referee/judge on the same competition sees match status changes instantly
+  useEffect(() => {
+    if (!selectedCompId) return;
+    const channel = supabase
+      .channel(`arbitre-live-scoring-${discipline}-${selectedCompId}`)
+      .on('postgres_changes',
+        { event: '*', schema: 'public', table: PAIRING_TABLE[discipline], filter: `competition_id=eq.${selectedCompId}` },
+        () => { fetchPairings(true); })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discipline, selectedCompId, fetchPairings]);
+
+  const officialName = profile?.fullName || user?.email || null;
+
+  // Publish a result to the pairing row so the bracket and public results page update instantly
+  const publishPairingResult = async (
+    kind: Discipline,
+    pairing: MatchPairing | null,
+    patch: {
+      status: 'in_progress' | 'completed';
+      winner_name?: string | null;
+      score_athlete1?: string;
+      score_athlete2?: string;
+    }
+  ) => {
+    if (!pairing) return;
+    const { error } = await supabase
+      .from(PAIRING_TABLE[kind])
+      .update(patch)
+      .eq('id', pairing.id);
+    if (error) throw error;
+  };
+
+  const createBout = async (
+    boutType: Discipline,
+    competitionId: string,
+    pairing: MatchPairing | null,
+    extra: Record<string, unknown>
+  ): Promise<string> => {
+    const { data, error } = await supabase
+      .from('referee_bouts')
+      .insert({
+        competition_id: competitionId || null,
+        bout_type: boutType,
+        bout_status: 'completed',
+        tatami_number: pairing?.tatami_number ?? 1,
+        category_name: pairing?.category_name || null,
+        round_name: pairing?.round_name || null,
+        referee_id: user?.id || null,
+        referee_name: officialName,
+        ended_at: new Date().toISOString(),
+        ...extra,
+      })
+      .select('id')
+      .single();
+    if (error) throw error;
+    return (data as { id: string }).id;
+  };
+
+  const notifySuccess = (count: number, message: string) => {
+    setSubmittedCount(c => c + count);
+    setShowSuccess(true);
+    setTimeout(() => setShowSuccess(false), 3000);
+    showToast(message, 'success');
+  };
+
+  const notifyError = (err: unknown) => {
+    const msg = err instanceof Error ? err.message
+      : (err as { message?: string })?.message || 'Erreur lors de la soumission';
+    showToast(msg, 'error');
+  };
+
+  const pickWinner = (t1: number | null, t2: number | null, pairing: MatchPairing): string | null => {
+    if (t1 !== null && t2 !== null) {
+      return t1 === t2 ? null : t1 > t2 ? pairing.athlete_red ?? null : pairing.athlete_blue ?? null;
+    }
+    if (t1 !== null) return pairing.athlete_red ?? null;
+    if (t2 !== null) return pairing.athlete_blue ?? null;
+    return null;
+  };
+
+  // Persist helpers: each one is self-contained so queued items can be replayed later
+  const persistKyorugi = async (competitionId: string, pairing: MatchPairing | null, state: KyorugiState) => {
+    await createBout('kyorugi', competitionId, pairing, {
+      red_athlete_name: pairing?.athlete_red || null,
+      blue_athlete_name: pairing?.athlete_blue || null,
+      red_club: pairing?.club || null,
+      red_score: state.red_score,
+      blue_score: state.blue_score,
+      red_gam_jeom: state.red_gam_jeom,
+      blue_gam_jeom: state.blue_gam_jeom,
+      winner: state.winner,
+      time_remaining_secs: state.time_remaining,
+      notes: [`Round ${state.round}`, DECISION_LABELS[state.decision], state.notes].filter(Boolean).join(' — '),
+    });
+    if (pairing) {
+      const winnerName = state.winner === 'red' ? pairing.athlete_red
+        : state.winner === 'blue' ? pairing.athlete_blue : null;
+      await publishPairingResult('kyorugi', pairing, {
+        status: 'completed',
+        winner_name: winnerName ?? null,
+        score_athlete1: String(state.red_score),
+        score_athlete2: String(state.blue_score),
+      });
+    }
+  };
+
+  const persistPoomsae = async (competitionId: string, pairing: MatchPairing | null, scores: PoomsaeScore[]) => {
+    const boutId = await createBout('poomsae', competitionId, pairing, {});
+    const rows = scores.map(s => ({
+      bout_id: boutId,
+      athlete_name: s.athlete_name,
+      athlete_club: s.club || null,
+      poomsae_name: s.poomsae_name || null,
+      accuracy_score: s.accuracy,
+      presentation_score: s.presentation,
+      deduction: s.deduction,
+      judge_name: officialName,
+    }));
+    const { error } = await supabase.from('referee_poomsae_scores').insert(rows);
+    if (error) throw error;
+
+    if (pairing) {
+      const totalFor = (name?: string) => {
+        const match = scores.find(s => s.athlete_name.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
+        return match ? match.accuracy + match.presentation - match.deduction : null;
       };
-      const { error } = await supabase.from('referee_bouts').insert(payload);
-      if (error) throw error;
-      setSubmittedCount(c => c + 1);
+      const t1 = totalFor(pairing.athlete_red);
+      const t2 = totalFor(pairing.athlete_blue);
+      const both = t1 !== null && t2 !== null;
+      await publishPairingResult('poomsae', pairing, {
+        status: both ? 'completed' : 'in_progress',
+        winner_name: both ? pickWinner(t1, t2, pairing) : null,
+        score_athlete1: t1 !== null ? t1.toFixed(2) : undefined,
+        score_athlete2: t2 !== null ? t2.toFixed(2) : undefined,
+      });
+    }
+  };
+
+  const persistCasse = async (competitionId: string, pairing: MatchPairing | null, attempts: CasseAttempt[]) => {
+    const boutId = await createBout('casse', competitionId, pairing, {});
+    const rows = attempts.map(a => ({
+      bout_id: boutId,
+      athlete_name: a.athlete_name,
+      athlete_club: a.club || null,
+      technique_name: `${a.technique} (${a.board_thickness} · ${a.boards_broken}/${a.boards_attempted})`,
+      power_score: a.power_score,
+      technique_score: a.technique_score,
+      judge_name: officialName,
+      notes: a.notes || null,
+    }));
+    const { error } = await supabase.from('referee_casse_scores').insert(rows);
+    if (error) throw error;
+
+    if (pairing) {
+      const totalFor = (name?: string) => {
+        const match = attempts.find(a => a.athlete_name.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
+        return match ? match.power_score + match.technique_score : null;
+      };
+      const t1 = totalFor(pairing.athlete_red);
+      const t2 = totalFor(pairing.athlete_blue);
+      const both = t1 !== null && t2 !== null;
+      await publishPairingResult('casse', pairing, {
+        status: both ? 'completed' : 'in_progress',
+        winner_name: both ? pickWinner(t1, t2, pairing) : null,
+        score_athlete1: t1 !== null ? t1.toFixed(2) : undefined,
+        score_athlete2: t2 !== null ? t2.toFixed(2) : undefined,
+      });
+    }
+  };
+
+  const persistItem = async (item: { kind: Discipline; competitionId: string; pairing: MatchPairing | null; payload: unknown }) => {
+    if (item.kind === 'kyorugi') return persistKyorugi(item.competitionId, item.pairing, item.payload as KyorugiState);
+    if (item.kind === 'poomsae') return persistPoomsae(item.competitionId, item.pairing, item.payload as PoomsaeScore[]);
+    return persistCasse(item.competitionId, item.pairing, item.payload as CasseAttempt[]);
+  };
+
+  // Replay every queued score once the connection is back
+  const syncQueue = useCallback(async (manual = false) => {
+    if (syncingRef.current) return;
+    const queue = getQueue();
+    if (queue.length === 0) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (manual) showToast('Toujours hors ligne — synchronisation impossible', 'error');
+      return;
+    }
+    syncingRef.current = true;
+    setSyncing(true);
+    let synced = 0;
+    for (const item of queue as QueuedScore[]) {
+      try {
+        await persistItem({
+          kind: item.kind,
+          competitionId: item.competitionId,
+          pairing: (item.pairing as MatchPairing | null) ?? null,
+          payload: item.payload,
+        });
+        removeFromQueue(item.id);
+        synced += 1;
+      } catch (err) {
+        if (isNetworkError(err)) break;
+        // Non-network failure (e.g. permissions): keep it queued and stop to preserve order
+        break;
+      }
+    }
+    syncingRef.current = false;
+    setSyncing(false);
+    refreshPending();
+    if (synced > 0) {
+      showToast(`${synced} score(s) synchronisé(s)`, 'success');
+      fetchPairings(true);
+    } else if (manual) {
+      showToast('Synchronisation impossible, nouvel essai plus tard', 'error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, profile, fetchPairings, refreshPending]);
+
+  // Auto-sync as soon as the device is back online
+  useEffect(() => {
+    if (isOnline && user) syncQueue(false);
+  }, [isOnline, user, syncQueue]);
+
+  // Generic submit: save now, or queue locally when offline / network drops
+  const submitOrQueue = async (
+    kind: Discipline,
+    payload: KyorugiState | PoomsaeScore[] | CasseAttempt[],
+    count: number,
+    successMessage: string
+  ) => {
+    setSaving(true);
+    const pairing = selectedPairing;
+    const queueIt = () => {
+      enqueueScore({ kind, competitionId: selectedCompId, pairingId: pairing?.id ?? null, payload, pairing });
+      refreshPending();
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
-      showToast('Résultat Kyorugi soumis avec succès', 'success');
+      showToast('Hors ligne — score enregistré sur l\'appareil, envoi automatique au retour du réseau', 'success');
+    };
+    try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        queueIt();
+        return;
+      }
+      await persistItem({ kind, competitionId: selectedCompId, pairing, payload });
+      notifySuccess(count, successMessage);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de la soumission';
-      showToast(msg, 'error');
+      if (isNetworkError(err)) queueIt();
+      else notifyError(err);
     } finally {
       setSaving(false);
     }
   };
 
-  // Submit Poomsae
-  const handlePoomsaeSubmit = async (scores: PoomsaeScore[]) => {
-    setSaving(true);
-    try {
-      const rows = scores.map(s => ({
-        competition_id: selectedCompId || null,
-        pairing_id: selectedPairing?.id || null,
-        category_name: selectedPairing?.category_name || null,
-        athlete_name: s.athlete_name,
-        club: s.club || null,
-        poomsae_name: s.poomsae_name || null,
-        accuracy_score: s.accuracy,
-        presentation_score: s.presentation,
-        deduction: s.deduction,
-        final_score: s.accuracy + s.presentation - s.deduction,
-        submitted_by: user?.id || null,
-        submitted_at: new Date().toISOString(),
-      }));
-      const { error } = await supabase.from('referee_poomsae_scores').insert(rows);
-      if (error) throw error;
-      setSubmittedCount(c => c + scores.length);
-      setShowSuccess(true);
-      setTimeout(() => setShowSuccess(false), 3000);
-      showToast(`${scores.length} score(s) Poomsae soumis`, 'success');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de la soumission';
-      showToast(msg, 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const handleKyorugiSubmit = (state: KyorugiState) =>
+    submitOrQueue('kyorugi', state, 1, 'Résultat Kyorugi soumis avec succès');
 
-  // Submit Cassé
-  const handleCasseSubmit = async (attempts: CasseAttempt[]) => {
-    setSaving(true);
-    try {
-      const rows = attempts.map(a => ({
-        competition_id: selectedCompId || null,
-        pairing_id: selectedPairing?.id || null,
-        category_name: selectedPairing?.category_name || null,
-        athlete_name: a.athlete_name,
-        club: a.club || null,
-        technique: a.technique,
-        board_thickness: a.board_thickness,
-        boards_broken: a.boards_broken,
-        boards_attempted: a.boards_attempted,
-        power_score: a.power_score,
-        technique_score: a.technique_score,
-        total_score: a.power_score + a.technique_score,
-        success: a.success,
-        notes: a.notes || null,
-        submitted_by: user?.id || null,
-        submitted_at: new Date().toISOString(),
-      }));
-      const { error } = await supabase.from('referee_casse_scores').insert(rows);
-      if (error) throw error;
-      setSubmittedCount(c => c + attempts.length);
-      setShowSuccess(true);
-      setTimeout(() => setShowSuccess(false), 3000);
-      showToast(`${attempts.length} tentative(s) Cassé soumise(s)`, 'success');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de la soumission';
-      showToast(msg, 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const handlePoomsaeSubmit = (scores: PoomsaeScore[]) =>
+    submitOrQueue('poomsae', scores, scores.length, `${scores.length} score(s) Poomsae soumis`);
+
+  const handleCasseSubmit = (attempts: CasseAttempt[]) =>
+    submitOrQueue('casse', attempts, attempts.length, `${attempts.length} tentative(s) Cassé soumise(s)`);
 
   if (guardLoading) {
     return (
@@ -823,7 +1045,7 @@ export default function ArbitreLiveScoringPage() {
       <TopBar />
       <ToastContainer />
 
-      <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
+      <div className="max-w-2xl md:max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5 pb-24">
         {/* Header */}
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -832,7 +1054,7 @@ export default function ArbitreLiveScoringPage() {
                 <Shield size={18} className="text-white" />
               </div>
               <div>
-                <h1 className="text-xl font-black text-slate-900 leading-tight">Saisie Scores — Arbitre</h1>
+                <h1 className="text-xl font-black text-slate-900 leading-tight">Saisie Scores — Arbitres & Juges</h1>
                 <p className="text-xs text-slate-500">Kyorugi · Poomsae · Cassé en temps réel</p>
               </div>
             </div>
@@ -853,6 +1075,28 @@ export default function ArbitreLiveScoringPage() {
 
         <ActiveCompetitionBadge />
 
+        {/* Offline / pending sync banner */}
+        {(!isOnline || pendingCount > 0) && (
+          <div className={`flex items-center gap-3 p-3.5 rounded-2xl border ${!isOnline ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
+            {!isOnline ? <CloudOff size={22} className="text-red-500 flex-shrink-0" /> : <UploadCloud size={22} className="text-amber-600 flex-shrink-0" />}
+            <div className="flex-1 min-w-0">
+              <p className={`text-sm font-bold ${!isOnline ? 'text-red-800' : 'text-amber-800'}`}>
+                {!isOnline ? 'Mode hors ligne actif' : 'Scores en attente d\'envoi'}
+              </p>
+              <p className={`text-xs ${!isOnline ? 'text-red-600' : 'text-amber-700'}`}>
+                {pendingCount > 0
+                  ? `${pendingCount} score(s) enregistré(s) sur l'appareil — envoi automatique dès que le réseau revient.` :'Vous pouvez continuer à noter : les scores seront envoyés au retour du réseau.'}
+              </p>
+            </div>
+            {pendingCount > 0 && (
+              <button onClick={() => syncQueue(true)} disabled={syncing || !isOnline}
+                className="min-h-[48px] px-4 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold flex items-center gap-2 disabled:opacity-50 touch-manipulation select-none flex-shrink-0">
+                <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
+                Synchroniser
+              </button>
+            )}
+          </div>
+        )}
         {/* Success banner */}
         {showSuccess && (
           <div className="flex items-center gap-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl">
@@ -868,7 +1112,7 @@ export default function ArbitreLiveScoringPage() {
             <div className="h-10 bg-slate-100 rounded-xl animate-pulse" />
           ) : (
             <select value={selectedCompId} onChange={e => setSelectedCompId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300 font-medium">
+              className="w-full min-h-[52px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300 font-medium">
               <option value="">— Sélectionner une compétition —</option>
               {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -879,7 +1123,7 @@ export default function ArbitreLiveScoringPage() {
         <div className="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm flex gap-1">
           {disciplineTabs.map(tab => (
             <button key={tab.key} onClick={() => setDiscipline(tab.key)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-sm font-bold transition-all touch-manipulation ${discipline === tab.key ? tab.activeColor + ' shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
+              className={`flex-1 min-h-[56px] flex items-center justify-center gap-2 py-3 rounded-xl text-base font-bold transition-all touch-manipulation select-none ${discipline === tab.key ? tab.activeColor + ' shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
               {tab.icon}
               <span className="hidden sm:inline">{tab.label}</span>
               <span className="sm:hidden">{tab.label.slice(0, 3)}</span>
@@ -901,14 +1145,14 @@ export default function ArbitreLiveScoringPage() {
                 <p className="text-xs text-slate-300 mt-1">Saisie libre possible ci-dessous</p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-48 overflow-y-auto">
+              <div className="space-y-2 max-h-64 sm:max-h-80 overflow-y-auto overscroll-contain">
                 <button onClick={() => setSelectedPairing(null)}
-                  className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm transition-all touch-manipulation ${!selectedPairing ? 'border-blue-300 bg-blue-50 text-blue-700 font-semibold' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}>
+                  className={`w-full min-h-[56px] text-left px-4 py-3 rounded-xl border text-base transition-all touch-manipulation select-none ${!selectedPairing ? 'border-blue-300 bg-blue-50 text-blue-700 font-semibold' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}>
                   <span className="font-medium">Saisie libre (sans appariement)</span>
                 </button>
                 {pairings.map(p => (
                   <button key={p.id} onClick={() => setSelectedPairing(p)}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm transition-all touch-manipulation ${selectedPairing?.id === p.id ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}>
+                    className={`w-full min-h-[64px] text-left px-4 py-3 rounded-xl border text-base transition-all touch-manipulation select-none ${selectedPairing?.id === p.id ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-semibold truncate">
@@ -961,8 +1205,8 @@ export default function ArbitreLiveScoringPage() {
         <div className="bg-slate-100 rounded-2xl p-4 flex items-start gap-3">
           <Activity size={16} className="text-slate-400 flex-shrink-0 mt-0.5" />
           <div className="text-xs text-slate-500 space-y-1">
-            <p className="font-semibold text-slate-600">Arbitre : {profile?.full_name || user?.email || '—'}</p>
-            <p>Les scores soumis sont enregistrés en temps réel et visibles immédiatement par le staff et les coachs.</p>
+            <p className="font-semibold text-slate-600">Arbitre / Juge : {profile?.fullName || user?.email || '—'}</p>
+            <p>Les arbitres et les juges utilisent ce même écran de notation. Les scores soumis mettent à jour instantanément le bracket, les résultats de match et la page publique des résultats.</p>
             <p>En cas de litige, contactez le directeur de compétition.</p>
           </div>
         </div>

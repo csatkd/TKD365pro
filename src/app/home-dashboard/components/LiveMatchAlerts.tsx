@@ -1,9 +1,15 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Swords, Play, Target, Trophy, X, Wifi, WifiOff, ChevronRight } from 'lucide-react';
+import { Swords, Play, Target, Trophy, X, Wifi, WifiOff, ChevronRight, Settings } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import Icon from '@/components/ui/AppIcon';
+import {
+  AlertPreferences,
+  DEFAULT_ALERT_PREFERENCES,
+  ALERT_PREFS_EVENT,
+  loadAlertPreferences } from
+'@/lib/alertPreferences';
 
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -81,6 +87,7 @@ export default function LiveMatchAlerts({ userId, userEmail, fullName, role }: L
   const [connected, setConnected] = useState(false);
   const [ready, setReady] = useState(false);
   const [, setTick] = useState(0);
+  const [prefs, setPrefs] = useState<AlertPreferences>(DEFAULT_ALERT_PREFERENCES);
 
   const watchedRef = useRef<WatchedAthlete[]>([]);
   const snapshotRef = useRef<Map<string, MatchRow>>(new Map());
@@ -222,6 +229,17 @@ export default function LiveMatchAlerts({ userId, userEmail, fullName, role }: L
     return () => {cancelled = true;};
   }, [userId, userEmail, fullName, role, isMine, buildAlert, pushAlerts]);
 
+  useEffect(() => {
+    const sync = () => setPrefs(loadAlertPreferences(userId));
+    sync();
+    window.addEventListener(ALERT_PREFS_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(ALERT_PREFS_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [userId]);
+
   // Realtime subscription
   useEffect(() => {
     if (!userId) return;
@@ -279,7 +297,8 @@ export default function LiveMatchAlerts({ userId, userEmail, fullName, role }: L
     return () => clearInterval(id);
   }, [isMine, buildAlert, pushAlerts]);
 
-  const visible = alerts.filter((a) => !dismissed.includes(a.key));
+  const visible = alerts.filter((a) => !dismissed.includes(a.key) && prefs[a.kind]);
+  const allMuted = !prefs.starting && !prefs.score && !prefs.final;
 
   return (
     <section className="bg-white rounded-2xl border border-navy-100 card-shadow overflow-hidden" aria-label="Alertes de matchs en direct">
@@ -299,6 +318,13 @@ export default function LiveMatchAlerts({ userId, userEmail, fullName, role }: L
           {connected ? <Wifi size={11} /> : <WifiOff size={11} />}
           {connected ? 'En direct' : 'Connexion…'}
         </span>
+        <Link
+          href="/alert-preferences"
+          className="shrink-0 p-1.5 rounded-lg text-navy-500 hover:bg-navy-100 hover:text-navy-700 transition-colors"
+          aria-label="Préférences d'alertes"
+          title="Préférences d'alertes">
+          <Settings size={15} />
+        </Link>
       </div>
 
       {!ready ?
@@ -309,9 +335,11 @@ export default function LiveMatchAlerts({ userId, userEmail, fullName, role }: L
       visible.length === 0 ?
       <div className="px-4 py-8 text-center">
           <Swords size={24} className="mx-auto text-navy-200 mb-2" />
-          <p className="text-sm font-600 text-navy-600">Aucune alerte pour le moment</p>
+          <p className="text-sm font-600 text-navy-600">{allMuted ? 'Toutes les alertes sont désactivées' : 'Aucune alerte pour le moment'}</p>
           <p className="text-xs text-navy-400 mt-1">
-            Vous serez prévenu dès qu&apos;un combat va commencer, qu&apos;un score est saisi ou qu&apos;un résultat est final.
+            {allMuted ?
+            <>Activez-les dans vos <Link href="/alert-preferences" className="text-primary-600 font-600 hover:underline">préférences d&apos;alertes</Link>.</> :
+            <>Vous serez prévenu dès qu&apos;un combat va commencer, qu&apos;un score est saisi ou qu&apos;un résultat est final.</>}
           </p>
         </div> :
 

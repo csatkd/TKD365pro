@@ -31,6 +31,7 @@ const navLinks = [
   { label: '✦ Athlètes Inscrits — Vue Globale (Filtres Événement/Catégorie/Statut & Actions Groupées)', href: '/enrolled-athletes-overview', key: 'nav-enrolled-athletes-overview' },
   { label: 'Tableau de bord', href: '/home-dashboard', key: 'nav-dashboard' },
   { label: 'Tableau de Bord Notifications', href: '/notifications-dashboard', key: 'nav-notifications-dashboard' },
+  { label: 'Préférences d\'Alertes — Début, Score & Résultat', href: '/alert-preferences', key: 'nav-alert-preferences' },
   { label: 'Centre de Notifications', href: '/notifications', key: 'nav-notifications' },
   { label: '✦ Hub Notifications Temps Réel — Gestionnaires Club, Coachs & Admins (Compétitions, Scores & Événements Système)', href: '/notification-hub', key: 'nav-notification-hub' },
   { label: 'Messagerie', href: '/messaging', key: 'nav-messaging' },
@@ -101,7 +102,6 @@ const navLinks = [
   { label: '✦ Résultats Tournoi Public — Brackets Finaux, Classements par Catégorie Poids/Discipline & Progression Athlètes', href: '/tournament-public-results', key: 'nav-tournament-public-results' },
   { label: '✦ Dashboard Athlète/Coach — Position Bracket, Matchs à Venir, Adversaires & Résultats Temps Réel', href: '/athlete-coach-bracket-dashboard', key: 'nav-athlete-coach-bracket-dashboard' },
   { label: 'Éditeur Visuel Brackets — Tirages → Tatami, Drag-Drop, Rings & Sync Tableau de Scores', href: '/bracket-visual-editor', key: 'nav-bracket-visual-editor' },
-  { label: '✦ Interface Juge & Scoreur — Saisie Scores Kyorugi/Poomsae/Cassé & Diffusion Temps Réel (Coachs & Athlètes)', href: '/judge-scorer-interface', key: 'nav-judge-scorer-interface' },
   { label: '✦ Enregistrement Scores Combats — Saisie Arbitres, Médailles, Résultats & Brackets Tournoi (Toutes Disciplines)', href: '/bout-scores-recorder', key: 'nav-bout-scores-recorder' },
   { label: 'Saisie Scores Kyorugi — Points, Pénalités & Vainqueur Temps Réel (Staff)', href: '/staff-kyorugi-scoring', key: 'nav-staff-kyorugi-scoring' },
   { label: 'Saisie Scores Poomsae — Technique, Présentation & Précision (Staff)', href: '/staff-poomsae-scoring', key: 'nav-staff-poomsae-scoring' },
@@ -118,11 +118,10 @@ const navLinks = [
   { label: 'Espace Arbitre — Compétitions & Scores', href: '/referee-competition-hub', key: 'nav-referee-competition-hub' },
   { label: 'Interface Scoring Arbitre', href: '/referee-scoring', key: 'nav-referee-scoring' },
   { label: 'Saisie Scores — Arbitre', href: '/match-scoring-input', key: 'nav-match-scoring-input' },
-  { label: 'Saisie Scores Round par Round — Arbitre', href: '/judge-scoring', key: 'nav-judge-scoring' },
   { label: 'Interface Arbitre — Saisie Tatami Temps Réel', href: '/arbiter-tatami-scoring', key: 'nav-arbiter-tatami-scoring' },
   { label: 'Interface Arbitre Temps Réel — Bracket, Scores & Avancement', href: '/referee-interface', key: 'nav-referee-interface' },
   { label: 'Saisie Scores Temps Réel — Kyorugi / Poomsae / Cassé', href: '/arbiter-score-submission', key: 'nav-arbiter-score-submission' },
-  { label: '✦ Saisie Scores Live — Arbitre (Kyorugi, Poomsae & Cassé · Pénalités, Résultats & Temps Réel)', href: '/arbitre-live-scoring', key: 'nav-arbitre-live-scoring' },
+  { label: '✦ Saisie Scores Live — Arbitres & Juges (Écran Unique · Kyorugi, Poomsae & Cassé · Bracket & Résultats Publics Temps Réel)', href: '/arbitre-live-scoring', key: 'nav-arbitre-live-scoring' },
   { label: '✦ Calendrier Interactif — Toutes Compétitions Kyorugi, Poomsae & Cassé (Dates, Rounds, Statuts & Accès Live)', href: '/competition-interactive-calendar', key: 'nav-competition-interactive-calendar' },
   { label: '✦ Compte à Rebours Live — Kyorugi, Poomsae & Cassé (Rounds, Pause/Reprise & Brackets Temps Réel)', href: '/live-match-countdown', key: 'nav-live-match-countdown' },
   { label: '✦ Saisie Scores Matchs — Kyorugi, Poomsae & Cassé (Calcul Temps Réel & Progression Brackets)', href: '/score-input', key: 'nav-score-input' },
@@ -169,7 +168,6 @@ const navLinks = [
   { label: 'Panel Admin — Événements, Catégories & Tableaux', href: '/admin-event-panel', key: 'nav-admin-event-panel' },
   { label: 'Configuration Événements — Dates, Tatamis, Juges, Brackets & Catégories', href: '/admin-event-config', key: 'nav-admin-event-config' },
   { label: 'Instances Compétition — Créer, Cloner, Fenêtres Inscription & Archives', href: '/competition-instance-management', key: 'nav-competition-instance-management' },
-  { label: 'Scoring Juges Kyorugi — Saisie Multi-Juges Round par Round', href: '/kyorugi-judge-scoring', key: 'nav-kyorugi-judge-scoring' },
   { label: 'Kyorugi', href: '/kyorugi', key: 'nav-kyorugi' },
   { label: 'Gestion Kyorugi', href: '/kyorugi-manage', key: 'nav-kyorugi-manage' },
   { label: 'Hub Inscriptions Kyorugi — Revue Staff', href: '/kyorugi-registration-hub', key: 'nav-kyorugi-registration-hub' },
@@ -187,12 +185,12 @@ const navLinks = [
   { label: 'Gestion Tableaux en Direct', href: '/live-bracket-management', key: 'nav-live-bracket-management' },
   { label: 'Vue Live Tableaux — Scores & Classements', href: '/live-bracket-view', key: 'nav-live-bracket-view' },
   { label: 'Validation des Tableaux', href: '/bracket-approval-gate', key: 'nav-bracket-approval-gate' },
+  { label: 'Publication & Visibilité Résultats — Brackets, Programme & Page Publique', href: '/results-visibility-admin', key: 'nav-results-visibility-admin' },
   { label: 'Catégories Âges & Poids — Kyorugi', href: '/age-weight-categories', key: 'nav-age-weight-categories' },
   { label: 'Poomsae', href: '/poomsae', key: 'nav-poomsae' },
   { label: 'Tableau Public Poomsae', href: '/poomsae-bracket-public', key: 'nav-poomsae-bracket-public' },
   { label: 'Inscriptions Poomsae — Gestion des Formulaires', href: '/poomsae-registration-management', key: 'nav-poomsae-registration-management' },
   { label: 'Inscription Poomsae — Grade Ceinture, Catégorie Âge, Coach & Paiement', href: '/poomsae-match-registration', key: 'nav-poomsae-match-registration' },
-  { label: 'Scoring Juges Poomsae — Saisie Multi-Juges par Round', href: '/poomsae-judge-scoring', key: 'nav-poomsae-judge-scoring' },
   { label: 'Résultats Finaux Poomsae — Classements & Palmarès Clubs', href: '/poomsae-final-results', key: 'nav-poomsae-final-results' },
   { label: 'Vue Spectateurs Poomsae — Scores Juges & Résultats Temps Réel', href: '/poomsae-spectator-view', key: 'nav-poomsae-spectator-view' },
   { label: 'Inscriptions Cassé — Difficulté Planches, Poids & Paiements', href: '/casse-registration-management', key: 'nav-casse-registration-management' },
@@ -200,7 +198,6 @@ const navLinks = [
   { label: 'Appariements Poomsae — Round-Robin, Élimination Directe & Double Élimination', href: '/poomsae-pairings', key: 'nav-poomsae-pairings' },
   { label: 'Appariements Cassé — Round-Robin, Élimination Directe & Double Élimination', href: '/casse-pairings', key: 'nav-casse-pairings' },
   { label: 'Appariements Poomsae & Cassé — Round-Robin & Élimination Directe par Ceinture, Poids & Difficulté', href: '/poomsae-casse-match-pairings', key: 'nav-poomsae-casse-match-pairings' },
-  { label: 'Scoring Juges Cassé — Saisie Multi-Juges Round par Round (Exécution, Difficulté Planches, Agrégat Temps Réel)', href: '/casse-judge-scoring', key: 'nav-casse-judge-scoring' },
   { label: 'Résultats Finaux Cassé — Classements & Palmarès Clubs', href: '/casse-final-results', key: 'nav-casse-final-results' },
   { label: 'Vue Spectateurs Cassé — Scores Juges & Résultats Temps Réel', href: '/casse-spectator-view', key: 'nav-casse-spectator-view' },
   { label: '✦ Vue Publique Spectateurs — Scores Matchs, Classements & Palmarès Médailles Temps Réel (Tous Tatamis & Compétitions)', href: '/public-spectator-view', key: 'nav-public-spectator-view' },
@@ -324,6 +321,8 @@ const navLinks = [
   { label: 'Admin Fédéral — Gestion Comptes & Rôles', href: '/federation-admin-staff', key: 'nav-federation-admin-staff' },
   { label: '✦ Admin Fédéral — Créer Utilisateurs, Assigner Rôles (Staff, Arbitre, Coach, Athlète) & Gérer Permissions Clubs', href: '/federation-user-admin', key: 'nav-federation-user-admin' },
   { label: '✦ Admin Fédéral — Ligues, Clubs, Districts & Quotas de Capacité', href: '/federation-league-club-admin', key: 'nav-federation-league-club-admin' },
+  { label: 'Admin Fédéral — Coachs & Affectations Équipes', href: '/federation-coach-management', key: 'nav-federation-coach-management' },
+  { label: '✦ Compétitions, Catégories & Appariements Auto — Tous Tatamis', href: '/federation-competition-pairings', key: 'nav-federation-competition-pairings' },
   { label: 'Gestion des Utilisateurs', href: '/user-management', key: 'nav-user-management' },
   { label: 'Centre d\'Export Admin', href: '/admin-export-center', key: 'nav-admin-export-center' },
   { label: 'Exports Fédération — Résultats & Athlètes', href: '/federation-exports', key: 'nav-federation-exports' },
@@ -370,6 +369,7 @@ const navLinks = [
   { label: 'Exécution Jour J — Compétition', href: '/competition-day-execution', key: 'nav-competition-day-execution' },
   { label: 'Inscriptions Athlètes — Fédération', href: '/federation-competition-registrations', key: 'nav-federation-competition-registrations' },
   { label: 'Publication Résultats Finaux — Fédération', href: '/federation-results-publisher', key: 'nav-federation-results-publisher' },
+  { label: 'Classements Officiels — Publication & Gel par Catégorie', href: '/federation-standings-publication', key: 'nav-federation-standings-publication' },
   { label: 'Validation & Publication Résultats — Podiums & Classements', href: '/results-validation-publisher', key: 'nav-results-validation-publisher' },
   { label: 'Porte de Publication Officielle — Validation Directeur & Approbation Résultats Finaux', href: '/results-publication-gate', key: 'nav-results-publication-gate' },
   { label: 'Révision Officielle — Bouts Scorés, Avancements & Certificats', href: '/officials-bout-review', key: 'nav-officials-bout-review' },
@@ -405,7 +405,7 @@ const navGroups = [
     color: 'text-orange-600',
     bg: 'bg-orange-50',
     links: navLinks.filter((l) =>
-      ['nav-competition-wizard', 'nav-competitions', 'nav-competition-admin', 'nav-kyorugi', 'nav-kyorugi-manage', 'nav-kyorugi-registration-hub', 'nav-kyorugi-match-registration', 'nav-kyorugi-match-pairings', 'nav-kyorugi-bracket', 'nav-kyorugi-bracket-public', 'nav-kyorugi-final-results', 'nav-kyorugi-results-publisher', 'nav-kyorugi-final-spectator-view', 'nav-age-weight-categories', 'nav-poomsae', 'nav-poomsae-bracket-public', 'nav-poomsae-registration-management', 'nav-poomsae-match-registration', 'nav-poomsae-judge-scoring', 'nav-poomsae-final-results', 'nav-match-results', 'nav-match-outcomes', 'nav-competition-outcomes', 'nav-competition-results', 'nav-post-competition-recorder', 'nav-competition-archive', 'nav-designations', 'nav-bracket-generator', 'nav-tatami-scoring', 'nav-live-tatami-dashboard', 'nav-tatami-scheduling', 'nav-realtime-tatami-monitor', 'nav-feuille-de-match', 'nav-tirages-au-sort', 'nav-judge-management', 'nav-judge-staff', 'nav-scoreboard', 'nav-competition-scoreboard', 'nav-live-results', 'nav-competition-stream', 'nav-live-streaming', 'nav-live-stream-admin', 'nav-protests-claims', 'nav-rankings-leaderboards', 'nav-federation-rankings', 'nav-tv-ceremony', 'nav-pss-interface', 'nav-arbiter-management', 'nav-referee-assignment', 'nav-live-bracket-management', 'nav-live-bracket-view', 'nav-bracket-approval-gate', 'nav-draw-validation-director', 'nav-live-matches', 'nav-live-match-dashboard', 'nav-operations-dashboard', 'nav-competition-settings', 'nav-match-scoring-input', 'nav-event-orchestration', 'nav-federation-analytics', 'nav-tournament-brackets', 'nav-competition-management', 'nav-match-result-validation', 'nav-competition-setup', 'nav-admin-competition-launch', 'nav-competition-enrollment', 'nav-athlete-competition-portal', 'nav-clubs-competition-portal', 'nav-ligue-competition-portal', 'nav-competition-day-execution', 'nav-federation-competition-registrations', 'nav-federation-results-publisher', 'nav-results-validation-publisher', 'nav-results-publication-gate', 'nav-officials-bout-review', 'nav-public-competition-results', 'nav-federation-competitions', 'nav-staff-competition-scheduler', 'nav-arbiter-tatami-scoring', 'nav-federation-competition-staging', 'nav-casse-registration-management', 'nav-casse-match-registration', 'nav-casse-judge-scoring', 'nav-casse-final-results', 'nav-casse-spectator-view', 'nav-spectator-bracket-view'].includes(l.key)
+      ['nav-competition-wizard', 'nav-competitions', 'nav-competition-admin', 'nav-kyorugi', 'nav-kyorugi-manage', 'nav-kyorugi-registration-hub', 'nav-kyorugi-match-registration', 'nav-kyorugi-match-pairings', 'nav-kyorugi-bracket', 'nav-kyorugi-bracket-public', 'nav-kyorugi-final-results', 'nav-kyorugi-results-publisher', 'nav-kyorugi-final-spectator-view', 'nav-age-weight-categories', 'nav-poomsae', 'nav-poomsae-bracket-public', 'nav-poomsae-registration-management', 'nav-poomsae-match-registration', 'nav-poomsae-judge-scoring', 'nav-poomsae-final-results', 'nav-match-results', 'nav-match-outcomes', 'nav-competition-outcomes', 'nav-competition-results', 'nav-post-competition-recorder', 'nav-competition-archive', 'nav-designations', 'nav-bracket-generator', 'nav-tatami-scoring', 'nav-live-tatami-dashboard', 'nav-tatami-scheduling', 'nav-realtime-tatami-monitor', 'nav-feuille-de-match', 'nav-tirages-au-sort', 'nav-judge-management', 'nav-judge-staff', 'nav-scoreboard', 'nav-competition-scoreboard', 'nav-live-results', 'nav-competition-stream', 'nav-live-streaming', 'nav-live-stream-admin', 'nav-protests-claims', 'nav-rankings-leaderboards', 'nav-federation-rankings', 'nav-tv-ceremony', 'nav-pss-interface', 'nav-arbiter-management', 'nav-referee-assignment', 'nav-live-bracket-management', 'nav-live-bracket-view', 'nav-bracket-approval-gate', 'nav-draw-validation-director', 'nav-live-matches', 'nav-live-match-dashboard', 'nav-operations-dashboard', 'nav-competition-settings', 'nav-match-scoring-input', 'nav-event-orchestration', 'nav-federation-analytics', 'nav-tournament-brackets', 'nav-competition-management', 'nav-match-result-validation', 'nav-competition-setup', 'nav-admin-competition-launch', 'nav-competition-enrollment', 'nav-athlete-competition-portal', 'nav-clubs-competition-portal', 'nav-ligue-competition-portal', 'nav-competition-day-execution', 'nav-federation-competition-registrations', 'nav-federation-results-publisher', 'nav-federation-standings-publication', 'nav-results-validation-publisher', 'nav-results-publication-gate', 'nav-officials-bout-review', 'nav-public-competition-results', 'nav-federation-competitions', 'nav-staff-competition-scheduler', 'nav-arbiter-tatami-scoring', 'nav-federation-competition-staging', 'nav-casse-registration-management', 'nav-casse-match-registration', 'nav-casse-judge-scoring', 'nav-casse-final-results', 'nav-casse-spectator-view', 'nav-spectator-bracket-view'].includes(l.key)
     ),
   },
   {
@@ -441,7 +441,7 @@ const navGroups = [
     color: 'text-red-600',
     bg: 'bg-red-50',
     links: navLinks.filter((l) =>
-      ['nav-federation-admin-dashboard', 'nav-federation-admin', 'nav-federation-overview-dashboard', 'nav-staff-admin', 'nav-staff-administration', 'nav-oversight-dashboard', 'nav-federation-dossier-review', 'nav-staff-athlete-dossier-review', 'nav-staff-registration-review', 'nav-federation-registration-review', 'nav-license-registry', 'nav-admin-users', 'nav-federation-admin-users', 'nav-federation-user-admin', 'nav-federation-league-club-admin', 'nav-federation-staff', 'nav-role-management', 'nav-federation-staff-roles', 'nav-federation-ops-admin', 'nav-landing-admin', 'nav-super-admin-roles', 'nav-super-admin-competitions', 'nav-super-admin-staff', 'nav-super-admin-audit-timeline', 'nav-super-admin-account-gen', 'nav-super-admin-users', 'nav-super-admin-clubs', 'nav-super-admin-hub', 'nav-admin-email-templates', 'nav-super-admin-permissions', 'nav-admin-templates', 'nav-admin-content', 'nav-admin-audit-trail', 'nav-admin-audit-log', 'nav-staff-system-audit', 'nav-compliance-audit-log', 'nav-admin-data-populator', 'nav-staff-payment-reconciliation', 'nav-admin-payment-reconciliation', 'nav-staff-mobile-money-validation', 'nav-staff-competition-payment-review', 'nav-competition-payment-management', 'nav-federation-staff-accounts', 'nav-federation-admin-staff', 'nav-user-management', 'nav-admin-export-center', 'nav-staff-user-management', 'nav-competition-finance', 'nav-certificate-generator', 'nav-federation-config-center', 'nav-federation-system-config', 'nav-admin-federation-config', 'nav-admin-system-config', 'nav-admin-data-export', 'nav-admin-export-dashboard', 'nav-staff-scoreboard', 'nav-federation-staff-management', 'nav-federation-settings', 'nav-federation-broadcast-center', 'nav-federation-direct-messaging', 'nav-master-admin', 'nav-multi-season-analytics', 'nav-federation-staff-account-management', 'nav-federation-staff-workspace'].includes(l.key)
+      ['nav-federation-admin-dashboard', 'nav-federation-admin', 'nav-federation-overview-dashboard', 'nav-staff-admin', 'nav-staff-administration', 'nav-oversight-dashboard', 'nav-federation-dossier-review', 'nav-staff-athlete-dossier-review', 'nav-staff-registration-review', 'nav-federation-registration-review', 'nav-license-registry', 'nav-admin-users', 'nav-federation-admin-users', 'nav-federation-user-admin', 'nav-federation-league-club-admin', 'nav-federation-coach-management', 'nav-federation-competition-pairings', 'nav-federation-staff', 'nav-role-management', 'nav-federation-staff-roles', 'nav-federation-ops-admin', 'nav-landing-admin', 'nav-super-admin-roles', 'nav-super-admin-competitions', 'nav-super-admin-staff', 'nav-super-admin-audit-timeline', 'nav-super-admin-account-gen', 'nav-super-admin-users', 'nav-super-admin-clubs', 'nav-super-admin-hub', 'nav-admin-email-templates', 'nav-super-admin-permissions', 'nav-admin-templates', 'nav-admin-content', 'nav-admin-audit-trail', 'nav-admin-audit-log', 'nav-staff-system-audit', 'nav-compliance-audit-log', 'nav-admin-data-populator', 'nav-staff-payment-reconciliation', 'nav-admin-payment-reconciliation', 'nav-staff-mobile-money-validation', 'nav-staff-competition-payment-review', 'nav-competition-payment-management', 'nav-federation-staff-accounts', 'nav-federation-admin-staff', 'nav-user-management', 'nav-admin-export-center', 'nav-staff-user-management', 'nav-competition-finance', 'nav-certificate-generator', 'nav-federation-config-center', 'nav-federation-system-config', 'nav-admin-federation-config', 'nav-admin-system-config', 'nav-admin-data-export', 'nav-admin-export-dashboard', 'nav-staff-scoreboard', 'nav-federation-staff-management', 'nav-federation-settings', 'nav-federation-broadcast-center', 'nav-federation-direct-messaging', 'nav-master-admin', 'nav-multi-season-analytics', 'nav-federation-staff-account-management', 'nav-federation-staff-workspace'].includes(l.key)
     ),
   },
   {
@@ -450,7 +450,7 @@ const navGroups = [
     color: 'text-slate-600',
     bg: 'bg-slate-50',
     links: navLinks.filter((l) =>
-      ['nav-messaging', 'nav-messagerie', 'nav-notifications', 'nav-notifications-dashboard', 'nav-notification-feed', 'nav-notification-hub', 'nav-notification-inbox', 'nav-athlete-notifications', 'nav-activity-log', 'nav-settings', 'nav-account-management', 'nav-email-notifications', 'nav-user-profile', 'nav-account-profile', 'nav-federation-notifications', 'nav-federation-notification-hub', 'nav-account-settings', 'nav-first-login-tutorial', 'nav-federation-staff-setup', 'nav-personal-profile', 'nav-personal-account', 'nav-central-notification-inbox', 'nav-unified-inbox'].includes(l.key)
+      ['nav-messaging', 'nav-messagerie', 'nav-notifications', 'nav-notifications-dashboard', 'nav-alert-preferences', 'nav-notification-feed', 'nav-notification-hub', 'nav-notification-inbox', 'nav-athlete-notifications', 'nav-activity-log', 'nav-settings', 'nav-account-management', 'nav-email-notifications', 'nav-user-profile', 'nav-account-profile', 'nav-federation-notifications', 'nav-federation-notification-hub', 'nav-account-settings', 'nav-first-login-tutorial', 'nav-federation-staff-setup', 'nav-personal-profile', 'nav-personal-account', 'nav-central-notification-inbox', 'nav-unified-inbox'].includes(l.key)
     ),
   },
   {
@@ -494,6 +494,8 @@ const linkPermissionMap: Record<string, keyof ReturnType<typeof getPermissions>>
   'nav-federation-admin-users': 'canAccessUserManagement',
   'nav-federation-user-admin': 'canAccessUserManagement',
   'nav-federation-league-club-admin': 'canAccessUserManagement',
+  'nav-federation-coach-management': 'canAccessUserManagement',
+  'nav-federation-competition-pairings': 'canCreateCompetitions',
   'nav-role-management': 'canManageRoles',
   'nav-super-admin-permissions': 'canManageRoles',
   'nav-super-admin-roles': 'canManageRoles',
@@ -529,6 +531,7 @@ const linkPermissionMap: Record<string, keyof ReturnType<typeof getPermissions>>
   'nav-competition-day-execution': 'canEditCompetitions',
   'nav-federation-competition-registrations': 'canAccessCompetitionAdmin',
   'nav-federation-results-publisher': 'canAccessCompetitionAdmin',
+  'nav-federation-standings-publication': 'canAccessCompetitionAdmin',
   'nav-officials-bout-review': 'canAccessCompetitionAdmin',
   'nav-federation-competitions': 'canAccessCompetitionAdmin',
   'nav-post-competition-recorder': 'canEditCompetitions',
@@ -543,6 +546,7 @@ const linkPermissionMap: Record<string, keyof ReturnType<typeof getPermissions>>
   'nav-feuille-de-match': 'canManageCompetitions',
   'nav-match-scoring-input': 'canScoreMatches',
   'nav-referee-scoring': 'canScoreMatches',
+  'nav-arbitre-live-scoring': 'canScoreMatches',
   'nav-arbiter-tatami-scoring': 'canScoreMatches',
   'nav-athlete-management': 'canAccessAthleteManagement',
   'nav-athlete-database': 'canAccessAthleteManagement',

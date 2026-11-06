@@ -1,4 +1,5 @@
 const CACHE_NAME = 'tkd365-v4';
+const SCORING_PATHS = ['/arbitre-live-scoring'];
 const STATIC_ASSETS = [
   '/offline',
   '/assets/images/app_logo.png',
@@ -106,15 +107,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For navigation requests: network-first — fallback to /offline
+  // For navigation requests: network-first — fallback to cached scoring page, then /offline
   if (request.mode === 'navigate') {
+    const isScoringPage = SCORING_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'));
     event.respondWith(
       fetch(request)
-        .catch(() =>
-          caches.match('/offline').then(
-            (cached) => cached || new Response('Hors ligne', { status: 503 })
-          )
-        )
+        .then((response) => {
+          if (isScoringPage && response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, clone));
+          }
+          return response;
+        })
+        .catch(() => {
+          const scoringFallback = isScoringPage ? caches.match(url.pathname) : Promise.resolve(undefined);
+          return scoringFallback.then((scoringCached) =>
+            scoringCached ||
+            caches.match('/offline').then(
+              (cached) => cached || new Response('Hors ligne', { status: 503 })
+            )
+          );
+        })
     );
     return;
   }

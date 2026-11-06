@@ -708,6 +708,7 @@ export const COACH_ALLOWED_ROUTES: string[] = [
   '/athlete-comprehensive-profile',
   '/athlete-coach-live-scores',
   '/notifications',
+  '/alert-preferences',
   '/notification-feed',
   '/notification-hub',
   '/notification-inbox',
@@ -772,6 +773,7 @@ export const ATHLETE_ALLOWED_ROUTES: string[] = [
   '/match-outcomes',
   '/scoreboard',
   '/notifications',
+  '/alert-preferences',
   '/notification-feed',
   '/notification-hub',
   '/notification-inbox',
@@ -840,6 +842,7 @@ export function isRouteAllowedForRole(
   const sharedPrefixes = [
     '/home-dashboard',
     '/notifications',
+    '/alert-preferences',
     '/notification-feed',
     '/notification-hub',
     '/notification-inbox',

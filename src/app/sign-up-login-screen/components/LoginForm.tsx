@@ -783,6 +783,17 @@ export default function LoginForm() {
                   ← Retour au tableau de bord public
                 </Link>
               </p>
+              <div className="mt-5 pt-4 border-t border-navy-100">
+                <p className="text-xs font-600 text-navy-700 mb-2">Spectateurs & visiteurs (sans connexion)</p>
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs">
+                  <Link href="/public-results" className="text-primary-700 hover:text-primary-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
+                    Brackets, scores finaux & classements
+                  </Link>
+                  <Link href="/public-spectator-view" className="text-primary-700 hover:text-primary-800 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
+                    Scores en direct
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
         )}

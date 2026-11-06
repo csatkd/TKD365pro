@@ -28,6 +28,9 @@ interface RosterAthlete {
   category: string | null;
   weight: string | null;
   assignedAt: string;
+  notes: string;
+  mentorshipType: string;
+  rosterStatus: string;
 }
 
 interface Competition {
@@ -88,6 +91,20 @@ interface SessionFormData {
   location: string;
   notes: string;
   maxParticipants: number;
+}
+
+interface AthleteFormData {
+  name: string;
+  licenseNo: string;
+  club: string;
+  belt: string;
+  category: string;
+  weight: string;
+  age: string;
+  gender: string;
+  notes: string;
+  mentorshipType: string;
+  rosterStatus: string;
 }
 
 interface DashboardKPIs {
@@ -153,6 +170,14 @@ const defaultSessionForm: SessionFormData = {
   sessionDate: new Date().toISOString().split('T')[0],
   startTime: '09:00', endTime: '11:00', location: '', notes: '', maxParticipants: 20,
 };
+
+const defaultAthleteForm: AthleteFormData = {
+  name: '', licenseNo: '', club: '', belt: 'blanche', category: '', weight: '', age: '',
+  gender: 'H', notes: '', mentorshipType: 'entrainement', rosterStatus: 'actif',
+};
+
+const mentorshipOptions = ['entrainement', 'competition', 'technique', 'mentorat'];
+const rosterStatusOptions = ['actif', 'inactif', 'suspendu'];
 
 function formatDate(d: string | null) {
   if (!d) return '—';
@@ -227,6 +252,10 @@ export default function CoachDashboardPage() {
   // Modals
   const [showAddAthleteModal, setShowAddAthleteModal] = useState(false);
   const [athleteSearch, setAthleteSearch] = useState('');
+  const [showAthleteFormModal, setShowAthleteFormModal] = useState(false);
+  const [athleteForm, setAthleteForm] = useState<AthleteFormData>(defaultAthleteForm);
+  const [editingAthlete, setEditingAthlete] = useState<RosterAthlete | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<RosterAthlete | null>(null);
   const [showSessionModal, setShowSessionModal] = useState(false);
   const [sessionForm, setSessionForm] = useState<SessionFormData>(defaultSessionForm);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -240,7 +269,7 @@ export default function CoachDashboardPage() {
   const fetchRoster = useCallback(async () => {
     let query = supabase
       .from('coach_athlete_roster')
-      .select(`id, athlete_id, assigned_at, is_active, notes,
+      .select(`id, athlete_id, assigned_at, is_active, notes, mentorship_type, status,
         athlete:athletes(id, name, license_no, club, belt, status, age, gender, category, weight)`)
       .eq('is_active', true)
       .order('assigned_at', { ascending: false });
@@ -264,6 +293,9 @@ export default function CoachDashboardPage() {
       category: r.athlete?.category ?? null,
       weight: r.athlete?.weight ?? null,
       assignedAt: r.assigned_at,
+      notes: r.notes ?? '',
+      mentorshipType: r.mentorship_type ?? 'entrainement',
+      rosterStatus: r.status ?? 'actif',
     }));
     setRoster(mapped);
     return mapped;
@@ -410,10 +442,92 @@ export default function CoachDashboardPage() {
       .from('coach_athlete_roster')
       .update({ is_active: false })
       .eq('id', rosterId);
-    if (error) { toastError('Erreur suppression'); return; }
+    if (error) { toastError(`Erreur suppression : ${error.message}`); return; }
     toastSuccess('Athlète retiré du roster');
+    setRemoveTarget(null);
     const rosterData = await fetchRoster();
     await fetchBeltRecords(rosterData as RosterAthlete[]);
+  };
+
+  const openCreateAthlete = () => {
+    setEditingAthlete(null);
+    setAthleteForm({ ...defaultAthleteForm });
+    setShowAddAthleteModal(false);
+    setShowAthleteFormModal(true);
+  };
+
+  const openEditAthlete = (a: RosterAthlete) => {
+    setEditingAthlete(a);
+    setAthleteForm({
+      name: a.name === '—' ? '' : a.name,
+      licenseNo: a.licenseNo ?? '',
+      club: a.club ?? '',
+      belt: a.belt ?? 'blanche',
+      category: a.category ?? '',
+      weight: a.weight ?? '',
+      age: a.age != null ? String(a.age) : '',
+      gender: a.gender ?? 'H',
+      notes: a.notes,
+      mentorshipType: a.mentorshipType,
+      rosterStatus: a.rosterStatus,
+    });
+    setShowAthleteFormModal(true);
+  };
+
+  const saveAthlete = async () => {
+    if (!user) return;
+    if (!athleteForm.name.trim()) { toastError('Le nom est obligatoire'); return; }
+    setSaving(true);
+    const athleteFields = {
+      name: athleteForm.name.trim(),
+      club: athleteForm.club.trim(),
+      belt: athleteForm.belt,
+      category: athleteForm.category.trim(),
+      weight: athleteForm.weight.trim(),
+      age: athleteForm.age ? parseInt(athleteForm.age, 10) : 0,
+      gender: athleteForm.gender,
+    };
+    const rosterFields = {
+      notes: athleteForm.notes.trim(),
+      mentorship_type: athleteForm.mentorshipType,
+      status: athleteForm.rosterStatus,
+    };
+
+    if (editingAthlete) {
+      const { error: aErr } = await supabase
+        .from('athletes')
+        .update({ ...athleteFields, ...(athleteForm.licenseNo.trim() ? { license_no: athleteForm.licenseNo.trim() } : {}) })
+        .eq('id', editingAthlete.athleteId);
+      if (aErr) { setSaving(false); toastError(`Erreur modification athlète : ${aErr.message}`); return; }
+      const { error: rErr } = await supabase
+        .from('coach_athlete_roster')
+        .update(rosterFields)
+        .eq('id', editingAthlete.rosterId);
+      setSaving(false);
+      if (rErr) { toastError(`Erreur modification roster : ${rErr.message}`); return; }
+      toastSuccess('Athlète modifié');
+    } else {
+      const licenseNo = athleteForm.licenseNo.trim() || `TKD-${Date.now().toString(36).toUpperCase()}`;
+      const { data: created, error: cErr } = await supabase
+        .from('athletes')
+        .insert({ ...athleteFields, license_no: licenseNo, coach: profile?.fullName ?? '', created_by: user.id })
+        .select('id')
+        .single();
+      if (cErr || !created) { setSaving(false); toastError(`Erreur création athlète : ${cErr?.message ?? 'inconnue'}`); return; }
+      const { error: rErr } = await supabase
+        .from('coach_athlete_roster')
+        .upsert(
+          { coach_id: user.id, athlete_id: created.id, is_active: true, ...rosterFields },
+          { onConflict: 'coach_id,athlete_id' }
+        );
+      setSaving(false);
+      if (rErr) { toastError(`Erreur ajout au roster : ${rErr.message}`); return; }
+      toastSuccess('Athlète créé et ajouté au roster');
+    }
+    setShowAthleteFormModal(false);
+    setEditingAthlete(null);
+    const rosterData = await fetchRoster();
+    await Promise.all([fetchAllAthletes(), fetchBeltRecords(rosterData as RosterAthlete[])]);
   };
 
   // ─── Session CRUD ─────────────────────────────────────────────────────────────
@@ -659,7 +773,14 @@ export default function CoachDashboardPage() {
                                 <div className="flex items-center gap-2">
                                   {isExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
                                   <button
-                                    onClick={(e) => { e.stopPropagation(); removeFromRoster(athlete.rosterId); }}
+                                    onClick={(e) => { e.stopPropagation(); openEditAthlete(athlete); }}
+                                    className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
+                                    title="Modifier l'athlète"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); setRemoveTarget(athlete); }}
                                     className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
                                     title="Retirer du roster"
                                   >
@@ -669,6 +790,12 @@ export default function CoachDashboardPage() {
                               </div>
                               {isExpanded && (
                                 <div className="border-t border-gray-100 bg-gray-50 px-4 py-3">
+                                  {athlete.notes && (
+                                    <div className="mb-3">
+                                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Notes</p>
+                                      <p className="text-xs text-gray-700 whitespace-pre-line">{athlete.notes}</p>
+                                    </div>
+                                  )}
                                   <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Historique ceintures</p>
                                   {athleteBeltRecords.length === 0 ? (
                                     <p className="text-xs text-gray-400">Aucun historique disponible</p>
@@ -1114,6 +1241,180 @@ export default function CoachDashboardPage() {
                   <p className="text-center text-sm text-gray-400 py-6">Aucun athlète disponible</p>
                 )}
               </div>
+              <button
+                onClick={openCreateAthlete}
+                className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-dashed border-primary-300 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-50 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Créer un nouvel athlète
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Athlete Create / Edit Modal ── */}
+      {showAthleteFormModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-5 border-b border-gray-100">
+              <h3 className="text-base font-semibold text-gray-900">
+                {editingAthlete ? 'Modifier l\'athlète' : 'Nouvel athlète'}
+              </h3>
+              <button onClick={() => setShowAthleteFormModal(false)} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+                <XCircle className="w-5 h-5 text-gray-400" />
+              </button>
+            </div>
+            <div className="p-5 grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-gray-600 mb-1">Nom complet *</label>
+                <input
+                  type="text"
+                  value={athleteForm.name}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">N° licence</label>
+                <input
+                  type="text"
+                  value={athleteForm.licenseNo}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, licenseNo: e.target.value })}
+                  placeholder="Auto si vide"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Club</label>
+                <input
+                  type="text"
+                  value={athleteForm.club}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, club: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Ceinture</label>
+                <select
+                  value={athleteForm.belt}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, belt: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  {beltOrder.map(b => <option key={b} value={b}>{b}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Catégorie</label>
+                <input
+                  type="text"
+                  value={athleteForm.category}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, category: e.target.value })}
+                  placeholder="ex. Senior -68kg"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Poids</label>
+                <input
+                  type="text"
+                  value={athleteForm.weight}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, weight: e.target.value })}
+                  placeholder="ex. 67 kg"
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Âge</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={athleteForm.age}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, age: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Genre</label>
+                <select
+                  value={athleteForm.gender}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, gender: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  <option value="H">Homme</option>
+                  <option value="F">Femme</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Type d&apos;encadrement</label>
+                <select
+                  value={athleteForm.mentorshipType}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, mentorshipType: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  {mentorshipOptions.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Statut dans le roster</label>
+                <select
+                  value={athleteForm.rosterStatus}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, rosterStatus: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                >
+                  {rosterStatusOptions.map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="col-span-2">
+                <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+                <textarea
+                  rows={3}
+                  value={athleteForm.notes}
+                  onChange={(e) => setAthleteForm({ ...athleteForm, notes: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 p-5 border-t border-gray-100">
+              <button
+                onClick={() => setShowAthleteFormModal(false)}
+                className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={saveAthlete}
+                disabled={saving}
+                className="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 disabled:opacity-50"
+              >
+                {saving ? 'Enregistrement...' : editingAthlete ? 'Enregistrer' : 'Créer et ajouter'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Remove Confirmation Modal ── */}
+      {removeTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <h3 className="text-base font-semibold text-gray-900">Retirer du roster ?</h3>
+            <p className="text-sm text-gray-600 mt-2">
+              {removeTarget.name} sera retiré de votre roster. Son profil d&apos;athlète est conservé.
+            </p>
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={() => setRemoveTarget(null)}
+                className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={() => removeFromRoster(removeTarget.rosterId)}
+                className="px-4 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700"
+              >
+                Retirer
+              </button>
             </div>
           </div>
         </div>
