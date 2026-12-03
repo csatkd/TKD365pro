@@ -158,6 +158,7 @@ const navLinks = [
   { label: 'Tableau de Bord Revue Inscriptions — Documents & Approbation', href: '/staff-registration-review', key: 'nav-staff-registration-review' },
   { label: 'Enregistrement Résultats — Scores, Classements & Médailles (Staff)', href: '/staff-results-recorder', key: 'nav-staff-results-recorder' },
   { label: 'Tableau de Bord — Inscriptions Athlètes (Validation & Licences)', href: '/federation-registration-review', key: 'nav-federation-registration-review' },
+  { label: '✦ Validation Inscriptions Athlètes — Approuver, Refuser, Liste d\'attente', href: '/registration-review-admin', key: 'nav-registration-review-admin' },
   { label: 'Registre des Licences TKD — Archives Fédérales', href: '/license-registry', key: 'nav-license-registry' },
   { label: 'Compétitions', href: '/competitions', key: 'nav-competitions' },
   { label: 'Définir une Compétition', href: '/competition-definition', key: 'nav-competition-definition' },

@@ -19,6 +19,8 @@ import { Radio, Swords, Trophy, Bell, ChevronRight, X, Dumbbell, Building2, Glob
 import Icon from '@/components/ui/AppIcon';
 import { getPermissions } from '@/lib/rolePermissions';
 import { useRealtimeDashboard } from '@/hooks/useRealtimeDashboard';
+import LiveCompetitionProgress from '@/app/home-dashboard/components/LiveCompetitionProgress';
+
 
 
 // ── Live Competition Banner ────────────────────────────────────────────────────
@@ -418,6 +420,9 @@ export default function HomeDashboardPage() {
 
         // ── Federation / Full Overview (federation, ligue, super_admin, spectator) ──
         <>
+            {profile && (isFederationStaff || profile.isSuperAdmin) &&
+            <LiveCompetitionProgress userId={profile.id} role={role} fullName={profile.fullName ?? null} isSuperAdmin={profile.isSuperAdmin ?? false} />
+            }
             <HeroStats />
             {perms.canAccessStaffMetrics && <RoleKPIs />}
             <NotificationCenter userId={profile?.id ?? null} />

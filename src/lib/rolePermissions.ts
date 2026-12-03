@@ -743,6 +743,7 @@ export const ATHLETE_ALLOWED_ROUTES: string[] = [
   '/athlete-competition-results',
   '/athlete-competition-registration-form',
   '/athlete-competition-self-registration',
+  '/athlete-competition-search-register',
   '/athlete-competition-browser',
   '/athlete-registration',
   '/athlete-registration-portal',

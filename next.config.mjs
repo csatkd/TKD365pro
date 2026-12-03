@@ -3,7 +3,7 @@ import { imageHosts } from './image-hosts.config.mjs';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ['lucide-react', 'sonner'],
-  productionBrowserSourceMaps: true,
+  productionBrowserSourceMaps: false,
   distDir: process.env.DIST_DIR || '.next',
   typescript: {
     ignoreBuildErrors: true,
@@ -15,6 +15,16 @@ const nextConfig = {
     serverActions: {
       allowedOrigins: ['*'],
     },
+    webpackMemoryOptimizations: true,
+    optimizePackageImports: [
+      'lucide-react',
+      '@heroicons/react/24/outline',
+      '@heroicons/react/24/solid',
+      '@heroicons/react/20/solid',
+      'recharts',
+      'framer-motion',
+      'date-fns',
+    ],
   },
   images: {
     remotePatterns: imageHosts,
