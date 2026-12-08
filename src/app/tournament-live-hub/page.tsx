@@ -46,6 +46,7 @@ interface PoolMatch {
 interface BracketPool {
   id: string;
   competition_id: string;
+  bracket_config_id?: string;
   pool_number: number;
   pool_label: string;
   discipline: string;
@@ -86,6 +87,124 @@ interface TournamentStats {
   activeRings: number;
   totalPools: number;
   activePools: number;
+}
+
+interface StandingRow {
+  name: string;
+  club: string;
+  played: number;
+  wins: number;
+  losses: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  fouls: number;
+  rank: number;
+  position: string;
+}
+
+interface CategoryStandings {
+  category: string;
+  rows: StandingRow[];
+  total: number;
+  completed: number;
+  active: number;
+  pending: number;
+  finalDone: boolean;
+}
+
+function normalizeSide(winner: string | null | undefined): 'red' | 'blue' | null {
+  const w = (winner || '').toLowerCase();
+  if (w === 'red' || w === 'rouge') return 'red';
+  if (w === 'blue' || w === 'bleu') return 'blue';
+  return null;
+}
+
+function buildStandings(matches: PoolMatch[]): CategoryStandings[] {
+  const byCat: Record<string, PoolMatch[]> = {};
+  matches.forEach(m => {
+    const key = m.category_name || 'Sans catégorie';
+    if (!byCat[key]) byCat[key] = [];
+    byCat[key].push(m);
+  });
+
+  return Object.entries(byCat).map(([category, list]) => {
+    const map: Record<string, StandingRow> = {};
+    const ensure = (name: string, club: string) => {
+      const k = `${name}||${club}`;
+      if (!map[k]) {
+        map[k] = { name, club, played: 0, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0, fouls: 0, rank: 0, position: '' };
+      }
+      return map[k];
+    };
+
+    list.forEach(m => {
+      if (m.red_athlete_name) ensure(m.red_athlete_name, m.red_club);
+      if (m.blue_athlete_name) ensure(m.blue_athlete_name, m.blue_club);
+      if (m.bout_status !== 'completed') return;
+      const red = m.red_athlete_name ? ensure(m.red_athlete_name, m.red_club) : null;
+      const blue = m.blue_athlete_name ? ensure(m.blue_athlete_name, m.blue_club) : null;
+      const side = normalizeSide(m.winner);
+      if (red) {
+        red.played += 1;
+        red.pointsFor += m.red_score || 0;
+        red.pointsAgainst += m.blue_score || 0;
+        red.fouls += m.red_gam_jeom || 0;
+        if (side === 'red') red.wins += 1;
+        else if (side === 'blue') red.losses += 1;
+      }
+      if (blue) {
+        blue.played += 1;
+        blue.pointsFor += m.blue_score || 0;
+        blue.pointsAgainst += m.red_score || 0;
+        blue.fouls += m.blue_gam_jeom || 0;
+        if (side === 'blue') blue.wins += 1;
+        else if (side === 'red') blue.losses += 1;
+      }
+    });
+
+    const rows = Object.values(map).sort((a, b) =>
+      b.wins - a.wins ||
+      (b.pointsFor - b.pointsAgainst) - (a.pointsFor - a.pointsAgainst) ||
+      b.pointsFor - a.pointsFor ||
+      a.fouls - b.fouls ||
+      a.name.localeCompare(b.name)
+    );
+
+    const completed = list.filter(m => m.bout_status === 'completed').length;
+    const active = list.filter(m => m.bout_status === 'in_progress').length;
+    const pending = list.filter(m => m.bout_status === 'pending').length;
+    const finalDone = list.length > 0 && active === 0 && pending === 0 && completed > 0;
+
+    rows.forEach((r, i) => {
+      r.rank = i + 1;
+      if (r.played === 0) r.position = 'Non classé';
+      else if (finalDone && i === 0) r.position = 'Or';
+      else if (finalDone && i === 1) r.position = 'Argent';
+      else if (finalDone && i === 2) r.position = 'Bronze';
+      else if (!finalDone && r.losses === 0 && r.wins > 0) r.position = 'Qualifié';
+      else if (r.losses > 0) r.position = 'Éliminé';
+      else r.position = 'En lice';
+    });
+
+    return { category, rows, total: list.length, completed, active, pending, finalDone };
+  }).sort((a, b) => a.category.localeCompare(b.category));
+}
+
+function PositionBadge({ position }: { position: string }) {
+  const cls: Record<string, string> = {
+    Or: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+    Argent: 'bg-slate-400/20 text-slate-200 border-slate-400/30',
+    Bronze: 'bg-orange-600/20 text-orange-300 border-orange-600/30',
+    Qualifié: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+    'En lice': 'bg-blue-500/20 text-blue-300 border-blue-500/30',
+    Éliminé: 'bg-red-500/10 text-red-400 border-red-500/20',
+    'Non classé': 'bg-slate-600/20 text-slate-500 border-slate-600/30',
+  };
+  return (
+    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cls[position] || cls['Non classé']}`}>
+      {position}
+    </span>
+  );
 }
 
 // ─── Pulse Dot ────────────────────────────────────────────────────────────────
@@ -364,7 +483,7 @@ export default function TournamentLiveHubPage() {
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | MatchStatus>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
-  const [activeTab, setActiveTab] = useState<'matches' | 'pools' | 'rings' | 'brackets'>('matches');
+  const [activeTab, setActiveTab] = useState<'matches' | 'pools' | 'rings' | 'brackets' | 'standings' | 'divisions'>('matches');
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   // ── Fetch competitions ──────────────────────────────────────────────────────
@@ -469,13 +588,22 @@ export default function TournamentLiveHubPage() {
         fetchPools(selectedCompId);
         setLastUpdated(new Date());
       })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'bracket_configs',
+        filter: `competition_id=eq.${selectedCompId}`,
+      }, () => {
+        fetchBracketConfigs(selectedCompId);
+        setLastUpdated(new Date());
+      })
       .subscribe((status) => {
         setConnected(status === 'SUBSCRIBED');
       });
 
     channelRef.current = channel;
     return () => { supabase.removeChannel(channel); };
-  }, [selectedCompId, supabase, fetchPools]);
+  }, [selectedCompId, supabase, fetchPools, fetchBracketConfigs]);
 
   // ── Auto-refresh every 30s ──────────────────────────────────────────────────
   useEffect(() => {
@@ -511,6 +639,30 @@ export default function TournamentLiveHubPage() {
   });
 
   const selectedComp = competitions.find(c => c.id === selectedCompId);
+
+  const categoryStandings = buildStandings(matches);
+  const divisionRows = Array.from(
+    new Set([
+      ...bracketConfigs.map(c => c.discipline),
+      ...pools.map(p => p.discipline),
+    ].filter(Boolean))
+  ).map(discipline => {
+    const cfgs = bracketConfigs.filter(c => c.discipline === discipline);
+    const dPools = pools.filter(p => p.discipline === discipline);
+    const cats = cfgs.map(c => c.category_name);
+    const dMatches = matches.filter(m => m.category_name && cats.includes(m.category_name));
+    return {
+      discipline,
+      categories: cfgs.length,
+      pools: dPools.length,
+      poolsActive: dPools.filter(p => p.pool_status === 'active').length,
+      poolsCompleted: dPools.filter(p => p.pool_status === 'completed').length,
+      total: dMatches.length,
+      active: dMatches.filter(m => m.bout_status === 'in_progress').length,
+      pending: dMatches.filter(m => m.bout_status === 'pending').length,
+      completed: dMatches.filter(m => m.bout_status === 'completed').length,
+    };
+  });
 
   if (loading) {
     return (
@@ -649,6 +801,8 @@ export default function TournamentLiveHubPage() {
                 { key: 'rings', label: 'Rings', icon: <MapPin size={14} />, count: stats.activeRings },
                 { key: 'pools', label: 'Pools', icon: <Layers size={14} />, count: pools.length },
                 { key: 'brackets', label: 'Brackets', icon: <GitBranchIcon size={14} />, count: bracketConfigs.length },
+                { key: 'standings', label: 'Classements', icon: <Crown size={14} />, count: categoryStandings.length },
+                { key: 'divisions', label: 'Divisions', icon: <TrendingUp size={14} />, count: divisionRows.length },
               ] as const).map(tab => (
                 <button
                   key={tab.key}
@@ -870,6 +1024,119 @@ export default function TournamentLiveHubPage() {
                     <GitBranchIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />
                     <p className="font-semibold text-slate-500">Aucun bracket configuré</p>
                     <p className="text-sm mt-1">Configurez les brackets depuis la page Configuration Brackets Tournoi</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Tab: Standings ──────────────────────────────────────────────── */}
+            {activeTab === 'standings' && (
+              <div className="space-y-4">
+                {categoryStandings.length > 0 ? (
+                  categoryStandings.map(cs => (
+                    <div key={cs.category} className="bg-slate-800/50 border border-slate-700/30 rounded-2xl overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-700/30">
+                        <div className="flex items-center gap-2">
+                          <Crown size={14} className="text-amber-400" />
+                          <h3 className="font-bold text-slate-200 text-sm">{cs.category}</h3>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs">
+                          {cs.active > 0 && (
+                            <span className="flex items-center gap-1.5 text-emerald-400"><PulseDot color="emerald" />{cs.active} en cours</span>
+                          )}
+                          <span className="text-amber-400">{cs.pending} en attente</span>
+                          <span className="text-slate-500">{cs.completed}/{cs.total} terminés</span>
+                          {cs.finalDone && <span className="text-emerald-300 font-semibold">Catégorie terminée</span>}
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="text-slate-500 text-left">
+                              <th className="px-4 py-2 font-semibold">#</th>
+                              <th className="px-2 py-2 font-semibold">Athlète</th>
+                              <th className="px-2 py-2 font-semibold hidden sm:table-cell">Club</th>
+                              <th className="px-2 py-2 font-semibold text-center">J</th>
+                              <th className="px-2 py-2 font-semibold text-center">V</th>
+                              <th className="px-2 py-2 font-semibold text-center">D</th>
+                              <th className="px-2 py-2 font-semibold text-center">Pts +/-</th>
+                              <th className="px-2 py-2 font-semibold text-center hidden sm:table-cell">Gam-Jeom</th>
+                              <th className="px-4 py-2 font-semibold">Position</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {cs.rows.map(r => (
+                              <tr key={`${r.name}-${r.club}`} className="border-t border-slate-700/20 text-slate-300">
+                                <td className="px-4 py-2 font-black text-slate-400">{r.rank}</td>
+                                <td className="px-2 py-2 font-semibold text-slate-200">{r.name}</td>
+                                <td className="px-2 py-2 text-slate-500 hidden sm:table-cell">{r.club || '—'}</td>
+                                <td className="px-2 py-2 text-center">{r.played}</td>
+                                <td className="px-2 py-2 text-center text-emerald-400 font-semibold">{r.wins}</td>
+                                <td className="px-2 py-2 text-center text-red-400">{r.losses}</td>
+                                <td className="px-2 py-2 text-center">{r.pointsFor}-{r.pointsAgainst}</td>
+                                <td className="px-2 py-2 text-center hidden sm:table-cell">{r.fouls}</td>
+                                <td className="px-4 py-2"><PositionBadge position={r.position} /></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-center py-16 text-slate-600">
+                    <Crown className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p className="font-semibold text-slate-500">Aucun classement disponible</p>
+                    <p className="text-sm mt-1">Les classements par catégorie apparaîtront dès que des matchs sont enregistrés</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── Tab: Divisions ──────────────────────────────────────────────── */}
+            {activeTab === 'divisions' && (
+              <div className="space-y-4">
+                {divisionRows.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {divisionRows.map(d => {
+                      const pct = d.total > 0 ? Math.round((d.completed / d.total) * 100) : 0;
+                      const label = d.discipline === 'kyorugi' ? '🥊 Kyorugi' : d.discipline === 'poomsae' ? '🌀 Poomsae' : d.discipline === 'casse' ? '🧱 Casse' : `🏆 ${d.discipline}`;
+                      return (
+                        <div key={d.discipline} className="bg-slate-800/50 border border-slate-700/30 rounded-2xl p-5">
+                          <div className="flex items-center justify-between mb-3">
+                            <h3 className="font-bold text-slate-200">{label}</h3>
+                            <span className="text-xs text-slate-500">{d.categories} catégorie{d.categories > 1 ? 's' : ''}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 mb-3">
+                            <div className="bg-slate-900/50 rounded-xl p-2.5 text-center">
+                              <p className="text-lg font-black text-emerald-400">{d.active}</p>
+                              <p className="text-[11px] text-slate-500">En cours</p>
+                            </div>
+                            <div className="bg-slate-900/50 rounded-xl p-2.5 text-center">
+                              <p className="text-lg font-black text-amber-400">{d.pending}</p>
+                              <p className="text-[11px] text-slate-500">En attente</p>
+                            </div>
+                            <div className="bg-slate-900/50 rounded-xl p-2.5 text-center">
+                              <p className="text-lg font-black text-slate-300">{d.completed}</p>
+                              <p className="text-[11px] text-slate-500">Terminés</p>
+                            </div>
+                          </div>
+                          <div className="h-2 bg-slate-700/60 rounded-full overflow-hidden">
+                            <div className="h-full bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-full transition-all duration-700" style={{ width: `${pct}%` }} />
+                          </div>
+                          <div className="flex items-center justify-between mt-2 text-xs text-slate-500">
+                            <span>{pct}% • {d.completed}/{d.total} matchs</span>
+                            <span>Pools : {d.poolsCompleted}/{d.pools} terminées{d.poolsActive > 0 ? ` · ${d.poolsActive} actives` : ''}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-16 text-slate-600">
+                    <TrendingUp className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p className="font-semibold text-slate-500">Aucune division configurée</p>
+                    <p className="text-sm mt-1">Les divisions apparaîtront dès que des brackets sont configurés</p>
                   </div>
                 )}
               </div>

@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
-import { Users, GitBranch, Activity, Plus, Trash2, RefreshCw, Search, ChevronDown, Zap, Wifi, WifiOff, Trophy, Swords, Loader2, ArrowRight } from 'lucide-react';
+import { Users, GitBranch, Activity, Plus, Trash2, RefreshCw, Search, ChevronDown, Zap, Wifi, WifiOff, Trophy, Swords, Loader2, ArrowRight, CheckCircle2, Clock, Building2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -42,6 +42,7 @@ interface Registration {
   athlete_name: string;
   athlete_license: string | null;
   athlete_club: string;
+  club_id?: string | null;
   belt_level: string;
   age_category: string;
   weight_category: string;
@@ -110,13 +111,28 @@ const STATUS_COLORS: Record<MatchStatus, string> = {
   completed: 'bg-green-100 text-green-700',
   cancelled: 'bg-red-100 text-red-700',
 };
+const STATUS_LABELS: Record<RegStatus, string> = {
+  pending: 'En attente',
+  approved: 'Approuvé',
+  rejected: 'Rejeté',
+  waitlisted: 'Liste d\'attente',
+};
+const REG_STATUSES: RegStatus[] = ['pending', 'approved', 'rejected', 'waitlisted'];
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function CompetitionRegistrationBracketsPage() {
-  const { user } = useAuth();
+  const { user, profile, isSuperAdmin } = useAuth();
   const { showToast } = useToast();
   const supabase = createClient();
+
+  const isFederationAdmin = profile?.role === 'federation' || !!isSuperAdmin;
+  const isClubAdmin = !isFederationAdmin && profile?.role === 'club';
+  const canRegister = isFederationAdmin || isClubAdmin;
+  const [myClubId, setMyClubId] = useState<string | null>(null);
+  const [myClubName, setMyClubName] = useState<string>('');
+  const [filterStatus, setFilterStatus] = useState<string>('');
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string>('');
 
   // ── State ──
   const [activeTab, setActiveTab] = useState<'register' | 'brackets' | 'live'>('register');
@@ -151,6 +167,16 @@ export default function CompetitionRegistrationBracketsPage() {
   const [showAthleteDropdown, setShowAthleteDropdown] = useState(false);
   const athleteDropdownRef = useRef<HTMLDivElement>(null);
 
+  // ── Resolve club for club admins ──
+  useEffect(() => {
+    const resolveClub = async () => {
+      if (!isClubAdmin || !profile?.clubId) { setMyClubId(null); setMyClubName(''); return; }
+      const { data } = await supabase.from('clubs').select('id, name').eq('id', profile.clubId).maybeSingle();
+      if (data) { setMyClubId(data.id); setMyClubName(data.name); }
+    };
+    resolveClub();
+  }, [isClubAdmin, profile?.clubId]);
+
   // ── Load competitions ──
   useEffect(() => {
     loadCompetitions();
@@ -158,11 +184,12 @@ export default function CompetitionRegistrationBracketsPage() {
 
   // ── Load data when competition changes ──
   useEffect(() => {
-    if (selectedCompId) {
-      loadRegistrations();
-      loadLiveMatches();
-    }
-  }, [selectedCompId]);
+    if (!selectedCompId) return;
+    // Club admins must wait until their club is resolved so the list is never unscoped
+    if (isClubAdmin && !myClubId) return;
+    loadRegistrations();
+    loadLiveMatches();
+  }, [selectedCompId, isClubAdmin, myClubId]);
 
   // ── Build bracket groups from registrations ──
   useEffect(() => {
@@ -221,15 +248,16 @@ export default function CompetitionRegistrationBracketsPage() {
   const loadRegistrations = useCallback(async () => {
     if (!selectedCompId) return;
     setLoading(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from('competition_athlete_registrations')
       .select('*')
-      .eq('competition_id', selectedCompId)
-      .order('created_at', { ascending: false });
+      .eq('competition_id', selectedCompId);
+    if (isClubAdmin && myClubId) query = query.eq('club_id', myClubId);
+    const { data, error } = await query.order('created_at', { ascending: false });
     if (error) showToast(error.message, 'error');
     else setRegistrations(data || []);
     setLoading(false);
-  }, [selectedCompId]);
+  }, [selectedCompId, isClubAdmin, myClubId]);
 
   const loadLiveMatches = useCallback(async () => {
     if (!selectedCompId) return;
@@ -244,19 +272,20 @@ export default function CompetitionRegistrationBracketsPage() {
 
   const loadAthletes = async (search: string) => {
     if (search.length < 2) { setAthletes([]); return; }
-    const { data } = await supabase
+    let query = supabase
       .from('athletes')
       .select('id, name, license_no, club, belt, age, gender, category, weight')
-      .or(`name.ilike.%${search}%,license_no.ilike.%${search}%`)
-      .limit(10);
+      .or(`name.ilike.%${search}%,license_no.ilike.%${search}%`);
+    if (isClubAdmin && myClubName) query = query.eq('club', myClubName);
+    const { data } = await query.limit(10);
     setAthletes(data || []);
   };
 
-  // ── Build bracket groups ──
+  // ── Build bracket groups (approved athletes only) ──
   const buildBracketGroups = () => {
     const map = new Map<string, BracketGroup>();
     registrations.forEach((r) => {
-      if (r.registration_status === 'rejected') return;
+      if (r.registration_status !== 'approved') return;
       const key = `${r.discipline}|${r.age_category}|${r.belt_level}|${r.gender}`;
       if (!map.has(key)) {
         map.set(key, {
@@ -295,26 +324,29 @@ export default function CompetitionRegistrationBracketsPage() {
   const handleSubmitRegistration = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCompId) { showToast('Sélectionnez une compétition', 'error'); return; }
+    if (!canRegister) { showToast('Accès réservé aux administrateurs de club et de fédération', 'error'); return; }
     if (!form.athlete_name.trim()) { showToast('Nom de l\'athlète requis', 'error'); return; }
+    if (isClubAdmin && !form.athlete_id) { showToast('Sélectionnez un athlète de votre club', 'error'); return; }
     setFormLoading(true);
     const { error } = await supabase.from('competition_athlete_registrations').insert({
       competition_id: selectedCompId,
       athlete_id: form.athlete_id || null,
       athlete_name: form.athlete_name.trim(),
       athlete_license: form.athlete_license || null,
-      athlete_club: form.athlete_club,
+      athlete_club: isClubAdmin ? myClubName : form.athlete_club,
+      club_id: isClubAdmin ? myClubId : null,
       belt_level: form.belt_level,
       age_category: form.age_category,
       weight_category: form.weight_category,
       gender: form.gender,
       discipline: form.discipline,
-      registration_status: 'approved',
+      registration_status: isFederationAdmin ? 'approved' : 'pending',
       notes: form.notes,
       registered_by: user?.id || null,
     });
     if (error) showToast(error.message, 'error');
     else {
-      showToast('Athlète inscrit avec succès', 'success');
+      showToast(isFederationAdmin ? 'Athlète inscrit et approuvé' : 'Inscription soumise — en attente d\'approbation fédération', 'success');
       setForm({ athlete_id: '', athlete_name: '', athlete_license: '', athlete_club: '', belt_level: 'blanche', age_category: 'Senior', weight_category: '-68kg', gender: 'H', discipline: 'kyorugi', notes: '' });
       setAthleteSearch('');
       loadRegistrations();
@@ -326,6 +358,32 @@ export default function CompetitionRegistrationBracketsPage() {
     const { error } = await supabase.from('competition_athlete_registrations').delete().eq('id', id);
     if (error) showToast(error.message, 'error');
     else { showToast('Inscription supprimée', 'success'); loadRegistrations(); }
+  };
+
+  const handleChangeStatus = async (id: string, status: RegStatus) => {
+    if (!isFederationAdmin) return;
+    setStatusUpdatingId(id);
+    const { error } = await supabase
+      .from('competition_athlete_registrations')
+      .update({ registration_status: status })
+      .eq('id', id);
+    if (error) showToast(error.message, 'error');
+    else {
+      setRegistrations((prev) => prev.map((r) => r.id === id ? { ...r, registration_status: status } : r));
+      showToast(`Statut : ${STATUS_LABELS[status]}`, 'success');
+    }
+    setStatusUpdatingId('');
+  };
+
+  const handleApproveAllPending = async () => {
+    if (!isFederationAdmin || !selectedCompId) return;
+    const { error } = await supabase
+      .from('competition_athlete_registrations')
+      .update({ registration_status: 'approved' })
+      .eq('competition_id', selectedCompId)
+      .eq('registration_status', 'pending');
+    if (error) showToast(error.message, 'error');
+    else { showToast('Inscriptions en attente approuvées', 'success'); loadRegistrations(); }
   };
 
   // ── Auto-generate bracket (creates kyorugi_match_pairings) ──
@@ -381,9 +439,12 @@ export default function CompetitionRegistrationBracketsPage() {
     const matchSearch = !searchAthletes || r.athlete_name.toLowerCase().includes(searchAthletes.toLowerCase()) || (r.athlete_club || '').toLowerCase().includes(searchAthletes.toLowerCase());
     const matchBelt = !filterBelt || r.belt_level === filterBelt;
     const matchDisc = !filterDiscipline || r.discipline === filterDiscipline;
-    return matchSearch && matchBelt && matchDisc;
+    const matchStatus = !filterStatus || r.registration_status === filterStatus;
+    return matchSearch && matchBelt && matchDisc && matchStatus;
   });
 
+  const pendingCount = registrations.filter((r) => r.registration_status === 'pending').length;
+  const approvedCount = registrations.filter((r) => r.registration_status === 'approved').length;
   const selectedComp = competitions.find((c) => c.id === selectedCompId);
 
   // ── Render ──
@@ -403,6 +464,16 @@ export default function CompetitionRegistrationBracketsPage() {
             <p className="text-gray-400 text-sm mt-1">Inscription athlètes, génération brackets par catégorie/ceinture, résultats en direct</p>
           </div>
           <div className="flex items-center gap-2">
+            {isClubAdmin && (
+              <span className="flex items-center gap-1 text-xs text-blue-300 bg-blue-400/10 px-2 py-1 rounded-full">
+                <Building2 className="w-3 h-3" /> {myClubName || 'Mon club'}
+              </span>
+            )}
+            {isFederationAdmin && (
+              <span className="flex items-center gap-1 text-xs text-amber-300 bg-amber-400/10 px-2 py-1 rounded-full">
+                <Building2 className="w-3 h-3" /> Tous les clubs
+              </span>
+            )}
             {realtimeConnected
               ? <span className="flex items-center gap-1 text-xs text-emerald-400 bg-emerald-400/10 px-2 py-1 rounded-full"><Wifi className="w-3 h-3" /> Temps réel</span>
               : <span className="flex items-center gap-1 text-xs text-gray-500 bg-gray-800 px-2 py-1 rounded-full"><WifiOff className="w-3 h-3" /> Hors ligne</span>
@@ -433,9 +504,9 @@ export default function CompetitionRegistrationBracketsPage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             {[
               { label: 'Inscrits', value: registrations.length, icon: Users, color: 'text-blue-400' },
-              { label: 'Catégories', value: bracketGroups.length, icon: GitBranch, color: 'text-purple-400' },
+              { label: 'En attente', value: pendingCount, icon: Clock, color: 'text-amber-400' },
+              { label: 'Approuvés', value: approvedCount, icon: CheckCircle2, color: 'text-green-400' },
               { label: 'Matchs générés', value: liveMatches.length, icon: Swords, color: 'text-red-400' },
-              { label: 'Terminés', value: liveMatches.filter((m) => m.status === 'completed').length, icon: Trophy, color: 'text-amber-400' },
             ].map(({ label, value, icon: Icon, color }) => (
               <div key={label} className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex items-center gap-3">
                 <Icon className={`w-5 h-5 ${color}`} />
@@ -625,12 +696,18 @@ export default function CompetitionRegistrationBracketsPage() {
 
                   <button
                     type="submit"
-                    disabled={formLoading || !selectedCompId}
+                    disabled={formLoading || !selectedCompId || !canRegister}
                     className="w-full bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2"
                   >
                     {formLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    Inscrire l'athlète
+                    {isClubAdmin ? 'Soumettre l\'inscription' : 'Inscrire l\'athlète'}
                   </button>
+                  {isClubAdmin && (
+                    <p className="text-xs text-gray-500">Les inscriptions de club sont soumises « en attente » et doivent être approuvées par la fédération avant la génération des pairings.</p>
+                  )}
+                  {!canRegister && (
+                    <p className="text-xs text-amber-400">Seuls les administrateurs de club et de fédération peuvent inscrire des athlètes.</p>
+                  )}
                 </form>
               </div>
             </div>
@@ -669,6 +746,14 @@ export default function CompetitionRegistrationBracketsPage() {
                     {BELT_LEVELS.map((b) => <option key={b} value={b}>{b}</option>)}
                   </select>
                   <select
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                    className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500"
+                  >
+                    <option value="">Tous statuts</option>
+                    {REG_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                  </select>
+                  <select
                     value={filterDiscipline}
                     onChange={(e) => setFilterDiscipline(e.target.value)}
                     className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-red-500"
@@ -677,6 +762,13 @@ export default function CompetitionRegistrationBracketsPage() {
                     {DISCIPLINES.map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </div>
+
+                {isFederationAdmin && pendingCount > 0 && (
+                  <div className="flex items-center justify-between bg-amber-900/20 border border-amber-800/40 rounded-lg px-3 py-2 mb-3">
+                    <span className="text-xs text-amber-300">{pendingCount} inscription(s) en attente d'approbation</span>
+                    <button onClick={handleApproveAllPending} className="text-xs bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded-md font-medium">Tout approuver</button>
+                  </div>
+                )}
 
                 {loading ? (
                   <div className="flex items-center justify-center py-12 text-gray-500">
@@ -708,15 +800,28 @@ export default function CompetitionRegistrationBracketsPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${r.registration_status === 'approved' ? 'bg-green-900/50 text-green-400' : r.registration_status === 'pending' ? 'bg-amber-900/50 text-amber-400' : 'bg-red-900/50 text-red-400'}`}>
-                            {r.registration_status}
-                          </span>
-                          <button
-                            onClick={() => handleDeleteRegistration(r.id)}
-                            className="text-gray-600 hover:text-red-400 transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {isFederationAdmin ? (
+                            <select
+                              value={r.registration_status}
+                              disabled={statusUpdatingId === r.id}
+                              onChange={(e) => handleChangeStatus(r.id, e.target.value as RegStatus)}
+                              className={`text-xs px-2 py-1 rounded-md border bg-gray-900 focus:outline-none ${r.registration_status === 'approved' ? 'border-green-700 text-green-400' : r.registration_status === 'pending' ? 'border-amber-700 text-amber-400' : r.registration_status === 'waitlisted' ? 'border-blue-700 text-blue-400' : 'border-red-700 text-red-400'}`}
+                            >
+                              {REG_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
+                            </select>
+                          ) : (
+                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${r.registration_status === 'approved' ? 'bg-green-900/50 text-green-400' : r.registration_status === 'pending' ? 'bg-amber-900/50 text-amber-400' : r.registration_status === 'waitlisted' ? 'bg-blue-900/50 text-blue-400' : 'bg-red-900/50 text-red-400'}`}>
+                              {STATUS_LABELS[r.registration_status] || r.registration_status}
+                            </span>
+                          )}
+                          {(isFederationAdmin || (isClubAdmin && r.registration_status !== 'approved')) && (
+                            <button
+                              onClick={() => handleDeleteRegistration(r.id)}
+                              className="text-gray-600 hover:text-red-400 transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -733,7 +838,7 @@ export default function CompetitionRegistrationBracketsPage() {
             {bracketGroups.length === 0 ? (
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-12 text-center">
                 <GitBranch className="w-12 h-12 mx-auto mb-3 text-gray-700" />
-                <p className="text-gray-400 text-sm">Aucune catégorie disponible. Inscrivez des athlètes d'abord.</p>
+                <p className="text-gray-400 text-sm">Aucune catégorie disponible. Approuvez des inscriptions d'athlètes d'abord.</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

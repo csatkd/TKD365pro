@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
 import { Swords, Star, Zap, Play, Pause, RotateCcw, Plus, X, Save, ChevronUp, ChevronDown, RefreshCw, Wifi, WifiOff, CheckCircle, Trophy, Clock, Shield, Filter, Download } from 'lucide-react';
+import BoutJournalTimeline from '@/components/BoutJournalTimeline';
+import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventType } from '@/lib/boutJournal';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 type BoutType = 'kyorugi' | 'poomsae' | 'casse';
@@ -22,10 +24,12 @@ interface RefereeBout {
   category_name: string | null;
   round_name: string | null;
   red_athlete_name: string | null;
+  red_athlete_id?: string | null;
   red_club: string | null;
   red_score: number;
   red_gam_jeom: number;
   blue_athlete_name: string | null;
+  blue_athlete_id?: string | null;
   blue_club: string | null;
   blue_score: number;
   blue_gam_jeom: number;
@@ -35,6 +39,8 @@ interface RefereeBout {
   is_running: boolean;
   referee_name: string | null;
   notes: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
 }
 
 interface PoomsaeScore {
@@ -241,6 +247,7 @@ export default function RefereeScoringPage() {
   const [activeBout, setActiveBout] = useState<RefereeBout | null>(null);
   const [poomsaeScores, setPoomsaeScores] = useState<PoomsaeScore[]>([]);
   const [casseScores, setCasseScores] = useState<CasseScore[]>([]);
+  const [boutEvents, setBoutEvents] = useState<BoutEvent[]>([]);
 
   // Modals
   const [showNewBoutModal, setShowNewBoutModal] = useState(false);
@@ -325,6 +332,44 @@ export default function RefereeScoringPage() {
     if (bout.bout_type === 'casse') await fetchCasseScores(bout.id);
   };
 
+  // ─── Bout journal (timestamped, athlete-linked action log) ─────────────────
+  const refreshBoutEvents = useCallback(async (boutId: string) => {
+    setBoutEvents(await loadBoutEvents(supabase, { boutId }));
+  }, []);
+
+  const logBoutEvent = async (
+    bout: RefereeBout,
+    event_type: BoutEventType,
+    snap: { red_score: number; blue_score: number; red_gam_jeom: number; blue_gam_jeom: number },
+    opts: { side?: 'red' | 'blue' | null; delta?: number; note?: string | null } = {},
+  ) => {
+    const errMsg = await insertBoutEvent(
+      supabase,
+      {
+        boutId: bout.id,
+        competitionId: bout.competition_id,
+        redAthleteId: bout.red_athlete_id,
+        redAthleteName: bout.red_athlete_name,
+        blueAthleteId: bout.blue_athlete_id,
+        blueAthleteName: bout.blue_athlete_name,
+      },
+      { event_type, side: opts.side ?? null, delta: opts.delta ?? 0, note: opts.note ?? null, ...snap },
+      { id: user?.id ?? null, name: user?.email ?? null },
+    );
+    if (errMsg) { addToast({ type: 'error', message: errMsg }); return; }
+    await refreshBoutEvents(bout.id);
+  };
+
+  useEffect(() => {
+    if (!activeBout?.id || activeBout.bout_type !== 'kyorugi') { setBoutEvents([]); return; }
+    const boutId = activeBout.id;
+    refreshBoutEvents(boutId);
+    const ch = supabase.channel(`bout-events-${boutId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_events', filter: `bout_id=eq.${boutId}` }, () => refreshBoutEvents(boutId))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [activeBout?.id, activeBout?.bout_type, refreshBoutEvents]);
+
   // ─── Timer ──────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (activeBout?.is_running) {
@@ -348,10 +393,21 @@ export default function RefereeScoringPage() {
     if (!activeBout) return;
     const current = (activeBout[field] as number) || 0;
     const newVal = Math.max(0, current + delta);
+    if (newVal === current) return;
     const updated = { ...activeBout, [field]: newVal };
     setActiveBout(updated);
-    const { error } = await supabase.from('referee_bouts').update({ [field]: newVal }).eq('id', activeBout.id);
-    if (error) addToast({ type: 'error', message: error.message });
+    const { error } = await supabase.from('referee_bouts').update({ [field]: newVal, updated_at: new Date().toISOString() }).eq('id', activeBout.id);
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
+    if (activeBout.bout_type === 'kyorugi') {
+      const isPoint = field === 'red_score' || field === 'blue_score';
+      const side: 'red' | 'blue' = String(field).startsWith('red') ? 'red' : 'blue';
+      await logBoutEvent(
+        updated,
+        isPoint ? (newVal > current ? 'point' : 'point_removed') : (newVal > current ? 'gam_jeom' : 'gam_jeom_removed'),
+        { red_score: updated.red_score, blue_score: updated.blue_score, red_gam_jeom: updated.red_gam_jeom, blue_gam_jeom: updated.blue_gam_jeom },
+        { side, delta: newVal - current },
+      );
+    }
   };
 
   // ─── Toggle timer ───────────────────────────────────────────────────────────
@@ -359,27 +415,51 @@ export default function RefereeScoringPage() {
     if (!activeBout) return;
     const newRunning = !activeBout.is_running;
     const newStatus: BoutStatus = newRunning ? 'in_progress' : 'paused';
-    const startedAt = newRunning && !activeBout.is_running ? new Date().toISOString() : undefined;
+    const isFirstStart = newRunning && !activeBout.started_at;
+    const startedAt = isFirstStart ? new Date().toISOString() : undefined;
     const update: Record<string, unknown> = { is_running: newRunning, bout_status: newStatus };
     if (startedAt) update.started_at = startedAt;
-    setActiveBout(prev => prev ? { ...prev, is_running: newRunning, bout_status: newStatus } : null);
+    setActiveBout(prev => prev ? { ...prev, is_running: newRunning, bout_status: newStatus, ...(startedAt ? { started_at: startedAt } : {}) } : null);
     const { error } = await supabase.from('referee_bouts').update(update).eq('id', activeBout.id);
     if (error) addToast({ type: 'error', message: error.message });
-    else fetchBouts();
+    else {
+      if (activeBout.bout_type === 'kyorugi') {
+        await logBoutEvent(
+          activeBout,
+          isFirstStart ? 'bout_started' : 'bout_saved',
+          { red_score: activeBout.red_score, blue_score: activeBout.blue_score, red_gam_jeom: activeBout.red_gam_jeom, blue_gam_jeom: activeBout.blue_gam_jeom },
+          { note: newRunning ? 'Chrono lancé' : 'Chrono en pause' },
+        );
+      }
+      fetchBouts();
+    }
   };
 
   // ─── Reset bout ─────────────────────────────────────────────────────────────
   const resetBout = async () => {
     if (!activeBout) return;
+    const wasCompleted = activeBout.bout_status === 'completed';
     const update = {
       red_score: 0, red_gam_jeom: 0, blue_score: 0, blue_gam_jeom: 0,
       time_remaining_secs: activeBout.duration_secs,
       is_running: false, bout_status: 'pending' as BoutStatus, winner: 'none' as BoutWinner,
+      ended_at: null,
     };
     setActiveBout(prev => prev ? { ...prev, ...update } : null);
     const { error } = await supabase.from('referee_bouts').update(update).eq('id', activeBout.id);
     if (error) addToast({ type: 'error', message: error.message });
-    else { addToast({ type: 'success', message: 'Combat réinitialisé' }); fetchBouts(); }
+    else {
+      if (activeBout.bout_type === 'kyorugi') {
+        await logBoutEvent(
+          activeBout,
+          'bout_reopened',
+          { red_score: 0, blue_score: 0, red_gam_jeom: 0, blue_gam_jeom: 0 },
+          { note: wasCompleted ? 'Nouveau combat après résultat' : 'Combat réinitialisé' },
+        );
+      }
+      addToast({ type: 'success', message: 'Combat réinitialisé' });
+      fetchBouts();
+    }
   };
 
   // ─── Declare winner ─────────────────────────────────────────────────────────
@@ -389,13 +469,27 @@ export default function RefereeScoringPage() {
     setActiveBout(prev => prev ? { ...prev, ...update } : null);
     const { error } = await supabase.from('referee_bouts').update(update).eq('id', activeBout.id);
     if (error) addToast({ type: 'error', message: error.message });
-    else { addToast({ type: 'success', message: `Vainqueur déclaré: ${winner === 'red' ? 'Rouge' : winner === 'blue' ? 'Bleu' : 'Match nul'}` }); fetchBouts(); }
+    else {
+      if (activeBout.bout_type === 'kyorugi') {
+        await logBoutEvent(
+          activeBout,
+          'result_confirmed',
+          { red_score: activeBout.red_score, blue_score: activeBout.blue_score, red_gam_jeom: activeBout.red_gam_jeom, blue_gam_jeom: activeBout.blue_gam_jeom },
+          { side: winner === 'red' || winner === 'blue' ? winner : null, note: winner === 'draw' ? 'Match nul' : null },
+        );
+      }
+      addToast({ type: 'success', message: `Vainqueur déclaré: ${winner === 'red' ? 'Rouge' : winner === 'blue' ? 'Bleu' : 'Match nul'}` });
+      fetchBouts();
+    }
   };
 
   // ─── Create new bout ────────────────────────────────────────────────────────
   const createBout = async () => {
     if (!newBout.bout_type) return;
     setSaving(true);
+    const [redAthleteId, blueAthleteId] = newBout.bout_type === 'kyorugi'
+      ? await Promise.all([findAthleteIdByName(supabase, newBout.red_athlete_name), findAthleteIdByName(supabase, newBout.blue_athlete_name)])
+      : [null, null];
     const payload = {
       competition_id: newBout.competition_id || selectedComp || null,
       bout_type: newBout.bout_type,
@@ -405,9 +499,11 @@ export default function RefereeScoringPage() {
       category_name: newBout.category_name || null,
       round_name: newBout.round_name || null,
       red_athlete_name: newBout.red_athlete_name || null,
+      red_athlete_id: redAthleteId,
       red_club: newBout.red_club || null,
       red_score: 0, red_gam_jeom: 0,
       blue_athlete_name: newBout.blue_athlete_name || null,
+      blue_athlete_id: blueAthleteId,
       blue_club: newBout.blue_club || null,
       blue_score: 0, blue_gam_jeom: 0,
       winner: 'none' as BoutWinner,
@@ -806,6 +902,8 @@ export default function RefereeScoringPage() {
                         </button>
                       </div>
                     )}
+
+                    <BoutJournalTimeline events={boutEvents} />
                   </>
                 )}
 

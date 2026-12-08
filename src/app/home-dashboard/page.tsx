@@ -13,11 +13,14 @@ import FederationReportingPanels from './components/FederationReportingPanels';
 import CoachDashboardView from './components/CoachDashboardView';
 import ClubManagerDashboardView from './components/ClubManagerDashboardView';
 import NotificationCenter from './components/NotificationCenter';
+import LiveMatchAlerts from './components/LiveMatchAlerts';
 import { useAuth } from '@/contexts/AuthContext';
 import { Radio, Swords, Trophy, Bell, ChevronRight, X, Dumbbell, Building2, Globe, UserPlus, MessageSquare } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import { getPermissions } from '@/lib/rolePermissions';
 import { useRealtimeDashboard } from '@/hooks/useRealtimeDashboard';
+import LiveCompetitionProgress from '@/app/home-dashboard/components/LiveCompetitionProgress';
+
 
 
 // ── Live Competition Banner ────────────────────────────────────────────────────
@@ -379,6 +382,7 @@ export default function HomeDashboardPage() {
         isCoach ?
         // ── Coach View: only their athletes ──────────────────────────────────
         <>
+            <LiveMatchAlerts userId={profile?.id ?? null} userEmail={profile?.email ?? null} fullName={profile?.fullName ?? null} role={role} />
             <NotificationCenter userId={profile?.id ?? null} />
             <CoachDashboardView />
           </> :
@@ -391,6 +395,7 @@ export default function HomeDashboardPage() {
         isAthlete ?
         // ── Athlete View: personal stats + competitions + rankings ────────────
         <>
+            <LiveMatchAlerts userId={profile?.id ?? null} userEmail={profile?.email ?? null} fullName={profile?.fullName ?? null} role={role} />
             <NotificationCenter userId={profile?.id ?? null} />
             <RoleKPIs />
             <EventsSection />
@@ -415,6 +420,9 @@ export default function HomeDashboardPage() {
 
         // ── Federation / Full Overview (federation, ligue, super_admin, spectator) ──
         <>
+            {profile && (isFederationStaff || profile.isSuperAdmin) &&
+            <LiveCompetitionProgress userId={profile.id} role={role} fullName={profile.fullName ?? null} isSuperAdmin={profile.isSuperAdmin ?? false} />
+            }
             <HeroStats />
             {perms.canAccessStaffMetrics && <RoleKPIs />}
             <NotificationCenter userId={profile?.id ?? null} />

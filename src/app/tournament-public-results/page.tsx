@@ -3,7 +3,9 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
-import { Trophy, Medal, Search, ChevronDown, ChevronUp, TrendingUp, Users, BarChart2, Award, Loader2, RefreshCw, Globe, Target, Activity, Shield, Hash } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { exportStandings, type ExportDataset, type ExportFormat } from '@/lib/standingsExport';
+import { Trophy, Medal, Search, ChevronDown, ChevronUp, TrendingUp, Users, BarChart2, Award, Loader2, RefreshCw, Globe, Target, Activity, Shield, Hash, Download, FileText, FileSpreadsheet, FileJson } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -87,6 +89,46 @@ interface PerformanceEntry {
   competition_date: string | null;
 }
 
+interface HistoryRow {
+  competition_id: string;
+  competition_name: string;
+  competition_date: string | null;
+  competition_city: string | null;
+  discipline: string;
+  category_name: string;
+  athlete_name: string;
+  club_name: string;
+  final_rank: number;
+  medal: MedalType;
+  ranking_points_awarded: number;
+}
+
+interface TournamentRecord {
+  id: string;
+  name: string;
+  city: string | null;
+  date: string | null;
+  status: string;
+  athletes: number;
+  categories: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+  topClub: string | null;
+  champions: { athlete_name: string; club_name: string; category_name: string; discipline: string }[];
+}
+
+interface AthleteCareer {
+  athlete_name: string;
+  club_name: string;
+  gold: number;
+  silver: number;
+  bronze: number;
+  total_points: number;
+  tournaments: number;
+  results: HistoryRow[];
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 const DISCIPLINE_CONFIG: Record<string, { color: string; bg: string; border: string; icon: string; label: string }> = {
   kyorugi: { color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: '🥊', label: 'Kyorugi' },
@@ -151,6 +193,10 @@ function StatCard({ icon, label, value, sub, color }: { icon: React.ReactNode; l
 export default function TournamentPublicResultsPage() {
   const supabase = createClient();
   const { addToast } = useToast();
+  const { profile, isSuperAdmin } = useAuth();
+  const canExport = isSuperAdmin || ['federation', 'ligue', 'maitre'].includes(profile?.role ?? '');
+  const [exportDataset, setExportDataset] = useState<ExportDataset>('standings');
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
 
   // State
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -160,10 +206,15 @@ export default function TournamentPublicResultsPage() {
   const [bracketResults, setBracketResults] = useState<BracketResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingComps, setLoadingComps] = useState(true);
-  const [activeTab, setActiveTab] = useState<'rankings' | 'brackets' | 'progression' | 'clubs'>('rankings');
+  const [activeTab, setActiveTab] = useState<'rankings' | 'brackets' | 'progression' | 'clubs' | 'history' | 'athletes'>('rankings');
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
+  const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historySearch, setHistorySearch] = useState('');
+  const [expandedTournaments, setExpandedTournaments] = useState<Set<string>>(new Set());
+  const [expandedAthletes, setExpandedAthletes] = useState<Set<string>>(new Set());
 
   // Load competitions (completed ones)
   const loadCompetitions = useCallback(async () => {
@@ -234,6 +285,32 @@ export default function TournamentPublicResultsPage() {
 
   useEffect(() => { loadCompetitions(); }, [loadCompetitions]);
   useEffect(() => { if (selectedCompId) loadResults(selectedCompId); }, [selectedCompId, loadResults]);
+
+  // Load historical standings across all completed competitions
+  useEffect(() => {
+    if (activeTab !== 'history' && activeTab !== 'athletes') return;
+    if (competitions.length === 0) return;
+    let cancelled = false;
+    const loadHistory = async () => {
+      setHistoryLoading(true);
+      try {
+        const ids = competitions.map(c => c.id);
+        const { data } = await supabase
+          .from('official_final_standings')
+          .select('competition_id, competition_name, competition_date, competition_city, discipline, category_name, athlete_name, club_name, final_rank, medal, ranking_points_awarded')
+          .in('competition_id', ids)
+          .order('final_rank', { ascending: true })
+          .limit(5000);
+        if (!cancelled) setHistoryRows((data ?? []) as HistoryRow[]);
+      } catch {
+        if (!cancelled) addToast("Erreur lors du chargement de l'historique", 'error');
+      } finally {
+        if (!cancelled) setHistoryLoading(false);
+      }
+    };
+    loadHistory();
+    return () => { cancelled = true; };
+  }, [activeTab, competitions, supabase, addToast]);
 
   // Derived data
   const filteredStandings = useMemo(() => {
@@ -309,6 +386,59 @@ export default function TournamentPublicResultsPage() {
       .sort((a, b) => a.final_rank - b.final_rank);
   }, [filteredStandings, selectedComp]);
 
+  const tournamentRecords = useMemo((): TournamentRecord[] => {
+    return competitions.map(c => {
+      const rows = historyRows.filter(r => r.competition_id === c.id);
+      const clubGold = new Map<string, number>();
+      rows.forEach(r => {
+        if (r.medal === 'gold') clubGold.set(r.club_name || 'Club Inconnu', (clubGold.get(r.club_name || 'Club Inconnu') ?? 0) + 1);
+      });
+      const topClub = Array.from(clubGold.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      return {
+        id: c.id,
+        name: c.name,
+        city: c.city,
+        date: c.date_start,
+        status: c.status,
+        athletes: new Set(rows.map(r => r.athlete_name)).size,
+        categories: new Set(rows.map(r => `${r.discipline}__${r.category_name}`)).size,
+        gold: rows.filter(r => r.medal === 'gold').length,
+        silver: rows.filter(r => r.medal === 'silver').length,
+        bronze: rows.filter(r => r.medal === 'bronze').length,
+        topClub,
+        champions: rows
+          .filter(r => r.medal === 'gold')
+          .map(r => ({ athlete_name: r.athlete_name, club_name: r.club_name, category_name: r.category_name, discipline: r.discipline })),
+      };
+    }).filter(t => !historySearch || t.name.toLowerCase().includes(historySearch.toLowerCase()) || (t.city ?? '').toLowerCase().includes(historySearch.toLowerCase()));
+  }, [competitions, historyRows, historySearch]);
+
+  const athleteCareers = useMemo((): AthleteCareer[] => {
+    const map = new Map<string, AthleteCareer>();
+    historyRows.forEach(r => {
+      if (!r.athlete_name) return;
+      const key = `${r.athlete_name}__${r.club_name ?? ''}`;
+      if (!map.has(key)) {
+        map.set(key, { athlete_name: r.athlete_name, club_name: r.club_name, gold: 0, silver: 0, bronze: 0, total_points: 0, tournaments: 0, results: [] });
+      }
+      const a = map.get(key)!;
+      if (r.medal === 'gold') a.gold++;
+      if (r.medal === 'silver') a.silver++;
+      if (r.medal === 'bronze') a.bronze++;
+      a.total_points += r.ranking_points_awarded ?? 0;
+      a.results.push(r);
+    });
+    return Array.from(map.values())
+      .map(a => ({
+        ...a,
+        tournaments: new Set(a.results.map(r => r.competition_id)).size,
+        results: [...a.results].sort((x, y) => (y.competition_date ?? '').localeCompare(x.competition_date ?? '')),
+      }))
+      .filter(a => a.gold + a.silver + a.bronze > 0)
+      .filter(a => !historySearch || a.athlete_name.toLowerCase().includes(historySearch.toLowerCase()) || (a.club_name ?? '').toLowerCase().includes(historySearch.toLowerCase()))
+      .sort((x, y) => y.gold - x.gold || y.silver - x.silver || y.bronze - x.bronze || y.total_points - x.total_points);
+  }, [historyRows, historySearch]);
+
   const stats = useMemo(() => ({
     totalAthletes: new Set(standings.map(s => s.athlete_name)).size,
     totalCategories: new Set(standings.map(s => s.category_name)).size,
@@ -335,9 +465,47 @@ export default function TournamentPublicResultsPage() {
     setDisciplineFilter('all');
   };
 
+  const handleExport = async (format: ExportFormat) => {
+    if (!selectedComp || standings.length === 0 || exportingFormat) return;
+    setExportingFormat(format);
+    try {
+      const count = await exportStandings(format, exportDataset, standings, {
+        competitionName: selectedComp.name,
+        city: selectedComp.city,
+        dateStart: selectedComp.date_start,
+        dateEnd: selectedComp.date_end,
+      });
+      if (count === 0) {
+        addToast('Aucune donnée à exporter pour cette sélection', 'error');
+      } else {
+        addToast(`Export ${format.toUpperCase()} généré (${count} lignes)`, 'success');
+      }
+    } catch {
+      addToast(`Erreur lors de l'export ${format.toUpperCase()}`, 'error');
+    } finally {
+      setExportingFormat(null);
+    }
+  };
+
   const formatDate = (d: string | null) => {
     if (!d) return '—';
     return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  };
+
+  const toggleTournament = (id: string) => {
+    setExpandedTournaments(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAthlete = (key: string) => {
+    setExpandedAthletes(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
   };
 
   const TABS = [
@@ -345,6 +513,8 @@ export default function TournamentPublicResultsPage() {
     { id: 'brackets',   label: 'Résultats Brackets', icon: <Shield className="w-4 h-4" /> },
     { id: 'progression',label: 'Progression',        icon: <TrendingUp className="w-4 h-4" /> },
     { id: 'clubs',      label: 'Palmarès Clubs',     icon: <Award className="w-4 h-4" /> },
+    { id: 'history',    label: 'Historique',         icon: <Globe className="w-4 h-4" /> },
+    { id: 'athletes',   label: 'Athlètes',           icon: <Medal className="w-4 h-4" /> },
   ] as const;
 
   return (
@@ -409,10 +579,48 @@ export default function TournamentPublicResultsPage() {
               </span>
             </div>
           )}
+
+          {canExport && selectedComp && (
+            <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center gap-3">
+              <div className="flex items-center gap-2 shrink-0">
+                <Download className="w-4 h-4 text-slate-400" />
+                <span className="text-sm font-semibold text-slate-700">Exporter :</span>
+              </div>
+              <select
+                value={exportDataset}
+                onChange={e => setExportDataset(e.target.value as ExportDataset)}
+                className="border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
+              >
+                <option value="standings">Classements finaux</option>
+                <option value="medals">Médaillés</option>
+                <option value="athletes">Fiches athlètes</option>
+              </select>
+              <div className="flex flex-wrap gap-2">
+                {([
+                  { fmt: 'pdf', label: 'PDF', icon: <FileText className="w-4 h-4 text-red-500" /> },
+                  { fmt: 'excel', label: 'Excel', icon: <FileSpreadsheet className="w-4 h-4 text-green-600" /> },
+                  { fmt: 'json', label: 'JSON', icon: <FileJson className="w-4 h-4 text-blue-600" /> },
+                ] as { fmt: ExportFormat; label: string; icon: React.ReactNode }[]).map(opt => (
+                  <button
+                    key={opt.fmt}
+                    onClick={() => handleExport(opt.fmt)}
+                    disabled={standings.length === 0 || exportingFormat !== null}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {exportingFormat === opt.fmt ? <Loader2 className="w-4 h-4 animate-spin" /> : opt.icon}
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {standings.length === 0 && !loading && (
+                <span className="text-xs text-slate-400">Aucun résultat final disponible pour cette compétition.</span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* ── Stats Row ── */}
-        {selectedCompId && !loading && (
+        {selectedCompId && !loading && activeTab !== 'history' && activeTab !== 'athletes' && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
             <StatCard icon={<Users className="w-5 h-5 text-blue-600" />}   label="Athlètes"   value={stats.totalAthletes}   color="bg-blue-50" />
             <StatCard icon={<Hash className="w-5 h-5 text-violet-600" />}  label="Catégories" value={stats.totalCategories} color="bg-violet-50" />
@@ -472,7 +680,7 @@ export default function TournamentPublicResultsPage() {
         )}
 
         {/* ── Loading ── */}
-        {loading && (
+        {loading && activeTab !== 'history' && activeTab !== 'athletes' && (
           <div className="flex items-center justify-center py-20 text-slate-400">
             <Loader2 className="w-8 h-8 animate-spin mr-3" />
             <span className="text-base">Chargement des résultats…</span>
@@ -480,7 +688,7 @@ export default function TournamentPublicResultsPage() {
         )}
 
         {/* ── No competition selected ── */}
-        {!loading && !selectedCompId && (
+        {!loading && !selectedCompId && activeTab !== 'history' && activeTab !== 'athletes' && (
           <div className="text-center py-20 text-slate-400">
             <Trophy className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-base font-medium">Sélectionnez une compétition pour voir les résultats</p>
@@ -842,6 +1050,171 @@ export default function TournamentPublicResultsPage() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── TAB: History ── */}
+        {activeTab === 'history' && (
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Rechercher un tournoi, une ville…"
+                value={historySearch}
+                onChange={e => setHistorySearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-white"
+              />
+            </div>
+            {historyLoading ? (
+              <div className="flex items-center justify-center py-16 text-slate-400">
+                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Chargement de l&apos;historique…
+              </div>
+            ) : tournamentRecords.length === 0 ? (
+              <div className="text-center py-16 text-slate-400">
+                <Globe className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                <p className="font-medium">Aucun tournoi terminé dans l&apos;historique</p>
+              </div>
+            ) : (
+              tournamentRecords.map(t => {
+                const isOpen = expandedTournaments.has(t.id);
+                return (
+                  <div key={t.id} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <button
+                      onClick={() => toggleTournament(t.id)}
+                      className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-slate-50 transition-colors text-left"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-800 text-sm truncate">{t.name}</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {t.city ? `📍 ${t.city} · ` : ''}{t.date ? `📅 ${formatDate(t.date)}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4 shrink-0 text-xs">
+                        <span className="text-slate-500 flex items-center gap-1"><Users className="w-3 h-3" />{t.athletes}</span>
+                        <span className="text-slate-500 flex items-center gap-1"><Hash className="w-3 h-3" />{t.categories}</span>
+                        <span className="font-semibold text-yellow-700">🥇 {t.gold}</span>
+                        <span className="font-semibold text-slate-600">🥈 {t.silver}</span>
+                        <span className="font-semibold text-orange-600">🥉 {t.bronze}</span>
+                        {isOpen ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                      </div>
+                    </button>
+                    {isOpen && (
+                      <div className="border-t border-slate-100 px-5 py-4 space-y-3">
+                        {t.topClub && (
+                          <p className="text-xs text-slate-600">
+                            <span className="font-semibold">Meilleur club (ors) :</span> {t.topClub}
+                          </p>
+                        )}
+                        {t.champions.length === 0 ? (
+                          <p className="text-xs text-slate-400">Aucun champion enregistré pour ce tournoi</p>
+                        ) : (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {t.champions.map((ch, i) => (
+                              <div key={i} className="flex items-center gap-2 rounded-lg border border-yellow-200 bg-yellow-50 p-2.5">
+                                <span className="text-lg">🥇</span>
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-yellow-800 text-xs truncate">{ch.athlete_name}</p>
+                                  <p className="text-xs text-yellow-600 truncate">{ch.category_name} · {ch.club_name}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <button
+                          onClick={() => { handleCompChange(t.id); setActiveTab('rankings'); }}
+                          className="text-xs font-semibold text-yellow-700 hover:text-yellow-800 underline"
+                        >
+                          Voir les classements complets
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        {/* ── TAB: Athlete Achievements ── */}
+        {activeTab === 'athletes' && (
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Rechercher un athlète ou un club…"
+                value={historySearch}
+                onChange={e => setHistorySearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-yellow-400 bg-white"
+              />
+            </div>
+            {historyLoading ? (
+              <div className="flex items-center justify-center py-16 text-slate-400">
+                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Chargement des palmarès…
+              </div>
+            ) : athleteCareers.length === 0 ? (
+              <div className="text-center py-16 text-slate-400">
+                <Medal className="w-10 h-10 mx-auto mb-3 opacity-30" />
+                <p className="font-medium">Aucun palmarès athlète disponible</p>
+              </div>
+            ) : (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-100">
+                {athleteCareers.map((a, idx) => {
+                  const key = `${a.athlete_name}__${a.club_name ?? ''}`;
+                  const isOpen = expandedAthletes.has(key);
+                  return (
+                    <div key={key}>
+                      <button
+                        onClick={() => toggleAthlete(key)}
+                        className="w-full flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 transition-colors text-left"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">{idx + 1}</div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-800 text-sm truncate">{a.athlete_name}</p>
+                            <p className="text-xs text-slate-500 truncate">{a.club_name} · {a.tournaments} tournoi{a.tournaments > 1 ? 's' : ''}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 shrink-0 text-xs">
+                          <span className="font-semibold text-yellow-700">🥇 {a.gold}</span>
+                          <span className="font-semibold text-slate-600">🥈 {a.silver}</span>
+                          <span className="font-semibold text-orange-600">🥉 {a.bronze}</span>
+                          <span className="hidden sm:inline font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">{a.total_points} pts</span>
+                          {isOpen ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                        </div>
+                      </button>
+                      {isOpen && (
+                        <div className="bg-slate-50 px-5 py-3 overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="text-slate-500 text-left">
+                                <th className="py-1.5 pr-3 font-semibold">Tournoi</th>
+                                <th className="py-1.5 pr-3 font-semibold">Catégorie</th>
+                                <th className="py-1.5 pr-3 font-semibold text-center">Rang</th>
+                                <th className="py-1.5 pr-3 font-semibold text-center">Médaille</th>
+                                <th className="py-1.5 font-semibold text-right">Points</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200">
+                              {a.results.map((r, i) => (
+                                <tr key={i}>
+                                  <td className="py-1.5 pr-3 text-slate-700">{r.competition_name}</td>
+                                  <td className="py-1.5 pr-3 text-slate-600">{r.category_name}</td>
+                                  <td className="py-1.5 pr-3 text-center text-slate-700 font-semibold">{r.final_rank}</td>
+                                  <td className="py-1.5 pr-3 text-center"><MedalBadge medal={r.medal} /></td>
+                                  <td className="py-1.5 text-right text-blue-700 font-semibold">{r.ranking_points_awarded > 0 ? `+${r.ranking_points_awarded}` : '—'}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

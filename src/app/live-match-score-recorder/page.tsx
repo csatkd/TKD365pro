@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Swords, Trophy, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Crown, Save, Search, Zap, RotateCcw, Pause, Timer, AlertTriangle, ChevronRight, Shield, ListOrdered,  } from 'lucide-react';
+import { Swords, Trophy, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Crown, Save, Search, Zap, RotateCcw, Pause, Timer, ChevronRight, Shield, ListOrdered,  } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,8 +25,10 @@ interface LiveMatch {
   id: string;
   competition_id: string | null;
   red_athlete_name: string;
+  red_athlete_id?: string | null;
   red_club: string;
   blue_athlete_name: string;
+  blue_athlete_id?: string | null;
   blue_club: string;
   category_name: string | null;
   round_name: string | null;
@@ -39,9 +41,42 @@ interface LiveMatch {
   bout_status: MatchStatus;
   winner: WinnerSide | 'draw' | 'none';
   notes: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
   created_at: string;
   updated_at: string;
 }
+
+type BoutEventType =
+  | 'point' | 'point_removed' | 'gam_jeom' | 'gam_jeom_removed' |'bout_started' | 'bout_saved' | 'result_confirmed' | 'bout_reopened';
+
+interface BoutEvent {
+  id: string;
+  bout_id: string;
+  event_type: BoutEventType;
+  side: 'red' | 'blue' | null;
+  athlete_id: string | null;
+  athlete_name: string | null;
+  delta: number;
+  red_score: number;
+  blue_score: number;
+  red_gam_jeom: number;
+  blue_gam_jeom: number;
+  note: string | null;
+  recorded_by_name: string | null;
+  occurred_at: string;
+}
+
+const EVENT_LABELS: Record<BoutEventType, string> = {
+  point: 'Point marqué',
+  point_removed: 'Point retiré',
+  gam_jeom: 'Gam-Jeom (pénalité)',
+  gam_jeom_removed: 'Gam-Jeom retiré',
+  bout_started: 'Match démarré',
+  bout_saved: 'Match sauvegardé',
+  result_confirmed: 'Résultat validé',
+  bout_reopened: 'Match rouvert',
+};
 
 interface NewMatchForm {
   red_athlete_name: string;
@@ -224,67 +259,94 @@ function ResultConfirmOverlay({
   match, redScore, blueScore, redGamJeom, blueGamJeom,
   redEffective, blueEffective, winner, onConfirm, onCancel, saving,
 }: {
-  match: LiveMatch; redScore: number; blueScore: number;
+  match: LiveMatch;
+  redScore: number; blueScore: number;
   redGamJeom: number; blueGamJeom: number;
   redEffective: number; blueEffective: number;
-  winner: WinnerSide; onConfirm: () => void; onCancel: () => void; saving: boolean;
+  winner: WinnerSide;
+  onConfirm: () => void | Promise<void>;
+  onCancel: () => void;
+  saving: boolean;
 }) {
-  const winnerName = winner === 'red' ? match.red_athlete_name : winner === 'blue' ? match.blue_athlete_name : '';
-  const winnerColor = winner === 'red' ? 'text-red-400' : 'text-blue-400';
-  const winnerBg = winner === 'red' ? 'from-red-950/80 to-slate-900/95' : 'from-blue-950/80 to-slate-900/95';
-
+  const winnerName = winner === 'red' ? match.red_athlete_name : winner === 'blue' ? match.blue_athlete_name : '—';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className={`w-full max-w-md rounded-3xl border border-slate-700 bg-gradient-to-b ${winnerBg} shadow-2xl overflow-hidden`}>
-        <div className="p-6 text-center space-y-4">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <Trophy size={28} className={winnerColor} />
-            <h2 className="text-xl font-black text-white">Confirmer le résultat</h2>
-          </div>
-
-          {winner ? (
-            <div className={`text-2xl font-black ${winnerColor}`}>
-              🏆 {winnerName}
-            </div>
-          ) : (
-            <div className="text-amber-400 font-bold flex items-center justify-center gap-2">
-              <AlertTriangle size={18} /> Aucun vainqueur désigné
-            </div>
-          )}
-
-          {/* Score summary */}
-          <div className="bg-slate-900/70 rounded-2xl p-4 flex items-center justify-around">
-            <div className="text-center">
-              <p className="text-xs text-slate-400 mb-1 truncate max-w-[100px]">{match.red_athlete_name}</p>
-              <p className="text-4xl font-black text-red-400">{redEffective}</p>
-              <p className="text-xs text-slate-500">{redScore} pts · {redGamJeom} GJ</p>
-            </div>
-            <div className="text-slate-600 text-2xl font-bold">vs</div>
-            <div className="text-center">
-              <p className="text-xs text-slate-400 mb-1 truncate max-w-[100px]">{match.blue_athlete_name}</p>
-              <p className="text-4xl font-black text-blue-400">{blueEffective}</p>
-              <p className="text-xs text-slate-500">{blueScore} pts · {blueGamJeom} GJ</p>
-            </div>
-          </div>
-
-          <div className="flex gap-3 pt-2">
-            <button
-              onClick={onCancel}
-              disabled={saving}
-              className="flex-1 py-3 rounded-2xl border border-slate-600 text-slate-300 font-semibold hover:bg-slate-800 transition-colors"
-            >
-              Annuler
-            </button>
-            <button
-              onClick={onConfirm}
-              disabled={saving || !winner}
-              className="flex-1 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
-              Valider
-            </button>
-          </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+        <h3 className="text-lg font-black text-white flex items-center gap-2">
+          <CheckCircle2 size={20} className="text-emerald-400" /> Confirmer le résultat
+        </h3>
+        <div className="grid grid-cols-2 gap-3">
+          <OpponentSummary
+            name={match.red_athlete_name} club={match.red_club}
+            score={redScore} gamJeom={redGamJeom} effectiveScore={redEffective}
+            side="red" isWinner={winner === 'red'}
+          />
+          <OpponentSummary
+            name={match.blue_athlete_name} club={match.blue_club}
+            score={blueScore} gamJeom={blueGamJeom} effectiveScore={blueEffective}
+            side="blue" isWinner={winner === 'blue'}
+          />
         </div>
+        <p className="text-sm text-slate-300">
+          Vainqueur : <strong className="text-white">{winnerName}</strong>
+        </p>
+        <div className="flex gap-3">
+          <button
+            onClick={onCancel}
+            disabled={saving}
+            className="flex-1 py-2.5 rounded-xl border border-slate-700 text-sm font-semibold text-slate-400 hover:bg-slate-800"
+          >
+            Annuler
+          </button>
+          <button
+            onClick={() => { void onConfirm(); }}
+            disabled={saving}
+            className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />} Valider
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BoutEventTimeline({ events }: { events: BoutEvent[] }) {
+  const fmt = (iso: string) => {
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} UTC`;
+  };
+  return (
+    <div className="bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden">
+      <div className="px-4 py-3 border-b border-slate-800 flex items-center gap-2">
+        <ListOrdered size={14} className="text-slate-400" />
+        <span className="text-xs font-bold text-slate-400 uppercase tracking-wide">Journal des actions</span>
+        <span className="ml-auto text-xs text-slate-600">{events.length}</span>
+      </div>
+      <div className="max-h-64 overflow-y-auto divide-y divide-slate-800">
+        {events.length === 0 ? (
+          <p className="text-center text-xs text-slate-600 py-6">Aucune action enregistrée</p>
+        ) : (
+          [...events].reverse().map(ev => (
+            <div key={ev.id} className="px-4 py-2.5 flex items-start gap-3">
+              <span className={`mt-1 w-2.5 h-2.5 rounded-full shrink-0 ${
+                ev.side === 'red' ? 'bg-red-500' : ev.side === 'blue' ? 'bg-blue-500' : 'bg-slate-500'
+              }`} />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-slate-200">
+                  {EVENT_LABELS[ev.event_type] || ev.event_type}
+                  {ev.athlete_name ? ` · ${ev.athlete_name}` : ''}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {ev.red_score + 0}–{ev.blue_score} pts · GJ {ev.red_gam_jeom}–{ev.blue_gam_jeom}
+                  {ev.recorded_by_name ? ` · par ${ev.recorded_by_name}` : ''}
+                </p>
+              </div>
+              <span className="text-xs text-slate-500 tabular-nums shrink-0">{fmt(ev.occurred_at)}</span>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );
@@ -293,11 +355,16 @@ function ResultConfirmOverlay({
 // ─── Active Match Workstation ─────────────────────────────────────────────────
 
 function ActiveMatchWorkstation({
-  match, onUpdate, onClose,
+  match, onUpdate, onClose, onLogEvent, events,
 }: {
   match: LiveMatch;
-  onUpdate: (id: string, updates: Partial<LiveMatch>) => Promise<void>;
+  onUpdate: (id: string, updates: Partial<LiveMatch>, silent?: boolean) => Promise<void>;
   onClose: () => void;
+  onLogEvent: (match: LiveMatch, ev: {
+    event_type: BoutEventType; side?: 'red' | 'blue' | null; delta?: number;
+    red_score: number; blue_score: number; red_gam_jeom: number; blue_gam_jeom: number; note?: string | null;
+  }) => Promise<void>;
+  events: BoutEvent[];
 }) {
   const [redScore, setRedScore] = useState(match.red_score);
   const [blueScore, setBlueScore] = useState(match.blue_score);
@@ -318,14 +385,57 @@ function ActiveMatchWorkstation({
   // Auto-suggest winner based on effective score
   const suggestedWinner: WinnerSide = redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : '';
 
+  const snapshot = (over: Partial<{ r: number; b: number; rg: number; bg: number }> = {}) => ({
+    red_score: over.r ?? redScore,
+    blue_score: over.b ?? blueScore,
+    red_gam_jeom: over.rg ?? redGamJeom,
+    blue_gam_jeom: over.bg ?? blueGamJeom,
+  });
+
+  const changePoints = (side: 'red' | 'blue', delta: 1 | -1) => {
+    if (isLocked) return;
+    const cur = side === 'red' ? redScore : blueScore;
+    const next = Math.max(0, Math.min(99, cur + delta));
+    if (next === cur) return;
+    if (side === 'red') setRedScore(next); else setBlueScore(next);
+    void onLogEvent(match, {
+      event_type: delta > 0 ? 'point' : 'point_removed', side, delta: next - cur,
+      ...snapshot(side === 'red' ? { r: next } : { b: next }),
+    });
+    void onUpdate(match.id, side === 'red' ? { red_score: next } : { blue_score: next }, true);
+  };
+
+  const changeGamJeom = (side: 'red' | 'blue', delta: 1 | -1) => {
+    if (isLocked) return;
+    const cur = side === 'red' ? redGamJeom : blueGamJeom;
+    const next = Math.max(0, Math.min(99, cur + delta));
+    if (next === cur) return;
+    if (side === 'red') setRedGamJeom(next); else setBlueGamJeom(next);
+    void onLogEvent(match, {
+      event_type: delta > 0 ? 'gam_jeom' : 'gam_jeom_removed', side, delta: next - cur,
+      ...snapshot(side === 'red' ? { rg: next } : { bg: next }),
+    });
+    void onUpdate(match.id, side === 'red' ? { red_gam_jeom: next } : { blue_gam_jeom: next }, true);
+  };
+
   const handleSave = async (status: MatchStatus) => {
     setSaving(true);
     try {
-      await onUpdate(match.id, {
+      const nowIso = new Date().toISOString();
+      const updates: Partial<LiveMatch> = {
         red_score: redScore, blue_score: blueScore,
         red_gam_jeom: redGamJeom, blue_gam_jeom: blueGamJeom,
         winner: winner || 'none', bout_status: status,
         notes: notes || null,
+      };
+      if (status === 'in_progress' && !match.started_at) updates.started_at = nowIso;
+      if (status === 'completed') updates.ended_at = nowIso;
+      await onUpdate(match.id, updates);
+      await onLogEvent(match, {
+        event_type: status === 'completed' ? 'result_confirmed' : match.bout_status === 'pending' ? 'bout_started' : 'bout_saved',
+        side: status === 'completed' && winner ? winner : null,
+        ...snapshot(),
+        note: status === 'completed' ? (notes || null) : null,
       });
     } finally {
       setSaving(false);
@@ -404,15 +514,15 @@ function ActiveMatchWorkstation({
               <p className="text-center text-xs font-bold text-red-400 uppercase tracking-widest">Rouge — Points</p>
               <BigScoreButton
                 value={redScore}
-                onAdd={() => !isLocked && setRedScore(s => Math.min(99, s + 1))}
-                onSub={() => !isLocked && setRedScore(s => Math.max(0, s - 1))}
+                onAdd={() => changePoints('red', 1)}
+                onSub={() => changePoints('red', -1)}
                 disabled={isLocked} side="red"
               />
               <div className="mt-2">
                 <p className="text-center text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Gam-Jeom</p>
                 <div className="flex items-center justify-center gap-3">
                   <button
-                    onClick={() => !isLocked && setRedGamJeom(s => Math.max(0, s - 1))}
+                    onClick={() => changeGamJeom('red', -1)}
                     disabled={isLocked || redGamJeom <= 0}
                     className="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center transition-colors disabled:opacity-30"
                   >
@@ -420,7 +530,7 @@ function ActiveMatchWorkstation({
                   </button>
                   <span className="text-3xl font-black text-amber-400 w-10 text-center">{redGamJeom}</span>
                   <button
-                    onClick={() => !isLocked && setRedGamJeom(s => Math.min(99, s + 1))}
+                    onClick={() => changeGamJeom('red', 1)}
                     disabled={isLocked}
                     className="w-10 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center transition-colors disabled:opacity-30"
                   >
@@ -441,15 +551,15 @@ function ActiveMatchWorkstation({
               <p className="text-center text-xs font-bold text-blue-400 uppercase tracking-widest">Bleu — Points</p>
               <BigScoreButton
                 value={blueScore}
-                onAdd={() => !isLocked && setBlueScore(s => Math.min(99, s + 1))}
-                onSub={() => !isLocked && setBlueScore(s => Math.max(0, s - 1))}
+                onAdd={() => changePoints('blue', 1)}
+                onSub={() => changePoints('blue', -1)}
                 disabled={isLocked} side="blue"
               />
               <div className="mt-2">
                 <p className="text-center text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Gam-Jeom</p>
                 <div className="flex items-center justify-center gap-3">
                   <button
-                    onClick={() => !isLocked && setBlueGamJeom(s => Math.max(0, s - 1))}
+                    onClick={() => changeGamJeom('blue', -1)}
                     disabled={isLocked || blueGamJeom <= 0}
                     className="w-10 h-10 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center transition-colors disabled:opacity-30"
                   >
@@ -457,7 +567,7 @@ function ActiveMatchWorkstation({
                   </button>
                   <span className="text-3xl font-black text-amber-400 w-10 text-center">{blueGamJeom}</span>
                   <button
-                    onClick={() => !isLocked && setBlueGamJeom(s => Math.min(99, s + 1))}
+                    onClick={() => changeGamJeom('blue', 1)}
                     disabled={isLocked}
                     className="w-10 h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white flex items-center justify-center transition-colors disabled:opacity-30"
                   >
@@ -530,13 +640,21 @@ function ActiveMatchWorkstation({
                 </p>
               </div>
               <button
-                onClick={() => onUpdate(match.id, { bout_status: 'in_progress', winner: 'none' })}
+                onClick={() => {
+                  void onLogEvent(match, {
+                    event_type: 'bout_reopened', ...snapshot(),
+                  });
+                  void onUpdate(match.id, { bout_status: 'in_progress', winner: 'none', ended_at: null });
+                }}
                 className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-400 bg-slate-800 hover:bg-slate-700 rounded-xl transition-colors"
               >
                 <RotateCcw size={12} /> Rouvrir
               </button>
             </div>
           )}
+
+          {/* Action log with timestamps + athlete tracking */}
+          <BoutEventTimeline events={events} />
 
           {/* Validate result CTA */}
           {!isLocked && (
@@ -652,12 +770,22 @@ function NewMatchModal({
       return;
     }
     setSaving(true);
+    const findAthleteId = async (name: string): Promise<string | null> => {
+      const { data } = await supabase.from('athletes').select('id').ilike('name', name.trim()).limit(2);
+      return data && data.length === 1 ? (data[0].id as string) : null;
+    };
+    const [redAthleteId, blueAthleteId] = await Promise.all([
+      findAthleteId(form.red_athlete_name),
+      findAthleteId(form.blue_athlete_name),
+    ]);
     const { error } = await supabase.from('referee_bouts').insert({
       competition_id: competitionId || null,
       bout_type: 'kyorugi', bout_status: 'pending',
       red_athlete_name: form.red_athlete_name.trim(),
+      red_athlete_id: redAthleteId,
       red_club: form.red_club.trim() || null,
       blue_athlete_name: form.blue_athlete_name.trim(),
+      blue_athlete_id: blueAthleteId,
       blue_club: form.blue_club.trim() || null,
       category_name: form.category_name.trim() || null,
       round_name: form.round_name.trim() || null,
@@ -750,6 +878,7 @@ export default function LiveMatchScoreRecorderPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
   const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0 });
+  const [events, setEvents] = useState<BoutEvent[]>([]);
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
@@ -797,12 +926,53 @@ export default function LiveMatchScoreRecorderPage() {
     return () => { if (channelRef.current) supabase.removeChannel(channelRef.current); };
   }, [loadMatches, setupRealtime]);
 
-  const handleUpdate = useCallback(async (id: string, updates: Partial<LiveMatch>) => {
+  const handleUpdate = useCallback(async (id: string, updates: Partial<LiveMatch>, silent?: boolean) => {
     const { error } = await supabase.from('referee_bouts').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
-    addToast({ type: 'success', message: 'Match mis à jour' });
+    if (!silent) addToast({ type: 'success', message: 'Match mis à jour' });
     await loadMatches();
   }, [supabase, addToast, loadMatches]);
+
+  const loadEvents = useCallback(async (boutId: string) => {
+    const { data } = await supabase.from('bout_events').select('*').eq('bout_id', boutId).order('occurred_at', { ascending: true });
+    setEvents((data || []) as BoutEvent[]);
+  }, [supabase]);
+
+  const handleLogEvent = useCallback(async (
+    match: LiveMatch,
+    ev: {
+      event_type: BoutEventType; side?: 'red' | 'blue' | null; delta?: number;
+      red_score: number; blue_score: number; red_gam_jeom: number; blue_gam_jeom: number; note?: string | null;
+    },
+  ) => {
+    const side = ev.side ?? null;
+    const { error } = await supabase.from('bout_events').insert({
+      bout_id: match.id,
+      competition_id: match.competition_id,
+      event_type: ev.event_type,
+      side,
+      athlete_id: side === 'red' ? match.red_athlete_id ?? null : side === 'blue' ? match.blue_athlete_id ?? null : null,
+      athlete_name: side === 'red' ? match.red_athlete_name : side === 'blue' ? match.blue_athlete_name : null,
+      delta: ev.delta ?? 0,
+      red_score: ev.red_score, blue_score: ev.blue_score,
+      red_gam_jeom: ev.red_gam_jeom, blue_gam_jeom: ev.blue_gam_jeom,
+      note: ev.note ?? null,
+      recorded_by: user?.id ?? null,
+      recorded_by_name: (user as { email?: string } | null)?.email ?? null,
+      occurred_at: new Date().toISOString(),
+    });
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
+    await loadEvents(match.id);
+  }, [supabase, user, addToast, loadEvents]);
+
+  useEffect(() => {
+    if (!activeMatchId) { setEvents([]); return; }
+    loadEvents(activeMatchId);
+    const ch = supabase.channel(`bout-events-${activeMatchId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_events', filter: `bout_id=eq.${activeMatchId}` }, () => loadEvents(activeMatchId))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [activeMatchId, supabase, loadEvents]);
 
   const handleDelete = useCallback(async (id: string) => {
     if (!confirm('Supprimer ce match ?')) return;
@@ -845,6 +1015,8 @@ export default function LiveMatchScoreRecorderPage() {
           match={activeMatch}
           onUpdate={handleUpdate}
           onClose={() => setActiveMatchId(null)}
+          onLogEvent={handleLogEvent}
+          events={events}
         />
       )}
 

@@ -1,10 +1,12 @@
 'use client';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { Swords, Star, Zap, Trophy, Save, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Search, Crown, ChevronDown, ChevronRight,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import BoutJournalTimeline from '@/components/BoutJournalTimeline';
+import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventInput } from '@/lib/boutJournal';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,14 +34,18 @@ interface KyorugiMatch {
   match_number: number;
   athlete1_name: string;
   athlete1_club: string;
+  athlete1_id?: string | null;
   athlete2_name: string;
   athlete2_club: string;
+  athlete2_id?: string | null;
   tatami: string;
   status: MatchStatus;
   winner_name: string;
   score_athlete1: string;
   score_athlete2: string;
   notes: string;
+  started_at?: string | null;
+  ended_at?: string | null;
 }
 
 // Poomsae registration
@@ -233,16 +239,17 @@ function ScoreStepper({
 // ─── Kyorugi Match Card ───────────────────────────────────────────────────────
 
 function KyorugiMatchCard({
-  match, onSave, saving,
+  match, onSave, onLogEvent, saving,
 }: {
   match: KyorugiMatch;
   onSave: (id: string, pts1: number, pts2: number, pen1: number, pen2: number, winner: string, status: MatchStatus, notes: string) => Promise<void>;
+  onLogEvent: (match: KyorugiMatch, ev: BoutEventInput) => Promise<void>;
   saving: boolean;
 }) {
   const [pts1, setPts1] = useState(parseInt(match.score_athlete1) || 0);
   const [pts2, setPts2] = useState(parseInt(match.score_athlete2) || 0);
-  const [pen1, setPen1] = useState(0);
-  const [pen2, setPen2] = useState(0);
+  const [pen1, setPen1] = useState(parseInt((match.score_athlete1 || '').split('|')[1] || '0') || 0);
+  const [pen2, setPen2] = useState(parseInt((match.score_athlete2 || '').split('|')[1] || '0') || 0);
   const [winner, setWinner] = useState<'athlete1' | 'athlete2' | ''>(
     match.winner_name === match.athlete1_name ? 'athlete1'
     : match.winner_name === match.athlete2_name ? 'athlete2' : ''
@@ -250,15 +257,63 @@ function KyorugiMatchCard({
   const [notes, setNotes] = useState(match.notes || '');
   const [expanded, setExpanded] = useState(match.status === 'in_progress');
   const [localSaving, setLocalSaving] = useState(false);
+  const [events, setEvents] = useState<BoutEvent[]>([]);
+  const supabaseClient = React.useMemo(() => createClient(), []);
+
+  useEffect(() => {
+    if (!expanded) return;
+    let cancelled = false;
+    const refresh = async () => {
+      const list = await loadBoutEvents(supabaseClient, { pairingId: match.id });
+      if (!cancelled) setEvents(list);
+    };
+    refresh();
+    const ch = supabaseClient.channel(`pairing-events-${match.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_events', filter: `pairing_id=eq.${match.id}` }, () => { refresh(); })
+      .subscribe();
+    return () => { cancelled = true; supabaseClient.removeChannel(ch); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded, match.id]);
 
   const isCompleted = match.status === 'completed';
   const isBusy = localSaving || saving;
+
+  const snap = (o: Partial<{ p1: number; p2: number; n1: number; n2: number }> = {}) => ({
+    red_score: o.p1 ?? pts1,
+    blue_score: o.p2 ?? pts2,
+    red_gam_jeom: o.n1 ?? pen1,
+    blue_gam_jeom: o.n2 ?? pen2,
+  });
+
+  // Live, logged counter changes (athlete1 = rouge, athlete2 = bleu)
+  const changeCounter = (
+    kind: 'points' | 'penalty', side: 'red' | 'blue', next: number,
+  ) => {
+    if (isCompleted) return;
+    const cur = kind === 'points' ? (side === 'red' ? pts1 : pts2) : (side === 'red' ? pen1 : pen2);
+    if (next === cur) return;
+    if (kind === 'points') { if (side === 'red') setPts1(next); else setPts2(next); }
+    else { if (side === 'red') setPen1(next); else setPen2(next); }
+    const over = kind === 'points'
+      ? (side === 'red' ? { p1: next } : { p2: next })
+      : (side === 'red' ? { n1: next } : { n2: next });
+    void onLogEvent(match, {
+      event_type: kind === 'points' ? (next > cur ? 'point' : 'point_removed') : (next > cur ? 'gam_jeom' : 'gam_jeom_removed'),
+      side, delta: next - cur, ...snap(over),
+    });
+  };
 
   const handleSave = async (newStatus: MatchStatus) => {
     setLocalSaving(true);
     try {
       const winnerName = winner === 'athlete1' ? match.athlete1_name : winner === 'athlete2' ? match.athlete2_name : '';
       await onSave(match.id, pts1, pts2, pen1, pen2, winnerName, newStatus, notes);
+      await onLogEvent(match, {
+        event_type: newStatus === 'completed' ? 'result_confirmed' : match.status === 'pending' ? 'bout_started' : 'bout_saved',
+        side: newStatus === 'completed' ? (winner === 'athlete1' ? 'red' : winner === 'athlete2' ? 'blue' : null) : null,
+        ...snap(),
+        note: newStatus === 'completed' ? (notes || null) : null,
+      });
     } finally {
       setLocalSaving(false);
     }
@@ -339,13 +394,13 @@ function KyorugiMatchCard({
             <div className="grid grid-cols-2 gap-4 bg-slate-50 rounded-xl p-4">
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-red-600 uppercase tracking-wide text-center">{match.athlete1_name}</p>
-                <ScoreCounter value={pts1} onChange={setPts1} label="Points" color="red" />
-                <ScoreCounter value={pen1} onChange={setPen1} label="Pénalités" color="amber" />
+                <ScoreCounter value={pts1} onChange={v => changeCounter('points', 'red', v)} label="Points" color="red" />
+                <ScoreCounter value={pen1} onChange={v => changeCounter('penalty', 'red', v)} label="Pénalités" color="amber" />
               </div>
               <div className="space-y-3">
                 <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide text-center">{match.athlete2_name}</p>
-                <ScoreCounter value={pts2} onChange={setPts2} label="Points" color="blue" />
-                <ScoreCounter value={pen2} onChange={setPen2} label="Pénalités" color="amber" />
+                <ScoreCounter value={pts2} onChange={v => changeCounter('points', 'blue', v)} label="Points" color="blue" />
+                <ScoreCounter value={pen2} onChange={v => changeCounter('penalty', 'blue', v)} label="Pénalités" color="amber" />
               </div>
             </div>
           )}
@@ -401,6 +456,8 @@ function KyorugiMatchCard({
               <span>Résultat enregistré — Vainqueur: <strong>{match.winner_name}</strong></span>
             </div>
           )}
+
+          <BoutJournalTimeline events={events} />
         </div>
       )}
     </div>
@@ -722,16 +779,27 @@ export default function StaffLiveMatchResultsPage() {
   ) => {
     setSaving(true);
     try {
+      const current = kyorugiMatches.find(m => m.id === id);
+      const nowIso = new Date().toISOString();
+      const [a1, a2] = await Promise.all([
+        current?.athlete1_id ? Promise.resolve(current.athlete1_id) : findAthleteIdByName(supabase, current?.athlete1_name),
+        current?.athlete2_id ? Promise.resolve(current.athlete2_id) : findAthleteIdByName(supabase, current?.athlete2_name),
+      ]);
+      const payload: Record<string, unknown> = {
+        score_athlete1: `${pts1}|${pen1}`,
+        score_athlete2: `${pts2}|${pen2}`,
+        winner_name: winnerName,
+        status,
+        notes,
+        updated_at: nowIso,
+      };
+      if (a1) payload.athlete1_id = a1;
+      if (a2) payload.athlete2_id = a2;
+      if (status === 'in_progress' && !current?.started_at) payload.started_at = nowIso;
+      if (status === 'completed') payload.ended_at = nowIso;
       const { error } = await supabase
         .from('kyorugi_match_pairings')
-        .update({
-          score_athlete1: `${pts1}|${pen1}`,
-          score_athlete2: `${pts2}|${pen2}`,
-          winner_name: winnerName,
-          status,
-          notes,
-          updated_at: new Date().toISOString(),
-        })
+        .update(payload)
         .eq('id', id);
       if (error) throw error;
       addToast('Résultat Kyorugi enregistré', 'success');
@@ -741,7 +809,24 @@ export default function StaffLiveMatchResultsPage() {
     } finally {
       setSaving(false);
     }
-  }, [selectedCompId, loadData]);
+  }, [selectedCompId, loadData, kyorugiMatches]);
+
+  const logKyorugiEvent = useCallback(async (match: KyorugiMatch, ev: BoutEventInput) => {
+    const errMsg = await insertBoutEvent(
+      supabase,
+      {
+        pairingId: match.id,
+        competitionId: match.competition_id,
+        redAthleteId: match.athlete1_id,
+        redAthleteName: match.athlete1_name,
+        blueAthleteId: match.athlete2_id,
+        blueAthleteName: match.athlete2_name,
+      },
+      ev,
+      { id: user?.id ?? null, name: user?.email ?? null },
+    );
+    if (errMsg) addToast(errMsg, 'error');
+  }, [supabase, user, addToast]);
 
   // ── Save Poomsae score ─────────────────────────────────────────────────────
   const savePoomsaeScore = useCallback(async (
@@ -1028,6 +1113,7 @@ export default function StaffLiveMatchResultsPage() {
                       key={match.id}
                       match={match}
                       onSave={saveKyorugiMatch}
+                      onLogEvent={logKyorugiEvent}
                       saving={saving}
                     />
                   ))

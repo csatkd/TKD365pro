@@ -431,7 +431,7 @@ export default function TKD365LandingPage() {
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight">
                 <span className="text-white">La plateforme</span>
                 <br />
-                <span className="text-gradient-og">tout-en-un</span>
+                <span className="text-gradient-og">tout en un</span>
                 <br />
                 <span className="text-white">du Taekwondo</span>
               </h1>

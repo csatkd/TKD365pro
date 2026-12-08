@@ -213,11 +213,21 @@ function MatchCard({ match, canEdit, onEdit }: { match: BracketMatch; canEdit: b
   const blueWon = match.winner_side === 'blue';
   const isLive = match.match_status === 'in_progress';
   const isDone = match.match_status === 'completed';
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [targeted, setTargeted] = useState(false);
+
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get('matchId');
+    if (target && target === match.id) {
+      setTargeted(true);
+      cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [match.id]);
 
   return (
-    <div className={`bg-white rounded-xl border overflow-hidden transition-all duration-200 ${
-      isLive ? 'border-orange-300 shadow-lg shadow-orange-100 ring-1 ring-orange-200' :
-      isDone ? 'border-emerald-200' : 'border-slate-200'
+    <div ref={cardRef} id={`match-${match.id}`} className={`bg-white rounded-xl border overflow-hidden transition-all duration-200 ${
+      targeted ? 'border-primary-500 ring-2 ring-primary-400 shadow-lg' :
+      isLive ? 'border-orange-300 shadow-lg shadow-orange-100 ring-1 ring-orange-200': isDone ?'border-emerald-200' : 'border-slate-200'
     }`}>
       {/* Match header */}
       <div className={`flex items-center justify-between px-3 py-1.5 border-b ${isLive ? 'bg-orange-50 border-orange-100' : isDone ? 'bg-emerald-50 border-emerald-100' : 'bg-slate-50 border-slate-100'}`}>
@@ -554,7 +564,8 @@ export default function LiveBracketViewPage() {
         .limit(20);
       if (data && data.length > 0) {
         setCompetitions(data);
-        setSelectedComp(data[0]);
+        const requestedId = new URLSearchParams(window.location.search).get('competitionId');
+        setSelectedComp(data.find((c: Competition) => c.id === requestedId) ?? data[0]);
       }
     };
     load();

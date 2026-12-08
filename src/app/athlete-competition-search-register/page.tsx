@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Trophy, Calendar, MapPin, Clock, ChevronRight, ChevronLeft, CheckCircle2, Search, Scale, Loader2, Swords, Star, Layers, Check, AlertTriangle, User, Hash, Medal, LayoutGrid, X, Info, RefreshCw, Zap, Target } from 'lucide-react';
+import { Trophy, Calendar, MapPin, Clock, ChevronRight, ChevronLeft, CheckCircle2, Search, Scale, Loader2, Swords, Star, Layers, Check, AlertTriangle, User, Hash, Medal, LayoutGrid, X, Info, RefreshCw, Zap, Target, XCircle, Hourglass, Trash2, ListChecks } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +48,8 @@ interface AthleteProfile {
   license_no: string;
   belt: string;
   gender: string;
+  age: number | null;
+  weight: string;
 }
 
 interface BracketSlot {
@@ -60,6 +62,70 @@ interface BracketSlot {
 }
 
 type Step = 'search' | 'category' | 'confirm' | 'done';
+
+type RegistrationStatus = 'pending' | 'approved' | 'rejected' | 'waitlisted';
+
+interface MyRegistration {
+  id: string;
+  competition_id: string;
+  category_id: string | null;
+  category_name: string | null;
+  age_category: string;
+  weight_category: string;
+  discipline: string;
+  registration_status: RegistrationStatus;
+  status_reason: string | null;
+  created_at: string;
+  competitions: { name: string; date_start: string; city: string } | null;
+}
+
+const STATUS_CONFIG: Record<RegistrationStatus, { label: string; badge: string; icon: React.ReactNode }> = {
+  pending: { label: 'En attente', badge: 'text-amber-700 bg-amber-50 border-amber-200', icon: <Hourglass className="w-3 h-3" /> },
+  approved: { label: 'Approuvée', badge: 'text-green-700 bg-green-50 border-green-200', icon: <CheckCircle2 className="w-3 h-3" /> },
+  rejected: { label: 'Refusée', badge: 'text-red-700 bg-red-50 border-red-200', icon: <XCircle className="w-3 h-3" /> },
+  waitlisted: { label: 'Liste d\'attente', badge: 'text-blue-700 bg-blue-50 border-blue-200', icon: <Clock className="w-3 h-3" /> },
+};
+
+const AGE_RANGES: Record<string, [number, number]> = {
+  poussin: [6, 7],
+  benjamin: [8, 9],
+  minime: [10, 11],
+  cadet: [12, 14],
+  junior: [15, 17],
+  senior: [18, 200],
+  master: [30, 200],
+};
+
+function normalizeGender(g: string | null | undefined): 'H' | 'F' {
+  const v = (g || 'H').trim().toUpperCase();
+  return v === 'F' || v === 'FEMME' || v === 'FEMALE' ? 'F' : 'H';
+}
+
+/** Returns the reasons why the athlete profile does not match the category (empty = match). */
+function getProfileMismatches(profile: AthleteProfile | null, cat: CompetitionCategory): string[] {
+  if (!profile) return ['Profil athlète introuvable'];
+  const reasons: string[] = [];
+
+  if (cat.gender && cat.gender !== 'Mixte' && cat.gender !== normalizeGender(profile.gender)) {
+    reasons.push('Genre différent de la catégorie');
+  }
+
+  const key = (cat.age_group || '').trim().toLowerCase();
+  if (key && !['open', 'tous', 'all'].includes(key)) {
+    const range = AGE_RANGES[key];
+    if (!profile.age || profile.age <= 0) reasons.push('Âge du profil non renseigné');
+    else if (range && (profile.age < range[0] || profile.age > range[1])) reasons.push(`Âge hors du groupe ${cat.age_group}`);
+  }
+
+  const isWeighted = (cat.weight_min ?? 0) > 0 || (cat.weight_max ?? 999) < 999;
+  if (cat.comp_type?.toLowerCase() === 'kyorugi' && isWeighted) {
+    const w = parseFloat((profile.weight || '').replace(',', '.').replace(/[^0-9.]/g, ''));
+    if (!w || w <= 0) reasons.push('Poids du profil non renseigné');
+    else if (w < (cat.weight_min ?? 0) || w > (cat.weight_max ?? 999)) reasons.push(`Poids hors de la catégorie ${cat.weight_label || ''}`.trim());
+  }
+
+  return reasons;
+}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -266,18 +332,53 @@ export default function AthleteCompetitionSearchRegister() {
   const [selectedCategory, setSelectedCategory] = useState<CompetitionCategory | null>(null);
   const [bracketPreview, setBracketPreview] = useState<BracketSlot[]>([]);
   const [confirmedEntryId, setConfirmedEntryId] = useState<string | null>(null);
+  const [resultStatus, setResultStatus] = useState<RegistrationStatus>('pending');
+  const [resultReason, setResultReason] = useState<string>('');
+  const [myRegistrations, setMyRegistrations] = useState<MyRegistration[]>([]);
+  const [loadingRegistrations, setLoadingRegistrations] = useState(false);
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
 
   // ─── Load data ──────────────────────────────────────────────────────────────
 
   const loadAthleteProfile = useCallback(async () => {
     if (!user) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('athletes')
-      .select('id, full_name, license_no, belt, gender')
+      .select('id, name, license_no, belt, gender, age, weight')
       .eq('user_id', user.id)
       .maybeSingle();
-    if (data) setAthleteProfile(data);
-  }, [user, supabase]);
+    if (error) {
+      showToast(error.message || 'Erreur lors du chargement du profil athlète', 'error');
+      return;
+    }
+    if (data) {
+      setAthleteProfile({
+        id: data.id,
+        full_name: data.name,
+        license_no: data.license_no,
+        belt: data.belt ?? '',
+        gender: data.gender ?? 'H',
+        age: data.age ?? null,
+        weight: data.weight ?? '',
+      });
+    }
+  }, [user, supabase, showToast]);
+
+  const loadMyRegistrations = useCallback(async () => {
+    if (!user) return;
+    setLoadingRegistrations(true);
+    const { data, error } = await supabase
+      .from('competition_athlete_registrations')
+      .select('id, competition_id, category_id, category_name, age_category, weight_category, discipline, registration_status, status_reason, created_at, competitions(name, date_start, city)')
+      .eq('registered_by', user.id)
+      .order('created_at', { ascending: false });
+    if (error) {
+      showToast(error.message || 'Erreur lors du chargement de vos inscriptions', 'error');
+    } else {
+      setMyRegistrations((data as unknown as MyRegistration[]) || []);
+    }
+    setLoadingRegistrations(false);
+  }, [user, supabase, showToast]);
 
   const loadCompetitions = useCallback(async () => {
     setLoading(true);
@@ -307,7 +408,26 @@ export default function AthleteCompetitionSearchRegister() {
   useEffect(() => {
     loadAthleteProfile();
     loadCompetitions();
-  }, [loadAthleteProfile, loadCompetitions]);
+    loadMyRegistrations();
+  }, [loadAthleteProfile, loadCompetitions, loadMyRegistrations]);
+
+  // Live status updates (approve / reject / waitlist) for the athlete's own rows
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`my_registrations_${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'competition_athlete_registrations', filter: `registered_by=eq.${user.id}` },
+        () => {
+          loadMyRegistrations();
+        }
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user, supabase, loadMyRegistrations]);
 
   // ─── Filtered competitions ──────────────────────────────────────────────────
 
@@ -340,39 +460,63 @@ export default function AthleteCompetitionSearchRegister() {
 
   const handleSubmitRegistration = async () => {
     if (!selectedComp || !selectedCategory || !athleteProfile) {
-      showToast('Données manquantes pour l\'inscription', 'error');
+      showToast('Profil athlète introuvable : complétez votre profil avant de vous inscrire', 'error');
       return;
     }
     setSubmitting(true);
     try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData?.user) throw new Error('Veuillez vous connecter pour vous inscrire');
+
       const { data, error } = await supabase
-        .from('athlete_competition_entries')
+        .from('competition_athlete_registrations')
         .insert({
-          athlete_id: athleteProfile.id,
           competition_id: selectedComp.id,
-          competition_name: selectedComp.name,
-          competition_type: selectedComp.comp_type,
-          competition_date: selectedComp.date_start,
-          location: selectedComp.city || selectedComp.venue,
+          athlete_id: athleteProfile.id,
+          athlete_name: athleteProfile.full_name,
           category_id: selectedCategory.id,
           category_name: selectedCategory.name,
+          age_category: selectedCategory.age_group,
           weight_category: selectedCategory.weight_label,
-          entry_status: 'pending',
-          payment_status: 'en_attente',
-          entry_fee: 0,
+          discipline: (selectedCategory.comp_type || selectedComp.comp_type || 'kyorugi').toLowerCase(),
         })
-        .select('id')
+        .select('id, registration_status, status_reason')
         .single();
 
-      if (error) throw error;
+      if (error) {
+        if (error.code === '23505') {
+          throw new Error('Vous êtes déjà inscrit à cette catégorie');
+        }
+        throw error;
+      }
       setConfirmedEntryId(data?.id || null);
-      showToast('Inscription soumise avec succès !', 'success');
+      setResultStatus((data?.registration_status as RegistrationStatus) || 'pending');
+      setResultReason(data?.status_reason || '');
+      showToast(
+        data?.registration_status === 'approved' ?'Inscription approuvée automatiquement !' :'Inscription enregistrée',
+        'success'
+      );
       setStep('done');
+      loadMyRegistrations();
     } catch (err: any) {
-      showToast(err.message || 'Erreur lors de l\'inscription', 'error');
+      showToast(err?.message || 'Erreur lors de l\'inscription', 'error');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleWithdraw = async (id: string) => {
+    setWithdrawingId(id);
+    const { error } = await supabase
+      .from('competition_athlete_registrations')
+      .delete()
+      .eq('id', id);
+    if (error) showToast(error.message || 'Impossible de retirer l\'inscription', 'error');
+    else {
+      showToast('Inscription retirée', 'success');
+      setMyRegistrations(prev => prev.filter(r => r.id !== id));
+    }
+    setWithdrawingId(null);
   };
 
   const handleReset = () => {
@@ -381,6 +525,8 @@ export default function AthleteCompetitionSearchRegister() {
     setSelectedCategory(null);
     setBracketPreview([]);
     setConfirmedEntryId(null);
+    setResultStatus('pending');
+    setResultReason('');
     setSearchQuery('');
     setFilterDiscipline('all');
   };
@@ -479,6 +625,57 @@ export default function AthleteCompetitionSearchRegister() {
               </button>
             </div>
 
+            {/* My registrations (own rows only) */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                  <ListChecks className="w-4 h-4 text-primary" />
+                  Mes inscriptions
+                </h3>
+                <span className="text-xs text-slate-400">{myRegistrations.length}</span>
+              </div>
+              {loadingRegistrations ? (
+                <div className="flex items-center justify-center py-6 gap-2">
+                  <Loader2 className="w-4 h-4 text-primary animate-spin" />
+                  <span className="text-xs text-slate-500">Chargement…</span>
+                </div>
+              ) : myRegistrations.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-6">Aucune inscription pour le moment.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {myRegistrations.map(r => {
+                    const sc = STATUS_CONFIG[r.registration_status] || STATUS_CONFIG.pending;
+                    return (
+                      <li key={r.id} className="px-5 py-3 flex items-center gap-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold text-slate-800 truncate">{r.competitions?.name || 'Compétition'}</p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {r.category_name || '—'}{r.weight_category ? ` · ${r.weight_category}` : ''}{r.age_category ? ` · ${r.age_category}` : ''}
+                          </p>
+                          {r.status_reason && (
+                            <p className="text-xs text-slate-400 mt-0.5 truncate">{r.status_reason}</p>
+                          )}
+                        </div>
+                        <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${sc.badge}`}>
+                          {sc.icon} {sc.label}
+                        </span>
+                        {r.registration_status !== 'rejected' && (
+                          <button
+                            onClick={() => handleWithdraw(r.id)}
+                            disabled={withdrawingId === r.id}
+                            title="Retirer l'inscription"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                          >
+                            {withdrawingId === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
             {/* Competition list */}
             {loading ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
@@ -558,7 +755,9 @@ export default function AthleteCompetitionSearchRegister() {
               ) : (
                 <div className="grid gap-3">
                   {categories.map(cat => {
-                    const isGenderMatch = !athleteProfile?.gender || !cat.gender || cat.gender === 'mixed' || cat.gender.toLowerCase() === athleteProfile.gender?.toLowerCase();
+                    const mismatches = getProfileMismatches(athleteProfile, cat);
+                    const isGenderMatch = !athleteProfile?.gender || !cat.gender || cat.gender === 'Mixte' || cat.gender === normalizeGender(athleteProfile.gender);
+                    const isMatch = mismatches.length === 0;
                     return (
                       <button
                         key={cat.id}
@@ -606,8 +805,16 @@ export default function AthleteCompetitionSearchRegister() {
                             </div>
                           </div>
                           {isGenderMatch && (
-                            <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary group-hover:text-white transition-all">
-                              <ChevronRight className="w-4 h-4 text-primary group-hover:text-white" />
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                              <span
+                                title={isMatch ? 'Votre profil correspond : approbation automatique' : mismatches.join(' ; ')}
+                                className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${isMatch ? 'text-green-700 bg-green-50 border-green-200' : 'text-amber-700 bg-amber-50 border-amber-200'}`}
+                              >
+                                {isMatch ? 'Approbation auto' : 'Validation requise'}
+                              </span>
+                              <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary group-hover:text-white transition-all">
+                                <ChevronRight className="w-4 h-4 text-primary group-hover:text-white" />
+                              </div>
                             </div>
                           )}
                           {!isGenderMatch && (
@@ -771,16 +978,19 @@ export default function AthleteCompetitionSearchRegister() {
         {step === 'done' && selectedComp && selectedCategory && (
           <div className="space-y-5">
             {/* Success banner */}
-            <div className="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-2xl p-8 text-center">
-              <div className="w-16 h-16 rounded-2xl bg-green-100 flex items-center justify-center mx-auto mb-4">
-                <CheckCircle2 className="w-8 h-8 text-green-600" />
+            <div className={`border rounded-2xl p-8 text-center ${resultStatus === 'approved' ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200' : resultStatus === 'waitlisted' ? 'bg-gradient-to-br from-blue-50 to-sky-50 border-blue-200' : 'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200'}`}>
+              <div className="w-16 h-16 rounded-2xl bg-white/70 flex items-center justify-center mx-auto mb-4">
+                {resultStatus === 'approved' ? <CheckCircle2 className="w-8 h-8 text-green-600" /> : resultStatus === 'waitlisted' ? <Clock className="w-8 h-8 text-blue-600" /> : <Hourglass className="w-8 h-8 text-amber-600" />}
               </div>
-              <h2 className="text-xl font-bold text-green-800 mb-2">Inscription soumise !</h2>
-              <p className="text-sm text-green-600 max-w-sm mx-auto">
-                Votre demande d'inscription à <strong>{selectedComp.name}</strong> a été enregistrée. Elle sera examinée par le staff de la compétition.
+              <h2 className="text-xl font-bold text-slate-800 mb-2">
+                {resultStatus === 'approved' ? 'Inscription approuvée !' : resultStatus === 'waitlisted' ? 'Inscription en liste d\'attente' : 'Inscription soumise !'}
+              </h2>
+              <p className="text-sm text-slate-600 max-w-sm mx-auto">
+                Votre inscription à <strong>{selectedComp.name}</strong> a été enregistrée.
+                {resultReason ? ` ${resultReason}.` : ''}
               </p>
               {confirmedEntryId && (
-                <p className="mt-3 text-xs text-green-500 font-mono">Référence : {confirmedEntryId.slice(0, 8).toUpperCase()}</p>
+                <p className="mt-3 text-xs text-slate-500 font-mono">Référence : {confirmedEntryId.slice(0, 8).toUpperCase()}</p>
               )}
             </div>
 
@@ -802,8 +1012,8 @@ export default function AthleteCompetitionSearchRegister() {
                 </div>
                 <div className="bg-slate-50 rounded-xl p-3">
                   <p className="text-xs text-slate-400 mb-0.5">Statut</p>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                    <Clock className="w-3 h-3" /> En attente
+                  <span className={`inline-flex items-center gap-1 text-xs font-semibold border px-2 py-0.5 rounded-full ${STATUS_CONFIG[resultStatus].badge}`}>
+                    {STATUS_CONFIG[resultStatus].icon} {STATUS_CONFIG[resultStatus].label}
                   </span>
                 </div>
               </div>

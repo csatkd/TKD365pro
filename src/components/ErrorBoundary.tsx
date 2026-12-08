@@ -16,6 +16,35 @@ interface ErrorBoundaryProps {
   onReset?: () => void;
 }
 
+const CHUNK_RELOAD_KEY = 'tkd365-chunk-reload-at';
+
+function isChunkLoadError(error: Error | null | undefined): boolean {
+  if (!error) return false;
+  const name = (error.name || '').toLowerCase();
+  const msg = (error.message || '').toLowerCase();
+  return (
+    name === 'chunkloaderror' || msg.includes('loading chunk') ||
+    msg.includes('chunkloaderror') ||
+    msg.includes('loading css chunk') ||
+    msg.includes('failed to fetch dynamically imported module')
+  );
+}
+
+function tryChunkRecoveryReload(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    const now = Date.now();
+    // Only auto-reload once every 30 seconds to avoid reload loops
+    if (now - last < 30000) return false;
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+    window.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function classifyError(error: Error): { isAuthError: boolean; isRedirectError: boolean } {
   const msg = (error?.message || '').toLowerCase();
   const isAuthError =
@@ -56,6 +85,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     this.setState({ errorInfo });
+    if (isChunkLoadError(error)) {
+      // Stale/missing chunk (new deploy or network drop) — reload once to fetch fresh chunks
+      tryChunkRecoveryReload();
+      return;
+    }
     // Log to console for debugging (non-auth errors only)
     const { isAuthError } = classifyError(error);
     if (!isAuthError) {
@@ -103,6 +137,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     if (this.props.fallback) return this.props.fallback;
 
     const { isAuthError, isRedirectError, error } = this.state;
+    const isChunkError = isChunkLoadError(error);
 
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -114,20 +149,24 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           </div>
 
           <h2 className="text-xl font-800 text-navy-900 mb-2">
-            {isAuthError
+            {isChunkError
+              ? 'Mise à jour de la page requise'
+              : isAuthError
               ? 'Erreur d\'authentification'
               : isRedirectError
               ? 'Erreur de navigation' :'Une erreur est survenue'}
           </h2>
 
           <p className="text-sm text-navy-500 mb-6 leading-relaxed">
-            {isAuthError
+            {isChunkError
+              ? 'Impossible de charger cette page. Vérifiez votre connexion internet, puis rechargez la page.'
+              : isAuthError
               ? 'Votre session a expiré ou est invalide. Veuillez vous reconnecter pour continuer.'
               : isRedirectError
               ? 'La redirection a échoué. Cela peut être dû à un problème de session ou de middleware.' :'Une erreur inattendue s\'est produite. Veuillez réessayer ou retourner à l\'accueil.'}
           </p>
 
-          {error?.message && !isAuthError && (
+          {error?.message && !isAuthError && !isChunkError && (
             <div className="mb-5 p-3 rounded-xl bg-navy-50 border border-navy-100 text-left">
               <p className="text-xs font-600 text-navy-600 mb-1">Détails de l'erreur:</p>
               <p className="text-xs font-mono text-navy-500 break-all line-clamp-3">{error.message}</p>
@@ -142,6 +181,14 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               >
                 <LogIn size={15} />
                 Se reconnecter
+              </button>
+            ) : isChunkError ? (
+              <button
+                onClick={() => window.location.reload()}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all"
+              >
+                <RefreshCw size={15} />
+                Recharger la page
               </button>
             ) : (
               <>

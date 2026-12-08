@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
 type MatchStatus = 'scheduled' | 'in_progress' | 'completed' | 'postponed' | 'cancelled';
 type BracketStatus = 'draft' | 'seeding' | 'active' | 'completed' | 'archived';
-type DashTab = 'overview' | 'bracket' | 'upcoming' | 'results';
+type DashTab = 'mine' | 'overview' | 'bracket' | 'upcoming' | 'results';
 
 interface Competition {
   id: string;
@@ -81,6 +81,19 @@ interface DashboardStats {
   myPools: number;
 }
 
+interface LiveBout {
+  id: string;
+  red_athlete_name: string;
+  blue_athlete_name: string;
+  red_score: number;
+  blue_score: number;
+  red_gam_jeom: number;
+  blue_gam_jeom: number;
+  bout_status: string;
+  winner: string | null;
+  updated_at: string;
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const DISC_CONFIG: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode; dot: string }> = {
@@ -124,6 +137,20 @@ function getSeedBadge(seed: number) {
   return { label: `#${seed}`, cls: 'bg-slate-50 text-slate-600 border border-slate-200' };
 }
 
+function normName(s: string | null | undefined) {
+  return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function sameAthlete(a: string | null | undefined, b: string | null | undefined) {
+  const x = normName(a);
+  const y = normName(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const xs = x.split(' ').sort().join(' ');
+  const ys = y.split(' ').sort().join(' ');
+  return xs === ys;
+}
+
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function StatCard({ icon, label, value, sub, accent }: { icon: React.ReactNode; label: string; value: number | string; sub?: string; accent: string }) {
@@ -156,16 +183,17 @@ function LivePulse() {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AthleteCoachBracketDashboard() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { showToast } = useToast();
   const supabase = createClient();
 
-  const [tab, setTab] = useState<DashTab>('overview');
+  const [tab, setTab] = useState<DashTab>('mine');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<string>('');
   const [bracketSessions, setBracketSessions] = useState<BracketSession[]>([]);
   const [athleteSeedings, setAthleteSeedings] = useState<AthleteSeeding[]>([]);
   const [scheduledMatches, setScheduledMatches] = useState<ScheduledMatch[]>([]);
+  const [liveBouts, setLiveBouts] = useState<LiveBout[]>([]);
   const [stats, setStats] = useState<DashboardStats>({ totalCompetitions: 0, activeBrackets: 0, upcomingMatches: 0, completedMatches: 0, mySeedings: 0, myPools: 0 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -192,10 +220,11 @@ export default function AthleteCoachBracketDashboard() {
 
   const fetchBracketData = useCallback(async (compId: string) => {
     if (!compId) return;
-    const [sessRes, seedRes, matchRes] = await Promise.all([
+    const [sessRes, seedRes, matchRes, boutRes] = await Promise.all([
       supabase.from('bracket_generation_sessions').select('*').eq('competition_id', compId).order('created_at', { ascending: false }),
       supabase.from('bracket_athlete_seeds').select('*').eq('competition_id', compId).order('seed_number', { ascending: true }),
       supabase.from('tournament_match_calendar').select('*').eq('competition_id', compId).order('match_date', { ascending: true }).order('match_time', { ascending: true }),
+      supabase.from('referee_bouts').select('id, red_athlete_name, blue_athlete_name, red_score, blue_score, red_gam_jeom, blue_gam_jeom, bout_status, winner, updated_at').eq('competition_id', compId),
     ]);
 
     const sessions: BracketSession[] = sessRes.data || [];
@@ -205,6 +234,7 @@ export default function AthleteCoachBracketDashboard() {
     setBracketSessions(sessions);
     setAthleteSeedings(seeds);
     setScheduledMatches(matches);
+    setLiveBouts((boutRes.data as LiveBout[]) || []);
 
     const activeBrackets = sessions.filter(s => s.bracket_status === 'active').length;
     const upcomingMatches = matches.filter(m => m.status === 'scheduled' || m.status === 'in_progress').length;
@@ -255,6 +285,9 @@ export default function AthleteCoachBracketDashboard() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bracket_athlete_seeds', filter: `competition_id=eq.${selectedComp}` }, () => {
         fetchBracketData(selectedComp);
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referee_bouts', filter: `competition_id=eq.${selectedComp}` }, () => {
+        fetchBracketData(selectedComp);
+      })
       .subscribe((status) => {
         setIsOnline(status === 'SUBSCRIBED');
       });
@@ -271,6 +304,18 @@ export default function AthleteCoachBracketDashboard() {
   const upcomingMatchesList = filteredMatches.filter(m => m.status === 'scheduled');
   const completedMatchesList = filteredMatches.filter(m => m.status === 'completed');
   const selectedCompObj = competitions.find(c => c.id === selectedComp);
+
+  const myName = profile?.fullName || '';
+  const mySeeds = athleteSeedings.filter(s => sameAthlete(s.athlete_name, myName));
+  const myMatches = scheduledMatches.filter(
+    m => sameAthlete(m.athlete_a_name, myName) || sameAthlete(m.athlete_b_name, myName)
+  );
+  const findBout = (m: ScheduledMatch): LiveBout | undefined =>
+    liveBouts.find(
+      b =>
+        (sameAthlete(b.red_athlete_name, m.athlete_a_name) && sameAthlete(b.blue_athlete_name, m.athlete_b_name)) ||
+        (sameAthlete(b.red_athlete_name, m.athlete_b_name) && sameAthlete(b.blue_athlete_name, m.athlete_a_name))
+    );
 
   // ── Render ────────────────────────────────────────────────────────────────────
 
@@ -368,6 +413,7 @@ export default function AthleteCoachBracketDashboard() {
         {/* ── Tabs ── */}
         <div className="flex gap-1 bg-white rounded-xl border border-slate-200 p-1 shadow-sm w-fit">
           {([
+            { key: 'mine',     label: 'Mes matchs',      icon: <User size={13} /> },
             { key: 'overview', label: 'Vue d\'ensemble', icon: <Eye size={13} /> },
             { key: 'bracket',  label: 'Brackets',        icon: <Target size={13} /> },
             { key: 'upcoming', label: 'Matchs à venir',  icon: <Clock size={13} /> },
@@ -386,6 +432,151 @@ export default function AthleteCoachBracketDashboard() {
         </div>
 
         {/* ── Tab Content ── */}
+
+        {/* My Matches Tab */}
+        {tab === 'mine' && (
+          <div className="space-y-4">
+            {/* Bracket position */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
+                <Target size={14} className="text-violet-600" />
+                <span className="text-sm font-semibold text-slate-800">Ma position dans le bracket</span>
+              </div>
+              {mySeeds.length === 0 ? (
+                <div className="px-4 py-8 text-center">
+                  <Shield size={28} className="text-slate-200 mx-auto mb-2" />
+                  <p className="text-sm text-slate-400">Aucune position de bracket pour {myName || 'votre profil'}</p>
+                  <p className="text-xs text-slate-400 mt-1">Votre position apparaîtra dès que le bracket sera généré</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-50">
+                  {mySeeds.map(seed => {
+                    const session = bracketSessions.find(s => s.id === seed.session_id);
+                    const badge = getSeedBadge(seed.seed_number);
+                    const disc = session ? DISC_CONFIG[session.discipline] : null;
+                    return (
+                      <div key={seed.id} className="px-4 py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-bold ${badge.cls}`}>{badge.label}</span>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-slate-800 truncate">{session?.pool_label || 'Pool'}</p>
+                            <p className="text-xs text-slate-400 truncate">
+                              {session ? `${session.age_category} · ${session.gender === 'M' ? 'Hommes' : session.gender === 'F' ? 'Femmes' : 'Mixte'}` : ''}
+                              {session?.weight_min && session?.weight_max ? ` · ${session.weight_min}–${session.weight_max} kg` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          {disc && (
+                            <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium ${disc.bg} ${disc.color} border ${disc.border}`}>
+                              {disc.icon}{disc.label}
+                            </span>
+                          )}
+                          {seed.is_bye && <span className="text-xs text-slate-400 italic">BYE</span>}
+                          {seed.is_withdrawn && <span className="text-xs text-rose-600 font-medium">Retiré</span>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* My matches */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Swords size={14} className="text-red-600" />
+                  <span className="text-sm font-semibold text-slate-800">Mes matchs assignés</span>
+                  {myMatches.some(m => m.status === 'in_progress') && <LivePulse />}
+                </div>
+                <span className="text-xs text-slate-400">{myMatches.length} match{myMatches.length !== 1 ? 's' : ''}</span>
+              </div>
+              {myMatches.length === 0 ? (
+                <div className="px-4 py-10 text-center">
+                  <Calendar size={32} className="text-slate-200 mx-auto mb-2" />
+                  <p className="text-sm text-slate-400">Aucun match assigné pour le moment</p>
+                  <p className="text-xs text-slate-400 mt-1">Vos matchs, adversaires et horaires apparaîtront ici</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-50">
+                  {myMatches.map(m => {
+                    const isA = sameAthlete(m.athlete_a_name, myName);
+                    const opponent = isA ? m.athlete_b_name : m.athlete_a_name;
+                    const opponentClub = isA ? m.athlete_b_club : m.athlete_a_club;
+                    const bout = findBout(m);
+                    const mStatus = MATCH_STATUS_CONFIG[m.status];
+                    const disc = DISC_CONFIG[m.discipline];
+                    const mySeed = mySeeds.find(s => s.session_id === m.bracket_session_id);
+                    let myScore: number | null = null;
+                    let oppScore: number | null = null;
+                    let myGj = 0;
+                    let oppGj = 0;
+                    let iWon: boolean | null = null;
+                    if (bout) {
+                      const iAmRed = sameAthlete(bout.red_athlete_name, myName);
+                      myScore = iAmRed ? bout.red_score : bout.blue_score;
+                      oppScore = iAmRed ? bout.blue_score : bout.red_score;
+                      myGj = iAmRed ? bout.red_gam_jeom : bout.blue_gam_jeom;
+                      oppGj = iAmRed ? bout.blue_gam_jeom : bout.red_gam_jeom;
+                      if (bout.bout_status === 'completed' && bout.winner) {
+                        iWon = sameAthlete(bout.winner, myName) || (bout.winner === 'red' && iAmRed) || (bout.winner === 'blue' && !iAmRed);
+                      }
+                    }
+                    const showScore = bout && (bout.bout_status === 'in_progress' || bout.bout_status === 'completed');
+                    return (
+                      <div key={m.id} className={`px-4 py-4 ${m.status === 'in_progress' ? 'bg-emerald-50/50' : ''}`}>
+                        <div className="flex items-center gap-1.5 mb-2 flex-wrap">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium ${disc.bg} ${disc.color} border ${disc.border}`}>
+                            {disc.icon}{disc.label}
+                          </span>
+                          <span className="text-xs text-slate-500 font-medium">{m.pool_label}</span>
+                          <span className="text-xs text-slate-400">{m.round_label} · Match #{m.match_number}</span>
+                          {mySeed && (
+                            <span className={`px-1.5 py-0.5 rounded text-xs font-bold ${getSeedBadge(mySeed.seed_number).cls}`}>
+                              {getSeedBadge(mySeed.seed_number).label}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs text-slate-400">Adversaire</p>
+                            <p className="text-base font-bold text-slate-900 truncate">{opponent || 'À déterminer'}</p>
+                            <p className="text-xs text-slate-500 truncate">{opponentClub}</p>
+                          </div>
+                          {showScore && myScore !== null && oppScore !== null && (
+                            <div className="flex-shrink-0 text-center px-3">
+                              <div className="flex items-center gap-2 text-2xl font-extrabold tabular-nums">
+                                <span className={iWon === true ? 'text-emerald-600' : 'text-slate-900'}>{myScore}</span>
+                                <span className="text-slate-300">-</span>
+                                <span className={iWon === false ? 'text-rose-600' : 'text-slate-900'}>{oppScore}</span>
+                              </div>
+                              <p className="text-[10px] text-slate-400">Gam-Jeom {myGj} / {oppGj}</p>
+                              {iWon === true && <p className="text-xs font-semibold text-emerald-600">Victoire</p>}
+                              {iWon === false && <p className="text-xs font-semibold text-rose-600">Défaite</p>}
+                            </div>
+                          )}
+                          <div className="flex-shrink-0 text-right space-y-1">
+                            <div className="flex items-center gap-1 justify-end">
+                              <span className={`w-1.5 h-1.5 rounded-full ${mStatus.dot}`} />
+                              <span className={`text-xs font-semibold ${mStatus.color}`}>{mStatus.label}</span>
+                            </div>
+                            <p className="text-sm font-semibold text-slate-700">{fmtTime(m.match_time)}</p>
+                            <p className="text-xs text-slate-400">{fmtDate(m.match_date)}</p>
+                            <div className="flex items-center gap-1 text-xs text-slate-400 justify-end">
+                              <MapPin size={10} />
+                              <span>Ring {m.ring_number}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Overview Tab */}
         {tab === 'overview' && (

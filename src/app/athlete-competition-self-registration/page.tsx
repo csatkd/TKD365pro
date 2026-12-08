@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Trophy, Calendar, MapPin, Clock, ChevronRight, ChevronLeft, CheckCircle2, AlertCircle, Upload, FileText, Scale, User, Loader2, X, Search, Star, Swords, Layers, Info, Shield, LayoutGrid, Check, AlertTriangle, Eye, RefreshCw, ClipboardList, Zap, Medal, Hash } from 'lucide-react';
+import { Trophy, Calendar, MapPin, Clock, ChevronRight, ChevronLeft, CheckCircle2, Upload, FileText, Scale, User, Loader2, X, Search, Star, Swords, Layers, Info, Shield, LayoutGrid, Check, AlertTriangle, Eye, RefreshCw, ClipboardList, Zap, Medal, Hash } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,13 +62,23 @@ interface RegistrationEntry {
   created_at: string;
 }
 
-interface BracketMatch {
-  round: number;
-  match_number: number;
-  athlete_red: string;
-  athlete_blue: string;
-  tatami: number;
-  scheduled_time: string;
+interface BracketAssignment {
+  seedId: string;
+  competitionId: string;
+  competitionName: string;
+  competitionDate: string | null;
+  categoryName: string;
+  weightCategory: string;
+  seedNumber: number;
+  matchupSlot: number;
+  isBye: boolean;
+  totalAthletes: number;
+  sessionStatus: string;
+  discipline: string;
+  opponentName: string | null;
+  matchDate: string | null;
+  matchTime: string | null;
+  ringNumber: number | null;
 }
 
 type Step = 'browse' | 'category' | 'medical' | 'confirm' | 'confirmation';
@@ -114,15 +124,13 @@ const WIZARD_STEPS = [
   { key: 'confirm', label: 'Confirmation', icon: <Check className="w-4 h-4" /> },
 ];
 
-// ─── Mock bracket schedule ─────────────────────────────────────────────────────
+// ─── Bracket helpers ───────────────────────────────────────────────────────────
 
-function generateMockBracket(athleteName: string, categoryName: string): BracketMatch[] {
-  return [
-    { round: 1, match_number: 1, athlete_red: athleteName, athlete_blue: 'Adversaire TBD', tatami: 1, scheduled_time: '09:00' },
-    { round: 2, match_number: 5, athlete_red: athleteName, athlete_blue: 'Vainqueur Match 2', tatami: 1, scheduled_time: '10:30' },
-    { round: 3, match_number: 9, athlete_red: athleteName, athlete_blue: 'Vainqueur Match 6', tatami: 2, scheduled_time: '14:00' },
-  ];
-}
+const normalizeName = (s: string | null | undefined): string =>
+  (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+
+const CONFIRMED_ENTRY_STATUSES = ['confirmed', 'approved'];
+const CONFIRMED_SESSION_STATUSES = ['active', 'approved', 'published', 'confirmed', 'seeding', 'generated', 'locked'];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -146,9 +154,10 @@ export default function AthleteCompetitionSelfRegistration() {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [confirmedEntry, setConfirmedEntry] = useState<RegistrationEntry | null>(null);
-  const [bracketSchedule, setBracketSchedule] = useState<BracketMatch[]>([]);
+  const [bracketAssignments, setBracketAssignments] = useState<BracketAssignment[]>([]);
+  const [bracketsLoading, setBracketsLoading] = useState(false);
   const [athleteProfile, setAthleteProfile] = useState<{ id: string; full_name: string; license_no: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<'register' | 'my-registrations'>('register');
+  const [activeTab, setActiveTab] = useState<'register' | 'my-registrations' | 'my-brackets'>('register');
 
   // ─── Load data ──────────────────────────────────────────────────────────────
 
@@ -197,6 +206,84 @@ export default function AthleteCompetitionSelfRegistration() {
       .order('sort_order', { ascending: true });
     if (!error && data) setCategories(data);
   }, [supabase]);
+
+  const loadBracketAssignments = useCallback(async () => {
+    if (!athleteProfile) return;
+    setBracketsLoading(true);
+    try {
+      const { data: entries } = await supabase
+        .from('athlete_competition_entries')
+        .select('competition_id, competition_name, competition_date, category_name, weight_category, entry_status')
+        .eq('athlete_id', athleteProfile.id)
+        .in('entry_status', CONFIRMED_ENTRY_STATUSES);
+
+      const confirmed = entries || [];
+      if (confirmed.length === 0) {
+        setBracketAssignments([]);
+        return;
+      }
+      const compIds = Array.from(new Set(confirmed.map((e) => e.competition_id as string)));
+      const myName = normalizeName(athleteProfile.full_name);
+
+      const [seedsRes, sessionsRes, matchesRes] = await Promise.all([
+        supabase.from('bracket_athlete_seeds').select('*').in('competition_id', compIds),
+        supabase.from('bracket_generation_sessions').select('*').in('competition_id', compIds),
+        supabase.from('tournament_match_calendar').select('*').in('competition_id', compIds),
+      ]);
+
+      const seeds = (seedsRes.data || []) as Record<string, any>[];
+      const sessions = (sessionsRes.data || []) as Record<string, any>[];
+      const matches = (matchesRes.data || []) as Record<string, any>[];
+
+      const result: BracketAssignment[] = [];
+      for (const seed of seeds) {
+        if (normalizeName(seed.athlete_name) !== myName) continue;
+        const session = sessions.find((s) => s.id === seed.session_id);
+        if (!session || !CONFIRMED_SESSION_STATUSES.includes(String(session.status || '').toLowerCase())) continue;
+        const entry = confirmed.find((e) => e.competition_id === seed.competition_id);
+        const myMatch = matches
+          .filter(
+            (m) =>
+              m.competition_id === seed.competition_id &&
+              (normalizeName(m.athlete_a_name) === myName || normalizeName(m.athlete_b_name) === myName) &&
+              m.status !== 'completed'
+          )
+          .sort((a, b) => `${a.match_date || ''}${a.match_time || ''}`.localeCompare(`${b.match_date || ''}${b.match_time || ''}`))[0];
+        const opponent = myMatch
+          ? normalizeName(myMatch.athlete_a_name) === myName
+            ? myMatch.athlete_b_name
+            : myMatch.athlete_a_name
+          : null;
+        result.push({
+          seedId: String(seed.id),
+          competitionId: String(seed.competition_id),
+          competitionName: entry?.competition_name || '—',
+          competitionDate: entry?.competition_date || null,
+          categoryName: session.category_name || entry?.category_name || '—',
+          weightCategory: seed.weight_category || entry?.weight_category || '—',
+          seedNumber: Number(seed.seed_number) || 0,
+          matchupSlot: Number(seed.matchup_slot) || 0,
+          isBye: !!seed.is_bye,
+          totalAthletes: Number(session.total_athletes) || 0,
+          sessionStatus: String(session.status || ''),
+          discipline: session.discipline || '',
+          opponentName: opponent || null,
+          matchDate: myMatch?.match_date || null,
+          matchTime: myMatch?.match_time || null,
+          ringNumber: myMatch?.ring_number ?? null,
+        });
+      }
+      setBracketAssignments(result);
+    } catch {
+      showToast('Erreur lors du chargement des brackets', 'error');
+    } finally {
+      setBracketsLoading(false);
+    }
+  }, [athleteProfile, supabase, showToast]);
+
+  useEffect(() => {
+    if (athleteProfile) loadBracketAssignments();
+  }, [athleteProfile, loadBracketAssignments]);
 
   useEffect(() => {
     loadAthleteProfile();
@@ -311,7 +398,6 @@ export default function AthleteCompetitionSelfRegistration() {
       if (error) throw error;
 
       setConfirmedEntry(data);
-      setBracketSchedule(generateMockBracket(athleteProfile.full_name, selectedCategory.name));
       setStep('confirmation');
       await loadMyRegistrations();
       showToast('Inscription soumise avec succès !', 'success');
@@ -330,7 +416,6 @@ export default function AthleteCompetitionSelfRegistration() {
     setMedicalFile(null);
     setMedicalPreview(null);
     setConfirmedEntry(null);
-    setBracketSchedule([]);
   };
 
   // ─── Filtered competitions ───────────────────────────────────────────────────
@@ -382,10 +467,76 @@ export default function AthleteCompetitionSelfRegistration() {
             >
               <span className="flex items-center gap-2"><ClipboardList className="w-4 h-4" />Mes inscriptions {myRegistrations.length > 0 && <span className="bg-blue-100 text-blue-700 text-xs px-1.5 py-0.5 rounded-full">{myRegistrations.length}</span>}</span>
             </button>
+            <button
+              onClick={() => { setActiveTab('my-brackets'); loadBracketAssignments(); }}
+              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === 'my-brackets' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50'}`}
+            >
+              <span className="flex items-center gap-2"><Hash className="w-4 h-4" />Mes brackets {bracketAssignments.length > 0 && <span className="bg-blue-100 text-blue-700 text-xs px-1.5 py-0.5 rounded-full">{bracketAssignments.length}</span>}</span>
+            </button>
           </div>
         </div>
 
-        {/* ── MY REGISTRATIONS TAB ── */}
+        {/* ── MY BRACKETS TAB ── */}
+        {activeTab === 'my-brackets' && (
+          <div className="space-y-4">
+            {bracketsLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+              </div>
+            ) : bracketAssignments.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
+                <Hash className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                <p className="text-slate-500 font-medium">Aucune affectation de bracket confirmée</p>
+                <p className="text-slate-400 text-sm mt-1">Votre position apparaîtra ici une fois votre inscription validée et le tirage au sort publié</p>
+                <button onClick={loadBracketAssignments} className="mt-4 flex items-center gap-2 mx-auto px-4 py-2 bg-slate-100 text-slate-600 rounded-lg text-sm hover:bg-slate-200 transition-colors">
+                  <RefreshCw className="w-4 h-4" />Actualiser
+                </button>
+              </div>
+            ) : (
+              bracketAssignments.map((b) => (
+                <div key={b.seedId} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                  <div className="flex items-start justify-between gap-4 flex-wrap">
+                    <div>
+                      <h3 className="font-semibold text-slate-900">{b.competitionName}</h3>
+                      <p className="text-sm text-slate-500 mt-0.5">{b.categoryName} — {b.weightCategory}</p>
+                      <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" />{b.competitionDate ? new Date(b.competitionDate).toLocaleDateString('fr-FR') : '—'}
+                      </p>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700">
+                      <CheckCircle2 className="w-3.5 h-3.5" />Bracket confirmé
+                    </span>
+                  </div>
+                  <div className="grid sm:grid-cols-4 gap-3 mt-4 text-sm">
+                    <div className="bg-slate-50 rounded-xl p-3">
+                      <p className="text-xs text-slate-500">Tête de série</p>
+                      <p className="font-semibold text-slate-900">#{b.seedNumber || '—'}</p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl p-3">
+                      <p className="text-xs text-slate-500">Position (slot)</p>
+                      <p className="font-semibold text-slate-900">{b.matchupSlot || '—'}{b.isBye ? ' · Bye' : ''}</p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl p-3">
+                      <p className="text-xs text-slate-500">Athlètes dans le bracket</p>
+                      <p className="font-semibold text-slate-900">{b.totalAthletes || '—'}</p>
+                    </div>
+                    <div className="bg-slate-50 rounded-xl p-3">
+                      <p className="text-xs text-slate-500">Prochain adversaire</p>
+                      <p className="font-semibold text-slate-900 truncate">{b.opponentName || 'À déterminer'}</p>
+                    </div>
+                  </div>
+                  {(b.matchDate || b.matchTime || b.ringNumber !== null) && (
+                    <div className="flex items-center gap-4 mt-3 text-xs text-slate-500 flex-wrap">
+                      {b.matchDate && <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{new Date(b.matchDate).toLocaleDateString('fr-FR')}</span>}
+                      {b.matchTime && <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{b.matchTime}</span>}
+                      {b.ringNumber !== null && <span className="flex items-center gap-1"><LayoutGrid className="w-3.5 h-3.5" />Tatami {b.ringNumber}</span>}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
         {activeTab === 'my-registrations' && (
           <div className="space-y-4">
             {myRegistrations.length === 0 ? (
@@ -832,44 +983,24 @@ export default function AthleteCompetitionSelfRegistration() {
               </div>
             </div>
 
-            {/* Bracket schedule preview */}
-            {bracketSchedule.length > 0 && (
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-slate-100 flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center">
-                    <Hash className="w-4 h-4 text-indigo-600" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900">Planning des matchs (prévisionnel)</h3>
-                    <p className="text-xs text-slate-500">Bracket généré — sujet à modification</p>
-                  </div>
+            {/* Bracket assignment notice */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-5 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center flex-shrink-0">
+                  <Hash className="w-4 h-4 text-indigo-600" />
                 </div>
-                <div className="p-5 space-y-3">
-                  {bracketSchedule.map((match, i) => (
-                    <div key={i} className="flex items-center gap-4 p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-xs font-bold text-indigo-700">R{match.round}</span>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 text-sm">
-                          <span className="font-medium text-slate-900 truncate">{match.athlete_red}</span>
-                          <span className="text-slate-400 text-xs font-bold">VS</span>
-                          <span className="text-slate-600 truncate">{match.athlete_blue}</span>
-                        </div>
-                        <p className="text-xs text-slate-400 mt-0.5">Match #{match.match_number} — Tatami {match.tatami}</p>
-                      </div>
-                      <div className="flex items-center gap-1 text-xs text-slate-500 flex-shrink-0">
-                        <Clock className="w-3.5 h-3.5" />{match.scheduled_time}
-                      </div>
-                    </div>
-                  ))}
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2 mt-2">
-                    <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                    <p className="text-xs text-amber-700">Le planning définitif sera publié après validation des inscriptions et tirage au sort officiel.</p>
-                  </div>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-slate-900">Affectation de bracket</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Votre position dans le bracket sera disponible après validation de votre inscription et tirage au sort officiel.</p>
+                  <button
+                    onClick={() => setActiveTab('my-brackets')}
+                    className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-medium hover:bg-indigo-100 transition-colors"
+                  >
+                    <Hash className="w-3.5 h-3.5" />Voir mes brackets
+                  </button>
                 </div>
               </div>
-            )}
+            </div>
 
             {/* Next steps */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">

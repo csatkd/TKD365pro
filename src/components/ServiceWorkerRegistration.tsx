@@ -9,7 +9,7 @@ export default function ServiceWorkerRegistration() {
     // poisoned /_next/ chunks from previous deploys.
     if ('caches' in window) {
       caches.keys()?.then((keys) => {
-        keys?.filter((k) => k?.startsWith('tkd365-') && k !== 'tkd365-v4')?.forEach((k) => caches.delete(k));
+        keys?.filter((k) => k?.startsWith('tkd365-') && k !== 'tkd365-v5')?.forEach((k) => caches.delete(k));
       });
     }
 
