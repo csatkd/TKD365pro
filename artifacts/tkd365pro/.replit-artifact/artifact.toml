@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "TKD365 Pro"
+description = "A Taekwondo federation and competition-management platform for athletes, coaches, clubs, referees, and administrators, with registration, live scoring, results, analytics, and operational dashboards."
+version = "1.0.0"
+id = "artifacts/tkd365pro"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18952
+
+[services.development]
+run = "pnpm --filter @workspace/tkd365pro run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/tkd365pro", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/tkd365pro/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18952"
+BASE_PATH = "/"

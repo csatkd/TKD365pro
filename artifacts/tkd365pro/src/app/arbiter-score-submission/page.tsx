@@ -1,0 +1,1072 @@
+'use client';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import TopBar from '@/components/TopBar';
+import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
+import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
+import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Trophy, Flag, X, ChevronDown, Target, Crown, RotateCcw, Play, Pause, Send } from 'lucide-react';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+type MatchType = 'kyorugi' | 'poomsae' | 'casse';
+type BoutStatus = 'pending' | 'in_progress' | 'paused' | 'completed';
+type BoutWinner = 'red' | 'blue' | 'draw' | 'none';
+type DecisionType = 'points' | 'gam_jeom' | 'superiority' | 'disqualification' | 'withdrawal' | 'knockout';
+
+interface Competition { id: string; name: string; }
+interface TatamiSlot {
+  id: string;
+  competition_id: string;
+  tatami_number: number;
+  category_name: string;
+  match_id: string;
+  red_athlete: string;
+  blue_athlete: string;
+  round_name: string;
+  scheduled_time: string;
+  slot_status: string;
+}
+
+// Kyorugi bout state
+interface KyorugiState {
+  red_score: number;
+  blue_score: number;
+  red_gam_jeom: number;
+  blue_gam_jeom: number;
+  red_punch: number;
+  red_kick_body: number;
+  red_kick_head: number;
+  blue_punch: number;
+  blue_kick_body: number;
+  blue_kick_head: number;
+  round: number;
+  time_remaining: number;
+  is_running: boolean;
+  winner: BoutWinner;
+  decision: DecisionType;
+  notes: string;
+}
+
+// Poomsae athlete score
+interface PoomsaeAthleteScore {
+  athlete_name: string;
+  club: string;
+  poomsae_name: string;
+  accuracy: number;
+  presentation: number;
+  deduction: number;
+}
+
+// Cassé (breaking) attempt
+interface CasseAttempt {
+  athlete_name: string;
+  club: string;
+  technique: string;
+  board_thickness: string;
+  boards_broken: number;
+  boards_attempted: number;
+  power_score: number;
+  technique_score: number;
+  success: boolean;
+  notes: string;
+}
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+const GAM_JEOM_DISQ = 10;
+const SUPERIORITY_GAP = 12;
+
+const PUNCH_POINTS = 1;
+const KICK_BODY_POINTS = 2;
+const KICK_HEAD_POINTS = 3;
+
+const DECISION_LABELS: Record<DecisionType, string> = {
+  points: 'Points',
+  gam_jeom: 'Gam-Jeom',
+  superiority: 'Supériorité technique',
+  disqualification: 'Disqualification',
+  withdrawal: 'Abandon',
+  knockout: 'KO / Blessure',
+};
+
+const TECHNIQUES_CASSE = [
+  'Coup de pied retourné', 'Coup de pied sauté', 'Coup de pied retourné sauté',
+  'Coup de pied 540°', 'Coup de pied axe', 'Coup de pied latéral',
+  'Coup de pied circulaire', 'Coup de poing', 'Coup de tranchant',
+];
+
+const BOARD_THICKNESSES = ['1 cm', '1.5 cm', '2 cm', '2.5 cm', '3 cm'];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function formatTime(secs: number): string {
+  const m = Math.floor(Math.max(0, secs) / 60);
+  const s = Math.max(0, secs) % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function defaultKyorugi(): KyorugiState {
+  return {
+    red_score: 0, blue_score: 0,
+    red_gam_jeom: 0, blue_gam_jeom: 0,
+    red_punch: 0, red_kick_body: 0, red_kick_head: 0,
+    blue_punch: 0, blue_kick_body: 0, blue_kick_head: 0,
+    round: 1, time_remaining: 120, is_running: false,
+    winner: 'none', decision: 'points', notes: '',
+  };
+}
+
+function defaultPoomsae(): PoomsaeAthleteScore {
+  return { athlete_name: '', club: '', poomsae_name: '', accuracy: 0, presentation: 0, deduction: 0 };
+}
+
+function defaultCasse(): CasseAttempt {
+  return {
+    athlete_name: '', club: '', technique: TECHNIQUES_CASSE[0],
+    board_thickness: BOARD_THICKNESSES[0], boards_broken: 0, boards_attempted: 1,
+    power_score: 0, technique_score: 0, success: false, notes: '',
+  };
+}
+
+// ─── Validation Engine ────────────────────────────────────────────────────────
+function validateKyorugi(state: KyorugiState): { valid: boolean; warnings: string[]; autoResult: { winner: BoutWinner; decision: DecisionType; message: string } | null } {
+  const warnings: string[] = [];
+  let autoResult: { winner: BoutWinner; decision: DecisionType; message: string } | null = null;
+
+  // Gam-Jeom disqualification
+  if (state.red_gam_jeom >= GAM_JEOM_DISQ) {
+    autoResult = { winner: 'blue', decision: 'disqualification', message: `Rouge disqualifié — ${GAM_JEOM_DISQ} Gam-Jeom atteints` };
+  } else if (state.blue_gam_jeom >= GAM_JEOM_DISQ) {
+    autoResult = { winner: 'red', decision: 'disqualification', message: `Bleu disqualifié — ${GAM_JEOM_DISQ} Gam-Jeom atteints` };
+  }
+
+  // Technical superiority
+  const redEff = state.red_score + Math.floor(state.blue_gam_jeom / 2);
+  const blueEff = state.blue_score + Math.floor(state.red_gam_jeom / 2);
+  const gap = Math.abs(redEff - blueEff);
+  if (!autoResult && gap >= SUPERIORITY_GAP) {
+    const w: BoutWinner = redEff > blueEff ? 'red' : 'blue';
+    autoResult = { winner: w, decision: 'superiority', message: `Supériorité technique — écart de ${gap} points` };
+  }
+
+  // Score consistency checks
+  const expectedRed = state.red_punch * PUNCH_POINTS + state.red_kick_body * KICK_BODY_POINTS + state.red_kick_head * KICK_HEAD_POINTS;
+  const expectedBlue = state.blue_punch * PUNCH_POINTS + state.blue_kick_body * KICK_BODY_POINTS + state.blue_kick_head * KICK_HEAD_POINTS;
+  if (state.red_score !== expectedRed) warnings.push(`Score Rouge (${state.red_score}) ≠ somme des frappes (${expectedRed})`);
+  if (state.blue_score !== expectedBlue) warnings.push(`Score Bleu (${state.blue_score}) ≠ somme des frappes (${expectedBlue})`);
+
+  return { valid: warnings.length === 0, warnings, autoResult };
+}
+
+function validatePoomsae(score: PoomsaeAthleteScore): string[] {
+  const errs: string[] = [];
+  if (!score.athlete_name.trim()) errs.push('Nom de l\'athlète requis');
+  if (score.accuracy < 0 || score.accuracy > 10) errs.push('Précision doit être entre 0 et 10');
+  if (score.presentation < 0 || score.presentation > 10) errs.push('Présentation doit être entre 0 et 10');
+  if (score.deduction < 0) errs.push('Déduction ne peut pas être négative');
+  return errs;
+}
+
+function validateCasse(attempt: CasseAttempt): string[] {
+  const errs: string[] = [];
+  if (!attempt.athlete_name.trim()) errs.push('Nom de l\'athlète requis');
+  if (attempt.boards_broken > attempt.boards_attempted) errs.push('Planches cassées > planches tentées');
+  if (attempt.power_score < 0 || attempt.power_score > 10) errs.push('Score puissance entre 0 et 10');
+  if (attempt.technique_score < 0 || attempt.technique_score > 10) errs.push('Score technique entre 0 et 10');
+  return errs;
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+function ScoreBtn({ label, onClick, color, disabled = false, size = 'md' }: {
+  label: React.ReactNode; onClick: () => void; color: string; disabled?: boolean; size?: 'sm' | 'md' | 'lg';
+}) {
+  const sizes = { sm: 'h-10 w-10 text-sm', md: 'h-14 w-14 text-xl', lg: 'h-20 w-20 text-3xl' };
+  return (
+    <button onClick={onClick} disabled={disabled}
+      className={`${sizes[size]} rounded-2xl font-black flex items-center justify-center transition-all active:scale-90 shadow-md disabled:opacity-40 disabled:cursor-not-allowed select-none touch-manipulation ${color}`}>
+      {label}
+    </button>
+  );
+}
+
+function NumInput({ label, value, onChange, min = 0, max, step = 1, disabled }: {
+  label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; disabled?: boolean;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide text-center">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <button onClick={() => onChange(Math.max(min, value - step))} disabled={disabled || value <= min}
+          className="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 flex items-center justify-center font-bold disabled:opacity-40 touch-manipulation">
+          <Minus size={12} />
+        </button>
+        <span className="w-10 text-center text-xl font-black text-slate-800">{value}</span>
+        <button onClick={() => onChange(max !== undefined ? Math.min(max, value + step) : value + step)} disabled={disabled}
+          className="w-8 h-8 rounded-lg bg-slate-600 hover:bg-slate-700 text-white flex items-center justify-center font-bold disabled:opacity-40 touch-manipulation">
+          <Plus size={12} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Kyorugi Panel ────────────────────────────────────────────────────────────
+function KyorugiPanel({ slot, onSubmit, saving }: {
+  slot: TatamiSlot | null;
+  onSubmit: (data: KyorugiState) => void;
+  saving: boolean;
+}) {
+  const [state, setState] = useState<KyorugiState>(defaultKyorugi());
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [autoAlert, setAutoAlert] = useState<string | null>(null);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Sync score from strikes
+  const syncScore = useCallback((s: KyorugiState): KyorugiState => ({
+    ...s,
+    red_score: s.red_punch * PUNCH_POINTS + s.red_kick_body * KICK_BODY_POINTS + s.red_kick_head * KICK_HEAD_POINTS,
+    blue_score: s.blue_punch * PUNCH_POINTS + s.blue_kick_body * KICK_BODY_POINTS + s.blue_kick_head * KICK_HEAD_POINTS,
+  }), []);
+
+  const update = useCallback((patch: Partial<KyorugiState>) => {
+    setState(prev => {
+      const next = syncScore({ ...prev, ...patch });
+      const { autoResult } = validateKyorugi(next);
+      if (autoResult) {
+        setAutoAlert(autoResult.message);
+        return { ...next, winner: autoResult.winner, decision: autoResult.decision };
+      }
+      return next;
+    });
+  }, [syncScore]);
+
+  // Timer
+  useEffect(() => {
+    if (state.is_running) {
+      timerRef.current = setInterval(() => {
+        setState(prev => {
+          if (prev.time_remaining <= 0) {
+            clearInterval(timerRef.current!);
+            return { ...prev, is_running: false };
+          }
+          return { ...prev, time_remaining: prev.time_remaining - 1 };
+        });
+      }, 1000);
+    } else {
+      if (timerRef.current) clearInterval(timerRef.current);
+    }
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [state.is_running]);
+
+  const { warnings } = validateKyorugi(state);
+  const redName = slot?.red_athlete || 'Rouge';
+  const blueName = slot?.blue_athlete || 'Bleu';
+
+  const timerColor = state.time_remaining <= 30
+    ? 'text-red-600' : state.time_remaining <= 60 ?'text-amber-600' : 'text-slate-800';
+
+  return (
+    <div className="space-y-4">
+      {/* Auto-alert banner */}
+      {autoAlert && (
+        <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+          <AlertTriangle size={16} className="text-amber-500 flex-shrink-0" />
+          <span className="text-sm font-semibold text-amber-700">{autoAlert}</span>
+          <button onClick={() => setAutoAlert(null)} className="ml-auto p-1 rounded-lg hover:bg-amber-100 text-amber-500"><X size={14} /></button>
+        </div>
+      )}
+
+      {/* Timer + Round */}
+      <div className="bg-slate-900 rounded-2xl p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="bg-slate-700 rounded-xl px-3 py-1.5">
+            <span className="text-xs font-semibold text-slate-300">Round</span>
+            <div className="flex items-center gap-1 mt-0.5">
+              <button onClick={() => update({ round: Math.max(1, state.round - 1) })} className="text-slate-400 hover:text-white touch-manipulation"><Minus size={12} /></button>
+              <span className="text-white font-black text-lg w-6 text-center">{state.round}</span>
+              <button onClick={() => update({ round: Math.min(4, state.round + 1) })} className="text-slate-400 hover:text-white touch-manipulation"><Plus size={12} /></button>
+            </div>
+          </div>
+          <div>
+            <div className={`text-4xl font-black tabular-nums ${timerColor}`}>{formatTime(state.time_remaining)}</div>
+            <div className="text-xs text-slate-400 mt-0.5">Temps restant</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => update({ is_running: !state.is_running })}
+            className={`h-12 w-12 rounded-xl flex items-center justify-center font-bold transition-all touch-manipulation ${state.is_running ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-green-500 hover:bg-green-600 text-white'}`}>
+            {state.is_running ? <Pause size={20} /> : <Play size={20} />}
+          </button>
+          <button onClick={() => update({ time_remaining: 120, is_running: false })}
+            className="h-12 w-12 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 flex items-center justify-center touch-manipulation">
+            <RotateCcw size={18} />
+          </button>
+        </div>
+      </div>
+
+      {/* Scoreboard */}
+      <div className="grid grid-cols-3 gap-3">
+        {/* Red side */}
+        <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-3">
+          <div className="text-center">
+            <div className="text-xs font-bold text-red-500 uppercase tracking-wide mb-1">🔴 {redName}</div>
+            <div className="text-5xl font-black text-red-600">{state.red_score}</div>
+            <div className="text-xs text-red-400 mt-1">GJ: {state.red_gam_jeom}</div>
+          </div>
+          {/* Strike inputs */}
+          <div className="space-y-2 pt-2 border-t border-red-200">
+            <div className="text-xs font-bold text-red-500 text-center mb-1">Frappes</div>
+            <NumInput label={`Poing (+${PUNCH_POINTS}pt)`} value={state.red_punch} onChange={v => update({ red_punch: v })} />
+            <NumInput label={`Corps (+${KICK_BODY_POINTS}pts)`} value={state.red_kick_body} onChange={v => update({ red_kick_body: v })} />
+            <NumInput label={`Tête (+${KICK_HEAD_POINTS}pts)`} value={state.red_kick_head} onChange={v => update({ red_kick_head: v })} />
+          </div>
+          {/* Gam-Jeom */}
+          <div className="pt-2 border-t border-red-200">
+            <div className="text-xs font-bold text-red-500 text-center mb-1">Gam-Jeom</div>
+            <NumInput label="Pénalités" value={state.red_gam_jeom} onChange={v => update({ red_gam_jeom: v })} max={GAM_JEOM_DISQ} />
+          </div>
+        </div>
+
+        {/* Center */}
+        <div className="flex flex-col items-center justify-center gap-3">
+          <div className="text-2xl font-black text-slate-300">VS</div>
+          {/* Winner selector */}
+          <div className="w-full space-y-1.5">
+            <div className="text-xs font-semibold text-slate-500 text-center">Vainqueur</div>
+            {(['red', 'blue', 'draw'] as BoutWinner[]).map(w => (
+              <button key={w} onClick={() => update({ winner: w })}
+                className={`w-full py-1.5 rounded-xl text-xs font-bold border transition-all touch-manipulation ${state.winner === w
+                  ? w === 'red' ? 'bg-red-500 text-white border-red-500' : w === 'blue' ? 'bg-blue-500 text-white border-blue-500' : 'bg-slate-500 text-white border-slate-500' :'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                {w === 'red' ? '🔴 Rouge' : w === 'blue' ? '🔵 Bleu' : '🤝 Nul'}
+              </button>
+            ))}
+          </div>
+          {/* Decision */}
+          <div className="w-full">
+            <div className="text-xs font-semibold text-slate-500 text-center mb-1">Décision</div>
+            <select value={state.decision} onChange={e => update({ decision: e.target.value as DecisionType })}
+              className="w-full px-2 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300">
+              {Object.entries(DECISION_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>{v}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Blue side */}
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-3">
+          <div className="text-center">
+            <div className="text-xs font-bold text-blue-500 uppercase tracking-wide mb-1">🔵 {blueName}</div>
+            <div className="text-5xl font-black text-blue-600">{state.blue_score}</div>
+            <div className="text-xs text-blue-400 mt-1">GJ: {state.blue_gam_jeom}</div>
+          </div>
+          <div className="space-y-2 pt-2 border-t border-blue-200">
+            <div className="text-xs font-bold text-blue-500 text-center mb-1">Frappes</div>
+            <NumInput label={`Poing (+${PUNCH_POINTS}pt)`} value={state.blue_punch} onChange={v => update({ blue_punch: v })} />
+            <NumInput label={`Corps (+${KICK_BODY_POINTS}pts)`} value={state.blue_kick_body} onChange={v => update({ blue_kick_body: v })} />
+            <NumInput label={`Tête (+${KICK_HEAD_POINTS}pts)`} value={state.blue_kick_head} onChange={v => update({ blue_kick_head: v })} />
+          </div>
+          <div className="pt-2 border-t border-blue-200">
+            <div className="text-xs font-bold text-blue-500 text-center mb-1">Gam-Jeom</div>
+            <NumInput label="Pénalités" value={state.blue_gam_jeom} onChange={v => update({ blue_gam_jeom: v })} max={GAM_JEOM_DISQ} />
+          </div>
+        </div>
+      </div>
+
+      {/* Validation warnings */}
+      {warnings.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+          {warnings.map((w, i) => (
+            <div key={i} className="flex items-center gap-2 text-xs text-amber-700">
+              <AlertTriangle size={12} className="flex-shrink-0" />
+              {w}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Notes */}
+      <div>
+        <label className="block text-xs font-semibold text-slate-600 mb-1">Notes arbitre</label>
+        <textarea rows={2} value={state.notes} onChange={e => setState(s => ({ ...s, notes: e.target.value }))}
+          placeholder="Observations, incidents, protestations..."
+          className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-300 resize-none" />
+      </div>
+
+      {/* Submit */}
+      <button onClick={() => setShowConfirm(true)} disabled={saving || state.winner === 'none'}
+        className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8e] text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
+        {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
+        Soumettre le résultat Kyorugi
+      </button>
+
+      {/* Confirm modal */}
+      {showConfirm && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4">
+          <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full sm:max-w-md">
+            <div className="flex items-center justify-between p-5 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1e3a5f] to-[#2d5a8e] flex items-center justify-center">
+                  <Flag size={18} className="text-white" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-800">Confirmer la soumission</h3>
+                  <p className="text-xs text-slate-500">Résultat Kyorugi — Round {state.round}</p>
+                </div>
+              </div>
+              <button onClick={() => setShowConfirm(false)} className="p-2.5 rounded-xl hover:bg-slate-100 text-slate-400 touch-manipulation"><X size={18} /></button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-3 gap-3 bg-slate-50 rounded-xl p-4">
+                <div className="text-center">
+                  <div className="text-xs font-semibold text-red-600 mb-1">🔴 {redName}</div>
+                  <div className="text-3xl font-black text-red-600">{state.red_score}</div>
+                  {state.red_gam_jeom > 0 && <div className="text-xs text-red-400">GJ: {state.red_gam_jeom}</div>}
+                </div>
+                <div className="flex items-center justify-center"><span className="text-2xl font-black text-slate-300">—</span></div>
+                <div className="text-center">
+                  <div className="text-xs font-semibold text-blue-600 mb-1">🔵 {blueName}</div>
+                  <div className="text-3xl font-black text-blue-600">{state.blue_score}</div>
+                  {state.blue_gam_jeom > 0 && <div className="text-xs text-blue-400">GJ: {state.blue_gam_jeom}</div>}
+                </div>
+              </div>
+              <div className={`rounded-xl p-3 text-center border ${state.winner === 'red' ? 'bg-red-50 border-red-200' : state.winner === 'blue' ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-200'}`}>
+                <div className="flex items-center justify-center gap-2">
+                  <Crown size={16} className={state.winner === 'red' ? 'text-red-500' : state.winner === 'blue' ? 'text-blue-500' : 'text-slate-400'} />
+                  <span className={`font-bold text-sm ${state.winner === 'red' ? 'text-red-700' : state.winner === 'blue' ? 'text-blue-700' : 'text-slate-600'}`}>
+                    {state.winner === 'red' ? redName : state.winner === 'blue' ? blueName : 'Match nul'} — {DECISION_LABELS[state.decision]}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-3 p-5 pt-0">
+              <button onClick={() => setShowConfirm(false)} className="flex-1 py-3.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 touch-manipulation">Annuler</button>
+              <button onClick={() => { setShowConfirm(false); onSubmit(state); }} disabled={saving}
+                className="flex-1 py-3.5 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold hover:bg-[#2d5a8e] disabled:opacity-50 flex items-center justify-center gap-2 touch-manipulation">
+                {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Poomsae Panel ────────────────────────────────────────────────────────────
+function PoomsaePanel({ slot, onSubmit, saving }: {
+  slot: TatamiSlot | null;
+  onSubmit: (scores: PoomsaeAthleteScore[]) => void;
+  saving: boolean;
+}) {
+  const [athletes, setAthletes] = useState<PoomsaeAthleteScore[]>([defaultPoomsae()]);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const updateAthlete = (idx: number, patch: Partial<PoomsaeAthleteScore>) => {
+    setAthletes(prev => prev.map((a, i) => i === idx ? { ...a, ...patch } : a));
+  };
+
+  const addAthlete = () => setAthletes(prev => [...prev, defaultPoomsae()]);
+  const removeAthlete = (idx: number) => setAthletes(prev => prev.filter((_, i) => i !== idx));
+
+  const handleSubmit = () => {
+    const allErrors: string[] = [];
+    athletes.forEach((a, i) => {
+      const errs = validatePoomsae(a);
+      errs.forEach(e => allErrors.push(`Athlète ${i + 1}: ${e}`));
+    });
+    if (allErrors.length > 0) { setErrors(allErrors); return; }
+    setErrors([]);
+    onSubmit(athletes);
+  };
+
+  const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white';
+
+  return (
+    <div className="space-y-4">
+      {athletes.map((a, idx) => {
+        const finalScore = (a.accuracy + a.presentation - a.deduction);
+        return (
+          <div key={idx} className="bg-purple-50 border border-purple-200 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-purple-600 text-white text-xs font-black flex items-center justify-center">{idx + 1}</div>
+                <span className="text-sm font-bold text-purple-800">Athlète {idx + 1}</span>
+              </div>
+              {athletes.length > 1 && (
+                <button onClick={() => removeAthlete(idx)} className="p-1.5 rounded-lg hover:bg-purple-200 text-purple-500 touch-manipulation"><X size={14} /></button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Nom *</label>
+                <input className={inputCls} placeholder="Nom complet" value={a.athlete_name}
+                  onChange={e => updateAthlete(idx, { athlete_name: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Club</label>
+                <input className={inputCls} placeholder="Club" value={a.club}
+                  onChange={e => updateAthlete(idx, { club: e.target.value })} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Poomsae exécuté</label>
+              <input className={inputCls} placeholder="ex: Taegeuk 5, Koryo, Keumgang..." value={a.poomsae_name}
+                onChange={e => updateAthlete(idx, { poomsae_name: e.target.value })} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Précision (0–10)</label>
+                <input type="number" step="0.1" min="0" max="10" className={inputCls} placeholder="0.0"
+                  value={a.accuracy || ''} onChange={e => updateAthlete(idx, { accuracy: parseFloat(e.target.value) || 0 })} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Présentation (0–10)</label>
+                <input type="number" step="0.1" min="0" max="10" className={inputCls} placeholder="0.0"
+                  value={a.presentation || ''} onChange={e => updateAthlete(idx, { presentation: parseFloat(e.target.value) || 0 })} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Déduction</label>
+                <input type="number" step="0.1" min="0" className={inputCls} placeholder="0.0"
+                  value={a.deduction || ''} onChange={e => updateAthlete(idx, { deduction: parseFloat(e.target.value) || 0 })} />
+              </div>
+            </div>
+            <div className="bg-white rounded-xl p-3 flex items-center justify-between border border-purple-200">
+              <span className="text-xs font-semibold text-purple-600">Score final</span>
+              <span className={`text-2xl font-black ${finalScore >= 0 ? 'text-purple-700' : 'text-red-600'}`}>
+                {finalScore.toFixed(2)}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+
+      <button onClick={addAthlete}
+        className="w-full py-3 rounded-xl border-2 border-dashed border-purple-300 text-purple-600 text-sm font-semibold hover:bg-purple-50 flex items-center justify-center gap-2 touch-manipulation">
+        <Plus size={16} /> Ajouter un athlète
+      </button>
+
+      {errors.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 space-y-1">
+          {errors.map((e, i) => (
+            <div key={i} className="flex items-center gap-2 text-xs text-red-700">
+              <AlertTriangle size={12} className="flex-shrink-0" />{e}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button onClick={handleSubmit} disabled={saving}
+        className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-purple-800 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
+        {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
+        Soumettre les scores Poomsae
+      </button>
+    </div>
+  );
+}
+
+// ─── Cassé Panel ──────────────────────────────────────────────────────────────
+function CassePanel({ slot, onSubmit, saving }: {
+  slot: TatamiSlot | null;
+  onSubmit: (attempts: CasseAttempt[]) => void;
+  saving: boolean;
+}) {
+  const [attempts, setAttempts] = useState<CasseAttempt[]>([defaultCasse()]);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const updateAttempt = (idx: number, patch: Partial<CasseAttempt>) => {
+    setAttempts(prev => prev.map((a, i) => i === idx ? { ...a, ...patch } : a));
+  };
+
+  const addAttempt = () => setAttempts(prev => [...prev, defaultCasse()]);
+  const removeAttempt = (idx: number) => setAttempts(prev => prev.filter((_, i) => i !== idx));
+
+  const handleSubmit = () => {
+    const allErrors: string[] = [];
+    attempts.forEach((a, i) => {
+      const errs = validateCasse(a);
+      errs.forEach(e => allErrors.push(`Tentative ${i + 1}: ${e}`));
+    });
+    if (allErrors.length > 0) { setErrors(allErrors); return; }
+    setErrors([]);
+    onSubmit(attempts);
+  };
+
+  const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-300 bg-white';
+  const selectCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300';
+
+  return (
+    <div className="space-y-4">
+      {attempts.map((a, idx) => {
+        const totalScore = a.power_score + a.technique_score;
+        const successRate = a.boards_attempted > 0 ? Math.round((a.boards_broken / a.boards_attempted) * 100) : 0;
+        return (
+          <div key={idx} className="bg-orange-50 border border-orange-200 rounded-2xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-full bg-orange-600 text-white text-xs font-black flex items-center justify-center">{idx + 1}</div>
+                <span className="text-sm font-bold text-orange-800">Tentative {idx + 1}</span>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${a.success ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
+                  {a.success ? '✓ Réussie' : '✗ Échouée'}
+                </span>
+              </div>
+              {attempts.length > 1 && (
+                <button onClick={() => removeAttempt(idx)} className="p-1.5 rounded-lg hover:bg-orange-200 text-orange-500 touch-manipulation"><X size={14} /></button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Athlète *</label>
+                <input className={inputCls} placeholder="Nom complet" value={a.athlete_name}
+                  onChange={e => updateAttempt(idx, { athlete_name: e.target.value })} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Club</label>
+                <input className={inputCls} placeholder="Club" value={a.club}
+                  onChange={e => updateAttempt(idx, { club: e.target.value })} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Technique</label>
+                <select className={selectCls} value={a.technique}
+                  onChange={e => updateAttempt(idx, { technique: e.target.value })}>
+                  {TECHNIQUES_CASSE.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Épaisseur planche</label>
+                <select className={selectCls} value={a.board_thickness}
+                  onChange={e => updateAttempt(idx, { board_thickness: e.target.value })}>
+                  {BOARD_THICKNESSES.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Planches tentées</label>
+                <input type="number" min="1" max="10" className={inputCls} value={a.boards_attempted}
+                  onChange={e => updateAttempt(idx, { boards_attempted: parseInt(e.target.value) || 1 })} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Planches cassées</label>
+                <input type="number" min="0" max={a.boards_attempted} className={inputCls} value={a.boards_broken}
+                  onChange={e => updateAttempt(idx, { boards_broken: parseInt(e.target.value) || 0 })} />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Score puissance (0–10)</label>
+                <input type="number" step="0.5" min="0" max="10" className={inputCls} value={a.power_score || ''}
+                  onChange={e => updateAttempt(idx, { power_score: parseFloat(e.target.value) || 0 })} />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Score technique (0–10)</label>
+                <input type="number" step="0.5" min="0" max="10" className={inputCls} value={a.technique_score || ''}
+                  onChange={e => updateAttempt(idx, { technique_score: parseFloat(e.target.value) || 0 })} />
+              </div>
+            </div>
+
+            {/* Success toggle */}
+            <div className="flex items-center gap-3">
+              <button onClick={() => updateAttempt(idx, { success: !a.success })}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl border font-semibold text-sm transition-all touch-manipulation ${a.success ? 'bg-green-500 text-white border-green-500' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`}>
+                {a.success ? <CheckCircle2 size={16} /> : <X size={16} />}
+                {a.success ? 'Tentative réussie' : 'Marquer comme réussie'}
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Notes</label>
+              <input className={inputCls} placeholder="Observations..." value={a.notes}
+                onChange={e => updateAttempt(idx, { notes: e.target.value })} />
+            </div>
+
+            {/* Summary */}
+            <div className="bg-white rounded-xl p-3 grid grid-cols-2 gap-3 border border-orange-200">
+              <div className="text-center">
+                <div className="text-xs text-slate-500">Score total</div>
+                <div className="text-xl font-black text-orange-700">{totalScore.toFixed(1)}</div>
+              </div>
+              <div className="text-center">
+                <div className="text-xs text-slate-500">Taux réussite</div>
+                <div className={`text-xl font-black ${successRate >= 80 ? 'text-green-600' : successRate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>
+                  {successRate}%
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      <button onClick={addAttempt}
+        className="w-full py-3 rounded-xl border-2 border-dashed border-orange-300 text-orange-600 text-sm font-semibold hover:bg-orange-50 flex items-center justify-center gap-2 touch-manipulation">
+        <Plus size={16} /> Ajouter une tentative
+      </button>
+
+      {errors.length > 0 && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-3 space-y-1">
+          {errors.map((e, i) => (
+            <div key={i} className="flex items-center gap-2 text-xs text-red-700">
+              <AlertTriangle size={12} className="flex-shrink-0" />{e}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <button onClick={handleSubmit} disabled={saving}
+        className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
+        {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
+        Soumettre les scores Cassé
+      </button>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+export default function ArbiterScoreSubmissionPage() {
+  const supabase = createClient();
+  const { user, profile } = useAuth();
+  const { toasts, addToast, removeToast } = useToast();
+  const { activeCompetition } = useActiveCompetition();
+
+  const [matchType, setMatchType] = useState<MatchType>('kyorugi');
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [selectedComp, setSelectedComp] = useState('');
+  const [tatamiSlots, setTatamiSlots] = useState<TatamiSlot[]>([]);
+  const [selectedTatami, setSelectedTatami] = useState<number | ''>('');
+  const [selectedSlot, setSelectedSlot] = useState<TatamiSlot | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
+  const [realtimePulse, setRealtimePulse] = useState(false);
+  const [submittedCount, setSubmittedCount] = useState(0);
+  const realtimeRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // Online detection
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    setIsOnline(navigator.onLine);
+    return () => { window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
+  }, []);
+
+  // Fetch competitions
+  useEffect(() => {
+    supabase.from('competitions').select('id, name').order('date_start', { ascending: false })
+      .then(({ data }) => { if (data) setCompetitions(data as Competition[]); });
+  }, []);
+
+  // Sync active competition
+  useEffect(() => {
+    if (activeCompetition?.id && activeCompetition.id !== selectedComp) {
+      setSelectedComp(activeCompetition.id);
+    }
+  }, [activeCompetition]);
+
+  // Fetch tatami slots
+  const fetchSlots = useCallback(async () => {
+    if (!selectedComp) return;
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('tatami_match_slots')
+      .select('id, competition_id, tatami_number, category_name, match_id, red_athlete, blue_athlete, round_name, scheduled_time, slot_status')
+      .eq('competition_id', selectedComp)
+      .in('slot_status', ['scheduled', 'in_progress'])
+      .order('tatami_number')
+      .order('scheduled_time');
+    if (error) addToast({ type: 'error', message: error.message });
+    else setTatamiSlots((data as TatamiSlot[]) || []);
+    setLoading(false);
+  }, [selectedComp]);
+
+  useEffect(() => { fetchSlots(); }, [fetchSlots]);
+
+  // Realtime subscription
+  useEffect(() => {
+    if (!selectedComp) return;
+    if (realtimeRef.current) supabase.removeChannel(realtimeRef.current);
+    const ch = supabase.channel(`arbiter-score-sub-${selectedComp}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tatami_match_slots' }, () => {
+        fetchSlots();
+        setRealtimePulse(true);
+        setTimeout(() => setRealtimePulse(false), 1200);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'referee_bouts' }, () => {
+        setRealtimePulse(true);
+        setTimeout(() => setRealtimePulse(false), 1200);
+      })
+      .subscribe();
+    realtimeRef.current = ch;
+    return () => { supabase.removeChannel(ch); };
+  }, [selectedComp]);
+
+  // Filtered slots by tatami
+  const tatamiNumbers = [...new Set(tatamiSlots.map(s => s.tatami_number))].sort((a, b) => a - b);
+  const filteredSlots = selectedTatami !== '' ? tatamiSlots.filter(s => s.tatami_number === selectedTatami) : tatamiSlots;
+
+  // Submit Kyorugi
+  const handleKyorugiSubmit = async (state: KyorugiState) => {
+    setSaving(true);
+    const payload = {
+      competition_id: selectedComp || null,
+      bout_type: 'kyorugi',
+      bout_status: 'completed',
+      tatami_number: selectedSlot?.tatami_number ?? 1,
+      tatami_name: selectedSlot ? `Tatami ${selectedSlot.tatami_number}` : null,
+      category_name: selectedSlot?.category_name ?? null,
+      round_name: selectedSlot?.round_name ?? `Round ${state.round}`,
+      red_athlete_name: selectedSlot?.red_athlete ?? null,
+      blue_athlete_name: selectedSlot?.blue_athlete ?? null,
+      red_score: state.red_score,
+      blue_score: state.blue_score,
+      red_gam_jeom: state.red_gam_jeom,
+      blue_gam_jeom: state.blue_gam_jeom,
+      winner: state.winner,
+      decision_type: state.decision,
+      notes: state.notes || null,
+      referee_name: profile?.full_name ?? user?.email ?? null,
+      submitted_at: new Date().toISOString(),
+    };
+    const { error } = await supabase.from('referee_bouts').insert(payload);
+    setSaving(false);
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
+    setSubmittedCount(c => c + 1);
+    addToast({ type: 'success', message: '✅ Score Kyorugi soumis avec succès' });
+    // Update slot status if linked
+    if (selectedSlot?.id) {
+      await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
+      fetchSlots();
+    }
+  };
+
+  // Submit Poomsae
+  const handlePoomsaeSubmit = async (scores: PoomsaeAthleteScore[]) => {
+    setSaving(true);
+    // Create a bout record first
+    const boutPayload = {
+      competition_id: selectedComp || null,
+      bout_type: 'poomsae',
+      bout_status: 'completed',
+      tatami_number: selectedSlot?.tatami_number ?? 1,
+      category_name: selectedSlot?.category_name ?? null,
+      round_name: selectedSlot?.round_name ?? null,
+      red_athlete_name: scores[0]?.athlete_name ?? null,
+      blue_athlete_name: scores[1]?.athlete_name ?? null,
+      red_score: Math.round((scores[0]?.accuracy ?? 0) + (scores[0]?.presentation ?? 0) - (scores[0]?.deduction ?? 0)),
+      blue_score: Math.round((scores[1]?.accuracy ?? 0) + (scores[1]?.presentation ?? 0) - (scores[1]?.deduction ?? 0)),
+      red_gam_jeom: 0, blue_gam_jeom: 0,
+      winner: 'none' as BoutWinner,
+      referee_name: profile?.full_name ?? user?.email ?? null,
+      submitted_at: new Date().toISOString(),
+    };
+    const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
+    if (boutError) { setSaving(false); addToast({ type: 'error', message: boutError.message }); return; }
+
+    // Insert poomsae scores
+    const poomsaeRows = scores.map(s => ({
+      bout_id: boutData.id,
+      athlete_name: s.athlete_name,
+      athlete_club: s.club || null,
+      poomsae_name: s.poomsae_name || null,
+      accuracy_score: s.accuracy,
+      presentation_score: s.presentation,
+      deduction: s.deduction,
+      final_score: s.accuracy + s.presentation - s.deduction,
+      judge_name: profile?.full_name ?? user?.email ?? null,
+    }));
+    const { error: scoresError } = await supabase.from('referee_poomsae_scores').insert(poomsaeRows);
+    setSaving(false);
+    if (scoresError) { addToast({ type: 'error', message: scoresError.message }); return; }
+    setSubmittedCount(c => c + scores.length);
+    addToast({ type: 'success', message: `✅ ${scores.length} score(s) Poomsae soumis` });
+    if (selectedSlot?.id) {
+      await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
+      fetchSlots();
+    }
+  };
+
+  // Submit Cassé
+  const handleCasseSubmit = async (attempts: CasseAttempt[]) => {
+    setSaving(true);
+    const rows = attempts.map(a => ({
+      competition_id: selectedComp || null,
+      tatami_number: selectedSlot?.tatami_number ?? 1,
+      category_name: selectedSlot?.category_name ?? null,
+      athlete_name: a.athlete_name,
+      athlete_club: a.club || null,
+      technique: a.technique,
+      board_thickness: a.board_thickness,
+      boards_broken: a.boards_broken,
+      boards_attempted: a.boards_attempted,
+      power_score: a.power_score,
+      technique_score: a.technique_score,
+      total_score: a.power_score + a.technique_score,
+      success: a.success,
+      notes: a.notes || null,
+      judge_name: profile?.full_name ?? user?.email ?? null,
+      submitted_at: new Date().toISOString(),
+    }));
+    const { error } = await supabase.from('casse_scores').insert(rows);
+    setSaving(false);
+    if (error) { addToast({ type: 'error', message: error.message }); return; }
+    setSubmittedCount(c => c + attempts.length);
+    addToast({ type: 'success', message: `✅ ${attempts.length} tentative(s) Cassé soumise(s)` });
+    if (selectedSlot?.id) {
+      await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
+      fetchSlots();
+    }
+  };
+
+  const tabConfig: { type: MatchType; label: string; icon: React.ReactNode; color: string; activeColor: string }[] = [
+    { type: 'kyorugi', label: 'Kyorugi', icon: <Swords size={16} />, color: 'text-red-600', activeColor: 'bg-red-600 text-white' },
+    { type: 'poomsae', label: 'Poomsae', icon: <Star size={16} />, color: 'text-purple-600', activeColor: 'bg-purple-600 text-white' },
+    { type: 'casse', label: 'Cassé', icon: <Zap size={16} />, color: 'text-orange-600', activeColor: 'bg-orange-600 text-white' },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <TopBar />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
+        {/* Header */}
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1e3a5f] to-[#2d5a8e] flex items-center justify-center">
+                <Shield size={18} className="text-white" />
+              </div>
+              <h1 className="text-xl font-black text-slate-800">Saisie Scores Arbitre</h1>
+            </div>
+            <p className="text-sm text-slate-500">Formulaire temps réel — Kyorugi · Poomsae · Cassé</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {submittedCount > 0 && (
+              <span className="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-full border border-green-200">
+                {submittedCount} soumis
+              </span>
+            )}
+            <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${isOnline ? 'bg-green-50 text-green-700 border-green-200' : 'bg-red-50 text-red-600 border-red-200'}`}>
+              {isOnline ? <Wifi size={12} /> : <WifiOff size={12} />}
+              {isOnline ? 'En ligne' : 'Hors ligne'}
+            </div>
+            {realtimePulse && (
+              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+            )}
+          </div>
+        </div>
+
+        <ActiveCompetitionBadge />
+
+        {/* Competition selector */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
+            <Trophy size={16} className="text-[#1e3a5f]" />
+            Sélection du contexte
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">Compétition</label>
+              <div className="relative">
+                <select value={selectedComp} onChange={e => { setSelectedComp(e.target.value); setSelectedSlot(null); setSelectedTatami(''); }}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-blue-300 pr-8">
+                  <option value="">— Toutes les compétitions —</option>
+                  {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+                <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">Tatami</label>
+              <div className="relative">
+                <select value={selectedTatami} onChange={e => { setSelectedTatami(e.target.value === '' ? '' : parseInt(e.target.value)); setSelectedSlot(null); }}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-blue-300 pr-8">
+                  <option value="">— Tous les tatamis —</option>
+                  {tatamiNumbers.map(n => <option key={n} value={n}>Tatami {n}</option>)}
+                </select>
+                <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          {/* Match slot selector */}
+          {filteredSlots.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 mb-1.5">Match en cours</label>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {filteredSlots.map(slot => (
+                  <button key={slot.id} onClick={() => setSelectedSlot(selectedSlot?.id === slot.id ? null : slot)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-sm transition-all touch-manipulation ${selectedSlot?.id === slot.id ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold">Tatami {slot.tatami_number}</span>
+                        <span className="mx-1.5 text-xs opacity-60">·</span>
+                        <span className="text-xs opacity-80">{slot.category_name}</span>
+                      </div>
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${slot.slot_status === 'in_progress' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
+                        {slot.slot_status === 'in_progress' ? 'En cours' : 'Planifié'}
+                      </span>
+                    </div>
+                    <div className="text-xs mt-0.5 opacity-70">
+                      🔴 {slot.red_athlete} <span className="mx-1">vs</span> 🔵 {slot.blue_athlete}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {loading && (
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <RefreshCw size={12} className="animate-spin" /> Chargement des matchs...
+            </div>
+          )}
+        </div>
+
+        {/* Match type tabs */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="flex border-b border-slate-100">
+            {tabConfig.map(tab => (
+              <button key={tab.type} onClick={() => setMatchType(tab.type)}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 text-sm font-bold transition-all touch-manipulation ${matchType === tab.type ? tab.activeColor : `${tab.color} hover:bg-slate-50`}`}>
+                {tab.icon}
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="p-4">
+            {matchType === 'kyorugi' && (
+              <KyorugiPanel slot={selectedSlot} onSubmit={handleKyorugiSubmit} saving={saving} />
+            )}
+            {matchType === 'poomsae' && (
+              <PoomsaePanel slot={selectedSlot} onSubmit={handlePoomsaeSubmit} saving={saving} />
+            )}
+            {matchType === 'casse' && (
+              <CassePanel slot={selectedSlot} onSubmit={handleCasseSubmit} saving={saving} />
+            )}
+          </div>
+        </div>
+
+        {/* Info footer */}
+        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-start gap-2">
+          <Target size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
+          <div className="text-xs text-blue-700 space-y-0.5">
+            <div className="font-semibold">Règles de validation automatique (Kyorugi)</div>
+            <div>• Disqualification automatique à {GAM_JEOM_DISQ} Gam-Jeom</div>
+            <div>• Supériorité technique à {SUPERIORITY_GAP} points d'écart</div>
+            <div>• Poing: +{PUNCH_POINTS}pt · Coup de pied corps: +{KICK_BODY_POINTS}pts · Coup de pied tête: +{KICK_HEAD_POINTS}pts</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

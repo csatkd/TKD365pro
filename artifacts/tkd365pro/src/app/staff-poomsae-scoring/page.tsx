@@ -1,0 +1,779 @@
+'use client';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import TopBar from '@/components/TopBar';
+import { Star, Save, CheckCircle2, Loader2, Wifi, WifiOff, ChevronDown, Plus, Minus, Users, RefreshCw, Trophy, Eye, Search, Filter, Clock, Zap,  } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast, ToastContainer } from '@/components/ui/Toast';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Competition {
+  id: string;
+  name: string;
+  date_start: string | null;
+}
+
+interface PoomsaeReg {
+  id: string;
+  competition_id: string;
+  athlete_name: string;
+  team_name: string;
+  club_name: string;
+  registrant_type: string;
+  belt_grade: string;
+  age_category: string;
+  poomsae_pattern: string;
+  registration_status: string;
+}
+
+interface ScoreEntry {
+  technique: number;
+  presentation: number;
+  accuracy: number;
+  deductions: number;
+  notes: string;
+}
+
+interface SavedScore {
+  id: string;
+  registration_id: string;
+  round_number: number;
+  judge_number: number;
+  judge_name: string;
+  score_accuracy: number;
+  score_presentation: number;
+  technique_quality: number;
+  deductions: number;
+  judge_notes: string;
+  is_locked: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface LiveEntry {
+  reg_id: string;
+  athlete_name: string;
+  total: number;
+  technique: number;
+  presentation: number;
+  accuracy: number;
+  round: number;
+  saved_at: string;
+}
+
+const ROUNDS = [
+  { number: 1, label: 'Préliminaires' },
+  { number: 2, label: 'Demi-finales' },
+  { number: 3, label: 'Finale' },
+];
+
+const DEFAULT_SCORE: ScoreEntry = {
+  technique: 0,
+  presentation: 0,
+  accuracy: 0,
+  deductions: 0,
+  notes: '',
+};
+
+// ─── Score Stepper ────────────────────────────────────────────────────────────
+
+function ScoreStepper({
+  label, value, onChange, max = 10, step = 0.1, color = 'primary', disabled = false,
+}: {
+  label: string; value: number; onChange: (v: number) => void;
+  max?: number; step?: number; color?: string; disabled?: boolean;
+}) {
+  const colorMap: Record<string, { ring: string; btn: string; val: string }> = {
+    primary: { ring: 'ring-primary-300', btn: 'bg-primary-500 hover:bg-primary-600', val: 'text-primary-700' },
+    blue:    { ring: 'ring-blue-300',    btn: 'bg-blue-500 hover:bg-blue-600',       val: 'text-blue-700' },
+    purple:  { ring: 'ring-purple-300',  btn: 'bg-purple-500 hover:bg-purple-600',   val: 'text-purple-700' },
+    amber:   { ring: 'ring-amber-300',   btn: 'bg-amber-500 hover:bg-amber-600',     val: 'text-amber-700' },
+    red:     { ring: 'ring-red-300',     btn: 'bg-red-400 hover:bg-red-500',         val: 'text-red-600' },
+  };
+  const c = colorMap[color] || colorMap.primary;
+
+  const dec = () => onChange(Math.max(0, parseFloat((value - step).toFixed(2))));
+  const inc = () => onChange(Math.min(max, parseFloat((value + step).toFixed(2))));
+
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider text-center leading-tight">{label}</span>
+      <div className="flex items-center gap-1.5">
+        <button
+          onClick={dec}
+          disabled={disabled || value <= 0}
+          className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          <Minus size={13} />
+        </button>
+        <input
+          type="number"
+          min={0}
+          max={max}
+          step={step}
+          value={value}
+          onChange={e => onChange(Math.min(max, Math.max(0, parseFloat(e.target.value) || 0)))}
+          disabled={disabled}
+          className={`w-16 text-center text-xl font-bold border border-slate-200 rounded-xl py-1.5 focus:outline-none focus:ring-2 ${c.ring} ${c.val} disabled:bg-slate-50 disabled:text-slate-400`}
+        />
+        <button
+          onClick={inc}
+          disabled={disabled || value >= max}
+          className={`w-8 h-8 rounded-lg ${c.btn} text-white flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed`}
+        >
+          <Plus size={13} />
+        </button>
+      </div>
+      <span className="text-xs text-slate-400">/ {max}</span>
+    </div>
+  );
+}
+
+// ─── Live Scoreboard Row ──────────────────────────────────────────────────────
+
+function ScoreboardRow({ entry, rank }: { entry: LiveEntry; rank: number }) {
+  const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : null;
+  return (
+    <div className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${
+      rank <= 3 ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-100'
+    }`}>
+      <div className="w-8 text-center">
+        {medal ? (
+          <span className="text-lg">{medal}</span>
+        ) : (
+          <span className="text-sm font-bold text-slate-400">#{rank}</span>
+        )}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-slate-800 truncate">{entry.athlete_name}</p>
+        <p className="text-xs text-slate-400">Tour {entry.round} · {new Date(entry.saved_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
+      </div>
+      <div className="flex gap-3 text-xs text-slate-500">
+        <span title="Technique" className="flex flex-col items-center">
+          <span className="font-semibold text-purple-600">{entry.technique.toFixed(1)}</span>
+          <span>Tech</span>
+        </span>
+        <span title="Présentation" className="flex flex-col items-center">
+          <span className="font-semibold text-blue-600">{entry.presentation.toFixed(1)}</span>
+          <span>Prés</span>
+        </span>
+        <span title="Précision" className="flex flex-col items-center">
+          <span className="font-semibold text-primary-600">{entry.accuracy.toFixed(1)}</span>
+          <span>Préc</span>
+        </span>
+      </div>
+      <div className="text-right">
+        <p className="text-lg font-bold text-slate-800">{entry.total.toFixed(2)}</p>
+        <p className="text-xs text-slate-400">total</p>
+      </div>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function StaffPoomsaeScoringPage() {
+  const supabase = createClient();
+  const { user } = useAuth();
+  const { toasts, addToast, removeToast } = useToast();
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [selectedCompId, setSelectedCompId] = useState('');
+  const [registrations, setRegistrations] = useState<PoomsaeReg[]>([]);
+  const [filteredRegs, setFilteredRegs] = useState<PoomsaeReg[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRegId, setSelectedRegId] = useState('');
+  const [selectedReg, setSelectedReg] = useState<PoomsaeReg | null>(null);
+  const [activeRound, setActiveRound] = useState(1);
+  const [score, setScore] = useState<ScoreEntry>({ ...DEFAULT_SCORE });
+  const [savedScores, setSavedScores] = useState<SavedScore[]>([]);
+  const [liveBoard, setLiveBoard] = useState<LiveEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [lastSaved, setLastSaved] = useState<string | null>(null);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+
+  // ── Computed ───────────────────────────────────────────────────────────────
+  const total = useMemo(() =>
+    Math.max(0, parseFloat((score.technique + score.presentation + score.accuracy - score.deductions).toFixed(2))),
+    [score]
+  );
+
+  const existingScore = useMemo(() =>
+    savedScores.find(s => s.registration_id === selectedRegId && s.round_number === activeRound),
+    [savedScores, selectedRegId, activeRound]
+  );
+
+  // ── Load competitions ──────────────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase
+        .from('competitions')
+        .select('id, name, date_start')
+        .order('date_start', { ascending: false })
+        .limit(20);
+      if (data) setCompetitions(data);
+    })();
+  }, []);
+
+  // ── Load registrations ─────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!selectedCompId) { setRegistrations([]); setFilteredRegs([]); return; }
+    (async () => {
+      setLoading(true);
+      const { data } = await supabase
+        .from('poomsae_competition_registrations')
+        .select('id, competition_id, athlete_name, team_name, club_name, registrant_type, belt_grade, age_category, poomsae_pattern, registration_status')
+        .eq('competition_id', selectedCompId)
+        .in('registration_status', ['approved', 'confirmed', 'registered'])
+        .order('athlete_name');
+      setRegistrations(data || []);
+      setFilteredRegs(data || []);
+      setLoading(false);
+    })();
+  }, [selectedCompId]);
+
+  // ── Filter registrations ───────────────────────────────────────────────────
+  useEffect(() => {
+    if (!searchQuery.trim()) { setFilteredRegs(registrations); return; }
+    const q = searchQuery.toLowerCase();
+    setFilteredRegs(registrations.filter(r =>
+      r.athlete_name?.toLowerCase().includes(q) ||
+      r.belt_grade?.toLowerCase().includes(q) ||
+      r.age_category?.toLowerCase().includes(q) ||
+      r.club_name?.toLowerCase().includes(q)
+    ));
+  }, [searchQuery, registrations]);
+
+  // ── Load saved scores for competition ─────────────────────────────────────
+  const loadSavedScores = useCallback(async () => {
+    if (!selectedCompId) return;
+    const regIds = registrations.map(r => r.id);
+    if (!regIds.length) return;
+    const { data } = await supabase
+      .from('poomsae_judge_scores')
+      .select('*')
+      .in('registration_id', regIds);
+    if (data) setSavedScores(data);
+  }, [selectedCompId, registrations]);
+
+  useEffect(() => { loadSavedScores(); }, [loadSavedScores]);
+
+  // ── Build live scoreboard ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (!registrations.length || !savedScores.length) { setLiveBoard([]); return; }
+    const board: LiveEntry[] = [];
+    for (const reg of registrations) {
+      const regScores = savedScores.filter(s => s.registration_id === reg.id);
+      if (!regScores.length) continue;
+      // Best round total
+      const byRound: Record<number, SavedScore[]> = {};
+      for (const s of regScores) {
+        if (!byRound[s.round_number]) byRound[s.round_number] = [];
+        byRound[s.round_number].push(s);
+      }
+      let bestTotal = 0;
+      let bestRound = 1;
+      let bestTech = 0, bestPres = 0, bestAcc = 0;
+      let bestSavedAt = '';
+      for (const [rn, rScores] of Object.entries(byRound)) {
+        const tech = rScores.reduce((s, x) => s + (x.technique_quality || 0), 0);
+        const pres = rScores.reduce((s, x) => s + (x.score_presentation || 0), 0);
+        const acc  = rScores.reduce((s, x) => s + (x.score_accuracy || 0), 0);
+        const ded  = rScores.reduce((s, x) => s + 0, 0);
+        const tot  = tech + pres + acc - ded;
+        if (tot > bestTotal) {
+          bestTotal = tot;
+          bestRound = parseInt(rn);
+          bestTech = tech;
+          bestPres = pres;
+          bestAcc = acc;
+          bestSavedAt = rScores[rScores.length - 1]?.updated_at || rScores[rScores.length - 1]?.created_at || '';
+        }
+      }
+      board.push({
+        reg_id: reg.id,
+        athlete_name: reg.athlete_name || reg.team_name || 'Athlète',
+        total: parseFloat(bestTotal.toFixed(2)),
+        technique: parseFloat(bestTech.toFixed(2)),
+        presentation: parseFloat(bestPres.toFixed(2)),
+        accuracy: parseFloat(bestAcc.toFixed(2)),
+        round: bestRound,
+        saved_at: bestSavedAt,
+      });
+    }
+    board.sort((a, b) => b.total - a.total);
+    setLiveBoard(board);
+  }, [savedScores, registrations]);
+
+  // ── Select competitor ──────────────────────────────────────────────────────
+  const selectReg = useCallback((reg: PoomsaeReg) => {
+    setSelectedRegId(reg.id);
+    setSelectedReg(reg);
+    // Load existing score for current round
+    const existing = savedScores.find(s => s.registration_id === reg.id && s.round_number === activeRound);
+    if (existing) {
+      setScore({
+        technique: existing.technique_quality || 0,
+        presentation: existing.score_presentation || 0,
+        accuracy: existing.score_accuracy || 0,
+        deductions: 0,
+        notes: existing.judge_notes || '',
+      });
+    } else {
+      setScore({ ...DEFAULT_SCORE });
+    }
+  }, [savedScores, activeRound]);
+
+  // ── When round changes, reload score for selected reg ─────────────────────
+  useEffect(() => {
+    if (!selectedRegId) return;
+    const existing = savedScores.find(s => s.registration_id === selectedRegId && s.round_number === activeRound);
+    if (existing) {
+      setScore({
+        technique: existing.technique_quality || 0,
+        presentation: existing.score_presentation || 0,
+        accuracy: existing.score_accuracy || 0,
+        deductions: 0,
+        notes: existing.judge_notes || '',
+      });
+    } else {
+      setScore({ ...DEFAULT_SCORE });
+    }
+  }, [activeRound, selectedRegId, savedScores]);
+
+  // ── Realtime subscription ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (!selectedCompId) return;
+    if (channelRef.current) {
+      supabase.removeChannel(channelRef.current);
+    }
+    const ch = supabase
+      .channel(`staff-poomsae-scoring-${selectedCompId}`)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'poomsae_judge_scores',
+      }, () => {
+        loadSavedScores();
+      })
+      .subscribe(status => {
+        setRealtimeConnected(status === 'SUBSCRIBED');
+      });
+    channelRef.current = ch;
+    return () => { supabase.removeChannel(ch); };
+  }, [selectedCompId, loadSavedScores]);
+
+  // ── Save score ─────────────────────────────────────────────────────────────
+  const handleSave = async () => {
+    if (!selectedRegId || !selectedReg) return;
+    setSaving(true);
+    try {
+      const staffName = user?.email?.split('@')[0] || 'Staff';
+      const payload = {
+        registration_id: selectedRegId,
+        round_number: activeRound,
+        round_label: ROUNDS.find(r => r.number === activeRound)?.label || '',
+        judge_number: 1,
+        judge_name: staffName,
+        score_accuracy: score.accuracy,
+        score_presentation: score.presentation,
+        technique_quality: score.technique,
+        difficulty_level: 0,
+        deductions: score.deductions,
+        judge_notes: score.notes,
+        is_locked: false,
+        updated_at: new Date().toISOString(),
+      };
+
+      if (existingScore?.id) {
+        const { error } = await supabase
+          .from('poomsae_judge_scores')
+          .update(payload)
+          .eq('id', existingScore.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('poomsae_judge_scores')
+          .insert({ ...payload, created_at: new Date().toISOString() });
+        if (error) throw error;
+      }
+
+      setLastSaved(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      addToast('Scores sauvegardés et synchronisés en temps réel ✓', 'success');
+      await loadSavedScores();
+    } catch (err: any) {
+      addToast(err?.message || 'Erreur lors de la sauvegarde', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  const hasScoreForRound = (regId: string, round: number) =>
+    savedScores.some(s => s.registration_id === regId && s.round_number === round);
+
+  return (
+    <div className="min-h-screen bg-slate-50">
+      <TopBar />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
+
+      {/* ── Header ── */}
+      <div className="bg-white border-b border-slate-200 px-6 py-5">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <div className="w-8 h-8 rounded-lg bg-primary-100 flex items-center justify-center">
+                <Star size={16} className="text-primary-600" />
+              </div>
+              <h1 className="text-xl font-bold text-slate-800">Saisie Scores Poomsae — Staff</h1>
+            </div>
+            <p className="text-sm text-slate-500">Technique · Présentation · Précision — synchronisation temps réel vers le tableau de scores</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {realtimeConnected ? (
+              <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-full">
+                <Wifi size={12} /> Temps réel actif
+              </span>
+            ) : (
+              <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500 bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-full">
+                <WifiOff size={12} /> Hors ligne
+              </span>
+            )}
+            {lastSaved && (
+              <span className="text-xs text-slate-400 flex items-center gap-1">
+                <Clock size={11} /> {lastSaved}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+        {/* ── LEFT: Competitor List + Score Input ── */}
+        <div className="xl:col-span-2 flex flex-col gap-5">
+
+          {/* Competition selector */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5">
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Compétition</label>
+            <div className="relative">
+              <select
+                value={selectedCompId}
+                onChange={e => { setSelectedCompId(e.target.value); setSelectedRegId(''); setSelectedReg(null); setScore({ ...DEFAULT_SCORE }); }}
+                className="w-full appearance-none bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 pr-10 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-300"
+              >
+                <option value="">— Sélectionner une compétition —</option>
+                {competitions.map(c => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <ChevronDown size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
+
+          {selectedCompId && (
+            <>
+              {/* Round selector */}
+              <div className="bg-white rounded-2xl border border-slate-200 p-5">
+                <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Tour</label>
+                <div className="flex gap-2">
+                  {ROUNDS.map(r => (
+                    <button
+                      key={r.number}
+                      onClick={() => setActiveRound(r.number)}
+                      className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all border ${
+                        activeRound === r.number
+                          ? 'bg-primary-500 text-white border-primary-500 shadow-sm'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-primary-300 hover:bg-primary-50'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Competitor list */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Users size={16} className="text-slate-400" />
+                    <span className="text-sm font-semibold text-slate-700">Compétiteurs</span>
+                    <span className="text-xs bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">{filteredRegs.length}</span>
+                  </div>
+                  <div className="relative flex-1 max-w-xs">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Rechercher..."
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300"
+                    />
+                  </div>
+                </div>
+
+                {loading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 size={24} className="animate-spin text-primary-400" />
+                  </div>
+                ) : filteredRegs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                    <Users size={32} className="mb-2 opacity-40" />
+                    <p className="text-sm">Aucun compétiteur trouvé</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-50 max-h-72 overflow-y-auto">
+                    {filteredRegs.map(reg => {
+                      const scored = hasScoreForRound(reg.id, activeRound);
+                      const isSelected = selectedRegId === reg.id;
+                      return (
+                        <button
+                          key={reg.id}
+                          onClick={() => selectReg(reg)}
+                          className={`w-full flex items-center gap-3 px-5 py-3.5 text-left transition-colors ${
+                            isSelected
+                              ? 'bg-primary-50 border-l-4 border-primary-500' :'hover:bg-slate-50 border-l-4 border-transparent'
+                          }`}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-sm font-semibold truncate ${isSelected ? 'text-primary-700' : 'text-slate-800'}`}>
+                              {reg.athlete_name || reg.team_name}
+                            </p>
+                            <p className="text-xs text-slate-400 truncate">
+                              {reg.belt_grade} · {reg.age_category} · {reg.club_name}
+                            </p>
+                          </div>
+                          {scored ? (
+                            <span className="flex items-center gap-1 text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full shrink-0">
+                              <CheckCircle2 size={11} /> Noté
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-300 shrink-0">—</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Score input panel */}
+              {selectedReg && (
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                  {/* Athlete header */}
+                  <div className="px-5 py-4 bg-gradient-to-r from-primary-50 to-slate-50 border-b border-slate-100">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h2 className="text-base font-bold text-slate-800">
+                          {selectedReg.athlete_name || selectedReg.team_name}
+                        </h2>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {selectedReg.belt_grade} · {selectedReg.age_category} · {selectedReg.registrant_type}
+                          {selectedReg.poomsae_pattern && ` · ${selectedReg.poomsae_pattern}`}
+                        </p>
+                        <p className="text-xs text-slate-400">{selectedReg.club_name}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="text-xs text-slate-400 mb-0.5">{ROUNDS.find(r => r.number === activeRound)?.label}</p>
+                        {existingScore && (
+                          <span className="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Modification</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Score inputs */}
+                  <div className="p-5">
+                    <div className="grid grid-cols-3 gap-6 mb-6">
+                      <ScoreStepper
+                        label="Technique"
+                        value={score.technique}
+                        onChange={v => setScore(s => ({ ...s, technique: v }))}
+                        max={10}
+                        step={0.1}
+                        color="purple"
+                      />
+                      <ScoreStepper
+                        label="Présentation"
+                        value={score.presentation}
+                        onChange={v => setScore(s => ({ ...s, presentation: v }))}
+                        max={10}
+                        step={0.1}
+                        color="blue"
+                      />
+                      <ScoreStepper
+                        label="Précision"
+                        value={score.accuracy}
+                        onChange={v => setScore(s => ({ ...s, accuracy: v }))}
+                        max={10}
+                        step={0.1}
+                        color="primary"
+                      />
+                    </div>
+
+                    {/* Deductions */}
+                    <div className="flex items-center gap-4 mb-5 p-3 bg-red-50 rounded-xl border border-red-100">
+                      <div className="flex-1">
+                        <p className="text-xs font-semibold text-red-600 uppercase tracking-wider mb-0.5">Déductions</p>
+                        <p className="text-xs text-red-400">Pénalités, sorties de zone, etc.</p>
+                      </div>
+                      <ScoreStepper
+                        label=""
+                        value={score.deductions}
+                        onChange={v => setScore(s => ({ ...s, deductions: v }))}
+                        max={10}
+                        step={0.1}
+                        color="red"
+                      />
+                    </div>
+
+                    {/* Total */}
+                    <div className="flex items-center justify-between p-4 bg-slate-800 rounded-xl mb-5">
+                      <div>
+                        <p className="text-xs text-slate-400 uppercase tracking-wider">Score Total</p>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {score.technique.toFixed(1)} + {score.presentation.toFixed(1)} + {score.accuracy.toFixed(1)}
+                          {score.deductions > 0 && ` − ${score.deductions.toFixed(1)}`}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-3xl font-bold text-white">{total.toFixed(2)}</p>
+                        <p className="text-xs text-slate-400">/ 30.00</p>
+                      </div>
+                    </div>
+
+                    {/* Notes */}
+                    <textarea
+                      value={score.notes}
+                      onChange={e => setScore(s => ({ ...s, notes: e.target.value }))}
+                      placeholder="Notes optionnelles (observations, remarques juge...)"
+                      rows={2}
+                      className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-300 resize-none mb-4 text-slate-700 placeholder-slate-400"
+                    />
+
+                    {/* Save button */}
+                    <button
+                      onClick={handleSave}
+                      disabled={saving}
+                      className="w-full flex items-center justify-center gap-2 py-3.5 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
+                    >
+                      {saving ? (
+                        <><Loader2 size={16} className="animate-spin" /> Synchronisation...</>
+                      ) : (
+                        <><Zap size={16} /> Sauvegarder & Synchroniser</>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {!selectedCompId && (
+            <div className="bg-white rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center py-16 text-slate-400">
+              <Trophy size={40} className="mb-3 opacity-30" />
+              <p className="text-sm font-medium">Sélectionnez une compétition pour commencer</p>
+              <p className="text-xs mt-1 opacity-70">Les compétiteurs Poomsae approuvés apparaîtront ici</p>
+            </div>
+          )}
+        </div>
+
+        {/* ── RIGHT: Live Scoreboard ── */}
+        <div className="flex flex-col gap-5">
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden sticky top-4">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center">
+                  <Trophy size={14} className="text-amber-600" />
+                </div>
+                <span className="text-sm font-bold text-slate-700">Tableau de Scores Live</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {realtimeConnected && (
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                )}
+                <button
+                  onClick={loadSavedScores}
+                  className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors"
+                  title="Actualiser"
+                >
+                  <RefreshCw size={13} className="text-slate-500" />
+                </button>
+              </div>
+            </div>
+
+            {/* Score legend */}
+            <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center gap-4 text-xs text-slate-500">
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-purple-400" /> Technique</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-blue-400" /> Présentation</span>
+              <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary-400" /> Précision</span>
+            </div>
+
+            <div className="p-3 flex flex-col gap-2 max-h-[calc(100vh-280px)] overflow-y-auto">
+              {liveBoard.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 text-slate-400">
+                  <Eye size={28} className="mb-2 opacity-30" />
+                  <p className="text-xs text-center">Les scores apparaîtront ici<br />en temps réel</p>
+                </div>
+              ) : (
+                liveBoard.map((entry, idx) => (
+                  <ScoreboardRow key={entry.reg_id} entry={entry} rank={idx + 1} />
+                ))
+              )}
+            </div>
+
+            {liveBoard.length > 0 && (
+              <div className="px-5 py-3 border-t border-slate-100 bg-slate-50">
+                <p className="text-xs text-slate-400 text-center">
+                  {liveBoard.length} compétiteur{liveBoard.length > 1 ? 's' : ''} noté{liveBoard.length > 1 ? 's' : ''} · Visible athlètes & coaches
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Quick stats */}
+          {liveBoard.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-4">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Statistiques Rapides</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-slate-50 rounded-xl p-3 text-center">
+                  <p className="text-lg font-bold text-slate-800">{liveBoard[0]?.total.toFixed(2) || '—'}</p>
+                  <p className="text-xs text-slate-400">Meilleur score</p>
+                </div>
+                <div className="bg-slate-50 rounded-xl p-3 text-center">
+                  <p className="text-lg font-bold text-slate-800">
+                    {liveBoard.length > 0
+                      ? (liveBoard.reduce((s, e) => s + e.total, 0) / liveBoard.length).toFixed(2)
+                      : '—'}
+                  </p>
+                  <p className="text-xs text-slate-400">Moyenne</p>
+                </div>
+                <div className="bg-purple-50 rounded-xl p-3 text-center">
+                  <p className="text-lg font-bold text-purple-700">
+                    {liveBoard.length > 0
+                      ? (liveBoard.reduce((s, e) => s + e.technique, 0) / liveBoard.length).toFixed(1)
+                      : '—'}
+                  </p>
+                  <p className="text-xs text-purple-400">Moy. Technique</p>
+                </div>
+                <div className="bg-blue-50 rounded-xl p-3 text-center">
+                  <p className="text-lg font-bold text-blue-700">
+                    {liveBoard.length > 0
+                      ? (liveBoard.reduce((s, e) => s + e.presentation, 0) / liveBoard.length).toFixed(1)
+                      : '—'}
+                  </p>
+                  <p className="text-xs text-blue-400">Moy. Présentation</p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
