@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/next-compat/navigation';
 import { ChevronRight, ChevronLeft, CheckCircle, Shield, Users, Trophy, Calendar, BarChart2, Bell, Settings, Star, Award, Zap, Target, UserCheck, ClipboardList, TrendingUp, MessageSquare, Building2, Layers, Play, SkipForward, Home, ArrowRight, Sparkles, Lock, Eye, FileText,  } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────

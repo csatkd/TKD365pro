@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import {
   Users, Calendar, Bell, Wifi, WifiOff, Settings, Play, Target, Trophy,
   RefreshCw, X, AlertCircle, Search, MapPin, ChevronRight, Swords } from

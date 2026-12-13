@@ -12,7 +12,7 @@ import { Plus, Minus } from 'lucide-react';
 
 
 
-import { redirect } from 'next/navigation';
+import { redirect } from '@/lib/next-compat/navigation';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

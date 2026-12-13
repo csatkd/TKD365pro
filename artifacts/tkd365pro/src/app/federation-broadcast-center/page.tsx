@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { Megaphone, Bell, AlertTriangle, Clock, Send, CheckCircle2, XCircle, Users, Shield, Trophy, Search, Filter, RefreshCw, Loader2, Eye, BarChart2, Target, CheckCheck, Circle, Info, Star, Archive, Plus, X, Activity, TrendingUp, Inbox,  } from 'lucide-react';

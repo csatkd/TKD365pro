@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Bell, CheckCheck, Check, X, Search, RefreshCw, Shield, Trophy, UserCheck, AlertTriangle, Info, ChevronRight, Inbox, Archive, Zap, Users, CalendarDays, Award, Star, CreditCard, Activity, CheckCircle2, Eye, SlidersHorizontal, TrendingUp, Swords, BookOpen, UserCog, Settings, Mail, Smartphone, ToggleLeft, ToggleRight, Save, Loader2 } from 'lucide-react';

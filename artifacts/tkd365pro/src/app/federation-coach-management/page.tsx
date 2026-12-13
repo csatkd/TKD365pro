@@ -316,8 +316,8 @@ export default function FederationCoachManagementPage() {
 
         // Isolated, non-persistent client so the admin session is not replaced.
         const isolated = createSbClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          import.meta.env.VITE_SUPABASE_URL!,
+          import.meta.env.VITE_SUPABASE_ANON_KEY!,
           { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } }
         );
         const { data: signUpData, error: signUpErr } = await isolated.auth.signUp({

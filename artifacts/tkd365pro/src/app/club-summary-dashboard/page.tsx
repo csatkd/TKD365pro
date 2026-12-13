@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Users, Wallet, Calendar, FileText, TrendingUp, AlertCircle, CheckCircle2, ArrowRight, Loader2, RefreshCw, Trophy, BookOpen, Dumbbell, Star } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Icon from '@/components/ui/AppIcon';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/next-compat/navigation';
 import { User, Building2, MapPin, Calendar, CreditCard, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import AppLogo from '@/components/ui/AppLogo';

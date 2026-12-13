@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import {
   Trophy, Users, CreditCard, FileText, CheckCircle2, Clock, AlertCircle,
   XCircle, Send, RefreshCw, ChevronRight, TrendingUp, BarChart2,

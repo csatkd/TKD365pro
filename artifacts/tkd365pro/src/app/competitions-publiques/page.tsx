@@ -2,7 +2,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 
 export const dynamic = 'force-dynamic';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import TopBar from '@/components/TopBar';
 import {
   Trophy, Search, Calendar, MapPin, Users, Clock, CheckCircle2, AlertCircle,

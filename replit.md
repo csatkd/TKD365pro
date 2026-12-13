@@ -1,44 +1,48 @@
-# [Project name]
+# TKD365 pro
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, Casse), brackets, live scoring, belt exams, licences, payments, and role-based dashboards for federations, leagues, clubs, coaches, referees and athletes.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- `artifacts/tkd365pro: web` — Vite dev server for the web app (preview path `/`)
+- `artifacts/api-server: API Server` — Express server for `/api/*` (the ported Next.js API routes)
+- `pnpm --filter @workspace/tkd365pro run typecheck` — typechecks the integration layer only (see Gotchas)
+- `pnpm --filter @workspace/tkd365pro run typecheck:all` — full typecheck of the ported pages (~1200 pre-existing errors, ~2 min)
+- `pnpm --filter @workspace/api-server run typecheck`
+- Env (shared): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (browser), `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server), `FROM_EMAIL`, `ADMIN_EMAIL`
+- Optional env: `VITE_GA_MEASUREMENT_ID`, `VITE_SITE_URL`, `SITE_URL` (absolute links in emails; defaults to the request origin)
+- Secrets used by API routes: `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `CRON_SECRET`, `PSS_WEBHOOK_API_KEY`
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- Web: React 19 + Vite 7 + wouter + Tailwind CSS v4
+- API: Express 5 (esbuild bundle)
+- Data/auth: external Supabase project (Postgres + Supabase Auth); no Replit database is used
+- Email: Resend; AI: direct provider HTTP calls with the user's own keys
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/tkd365pro/src/app/**/page.tsx` — one route per folder (Next.js app-router layout kept); `App.tsx` builds routes from them with `import.meta.glob`
+- `artifacts/tkd365pro/src/lib/next-compat/` — local replacements for `next/link`, `next/navigation`, `next/image`, `next/script`, `next/dynamic`
+- `artifacts/tkd365pro/src/lib/routeAccess.ts` + `components/RouteGuard.tsx` — port of the original Next.js middleware (protected routes, email/profile gates, role restrictions)
+- `artifacts/tkd365pro/src/index.css` — theme (orange primary, green secondary, navy palette, Plus Jakarta Sans) ported from the v3 tailwind config
+- `artifacts/api-server/src/legacy/routes/**/route.ts` — original Next.js API handlers, unchanged apart from imports; `legacy/routeTable.ts` registers them, `legacy/router.ts` adapts Express ⇄ web Request/Response
+- `.migration-backup/` — the original imported Next.js project (reference only)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- Ported route handlers run through a small `NextRequest`/`NextResponse` shim instead of being rewritten, so behaviour stays identical to the original.
+- Server-side Supabase client reads the user's session from request cookies or the `x-sb-token` header (the browser client patches `fetch` to send it); context is passed via AsyncLocalStorage.
+- Middleware became a client-side guard; it runs on every location change and caches only completed profiles.
+- `@rocketnew/llm-sdk` replaced by `legacy/llmCompletion.ts` (Anthropic Messages API + OpenAI-compatible endpoints), returning OpenAI-shaped responses.
+- Service worker (`public/sw.js`) registers only in production builds.
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- When adding a new API route, add it to `api-server/src/legacy/routeTable.ts` (esbuild needs static imports).
+- Ported pages and API routes keep their original loose typing (`@ts-nocheck` on API routes, page code excluded from the default typecheck) because the original built with `ignoreBuildErrors`.
+- Protected-route matching is prefix-based (as in the original), so e.g. `/events-publics` and `/federation-landing` require login.
+- `/` redirects to `/home-dashboard` (from the original `next.config` redirect).
 
 ## Pointers
 

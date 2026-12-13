@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { Trophy, Calendar, TrendingUp, Shield, FileText, RefreshCw, CheckCircle2, Clock, XCircle, Users, Building2, BarChart2, Activity, ChevronRight, Gavel, Eye, ArrowUpRight, ArrowDownRight, Minus, Filter, Download } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import Icon from '../../components/ui/AppIcon';
 

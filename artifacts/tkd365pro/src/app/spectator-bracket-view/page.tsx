@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { Swords, Star, Zap, Trophy, RefreshCw, Radio, Clock, CheckCircle2, MapPin, Calendar, Activity, Eye, ChevronDown, Play, Wifi, WifiOff, Filter, Users, Award, Pause, Edit3, UserCheck, Timer, Save, X, Settings, AlertCircle, RotateCcw, Plus, Minus, Shield } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 

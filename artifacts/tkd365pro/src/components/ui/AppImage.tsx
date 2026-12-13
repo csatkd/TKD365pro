@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useMemo, memo } from 'react';
-import Image from 'next/image';
+import Image from '@/lib/next-compat/image';
 
 interface AppImageProps {
     src: string;

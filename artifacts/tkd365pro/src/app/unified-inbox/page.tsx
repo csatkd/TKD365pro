@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { Inbox, BellOff, Check, CheckCheck, Archive, ArchiveRestore, Search, X, RefreshCw, Swords, ClipboardList, UserCog, Clock, AlertCircle, Mail, MailOpen, Filter, ArrowLeft, ExternalLink, Info, Circle, Zap, TrendingUp, Layers, Tag,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';

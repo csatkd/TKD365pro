@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import Icon from '@/components/ui/AppIcon';
 
 

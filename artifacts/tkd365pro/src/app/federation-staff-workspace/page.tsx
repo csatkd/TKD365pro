@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { Users, Trophy, Calendar, BarChart2, Shield, Clock, CheckCircle2, AlertTriangle, RefreshCw, TrendingUp, Minus, ArrowUpRight, ArrowDownRight, Building2, FileText, Bell, Eye, ChevronRight, UserCheck, Server, Database, Wifi, AlertCircle, CheckCheck, Filter, Search,  } from 'lucide-react';
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,

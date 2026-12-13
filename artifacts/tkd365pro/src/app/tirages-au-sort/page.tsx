@@ -9,7 +9,7 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { Shuffle, Trophy, Users, ChevronDown, ChevronUp, Loader2, CheckCircle2, Clock, AlertTriangle, RotateCcw, Eye, GitBranch, Hash, Shield, Zap, Filter, Search, ChevronRight, Circle, Award, Send, Globe, CreditCard, XCircle } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

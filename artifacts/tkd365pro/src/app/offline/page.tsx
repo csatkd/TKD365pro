@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { WifiOff, RefreshCw, Home } from 'lucide-react';
 
 export default function OfflinePage() {

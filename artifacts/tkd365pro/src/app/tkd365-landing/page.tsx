@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
+import Link from '@/lib/next-compat/link';
+import Image from '@/lib/next-compat/image';
 import { Trophy, Calendar, Users, Shield, ChevronRight, MapPin, Zap, ArrowRight, CheckCircle, QrCode, Scale, GitBranch, UserCheck, Monitor, BarChart2, Tv, Globe, Star, Swords, Activity, ClipboardList, Radio, Settings, ChevronDown, Menu, X, Clock, Target, Database, Wifi } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 

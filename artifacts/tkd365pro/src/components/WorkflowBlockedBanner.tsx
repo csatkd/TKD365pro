@@ -1,6 +1,6 @@
 'use client';
 import React from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { Lock, AlertTriangle, ArrowRight, RefreshCw } from 'lucide-react';
 
 const STEP_HREFS: Record<string, string> = {

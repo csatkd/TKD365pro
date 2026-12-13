@@ -1,5 +1,5 @@
 'use client';
-import dynamic from 'next/dynamic';
+import dynamic from '@/lib/next-compat/dynamic';
 
 const TopBar = dynamic(() => import('@/components/TopBar'), { ssr: false });
 

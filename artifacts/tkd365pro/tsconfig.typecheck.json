@@ -1,0 +1,15 @@
+{
+  // Type-checks the Replit integration layer (routing, Next.js compatibility, route guard).
+  // The ported page code (src/app/**) originally built with ignoreBuildErrors and still has
+  // pre-existing type errors; check it with `pnpm run typecheck:all`.
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/main.tsx",
+    "src/App.tsx",
+    "src/lib/next-compat/**/*",
+    "src/lib/routeAccess.ts",
+    "src/components/RouteGuard.tsx",
+    "src/app/auth/callback/page.tsx",
+    "src/types/**/*"
+  ]
+}

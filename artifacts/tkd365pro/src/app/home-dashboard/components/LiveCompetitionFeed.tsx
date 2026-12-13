@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Swords, Trophy, ChevronRight, TrendingUp, Zap, Medal, ArrowRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 interface LiveMatchScore {
   id: string;

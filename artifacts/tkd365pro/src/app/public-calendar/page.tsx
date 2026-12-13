@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useMemo } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import TopBar from '@/components/TopBar';
 import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, Trophy, Grid3X3, List, CalendarDays, Swords, Star, Layers, AlertCircle, CheckCircle2, ArrowRight, X } from 'lucide-react';
 

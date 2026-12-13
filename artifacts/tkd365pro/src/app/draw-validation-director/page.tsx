@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { ShieldCheck, CheckCircle2, XCircle, ChevronDown, ChevronUp, RefreshCw, Eye, Users, Search, GitBranch, ArrowRight, Shuffle, CalendarDays, Loader2, Zap, Star, Swords, AlertTriangle, Flag, Clock, FileCheck, CheckCheck, Info, ThumbsUp, Lock,  } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

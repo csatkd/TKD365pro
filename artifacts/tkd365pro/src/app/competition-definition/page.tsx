@@ -2,7 +2,7 @@
 import React, { useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { Trophy, Calendar, MapPin, Users, DollarSign, GitBranch, Plus, Save, Globe, Eye, EyeOff, ChevronDown, ChevronUp, CheckCircle2, AlertCircle, Swords, Star, Layers, Tag, Trash2, GripVertical, ArrowLeft, Send, Info, Shield } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 

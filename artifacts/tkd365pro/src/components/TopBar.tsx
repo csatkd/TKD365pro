@@ -2,9 +2,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import AppLogo from '@/components/ui/AppLogo';
 import { Bell, Search, Menu, X, Shield, LogOut, User, ChevronDown, CheckCheck, LayoutGrid, ChevronRight, Home, Trophy, Calendar, Users, Settings, BarChart2, Wrench, Star, Building2,  } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname } from '@/lib/next-compat/navigation';
 import { createClient } from '@/lib/supabase/client';
 import GlobalSearchModal from '@/components/GlobalSearchModal';
 import { getPermissions } from '@/lib/rolePermissions';

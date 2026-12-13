@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { Plus, Search, RefreshCw, Edit2, Trash2, Calendar, Users, MapPin, Loader2, Trophy, Save, ArrowLeft, Swords, Star, Zap, CheckCircle2, Clock, Globe, Send, BarChart2, TrendingUp,  } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

@@ -5,6 +5,13 @@ export default function ServiceWorkerRegistration() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
 
+    // The service worker caches pages/assets; only use it for production builds so it
+    // never serves stale modules to the Vite dev server.
+    if (!import.meta.env.PROD) {
+      navigator.serviceWorker.getRegistrations?.().then((regs) => regs.forEach((r) => r.unregister()));
+      return;
+    }
+
     // One-time recovery: delete all old caches (tkd365-v1/v2/v3) that may have
     // poisoned /_next/ chunks from previous deploys.
     if ('caches' in window) {

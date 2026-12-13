@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import TopBar from '@/components/TopBar';
 import { useAuth } from '@/contexts/AuthContext';
 import { Bell, Play, Target, Trophy, RotateCcw, CheckCircle2, ChevronRight, Info } from 'lucide-react';

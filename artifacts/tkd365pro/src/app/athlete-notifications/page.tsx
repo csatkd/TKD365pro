@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import {
   Bell, Trophy, CreditCard, Swords, CalendarDays,
   Clock, ChevronRight, Check, CheckCheck, RefreshCw,

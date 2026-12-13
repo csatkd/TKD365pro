@@ -9,7 +9,7 @@ import {
   RefreshCw, ChevronRight, Award, FileText, Loader2, BadgeCheck,
   Banknote, Smartphone, Landmark, Wallet, Info, Star,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import Icon from '../../components/ui/AppIcon';
 
 

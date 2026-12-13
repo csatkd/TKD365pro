@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCoachGuard } from '@/hooks/useCoachGuard';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { Users, Calendar, BarChart2, Search, RefreshCw, ChevronDown, ChevronUp, Star, Swords, Target, Shield, Clock, CheckCircle2, XCircle, Medal, TrendingUp, Activity, Filter, ArrowUpRight, Dumbbell,  } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

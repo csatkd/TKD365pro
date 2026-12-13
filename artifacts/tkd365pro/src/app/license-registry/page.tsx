@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { Shield, Search, Download, Printer, RefreshCw, Filter, CheckCircle, XCircle, Clock, AlertTriangle, ChevronDown, FileText, Award, ArrowLeft } from 'lucide-react';
 

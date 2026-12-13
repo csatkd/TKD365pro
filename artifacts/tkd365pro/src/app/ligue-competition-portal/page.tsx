@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Swords, Star, Layers, Trophy, Calendar, MapPin, Clock, ChevronRight, CheckCircle2, ArrowLeft, Search, Shield, Tag, Loader2, CheckCheck, Building2, Scale, Lock, FileText, Send, Plus, Minus, Info, ChevronDown, ChevronUp, CreditCard } from 'lucide-react';
 import { getPermissions } from '@/lib/rolePermissions';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/next-compat/navigation';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

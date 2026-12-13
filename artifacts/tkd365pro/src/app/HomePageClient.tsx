@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
-import Script from 'next/script';
+import Link from '@/lib/next-compat/link';
+import Script from '@/lib/next-compat/script';
 import { createClient } from '@/lib/supabase/client';
 import { Calendar, MapPin, ChevronRight, Swords, Star, Layers, Trophy, Users, Shield, Archive, BarChart2, FileText, Bell, ArrowRight, Activity, Award } from 'lucide-react';
 
@@ -80,7 +80,7 @@ const quickLinks = [
   { label: 'Notifications', href: '/notification-feed', icon: Bell, color: 'bg-pink-600', desc: 'Fil d\'actualité' },
 ];
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://tkdplatfor6426.builtwithrocket.new';
+const siteUrl = import.meta.env.VITE_SITE_URL || 'https://tkdplatfor6426.builtwithrocket.new';
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 

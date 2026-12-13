@@ -1,5 +1,5 @@
 'use client';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import React, { useState } from 'react';
 import TopBar from '@/components/TopBar';
 import HeroStats from './components/HeroStats';

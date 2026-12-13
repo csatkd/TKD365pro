@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Trophy, Calendar, MapPin, Users, Shield, GitBranch, ChevronDown, ChevronRight, Search, RefreshCw, Loader2, Swords, Star, Zap, AlertCircle, CheckCircle, ExternalLink, Tag, BarChart2, ArrowRight, Info, BookOpen, ListChecks } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import Icon from '@/components/ui/AppIcon';
 
 

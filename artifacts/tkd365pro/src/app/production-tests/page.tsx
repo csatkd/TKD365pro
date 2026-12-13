@@ -248,19 +248,19 @@ export default function ProductionTestsPage() {
   async function runEnvTests() {
     const cat: TestCategory = 'env';
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     updateTest(cat, 'NEXT_PUBLIC_SUPABASE_URL', {
       status: supabaseUrl && supabaseUrl.includes('supabase.co') ? 'pass' : 'fail',
       message: supabaseUrl ? `Configuré: ${supabaseUrl.substring(0, 40)}…` : 'Variable manquante',
     });
 
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
     updateTest(cat, 'NEXT_PUBLIC_SUPABASE_ANON_KEY', {
       status: anonKey && anonKey.length > 20 ? 'pass' : 'fail',
       message: anonKey ? `Configuré (${anonKey.length} caractères)` : 'Variable manquante',
     });
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+    const siteUrl = import.meta.env.VITE_SITE_URL;
     updateTest(cat, 'NEXT_PUBLIC_SITE_URL', {
       status: siteUrl && siteUrl.startsWith('https://') ? 'pass' : 'warn',
       message: siteUrl ?? 'Non configuré — utiliser https://tkdplatfor6426.builtwithrocket.new',
@@ -346,7 +346,7 @@ export default function ProductionTestsPage() {
     updateTest(cat, 'Callback OAuth (/auth/callback)', {
       status: 'warn',
       message: 'Configurer dans Supabase Dashboard → Auth → URL Configuration',
-      detail: `Site URL: ${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tkdplatfor6426.builtwithrocket.new'}\nRedirect: ${process.env.NEXT_PUBLIC_SITE_URL ?? 'https://tkdplatfor6426.builtwithrocket.new'}/**`,
+      detail: `Site URL: ${import.meta.env.VITE_SITE_URL ?? 'https://tkdplatfor6426.builtwithrocket.new'}\nRedirect: ${import.meta.env.VITE_SITE_URL ?? 'https://tkdplatfor6426.builtwithrocket.new'}/**`,
     });
   }
 
@@ -726,7 +726,7 @@ export default function ProductionTestsPage() {
   async function runAnalyticsTests() {
     const cat: TestCategory = 'analytics';
 
-    const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+    const gaId = import.meta.env.VITE_GA_MEASUREMENT_ID;
 
     // Check env var
     const isConfigured = !!gaId && gaId !== 'your-google-analytics-id-here' && gaId.length > 5;

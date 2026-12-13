@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import {
   Trophy, Clock, CheckCircle2, XCircle, FileText, AlertTriangle,
   RefreshCw, Calendar, ChevronDown, ChevronUp, ExternalLink,

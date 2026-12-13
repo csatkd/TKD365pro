@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Search, Trophy, Users, Building2, GitBranch, ArrowRight, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import Icon from '@/components/ui/AppIcon';
 
 

@@ -6,7 +6,7 @@ import { Plus, Minus, Loader2, Radio } from 'lucide-react';
 
 
 
-import { redirect } from 'next/navigation';
+import { redirect } from '@/lib/next-compat/navigation';
 
 
 

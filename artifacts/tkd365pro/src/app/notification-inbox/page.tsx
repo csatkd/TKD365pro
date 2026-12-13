@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import {
   Bell, BellOff, CheckCheck, Check, Archive, ArchiveRestore, Search, X,
   Trophy, Swords, CalendarDays, UserCog, Shield, BookOpen, Star, Award,

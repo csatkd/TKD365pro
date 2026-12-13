@@ -1,6 +1,6 @@
 import React from 'react';
 import AppLogo from '@/components/ui/AppLogo';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 export default function DashboardFooter() {
   return (

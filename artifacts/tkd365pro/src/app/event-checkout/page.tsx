@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Loader2, Calendar, MapPin, Users, ArrowRight } from 'lucide-react';
 
 

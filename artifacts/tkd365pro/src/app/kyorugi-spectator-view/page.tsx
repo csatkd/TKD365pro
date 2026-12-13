@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { Swords, Trophy, RefreshCw, Play, CheckCircle2, Clock, Eye, ChevronRight, Zap, BarChart2, Radio, Filter, Star, Target, Activity } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import Icon from '../../components/ui/AppIcon';

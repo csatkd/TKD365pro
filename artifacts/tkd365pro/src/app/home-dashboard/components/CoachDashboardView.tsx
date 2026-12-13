@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Users, Trophy, Star, Calendar, ChevronRight, Dumbbell, Award, BarChart2, UserCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 interface AthleteRow {
   id: string;

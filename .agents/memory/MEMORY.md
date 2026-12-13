@@ -1,0 +1,1 @@
+- [Next.js → Vite port](nextjs-port.md) — compat-module approach, scoped typecheck, known pre-existing Supabase enum 400.

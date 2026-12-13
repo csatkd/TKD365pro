@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { UserPlus, Users, Mail, Crown, Search, RefreshCw, ToggleLeft, ToggleRight, Eye, EyeOff, Copy, CheckCircle2, Ban, Globe, X, Send, Building, Layers } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/lib/next-compat/navigation';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

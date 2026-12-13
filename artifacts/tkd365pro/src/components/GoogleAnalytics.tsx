@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, Suspense } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
-import Script from 'next/script';
+import { usePathname, useSearchParams } from '@/lib/next-compat/navigation';
+import Script from '@/lib/next-compat/script';
 
-const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+const GA_MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID;
 const hasGA = GA_MEASUREMENT_ID && GA_MEASUREMENT_ID !== 'your-google-analytics-id-here';
 
 function GoogleAnalyticsInner() {

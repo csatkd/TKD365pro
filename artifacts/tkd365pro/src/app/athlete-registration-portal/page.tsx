@@ -8,7 +8,7 @@ import {
   ClipboardList, Trophy, CreditCard, Banknote, Smartphone, Landmark, Wallet,
   MapPin, Clock, Tag, ChevronRight,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

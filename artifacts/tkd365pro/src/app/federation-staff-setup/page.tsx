@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { Shield, Users, Trophy, BarChart2, Settings, CheckCircle2, Circle, ChevronRight, ChevronDown, ChevronUp, ArrowRight, Lock, Unlock, BookOpen, HelpCircle, ExternalLink, Star, Award, Building2, FileText, Bell, Key, Layers, Target, TrendingUp, UserCheck, ClipboardList, Zap, MessageSquare, Calendar, AlertCircle, CheckCheck, Play, Lightbulb, Download, Mail,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';

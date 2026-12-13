@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import {

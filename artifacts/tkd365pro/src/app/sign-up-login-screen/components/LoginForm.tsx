@@ -2,8 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { Eye, EyeOff, Shield, AlertCircle, LogIn, Loader2, Star, UserPlus, KeyRound, CheckCircle2, Settings } from 'lucide-react';
 import { toast } from 'sonner';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '@/lib/next-compat/link';
+import { useRouter } from '@/lib/next-compat/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { alertNewRegistration } from '@/lib/emailAlerts';
@@ -274,7 +274,7 @@ export default function LoginForm() {
             role: signUpRole,
             is_super_admin: false,
           },
-          emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || window.location.origin}/auth/callback?type=signup`,
+          emailRedirectTo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/auth/callback?type=signup`,
         },
       });
       if (error) throw error;
@@ -333,7 +333,7 @@ export default function LoginForm() {
       const { error } = await supabase.auth.resetPasswordForEmail(
         resetEmail.trim().toLowerCase(),
         {
-          redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || window.location.origin}/auth/callback?next=/account-settings`,
+          redirectTo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/auth/callback?next=/account-settings`,
         }
       );
       if (error) throw error;

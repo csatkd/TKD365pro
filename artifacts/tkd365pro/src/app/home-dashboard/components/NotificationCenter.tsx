@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Bell, Swords, UserCheck, ClipboardList, Calendar, CheckCheck, ChevronRight, Wifi, WifiOff, RefreshCw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Notification {

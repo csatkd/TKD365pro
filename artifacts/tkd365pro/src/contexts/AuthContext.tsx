@@ -343,7 +343,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    } = supabase.auth.onAuthStateChange(async (event: any, newSession: any) => {
       // initSession handles the initial load — skip INITIAL_SESSION to avoid duplicate API calls
       if (event === 'INITIAL_SESSION') {
         return;

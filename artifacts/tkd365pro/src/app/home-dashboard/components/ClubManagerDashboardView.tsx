@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Trophy, Calendar, MapPin, Users, ChevronRight, CheckCircle, Play, Clock, AlertCircle, Building2, Award, BarChart2, Shield } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 
 interface ClubEvent {
   id: string;

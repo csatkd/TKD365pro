@@ -10,7 +10,7 @@ import {
   CreditCard, ExternalLink, Loader2, RefreshCw, Info, Shield, Hash,
   ArrowRight, Tag, Building2, Globe,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/lib/next-compat/link';
 import Icon from '@/components/ui/AppIcon';
 
 
