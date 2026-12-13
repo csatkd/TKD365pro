@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { Trophy, MapPin, TrendingUp, DollarSign, Download, FileSpreadsheet, FileText, Loader2, CheckCircle2, AlertCircle, Filter, Calendar, Banknote, ChevronDown,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -91,50 +91,6 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
   void filename;
 }
 
-// ─── Mock / Fallback Data ─────────────────────────────────────────────────────
-
-const mockCompetitionSummaries = [
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Type': 'Kyorugi', 'Date': '12–14 Avr 2026', 'Lieu': 'Tunis', 'Inscrits': 312, 'Présents': 298, 'Bouts disputés': 487, 'Médailles décernées': 96, 'Clubs participants': 38, 'Statut': 'Terminée' },
-  { 'Compétition': 'Open Poomsae Ligue Nord', 'Type': 'Poomsae', 'Date': '20 Avr 2026', 'Lieu': 'Bizerte', 'Inscrits': 148, 'Présents': 141, 'Bouts disputés': 0, 'Médailles décernées': 54, 'Clubs participants': 22, 'Statut': 'Terminée' },
-  { 'Compétition': 'Championnat National Poomsae', 'Type': 'Poomsae', 'Date': '3–4 Mai 2026', 'Lieu': 'Sfax', 'Inscrits': 276, 'Présents': 261, 'Bouts disputés': 0, 'Médailles décernées': 84, 'Clubs participants': 41, 'Statut': 'Terminée' },
-  { 'Compétition': 'Coupe Interclubs Kyorugi', 'Type': 'Kyorugi', 'Date': '10 Mai 2026', 'Lieu': 'Sousse', 'Inscrits': 189, 'Présents': 178, 'Bouts disputés': 312, 'Médailles décernées': 72, 'Clubs participants': 29, 'Statut': 'À venir' },
-  { 'Compétition': 'Grand Prix Fédéral Senior', 'Type': 'Kyorugi', 'Date': '24–25 Mai 2026', 'Lieu': 'Tunis', 'Inscrits': 420, 'Présents': 0, 'Bouts disputés': 0, 'Médailles décernées': 0, 'Clubs participants': 52, 'Statut': 'Planifiée' },
-  { 'Compétition': 'Championnat Régional Sfax', 'Type': 'Kyorugi', 'Date': '7 Juin 2026', 'Lieu': 'Sfax', 'Inscrits': 134, 'Présents': 0, 'Bouts disputés': 0, 'Médailles décernées': 0, 'Clubs participants': 18, 'Statut': 'Planifiée' },
-];
-
-const mockRegionalPerformance = [
-  { 'Région': 'Grand Tunis', 'Clubs affiliés': 38, 'Athlètes licenciés': 1248, 'Compétitions organisées': 8, 'Médailles totales': 312, 'Or': 98, 'Argent': 112, 'Bronze': 102, 'Taux participation (%)': 91.4, 'Rang national': 1 },
-  { 'Région': 'Sfax', 'Clubs affiliés': 24, 'Athlètes licenciés': 842, 'Compétitions organisées': 5, 'Médailles totales': 218, 'Or': 64, 'Argent': 78, 'Bronze': 76, 'Taux participation (%)': 88.7, 'Rang national': 2 },
-  { 'Région': 'Sousse', 'Clubs affiliés': 21, 'Athlètes licenciés': 714, 'Compétitions organisées': 4, 'Médailles totales': 187, 'Or': 52, 'Argent': 68, 'Bronze': 67, 'Taux participation (%)': 86.2, 'Rang national': 3 },
-  { 'Région': 'Bizerte', 'Clubs affiliés': 16, 'Athlètes licenciés': 498, 'Compétitions organisées': 3, 'Médailles totales': 124, 'Or': 38, 'Argent': 44, 'Bronze': 42, 'Taux participation (%)': 84.9, 'Rang national': 4 },
-  { 'Région': 'Nabeul / Cap Bon', 'Clubs affiliés': 14, 'Athlètes licenciés': 412, 'Compétitions organisées': 2, 'Médailles totales': 98, 'Or': 28, 'Argent': 36, 'Bronze': 34, 'Taux participation (%)': 82.4, 'Rang national': 5 },
-  { 'Région': 'Kairouan', 'Clubs affiliés': 11, 'Athlètes licenciés': 312, 'Compétitions organisées': 2, 'Médailles totales': 74, 'Or': 20, 'Argent': 28, 'Bronze': 26, 'Taux participation (%)': 79.8, 'Rang national': 6 },
-  { 'Région': 'Gafsa', 'Clubs affiliés': 9, 'Athlètes licenciés': 248, 'Compétitions organisées': 1, 'Médailles totales': 56, 'Or': 14, 'Argent': 22, 'Bronze': 20, 'Taux participation (%)': 77.2, 'Rang national': 7 },
-  { 'Région': 'Gabès', 'Clubs affiliés': 8, 'Athlètes licenciés': 198, 'Compétitions organisées': 1, 'Médailles totales': 42, 'Or': 10, 'Argent': 16, 'Bronze': 16, 'Taux participation (%)': 75.4, 'Rang national': 8 },
-  { 'Région': 'Jendouba', 'Clubs affiliés': 7, 'Athlètes licenciés': 164, 'Compétitions organisées': 1, 'Médailles totales': 34, 'Or': 8, 'Argent': 12, 'Bronze': 14, 'Taux participation (%)': 73.1, 'Rang national': 9 },
-  { 'Région': 'Médenine', 'Clubs affiliés': 6, 'Athlètes licenciés': 124, 'Compétitions organisées': 1, 'Médailles totales': 28, 'Or': 6, 'Argent': 10, 'Bronze': 12, 'Taux participation (%)': 71.8, 'Rang national': 10 },
-];
-
-const mockAthleteProgression = [
-  { 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Ceinture actuelle': 'Noire 1er Dan', 'Ceinture début saison': 'Rouge', 'Passages réussis': 2, 'Compétitions': 8, 'Victoires': 6, 'Défaites': 2, 'Médailles': 4, 'Taux victoire (%)': 75.0, 'Points ranking': 1240 },
-  { 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Ceinture actuelle': 'Noire 1er Dan', 'Ceinture début saison': 'Noire 1er Dan', 'Passages réussis': 0, 'Compétitions': 7, 'Victoires': 5, 'Défaites': 2, 'Médailles': 3, 'Taux victoire (%)': 71.4, 'Points ranking': 1080 },
-  { 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Ceinture actuelle': 'Noire 2e Dan', 'Ceinture début saison': 'Noire 1er Dan', 'Passages réussis': 1, 'Compétitions': 9, 'Victoires': 7, 'Défaites': 2, 'Médailles': 5, 'Taux victoire (%)': 77.8, 'Points ranking': 1420 },
-  { 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Ceinture actuelle': 'Verte', 'Ceinture début saison': 'Jaune', 'Passages réussis': 2, 'Compétitions': 5, 'Victoires': 4, 'Défaites': 1, 'Médailles': 3, 'Taux victoire (%)': 80.0, 'Points ranking': 680 },
-  { 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Ceinture actuelle': 'Noire 1er Dan', 'Ceinture début saison': 'Rouge', 'Passages réussis': 1, 'Compétitions': 6, 'Victoires': 3, 'Défaites': 3, 'Médailles': 2, 'Taux victoire (%)': 50.0, 'Points ranking': 720 },
-  { 'Athlète': 'Leila Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Kairouan TKD', 'Ceinture actuelle': 'Bleue', 'Ceinture début saison': 'Verte', 'Passages réussis': 1, 'Compétitions': 4, 'Victoires': 3, 'Défaites': 1, 'Médailles': 2, 'Taux victoire (%)': 75.0, 'Points ranking': 540 },
-  { 'Athlète': 'Mohamed Gharbi', 'Licence': 'TKD-2024-007', 'Club': 'Club Gafsa TKD', 'Ceinture actuelle': 'Rouge', 'Ceinture début saison': 'Bleue', 'Passages réussis': 1, 'Compétitions': 5, 'Victoires': 2, 'Défaites': 3, 'Médailles': 1, 'Taux victoire (%)': 40.0, 'Points ranking': 380 },
-];
-
-const mockFinancialReconciliation = [
-  { 'Compétition / Poste': 'Championnat National Kyorugi U18', 'Type': 'Compétition', 'Frais inscrits (FCFA)': 9360, 'Frais encaissés (FCFA)': 8940, 'Remboursements (FCFA)': 120, 'Dépenses organisation (FCFA)': 4200, 'Solde net (FCFA)': 4620, 'Taux recouvrement (%)': 95.5, 'Statut': 'Réconcilié' },
-  { 'Compétition / Poste': 'Open Poomsae Ligue Nord', 'Type': 'Compétition', 'Frais inscrits (FCFA)': 2960, 'Frais encaissés (FCFA)': 2820, 'Remboursements (FCFA)': 0, 'Dépenses organisation (FCFA)': 1800, 'Solde net (FCFA)': 1020, 'Taux recouvrement (%)': 95.3, 'Statut': 'Réconcilié' },
-  { 'Compétition / Poste': 'Championnat National Poomsae', 'Type': 'Compétition', 'Frais inscrits (FCFA)': 8280, 'Frais encaissés (FCFA)': 7830, 'Remboursements (FCFA)': 60, 'Dépenses organisation (FCFA)': 3600, 'Solde net (FCFA)': 4170, 'Taux recouvrement (%)': 94.6, 'Statut': 'Réconcilié' },
-  { 'Compétition / Poste': 'Cotisations Clubs — S1 2026', 'Type': 'Cotisation', 'Frais inscrits (FCFA)': 16200, 'Frais encaissés (FCFA)': 14850, 'Remboursements (FCFA)': 0, 'Dépenses organisation (FCFA)': 0, 'Solde net (FCFA)': 14850, 'Taux recouvrement (%)': 91.7, 'Statut': 'En cours' },
-  { 'Compétition / Poste': 'Licences Athlètes — S1 2026', 'Type': 'Licence', 'Frais inscrits (FCFA)': 48120, 'Frais encaissés (FCFA)': 44640, 'Remboursements (FCFA)': 240, 'Dépenses organisation (FCFA)': 0, 'Solde net (FCFA)': 44400, 'Taux recouvrement (%)': 92.8, 'Statut': 'En cours' },
-  { 'Compétition / Poste': 'Formations Arbitres & Coaches', 'Type': 'Formation', 'Frais inscrits (FCFA)': 3600, 'Frais encaissés (FCFA)': 3420, 'Remboursements (FCFA)': 0, 'Dépenses organisation (FCFA)': 2100, 'Solde net (FCFA)': 1320, 'Taux recouvrement (%)': 95.0, 'Statut': 'Réconcilié' },
-  { 'Compétition / Poste': 'Coupe Interclubs Kyorugi', 'Type': 'Compétition', 'Frais inscrits (FCFA)': 5670, 'Frais encaissés (FCFA)': 0, 'Remboursements (FCFA)': 0, 'Dépenses organisation (FCFA)': 0, 'Solde net (FCFA)': 0, 'Taux recouvrement (%)': 0, 'Statut': 'À venir' },
-];
-
 // ─── Tab Config ───────────────────────────────────────────────────────────────
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode; color: string; accent: string; borderColor: string }[] = [
@@ -144,19 +100,15 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode; color: string; ac
   { id: 'financial', label: 'Réconciliation Financière', icon: <DollarSign size={16} />, color: 'text-violet-400', accent: 'bg-violet-500', borderColor: 'border-violet-500/30' },
 ];
 
-// ─── KPI Summary Cards ────────────────────────────────────────────────────────
-
-const summaryKPIs = [
-  { label: 'Compétitions saison', value: '22', sub: '6 terminées · 16 planifiées', icon: Trophy, color: '#f59e0b', bg: 'from-amber-500/10 to-amber-600/5', border: 'border-amber-500/20' },
-  { label: 'Régions couvertes', value: '10', sub: '148 clubs affiliés', icon: MapPin, color: '#3b82f6', bg: 'from-blue-500/10 to-blue-600/5', border: 'border-blue-500/20' },
-  { label: 'Athlètes progressés', value: '1 284', sub: '+26.7% vs S-1', icon: TrendingUp, color: '#10b981', bg: 'from-emerald-500/10 to-emerald-600/5', border: 'border-emerald-500/20' },
-  { label: 'Recettes totales (FCFA)', value: '82 500', sub: '93.1% recouvrement', icon: Banknote, color: '#8b5cf6', bg: 'from-violet-500/10 to-violet-600/5', border: 'border-violet-500/20' },
-];
-
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminFederationExportsPage() {
-  const { showToast, toasts } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error' | 'warning') => addToast(type, message),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const [activeTab, setActiveTab] = useState<TabId>('competition');
   const [exportStatuses, setExportStatuses] = useState<Record<string, ExportStatus>>({});
   const [filters, setFilters] = useState<FilterState>({
@@ -167,160 +119,167 @@ export default function AdminFederationExportsPage() {
     category: '',
   });
   const [showFilters, setShowFilters] = useState(false);
+  /** Rows per tab; null = not loaded yet or failed to load. */
+  const [previewData, setPreviewData] = useState<Record<TabId, Record<string, unknown>[] | null>>({
+    competition: null,
+    regional: null,
+    progression: null,
+    financial: null,
+  });
+  const [loadErrors, setLoadErrors] = useState<Partial<Record<TabId, boolean>>>({});
 
   const setStatus = useCallback((key: string, status: ExportStatus) => {
     setExportStatuses((prev) => ({ ...prev, [key]: status }));
   }, []);
 
-  // ─── Export Handlers ─────────────────────────────────────────────────────
+  // ─── Data fetchers (throw on error, [] when the table is empty) ──────────
 
-  const handleExportCompetition = useCallback(async (format: ExportFormat) => {
-    const key = `competition-${format}`;
-    setStatus(key, 'loading');
-    try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
+  const fetchRows = useCallback(async (tab: TabId): Promise<Record<string, unknown>[]> => {
+    const supabase = createClient();
+    if (tab === 'competition') {
+      const { data, error } = await supabase
         .from('competitions')
         .select('name, type:comp_type, start_date:date_start, end_date:date_end, location, max_participants:capacity, status')
         .order('date_start', { ascending: false })
         .limit(100);
-      rows = (data && data.length > 0) ? data.map((d) => ({
+      if (error) throw error;
+      return (data ?? []).map((d) => ({
         'Compétition': d.name ?? '',
         'Type': d.type ?? '',
         'Date début': d.start_date ?? '',
         'Date fin': d.end_date ?? '',
         'Lieu': d.location ?? '',
-        'Participants max': d.max_participants ?? 0,
+        'Participants max': d.max_participants ?? '',
         'Statut': d.status ?? '',
-      })) : mockCompetitionSummaries;
-
-      const headers = Object.keys(rows[0]);
-      if (format === 'csv') {
-        downloadCSV(`résumés-compétitions-${filters.season}.csv`, rowsToCSV(headers, rows));
-      } else {
-        downloadPDF('résumés-compétitions.pdf', 'Résumés des Compétitions — Rapport Fédéral', headers, rows, `Saison ${filters.season}`);
-      }
-      setStatus(key, 'done');
-      showToast(`Export ${format.toUpperCase()} — Résumés Compétitions généré`, 'success');
-    } catch {
-      setStatus(key, 'error');
-      showToast('Erreur lors de l\'export', 'error');
+      }));
     }
-  }, [filters.season, setStatus, showToast]);
-
-  const handleExportRegional = useCallback(async (format: ExportFormat) => {
-    const key = `regional-${format}`;
-    setStatus(key, 'loading');
-    try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
+    if (tab === 'regional') {
+      const { data, error } = await supabase
         .from('clubs')
         .select('region:district, name, status')
         .limit(200);
-      rows = (data && data.length > 0) ? data.map((d) => ({
+      if (error) throw error;
+      return (data ?? []).map((d) => ({
         'Région': d.region ?? '',
         'Club': d.name ?? '',
         'Statut': d.status ?? '',
-      })) : mockRegionalPerformance;
-
-      const headers = Object.keys(rows[0]);
-      if (format === 'csv') {
-        downloadCSV(`performance-régionale-${filters.season}.csv`, rowsToCSV(headers, rows));
-      } else {
-        downloadPDF('performance-régionale.pdf', 'Performance Régionale — Rapport Fédéral', headers, rows, `Saison ${filters.season}`);
-      }
-      setStatus(key, 'done');
-      showToast(`Export ${format.toUpperCase()} — Performance Régionale généré`, 'success');
-    } catch {
-      setStatus(key, 'error');
-      showToast('Erreur lors de l\'export', 'error');
+      }));
     }
-  }, [filters.season, setStatus, showToast]);
-
-  const handleExportProgression = useCallback(async (format: ExportFormat) => {
-    const key = `progression-${format}`;
-    setStatus(key, 'loading');
-    try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
+    if (tab === 'progression') {
+      const { data, error } = await supabase
         .from('user_profiles')
         .select('full_name, license_number:licence_no, role')
         .eq('role', 'athlete')
         .limit(200);
-      rows = (data && data.length > 0) ? data.map((d) => ({
+      if (error) throw error;
+      return (data ?? []).map((d) => ({
         'Athlète': d.full_name ?? '',
         'Licence': d.license_number ?? '',
-        'Club': d.club_name ?? '',
-        'Ceinture actuelle': d.belt_level ?? '',
-      })) : mockAthleteProgression;
-
-      const headers = Object.keys(rows[0]);
-      if (format === 'csv') {
-        downloadCSV(`progression-athlètes-${filters.season}.csv`, rowsToCSV(headers, rows));
-      } else {
-        downloadPDF('progression-athlètes.pdf', 'Progression des Athlètes — Rapport Fédéral', headers, rows, `Saison ${filters.season}`);
-      }
-      setStatus(key, 'done');
-      showToast(`Export ${format.toUpperCase()} — Progression Athlètes généré`, 'success');
-    } catch {
-      setStatus(key, 'error');
-      showToast('Erreur lors de l\'export', 'error');
+      }));
     }
-  }, [filters.season, setStatus, showToast]);
+    const { data, error } = await supabase
+      .from('competition_invoices')
+      .select('invoice_number, amount:total_amount, status:invoice_status, paid_at:payment_date, created_at, competitions(name)')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []).map((d) => ({
+      'Poste': (d.competitions as { name?: string } | null)?.name ?? d.invoice_number ?? '',
+      'Montant (FCFA)': d.amount ?? 0,
+      'Statut': d.status ?? '',
+      'Date paiement': d.paid_at ?? '',
+      'Date création': d.created_at ?? '',
+    }));
+  }, []);
 
-  const handleExportFinancial = useCallback(async (format: ExportFormat) => {
-    const key = `financial-${format}`;
-    setStatus(key, 'loading');
-    try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
-        .from('competition_invoices')
-        .select('invoice_number, amount:total_amount, status:invoice_status, paid_at:payment_date, created_at, competitions(name)')
-        .order('created_at', { ascending: false })
-        .limit(200);
-      rows = (data && data.length > 0) ? data.map((d) => ({
-        'Poste': (d.competitions as { name?: string } | null)?.name ?? d.invoice_number ?? '',
-        'Montant (FCFA)': d.amount ?? 0,
-        'Statut': d.status ?? '',
-        'Date paiement': d.paid_at ?? '',
-        'Date création': d.created_at ?? '',
-      })) : mockFinancialReconciliation;
+  useEffect(() => {
+    let cancelled = false;
+    const tabs: TabId[] = ['competition', 'regional', 'progression', 'financial'];
+    Promise.all(
+      tabs.map((t) => fetchRows(t).then((rows) => ({ t, rows, failed: false }), () => ({ t, rows: null, failed: true }))),
+    ).then((res) => {
+      if (cancelled) return;
+      setPreviewData(Object.fromEntries(res.map((r) => [r.t, r.rows])) as Record<TabId, Record<string, unknown>[] | null>);
+      setLoadErrors(Object.fromEntries(res.map((r) => [r.t, r.failed])));
+    });
+    return () => { cancelled = true; };
+  }, [fetchRows]);
 
-      const headers = Object.keys(rows[0]);
-      if (format === 'csv') {
-        downloadCSV(`réconciliation-financière-${filters.season}.csv`, rowsToCSV(headers, rows));
-      } else {
-        downloadPDF('réconciliation-financière.pdf', 'Réconciliation Financière — Rapport Fédéral', headers, rows, `Saison ${filters.season}`);
-      }
-      setStatus(key, 'done');
-      showToast(`Export ${format.toUpperCase()} — Réconciliation Financière généré`, 'success');
-    } catch {
-      setStatus(key, 'error');
-      showToast('Erreur lors de l\'export', 'error');
-    }
-  }, [filters.season, setStatus, showToast]);
+  // ─── Export Handler ──────────────────────────────────────────────────────
 
-  const handleExport = useCallback((tab: TabId, format: ExportFormat) => {
-    if (tab === 'competition') handleExportCompetition(format);
-    else if (tab === 'regional') handleExportRegional(format);
-    else if (tab === 'progression') handleExportProgression(format);
-    else if (tab === 'financial') handleExportFinancial(format);
-  }, [handleExportCompetition, handleExportRegional, handleExportProgression, handleExportFinancial]);
-
-  // ─── Preview Data ─────────────────────────────────────────────────────────
-
-  const previewData = {
-    competition: mockCompetitionSummaries,
-    regional: mockRegionalPerformance,
-    progression: mockAthleteProgression,
-    financial: mockFinancialReconciliation,
+  const EXPORT_META: Record<TabId, { file: string; title: string; label: string }> = {
+    competition: { file: 'résumés-compétitions', title: 'Résumés des Compétitions — Rapport Fédéral', label: 'Résumés Compétitions' },
+    regional: { file: 'performance-régionale', title: 'Performance Régionale — Rapport Fédéral', label: 'Performance Régionale' },
+    progression: { file: 'progression-athlètes', title: 'Progression des Athlètes — Rapport Fédéral', label: 'Progression Athlètes' },
+    financial: { file: 'réconciliation-financière', title: 'Réconciliation Financière — Rapport Fédéral', label: 'Réconciliation Financière' },
   };
 
-  const currentData = previewData[activeTab];
+  const handleExport = useCallback(async (tab: TabId, format: ExportFormat) => {
+    const key = `${tab}-${format}`;
+    const meta = EXPORT_META[tab];
+    setStatus(key, 'loading');
+    try {
+      const rows = await fetchRows(tab);
+      if (rows.length === 0) {
+        setStatus(key, 'idle');
+        showToast(`Aucune donnée à exporter — ${meta.label}. Aucun fichier généré.`, 'warning');
+        return;
+      }
+      const headers = Object.keys(rows[0]);
+      if (format === 'csv') {
+        downloadCSV(`${meta.file}-${filters.season}.csv`, rowsToCSV(headers, rows));
+      } else {
+        downloadPDF(`${meta.file}.pdf`, meta.title, headers, rows, `Saison ${filters.season}`);
+      }
+      setStatus(key, 'done');
+      showToast(`Export ${format.toUpperCase()} — ${meta.label} généré (${rows.length} lignes)`, 'success');
+    } catch {
+      setStatus(key, 'error');
+      showToast('Erreur lors de l\'export : les données n\'ont pas pu être chargées', 'error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchRows, filters.season, setStatus, showToast]);
+
+  // ─── Preview Data & KPIs (real counts only) ──────────────────────────────
+
+  const fmt = (n: number | null) => (n == null ? '—' : n.toLocaleString('fr-FR'));
+  const comps = previewData.competition;
+  const clubs = previewData.regional;
+  const athletes = previewData.progression;
+  const invoices = previewData.financial;
+  const regionCount = clubs ? new Set(clubs.map((c) => c['Région']).filter(Boolean)).size : null;
+  const invoiceTotal = invoices ? invoices.reduce((s, r) => s + (Number(r['Montant (FCFA)']) || 0), 0) : null;
+  const summaryKPIs = [
+    { label: 'Compétitions', value: fmt(comps ? comps.length : null), sub: comps ? `${comps.filter((c) => c['Statut'] === 'terminée').length} terminées` : 'données indisponibles', icon: Trophy, color: '#f59e0b', bg: 'from-amber-500/10 to-amber-600/5', border: 'border-amber-500/20' },
+    { label: 'Régions couvertes', value: fmt(regionCount), sub: clubs ? `${clubs.length} clubs` : 'données indisponibles', icon: MapPin, color: '#3b82f6', bg: 'from-blue-500/10 to-blue-600/5', border: 'border-blue-500/20' },
+    { label: 'Athlètes', value: fmt(athletes ? athletes.length : null), sub: athletes ? 'profils athlètes' : 'données indisponibles', icon: TrendingUp, color: '#10b981', bg: 'from-emerald-500/10 to-emerald-600/5', border: 'border-emerald-500/20' },
+    { label: 'Montant facturé (FCFA)', value: fmt(invoiceTotal), sub: invoices ? `${invoices.length} factures` : 'données indisponibles', icon: Banknote, color: '#8b5cf6', bg: 'from-violet-500/10 to-violet-600/5', border: 'border-violet-500/20' },
+  ];
+
+  const countStatus = (st: string) => (comps ? comps.filter((c) => c['Statut'] === st).length : null);
+  const tabStatsMap: Record<TabId, { label: string; value: string; color: string }[]> = {
+    competition: [
+      { label: 'Compétitions', value: fmt(comps ? comps.length : null), color: 'text-white' },
+      { label: 'Terminées', value: fmt(countStatus('terminée')), color: 'text-amber-400' },
+      { label: 'En cours', value: fmt(countStatus('en cours')), color: 'text-emerald-400' },
+      { label: 'À venir', value: fmt(countStatus('à venir')), color: 'text-blue-400' },
+    ],
+    regional: [
+      { label: 'Régions', value: fmt(regionCount), color: 'text-white' },
+      { label: 'Clubs', value: fmt(clubs ? clubs.length : null), color: 'text-blue-400' },
+    ],
+    progression: [
+      { label: 'Athlètes', value: fmt(athletes ? athletes.length : null), color: 'text-white' },
+    ],
+    financial: [
+      { label: 'Factures', value: fmt(invoices ? invoices.length : null), color: 'text-white' },
+      { label: 'Montant facturé (FCFA)', value: fmt(invoiceTotal), color: 'text-emerald-400' },
+    ],
+  };
+  const tabStats = tabStatsMap[activeTab];
+
+  const currentData = previewData[activeTab] ?? [];
+  const currentFailed = !!loadErrors[activeTab];
   const currentHeaders = currentData.length > 0 ? Object.keys(currentData[0]) : [];
   const activeTabConfig = TABS.find((t) => t.id === activeTab)!;
 
@@ -330,7 +289,7 @@ export default function AdminFederationExportsPage() {
   return (
     <div className="min-h-screen bg-slate-950">
       <TopBar />
-      <ToastContainer toasts={toasts} />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-8">
 
@@ -526,43 +485,16 @@ export default function AdminFederationExportsPage() {
             </div>
           </div>
 
-          {/* Tab-specific summary stats */}
+          {/* Tab-specific summary stats (computed from the loaded rows) */}
           <div className="px-5 py-4 border-b border-slate-800/60">
-            {activeTab === 'competition' && (
-              <div className="flex gap-6 flex-wrap">
-                <div className="text-center"><div className="text-lg font-bold text-white">22</div><div className="text-xs text-slate-400">Compétitions</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-amber-400">6</div><div className="text-xs text-slate-400">Terminées</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-blue-400">16</div><div className="text-xs text-slate-400">Planifiées</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-emerald-400">1 936</div><div className="text-xs text-slate-400">Bouts disputés</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-violet-400">306</div><div className="text-xs text-slate-400">Médailles décernées</div></div>
-              </div>
-            )}
-            {activeTab === 'regional' && (
-              <div className="flex gap-6 flex-wrap">
-                <div className="text-center"><div className="text-lg font-bold text-white">10</div><div className="text-xs text-slate-400">Régions</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-blue-400">148</div><div className="text-xs text-slate-400">Clubs affiliés</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-emerald-400">4 760</div><div className="text-xs text-slate-400">Athlètes</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-amber-400">1 173</div><div className="text-xs text-slate-400">Médailles totales</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-violet-400">82.0%</div><div className="text-xs text-slate-400">Taux participation moy.</div></div>
-              </div>
-            )}
-            {activeTab === 'progression' && (
-              <div className="flex gap-6 flex-wrap">
-                <div className="text-center"><div className="text-lg font-bold text-white">4 812</div><div className="text-xs text-slate-400">Athlètes licenciés</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-emerald-400">1 284</div><div className="text-xs text-slate-400">Passages réussis</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-amber-400">68.4%</div><div className="text-xs text-slate-400">Taux victoire moyen</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-blue-400">89.8%</div><div className="text-xs text-slate-400">Taux rétention</div></div>
-              </div>
-            )}
-            {activeTab === 'financial' && (
-              <div className="flex gap-6 flex-wrap">
-                <div className="text-center"><div className="text-lg font-bold text-white">94 190</div><div className="text-xs text-slate-400">Frais inscrits (FCFA)</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-emerald-400">82 500</div><div className="text-xs text-slate-400">Encaissés (FCFA)</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-rose-400">420</div><div className="text-xs text-slate-400">Remboursements (FCFA)</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-amber-400">93.1%</div><div className="text-xs text-slate-400">Taux recouvrement</div></div>
-                <div className="text-center"><div className="text-lg font-bold text-violet-400">65 380</div><div className="text-xs text-slate-400">Solde net (FCFA)</div></div>
-              </div>
-            )}
+            <div className="flex gap-6 flex-wrap">
+              {tabStats.map((st) => (
+                <div key={st.label} className="text-center">
+                  <div className={`text-lg font-bold ${st.color}`}>{st.value}</div>
+                  <div className="text-xs text-slate-400">{st.label}</div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Data Preview Table */}
@@ -578,6 +510,17 @@ export default function AdminFederationExportsPage() {
                 </tr>
               </thead>
               <tbody>
+                {currentData.length === 0 && (
+                  <tr>
+                    <td className="px-4 py-10 text-center text-sm text-slate-500">
+                      {previewData[activeTab] === null && !currentFailed
+                        ? 'Chargement…'
+                        : currentFailed
+                          ? 'Impossible de charger ces données. Aucun export ne sera généré tant que la source est indisponible.'
+                          : 'Aucune donnée disponible pour ce rapport.'}
+                    </td>
+                  </tr>
+                )}
                 {currentData.map((row, i) => (
                   <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
                     {currentHeaders.map((h) => {
@@ -643,10 +586,7 @@ export default function AdminFederationExportsPage() {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => {
-                  handleExportCompetition('csv');
-                  handleExportRegional('csv');
-                  handleExportProgression('csv');
-                  handleExportFinancial('csv');
+                  (['competition', 'regional', 'progression', 'financial'] as TabId[]).forEach((t) => handleExport(t, 'csv'));
                 }}
                 className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
               >
@@ -655,10 +595,7 @@ export default function AdminFederationExportsPage() {
               </button>
               <button
                 onClick={() => {
-                  handleExportCompetition('pdf');
-                  handleExportRegional('pdf');
-                  handleExportProgression('pdf');
-                  handleExportFinancial('pdf');
+                  (['competition', 'regional', 'progression', 'financial'] as TabId[]).forEach((t) => handleExport(t, 'pdf'));
                 }}
                 className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-sm font-medium px-4 py-2 rounded-xl transition-colors"
               >

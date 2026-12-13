@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, FileText, Users, Trophy, Medal, Printer, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, Calendar, Shield, LayoutGrid, X, Eye, CreditCard,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -52,41 +52,6 @@ interface StandingEntry {
   total: number;
   points: number;
 }
-
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-const mockRoster: RosterEntry[] = [
-  { num: 1, athlete: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', category: 'U18 -58kg', gender: 'H', belt: 'Noire 1er Dan', status: 'Approuvé' },
-  { num: 2, athlete: 'Fatma Trabelsi', license: 'TKD-2024-002', club: 'Club Sfax TKD', ligue: 'Ligue Sfax', category: 'Senior -67kg', gender: 'F', belt: 'Rouge', status: 'Approuvé' },
-  { num: 3, athlete: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', ligue: 'Ligue Sousse', category: 'Senior -80kg', gender: 'H', belt: 'Noire 2e Dan', status: 'Approuvé' },
-  { num: 4, athlete: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', category: 'U15 -44kg', gender: 'F', belt: 'Bleue', status: 'Approuvé' },
-  { num: 5, athlete: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', category: 'U21 -68kg', gender: 'H', belt: 'Noire 1er Dan', status: 'En attente' },
-  { num: 6, athlete: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', category: 'U18 -49kg', gender: 'F', belt: 'Noire 1er Dan', status: 'Approuvé' },
-  { num: 7, athlete: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', ligue: 'Ligue Centre', category: 'Senior -74kg', gender: 'H', belt: 'Noire 2e Dan', status: 'Approuvé' },
-  { num: 8, athlete: 'Ines Belhaj', license: 'TKD-2024-008', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', category: 'U21 -57kg', gender: 'F', belt: 'Rouge', status: 'Approuvé' },
-];
-
-const mockResults: ResultEntry[] = [
-  { rank: '🥇 1er', athlete: 'Ahmed Ben Ali', club: 'Club Étoile Tunis', category: 'U18 -58kg', score: '12-8', discipline: 'Kyorugi', competition: 'Championnat National U18', date: '2026-04-14' },
-  { rank: '🥈 2e', athlete: 'Bilel Chaabane', club: 'Club Monastir TKD', category: 'U18 -58kg', score: '8-12', discipline: 'Kyorugi', competition: 'Championnat National U18', date: '2026-04-14' },
-  { rank: '🥉 3e', athlete: 'Karim Bouazizi', club: 'Club Nabeul TKD', category: 'U18 -58kg', score: '7-9', discipline: 'Kyorugi', competition: 'Championnat National U18', date: '2026-04-14' },
-  { rank: '🥇 1er', athlete: 'Youssef Mansouri', club: 'Club Sousse Elite', category: 'Senior Homme Dan', score: '8.45', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '2026-05-04' },
-  { rank: '🥈 2e', athlete: 'Nour Hamdi', club: 'Club Ariana TKD', category: 'U18 Femme Dan', score: '8.12', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '2026-05-04' },
-  { rank: '🥇 1er', athlete: 'Sarra Khelifi', club: 'Club Bizerte TKD', category: 'U15 Couleur', score: '7.92', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '2026-05-04' },
-  { rank: '🥈 2e', athlete: 'Fatma Trabelsi', club: 'Club Sfax TKD', category: 'Senior -67kg', score: '9-11', discipline: 'Kyorugi', competition: 'Open Ligue Sfax', date: '2026-03-22' },
-  { rank: '🥉 3e', athlete: 'Ines Belhaj', club: 'Club Gafsa TKD', category: 'U21 -57kg', score: '6-8', discipline: 'Kyorugi', competition: 'Open Ligue Sfax', date: '2026-03-22' },
-];
-
-const mockStandings: StandingEntry[] = [
-  { rank: 1, club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', gold: 5, silver: 3, bronze: 2, total: 10, points: 47 },
-  { rank: 2, club: 'Club Sousse Elite', ligue: 'Ligue Sousse', gold: 4, silver: 4, bronze: 3, total: 11, points: 43 },
-  { rank: 3, club: 'Club Sfax TKD', ligue: 'Ligue Sfax', gold: 3, silver: 2, bronze: 4, total: 9, points: 35 },
-  { rank: 4, club: 'Club Bizerte TKD', ligue: 'Ligue Nord', gold: 2, silver: 3, bronze: 2, total: 7, points: 27 },
-  { rank: 5, club: 'Club Monastir TKD', ligue: 'Ligue Centre', gold: 2, silver: 2, bronze: 3, total: 7, points: 25 },
-  { rank: 6, club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', gold: 1, silver: 2, bronze: 3, total: 6, points: 18 },
-  { rank: 7, club: 'Club Ariana TKD', ligue: 'Ligue Tunis', gold: 1, silver: 1, bronze: 2, total: 4, points: 15 },
-  { rank: 8, club: 'Club Gafsa TKD', ligue: 'Ligue Sud', gold: 0, silver: 2, bronze: 2, total: 4, points: 10 },
-];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -386,7 +351,7 @@ function SectionCard({ icon, title, description, accentClass, badge, badgeColor,
 
 export default function CompetitionExportsPage() {
   const supabase = createClient();
-  const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
+  const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
 
   const [jobs, setJobs] = useState<Record<string, ExportStatus>>({
     roster: 'idle',
@@ -420,14 +385,15 @@ export default function CompetitionExportsPage() {
     if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59');
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockRoster;
+    if (error) throw error;
+    if (!data) return [];
 
     return data.map((r, i) => ({
       num: i + 1,
       athlete: r.athlete_name ?? '',
       license: r.athlete_license ?? '',
       club: r.club_name ?? '',
-      ligue: r.ligue ?? '',
+      ligue: '',
       category: r.weight_category ?? '',
       gender: r.gender ?? '',
       belt: r.belt_grade ?? '',
@@ -437,24 +403,29 @@ export default function CompetitionExportsPage() {
 
   const fetchResults = useCallback(async (): Promise<ResultEntry[]> => {
     const { data, error } = await supabase
-      .from('competition_outcomes')
-      .select(' athlete_name:winner_name, club_name:winner_club')
-      
-      .limit(100);
+      .from('competition_final_results')
+      .select('id, athlete_name, athlete_club, category_name, event_type, final_rank, total_score, created_at, competitions(name, date_start)')
+      .order('created_at', { ascending: false })
+      .limit(500);
 
-    if (error || !data || data.length === 0) return mockResults;
+    if (error) throw error;
+    if (!data) return [];
 
     const medalMap: Record<number, string> = { 1: '🥇 1er', 2: '🥈 2e', 3: '🥉 3e' };
-    return data.map((r) => ({
-      rank: medalMap[r.rank_position as number] ?? `${r.rank_position}e`,
-      athlete: r.athlete_name ?? '',
-      club: r.club_name ?? '',
-      category: r.category_name ?? '',
-      score: r.score_display ?? '',
-      discipline: r.discipline ?? '',
-      competition: r.competition_name ?? '',
-      date: r.competition_date ?? '',
-    }));
+    return data.map((r) => {
+      const comp = (Array.isArray(r.competitions) ? r.competitions[0] : r.competitions) as { name?: string; date_start?: string } | null;
+      const rank = r.final_rank as number | null;
+      return {
+        rank: rank == null ? '' : medalMap[rank] ?? `${rank}e`,
+        athlete: r.athlete_name ?? '',
+        club: r.athlete_club ?? '',
+        category: r.category_name ?? '',
+        score: r.total_score == null ? '' : String(r.total_score),
+        discipline: r.event_type ?? '',
+        competition: comp?.name ?? '',
+        date: comp?.date_start ?? '',
+      };
+    });
   }, [supabase]);
 
   const fetchStandings = useCallback(async (): Promise<StandingEntry[]> => {
@@ -463,7 +434,8 @@ export default function CompetitionExportsPage() {
       .select('rank_position, club_name, gold_count:gold_medals, silver_count:silver_medals, bronze_count:bronze_medals, total_medals, total_points, clubs(ligue:ligue_name)')
       .order('rank_position');
 
-    if (error || !data || data.length === 0) return mockStandings;
+    if (error) throw error;
+    if (!data) return [];
 
     return data.map((s) => ({
       rank: s.rank_position ?? 0,
@@ -483,6 +455,11 @@ export default function CompetitionExportsPage() {
     setJob('roster', 'loading');
     try {
       const data = await fetchRoster();
+      if (data.length === 0) {
+        setJob('roster', 'idle');
+        toastWarning('Aucune donnée à exporter (effectif) — aucun fichier généré.');
+        return;
+      }
       const compName = filters.competition || 'Compétition TKD';
       const suffix = `_${filters.season.replace('-', '_')}`;
 
@@ -509,12 +486,17 @@ export default function CompetitionExportsPage() {
       toastError("Erreur lors de l'export effectif.");
       setTimeout(() => setJob('roster', 'idle'), 3000);
     }
-  }, [fetchRoster, filters, toastSuccess, toastError]);
+  }, [fetchRoster, filters, toastSuccess, toastError, toastWarning]);
 
   const handleResultsExport = useCallback(async (format: ExportFormat) => {
     setJob('results', 'loading');
     try {
       const data = await fetchResults();
+      if (data.length === 0) {
+        setJob('results', 'idle');
+        toastWarning('Aucune donnée à exporter (résultat) — aucun fichier généré.');
+        return;
+      }
       const compName = filters.competition || 'Compétition TKD';
       const suffix = `_${filters.season.replace('-', '_')}`;
 
@@ -541,12 +523,17 @@ export default function CompetitionExportsPage() {
       toastError("Erreur lors de l'export résultats.");
       setTimeout(() => setJob('results', 'idle'), 3000);
     }
-  }, [fetchResults, filters, toastSuccess, toastError]);
+  }, [fetchResults, filters, toastSuccess, toastError, toastWarning]);
 
   const handleStandingsExport = useCallback(async (format: ExportFormat) => {
     setJob('standings', 'loading');
     try {
       const data = await fetchStandings();
+      if (data.length === 0) {
+        setJob('standings', 'idle');
+        toastWarning('Aucune donnée à exporter (classement) — aucun fichier généré.');
+        return;
+      }
       const suffix = `_${filters.season.replace('-', '_')}`;
       const headers = ['Rang', 'Club', 'Ligue', '🥇 Or', '🥈 Argent', '🥉 Bronze', 'Total', 'Points'];
       const rows = data.map((s) => ({
@@ -605,20 +592,58 @@ export default function CompetitionExportsPage() {
       toastError("Erreur lors de l'export classement.");
       setTimeout(() => setJob('standings', 'idle'), 3000);
     }
-  }, [fetchStandings, filters, toastSuccess, toastError]);
+  }, [fetchStandings, filters, toastSuccess, toastError, toastWarning]);
 
   const hasFilters = filters.competition || filters.discipline || filters.dateFrom || filters.dateTo;
 
   // ── Preview data ───────────────────────────────────────────────────────────
 
-  const previewRoster = mockRoster.slice(0, 5);
-  const previewResults = mockResults.slice(0, 5);
-  const previewStandings = mockStandings.slice(0, 5);
+  const [rosterData, setRosterData] = useState<RosterEntry[] | null>(null);
+  const [resultsData, setResultsData] = useState<ResultEntry[] | null>(null);
+  const [standingsData, setStandingsData] = useState<StandingEntry[] | null>(null);
+  const [competitionCount, setCompetitionCount] = useState<number | null>(null);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const errors: string[] = [];
+      const [roster, results, standings, comps] = await Promise.all([
+        fetchRoster().catch(() => { errors.push('effectif'); return null; }),
+        fetchResults().catch(() => { errors.push('résultats'); return null; }),
+        fetchStandings().catch(() => { errors.push('classement'); return null; }),
+        supabase.from('competitions').select('id', { count: 'exact', head: true }),
+      ]);
+      if (comps.error) errors.push('compétitions');
+      if (cancelled) return;
+      setRosterData(roster);
+      setResultsData(results);
+      setStandingsData(standings);
+      setCompetitionCount(comps.error ? null : comps.count ?? 0);
+      setLoadErrors(errors);
+    })();
+    return () => { cancelled = true; };
+  }, [fetchRoster, fetchResults, fetchStandings, supabase]);
+
+  /** Real count, or an em dash when the source could not be loaded. */
+  const fmt = (n: number | null | undefined) => (n == null ? '—' : n.toLocaleString('fr-FR'));
+  const rosterCount = rosterData?.length;
+  const rosterApproved = rosterData?.filter((r) => ['approved', 'approuvé', 'confirmed', 'validé'].includes(r.status.toLowerCase())).length;
+  const rosterClubs = rosterData ? new Set(rosterData.map((r) => r.club).filter(Boolean)).size : undefined;
+  const resultsCount = resultsData?.length;
+  const resultsMedals = resultsData?.filter((r) => r.rank.startsWith('🥇') || r.rank.startsWith('🥈') || r.rank.startsWith('🥉')).length;
+  const resultsDisciplines = resultsData ? new Set(resultsData.map((r) => r.discipline).filter(Boolean)).size : undefined;
+  const standingsCount = standingsData?.length;
+  const standingsMedals = standingsData?.reduce((s, c) => s + c.total, 0);
+
+  const previewRoster = (rosterData ?? []).slice(0, 5);
+  const previewResults = (resultsData ?? []).slice(0, 5);
+  const previewStandings = (standingsData ?? []).slice(0, 5);
 
   return (
     <div className="min-h-screen bg-navy-50/40">
       <TopBar />
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="max-w-screen-xl mx-auto px-4 lg:px-8 py-8">
 
@@ -736,13 +761,20 @@ export default function CompetitionExportsPage() {
           </div>
         )}
 
+        {loadErrors.length > 0 && (
+          <div className="mb-6 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
+            <span>Impossible de charger : {loadErrors.join(', ')}. Les valeurs concernées sont affichées « — ».</span>
+          </div>
+        )}
+
         {/* KPI bar */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[
-            { icon: <Users size={16} className="text-primary-600" />, label: 'Athlètes inscrits', value: '312', bg: 'bg-primary-50' },
-            { icon: <Trophy size={16} className="text-amber-600" />, label: 'Compétitions saison', value: '18', bg: 'bg-amber-50' },
-            { icon: <Medal size={16} className="text-yellow-600" />, label: 'Médailles décernées', value: '247', bg: 'bg-yellow-50' },
-            { icon: <LayoutGrid size={16} className="text-violet-600" />, label: 'Clubs classés', value: '34', bg: 'bg-violet-50' },
+            { icon: <Users size={16} className="text-primary-600" />, label: 'Athlètes inscrits', value: fmt(rosterCount), bg: 'bg-primary-50' },
+            { icon: <Trophy size={16} className="text-amber-600" />, label: 'Compétitions', value: fmt(competitionCount), bg: 'bg-amber-50' },
+            { icon: <Medal size={16} className="text-yellow-600" />, label: 'Médailles décernées', value: fmt(standingsMedals), bg: 'bg-yellow-50' },
+            { icon: <LayoutGrid size={16} className="text-violet-600" />, label: 'Clubs classés', value: fmt(standingsCount), bg: 'bg-violet-50' },
           ].map((kpi) => (
             <div key={kpi.label} className="bg-white rounded-xl border border-navy-100 p-4 flex items-center gap-3 card-shadow">
               <div className={`w-9 h-9 rounded-lg ${kpi.bg} flex items-center justify-center shrink-0`}>
@@ -788,9 +820,9 @@ export default function CompetitionExportsPage() {
             badge="Rosters & Inscriptions"
             badgeColor="bg-primary-50 text-primary-700"
             stats={[
-              { label: 'Inscrits', value: '312' },
-              { label: 'Approuvés', value: '286' },
-              { label: 'Clubs', value: '34' },
+              { label: 'Inscrits', value: fmt(rosterCount) },
+              { label: 'Approuvés', value: fmt(rosterApproved) },
+              { label: 'Clubs', value: fmt(rosterClubs) },
             ]}
             status={jobs.roster}
           >
@@ -809,9 +841,9 @@ export default function CompetitionExportsPage() {
             badge="Résultats Officiels"
             badgeColor="bg-amber-50 text-amber-700"
             stats={[
-              { label: 'Résultats', value: '186' },
-              { label: 'Médailles', value: '247' },
-              { label: 'Disciplines', value: '3' },
+              { label: 'Résultats', value: fmt(resultsCount) },
+              { label: 'Médailles', value: fmt(resultsMedals) },
+              { label: 'Disciplines', value: fmt(resultsDisciplines) },
             ]}
             status={jobs.results}
           >
@@ -830,9 +862,9 @@ export default function CompetitionExportsPage() {
             badge="Classement Saison"
             badgeColor="bg-yellow-50 text-yellow-700"
             stats={[
-              { label: 'Clubs', value: '34' },
-              { label: 'Médailles', value: '247' },
-              { label: 'Saison', value: '2025-26' },
+              { label: 'Clubs', value: fmt(standingsCount) },
+              { label: 'Médailles', value: fmt(standingsMedals) },
+              { label: 'Points', value: fmt(standingsData?.reduce((s, c) => s + c.points, 0)) },
             ]}
             status={jobs.standings}
           >
@@ -883,8 +915,11 @@ export default function CompetitionExportsPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {previewRoster.length === 0 && (
+                    <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-navy-400">Aucune donnée disponible</td></tr>
+                  )}
                   {previewRoster.map((r) => (
-                    <tr key={r.license} className="border-b border-navy-50 hover:bg-navy-50/50 transition-colors">
+                    <tr key={`${r.num}-${r.license}`} className="border-b border-navy-50 hover:bg-navy-50/50 transition-colors">
                       <td className="px-4 py-3 text-navy-400 font-600">{r.num}</td>
                       <td className="px-4 py-3 font-600 text-navy-800">{r.athlete}</td>
                       <td className="px-4 py-3 text-navy-500 font-mono text-xs">{r.license}</td>
@@ -900,7 +935,7 @@ export default function CompetitionExportsPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="px-4 py-3 text-xs text-navy-400 border-t border-navy-50">Aperçu — 5 premiers enregistrements sur {mockRoster.length} total</p>
+              <p className="px-4 py-3 text-xs text-navy-400 border-t border-navy-50">Aperçu — {previewRoster.length} premiers enregistrements sur {fmt(rosterCount)} total</p>
             </div>
           )}
 
@@ -915,6 +950,9 @@ export default function CompetitionExportsPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {previewResults.length === 0 && (
+                    <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-navy-400">Aucune donnée disponible</td></tr>
+                  )}
                   {previewResults.map((r, i) => (
                     <tr key={i} className="border-b border-navy-50 hover:bg-navy-50/50 transition-colors">
                       <td className="px-4 py-3 text-base">{r.rank}</td>
@@ -928,7 +966,7 @@ export default function CompetitionExportsPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="px-4 py-3 text-xs text-navy-400 border-t border-navy-50">Aperçu — 5 premiers enregistrements sur {mockResults.length} total</p>
+              <p className="px-4 py-3 text-xs text-navy-400 border-t border-navy-50">Aperçu — {previewResults.length} premiers enregistrements sur {fmt(resultsCount)} total</p>
             </div>
           )}
 
@@ -943,6 +981,9 @@ export default function CompetitionExportsPage() {
                   </tr>
                 </thead>
                 <tbody>
+                  {previewStandings.length === 0 && (
+                    <tr><td colSpan={8} className="px-4 py-8 text-center text-xs text-navy-400">Aucune donnée disponible</td></tr>
+                  )}
                   {previewStandings.map((s) => (
                     <tr key={s.rank} className={`border-b border-navy-50 hover:bg-navy-50/50 transition-colors ${s.rank <= 3 ? 'bg-amber-50/30' : ''}`}>
                       <td className="px-4 py-3 font-800 text-navy-800 text-base">
@@ -959,7 +1000,7 @@ export default function CompetitionExportsPage() {
                   ))}
                 </tbody>
               </table>
-              <p className="px-4 py-3 text-xs text-navy-400 border-t border-navy-50">Aperçu — 5 premiers clubs sur {mockStandings.length} total</p>
+              <p className="px-4 py-3 text-xs text-navy-400 border-t border-navy-50">Aperçu — {previewStandings.length} premiers clubs sur {fmt(standingsCount)} total</p>
             </div>
           )}
         </div>

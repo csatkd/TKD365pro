@@ -49,130 +49,6 @@ interface RegistrationDetail {
   created_at: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_COMPETITIONS: CompetitionReconciliation[] = [
-  {
-    competition_id: 'c1',
-    competition_name: 'Championnat National Senior 2026',
-    competition_date: '2026-05-15',
-    location: 'Tunis — Salle Omnisports',
-    status: 'published',
-    total_registrations: 48,
-    expected_amount: 720000,
-    paid_count: 32,
-    paid_amount: 480000,
-    pending_count: 8,
-    pending_amount: 120000,
-    unpaid_count: 6,
-    unpaid_amount: 90000,
-    waived_count: 2,
-    waived_amount: 30000,
-    refunded_count: 0,
-    refunded_amount: 0,
-    collection_rate: 66.7,
-    gap: 240000,
-  },
-  {
-    competition_id: 'c2',
-    competition_name: 'Open Poomsae Régional — Sfax',
-    competition_date: '2026-04-20',
-    location: 'Sfax — Complexe Sportif',
-    status: 'completed',
-    total_registrations: 36,
-    expected_amount: 432000,
-    paid_count: 34,
-    paid_amount: 408000,
-    pending_count: 1,
-    pending_amount: 12000,
-    unpaid_count: 0,
-    unpaid_amount: 0,
-    waived_count: 1,
-    waived_amount: 12000,
-    refunded_count: 0,
-    refunded_amount: 0,
-    collection_rate: 94.4,
-    gap: 24000,
-  },
-  {
-    competition_id: 'c3',
-    competition_name: 'Championnat National U18',
-    competition_date: '2026-06-10',
-    location: 'Sousse — Palais des Sports',
-    status: 'registration_open',
-    total_registrations: 62,
-    expected_amount: 930000,
-    paid_count: 18,
-    paid_amount: 270000,
-    pending_count: 12,
-    pending_amount: 180000,
-    unpaid_count: 30,
-    unpaid_amount: 450000,
-    waived_count: 2,
-    waived_amount: 30000,
-    refunded_count: 0,
-    refunded_amount: 0,
-    collection_rate: 29.0,
-    gap: 660000,
-  },
-  {
-    competition_id: 'c4',
-    competition_name: 'Coupe Fédérale Kyorugi U21',
-    competition_date: '2026-03-08',
-    location: 'Monastir — Salle Municipale',
-    status: 'completed',
-    total_registrations: 24,
-    expected_amount: 360000,
-    paid_count: 22,
-    paid_amount: 330000,
-    pending_count: 0,
-    pending_amount: 0,
-    unpaid_count: 0,
-    unpaid_amount: 0,
-    waived_count: 1,
-    waived_amount: 15000,
-    refunded_count: 1,
-    refunded_amount: 15000,
-    collection_rate: 91.7,
-    gap: 30000,
-  },
-  {
-    competition_id: 'c5',
-    competition_name: 'Tournoi International Bizerte',
-    competition_date: '2026-07-25',
-    location: 'Bizerte — Centre Sportif',
-    status: 'draft',
-    total_registrations: 15,
-    expected_amount: 225000,
-    paid_count: 3,
-    paid_amount: 45000,
-    pending_count: 2,
-    pending_amount: 30000,
-    unpaid_count: 10,
-    unpaid_amount: 150000,
-    waived_count: 0,
-    waived_amount: 0,
-    refunded_count: 0,
-    refunded_amount: 0,
-    collection_rate: 20.0,
-    gap: 180000,
-  },
-];
-
-const MOCK_DETAILS: Record<string, RegistrationDetail[]> = {
-  c1: [
-    { id: 'd1', athlete_name: 'Ahmed Ben Ali', club_name: 'Club Étoile Tunis', category: 'Senior -68kg Kyorugi', entry_fee: 15000, payment_status: 'paid', payment_method: 'Virement bancaire', payment_ref: 'VIR-001', payment_date: '2026-04-10', confirmation_code: 'TKD-A1B2', created_at: '2026-04-01T10:00:00Z' },
-    { id: 'd2', athlete_name: 'Fatma Trabelsi', club_name: 'Club Sfax TKD', category: 'Senior -57kg Kyorugi', entry_fee: 15000, payment_status: 'pending_verification', payment_method: 'Chèque', payment_ref: 'CHQ-123', payment_date: '2026-04-12', confirmation_code: 'TKD-C3D4', created_at: '2026-04-02T09:00:00Z' },
-    { id: 'd3', athlete_name: 'Youssef Mansouri', club_name: 'Club Sousse Elite', category: 'Senior -80kg Kyorugi', entry_fee: 15000, payment_status: 'unpaid', payment_method: null, payment_ref: null, payment_date: null, confirmation_code: 'TKD-E5F6', created_at: '2026-04-03T14:00:00Z' },
-    { id: 'd4', athlete_name: 'Sarra Khelifi', club_name: 'Club Bizerte TKD', category: 'Senior -49kg Kyorugi', entry_fee: 15000, payment_status: 'paid', payment_method: 'Espèces', payment_ref: null, payment_date: '2026-04-05', confirmation_code: 'TKD-G7H8', created_at: '2026-04-04T11:00:00Z' },
-    { id: 'd5', athlete_name: 'Rania Hamdi', club_name: 'Club Monastir', category: 'Senior -57kg Kyorugi', entry_fee: 15000, payment_status: 'waived', payment_method: null, payment_ref: null, payment_date: null, confirmation_code: 'TKD-I9J0', created_at: '2026-04-05T08:00:00Z' },
-  ],
-  c2: [
-    { id: 'd6', athlete_name: 'Nour Belhaj', club_name: 'Club Gafsa TKD', category: 'U15 Poomsae Individuel', entry_fee: 12000, payment_status: 'paid', payment_method: 'Virement bancaire', payment_ref: 'VIR-002', payment_date: '2026-03-20', confirmation_code: 'TKD-K1L2', created_at: '2026-03-15T10:00:00Z' },
-    { id: 'd7', athlete_name: 'Karim Bouazizi', club_name: 'Club Nabeul TKD', category: 'U18 Poomsae Individuel', entry_fee: 12000, payment_status: 'paid', payment_method: 'Espèces', payment_ref: null, payment_date: '2026-03-22', confirmation_code: 'TKD-M3N4', created_at: '2026-03-16T09:00:00Z' },
-  ],
-};
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(n: number): string {
@@ -314,12 +190,14 @@ function CompetitionRow({
   onToggle,
   details,
   loadingDetails,
+  detailsError = false,
 }: {
   comp: CompetitionReconciliation;
   expanded: boolean;
   onToggle: () => void;
   details: RegistrationDetail[];
   loadingDetails: boolean;
+  detailsError?: boolean;
 }) {
   const statusCfg = COMPETITION_STATUS_CONFIG[comp.status] ?? { label: comp.status, color: 'bg-slate-100 text-slate-600' };
   const rateColor = comp.collection_rate >= 80 ? 'text-emerald-600' : comp.collection_rate >= 50 ? 'text-amber-600' : 'text-red-600';
@@ -410,8 +288,10 @@ function CompetitionRow({
               <Loader2 className="w-5 h-5 text-violet-500 animate-spin" />
               <span className="ml-2 text-sm text-slate-500">Chargement...</span>
             </div>
+          ) : detailsError ? (
+            <div className="text-center py-8 text-sm text-red-600">Impossible de charger le détail des inscriptions. Repliez puis dépliez pour réessayer.</div>
           ) : details.length === 0 ? (
-            <div className="text-center py-8 text-sm text-slate-400">Aucun détail disponible</div>
+            <div className="text-center py-8 text-sm text-slate-400">Aucune inscription pour cette compétition</div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
@@ -462,7 +342,9 @@ function CompetitionRow({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminPaymentReconciliationPage() {
-  const { toastSuccess, toastError } = useToast();
+  const { success: toastSuccess, warning: toastWarning, toasts, removeToast } = useToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [detailErrors, setDetailErrors] = useState<Record<string, boolean>>({});
   const [competitions, setCompetitions] = useState<CompetitionReconciliation[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -479,6 +361,7 @@ export default function AdminPaymentReconciliationPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const supabase = createClient();
 
@@ -489,19 +372,20 @@ export default function AdminPaymentReconciliationPage() {
         .order('date_start', { ascending: false })
         .limit(50);
 
-      if (compsError || !compsData || compsData.length === 0) {
-        setCompetitions(MOCK_COMPETITIONS);
-        setLoading(false);
+      if (compsError) throw compsError;
+      if (!compsData || compsData.length === 0) {
+        setCompetitions([]);
         return;
       }
 
       // For each competition, fetch payment aggregates
       const results: CompetitionReconciliation[] = await Promise.all(
         compsData.map(async (c: Record<string, unknown>) => {
-          const { data: entries } = await supabase
+          const { data: entries, error: entriesError } = await supabase
             .from('competition_public_entries')
             .select('entry_fee, payment_status')
             .eq('competition_id', c.id);
+          if (entriesError) throw entriesError;
 
           const rows = entries ?? [];
           const paid = rows.filter((r: Record<string, unknown>) => r.payment_status === 'paid');
@@ -541,9 +425,10 @@ export default function AdminPaymentReconciliationPage() {
         })
       );
 
-      setCompetitions(results.length > 0 ? results : MOCK_COMPETITIONS);
+      setCompetitions(results);
     } catch {
-      setCompetitions(MOCK_COMPETITIONS);
+      setCompetitions([]);
+      setLoadError('Impossible de charger les données de paiement. Les montants ne peuvent pas être affichés.');
     } finally {
       setLoading(false);
     }
@@ -575,10 +460,9 @@ export default function AdminPaymentReconciliationPage() {
         .eq('competition_id', compId)
         .order('created_at', { ascending: false });
 
-      if (error || !data || data.length === 0) {
-        setDetailsMap((prev) => ({ ...prev, [compId]: MOCK_DETAILS[compId] ?? [] }));
-      } else {
-        const mapped: RegistrationDetail[] = data.map((e: Record<string, unknown>) => {
+      if (error) throw error;
+      {
+        const mapped: RegistrationDetail[] = (data ?? []).map((e: Record<string, unknown>) => {
           const payments = (e.competition_entry_payments as Record<string, unknown>[] | null) ?? [];
           const latest = payments[payments.length - 1] as Record<string, unknown> | undefined;
           return {
@@ -596,9 +480,11 @@ export default function AdminPaymentReconciliationPage() {
           };
         });
         setDetailsMap((prev) => ({ ...prev, [compId]: mapped }));
+        setDetailErrors((prev) => ({ ...prev, [compId]: false }));
       }
     } catch {
-      setDetailsMap((prev) => ({ ...prev, [compId]: MOCK_DETAILS[compId] ?? [] }));
+      // Leave detailsMap unset so the next expand retries the fetch.
+      setDetailErrors((prev) => ({ ...prev, [compId]: true }));
     } finally {
       setLoadingDetails((prev) => ({ ...prev, [compId]: false }));
     }
@@ -634,6 +520,10 @@ export default function AdminPaymentReconciliationPage() {
   // ─── Export ─────────────────────────────────────────────────────────────────
 
   const handleExportCSV = useCallback(() => {
+    if (filtered.length === 0) {
+      toastWarning('Aucune donnée à exporter — aucun fichier généré.');
+      return;
+    }
     const headers = ['Compétition', 'Date', 'Lieu', 'Statut', 'Inscrits', 'Attendu (FCFA)', 'Reçu (FCFA)', 'En attente (FCFA)', 'Non payé (FCFA)', 'Écart (FCFA)', 'Taux collecte (%)'];
     const rows = filtered.map((c) => ({
       'Compétition': c.competition_name,
@@ -650,9 +540,14 @@ export default function AdminPaymentReconciliationPage() {
     }));
     downloadCSV(`reconciliation-paiements-${new Date().toISOString().split('T')[0]}.csv`, headers, rows as Record<string, unknown>[]);
     toastSuccess('Export CSV téléchargé');
-  }, [filtered, toastSuccess]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered]);
 
   const handleExportPDF = useCallback(() => {
+    if (filtered.length === 0) {
+      toastWarning('Aucune donnée à exporter — aucun fichier généré.');
+      return;
+    }
     setExportLoading(true);
     try {
       const headers = ['Compétition', 'Date', 'Inscrits', 'Attendu', 'Reçu', 'En attente', 'Écart', 'Taux %'];
@@ -671,7 +566,8 @@ export default function AdminPaymentReconciliationPage() {
     } finally {
       setExportLoading(false);
     }
-  }, [filtered, toastSuccess]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered]);
 
   // ─── Sort toggle ─────────────────────────────────────────────────────────────
 
@@ -685,7 +581,7 @@ export default function AdminPaymentReconciliationPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
 
@@ -899,6 +795,12 @@ export default function AdminPaymentReconciliationPage() {
         </div>
 
         {/* Competition list */}
+        {!loading && loadError && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+        )}
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="w-6 h-6 text-violet-500 animate-spin" />
@@ -919,6 +821,7 @@ export default function AdminPaymentReconciliationPage() {
                 onToggle={() => toggleExpand(comp.competition_id)}
                 details={detailsMap[comp.competition_id] ?? []}
                 loadingDetails={loadingDetails[comp.competition_id] ?? false}
+                detailsError={detailErrors[comp.competition_id] ?? false}
               />
             ))}
           </div>

@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, Trophy, FileText, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, BarChart2, Medal, Target, Eye,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -19,45 +19,6 @@ interface FilterState {
   dateTo: string;
   club: string;
 }
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const mockCompetitionResults = [
-  { 'Rang': '🥇 1er', 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Catégorie': 'U18 -58kg', 'Discipline': 'Kyorugi', 'Score': '12-8', 'Compétition': 'Championnat National U18', 'Date': '14/04/2026', 'Ligue': 'Ligue Tunis' },
-  { 'Rang': '🥈 2e', 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Catégorie': 'U18 -58kg', 'Discipline': 'Kyorugi', 'Score': '8-12', 'Compétition': 'Championnat National U18', 'Date': '14/04/2026', 'Ligue': 'Ligue Centre' },
-  { 'Rang': '🥉 3e', 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Catégorie': 'U18 -58kg', 'Discipline': 'Kyorugi', 'Score': '7-9', 'Compétition': 'Championnat National U18', 'Date': '14/04/2026', 'Ligue': 'Ligue Cap Bon' },
-  { 'Rang': '🥇 1er', 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Catégorie': 'Senior Homme Dan', 'Discipline': 'Poomsae', 'Score': '8.45', 'Compétition': 'Championnat National Poomsae', 'Date': '04/05/2026', 'Ligue': 'Ligue Sousse' },
-  { 'Rang': '🥈 2e', 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Catégorie': 'U18 Femme Dan', 'Discipline': 'Poomsae', 'Score': '8.12', 'Compétition': 'Championnat National Poomsae', 'Date': '04/05/2026', 'Ligue': 'Ligue Tunis' },
-  { 'Rang': '🥇 1er', 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Catégorie': 'U15 Couleur', 'Discipline': 'Poomsae', 'Score': '7.92', 'Compétition': 'Championnat National Poomsae', 'Date': '04/05/2026', 'Ligue': 'Ligue Nord' },
-  { 'Rang': '🥈 2e', 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Catégorie': 'Senior -67kg', 'Discipline': 'Kyorugi', 'Score': '9-11', 'Compétition': 'Open Ligue Sfax', 'Date': '22/03/2026', 'Ligue': 'Ligue Sfax' },
-  { 'Rang': '🥉 3e', 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Catégorie': 'U21 -57kg', 'Discipline': 'Kyorugi', 'Score': '6-8', 'Compétition': 'Open Ligue Sfax', 'Date': '22/03/2026', 'Ligue': 'Ligue Sud' },
-  { 'Rang': '🥇 1er', 'Athlète': 'Mohamed Gharbi', 'Licence': 'TKD-2024-009', 'Club': 'Club Gafsa TKD', 'Catégorie': 'U21 -80kg', 'Discipline': 'Kyorugi', 'Score': '15-6', 'Compétition': 'Coupe Interclubs', 'Date': '10/05/2026', 'Ligue': 'Ligue Sud' },
-  { 'Rang': '🥉 3e', 'Athlète': 'Leila Hamdi', 'Licence': 'TKD-2024-010', 'Club': 'Club Kairouan TKD', 'Catégorie': 'Senior Femme Dan', 'Discipline': 'Poomsae', 'Score': '7.65', 'Compétition': 'Championnat National Poomsae', 'Date': '04/05/2026', 'Ligue': 'Ligue Centre' },
-];
-
-const mockAthleteRankings = [
-  { 'Rang': 1, 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Ligue': 'Ligue Sousse', 'Ceinture': 'Noire 2e Dan', 'Discipline': 'Poomsae', 'Catégorie': 'Senior Homme', 'Points': 1420, 'Or': 4, 'Argent': 2, 'Bronze': 1, 'Compétitions': 9, 'Taux victoire (%)': 77.8 },
-  { 'Rang': 2, 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Ligue': 'Ligue Tunis', 'Ceinture': 'Noire 1er Dan', 'Discipline': 'Kyorugi', 'Catégorie': 'U18 -58kg', 'Points': 1240, 'Or': 3, 'Argent': 2, 'Bronze': 2, 'Compétitions': 8, 'Taux victoire (%)': 75.0 },
-  { 'Rang': 3, 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Ligue': 'Ligue Sfax', 'Ceinture': 'Noire 1er Dan', 'Discipline': 'Kyorugi', 'Catégorie': 'Senior -67kg', 'Points': 1080, 'Or': 2, 'Argent': 3, 'Bronze': 1, 'Compétitions': 7, 'Taux victoire (%)': 71.4 },
-  { 'Rang': 4, 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Ligue': 'Ligue Nord', 'Ceinture': 'Verte', 'Discipline': 'Poomsae', 'Catégorie': 'U15 Couleur', 'Points': 980, 'Or': 3, 'Argent': 1, 'Bronze': 1, 'Compétitions': 5, 'Taux victoire (%)': 80.0 },
-  { 'Rang': 5, 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Ligue': 'Ligue Cap Bon', 'Ceinture': 'Noire 1er Dan', 'Discipline': 'Kyorugi', 'Catégorie': 'U21 -68kg', 'Points': 720, 'Or': 1, 'Argent': 2, 'Bronze': 2, 'Compétitions': 6, 'Taux victoire (%)': 50.0 },
-  { 'Rang': 6, 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Ligue': 'Ligue Tunis', 'Ceinture': 'Noire 1er Dan', 'Discipline': 'Poomsae', 'Catégorie': 'U18 Femme', 'Points': 690, 'Or': 1, 'Argent': 2, 'Bronze': 1, 'Compétitions': 6, 'Taux victoire (%)': 66.7 },
-  { 'Rang': 7, 'Athlète': 'Leila Hamdi', 'Licence': 'TKD-2024-010', 'Club': 'Club Kairouan TKD', 'Ligue': 'Ligue Centre', 'Ceinture': 'Bleue', 'Discipline': 'Poomsae', 'Catégorie': 'Senior Femme', 'Points': 540, 'Or': 1, 'Argent': 1, 'Bronze': 2, 'Compétitions': 4, 'Taux victoire (%)': 75.0 },
-  { 'Rang': 8, 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Ligue': 'Ligue Centre', 'Ceinture': 'Noire 2e Dan', 'Discipline': 'Kyorugi', 'Catégorie': 'Senior -74kg', 'Points': 480, 'Or': 0, 'Argent': 3, 'Bronze': 2, 'Compétitions': 7, 'Taux victoire (%)': 42.9 },
-  { 'Rang': 9, 'Athlète': 'Mohamed Gharbi', 'Licence': 'TKD-2024-009', 'Club': 'Club Gafsa TKD', 'Ligue': 'Ligue Sud', 'Ceinture': 'Rouge', 'Discipline': 'Kyorugi', 'Catégorie': 'U21 -80kg', 'Points': 380, 'Or': 1, 'Argent': 0, 'Bronze': 1, 'Compétitions': 5, 'Taux victoire (%)': 40.0 },
-  { 'Rang': 10, 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Ligue': 'Ligue Sud', 'Ceinture': 'Rouge', 'Discipline': 'Kyorugi', 'Catégorie': 'U21 -57kg', 'Points': 310, 'Or': 0, 'Argent': 1, 'Bronze': 2, 'Compétitions': 5, 'Taux victoire (%)': 40.0 },
-];
-
-const mockPerformanceMetrics = [
-  { 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Coach': 'Coach Kamel Ayari', 'Discipline': 'Kyorugi', 'Compétitions jouées': 8, 'Victoires': 6, 'Défaites': 2, 'Taux victoire (%)': 75.0, 'Médailles': 4, 'Points marqués': 87, 'Points encaissés': 42, 'Diff. points': '+45', 'Passages grade': 2, 'Ceinture actuelle': 'Noire 1er Dan', 'Progression': '↑ Excellent' },
-  { 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Coach': 'Coach Sami Triki', 'Discipline': 'Poomsae', 'Compétitions jouées': 9, 'Victoires': 7, 'Défaites': 2, 'Taux victoire (%)': 77.8, 'Médailles': 5, 'Points marqués': 0, 'Points encaissés': 0, 'Diff. points': 'N/A', 'Passages grade': 1, 'Ceinture actuelle': 'Noire 2e Dan', 'Progression': '↑ Excellent' },
-  { 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Coach': 'Coach Rim Bouzid', 'Discipline': 'Kyorugi', 'Compétitions jouées': 7, 'Victoires': 5, 'Défaites': 2, 'Taux victoire (%)': 71.4, 'Médailles': 3, 'Points marqués': 64, 'Points encaissés': 38, 'Diff. points': '+26', 'Passages grade': 0, 'Ceinture actuelle': 'Noire 1er Dan', 'Progression': '→ Stable' },
-  { 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Coach': 'Coach Hedi Mrad', 'Discipline': 'Poomsae', 'Compétitions jouées': 5, 'Victoires': 4, 'Défaites': 1, 'Taux victoire (%)': 80.0, 'Médailles': 3, 'Points marqués': 0, 'Points encaissés': 0, 'Diff. points': 'N/A', 'Passages grade': 2, 'Ceinture actuelle': 'Verte', 'Progression': '↑ Très bon' },
-  { 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Coach': 'Coach Nabil Jlassi', 'Discipline': 'Kyorugi', 'Compétitions jouées': 6, 'Victoires': 3, 'Défaites': 3, 'Taux victoire (%)': 50.0, 'Médailles': 2, 'Points marqués': 48, 'Points encaissés': 52, 'Diff. points': '-4', 'Passages grade': 1, 'Ceinture actuelle': 'Noire 1er Dan', 'Progression': '→ À améliorer' },
-  { 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Coach': 'Coach Kamel Ayari', 'Discipline': 'Poomsae', 'Compétitions jouées': 6, 'Victoires': 4, 'Défaites': 2, 'Taux victoire (%)': 66.7, 'Médailles': 2, 'Points marqués': 0, 'Points encaissés': 0, 'Diff. points': 'N/A', 'Passages grade': 0, 'Ceinture actuelle': 'Noire 1er Dan', 'Progression': '→ Stable' },
-  { 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Coach': 'Coach Sami Triki', 'Discipline': 'Kyorugi', 'Compétitions jouées': 7, 'Victoires': 3, 'Défaites': 4, 'Taux victoire (%)': 42.9, 'Médailles': 2, 'Points marqués': 52, 'Points encaissés': 68, 'Diff. points': '-16', 'Passages grade': 0, 'Ceinture actuelle': 'Noire 2e Dan', 'Progression': '↓ En baisse' },
-  { 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Coach': 'Coach Rim Bouzid', 'Discipline': 'Kyorugi', 'Compétitions jouées': 5, 'Victoires': 2, 'Défaites': 3, 'Taux victoire (%)': 40.0, 'Médailles': 1, 'Points marqués': 34, 'Points encaissés': 44, 'Diff. points': '-10', 'Passages grade': 0, 'Ceinture actuelle': 'Rouge', 'Progression': '↓ En baisse' },
-];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -195,7 +156,12 @@ function PreviewTable({ rows, maxRows = 5 }: { rows: Record<string, unknown>[]; 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function AdminExportCenterPage() {
-  const { showToast, toasts } = useToast();
+  const { addToast, removeToast, toasts } = useToast();
+  const showToast = useCallback(
+    (message: string, type: 'success' | 'error' | 'warning') => addToast(type, message),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const [activeTab, setActiveTab] = useState<ActiveTab>('results');
   const [statuses, setStatuses] = useState<Record<string, ExportStatus>>({});
   const [showFilters, setShowFilters] = useState(false);
@@ -221,172 +187,150 @@ export default function AdminExportCenterPage() {
     });
   }, [filters]);
 
-  // ── Export: Competition Results ────────────────────────────────────────────
+  // ── Data fetchers (throw on error, [] when the table is empty) ─────────────
 
-  const handleResultsExport = useCallback(async (format: ExportFormat) => {
-    const key = `results-${format}`;
-    setStatus(key, 'loading');
-    try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
-        .from('competition_outcomes')
-        .select(' athlete_name:winner_name, club_name:winner_club')
-        
+  const fetchRows = useCallback(async (tab: ActiveTab): Promise<Record<string, unknown>[]> => {
+    const supabase = createClient();
+    if (tab === 'results') {
+      const { data, error } = await supabase
+        .from('competition_final_results')
+        .select('athlete_name, athlete_club, category_name, event_type, final_rank, total_score, created_at, competitions(name, date_start)')
+        .order('created_at', { ascending: false })
         .limit(200);
-
-      if (data && data.length > 0) {
-        const medalMap: Record<number, string> = { 1: '🥇 1er', 2: '🥈 2e', 3: '🥉 3e' };
-        rows = data.map((r) => ({
-          'Rang': medalMap[r.rank_position as number] ?? `${r.rank_position}e`,
+      if (error) throw error;
+      const medalMap: Record<number, string> = { 1: '🥇 1er', 2: '🥈 2e', 3: '🥉 3e' };
+      return (data ?? []).map((r) => {
+        const comp = (Array.isArray(r.competitions) ? r.competitions[0] : r.competitions) as { name?: string; date_start?: string } | null;
+        const rank = r.final_rank as number | null;
+        return {
+          'Rang': rank == null ? '' : medalMap[rank] ?? `${rank}e`,
           'Athlète': r.athlete_name ?? '',
-          'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
-          'Club': r.club_name ?? '',
+          'Club': r.athlete_club ?? '',
           'Catégorie': r.category_name ?? '',
-          'Discipline': r.discipline ?? '',
-          'Score': r.score_display ?? '',
-          'Compétition': r.competition_name ?? '',
-          'Date': r.competition_date ?? '',
-          'Ligue': r.ligue ?? '',
-        }));
-      } else {
-        rows = mockCompetitionResults;
-      }
-
-      const filtered = filterRows(rows);
-      const headers = Object.keys(filtered[0] ?? rows[0]);
-      const title = 'Résultats des Compétitions';
-      const subtitle = `Saison ${filters.season}${filters.discipline ? ` — ${filters.discipline}` : ''}`;
-
-      if (format === 'csv') {
-        downloadCSV(`resultats-competitions-${filters.season}.csv`, rowsToCSV(headers, filtered));
-        showToast('Export CSV — Résultats généré avec succès', 'success');
-      } else {
-        downloadPDF(title, subtitle, headers, filtered);
-        showToast('Export PDF — Résultats ouvert pour impression', 'success');
-      }
-      setStatus(key, 'done');
-    } catch {
-      setStatus(key, 'error');
-      showToast('Erreur lors de l\'export des résultats', 'error');
+          'Discipline': r.event_type ?? '',
+          'Score': r.total_score ?? '',
+          'Compétition': comp?.name ?? '',
+          'Date': comp?.date_start ?? '',
+        };
+      });
     }
-  }, [filters, filterRows, setStatus, showToast]);
-
-  // ── Export: Athlete Rankings ───────────────────────────────────────────────
-
-  const handleRankingsExport = useCallback(async (format: ExportFormat) => {
-    const key = `rankings-${format}`;
-    setStatus(key, 'loading');
-    try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
+    if (tab === 'rankings') {
+      const { data, error } = await supabase
         .from('historical_leaderboard')
         .select('rank_position, athlete_name, club_name, ligue:ligue_name, belt_level, discipline:competition_type, category_name, total_points, gold_medals, silver_medals, bronze_medals, competitions_count:total_competitions, win_rate, athletes(license_no)')
         .order('rank_position')
         .limit(200);
-
-      if (data && data.length > 0) {
-        rows = data.map((r) => ({
-          'Rang': r.rank_position ?? 0,
-          'Athlète': r.athlete_name ?? '',
-          'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
-          'Club': r.club_name ?? '',
-          'Ligue': r.ligue ?? '',
-          'Ceinture': r.belt_level ?? '',
-          'Discipline': r.discipline ?? '',
-          'Catégorie': r.category_name ?? '',
-          'Points': r.total_points ?? 0,
-          'Or': r.gold_medals ?? 0,
-          'Argent': r.silver_medals ?? 0,
-          'Bronze': r.bronze_medals ?? 0,
-          'Compétitions': r.competitions_count ?? 0,
-          'Taux victoire (%)': r.win_rate ?? 0,
-        }));
-      } else {
-        rows = mockAthleteRankings;
-      }
-
-      const filtered = filterRows(rows);
-      const headers = Object.keys(filtered[0] ?? rows[0]);
-      const title = 'Classement des Athlètes';
-      const subtitle = `Saison ${filters.season}${filters.discipline ? ` — ${filters.discipline}` : ''}`;
-
-      if (format === 'csv') {
-        downloadCSV(`classement-athletes-${filters.season}.csv`, rowsToCSV(headers, filtered));
-        showToast('Export CSV — Classements généré avec succès', 'success');
-      } else {
-        downloadPDF(title, subtitle, headers, filtered);
-        showToast('Export PDF — Classements ouvert pour impression', 'success');
-      }
-      setStatus(key, 'done');
-    } catch {
-      setStatus(key, 'error');
-      showToast('Erreur lors de l\'export des classements', 'error');
+      if (error) throw error;
+      return (data ?? []).map((r) => ({
+        'Rang': r.rank_position ?? '',
+        'Athlète': r.athlete_name ?? '',
+        'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
+        'Club': r.club_name ?? '',
+        'Ligue': r.ligue ?? '',
+        'Ceinture': r.belt_level ?? '',
+        'Discipline': r.discipline ?? '',
+        'Catégorie': r.category_name ?? '',
+        'Points': r.total_points ?? 0,
+        'Or': r.gold_medals ?? 0,
+        'Argent': r.silver_medals ?? 0,
+        'Bronze': r.bronze_medals ?? 0,
+        'Compétitions': r.competitions_count ?? 0,
+        'Taux victoire (%)': r.win_rate ?? 0,
+      }));
     }
-  }, [filters, filterRows, setStatus, showToast]);
+    const { data, error } = await supabase
+      .from('athlete_performance_metrics')
+      .select('athlete_id, discipline, wins, losses, win_rate, created_at, athletes(name, license_no, club, coach, belt)')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []).map((r) => {
+      const a = (Array.isArray(r.athletes) ? r.athletes[0] : r.athletes) as { name?: string; license_no?: string; club?: string; coach?: string; belt?: string } | null;
+      return {
+        'Athlète': a?.name ?? '',
+        'Licence': a?.license_no ?? '',
+        'Club': a?.club ?? '',
+        'Coach': a?.coach ?? '',
+        'Discipline': r.discipline ?? '',
+        'Victoires': r.wins ?? 0,
+        'Défaites': r.losses ?? 0,
+        'Taux victoire (%)': r.win_rate ?? 0,
+        'Ceinture actuelle': a?.belt ?? '',
+      };
+    });
+  }, []);
 
-  // ── Export: Performance Metrics ────────────────────────────────────────────
+  /** Rows per tab; null = not loaded yet or failed to load. */
+  const [tabData, setTabData] = useState<Record<ActiveTab, Record<string, unknown>[] | null>>({ results: null, rankings: null, metrics: null });
+  const [tabErrors, setTabErrors] = useState<Partial<Record<ActiveTab, boolean>>>({});
 
-  const handleMetricsExport = useCallback(async (format: ExportFormat) => {
-    const key = `metrics-${format}`;
+  useEffect(() => {
+    let cancelled = false;
+    const all: ActiveTab[] = ['results', 'rankings', 'metrics'];
+    Promise.all(all.map((t) => fetchRows(t).then((rows) => ({ t, rows, failed: false }), () => ({ t, rows: null, failed: true }))))
+      .then((res) => {
+        if (cancelled) return;
+        setTabData(Object.fromEntries(res.map((r) => [r.t, r.rows])) as Record<ActiveTab, Record<string, unknown>[] | null>);
+        setTabErrors(Object.fromEntries(res.map((r) => [r.t, r.failed])));
+      });
+    return () => { cancelled = true; };
+  }, [fetchRows]);
+
+  // ── Export (shared by all tabs) ────────────────────────────────────────────
+
+  const EXPORT_META: Record<ActiveTab, { file: string; title: string; label: string }> = {
+    results: { file: 'resultats-competitions', title: 'Résultats des Compétitions', label: 'Résultats' },
+    rankings: { file: 'classement-athletes', title: 'Classement des Athlètes', label: 'Classements' },
+    metrics: { file: 'metriques-performance', title: 'Métriques de Performance des Athlètes', label: 'Métriques' },
+  };
+
+  const handleExport = useCallback(async (tab: ActiveTab, format: ExportFormat) => {
+    const key = `${tab}-${format}`;
+    const meta = EXPORT_META[tab];
     setStatus(key, 'loading');
     try {
-      const supabase = createClient();
-      let rows: Record<string, unknown>[] = [];
-      const { data } = await supabase
-        .from('athlete_performance_metrics')
-        .select(' discipline, wins, losses, win_rate')
-        
-        .limit(200);
-
-      if (data && data.length > 0) {
-        rows = data.map((r) => ({
-          'Athlète': r.athlete_name ?? '',
-          'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
-          'Club': r.club_name ?? '',
-          'Coach': r.coach_name ?? '',
-          'Discipline': r.discipline ?? '',
-          'Compétitions jouées': r.competitions_played ?? 0,
-          'Victoires': r.wins ?? 0,
-          'Défaites': r.losses ?? 0,
-          'Taux victoire (%)': r.win_rate ?? 0,
-          'Médailles': r.medals_total ?? 0,
-          'Points marqués': r.points_scored ?? 0,
-          'Points encaissés': r.points_conceded ?? 0,
-          'Passages grade': r.grade_passages ?? 0,
-          'Ceinture actuelle': r.current_belt ?? '',
-          'Progression': r.progression_label ?? '',
-        }));
-      } else {
-        rows = mockPerformanceMetrics;
-      }
-
+      const rows = await fetchRows(tab);
       const filtered = filterRows(rows);
-      const headers = Object.keys(filtered[0] ?? rows[0]);
-      const title = 'Métriques de Performance des Athlètes';
-      const subtitle = `Saison ${filters.season}${filters.club ? ` — ${filters.club}` : ''}`;
-
+      if (filtered.length === 0) {
+        setStatus(key, 'idle');
+        showToast(
+          rows.length === 0
+            ? `Aucune donnée à exporter — ${meta.label}. Aucun fichier généré.`
+            : `Aucune ligne ne correspond aux filtres — ${meta.label}. Aucun fichier généré.`,
+          'warning',
+        );
+        return;
+      }
+      const headers = Object.keys(filtered[0]);
+      const subtitle = `Saison ${filters.season}${filters.discipline ? ` — ${filters.discipline}` : ''}${filters.club ? ` — ${filters.club}` : ''}`;
       if (format === 'csv') {
-        downloadCSV(`metriques-performance-${filters.season}.csv`, rowsToCSV(headers, filtered));
-        showToast('Export CSV — Métriques généré avec succès', 'success');
+        downloadCSV(`${meta.file}-${filters.season}.csv`, rowsToCSV(headers, filtered));
+        showToast(`Export CSV — ${meta.label} généré (${filtered.length} lignes)`, 'success');
       } else {
-        downloadPDF(title, subtitle, headers, filtered);
-        showToast('Export PDF — Métriques ouvert pour impression', 'success');
+        downloadPDF(meta.title, subtitle, headers, filtered);
+        showToast(`Export PDF — ${meta.label} ouvert pour impression`, 'success');
       }
       setStatus(key, 'done');
     } catch {
       setStatus(key, 'error');
-      showToast('Erreur lors de l\'export des métriques', 'error');
+      showToast(`Erreur lors de l'export (${meta.label}) : données indisponibles`, 'error');
     }
-  }, [filters, filterRows, setStatus, showToast]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchRows, filters, filterRows, setStatus, showToast]);
 
-  // ── KPI Summary ────────────────────────────────────────────────────────────
+  const handleResultsExport = (format: ExportFormat) => handleExport('results', format);
+  const handleRankingsExport = (format: ExportFormat) => handleExport('rankings', format);
+  const handleMetricsExport = (format: ExportFormat) => handleExport('metrics', format);
 
+  // ── KPI Summary (real counts only) ─────────────────────────────────────────
+
+  const fmtCount = (rows: Record<string, unknown>[] | null) => (rows == null ? '—' : String(rows.length));
+  const distinct = (rows: Record<string, unknown>[] | null, col: string) =>
+    rows == null ? '—' : String(new Set(rows.map((r) => r[col]).filter((v) => v !== '' && v != null)).size);
   const kpis = [
-    { label: 'Résultats disponibles', value: `${mockCompetitionResults.length}`, sub: '3 compétitions · saison en cours', icon: Trophy, color: 'text-amber-500', bg: 'bg-amber-50', border: 'border-amber-100' },
-    { label: 'Athlètes classés', value: `${mockAthleteRankings.length}`, sub: 'Kyorugi + Poomsae', icon: Medal, color: 'text-primary-500', bg: 'bg-primary-50', border: 'border-primary-100' },
-    { label: 'Métriques de performance', value: `${mockPerformanceMetrics.length}`, sub: 'Avec données coach', icon: BarChart2, color: 'text-blue-500', bg: 'bg-blue-50', border: 'border-blue-100' },
+    { label: 'Résultats disponibles', value: fmtCount(tabData.results), sub: tabData.results ? `${distinct(tabData.results, 'Compétition')} compétition(s)` : 'données indisponibles', icon: Trophy, color: 'text-amber-500', bg: 'bg-amber-50', border: 'border-amber-100' },
+    { label: 'Athlètes classés', value: fmtCount(tabData.rankings), sub: tabData.rankings ? `${distinct(tabData.rankings, 'Discipline')} discipline(s)` : 'données indisponibles', icon: Medal, color: 'text-primary-500', bg: 'bg-primary-50', border: 'border-primary-100' },
+    { label: 'Métriques de performance', value: fmtCount(tabData.metrics), sub: tabData.metrics ? `${distinct(tabData.metrics, 'Coach')} coach(es)` : 'données indisponibles', icon: BarChart2, color: 'text-blue-500', bg: 'bg-blue-50', border: 'border-blue-100' },
     { label: 'Formats d\'export', value: '2', sub: 'CSV · PDF impression', icon: Download, color: 'text-secondary-600', bg: 'bg-secondary-50', border: 'border-secondary-100' },
   ];
 
@@ -396,13 +340,16 @@ export default function AdminExportCenterPage() {
     { id: 'metrics', label: 'Métriques Performance', icon: <BarChart2 size={15} />, accent: 'text-blue-600', accentBg: 'bg-blue-500' },
   ];
 
-  const activeData = activeTab === 'results' ? mockCompetitionResults : activeTab === 'rankings' ? mockAthleteRankings : mockPerformanceMetrics;
-  const filteredData = filterRows(activeData as Record<string, unknown>[]);
+  const activeLoaded = tabData[activeTab];
+  const activeFailed = !!tabErrors[activeTab];
+  const filteredData = filterRows(activeLoaded ?? []);
+  const medalCount = String(filteredData.filter((r) => /^(🥇|🥈|🥉)/.test(String(r['Rang'] ?? ''))).length);
+  const fd = activeLoaded == null ? null : filteredData;
 
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer toasts={toasts} onRemove={(id) => {}} />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
@@ -535,7 +482,7 @@ export default function AdminExportCenterPage() {
                   </div>
                   <p className="text-sm text-navy-500 mb-5 leading-relaxed">Exportez tous les résultats de compétitions au format CSV pour traitement dans Excel, Google Sheets ou tout logiciel fédéral.</p>
                   <div className="grid grid-cols-3 gap-2 mb-5">
-                    {[{ label: 'Résultats', value: String(filteredData.length) }, { label: 'Compétitions', value: '3' }, { label: 'Saison', value: filters.season }].map((s) => (
+                    {[{ label: 'Résultats', value: fmtCount(fd) }, { label: 'Compétitions', value: distinct(fd, 'Compétition') }, { label: 'Saison', value: filters.season }].map((s) => (
                       <div key={s.label} className="bg-navy-50 rounded-xl p-3 text-center">
                         <p className="text-base font-800 text-navy-800 truncate">{s.value}</p>
                         <p className="text-[10px] text-navy-400 mt-0.5">{s.label}</p>
@@ -564,7 +511,7 @@ export default function AdminExportCenterPage() {
                   </div>
                   <p className="text-sm text-navy-500 mb-5 leading-relaxed">Générez un rapport PDF officiel des résultats, formaté pour les archives fédérales et la distribution aux coaches et officiels.</p>
                   <div className="grid grid-cols-3 gap-2 mb-5">
-                    {[{ label: 'Médailles', value: '10' }, { label: 'Disciplines', value: '2' }, { label: 'Format', value: 'A4' }].map((s) => (
+                    {[{ label: 'Médailles', value: fd == null ? '—' : medalCount }, { label: 'Disciplines', value: distinct(fd, 'Discipline') }, { label: 'Format', value: 'A4' }].map((s) => (
                       <div key={s.label} className="bg-navy-50 rounded-xl p-3 text-center">
                         <p className="text-base font-800 text-navy-800">{s.value}</p>
                         <p className="text-[10px] text-navy-400 mt-0.5">{s.label}</p>
@@ -597,7 +544,7 @@ export default function AdminExportCenterPage() {
                   </div>
                   <p className="text-sm text-navy-500 mb-5 leading-relaxed">Exportez le classement complet des athlètes avec points, médailles et taux de victoire pour analyse par les coaches et la fédération.</p>
                   <div className="grid grid-cols-3 gap-2 mb-5">
-                    {[{ label: 'Athlètes', value: String(filteredData.length) }, { label: 'Disciplines', value: '2' }, { label: 'Saison', value: filters.season }].map((s) => (
+                    {[{ label: 'Athlètes', value: fmtCount(fd) }, { label: 'Disciplines', value: distinct(fd, 'Discipline') }, { label: 'Saison', value: filters.season }].map((s) => (
                       <div key={s.label} className="bg-navy-50 rounded-xl p-3 text-center">
                         <p className="text-base font-800 text-navy-800 truncate">{s.value}</p>
                         <p className="text-[10px] text-navy-400 mt-0.5">{s.label}</p>
@@ -625,7 +572,7 @@ export default function AdminExportCenterPage() {
                   </div>
                   <p className="text-sm text-navy-500 mb-5 leading-relaxed">Rapport PDF du classement national formaté pour les archives fédérales, remise de prix et communication officielle.</p>
                   <div className="grid grid-cols-3 gap-2 mb-5">
-                    {[{ label: 'Top classés', value: '10' }, { label: 'Clubs', value: '8' }, { label: 'Format', value: 'A4' }].map((s) => (
+                    {[{ label: 'Classés', value: fmtCount(fd) }, { label: 'Clubs', value: distinct(fd, 'Club') }, { label: 'Format', value: 'A4' }].map((s) => (
                       <div key={s.label} className="bg-navy-50 rounded-xl p-3 text-center">
                         <p className="text-base font-800 text-navy-800">{s.value}</p>
                         <p className="text-[10px] text-navy-400 mt-0.5">{s.label}</p>
@@ -658,7 +605,7 @@ export default function AdminExportCenterPage() {
                   </div>
                   <p className="text-sm text-navy-500 mb-5 leading-relaxed">Exportez les métriques détaillées de performance par athlète — victoires, défaites, progression de grade, données coach — pour revue et analyse.</p>
                   <div className="grid grid-cols-3 gap-2 mb-5">
-                    {[{ label: 'Athlètes', value: String(filteredData.length) }, { label: 'Indicateurs', value: '15' }, { label: 'Saison', value: filters.season }].map((s) => (
+                    {[{ label: 'Athlètes', value: fmtCount(fd) }, { label: 'Indicateurs', value: fd && fd.length > 0 ? String(Object.keys(fd[0]).length) : '—' }, { label: 'Saison', value: filters.season }].map((s) => (
                       <div key={s.label} className="bg-navy-50 rounded-xl p-3 text-center">
                         <p className="text-base font-800 text-navy-800 truncate">{s.value}</p>
                         <p className="text-[10px] text-navy-400 mt-0.5">{s.label}</p>
@@ -686,7 +633,7 @@ export default function AdminExportCenterPage() {
                   </div>
                   <p className="text-sm text-navy-500 mb-5 leading-relaxed">Rapport PDF des métriques de performance pour distribution aux coaches, avec indicateurs de progression et recommandations de suivi.</p>
                   <div className="grid grid-cols-3 gap-2 mb-5">
-                    {[{ label: 'Coaches', value: '5' }, { label: 'Clubs', value: '8' }, { label: 'Format', value: 'A4' }].map((s) => (
+                    {[{ label: 'Coaches', value: distinct(fd, 'Coach') }, { label: 'Clubs', value: distinct(fd, 'Club') }, { label: 'Format', value: 'A4' }].map((s) => (
                       <div key={s.label} className="bg-navy-50 rounded-xl p-3 text-center">
                         <p className="text-base font-800 text-navy-800">{s.value}</p>
                         <p className="text-[10px] text-navy-400 mt-0.5">{s.label}</p>
@@ -716,7 +663,19 @@ export default function AdminExportCenterPage() {
             </div>
           </div>
           <div className="p-4">
-            <PreviewTable rows={filteredData as Record<string, unknown>[]} maxRows={5} />
+            {filteredData.length === 0 ? (
+              <p className="py-8 text-center text-sm text-navy-400">
+                {activeFailed
+                  ? 'Impossible de charger ces données. Aucun export ne sera généré tant que la source est indisponible.'
+                  : activeLoaded == null
+                    ? 'Chargement…'
+                    : activeLoaded.length === 0
+                      ? 'Aucune donnée disponible.'
+                      : 'Aucune ligne ne correspond aux filtres.'}
+              </p>
+            ) : (
+              <PreviewTable rows={filteredData} maxRows={5} />
+            )}
           </div>
         </div>
 

@@ -16,3 +16,6 @@ description: The ported pages were written against columns/tables/enums that the
 - The audit is automated as the `supabase-queries` validation step (scripts package). It also checks insert/update/upsert object keys and literal filter values. Known errors live in a baseline JSON; only new errors fail.
   **Why:** many pending errors need the user's SQL fixes, so failing on all of them would block every task.
   **How to apply:** after fixing queries or after the user applies supabase/fixes SQL, rerun the check with `--update-baseline` to shrink the list.
+- No-mock-fallback rule (2026-12-13): pages must show real counts (0 included), "—" when a source failed to load, and an empty state; exports must refuse to generate a file when there are no rows. Never substitute demo rows or hardcoded KPI numbers.
+  **Why:** fake fallbacks hid empty/broken tables from federation staff.
+- As of 2026-12-13 the user_profiles RLS recursion fix appears applied (42P17 errors vanished), which unmasks the next error in those queries (e.g. clubs.status enum is French: `actif`).

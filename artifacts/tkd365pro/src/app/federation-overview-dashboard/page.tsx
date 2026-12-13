@@ -110,10 +110,12 @@ function KPITile({ card }: { card: KPICard }) {
         <div className="p-2 sm:p-2.5 rounded-xl" style={{ backgroundColor: card.color + '18' }}>
           <card.icon size={18} style={{ color: card.color }} />
         </div>
-        <span className={`flex items-center gap-0.5 text-xs font-semibold ${trendColor}`}>
-          <TrendIcon size={13} />
-          {card.delta}
-        </span>
+        {card.delta && (
+          <span className={`flex items-center gap-0.5 text-xs font-semibold ${trendColor}`}>
+            <TrendIcon size={13} />
+            {card.delta}
+          </span>
+        )}
       </div>
       <div className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">{card.value}</div>
       <div className="text-xs sm:text-sm font-medium text-slate-600 mt-0.5">{card.label}</div>
@@ -170,7 +172,8 @@ function CollapsibleSection({ title, subtitle, defaultOpen = true, children }: {
 export default function FederationOverviewDashboard() {
   useStaffGuard();
   const { user } = useAuth();
-  const { showToast, toasts, removeToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
+  const showToast = (message: string, type: 'success' | 'error' | 'warning') => addToast(type, message);
 
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
@@ -181,102 +184,192 @@ export default function FederationOverviewDashboard() {
   const [paymentRates, setPaymentRates] = useState<PaymentRate[]>(fallbackPaymentRates);
   const [capacityData, setCapacityData] = useState<CapacityData[]>(fallbackCapacity);
   const [alerts, setAlerts] = useState<PendingAlert[]>(fallbackAlerts);
-  const [kpis, setKpis] = useState({
+  const [kpis, setKpis] = useState<{
+    totalRegistrations: number;
+    pendingApprovals: number;
+    /** null when there is no payment to compute a rate from */
+    paymentCompletionRate: number | null;
+    /** null when no active competition has a configured capacity */
+    avgCapacityUtilization: number | null;
+    activeCompetitions: number;
+    pendingPayments: number;
+  }>({
     totalRegistrations: 0,
     pendingApprovals: 0,
-    paymentCompletionRate: 0,
-    avgCapacityUtilization: 0,
+    paymentCompletionRate: null,
+    avgCapacityUtilization: null,
     activeCompetitions: 0,
     pendingPayments: 0,
   });
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const supabase = createClient();
 
   const fetchDashboardData = useCallback(async () => {
+    const failures: string[] = [];
     try {
       // Fetch competitions with capacity data
-      const { data: competitions } = await supabase
+      const { data: competitions, error: compError } = await supabase
         .from('competitions')
         .select('id, name, comp_type, status, capacity, athlete_limit, participants_count, published')
         .in('status', ['à venir', 'en cours'])
         .order('created_at', { ascending: false })
         .limit(10);
+      if (compError) failures.push('compétitions');
 
-      if (competitions && competitions.length > 0) {
-        const mapped: CapacityData[] = competitions.map((c) => {
-          const cap = c.athlete_limit || c.capacity || 100;
+      const comps = competitions ?? [];
+      // Only competitions with a configured capacity can report a utilisation rate.
+      const mapped: CapacityData[] = comps
+        .filter((c) => (c.athlete_limit || c.capacity || 0) > 0)
+        .map((c) => {
+          const cap = (c.athlete_limit || c.capacity) as number;
           const reg = c.participants_count || 0;
-          const util = cap > 0 ? Math.round((reg / cap) * 1000) / 10 : 0;
+          const util = Math.round((reg / cap) * 1000) / 10;
           const status: CapacityData['status'] =
             util >= 90 ? 'critical' : util >= 75 ? 'high' : util >= 50 ? 'medium' : 'low';
           return {
             competition: c.name,
-            type: c.comp_type || 'Kyorugi',
+            type: c.comp_type || '—',
             capacity: cap,
             registered: reg,
             utilization: util,
             status,
           };
         });
-        setCapacityData(mapped);
-
-        const avgUtil = mapped.reduce((s, d) => s + d.utilization, 0) / mapped.length;
-        const activeCount = competitions.filter((c) => c.status === 'en cours').length;
-
-        setKpis((prev) => ({
-          ...prev,
-          avgCapacityUtilization: Math.round(avgUtil * 10) / 10,
-          activeCompetitions: activeCount,
-        }));
-      }
+      setCapacityData(mapped);
+      const avgUtil = mapped.length > 0 ? mapped.reduce((s, d) => s + d.utilization, 0) / mapped.length : null;
+      const activeCount = comps.filter((c) => c.status === 'en cours').length;
 
       // Fetch pending payment verifications
-      const { count: pendingPayCount } = await supabase
+      const { count: pendingPayCount, error: payCountError } = await supabase
         .from('payment_verifications')
         .select('id', { count: 'exact', head: true })
         .eq('verification_status', 'pending');
+      if (payCountError) failures.push('paiements en attente');
 
       // Fetch pending registrations
-      const { count: pendingRegCount } = await supabase
+      const { count: pendingRegCount, error: regCountError } = await supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
         .eq('admin_approval_status', 'pending');
+      if (regCountError) failures.push('inscriptions en attente');
 
-      const pendingPay = pendingPayCount || 43;
-      const pendingReg = pendingRegCount || 28;
+      const pendingPay = pendingPayCount ?? 0;
+      const pendingReg = pendingRegCount ?? 0;
 
-      setKpis((prev) => ({
-        ...prev,
+      // Alerts are derived from the real pending counts only.
+      const nextAlerts: PendingAlert[] = [];
+      const nowIso = new Date().toISOString();
+      if (pendingPay > 0) {
+        nextAlerts.push({
+          id: 'pending-payments',
+          type: 'payment',
+          title: 'Paiements à vérifier',
+          description: `${pendingPay} paiement${pendingPay > 1 ? 's' : ''} en attente de vérification manuelle`,
+          count: pendingPay,
+          urgency: pendingPay >= 20 ? 'high' : 'medium',
+          href: '/federation-payment-admin',
+          created_at: nowIso,
+        });
+      }
+      if (pendingReg > 0) {
+        nextAlerts.push({
+          id: 'pending-registrations',
+          type: 'registration',
+          title: 'Inscriptions en attente',
+          description: `${pendingReg} dossier${pendingReg > 1 ? 's' : ''} d'inscription en attente de validation fédérale`,
+          count: pendingReg,
+          urgency: pendingReg >= 20 ? 'high' : 'medium',
+          href: '/federation-competition-registrations',
+          created_at: nowIso,
+        });
+      }
+      const nearFull = mapped.filter((c) => c.status === 'critical');
+      if (nearFull.length > 0) {
+        nextAlerts.push({
+          id: 'capacity-critical',
+          type: 'capacity',
+          title: 'Capacité presque atteinte',
+          description: nearFull.map((c) => c.competition).join(', '),
+          count: nearFull.length,
+          urgency: 'low',
+          href: '/federation-competitions',
+          created_at: nowIso,
+        });
+      }
+      setAlerts(nextAlerts);
+
+      // Monthly trends over the last 6 months (including the current one)
+      const months: { key: string; label: string }[] = [];
+      const now = new Date();
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push({
+          key: `${d.getFullYear()}-${d.getMonth()}`,
+          label: d.toLocaleDateString('fr-FR', { month: 'short' }),
+        });
+      }
+      const since = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString();
+      const monthKey = (iso: string) => {
+        const d = new Date(iso);
+        return `${d.getFullYear()}-${d.getMonth()}`;
+      };
+      const currentKey = months[months.length - 1].key;
+
+      const { data: entries, error: entriesError } = await supabase
+        .from('athlete_competition_entries')
+        .select('id, created_at, admin_approval_status')
+        .gte('created_at', since);
+      if (entriesError) failures.push('tendances des inscriptions');
+
+      const regBuckets = new Map(months.map((m) => [m.key, { inscriptions: 0, validees: 0, annulees: 0 }]));
+      for (const e of entries ?? []) {
+        if (!e.created_at) continue;
+        const b = regBuckets.get(monthKey(e.created_at));
+        if (!b) continue;
+        b.inscriptions += 1;
+        if (e.admin_approval_status === 'approved') b.validees += 1;
+        if (e.admin_approval_status === 'rejected' || e.admin_approval_status === 'cancelled') b.annulees += 1;
+      }
+      const trends: RegistrationTrend[] = months.map((m) => ({ mois: m.label, ...regBuckets.get(m.key)! }));
+      setRegistrationTrends((entries ?? []).length > 0 ? trends : []);
+
+      const { data: payments, error: paymentsError } = await supabase
+        .from('payment_verifications')
+        .select('id, created_at, verification_status')
+        .gte('created_at', since);
+      if (paymentsError) failures.push('taux de paiement');
+
+      const payBuckets = new Map(months.map((m) => [m.key, { total: 0, completes: 0, en_attente: 0 }]));
+      for (const p of payments ?? []) {
+        if (!p.created_at) continue;
+        const b = payBuckets.get(monthKey(p.created_at));
+        if (!b) continue;
+        b.total += 1;
+        if (p.verification_status === 'verified' || p.verification_status === 'override') b.completes += 1;
+        if (p.verification_status === 'pending') b.en_attente += 1;
+      }
+      const rates: PaymentRate[] = months
+        .map((m) => {
+          const b = payBuckets.get(m.key)!;
+          return { mois: m.label, ...b, taux: b.total > 0 ? Math.round((b.completes / b.total) * 1000) / 10 : 0 };
+        });
+      setPaymentRates((payments ?? []).length > 0 ? rates : []);
+
+      const payTotals = (payments ?? []).length;
+      const payDone = rates.reduce((s, r) => s + r.completes, 0);
+
+      setKpis({
+        totalRegistrations: regBuckets.get(currentKey)!.inscriptions,
         pendingApprovals: pendingReg,
         pendingPayments: pendingPay,
-      }));
-
-      // Update alerts dynamically
-      setAlerts((prev) =>
-        prev.map((a) => {
-          if (a.type === 'payment') return { ...a, count: pendingPay, description: `${pendingPay} paiements cash/mobile money nécessitent une validation manuelle` };
-          if (a.type === 'registration') return { ...a, count: pendingReg, description: `${pendingReg} dossiers d'inscription en attente de validation fédérale` };
-          return a;
-        })
-      );
-
-      // Fetch total registrations this month
-      const startOfMonth = new Date();
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
-
-      const { count: monthlyReg } = await supabase
-        .from('athlete_competition_entries')
-        .select('id', { count: 'exact', head: true })
-        .gte('created_at', startOfMonth.toISOString());
-
-      setKpis((prev) => ({
-        ...prev,
-        totalRegistrations: monthlyReg || 589,
-        paymentCompletionRate: 92.1,
-      }));
+        paymentCompletionRate: payTotals > 0 ? Math.round((payDone / payTotals) * 1000) / 10 : null,
+        avgCapacityUtilization: avgUtil === null ? null : Math.round(avgUtil * 10) / 10,
+        activeCompetitions: activeCount,
+      });
+      setLoadError(failures.length > 0 ? `Certaines données n'ont pas pu être chargées : ${failures.join(', ')}.` : null);
     } catch {
-      // Keep fallback data on error
+      setLoadError('Impossible de charger les données du tableau de bord.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -300,10 +393,10 @@ export default function FederationOverviewDashboard() {
   const kpiCards: KPICard[] = [
     {
       label: 'Inscriptions ce mois',
-      value: kpis.totalRegistrations > 0 ? kpis.totalRegistrations.toLocaleString('fr-FR') : '589',
+      value: kpis.totalRegistrations.toLocaleString('fr-FR'),
       sub: 'toutes compétitions',
-      trend: 'up',
-      delta: '+8.4%',
+      trend: 'neutral',
+      delta: '',
       icon: Users,
       color: '#3b82f6',
       bg: 'from-blue-500/8 to-blue-600/4',
@@ -311,10 +404,10 @@ export default function FederationOverviewDashboard() {
     },
     {
       label: 'Taux de paiement',
-      value: `${kpis.paymentCompletionRate > 0 ? kpis.paymentCompletionRate : 92.1}%`,
-      sub: 'paiements complétés',
-      trend: 'up',
-      delta: '+0.7 pts',
+      value: kpis.paymentCompletionRate === null ? '—' : `${kpis.paymentCompletionRate}%`,
+      sub: kpis.paymentCompletionRate === null ? 'aucun paiement sur 6 mois' : 'paiements vérifiés (6 mois)',
+      trend: 'neutral',
+      delta: '',
       icon: CreditCard,
       color: '#10b981',
       bg: 'from-emerald-500/8 to-emerald-600/4',
@@ -322,10 +415,10 @@ export default function FederationOverviewDashboard() {
     },
     {
       label: 'Utilisation capacité',
-      value: `${kpis.avgCapacityUtilization > 0 ? kpis.avgCapacityUtilization : 76.0}%`,
-      sub: 'moy. toutes compétitions',
-      trend: 'up',
-      delta: '+4.2 pts',
+      value: kpis.avgCapacityUtilization === null ? '—' : `${kpis.avgCapacityUtilization}%`,
+      sub: kpis.avgCapacityUtilization === null ? 'aucune capacité définie' : 'moy. compétitions à venir / en cours',
+      trend: 'neutral',
+      delta: '',
       icon: Target,
       color: '#f59e0b',
       bg: 'from-amber-500/8 to-amber-600/4',
@@ -333,10 +426,10 @@ export default function FederationOverviewDashboard() {
     },
     {
       label: 'Approbations en attente',
-      value: (kpis.pendingApprovals + kpis.pendingPayments).toString() || '71',
+      value: (kpis.pendingApprovals + kpis.pendingPayments).toString(),
       sub: 'inscriptions + paiements',
-      trend: 'down',
-      delta: '-12 vs hier',
+      trend: 'neutral',
+      delta: '',
       icon: Clock,
       color: '#ef4444',
       bg: 'from-red-500/8 to-red-600/4',
@@ -344,10 +437,10 @@ export default function FederationOverviewDashboard() {
     },
     {
       label: 'Compétitions actives',
-      value: kpis.activeCompetitions > 0 ? kpis.activeCompetitions.toString() : '4',
+      value: kpis.activeCompetitions.toString(),
       sub: 'en cours actuellement',
       trend: 'neutral',
-      delta: 'stable',
+      delta: '',
       icon: Trophy,
       color: '#8b5cf6',
       bg: 'from-violet-500/8 to-violet-600/4',
@@ -355,10 +448,10 @@ export default function FederationOverviewDashboard() {
     },
     {
       label: 'Paiements à vérifier',
-      value: kpis.pendingPayments > 0 ? kpis.pendingPayments.toString() : '43',
+      value: kpis.pendingPayments.toString(),
       sub: 'cash / mobile money',
-      trend: 'down',
-      delta: '-5 vs hier',
+      trend: 'neutral',
+      delta: '',
       icon: AlertTriangle,
       color: '#f97316',
       bg: 'from-orange-500/8 to-orange-600/4',
@@ -403,6 +496,13 @@ export default function FederationOverviewDashboard() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+        )}
+
         {/* KPI Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4 mb-6 sm:mb-8">
           {kpiCards.map((card) => (
@@ -424,6 +524,9 @@ export default function FederationOverviewDashboard() {
                 <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />Validées</span>
                 <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 inline-block" />Annulées</span>
               </div>
+              {registrationTrends.length === 0 ? (
+                <div className="flex items-center justify-center h-[220px] text-xs text-slate-400 text-center px-4">Aucune inscription sur les 6 derniers mois</div>
+              ) : (
               <div className="overflow-x-auto -mx-4 sm:mx-0">
                 <div className="min-w-[320px] px-4 sm:px-0">
                   <ResponsiveContainer width="100%" height={220}>
@@ -452,6 +555,7 @@ export default function FederationOverviewDashboard() {
                   </ResponsiveContainer>
                 </div>
               </div>
+              )}
             </div>
           </CollapsibleSection>
 
@@ -462,6 +566,10 @@ export default function FederationOverviewDashboard() {
             defaultOpen={true}
           >
             <div className="p-4 sm:p-6">
+              {paymentRates.length === 0 ? (
+                <div className="flex items-center justify-center h-[220px] text-xs text-slate-400 text-center px-4">Aucun paiement enregistré sur les 6 derniers mois</div>
+              ) : (
+              <>
               <div className="overflow-x-auto -mx-4 sm:mx-0">
                 <div className="min-w-[280px] px-4 sm:px-0">
                   <ResponsiveContainer width="100%" height={220}>
@@ -481,18 +589,20 @@ export default function FederationOverviewDashboard() {
               </div>
               <div className="mt-4 pt-4 border-t border-slate-100">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500">Taux moyen (7 mois)</span>
+                  <span className="text-xs text-slate-500">Taux global (6 mois)</span>
                   <span className="text-sm font-bold text-emerald-600">
-                    {(paymentRates.reduce((s, d) => s + d.taux, 0) / paymentRates.length).toFixed(1)}%
+                    {kpis.paymentCompletionRate === null ? '—' : `${kpis.paymentCompletionRate.toFixed(1)}%`}
                   </span>
                 </div>
                 <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 rounded-full"
-                    style={{ width: `${paymentRates.reduce((s, d) => s + d.taux, 0) / paymentRates.length}%` }}
+                    style={{ width: `${kpis.paymentCompletionRate ?? 0}%` }}
                   />
                 </div>
               </div>
+              </>
+              )}
             </div>
           </CollapsibleSection>
         </div>
@@ -512,6 +622,10 @@ export default function FederationOverviewDashboard() {
                     Gérer <ChevronRight size={12} />
                   </Link>
                 </div>
+                {capacityData.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-slate-400">Aucune compétition à venir ou en cours avec une capacité définie</p>
+                ) : (
+                <>
                 <div className="space-y-3">
                   {capacityData.map((c) => (
                     <div key={c.competition} className="flex items-center gap-3 sm:gap-4">
@@ -561,6 +675,8 @@ export default function FederationOverviewDashboard() {
                     </div>
                   </div>
                 </div>
+                </>
+                )}
               </div>
             </CollapsibleSection>
           </div>
@@ -610,6 +726,10 @@ export default function FederationOverviewDashboard() {
                     {otherAlerts.map((a) => <AlertCard key={a.id} alert={a} />)}
                   </div>
                 </div>
+              )}
+
+              {alerts.length === 0 && (
+                <p className="py-6 text-center text-xs text-slate-400">Aucune alerte en attente</p>
               )}
 
               {/* Quick actions */}
