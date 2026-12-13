@@ -7,7 +7,11 @@ description: The ported pages were written against columns/tables/enums that the
   **How to apply:** to audit, send each `.from()` query as a `limit=0` REST request with the anon key and read the error code (42703 column, 22P02 enum, PGRST200/201 relationships, PGRST205 missing table, 42P17 RLS recursion). PostgREST reports only the first error per query, so iterate.
 - Several tables have duplicate FKs (`fk_xx_*` plus `*_fkey`); embeds need explicit `!<table>_<col>_fkey` hints or they fail with PGRST201.
 - poomsae/casse registrations and final-results tables have no `athlete_id`; they are keyed by `athlete_name` / `athlete_license`.
-- The anon key cannot run DDL. DB-side fixes are delivered as SQL in `supabase/fixes/` for the user to run in the Supabase SQL editor (no DB credentials in the project as of 2026-12-13).
+- The anon key cannot run DDL. DB-side fixes are delivered as SQL in `supabase/fixes/` for the user to run in the Supabase SQL editor.
+- Since 2026-12-13 a `SUPABASE_DB_URL` secret exists, but its password has unescaped special chars, so `psql "$SUPABASE_DB_URL"` fails host parsing. Split it into PGUSER/PGPASSWORD/PGHOST/PGPORT/PGDATABASE (password = text between first ':' after user and the LAST '@'). Test fix scripts by swapping COMMIT→ROLLBACK; never pass the real file to psql while testing (it commits).
+  **Why:** a careless test run once applied the demo seed for real.
+- Demo seed data (Championnat National Kyorugi 2026 set to « en cours ») uses ids prefixed `5eed0000-`; the seed script's header has the removal SQL.
+- Existing DB triggers have harmless bugs that emit NOTICEs (fn_sync_weigh_in_to_registration refers to a missing athlete_license column; competition notify triggers cast '' to comp_status). They swallow the error; writes still succeed.
 - `user_profiles` RLS recursed (42P17) on every query touching it; the fix is a SECURITY DEFINER `is_staff_user()` helper. Many other tables (tatami_match_slots, clubs embeds…) fail with 42P17 until that fix is applied.
 - ~34 tables referenced by pages never existed. Rule used (2026-12-13): rewire to the existing equivalent table whenever one exists; only create a table via supabase/fixes/ when nothing equivalent exists (only federations, permission_matrix_overrides, club_registration_participants, arbiter_* needed creating).
   **Why:** avoids parallel duplicate tables (e.g. a second tatami table would hide tatamis from the command center).
