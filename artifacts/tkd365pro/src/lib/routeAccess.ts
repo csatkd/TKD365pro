@@ -157,7 +157,6 @@ export const PROTECTED_ROUTES = [
   '/athlete-registration-portal',
   '/athlete-management',
   '/athletes-directory',
-  '/athlete-profiles-publiques',
   '/coach-athlete-matching',
   '/coach-athlete-results',
   '/coach-competition-hub',
@@ -353,6 +352,12 @@ export const ATHLETE_ALLOWED_PREFIXES = [
 const GATE_EXEMPT = ['/email-verification', '/complete-profile', '/sign-up-login-screen', '/auth/'];
 
 export function isProtectedPath(pathname: string): boolean {
+  if (
+    pathname === '/athlete-profiles-publiques' ||
+    pathname.startsWith('/athlete-profiles-publiques/')
+  ) {
+    return false;
+  }
   return PROTECTED_ROUTES.some((r) => pathname.startsWith(r));
 }
 

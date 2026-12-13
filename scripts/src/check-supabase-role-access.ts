@@ -60,7 +60,14 @@ UPDATE public.user_profiles SET role = 'coach', club_id = :'club_a_id' WHERE id 
 UPDATE public.user_profiles SET club_id = NULL WHERE id = :'unlinked_club_user';
 
 INSERT INTO public.athletes (name, license_no, club_id, user_id, is_public, status)
-VALUES ('RLS test athlete A', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_a_id', :'athlete_user', true, 'actif')
+VALUES (
+  'RLS test athlete A',
+  'RLS-' || replace(gen_random_uuid()::text, '-', ''),
+  :'club_a_id',
+  :'athlete_user',
+  true,
+  'actif'
+)
 RETURNING id AS athlete_a_id \gset
 
 INSERT INTO public.athletes (name, license_no, club_id, is_public, status)
@@ -405,6 +412,22 @@ FROM changed;
 RESET ROLE;
 SET LOCAL session_replication_role = replica;
 SET LOCAL ROLE anon;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous users cannot read athlete rows directly' ELSE 'FAIL|anonymous users cannot read athlete rows directly' END
+FROM public.athletes WHERE id = :'athlete_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|anonymous users can read the safe public athlete profile' ELSE 'FAIL|anonymous users can read the safe public athlete profile' END
+FROM public.public_athlete_profiles WHERE id = :'athlete_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|public profile omits private athlete fields' ELSE 'FAIL|public profile omits private athlete fields' END
+FROM public.public_athlete_profiles
+WHERE id = :'athlete_a_id'
+  AND to_jsonb(public_athlete_profiles) ?| ARRAY[
+    'license_no', 'email', 'phone', 'address', 'date_of_birth',
+    'emergency_contact_name', 'emergency_contact_phone',
+    'emergency_contact_relation', 'certificate_urls', 'license_status',
+    'insurance_provider', 'federation_notes', 'reviewed_by',
+    'national_id', 'medical_notes', 'user_id'
+  ];
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|private athlete profiles are absent from the public directory' ELSE 'FAIL|private athlete profiles are absent from the public directory' END
+FROM public.public_athlete_profiles WHERE id = :'athlete_b_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|public view returns public competition result' ELSE 'FAIL|public view returns public competition result' END
 FROM public.public_athlete_competition_results WHERE id = :'entry_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|public view omits medical and payment proofs' ELSE 'FAIL|public view omits medical and payment proofs' END

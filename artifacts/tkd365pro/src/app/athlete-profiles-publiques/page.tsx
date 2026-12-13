@@ -279,9 +279,8 @@ export default function AthleteProfilesPubliquesPage() {
     setError(null);
     try {
       const { data, error: err } = await supabase
-        .from('athletes')
+        .from('public_athlete_profiles')
         .select('id, name, club, ligue, belt, age, gender, weight, category, coach, national_ranking, bio, profile_photo_url, join_date')
-        .eq('status', 'actif')
         .order('national_ranking', { ascending: true, nullsFirst: false });
 
       if (err) throw err;
