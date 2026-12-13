@@ -20,6 +20,10 @@ author = "agent"
 task = "workflow.run"
 args = "supabase-queries"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "supabase-role-access"
+
 [[workflows.workflow]]
 name = "supabase-queries"
 author = "agent"
@@ -27,6 +31,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm --filter @workspace/scripts run check:supabase-queries"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "supabase-role-access"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/scripts run check:supabase-role-access"
 
 [workflows.workflow.metadata]
 isValidation = true
