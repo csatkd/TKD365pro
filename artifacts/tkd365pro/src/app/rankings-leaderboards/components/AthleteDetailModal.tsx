@@ -100,11 +100,12 @@ export default function AthleteDetailModal({ athleteName, athleteClub, onClose }
         // 2. Belt history
         if (athlete?.id) {
           const { data: beltData } = await supabase
-            .from('belt_history')
-            .select('*')
+            .from('athlete_belt_history')
+            .select('id, athlete_id, belt_color:belt, exam_date, notes, created_at')
             .eq('athlete_id', athlete.id)
             .order('exam_date', { ascending: false });
-          if (beltData) setBeltHistory(beltData as BeltHistory[]);
+          // athlete_belt_history only records belts obtained: no separate grade label, every row is a pass
+          if (beltData) setBeltHistory(beltData.map((b: Omit<BeltHistory, 'grade_level' | 'passed'>) => ({ ...b, grade_level: null, passed: true })));
         }
 
         // 3. Competition results from leaderboards

@@ -459,8 +459,8 @@ export default function CompetitionExportsPage() {
 
   const fetchStandings = useCallback(async (): Promise<StandingEntry[]> => {
     const { data, error } = await supabase
-      .from('club_medal_standings')
-      .select('rank_position, club_name, ligue, gold_count, silver_count, bronze_count, total_medals, total_points')
+      .from('club_medal_leaderboard')
+      .select('rank_position, club_name, gold_count:gold_medals, silver_count:silver_medals, bronze_count:bronze_medals, total_medals, total_points, clubs(ligue:ligue_name)')
       .order('rank_position');
 
     if (error || !data || data.length === 0) return mockStandings;
@@ -468,7 +468,7 @@ export default function CompetitionExportsPage() {
     return data.map((s) => ({
       rank: s.rank_position ?? 0,
       club: s.club_name ?? '',
-      ligue: s.ligue ?? '',
+      ligue: (s.clubs as { ligue?: string } | null)?.ligue ?? '',
       gold: s.gold_count ?? 0,
       silver: s.silver_count ?? 0,
       bronze: s.bronze_count ?? 0,

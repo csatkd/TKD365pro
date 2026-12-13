@@ -183,16 +183,21 @@ export default function CoachAthletePoolPage() {
 
       // ── Match Results for win/loss ────────────────────────────────────────
       if (athleteIds.length > 0) {
+        // kyorugi_matches stores red/blue athletes + winner_side ('red' | 'blue' | 'draw')
         const { data: matchData } = await supabase
-          .from('match_results')
-          .select('winner_id, loser_id, draw')
-          .or(athleteIds.map(id => `winner_id.eq.${id},loser_id.eq.${id}`).join(','));
+          .from('kyorugi_matches')
+          .select('red_athlete_id, blue_athlete_id, winner_side')
+          .eq('match_status', 'completed')
+          .not('winner_side', 'is', null)
+          .or(`red_athlete_id.in.(${athleteIds.join(',')}),blue_athlete_id.in.(${athleteIds.join(',')})`);
 
         if (matchData) {
           for (const m of matchData as any[]) {
-            const winner = poolAthletes.find(a => a.id === m.winner_id);
-            const loser  = poolAthletes.find(a => a.id === m.loser_id);
-            if (m.draw) {
+            const winnerId = m.winner_side === 'red' ? m.red_athlete_id : m.winner_side === 'blue' ? m.blue_athlete_id : m.red_athlete_id;
+            const loserId  = m.winner_side === 'red' ? m.blue_athlete_id : m.winner_side === 'blue' ? m.red_athlete_id : m.blue_athlete_id;
+            const winner = poolAthletes.find(a => a.id === winnerId);
+            const loser  = poolAthletes.find(a => a.id === loserId);
+            if (m.winner_side === 'draw') {
               if (winner) winner.draws++;
               if (loser)  loser.draws++;
             } else {
@@ -203,27 +208,31 @@ export default function CoachAthletePoolPage() {
         }
 
         // ── Rankings ─────────────────────────────────────────────────────────
+        // athlete_federal_rankings is keyed by athlete_name (its athlete_id points to user_profiles, not athletes)
+        const poolNames = poolAthletes.map(a => a.full_name).filter(Boolean);
         const { data: rankData } = await supabase
-          .from('federation_ranking_points')
-          .select('athlete_id, discipline, total_points, rank_position, medal_count')
-          .in('athlete_id', athleteIds)
+          .from('athlete_federal_rankings')
+          .select('athlete_name, total_points, rank_position, gold_medals, silver_medals, bronze_medals, kyorugi_points, poomsae_points, casse_points')
+          .in('athlete_name', poolNames)
           .order('total_points', { ascending: false });
 
         const rankList: PerformanceRanking[] = [];
         if (rankData) {
           for (const r of rankData as any[]) {
-            const athlete = poolAthletes.find(a => a.id === r.athlete_id);
+            const athlete = poolAthletes.find(a => a.full_name === r.athlete_name);
             if (!athlete) continue;
+            const byDisc: [string, number][] = [['kyorugi', r.kyorugi_points ?? 0], ['poomsae', r.poomsae_points ?? 0], ['casse', r.casse_points ?? 0]];
+            const mainDisc = byDisc.reduce((best, cur) => (cur[1] > best[1] ? cur : best))[0];
             rankList.push({
-              athlete_id: r.athlete_id,
+              athlete_id: athlete.id,
               athlete_name: athlete.full_name,
               belt_level: athlete.belt_level,
-              discipline: r.discipline ?? 'kyorugi',
+              discipline: mainDisc,
               total_points: r.total_points ?? 0,
               wins: athlete.wins,
               losses: athlete.losses,
               rank_position: r.rank_position,
-              medal_count: r.medal_count ?? 0,
+              medal_count: (r.gold_medals ?? 0) + (r.silver_medals ?? 0) + (r.bronze_medals ?? 0),
             });
           }
         }
@@ -231,8 +240,8 @@ export default function CoachAthletePoolPage() {
 
         // ── Registrations by discipline ───────────────────────────────────────
         const { data: regData } = await supabase
-          .from('competition_registrations')
-          .select('athlete_id, discipline, entry_status, admin_approval_status, athletes:athlete_id(full_name), competition_categories:category_id(name)')
+          .from('athlete_competition_entries')
+          .select('athlete_id, discipline, entry_status, admin_approval_status, athletes!athlete_competition_entries_athlete_id_fkey(full_name:name), competition_categories:category_id(name)')
           .in('athlete_id', athleteIds);
 
         const discMap: Record<string, DisciplineRegistration> = {};
@@ -272,7 +281,7 @@ export default function CoachAthletePoolPage() {
           let regCount = 0;
           if (athleteIds.length > 0) {
             const { count } = await supabase
-              .from('competition_registrations')
+              .from('athlete_competition_entries')
               .select('id', { count: 'exact', head: true })
               .eq('competition_id', c.id)
               .in('athlete_id', athleteIds);

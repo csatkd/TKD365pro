@@ -832,7 +832,7 @@ export default function ArbiterScoreSubmissionPage() {
       winner: state.winner,
       decision_type: state.decision,
       notes: state.notes || null,
-      referee_name: profile?.full_name ?? user?.email ?? null,
+      referee_name: profile?.fullName ?? user?.email ?? null,
       submitted_at: new Date().toISOString(),
     };
     const { error } = await supabase.from('referee_bouts').insert(payload);
@@ -864,7 +864,7 @@ export default function ArbiterScoreSubmissionPage() {
       blue_score: Math.round((scores[1]?.accuracy ?? 0) + (scores[1]?.presentation ?? 0) - (scores[1]?.deduction ?? 0)),
       red_gam_jeom: 0, blue_gam_jeom: 0,
       winner: 'none' as BoutWinner,
-      referee_name: profile?.full_name ?? user?.email ?? null,
+      referee_name: profile?.fullName ?? user?.email ?? null,
       submitted_at: new Date().toISOString(),
     };
     const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
@@ -880,7 +880,7 @@ export default function ArbiterScoreSubmissionPage() {
       presentation_score: s.presentation,
       deduction: s.deduction,
       final_score: s.accuracy + s.presentation - s.deduction,
-      judge_name: profile?.full_name ?? user?.email ?? null,
+      judge_name: profile?.fullName ?? user?.email ?? null,
     }));
     const { error: scoresError } = await supabase.from('referee_poomsae_scores').insert(poomsaeRows);
     setSaving(false);
@@ -896,25 +896,39 @@ export default function ArbiterScoreSubmissionPage() {
   // Submit Cassé
   const handleCasseSubmit = async (attempts: CasseAttempt[]) => {
     setSaving(true);
-    const rows = attempts.map(a => ({
+    // Same flow as Poomsae: one referee_bouts row, then one referee_casse_scores row per attempt
+    const total = (a?: CasseAttempt) => (a ? a.power_score + a.technique_score : 0);
+    const boutPayload = {
       competition_id: selectedComp || null,
+      bout_type: 'casse',
+      bout_status: 'completed',
       tatami_number: selectedSlot?.tatami_number ?? 1,
       category_name: selectedSlot?.category_name ?? null,
+      round_name: selectedSlot?.round_name ?? null,
+      red_athlete_name: attempts[0]?.athlete_name ?? null,
+      blue_athlete_name: attempts[1]?.athlete_name ?? null,
+      red_score: Math.round(total(attempts[0])),
+      blue_score: Math.round(total(attempts[1])),
+      red_gam_jeom: 0, blue_gam_jeom: 0,
+      winner: 'none' as BoutWinner,
+      referee_name: profile?.fullName ?? user?.email ?? null,
+      submitted_at: new Date().toISOString(),
+    };
+    const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
+    if (boutError) { setSaving(false); addToast({ type: 'error', message: boutError.message }); return; }
+
+    const rows = attempts.map(a => ({
+      bout_id: boutData.id,
       athlete_name: a.athlete_name,
       athlete_club: a.club || null,
-      technique: a.technique,
-      board_thickness: a.board_thickness,
-      boards_broken: a.boards_broken,
-      boards_attempted: a.boards_attempted,
+      technique_name: `${a.technique} (${a.board_thickness} · ${a.boards_broken}/${a.boards_attempted}${a.success ? '' : ' · échec'})`,
       power_score: a.power_score,
       technique_score: a.technique_score,
-      total_score: a.power_score + a.technique_score,
-      success: a.success,
+      final_score: total(a),
+      judge_name: profile?.fullName ?? user?.email ?? null,
       notes: a.notes || null,
-      judge_name: profile?.full_name ?? user?.email ?? null,
-      submitted_at: new Date().toISOString(),
     }));
-    const { error } = await supabase.from('casse_scores').insert(rows);
+    const { error } = await supabase.from('referee_casse_scores').insert(rows);
     setSaving(false);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
     setSubmittedCount(c => c + attempts.length);

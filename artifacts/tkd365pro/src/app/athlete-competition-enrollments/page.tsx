@@ -293,10 +293,12 @@ export default function AthleteCompetitionEnrollmentsPage() {
 
       // Fetch competition results / history
       let resultsQuery = supabase
-        .from('live_competition_results')
-        .select(`id, competition_id, athlete_name, category, discipline, rank_position, score, result_label, published_at,
+        .from('competition_final_results')
+        .select(`id, competition_id, athlete_name, category:category_name, discipline:event_type, rank_position:final_rank,
+          score:total_score, result_label:medal, published_at:recorded_at, created_at,
           competition:competitions(id, title:name, date_start, location)`)
-        .order('published_at', { ascending: false })
+        .eq('publish_status', 'published')
+        .order('created_at', { ascending: false })
         .limit(50);
 
       if (athleteData?.name) {
@@ -311,7 +313,7 @@ export default function AthleteCompetitionEnrollmentsPage() {
           id: r.id,
           competitionTitle: comp?.title ?? '—',
           discipline: r.discipline ?? null,
-          date: comp?.date_start ?? r.published_at ?? null,
+          date: comp?.date_start ?? r.published_at ?? r.created_at ?? null,
           location: comp?.location ?? null,
           category: r.category ?? null,
           rankPosition: r.rank_position ?? null,

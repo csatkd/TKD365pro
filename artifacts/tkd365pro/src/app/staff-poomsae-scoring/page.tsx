@@ -225,7 +225,7 @@ export default function StaffPoomsaeScoringPage() {
     (async () => {
       setLoading(true);
       const { data } = await supabase
-        .from('poomsae_competition_registrations')
+        .from('poomsae_registrations')
         .select('id, competition_id, athlete_name, team_name, club_name, registrant_type, belt_grade, age_category, poomsae_pattern, registration_status')
         .eq('competition_id', selectedCompId)
         .in('registration_status', ['approved', 'confirmed', 'registered'])

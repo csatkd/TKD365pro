@@ -507,7 +507,7 @@ export default function CompetitionCommandCenter() {
           .eq('competition_id', compId)
           .order('tatami_number'),
         supabase
-          .from('match_slots')
+          .from('tatami_match_slots')
           .select('*')
           .eq('competition_id', compId)
           .in('slot_status', ['scheduled', 'in_progress'])

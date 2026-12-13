@@ -156,7 +156,7 @@ export default function FederationAdminHubPage() {
   const fetchKPIs = useCallback(async () => {
     try {
       const [athletesRes, clubsRes, competitionsRes, examsRes] = await Promise.all([
-        supabase.from('athlete_profiles').select('id', { count: 'exact', head: true }),
+        supabase.from('athletes').select('id', { count: 'exact', head: true }),
         supabase.from('clubs').select('id', { count: 'exact', head: true }),
         supabase.from('competitions').select('id', { count: 'exact', head: true }),
         supabase.from('belt_exam_sessions').select('id', { count: 'exact', head: true }),
@@ -239,7 +239,7 @@ export default function FederationAdminHubPage() {
   const fetchUsers = useCallback(async () => {
     try {
       const { data } = await supabase
-        .from('profiles')
+        .from('user_profiles')
         .select('id, email, full_name, role, is_active, created_at, tkd_code')
         .order('created_at', { ascending: false })
         .limit(50);
@@ -280,7 +280,7 @@ export default function FederationAdminHubPage() {
 
   const handleToggleUser = async (userId: string, currentStatus: boolean) => {
     try {
-      await supabase.from('profiles').update({ is_active: !currentStatus }).eq('id', userId);
+      await supabase.from('user_profiles').update({ is_active: !currentStatus }).eq('id', userId);
       setUsers(prev => prev.map(u => u.id === userId ? { ...u, is_active: !currentStatus } : u));
       addToast({ type: 'success', message: currentStatus ? 'Compte désactivé' : 'Compte activé' });
     } catch {

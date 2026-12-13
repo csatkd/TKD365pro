@@ -434,7 +434,7 @@ export default function RankingsSection() {
         } else {
           // Legacy fallback
           const { data: rankData } = await supabase
-            .from('federation_rankings')
+            .from('historical_leaderboard')
             .select('id, athlete_name, club_name, competition_type, category_name, total_points, gold_medals, silver_medals, bronze_medals, rank_position, rank_delta')
             .order('rank_position', { ascending: true })
             .limit(100);

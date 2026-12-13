@@ -146,7 +146,7 @@ function RolesTab() {
     try {
       const [rolesRes, usersRes] = await Promise.all([
         supabase.from('custom_roles').select('*').order('created_at', { ascending: true }),
-        supabase.from('profiles').select('id, email, full_name, tkd_code, role, is_active, is_super_admin, created_at').order('created_at', { ascending: false }).limit(100),
+        supabase.from('user_profiles').select('id, email, full_name, tkd_code, role, is_active, is_super_admin, created_at').order('created_at', { ascending: false }).limit(100),
       ]);
       if (rolesRes.data) setRoles(rolesRes.data);
       if (usersRes.data) setUsers(usersRes.data);

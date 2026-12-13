@@ -305,8 +305,8 @@ export default function CoachPersonalDashboardPage() {
       let medalData: any[] = [];
       if (athleteIds.length > 0) {
         const { data: md } = await supabase
-          .from('competition_results')
-          .select('athlete_id, rank, medal, discipline')
+          .from('athlete_competition_entries')
+          .select('athlete_id, rank:rank_position, medal:result, discipline')
           .in('athlete_id', athleteIds);
         medalData = md ?? [];
       }

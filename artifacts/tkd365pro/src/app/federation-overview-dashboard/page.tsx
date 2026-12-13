@@ -232,15 +232,15 @@ export default function FederationOverviewDashboard() {
 
       // Fetch pending payment verifications
       const { count: pendingPayCount } = await supabase
-        .from('federation_payment_verifications')
+        .from('payment_verifications')
         .select('id', { count: 'exact', head: true })
-        .eq('status', 'pending');
+        .eq('verification_status', 'pending');
 
       // Fetch pending registrations
       const { count: pendingRegCount } = await supabase
-        .from('competition_registrations')
+        .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
-        .eq('status', 'pending');
+        .eq('admin_approval_status', 'pending');
 
       const pendingPay = pendingPayCount || 43;
       const pendingReg = pendingRegCount || 28;
@@ -266,7 +266,7 @@ export default function FederationOverviewDashboard() {
       startOfMonth.setHours(0, 0, 0, 0);
 
       const { count: monthlyReg } = await supabase
-        .from('competition_registrations')
+        .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
         .gte('created_at', startOfMonth.toISOString());
 

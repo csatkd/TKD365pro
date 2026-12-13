@@ -393,7 +393,7 @@ export default function ClubsCompetitionPortalPage() {
     setSubmitting(true);
     try {
       const { data: dossier, error: dossierErr } = await supabase
-        .from('club_competition_registrations')
+        .from('club_competition_dossiers')
         .insert({
           competition_id: selectedComp?.id,
           club_id: clubProfile?.id ?? null,
@@ -414,18 +414,22 @@ export default function ClubsCompetitionPortalPage() {
 
       if (dossierErr || !dossier) throw dossierErr ?? new Error('Dossier creation failed');
 
-      for (const enrolled of enrolledCategories) {
-        await supabase.from('club_registration_participants').insert({
-          dossier_id: dossier.id,
-          competition_id: selectedComp?.id,
-          category_id: enrolled.category.id,
-          category_name: enrolled.category.name,
-          athlete_count: enrolled.athleteCount,
-          coach_count: enrolled.coachCount,
-          fee_amount: enrolled.category.entry_fee * enrolled.athleteCount,
-          notes: enrolled.notes,
-          reg_status: 'soumis',
-        });
+      // Per-category summary lines (table created by supabase/fixes/20261213_competition_missing_tables.sql)
+      if (enrolledCategories.length > 0) {
+        const { error: participantsErr } = await supabase.from('club_registration_participants').insert(
+          enrolledCategories.map((enrolled) => ({
+            dossier_id: dossier.id,
+            competition_id: selectedComp?.id,
+            category_id: enrolled.category.id,
+            category_name: enrolled.category.name,
+            athlete_count: enrolled.athleteCount,
+            coach_count: enrolled.coachCount,
+            fee_amount: enrolled.category.entry_fee * enrolled.athleteCount,
+            notes: enrolled.notes,
+            reg_status: 'soumis',
+          })),
+        );
+        if (participantsErr) throw participantsErr;
       }
 
       toastSuccess('Dossier d\'inscription soumis avec succès !');

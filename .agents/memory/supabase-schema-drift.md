@@ -8,4 +8,8 @@ description: The ported pages were written against columns/tables/enums that the
 - Several tables have duplicate FKs (`fk_xx_*` plus `*_fkey`); embeds need explicit `!<table>_<col>_fkey` hints or they fail with PGRST201.
 - poomsae/casse registrations and final-results tables have no `athlete_id`; they are keyed by `athlete_name` / `athlete_license`.
 - The anon key cannot run DDL. DB-side fixes are delivered as SQL in `supabase/fixes/` for the user to run in the Supabase SQL editor (no DB credentials in the project as of 2026-12-13).
-- `user_profiles` RLS recursed (42P17) on every query touching it; the fix is a SECURITY DEFINER `is_staff_user()` helper. ~30 tables referenced by pages never existed in any migration (e.g. `events`, `competition_registrations`, `match_slots`, `weigh_in_records`).
+- `user_profiles` RLS recursed (42P17) on every query touching it; the fix is a SECURITY DEFINER `is_staff_user()` helper. Many other tables (tatami_match_slots, clubs embeds…) fail with 42P17 until that fix is applied.
+- ~34 tables referenced by pages never existed. Rule used (2026-12-13): rewire to the existing equivalent table whenever one exists; only create a table via supabase/fixes/ when nothing equivalent exists (only federations, permission_matrix_overrides, club_registration_participants, arbiter_* needed creating).
+  **Why:** avoids parallel duplicate tables (e.g. a second tatami table would hide tatamis from the command center).
+  **How to apply:** equivalents: events→tkd_events/competitions, match_slots/tatami_match_schedule→tatami_match_slots, competition_tatamis→tatami_sessions, weigh-ins→athlete_weigh_ins, live/final results→competition_final_results, rankings→historical_leaderboard, registrations→athlete_competition_entries. Re-audit by listing every `.from('x')` name and probing `x?limit=0` for PGRST205.
+- athlete_federal_rankings.athlete_id points to user_profiles (mostly null); match on athlete_name instead.

@@ -48,7 +48,6 @@ interface Tatami {
   tatami_number: number;
   label: string | null;
   discipline: string | null;
-  capacity: number | null;
   is_active: boolean;
   notes: string | null;
 }
@@ -85,7 +84,6 @@ interface TatamiForm {
   tatami_number: string;
   label: string;
   discipline: string;
-  capacity: string;
   is_active: boolean;
   notes: string;
 }
@@ -132,7 +130,7 @@ const defaultCategoryForm: CategoryForm = {
 };
 const defaultTatamiForm: TatamiForm = {
   competition_id: '', tatami_number: '', label: '', discipline: 'Kyorugi',
-  capacity: '', is_active: true, notes: '',
+  is_active: true, notes: '',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -421,7 +419,6 @@ function TatamiModal({ tatami, competitions, onClose, onSaved }: {
     tatami_number: tatami.tatami_number.toString(),
     label: tatami.label ?? '',
     discipline: tatami.discipline ?? 'Kyorugi',
-    capacity: tatami.capacity?.toString() ?? '',
     is_active: tatami.is_active,
     notes: tatami.notes ?? '',
   } : defaultTatamiForm);
@@ -437,15 +434,15 @@ function TatamiModal({ tatami, competitions, onClose, onSaved }: {
     const payload = {
       competition_id: form.competition_id,
       tatami_number: parseInt(form.tatami_number),
-      label: form.label.trim() || null,
+      tatami_name: form.label.trim() || null,
       discipline: form.discipline || null,
-      capacity: form.capacity ? parseInt(form.capacity) : null,
-      is_active: form.is_active,
+      // tatami_sessions has no is_active flag: an inactive tatami is stored as 'closed'
+      tatami_status: form.is_active ? 'idle' : 'closed',
       notes: form.notes.trim() || null,
     };
     const { error } = tatami
-      ? await supabase.from('competition_tatamis').update(payload).eq('id', tatami.id)
-      : await supabase.from('competition_tatamis').insert(payload);
+      ? await supabase.from('tatami_sessions').update(payload).eq('id', tatami.id)
+      : await supabase.from('tatami_sessions').insert(payload);
     setSaving(false);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
     addToast({ type: 'success', message: tatami ? 'Tatami mis à jour.' : 'Tatami créé.' });
@@ -477,9 +474,6 @@ function TatamiModal({ tatami, competitions, onClose, onSaved }: {
               <select className={selectCls} value={form.discipline} onChange={e => set('discipline', e.target.value)}>
                 {DISCIPLINES.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
-            </Field>
-            <Field label="Capacité (spectateurs)">
-              <input type="number" min="0" className={inputCls} value={form.capacity} onChange={e => set('capacity', e.target.value)} placeholder="Ex: 200" />
             </Field>
           </div>
           <Field label="Notes">
@@ -528,11 +522,11 @@ export default function CompetitionManagementPage() {
     const [compRes, catRes, tatRes] = await Promise.all([
       supabase.from('competitions').select('*').order('date_start', { ascending: false }),
       supabase.from('competition_categories').select('*').order('name'),
-      supabase.from('competition_tatamis').select('*').order('tatami_number'),
+      supabase.from('tatami_sessions').select('id, competition_id, tatami_number, label:tatami_name, discipline, tatami_status, notes').order('tatami_number'),
     ]);
     if (compRes.data) setCompetitions(compRes.data as Competition[]);
     if (catRes.data) setCategories(catRes.data as Category[]);
-    if (tatRes.data) setTatamis(tatRes.data as Tatami[]);
+    if (tatRes.data) setTatamis((tatRes.data as (Omit<Tatami, 'is_active'> & { tatami_status: string | null })[]).map(({ tatami_status, ...t }) => ({ ...t, is_active: tatami_status !== 'closed' })));
     setLoading(false);
   }, [supabase]);
 
@@ -556,7 +550,7 @@ export default function CompetitionManagementPage() {
 
   const deleteTatami = async (id: string) => {
     if (!confirm('Supprimer ce tatami ?')) return;
-    const { error } = await supabase.from('competition_tatamis').delete().eq('id', id);
+    const { error } = await supabase.from('tatami_sessions').delete().eq('id', id);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
     addToast({ type: 'success', message: 'Tatami supprimé.' });
     fetchAll();
@@ -886,12 +880,6 @@ export default function CompetitionManagementPage() {
                           <p className="flex items-center gap-1.5 truncate">
                             <Trophy className="w-3.5 h-3.5 shrink-0" />
                             <span className="truncate">{comp.name}</span>
-                          </p>
-                        )}
-                        {tatami.capacity && (
-                          <p className="flex items-center gap-1.5">
-                            <Users className="w-3.5 h-3.5" />
-                            {tatami.capacity} places
                           </p>
                         )}
                         {tatami.notes && <p className="text-xs italic line-clamp-2">{tatami.notes}</p>}

@@ -231,14 +231,16 @@ export default function AnalyticsDashboardPage() {
 
       // Fetch registration funnel from competition registrations
       const { data: regData } = await supabase
-        .from('competition_registrations')
-        .select('status, competition_id')
+        .from('athlete_competition_entries')
+        .select('entry_status, admin_approval_status, weigh_in_status, competition_id')
         .limit(500);
 
       if (regData && regData.length > 0) {
         const total = regData.length;
-        const validated = regData.filter((r: Record<string, unknown>) => String(r.status ?? '').toLowerCase().includes('valid')).length;
-        const present = regData.filter((r: Record<string, unknown>) => String(r.status ?? '').toLowerCase().includes('present')).length;
+        const validated = regData.filter((r: Record<string, unknown>) =>
+          r.admin_approval_status === 'approved' || String(r.entry_status ?? '').toLowerCase().includes('valid')).length;
+        // Present on the day = athlete passed the weigh-in
+        const present = regData.filter((r: Record<string, unknown>) => r.weigh_in_status === 'passed').length;
         const funnelSteps: FunnelStep[] = [
           { name: 'Inscriptions soumises', value: total, fill: '#1d4ed8' },
           { name: 'Dossiers validés', value: validated, fill: '#3b82f6' },

@@ -240,7 +240,7 @@ export default function AdminExportCenterPage() {
         rows = data.map((r) => ({
           'Rang': medalMap[r.rank_position as number] ?? `${r.rank_position}e`,
           'Athlète': r.athlete_name ?? '',
-          'Licence': r.license_number ?? '',
+          'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
           'Club': r.club_name ?? '',
           'Catégorie': r.category_name ?? '',
           'Discipline': r.discipline ?? '',
@@ -281,8 +281,8 @@ export default function AdminExportCenterPage() {
       const supabase = createClient();
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
-        .from('athlete_rankings')
-        .select('rank_position, athlete_name, license_number, club_name, ligue, belt_level, discipline, category_name, total_points, gold_medals, silver_medals, bronze_medals, competitions_count, win_rate')
+        .from('historical_leaderboard')
+        .select('rank_position, athlete_name, club_name, ligue:ligue_name, belt_level, discipline:competition_type, category_name, total_points, gold_medals, silver_medals, bronze_medals, competitions_count:total_competitions, win_rate, athletes(license_no)')
         .order('rank_position')
         .limit(200);
 
@@ -290,7 +290,7 @@ export default function AdminExportCenterPage() {
         rows = data.map((r) => ({
           'Rang': r.rank_position ?? 0,
           'Athlète': r.athlete_name ?? '',
-          'Licence': r.license_number ?? '',
+          'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
           'Club': r.club_name ?? '',
           'Ligue': r.ligue ?? '',
           'Ceinture': r.belt_level ?? '',
@@ -343,7 +343,7 @@ export default function AdminExportCenterPage() {
       if (data && data.length > 0) {
         rows = data.map((r) => ({
           'Athlète': r.athlete_name ?? '',
-          'Licence': r.license_number ?? '',
+          'Licence': (r.athletes as { license_no?: string } | null)?.license_no ?? '',
           'Club': r.club_name ?? '',
           'Coach': r.coach_name ?? '',
           'Discipline': r.discipline ?? '',

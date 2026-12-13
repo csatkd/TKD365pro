@@ -907,17 +907,17 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
         supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('admin_approval_status', 'approved'),
         supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).in('admin_approval_status', ['pending', 'changes_requested']),
-        supabase.from('competition_draws').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('status', 'published'),
-        supabase.from('tatami_match_schedule').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
-        supabase.from('match_results').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
-        supabase.from('match_results').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('status', 'completed'),
+        supabase.from('competition_brackets').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('publication_status', 'published'),
+        supabase.from('tatami_match_slots').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
+        supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
+        supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('match_status', 'completed'),
         supabase.from('competitions').select('registration_deadline').eq('id', compId).maybeSingle(),
         // Kyorugi weigh-in stats for closed → draws guard
         supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).ilike('competition_type', 'kyorugi'),
         supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).ilike('competition_type', 'kyorugi').in('weigh_in_status', ['pending', 'not_required']),
         supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).ilike('competition_type', 'kyorugi').eq('weigh_in_status', 'failed'),
         // Tatami referee guard for tatami → scoring
-        supabase.from('tatami_match_schedule').select('tatami_number').eq('competition_id', compId).not('tatami_number', 'is', null),
+        supabase.from('tatami_match_slots').select('tatami_number').eq('competition_id', compId).not('tatami_number', 'is', null),
       ]);
 
       // Compute tatamiWithoutReferee

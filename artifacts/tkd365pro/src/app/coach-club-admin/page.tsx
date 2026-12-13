@@ -251,8 +251,10 @@ export default function CoachClubAdminPage() {
 
   const fetchPerformance = useCallback(async () => {
     const { data, error } = await supabase
-      .from('athlete_history')
-      .select('athlete_id, competition_name, result, rank')
+      .from('athlete_competition_entries')
+      .select('athlete_id, competition_name, result, rank:rank_position')
+      // only entries that already have an outcome (a rank or a result label)
+      .or('rank_position.not.is.null,result.neq.')
       .limit(200);
     if (error) { toastError('Erreur chargement performances'); return; }
 

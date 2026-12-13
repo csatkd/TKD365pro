@@ -211,30 +211,13 @@ export default function StaffPrecompetitionValidation() {
         .select('id, tatami_number, tatami_status')
         .eq('competition_id', selectedCompetitionId);
 
-      if (error && error.code?.startsWith('42')) {
-        // Try competition_tatami_assignments table
-        const { data: assignments, error: err2 } = await supabase
-          .from('competition_tatami_assignments')
-          .select('id, tatami_number, status')
-          .eq('competition_id', selectedCompetitionId);
-
-        if (err2 && err2.code?.startsWith('42')) {
-          updateCheck('tatami', { status: 'warning', detail: 'Table tatamis non disponible — vérification ignorée' });
-        } else if (!assignments || assignments.length === 0) {
-          updateCheck('tatami', { status: 'error', detail: 'Aucun tatami assigné à cette compétition', count: 0, total: 0 });
-        } else {
-          const ready = assignments.filter(t => t.status === 'ready' || t.status === 'active').length;
-          const total = assignments.length;
-          updateCheck('tatami', {
-            status: ready === total ? 'ok' : ready > 0 ? 'warning' : 'error',
-            detail: ready === total ? `${total} tatami(s) prêts` : `${ready}/${total} tatamis prêts`,
-            count: ready, total,
-          });
-        }
+      if (error) {
+        updateCheck('tatami', { status: 'warning', detail: `Vérification des tatamis impossible : ${error.message}` });
       } else if (!tatami || tatami.length === 0) {
         updateCheck('tatami', { status: 'error', detail: 'Aucun tatami configuré pour cette compétition', count: 0, total: 0 });
       } else {
-        const ready = tatami.filter(t => t.tatami_status === 'ready' || t.tatami_status === 'active').length;
+        // tatami_status enum: idle | active | break | closed — any non-closed tatami is usable
+        const ready = tatami.filter(t => t.tatami_status !== 'closed').length;
         const total = tatami.length;
         updateCheck('tatami', {
           status: ready === total ? 'ok' : ready > 0 ? 'warning' : 'error',
@@ -253,26 +236,8 @@ export default function StaffPrecompetitionValidation() {
         .select('id, referee_id, assigned_tatami:tatami_number')
         .eq('competition_id', selectedCompetitionId);
 
-      if (error && error.code?.startsWith('42')) {
-        // Try arbiter_assignments
-        const { data: arbiters, error: err2 } = await supabase
-          .from('arbiter_tatami_assignments')
-          .select('id, arbiter_id, tatami_number, confirmed')
-          .eq('competition_id', selectedCompetitionId);
-
-        if (err2 && err2.code?.startsWith('42')) {
-          updateCheck('referees', { status: 'warning', detail: 'Table arbitres non disponible — vérification ignorée' });
-        } else if (!arbiters || arbiters.length === 0) {
-          updateCheck('referees', { status: 'error', detail: 'Aucun arbitre assigné à cette compétition', count: 0, total: 0 });
-        } else {
-          const confirmed = arbiters.filter(a => a.confirmed).length;
-          const total = arbiters.length;
-          updateCheck('referees', {
-            status: confirmed === total ? 'ok' : confirmed > 0 ? 'warning' : 'error',
-            detail: confirmed === total ? `${total} arbitre(s) confirmés` : `${confirmed}/${total} arbitres confirmés`,
-            count: confirmed, total,
-          });
-        }
+      if (error) {
+        updateCheck('referees', { status: 'warning', detail: `Vérification des arbitres impossible : ${error.message}` });
       } else if (!refs || refs.length === 0) {
         updateCheck('referees', { status: 'error', detail: 'Aucun arbitre assigné à cette compétition', count: 0, total: 0 });
       } else {
@@ -293,26 +258,8 @@ export default function StaffPrecompetitionValidation() {
         .select('id, athlete_id, weigh_in_status')
         .eq('competition_id', selectedCompetitionId);
 
-      if (error && error.code?.startsWith('42')) {
-        // Try weigh_in_records
-        const { data: records, error: err2 } = await supabase
-          .from('weigh_in_records')
-          .select('id, athlete_id, status, validated')
-          .eq('competition_id', selectedCompetitionId);
-
-        if (err2 && err2.code?.startsWith('42')) {
-          updateCheck('weighIn', { status: 'warning', detail: 'Table pesées non disponible — vérification ignorée' });
-        } else if (!records || records.length === 0) {
-          updateCheck('weighIn', { status: 'error', detail: 'Aucune pesée enregistrée pour cette compétition', count: 0, total: 0 });
-        } else {
-          const done = records.filter(r => r.status === 'completed' || r.validated).length;
-          const total = records.length;
-          updateCheck('weighIn', {
-            status: done === total ? 'ok' : done > 0 ? 'warning' : 'error',
-            detail: done === total ? `${total} pesée(s) complétées` : `${done}/${total} pesées complétées`,
-            count: done, total,
-          });
-        }
+      if (error) {
+        updateCheck('weighIn', { status: 'warning', detail: `Vérification des pesées impossible : ${error.message}` });
       } else if (!weighIns || weighIns.length === 0) {
         updateCheck('weighIn', { status: 'error', detail: 'Aucune pesée enregistrée pour cette compétition', count: 0, total: 0 });
       } else {

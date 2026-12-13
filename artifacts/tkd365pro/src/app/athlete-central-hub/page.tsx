@@ -273,11 +273,15 @@ export default function AthleteCentralHubPage() {
 
       // Fetch federal rankings
       const { data: rankingsData } = await supabase
-        .from('federal_ranking_points_history')
-        .select('id,athlete_id,discipline,category,rank_position,total_points,season,trend,previous_rank')
+        .from('historical_leaderboard')
+        .select('id,athlete_id,discipline:competition_type,category:category_name,rank_position,total_points,season,previous_rank,rank_delta')
         .eq('athlete_id', athleteData.id)
         .order('total_points', { ascending: false });
-      setRankings((rankingsData as RankingEntry[]) ?? []);
+      // rank_delta > 0 means the athlete climbed in the ranking
+      setRankings(((rankingsData ?? []) as (Omit<RankingEntry, 'trend'> & { rank_delta: number | null })[]).map(({ rank_delta, ...r }) => ({
+        ...r,
+        trend: rank_delta == null || rank_delta === 0 ? 'stable' : rank_delta > 0 ? 'up' : 'down',
+      })));
     } catch (err: any) {
       setError(err?.message ?? 'Erreur lors du chargement des données');
     } finally {

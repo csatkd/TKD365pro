@@ -181,9 +181,9 @@ export default function AdminFederationExportsPage() {
       const supabase = createClient();
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
-        .from('events')
-        .select('name, type, start_date, end_date, location, max_participants, status')
-        .order('start_date', { ascending: false })
+        .from('competitions')
+        .select('name, type:comp_type, start_date:date_start, end_date:date_end, location, max_participants:capacity, status')
+        .order('date_start', { ascending: false })
         .limit(100);
       rows = (data && data.length > 0) ? data.map((d) => ({
         'Compétition': d.name ?? '',
@@ -278,12 +278,12 @@ export default function AdminFederationExportsPage() {
       const supabase = createClient();
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
-        .from('payment_invoices')
-        .select('event_name, amount, status, paid_at, created_at')
+        .from('competition_invoices')
+        .select('invoice_number, amount:total_amount, status:invoice_status, paid_at:payment_date, created_at, competitions(name)')
         .order('created_at', { ascending: false })
         .limit(200);
       rows = (data && data.length > 0) ? data.map((d) => ({
-        'Poste': d.event_name ?? '',
+        'Poste': (d.competitions as { name?: string } | null)?.name ?? d.invoice_number ?? '',
         'Montant (FCFA)': d.amount ?? 0,
         'Statut': d.status ?? '',
         'Date paiement': d.paid_at ?? '',

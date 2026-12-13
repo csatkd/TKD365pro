@@ -496,18 +496,17 @@ export default function NotificationsDashboardPage() {
     }
 
     const { data: dossiers } = await supabase
-      .from('club_dossier_reviews')
-      .select('id, club_id, status, created_at, clubs(name)')
-      .eq('status', 'pending')
+      .from('club_competition_dossiers')
+      .select('id, club_id, club_name, dossier_status, created_at')
+      .eq('dossier_status', 'soumis') // submitted, awaiting federation review
       .order('created_at', { ascending: false })
       .limit(10);
 
     if (dossiers) {
       dossiers.forEach((d: Record<string, unknown>) => {
-        const club = d.clubs as Record<string, unknown> | null;
         items.push({
           id: `dossier-${d.id}`,
-          label: `Dossier club — ${club?.name || 'Club'}`,
+          label: `Dossier club — ${(d.club_name as string | null) || 'Club'}`,
           subtitle: 'Révision de dossier en attente',
           type: 'dossier',
           status: 'pending',
@@ -518,18 +517,17 @@ export default function NotificationsDashboardPage() {
     }
 
     const { data: regs } = await supabase
-      .from('athlete_registrations')
-      .select('id, athlete_id, status, created_at, athletes(full_name:name)')
-      .eq('status', 'pending')
+      .from('competition_athlete_registrations')
+      .select('id, athlete_id, athlete_name, registration_status, created_at')
+      .eq('registration_status', 'pending')
       .order('created_at', { ascending: false })
       .limit(10);
 
     if (regs) {
       regs.forEach((r: Record<string, unknown>) => {
-        const athlete = r.athletes as Record<string, unknown> | null;
         items.push({
           id: `reg-${r.id}`,
-          label: `Inscription athlète — ${athlete?.full_name || 'Athlète'}`,
+          label: `Inscription athlète — ${(r.athlete_name as string | null) || 'Athlète'}`,
           subtitle: "Validation d'inscription requise",
           type: 'registration',
           status: 'pending',

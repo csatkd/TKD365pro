@@ -189,10 +189,10 @@ export default function CoachCompetitionHubPage() {
 
     // Also fetch training events if available
     const { data: eventData } = await supabase
-      .from('events')
-      .select('id, title, event_date, location, event_type, description, status')
-      .gte('event_date', new Date().toISOString().split('T')[0])
-      .order('event_date', { ascending: true })
+      .from('tkd_events')
+      .select('id, title, event_date:date_start, location:venue, event_type, description, status:event_status')
+      .gte('date_start', new Date().toISOString().split('T')[0])
+      .order('date_start', { ascending: true })
       .limit(20);
 
     const sessionList: TrainingSession[] = [];

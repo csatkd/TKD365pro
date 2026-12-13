@@ -201,10 +201,10 @@ export default function CompetitionArchiveGatePage() {
 
       // Load club standings
       const { data: clubData } = await supabase
-        .from('competition_club_rankings')
-        .select('rank, club_name, gold, silver, bronze, total_medals, total_points')
+        .from('club_medal_leaderboard')
+        .select('rank:rank_position, club_name, gold:gold_medals, silver:silver_medals, bronze:bronze_medals, total_medals, total_points')
         .eq('competition_id', compId)
-        .order('rank', { ascending: true });
+        .order('rank_position', { ascending: true });
       setClubStandings(clubData ?? []);
 
       // Load participants from event_registrations

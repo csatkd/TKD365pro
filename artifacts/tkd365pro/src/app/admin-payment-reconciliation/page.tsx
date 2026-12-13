@@ -484,9 +484,8 @@ export default function AdminPaymentReconciliationPage() {
 
       // Fetch competitions
       const { data: compsData, error: compsError } = await supabase
-        .from('events')
-        .select('id, title, date_start, location, status')
-        .in('event_type', ['competition', 'kyorugi', 'poomsae'])
+        .from('competitions')
+        .select('id, title:name, date_start, location, status')
         .order('date_start', { ascending: false })
         .limit(50);
 
