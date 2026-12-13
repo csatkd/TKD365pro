@@ -213,8 +213,6 @@ export default function UserManagementPage() {
           email: form.email,
           phone: form.phone || null,
           role: form.role,
-          club_name: form.club_name || null,
-          status: 'pending',
           is_active: false,
         });
       }
@@ -240,7 +238,7 @@ export default function UserManagementPage() {
     try {
       const { error } = await supabase
         .from('user_profiles')
-        .update({ status: newStatus, is_active: newActive })
+        .update({ is_active: newActive })
         .eq('id', user.id);
       if (error) throw error;
       toastSuccess(`Utilisateur ${newActive ? 'activé' : 'désactivé'} avec succès.`);
@@ -264,7 +262,7 @@ export default function UserManagementPage() {
     try {
       const { error } = await supabase
         .from('user_profiles')
-        .update({ role: editRole, status: editStatus, is_active: editStatus === 'active' })
+        .update({ role: editRole, is_active: editStatus === 'active' })
         .eq('id', editUser.id);
       if (error) throw error;
       toastSuccess('Utilisateur mis à jour.');

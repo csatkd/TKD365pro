@@ -294,15 +294,16 @@ export default function StaffEventRegistrationPage() {
         return;
       }
 
+      const mappedRegStatus = regStatus === 'confirmed' ? 'approved' : regStatus === 'cancelled' ? 'rejected' : regStatus;
       const { error } = await supabase.from('event_registrations').insert({
-        competition_id: selectedComp,
-        athlete_id: selectedAthlete.id,
-        category_name: categoryName,
-        weight_class: weightClass || null,
-        registration_status: regStatus,
-        payment_status: 'pending',
+        event_id: selectedComp,
+        registrant_type: 'athlete',
+        user_id: selectedAthlete.id,
+        full_name: selectedAthlete.full_name,
+        weight_category: weightClass || categoryName || null,
+        age_category: categoryName || null,
+        registration_status: mappedRegStatus,
         eligibility_status: 'pending_review',
-        checked_in: false,
       });
 
       if (error) throw error;
@@ -341,9 +342,8 @@ export default function StaffEventRegistrationPage() {
     const { error } = await supabase
       .from('event_registrations')
       .update({
-        checked_in: !currentCheckedIn,
         check_in_time: !currentCheckedIn ? new Date().toISOString() : null,
-        check_in_by: user?.id || null,
+        check_in_by: !currentCheckedIn ? (user?.id || null) : null,
         updated_at: new Date().toISOString(),
       })
       .eq('id', regId);

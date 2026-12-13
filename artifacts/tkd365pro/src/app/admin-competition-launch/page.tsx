@@ -1085,7 +1085,7 @@ export default function AdminCompetitionLaunchPage() {
         .from('competitions')
         .insert({
           name: form.name,
-          discipline: form.discipline,
+          comp_type: form.discipline,
           level: form.level,
           date_start: form.dateStart,
           date_end: form.dateEnd,
@@ -1094,15 +1094,17 @@ export default function AdminCompetitionLaunchPage() {
           city: form.city,
           address: form.address || null,
           organizer: form.organizer,
-          description: form.description || null,
-          max_participants: form.globalCapacity ? parseInt(form.globalCapacity) : null,
+          staging_notes: form.description || null,
+          capacity: form.globalCapacity ? parseInt(form.globalCapacity) : null,
           require_medical_cert: form.requireMedicalCert,
           require_licence: form.requireLicence,
           require_federal_insurance: form.requireFederalInsurance,
           contact_email: form.contactEmail || null,
           contact_phone: form.contactPhone || null,
           is_public: form.isPublic,
-          status: launchNow ? 'open' : 'draft',
+          published: launchNow,
+          staging_status: launchNow ? 'open' : 'draft',
+          status: 'à venir',
           created_by: profile?.id || null,
         })
         .select('id')

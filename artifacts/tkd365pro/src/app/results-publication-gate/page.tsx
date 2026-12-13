@@ -490,10 +490,9 @@ export default function ResultsPublicationGatePage() {
         .from('leaderboard_publish_log')
         .upsert({
           competition_id: selectedComp,
-          status: newStatus,
-          notes: directorNotes,
+          publish_status: newStatus,
           published_at: new Date().toISOString(),
-          published_by: 'Directeur',
+          published_by: null,
         }, { onConflict: 'competition_id' });
 
       if (error) throw error;

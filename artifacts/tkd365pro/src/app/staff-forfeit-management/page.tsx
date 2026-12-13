@@ -252,11 +252,8 @@ export default function StaffForfeitManagement() {
             competition_id: form.competition_id,
             winner_name: form.opponent_name.trim(),
             loser_name: form.athlete_name.trim(),
-            advance_reason: 'forfeit',
             round_name: form.round_name || null,
-            tatami_number: form.tatami_number ? parseInt(form.tatami_number) : null,
-            advanced_by: staffName,
-            notes: `Forfait: ${reasonConfig[form.forfeit_reason].label}`,
+            advanced_by: user?.id ?? null,
           });
           bracketAdvanced = true;
           updates.bracket_advanced = true;
@@ -329,11 +326,8 @@ export default function StaffForfeitManagement() {
         competition_id: forfeit.competition_id,
         winner_name: forfeit.opponent_name,
         loser_name: forfeit.athlete_name,
-        advance_reason: 'forfeit',
         round_name: forfeit.round_name || null,
-        tatami_number: forfeit.tatami_number || null,
-        advanced_by: staffName,
-        notes: `Forfait: ${reasonConfig[forfeit.forfeit_reason].label}`,
+        advanced_by: user?.id ?? null,
       });
       await supabase.from('athlete_forfeits').update({
         bracket_advanced: true,

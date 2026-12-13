@@ -404,14 +404,15 @@ export default function AthleteCompetitionPortalPage() {
       const { data, error } = await supabase
         .from('event_registrations')
         .insert({
-          competition_id: selectedComp.id,
-          category_id: selectedCategory.id,
-          athlete_id: athleteProfile.id,
-          user_id: user?.id,
-          status: 'pending',
-          entry_fee: fees.total,
-          currency: 'FCFA',
-          registered_at: new Date().toISOString(),
+          event_id: selectedComp.id,
+          registrant_type: 'athlete',
+          user_id: user?.id ?? null,
+          full_name: athleteProfile.name || user?.email || 'Athlète',
+          registration_status: 'pending',
+          weight_category: selectedCategory.name,
+          discipline: selectedComp.discipline ?? null,
+          notes: `Frais: ${fees.total} FCFA`,
+          submitted_at: new Date().toISOString(),
         })
         .select('id')
         .single();

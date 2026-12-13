@@ -724,7 +724,7 @@ export default function StaffPanelPage() {
     let imported = 0;
     for (const row of toImport) {
       try {
-        await supabase.from('athletes').upsert({ license_no: row.license_no, belt: row.belt, category: row.category, gender: row.gender, birth_date: row.birth_date || null }, { onConflict: 'license_no' });
+        await supabase.from('athletes').upsert({ license_no: row.license_no, belt: row.belt, category: row.category, gender: row.gender, date_of_birth: row.birth_date || null }, { onConflict: 'license_no' });
         imported++;
       } catch (e) { /* skip */ }
     }
@@ -1397,10 +1397,10 @@ export default function StaffPanelPage() {
                             </span>
                             {athlete.approval_status === 'pending' && (
                               <div className="flex gap-1">
-                                <button onClick={async () => { await supabase.from('athletes').update({ approval_status: 'approved' }).eq('id', athlete.id); fetchBulkAthletes(); addToast({ type: 'success', message: 'Athlète approuvé' }); }} className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
+                                <button onClick={async () => { await supabase.from('athletes').update({ status: 'actif' }).eq('id', athlete.id); fetchBulkAthletes(); addToast({ type: 'success', message: 'Athlète approuvé' }); }} className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200">
                                   <CheckCircle2 size={14} />
                                 </button>
-                                <button onClick={async () => { await supabase.from('athletes').update({ approval_status: 'rejected' }).eq('id', athlete.id); fetchBulkAthletes(); addToast({ type: 'error', message: 'Athlète rejeté' }); }} className="p-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
+                                <button onClick={async () => { await supabase.from('athletes').update({ status: 'suspendu' }).eq('id', athlete.id); fetchBulkAthletes(); addToast({ type: 'error', message: 'Athlète rejeté' }); }} className="p-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200">
                                   <XCircle size={14} />
                                 </button>
                               </div>

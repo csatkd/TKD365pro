@@ -89,13 +89,10 @@ export default function RefereeAssignmentPage() {
     for (const item of queue) {
       const { error } = await supabase.from('referee_assignments').insert({
         competition_id: item.competition_id,
-        referee_name: item.referee_name,
         referee_role: item.referee_role,
         tatami_number: item.tatami_number,
-        session_label: item.session_label,
         assignment_status: item.assignment_status,
-        rotation_order: item.rotation_order,
-        notes: item.notes,
+        notes: [item.referee_name, item.session_label, item.notes].filter(Boolean).join(' · ') || null,
       });
       if (!error) synced++;
       else remaining.push(item);

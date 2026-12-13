@@ -166,12 +166,12 @@ async function logExportAuditTrail(
     const supabase = createClient();
     await supabase.from('audit_logs').insert({
       user_id: userId,
-      action: 'export',
-      entity_type: 'federation_export',
+      action_type: 'export',
+      entity_type: 'competition',
       entity_id: null,
       description: `Export ${entry.format.toUpperCase()} — ${entry.exportType} — ${entry.rowCount} lignes — Saison ${entry.filters.season}`,
       status: entry.integrityPassed ? 'success' : 'warning',
-      metadata: {
+      details: {
         export_type: entry.exportType,
         format: entry.format,
         row_count: entry.rowCount,

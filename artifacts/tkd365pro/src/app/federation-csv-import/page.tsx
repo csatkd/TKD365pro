@@ -411,11 +411,11 @@ export default function FederationCsvImportPage() {
           } else if (row.resolution === 'overwrite' && row.existingId) {
             // Update existing athlete
             await supabase.from('athletes').update({
-              full_name: row.full_name,
+              name: row.full_name,
               belt: row.belt,
               category: row.category,
               gender: row.gender,
-              birth_date: row.birth_date || null,
+              date_of_birth: row.birth_date || null,
               email: row.email || null,
               phone: row.phone || null,
             }).eq('id', row.existingId);
@@ -427,7 +427,7 @@ export default function FederationCsvImportPage() {
             if (row.category) updateData.category = row.category;
             if (row.email) updateData.email = row.email;
             if (row.phone) updateData.phone = row.phone;
-            if (row.birth_date) updateData.birth_date = row.birth_date;
+            if (row.birth_date) updateData.date_of_birth = row.birth_date;
             await supabase.from('athletes').update(updateData).eq('id', row.existingId);
             athleteId = row.existingId;
           }
@@ -436,15 +436,15 @@ export default function FederationCsvImportPage() {
           const { data: newAthlete, error: insertErr } = await supabase
             .from('athletes')
             .insert({
-              full_name: row.full_name,
+              name: row.full_name,
               license_no: row.license_no,
               belt: row.belt,
               category: row.category,
               gender: row.gender,
-              birth_date: row.birth_date || null,
+              date_of_birth: row.birth_date || null,
               email: row.email || null,
               phone: row.phone || null,
-              approval_status: 'pending',
+              status: 'inactif',
             })
             .select('id')
             .single();

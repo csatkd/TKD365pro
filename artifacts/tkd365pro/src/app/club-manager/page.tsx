@@ -350,7 +350,7 @@ export default function ClubManagerPage() {
       .update({
         name: profileDraft.name,
         city: profileDraft.city,
-        region: profileDraft.region,
+        district: profileDraft.region,
         address: profileDraft.address,
         phone: profileDraft.phone,
         email: profileDraft.email,

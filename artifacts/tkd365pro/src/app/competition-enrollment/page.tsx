@@ -981,16 +981,19 @@ export default function CompetitionEnrollmentPage() {
       const { data, error } = await supabase
         .from('event_registrations')
         .insert({
-          competition_id: selectedComp.id,
-          category_id: selectedCategory.id,
-          athlete_id: athleteProfile.id,
-          user_id: user?.id,
-          status: 'pending',
-          entry_fee: fees.total,
-          currency: 'FCFA',
-          registered_at: new Date().toISOString(),
-          ...(measuredWeight !== null ? { measured_weight: measuredWeight } : {}),
-          ...(weightOverrideActive ? { weight_category_override: true } : {}),
+          event_id: selectedComp.id,
+          registrant_type: 'athlete',
+          user_id: user?.id ?? null,
+          full_name: athleteProfile.name || user?.email || 'Athlète',
+          registration_status: 'pending',
+          weight_category: selectedCategory.name,
+          discipline: selectedComp.discipline ?? null,
+          notes: [
+            `Frais: ${fees.total} FCFA`,
+            measuredWeight !== null ? `Poids: ${measuredWeight} kg` : null,
+            weightOverrideActive ? 'Dérogation catégorie poids' : null,
+          ].filter(Boolean).join(' · '),
+          submitted_at: new Date().toISOString(),
         })
         .select('id')
         .single();

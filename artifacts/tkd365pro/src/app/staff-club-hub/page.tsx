@@ -293,7 +293,7 @@ export default function StaffClubHubPage() {
     const { error } = await supabase.from('clubs').update({
       name: clubDraft.name,
       city: clubDraft.city,
-      region: clubDraft.region,
+      district: clubDraft.region,
       address: clubDraft.address,
       phone: clubDraft.phone,
       email: clubDraft.email,
@@ -315,7 +315,7 @@ export default function StaffClubHubPage() {
       content: newMessage.trim(),
       sender_id: profile.id,
       conversation_id: selectedChannel,
-      is_read: false,
+      msg_status: 'sent',
     });
     if (error) { addToast({ type: 'error', message: 'Erreur envoi message' }); }
     else { addToast({ type: 'success', message: 'Message envoyé' }); setNewMessage(''); fetchMessages(); }

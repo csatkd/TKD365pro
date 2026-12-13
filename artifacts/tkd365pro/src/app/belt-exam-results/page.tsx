@@ -332,7 +332,7 @@ export default function BeltExamResultsPage() {
         if (shouldPromote && c.athlete_id) {
           await supabase
             .from('athletes')
-            .update({ current_belt: selectedSession.target_belt_id })
+            .update({ belt: selectedSession.target_belt_id })
             .eq('id', c.athlete_id);
         }
       }

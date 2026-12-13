@@ -168,7 +168,7 @@ function SystemSettingsTab() {
     const newVal = editValues[s.id] ?? s.value;
     const { error } = await supabase
       .from('system_settings')
-      .update({ value: newVal, updated_at: new Date().toISOString() })
+      .update({ setting_value: newVal, updated_at: new Date().toISOString() })
       .eq('id', s.id);
     if (error) { showToast('Erreur sauvegarde', 'error'); }
     else {

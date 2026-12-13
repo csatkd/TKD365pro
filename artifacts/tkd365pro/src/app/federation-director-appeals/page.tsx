@@ -552,7 +552,7 @@ export default function FederationDirectorAppealsPage() {
       if (form.update_score && linkedBracketMatch && form.new_winner && form.decision === 'upheld') {
         await supabase
           .from('bracket_matches')
-          .update({ winner: form.new_winner, updated_at: new Date().toISOString() })
+          .update({ winner_name: form.new_winner, updated_at: new Date().toISOString() })
           .eq('id', linkedBracketMatch.id);
 
         await insertTimelineEvent(

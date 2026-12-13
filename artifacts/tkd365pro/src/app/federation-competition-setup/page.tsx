@@ -301,8 +301,8 @@ export default function FederationCompetitionSetupPage() {
           .from('competition_workflow_states')
           .upsert({
             competition_id: competitionId,
-            current_phase: 'setup',
-            phase_started_at: new Date().toISOString(),
+            phase: 'setup',
+            last_transition_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           }, { onConflict: 'competition_id' });
         // Non-blocking: ignore workflow state errors

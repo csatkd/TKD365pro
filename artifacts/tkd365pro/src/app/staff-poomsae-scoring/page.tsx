@@ -398,7 +398,7 @@ export default function StaffPoomsaeScoringPage() {
       } else {
         const { error } = await supabase
           .from('poomsae_judge_scores')
-          .insert({ ...payload, created_at: new Date().toISOString() });
+          .insert({ ...payload, entered_at: new Date().toISOString() });
         if (error) throw error;
       }
 

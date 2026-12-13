@@ -699,7 +699,7 @@ function FederationSettingsTab() {
 
   const handleToggleLigue = async (ligueId: string, isActive: boolean) => {
     try {
-      const { error } = await supabase.from('ligues').update({ is_active: !isActive }).eq('id', ligueId);
+      const { error } = await supabase.from('ligues').update({ status: !isActive ? 'actif' : 'inactif' }).eq('id', ligueId);
       if (error) throw error;
       setLigues(prev => prev.map(l => l.id === ligueId ? { ...l, is_active: !isActive } : l));
       showToast(`Ligue ${!isActive ? 'activée' : 'désactivée'}`, 'success');

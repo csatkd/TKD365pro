@@ -358,7 +358,8 @@ export default function StaffAthleteImportPage() {
     if (selected.length === 0) { showToast('Aucun athlète sélectionné.', 'warning'); return; }
     setBulkApplying(true);
     const ids = selected.map(a => a.id);
-    const { error } = await supabase.from('athletes').update({ approval_status: bulkAction }).in('id', ids);
+    const mappedStatus = bulkAction === 'approved' ? 'actif' : bulkAction === 'rejected' ? 'suspendu' : 'inactif';
+    const { error } = await supabase.from('athletes').update({ status: mappedStatus }).in('id', ids);
     if (error) {
       showToast('Erreur lors de la mise à jour.', 'error');
     } else {

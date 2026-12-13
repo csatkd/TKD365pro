@@ -312,12 +312,12 @@ export default function FederationReportsPage() {
           const supabase = createClient();
           await supabase.from('audit_logs').insert({
             user_id: user?.id ?? null,
-            action: 'export',
-            entity_type: 'federation_report',
+            action_type: 'export',
+            entity_type: 'competition',
             entity_id: null,
             description: `Rapport ${activeTab} exporté en ${format.toUpperCase()} — ${filteredCompetitions.length + filteredPayments.length + filteredAthletes.length} lignes`,
             status: 'success',
-            metadata: { tab: activeTab, format, filters: JSON.stringify(filters) },
+            details: { tab: activeTab, format, filters: JSON.stringify(filters) },
           });
         } catch { /* non-blocking */ }
 

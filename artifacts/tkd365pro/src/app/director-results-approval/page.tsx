@@ -401,8 +401,8 @@ export default function DirectorResultsApprovalPage() {
       await supabase.from('leaderboard_publish_log').insert({
         competition_id: selectedComp.id,
         published_by: currentUserId,
-        publish_type: 'director_approved',
-        notes: `Publication officielle approuvée par ${currentUserName}`,
+        publish_status: 'published',
+        published_at: publishedAt,
         athletes_notified: athletesNotified,
         leaderboard_updated_at: publishedAt,
         notification_status: 'sent',

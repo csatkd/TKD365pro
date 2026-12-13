@@ -493,7 +493,6 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
         age: parseInt(form.age) || 0,
         notes: form.notes.trim(),
         exam_result: 'en attente',
-        approval_status: 'soumis',
         created_by: user?.id ?? null,
       });
 
@@ -687,7 +686,6 @@ export default function PassageGradesPage() {
     const { error } = await supabase
       .from('grade_passages')
       .update({
-        approval_status: 'approuvé',
         approved_by: user?.id ?? null,
         approved_at: new Date().toISOString(),
       })
@@ -704,7 +702,6 @@ export default function PassageGradesPage() {
     const { error } = await supabase
       .from('grade_passages')
       .update({
-        approval_status: 'rejeté',
         rejected_by: user?.id ?? null,
         rejected_at: new Date().toISOString(),
         rejection_reason: reason,

@@ -404,9 +404,10 @@ function CredentialModal({ athlete, templates, existingCredentials, onClose, onS
     try {
       const { error } = await supabase.from('generated_credentials').insert({
         template_id: selectedTemplate,
+        recipient_id: athlete.id,
         recipient_name: recipientName.trim() || athlete.name,
         issued_at: new Date().toISOString(),
-        status: 'active',
+        is_revoked: false,
         created_by: user?.id ?? null,
       });
       if (error) throw error;
@@ -424,7 +425,7 @@ function CredentialModal({ athlete, templates, existingCredentials, onClose, onS
     setRevoking(credId);
     try {
       const { error } = await supabase.from('generated_credentials')
-        .update({ status: 'revoked', revoked_by: user?.id ?? null })
+        .update({ is_revoked: true, revoked_at: new Date().toISOString(), revoked_by: user?.id ?? null })
         .eq('id', credId);
       if (error) throw error;
       addToast('Accréditation révoquée', 'success');

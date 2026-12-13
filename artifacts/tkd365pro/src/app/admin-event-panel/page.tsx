@@ -1683,7 +1683,8 @@ function RegistrationsTab() {
 
   const updateStatus = async (id: string, status: string) => {
     setUpdating(id);
-    const { error } = await supabase.from('event_registrations').update({ status }).eq('id', id);
+    const mappedStatus = status === 'confirmed' ? 'approved' : status === 'cancelled' ? 'rejected' : status;
+    const { error } = await supabase.from('event_registrations').update({ registration_status: mappedStatus }).eq('id', id);
     setUpdating(null);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
     addToast({ type: 'success', message: 'Statut mis à jour.' });
