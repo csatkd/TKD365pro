@@ -23,7 +23,7 @@ const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
 const sourceRoot = path.join(workspaceRoot, "artifacts/tkd365pro/src");
 const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
-const concurrency = 8;
+const concurrency = 12;
 const storageMethods = new Set([
   "list",
   "upload",
@@ -34,6 +34,16 @@ const storageMethods = new Set([
   "getPublicUrl",
   "move",
   "copy",
+]);
+const nonDbReceivers = new Set([
+  "Array",
+  "Buffer",
+  "Uint8Array",
+  "Int8Array",
+  "Set",
+  "Map",
+  "Object",
+  "storage",
 ]);
 
 if (!supabaseUrl || !anonKey) {
@@ -99,6 +109,21 @@ function filterValue(operator: string, node: ts.Expression | undefined): string 
   return "not.is.null";
 }
 
+function isNonDbFromCall(node: ts.CallExpression): boolean {
+  if (!ts.isPropertyAccessExpression(node.expression)) return true;
+  const receiver = node.expression.expression;
+  if (ts.isIdentifier(receiver) && nonDbReceivers.has(receiver.text)) {
+    return true;
+  }
+  if (
+    ts.isPropertyAccessExpression(receiver) &&
+    receiver.name.text === "storage"
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function collectQueries(filePath: string): QueryCheck[] {
   const content = fs.readFileSync(filePath, "utf8");
   const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
@@ -108,7 +133,8 @@ function collectQueries(filePath: string): QueryCheck[] {
     if (
       ts.isCallExpression(node) &&
       propertyName(node) === "from" &&
-      node.arguments.length > 0
+      node.arguments.length > 0 &&
+      !isNonDbFromCall(node)
     ) {
       const table = stringValue(node.arguments[0]);
       if (table) {
@@ -116,11 +142,13 @@ function collectQueries(filePath: string): QueryCheck[] {
         let current: ts.Node = node;
         while (
           current.parent &&
-          ts.isCallExpression(current.parent) &&
-          ts.isPropertyAccessExpression(current.parent.expression) &&
-          current.parent.expression.expression === current
+          ts.isPropertyAccessExpression(current.parent) &&
+          current.parent.expression === current &&
+          current.parent.parent &&
+          ts.isCallExpression(current.parent.parent) &&
+          current.parent.parent.expression === current.parent
         ) {
-          current = current.parent;
+          current = current.parent.parent;
           chain.push(current as ts.CallExpression);
         }
 
@@ -137,7 +165,10 @@ function collectQueries(filePath: string): QueryCheck[] {
           const method = propertyName(call);
           const args = call.arguments;
           if (method === "select" && args.length) {
-            select = stringValue(args[0]) ?? "*";
+            const rawSelect = stringValue(args[0]);
+            if (rawSelect !== undefined) {
+              select = rawSelect.replace(/\s+/g, "");
+            }
           } else if (
             ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"].includes(
               method ?? "",
@@ -150,11 +181,22 @@ function collectQueries(filePath: string): QueryCheck[] {
             const column = stringValue(args[0]);
             const operator = stringValue(args[1]);
             if (column && operator) {
-              params.set(column, `not.${filterValue(operator, args[2]).replace(`${operator}.`, "")}`);
+              const val = filterValue(operator, args[2]);
+              params.set(column, val.startsWith("not.") ? val : `not.${val}`);
             }
           } else if (method === "order" && args.length) {
             const column = stringValue(args[0]);
-            if (column) {
+            const opts = args[1];
+            const hasForeignTable =
+              opts &&
+              ts.isObjectLiteralExpression(opts) &&
+              opts.properties.some(
+                (p) =>
+                  ts.isPropertyAssignment(p) &&
+                  (p.name.getText(sourceFile) === "foreignTable" ||
+                    p.name.getText(sourceFile) === "referencedTable"),
+              );
+            if (column && !hasForeignTable) {
               params.set(`${column}.order`, "asc");
             }
           }
@@ -260,12 +302,45 @@ const byKind = {
   network: failures.filter((failure) => failure.kind === "network"),
 };
 
-for (const [kind, items] of Object.entries(byKind)) {
-  if (!items.length) continue;
-  console.error(`\n${kind.toUpperCase()} issues: ${items.length}`);
-  for (const item of items) {
+if (byKind.schema.length) {
+  console.error(`\nSCHEMA issues: ${byKind.schema.length}`);
+  for (const item of byKind.schema) {
     console.error(
       `  ${item.code} ${item.query.file}:${item.query.line} — ${item.query.table}: ${item.message}`,
+    );
+  }
+}
+
+if (byKind.network.length) {
+  console.error(`\nNETWORK issues: ${byKind.network.length}`);
+  for (const item of byKind.network) {
+    console.error(
+      `  ${item.code} ${item.query.file}:${item.query.line} — ${item.query.table}: ${item.message}`,
+    );
+  }
+}
+
+if (byKind.access.length) {
+  const grouped = new Map<string, { code: string; table: string; message: string; count: number; sample: string }>();
+  for (const item of byKind.access) {
+    const key = `${item.code}:${item.query.table}:${item.message}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.count++;
+    } else {
+      grouped.set(key, {
+        code: item.code,
+        table: item.query.table,
+        message: item.message,
+        count: 1,
+        sample: `${item.query.file}:${item.query.line}`,
+      });
+    }
+  }
+  console.error(`\nACCESS issues: ${byKind.access.length} (${grouped.size} tables)`);
+  for (const entry of grouped.values()) {
+    console.error(
+      `  ${entry.code} ${entry.table} (${entry.count}×, e.g. ${entry.sample}): ${entry.message}`,
     );
   }
 }
