@@ -78,7 +78,7 @@ function AthleteCard({ athlete }: { athlete: PublicAthlete }) {
     setLoadingEntries(true);
     try {
       const { data } = await supabase
-        .from('athlete_competition_entries')
+        .from('public_athlete_competition_results')
         .select('id, competition_name, competition_type, competition_date, category, result, rank_position, location')
         .eq('athlete_id', athlete.id)
         .order('competition_date', { ascending: false })

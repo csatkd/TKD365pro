@@ -42,25 +42,29 @@ BEGIN;
 
 -- Test identities are selected from existing accounts, but all fixture edits
 -- and inserts stay inside this transaction and are rolled back at the end.
+SET LOCAL session_replication_role = replica;
 SELECT id AS club_a_id FROM public.clubs ORDER BY id LIMIT 1 \gset
 SELECT id AS club_b_id FROM public.clubs WHERE id <> :'club_a_id' ORDER BY id LIMIT 1 \gset
 SELECT id AS club_user_a1 FROM public.user_profiles WHERE role = 'club' ORDER BY id LIMIT 1 \gset
 SELECT id AS club_user_a2 FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 1 LIMIT 1 \gset
 SELECT id AS club_user_b FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 2 LIMIT 1 \gset
 SELECT id AS coach_test_user FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 3 LIMIT 1 \gset
+SELECT id AS unlinked_club_user FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 4 LIMIT 1 \gset
 SELECT id AS athlete_user FROM public.user_profiles WHERE role = 'athlete' ORDER BY id LIMIT 1 \gset
 SELECT id AS federation_user FROM public.user_profiles WHERE role = 'federation' ORDER BY id LIMIT 1 \gset
+SELECT id AS event_id FROM public.tkd_events ORDER BY id LIMIT 1 \gset
 
 UPDATE public.user_profiles SET club_id = :'club_a_id' WHERE id IN (:'club_user_a1', :'club_user_a2');
 UPDATE public.user_profiles SET club_id = :'club_b_id' WHERE id = :'club_user_b';
 UPDATE public.user_profiles SET role = 'coach', club_id = :'club_a_id' WHERE id = :'coach_test_user';
+UPDATE public.user_profiles SET club_id = NULL WHERE id = :'unlinked_club_user';
 
-INSERT INTO public.athletes (name, license_no, club_id, user_id, is_public)
-VALUES ('RLS test athlete A', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_a_id', :'athlete_user', false)
+INSERT INTO public.athletes (name, license_no, club_id, user_id, is_public, status)
+VALUES ('RLS test athlete A', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_a_id', :'athlete_user', false, 'actif')
 RETURNING id AS athlete_a_id \gset
 
-INSERT INTO public.athletes (name, license_no, club_id, is_public)
-VALUES ('RLS test athlete B', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_b_id', false)
+INSERT INTO public.athletes (name, license_no, club_id, is_public, status)
+VALUES ('RLS test athlete B', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_b_id', true, 'actif')
 RETURNING id AS athlete_b_id \gset
 
 INSERT INTO public.coach_athlete_roster (coach_id, athlete_id, is_active)
@@ -68,12 +72,50 @@ VALUES (:'coach_test_user', :'athlete_a_id', true);
 INSERT INTO public.coach_athlete_roster (coach_id, athlete_id, is_active)
 VALUES (:'club_user_b', :'athlete_b_id', true);
 
+INSERT INTO public.athlete_competition_entries (
+  athlete_id, competition_name, medical_cert_url, payment_proof_url,
+  submitted_by_user_id, submitted_by_role
+)
+VALUES (
+  :'athlete_a_id', 'RLS test competition A', 'private-medical-a', 'private-payment-a',
+  :'athlete_user', 'athlete'
+)
+RETURNING id AS entry_a_id \gset
+INSERT INTO public.athlete_competition_entries (
+  athlete_id, competition_name, medical_cert_url, payment_proof_url
+)
+VALUES (:'athlete_b_id', 'RLS test competition B', 'private-medical-b', 'private-payment-b')
+RETURNING id AS entry_b_id \gset
+
+INSERT INTO public.event_registrations (
+  event_id, registrant_type, user_id, full_name, email, club_name
+)
+SELECT :'event_id', 'athlete', :'athlete_user', 'RLS test registrant A',
+       'rls-a@example.invalid', c.name
+FROM public.clubs c WHERE c.id = :'club_a_id'
+RETURNING id AS registration_a_id \gset
+INSERT INTO public.event_registrations (
+  event_id, registrant_type, full_name, email, club_name
+)
+SELECT :'event_id', 'athlete', 'RLS test registrant B',
+       'rls-b@example.invalid', c.name
+FROM public.clubs c WHERE c.id = :'club_b_id'
+RETURNING id AS registration_b_id \gset
+
+INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
+VALUES (:'event_id', :'athlete_a_id', :'athlete_user', :'club_a_id', 'RLS test fee A')
+RETURNING id AS fee_a_id \gset
+INSERT INTO public.participation_fees (event_id, athlete_id, club_id, label)
+VALUES (:'event_id', :'athlete_b_id', :'club_b_id', 'RLS test fee B')
+RETURNING id AS fee_b_id \gset
+
 INSERT INTO public.club_competition_dossiers (club_id, submitted_by, club_name)
 VALUES (:'club_a_id', :'club_user_a1', 'RLS temporary test')
 RETURNING id AS dossier_a_id \gset
 
 INSERT INTO public.club_registration_participants (dossier_id)
 VALUES (:'dossier_a_id');
+SET LOCAL session_replication_role = origin;
 
 -- Athlete: own profile and own private athlete record only.
 SET LOCAL ROLE authenticated;
@@ -86,6 +128,14 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own private record' ELSE 
 FROM public.athletes WHERE id = :'athlete_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another private record' ELSE 'FAIL|athlete cannot read another private record' END
 FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own competition entry' ELSE 'FAIL|athlete reads own competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another competition entry' ELSE 'FAIL|athlete cannot read another competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own event registration' ELSE 'FAIL|athlete reads own event registration' END
+FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own participation fee' ELSE 'FAIL|athlete reads own participation fee' END
+FROM public.participation_fees WHERE id = :'fee_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read a club dossier' ELSE 'FAIL|athlete cannot read a club dossier' END
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
 
@@ -103,6 +153,42 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads athletes in its club' ELSE '
 FROM public.athletes WHERE id = :'athlete_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club athlete' ELSE 'FAIL|club cannot read another club athlete' END
 FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own event registration' ELSE 'FAIL|club reads own event registration' END
+FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club registration' ELSE 'FAIL|club cannot read another club registration' END
+FROM public.event_registrations WHERE id = :'registration_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own competition entry' ELSE 'FAIL|club reads own competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club entry' ELSE 'FAIL|club cannot read another club entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own participation fee' ELSE 'FAIL|club reads own participation fee' END
+FROM public.participation_fees WHERE id = :'fee_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club fee' ELSE 'FAIL|club cannot read another club fee' END
+FROM public.participation_fees WHERE id = :'fee_b_id';
+WITH changed AS (
+  UPDATE public.event_registrations SET notes = notes WHERE id = :'registration_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can update own registration' ELSE 'FAIL|club can update own registration' END FROM changed;
+WITH changed AS (
+  UPDATE public.event_registrations SET notes = notes WHERE id = :'registration_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot update another registration' ELSE 'FAIL|club cannot update another registration' END FROM changed;
+WITH changed AS (
+  UPDATE public.athlete_competition_entries SET notes = notes WHERE id = :'entry_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can update own competition entry' ELSE 'FAIL|club can update own competition entry' END FROM changed;
+WITH changed AS (
+  UPDATE public.athlete_competition_entries SET notes = notes WHERE id = :'entry_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot update another competition entry' ELSE 'FAIL|club cannot update another competition entry' END FROM changed;
+WITH changed AS (
+  UPDATE public.participation_fees SET notes = notes WHERE id = :'fee_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can update own participation fee' ELSE 'FAIL|club can update own participation fee' END FROM changed;
+WITH changed AS (
+  UPDATE public.participation_fees SET notes = notes WHERE id = :'fee_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot update another participation fee' ELSE 'FAIL|club cannot update another participation fee' END FROM changed;
 WITH changed AS (
   UPDATE public.clubs SET city = city WHERE id = :'club_a_id' RETURNING id
 )
@@ -131,6 +217,25 @@ BEGIN
   END IF;
 END $$;
 SELECT 'PASS|club cannot promote its own profile';
+DO $$
+DECLARE
+  blocked boolean := false;
+  other_club_id uuid;
+  other_athlete_id uuid;
+BEGIN
+  SELECT id INTO other_club_id FROM public.clubs
+  WHERE id <> public.ap_current_club_id() ORDER BY id LIMIT 1;
+  SELECT id INTO other_athlete_id FROM public.athletes
+  WHERE name = 'RLS test athlete B' LIMIT 1;
+  BEGIN
+    INSERT INTO public.athlete_competition_entries (athlete_id, competition_name)
+    VALUES (other_athlete_id, 'RLS forbidden entry');
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted an entry for another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot insert another club entry';
 
 -- A second club account in the same club can share its dossier; a different
 -- club account cannot see or mutate the dossier or its participant rows.
@@ -139,6 +244,10 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads dossier' ELSE 'FAIL|same-club user reads dossier' END
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads registration' ELSE 'FAIL|same-club user reads registration' END
+FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads payment' ELSE 'FAIL|same-club user reads payment' END
+FROM public.participation_fees WHERE id = :'fee_a_id';
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
@@ -155,6 +264,28 @@ WITH changed AS (
   UPDATE public.athletes SET name = name WHERE id = :'athlete_a_id' RETURNING id
 )
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot edit athlete record' ELSE 'FAIL|other club cannot edit athlete record' END FROM changed;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads own event registration' ELSE 'FAIL|other club reads own event registration' END
+FROM public.event_registrations WHERE id = :'registration_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read first club registration' ELSE 'FAIL|other club cannot read first club registration' END
+FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads own competition entry' ELSE 'FAIL|other club reads own competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read first club entry' ELSE 'FAIL|other club cannot read first club entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads own payment' ELSE 'FAIL|other club reads own payment' END
+FROM public.participation_fees WHERE id = :'fee_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read first club payment' ELSE 'FAIL|other club cannot read first club payment' END
+FROM public.participation_fees WHERE id = :'fee_a_id';
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'unlinked_club_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read registrations' ELSE 'FAIL|unlinked club cannot read registrations' END
+FROM public.event_registrations WHERE id IN (:'registration_a_id', :'registration_b_id');
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read competition entries' ELSE 'FAIL|unlinked club cannot read competition entries' END
+FROM public.athlete_competition_entries WHERE id IN (:'entry_a_id', :'entry_b_id');
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read payments' ELSE 'FAIL|unlinked club cannot read payments' END
+FROM public.participation_fees WHERE id IN (:'fee_a_id', :'fee_b_id');
 
 -- The coach sees only rostered athletes and cannot take over another coach's
 -- entries. The fixture coach is temporary and no account change is committed.
@@ -165,6 +296,12 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|coach reads assigned athlete' ELSE 'FAI
 FROM public.athletes WHERE id = :'athlete_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|coach cannot read unassigned athlete' ELSE 'FAIL|coach cannot read unassigned athlete' END
 FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|coach reads assigned competition entry' ELSE 'FAIL|coach reads assigned competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|coach cannot read unassigned competition entry' ELSE 'FAIL|coach cannot read unassigned competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|coach cannot read club payment details' ELSE 'FAIL|coach cannot read club payment details' END
+FROM public.participation_fees WHERE id = :'fee_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|coach reads own roster row' ELSE 'FAIL|coach reads own roster row' END
 FROM public.coach_athlete_roster WHERE coach_id = :'coach_test_user';
 WITH changed AS (
@@ -190,6 +327,12 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another club dossier' 
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another club athlete' ELSE 'FAIL|federation reads another club athlete' END
 FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads registrations across clubs' ELSE 'FAIL|federation reads registrations across clubs' END
+FROM public.event_registrations WHERE id IN (:'registration_a_id', :'registration_b_id');
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads competition entries across clubs' ELSE 'FAIL|federation reads competition entries across clubs' END
+FROM public.athlete_competition_entries WHERE id IN (:'entry_a_id', :'entry_b_id');
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads payments across clubs' ELSE 'FAIL|federation reads payments across clubs' END
+FROM public.participation_fees WHERE id IN (:'fee_a_id', :'fee_b_id');
 WITH changed AS (
   UPDATE public.user_profiles SET role = 'coach' WHERE id = :'club_user_b' RETURNING id
 )
@@ -205,6 +348,26 @@ WITH changed AS (
 )
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can update another club' ELSE 'FAIL|federation can update another club' END
 FROM changed;
+
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
+SET LOCAL ROLE anon;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|public view returns public competition result' ELSE 'FAIL|public view returns public competition result' END
+FROM public.public_athlete_competition_results WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|public view omits medical and payment proofs' ELSE 'FAIL|public view omits medical and payment proofs' END
+FROM public.public_athlete_competition_results
+WHERE id = :'entry_b_id'
+  AND (to_jsonb(public_athlete_competition_results) ? 'medical_cert_url'
+       OR to_jsonb(public_athlete_competition_results) ? 'payment_proof_url');
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous users cannot read private entry table' ELSE 'FAIL|anonymous users cannot read private entry table' END
+FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+WITH inserted AS (
+  INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email)
+  VALUES (:'event_id', 'athlete', 'RLS public submission', 'rls-public@example.invalid')
+  RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|public registration form can still submit' ELSE 'FAIL|public registration form can still submit' END
+FROM inserted;
 
 RESET ROLE;
 ROLLBACK;
