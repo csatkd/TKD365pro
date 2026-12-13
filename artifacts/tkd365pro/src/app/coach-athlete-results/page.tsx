@@ -144,8 +144,7 @@ export default function CoachAthleteResultsPage() {
         id, athlete_red_id, athlete_blue_id, athlete_red_name, athlete_blue_name,
         score_red, score_blue, winner_side, winner_athlete_id,
         round:match_rounds(competition_id, category, stage, event_type,
-          competition:competitions(id, title, date_start, location))
-      `)
+          competition:competitions(id, title:name, date_start, location))`)
       .or(`athlete_red_id.in.(${athleteIds.join(',')}),athlete_blue_id.in.(${athleteIds.join(',')})`)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -186,8 +185,7 @@ export default function CoachAthleteResultsPage() {
       .select(`
         id, athlete_id, athlete_name, rank_position, final_score,
         round:match_rounds(competition_id, category, stage,
-          competition:competitions(id, title, date_start))
-      `)
+          competition:competitions(id, title:name, date_start))`)
       .in('athlete_id', athleteIds)
       .order('created_at', { ascending: false })
       .limit(100);
@@ -224,8 +222,7 @@ export default function CoachAthleteResultsPage() {
         id, athlete_id, athlete_name, athlete_club, final_rank, medal,
         total_score, ranking_points_awarded, ranking_delta, previous_rank, new_rank,
         category_name, event_type, created_at,
-        competition:competitions(id, title, date_start)
-      `)
+        competition:competitions(id, title:name, date_start)`)
       .in('athlete_id', athleteIds)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -258,7 +255,7 @@ export default function CoachAthleteResultsPage() {
 
     const { data: finalResults } = await supabase
       .from('competition_final_results')
-      .select('competition_id, athlete_id, medal, final_rank, competition:competitions(id, title, date_start, location, discipline)')
+      .select('competition_id, athlete_id, medal, final_rank, competition:competitions(id, title:name, date_start, location, discipline:comp_type)')
       .in('athlete_id', athleteIds);
 
     if (!finalResults) { setHistory([]); return; }

@@ -126,9 +126,8 @@ export default function RefereeDashboardPage() {
       .from('referee_assignments')
       .select(`
         *,
-        competition:competitions(id, name, competition_date, location),
-        round:match_rounds(id, event_type, category, stage)
-      `)
+        competition:competitions(id, name, competition_date:date_start, location),
+        round:match_rounds(id, event_type, category, stage)`)
       .eq('referee_id', user.id)
       .order('created_at', { ascending: false });
     if (error) { toastError('Erreur lors du chargement des désignations'); return; }
@@ -157,8 +156,7 @@ export default function RefereeDashboardPage() {
       .from('referee_performance_ratings')
       .select(`
         *,
-        assignment:referee_assignments(notes, match_date, location)
-      `)
+        assignment:referee_assignments(notes, match_date, location)`)
       .eq('referee_id', user.id)
       .order('created_at', { ascending: false });
     if (error) { toastError('Erreur lors du chargement des évaluations'); return; }
@@ -196,8 +194,7 @@ export default function RefereeDashboardPage() {
       .from('tatami_match_slots')
       .select(`
         *,
-        competition:competitions(name, location)
-      `)
+        competition:competitions(name, location)`)
       .in('competition_id', competitionIds)
       .order('scheduled_time', { ascending: true });
     if (error) { toastError('Erreur lors du chargement du planning tatami'); return; }

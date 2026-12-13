@@ -181,9 +181,9 @@ export default function FederationExecutiveDashboardPage() {
     // 1. Active events
     const { data: eventsData } = await supabase
       .from('competitions')
-      .select('id, name, type, status, start_date, end_date, current_participants, location')
-      .in('status', ['active', 'ongoing', 'registration', 'pending', 'en_cours', 'inscriptions'])
-      .order('start_date', { ascending: true })
+      .select('id, name, type:comp_type, status, start_date:date_start, end_date:date_end, current_participants:participants_count, location')
+      .in('status', ['en cours'])
+      .order('date_start', { ascending: true })
       .limit(8);
 
     if (eventsData) {
@@ -202,7 +202,7 @@ export default function FederationExecutiveDashboardPage() {
     // 2. Rank progression trends from season_athlete_rankings
     const { data: rankData } = await supabase
       .from('season_athlete_rankings')
-      .select('season, discipline, total_points, rank_position')
+      .select('season, discipline:category, total_points, rank_position')
       .order('season', { ascending: true })
       .limit(200);
 
@@ -239,8 +239,8 @@ export default function FederationExecutiveDashboardPage() {
     // 3. Club performance from season_club_rankings
     const { data: clubData } = await supabase
       .from('season_club_rankings')
-      .select('club_name, region, gold_medals, silver_medals, bronze_medals, total_points, athlete_count')
-      .order('total_points', { ascending: false })
+      .select('club_name, region:ligue, gold_medals:medals_total, total_points:performance_score')
+      .order('performance_score', { ascending: false })
       .limit(10);
 
     if (clubData && clubData.length > 0) {
@@ -300,7 +300,7 @@ export default function FederationExecutiveDashboardPage() {
     // 5. Audit log
     const { data: auditData } = await supabase
       .from('audit_logs')
-      .select('id, action, user_name, user_role, entity_type, created_at, details')
+      .select('id, action:action_type, user_name, user_role, entity_type, created_at, details')
       .order('created_at', { ascending: false })
       .limit(50);
 
@@ -318,7 +318,7 @@ export default function FederationExecutiveDashboardPage() {
       // Fallback from admin_audit_events
       const { data: adminAudit } = await supabase
         .from('admin_audit_events')
-        .select('id, event_type, performed_by, role, target_entity, created_at, metadata')
+        .select('id, event_type:action_type, performed_by:actor_name, created_at, metadata')
         .order('created_at', { ascending: false })
         .limit(50);
 

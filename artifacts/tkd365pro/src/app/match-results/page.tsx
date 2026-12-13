@@ -154,7 +154,7 @@ export default function MatchResultsPage() {
   const fetchCompetitions = useCallback(async () => {
     const { data, error } = await supabase
       .from('competitions')
-      .select('id, name, type, status, date_start, city')
+      .select('id, name, type:comp_type, status, date_start, city')
       .order('date_start', { ascending: false });
     if (!error && data) {
       setCompetitions(data);
@@ -167,8 +167,8 @@ export default function MatchResultsPage() {
   const fetchAthletes = useCallback(async () => {
     const { data } = await supabase
       .from('athletes')
-      .select('id, full_name, club_name')
-      .order('full_name');
+      .select('id, full_name:name, club_name:club')
+      .order('name');
     if (data) setAthletes(data);
   }, [supabase]);
 

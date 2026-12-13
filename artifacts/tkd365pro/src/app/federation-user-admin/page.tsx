@@ -712,7 +712,7 @@ export default function FederationUserAdminPage() {
           .order('name'),
         supabase
           .from('user_access_overrides')
-          .select('id, user_id, module, can_view, can_edit, can_delete, granted_by, expires_at, created_at'),
+          .select('id, user_id, module:permission_key, can_view:is_granted, granted_by, expires_at, created_at'),
       ]);
 
       if (usersRes.data) {

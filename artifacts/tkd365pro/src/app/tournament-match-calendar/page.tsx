@@ -250,7 +250,7 @@ function AutoGenerateModal({ competitionId, onClose, onGenerated, userId }: Auto
           // Fallback: try bracket_generation_sessions
           const { data: sessions } = await supabase
             .from('bracket_generation_sessions')
-            .select('id, pool_label, discipline, age_category, gender, athlete_count, bracket_status')
+            .select('id, pool_label:category_name, discipline')
             .eq('competition_id', competitionId);
 
           if (sessions && sessions.length > 0) {
@@ -750,7 +750,7 @@ export default function TournamentMatchCalendarPage() {
     try {
       const { data, error } = await supabase
         .from('bracket_generation_sessions')
-        .select('id, pool_label, discipline, age_category, gender, weight_min, weight_max, bracket_status, athlete_count')
+        .select('id, pool_label:category_name, discipline')
         .eq('competition_id', compId)
         .order('created_at', { ascending: true });
       if (error) { console.log('pools fetch error:', error.message); return; }

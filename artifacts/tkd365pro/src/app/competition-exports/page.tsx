@@ -413,8 +413,8 @@ export default function CompetitionExportsPage() {
   const fetchRoster = useCallback(async (): Promise<RosterEntry[]> => {
     let query = supabase
       .from('event_registrations')
-      .select('id, athlete_name, athlete_license, club_name, ligue, weight_category, gender, belt_grade, registration_status, created_at')
-      .order('athlete_name');
+      .select('id, athlete_name:full_name, athlete_license:license_number, club_name, weight_category, gender, belt_grade, registration_status, created_at')
+      .order('full_name');
 
     if (filters.dateFrom) query = query.gte('created_at', filters.dateFrom);
     if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59');
@@ -438,8 +438,8 @@ export default function CompetitionExportsPage() {
   const fetchResults = useCallback(async (): Promise<ResultEntry[]> => {
     const { data, error } = await supabase
       .from('competition_outcomes')
-      .select('rank_position, athlete_name, club_name, category_name, score_display, discipline, competition_name, competition_date')
-      .order('competition_date', { ascending: false })
+      .select(' athlete_name:winner_name, club_name:winner_club')
+      
       .limit(100);
 
     if (error || !data || data.length === 0) return mockResults;

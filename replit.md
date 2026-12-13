@@ -28,6 +28,7 @@ French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, C
 - `artifacts/tkd365pro/src/index.css` — theme (orange primary, green secondary, navy palette, Plus Jakarta Sans) ported from the v3 tailwind config
 - `artifacts/api-server/src/legacy/routes/**/route.ts` — original Next.js API handlers, unchanged apart from imports; `legacy/routeTable.ts` registers them, `legacy/router.ts` adapts Express ⇄ web Request/Response
 - `.migration-backup/` — the original imported Next.js project (reference only)
+- `supabase/fixes/*.sql` — database corrections to run by hand in the Supabase SQL editor (the app only has the anon key)
 
 ## Architecture decisions
 

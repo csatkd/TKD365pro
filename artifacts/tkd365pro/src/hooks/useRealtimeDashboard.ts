@@ -109,7 +109,7 @@ export function useRealtimeDashboard(userId?: string | null): DashboardRealtimeS
       // Active (sent) broadcasts — use federation_broadcasts table
       supabase
         .from('federation_broadcasts')
-        .select('id, subject, broadcast_type, sent_at')
+        .select('id, subject:title, broadcast_type, sent_at')
         .eq('status', 'sent')
         .order('sent_at', { ascending: false })
         .limit(10),
@@ -131,7 +131,7 @@ export function useRealtimeDashboard(userId?: string | null): DashboardRealtimeS
             .from('messages')
             .select('id', { count: 'exact', head: true })
             .neq('sender_id', userIdRef.current)
-            .is('read_at', null)
+            
         : Promise.resolve({ count: 0, error: null }),
 
       // Clubs
@@ -151,8 +151,8 @@ export function useRealtimeDashboard(userId?: string | null): DashboardRealtimeS
       // Athlete federal rankings
       supabase
         .from('athlete_federal_rankings')
-        .select('id, athlete_name, club_name, competition_type, category_name, rank_position, total_points, rank_delta')
-        .order('competition_type', { ascending: true })
+        .select('id, athlete_name, club_name:athlete_club, rank_position, total_points, rank_delta')
+        
         .order('rank_position', { ascending: true })
         .limit(500),
     ]);

@@ -147,7 +147,7 @@ export default function CasseFinalResultsPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, comp_type, date_start, status')
-        .eq('comp_type', 'Cassé')
+        .eq('comp_type', 'Casse')
         .order('date_start', { ascending: false });
       if (data && mountedRef.current) {
         setCompetitions(data);
@@ -164,12 +164,12 @@ export default function CasseFinalResultsPage() {
     const [regRes, aggRes, resultRes] = await Promise.all([
       supabase
         .from('casse_registrations')
-        .select('id, competition_id, athlete_name, club_name, gender, weight_category, board_difficulty, board_count, technique_type, age_category, registration_status')
+        .select('id, competition_id, athlete_name, club_name, gender:athlete_gender, weight_category, board_difficulty, board_count, technique_type, age_category, registration_status')
         .eq('competition_id', compId)
         .eq('registration_status', 'approved'),
       supabase
         .from('casse_round_aggregates')
-        .select('registration_id, attempt_number, round_total, is_finalized')
+        .select('registration_id, attempt_number:round_number, round_total, is_finalized')
         .eq('competition_id', compId),
       supabase
         .from('casse_final_results')

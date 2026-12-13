@@ -366,9 +366,9 @@ export default function RankingsSection() {
       // Fetch athlete federal rankings (primary source)
       const { data: federalData } = await supabase
         .from('athlete_federal_rankings')
-        .select('id, athlete_name, club_name, competition_type, category_name, rank_position, previous_rank, rank_delta, total_points, points_earned_last, last_competition_id, last_published_at, updated_at')
-        .order('competition_type')
-        .order('category_name')
+        .select('id, athlete_name, club_name:athlete_club, rank_position, previous_rank, rank_delta, total_points, points_earned_last, last_competition_id, last_published_at, updated_at')
+        
+        
         .order('rank_position')
         .limit(500);
 

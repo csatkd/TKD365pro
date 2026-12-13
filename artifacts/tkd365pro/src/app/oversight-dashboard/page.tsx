@@ -115,7 +115,7 @@ export default function OversightDashboardPage() {
       // ── 2. Fees ────────────────────────────────────────────────────────────
       const { data: fees } = await supabase
         .from('participation_fees')
-        .select('id, amount_due, amount_paid, payment_status, fee_type, club_id, clubs(name)');
+        .select('id, amount_due, amount_paid, payment_status, fee_type, club_id, clubs!participation_fees_club_id_fkey(name)');
 
       // ── 3. Registrations ───────────────────────────────────────────────────
       const { data: registrations } = await supabase

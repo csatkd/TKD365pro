@@ -99,7 +99,7 @@ export default function WeighInPage() {
     if (!compId) return;
     const { data } = await supabase
       .from('athlete_competition_entries')
-      .select('id, athlete_license, athlete_id, competition_name, discipline, category_name, weight_category, admin_approval_status, weigh_in_status')
+      .select('id, athlete_id, competition_name, discipline, category_name, weight_category, admin_approval_status, weigh_in_status')
       .eq('competition_id', compId);
     if (data) {
       const map: Record<string, LinkedEntry> = {};

@@ -753,7 +753,7 @@ function OverridesTab() {
     setLoading(true);
     try {
       const [overridesResult, usersResult] = await Promise.all([
-        supabase.from('user_access_overrides').select('*, user:user_profiles(full_name, email, role), granted_by_profile:user_profiles!user_access_overrides_granted_by_fkey(full_name)').order('created_at', { ascending: false }),
+        supabase.from('user_access_overrides').select('*, user:user_profiles!user_access_overrides_user_id_fkey(full_name, email, role), granted_by_profile:user_profiles!user_access_overrides_granted_by_fkey(full_name)').order('created_at', { ascending: false }),
         supabase.from('user_profiles').select('id, full_name, email').order('full_name'),
       ]);
       setOverrides(overridesResult.data || []);

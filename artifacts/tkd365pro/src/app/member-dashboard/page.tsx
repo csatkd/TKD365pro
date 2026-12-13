@@ -202,7 +202,7 @@ export default function MemberDashboardPage() {
       // Profile
       const { data: profileData } = await supabase
         .from('user_profiles')
-        .select('id, full_name, email, tkd_code, role, club_id, avatar_url, phone, date_of_birth, gender')
+        .select('id, full_name, email, tkd_code, role, club_id, avatar_url, phone, date_of_birth:birth_date')
         .eq('id', user.id)
         .single();
 
@@ -247,7 +247,7 @@ export default function MemberDashboardPage() {
       // Event registrations
       const { data: evtRegs } = await supabase
         .from('event_registrations')
-        .select('id, event_id, status, created_at, tkd_events(title, event_date, location, event_type)')
+        .select('id, event_id, status:registration_status, created_at, tkd_events!event_registrations_event_id_fkey(title, location:city, event_type)')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(10);

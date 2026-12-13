@@ -1023,7 +1023,7 @@ export default function SpectatorBracketViewPage() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, status, date_start, location')
-      .in('status', ['active', 'ongoing', 'published', 'in_progress', 'registration_open'])
+      .in('status', ['en cours', 'à venir'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (data && data.length > 0) {

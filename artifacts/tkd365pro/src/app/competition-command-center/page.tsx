@@ -483,7 +483,7 @@ export default function CompetitionCommandCenter() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, date_start, status')
-        .in('status', ['active', 'in_progress', 'live', 'tatami_phase', 'results_phase'])
+        .in('status', ['en cours'])
         .order('date_start', { ascending: false })
         .limit(10);
       if (data && data.length > 0) {

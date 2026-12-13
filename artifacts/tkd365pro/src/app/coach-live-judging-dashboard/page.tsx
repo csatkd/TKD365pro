@@ -209,7 +209,7 @@ export default function CoachLiveJudgingDashboard() {
     if (athleteIds.length > 0) {
       const { data: rankData } = await supabase
         .from('athlete_federal_rankings')
-        .select('athlete_id, rank_position, discipline, total_points')
+        .select('athlete_id, rank_position, total_points')
         .in('athlete_id', athleteIds)
         .order('rank_position', { ascending: true });
 
@@ -242,27 +242,28 @@ export default function CoachLiveJudgingDashboard() {
 
   const fetchSubmissions = useCallback(async (rosterData: RosterAthlete[]) => {
     const athleteIds = rosterData.map(r => r.athleteId);
+    const athleteLicenses = rosterData.map((a: any) => a.licenseNo).filter(Boolean) as string[];
     if (athleteIds.length === 0) { setSubmissions([]); return; }
 
     const [kyoRes, pooRes, casRes] = await Promise.all([
       supabase.from('kyorugi_registrations')
-        .select(`id, athlete_id, status, payment_status, category, competition_id, created_at,
-          athlete:athletes(name), competition:competitions(title, date_start, location)`)
+        .select(`id, athlete_id, status:registration_status, payment_status, category:weight_category, competition_id, created_at,
+          athlete:athletes(name), competition:competitions(title:name, date_start, location)`)
         .in('athlete_id', athleteIds).order('created_at', { ascending: false }).limit(60),
       supabase.from('poomsae_registrations')
-        .select(`id, athlete_id, status, payment_status, category, competition_id, created_at,
-          athlete:athletes(name), competition:competitions(title, date_start, location)`)
-        .in('athlete_id', athleteIds).order('created_at', { ascending: false }).limit(60),
+        .select(`id, status:registration_status, payment_status, competition_id, created_at,
+          athlete_name, athlete_license, competition:competitions(title:name, date_start, location)`)
+        .in('athlete_license', athleteLicenses).order('created_at', { ascending: false }).limit(60),
       supabase.from('casse_registrations')
-        .select(`id, athlete_id, status, payment_status, category, competition_id, created_at,
-          athlete:athletes(name), competition:competitions(title, date_start, location)`)
-        .in('athlete_id', athleteIds).order('created_at', { ascending: false }).limit(60),
+        .select(`id, status:registration_status, payment_status, competition_id, created_at,
+          athlete_name, athlete_license, competition:competitions(title:name, date_start, location)`)
+        .in('athlete_license', athleteLicenses).order('created_at', { ascending: false }).limit(60),
     ]);
 
     const mapSub = (d: any[], discipline: string): Submission[] =>
       (d || []).map((r: any) => ({
         id: r.id,
-        athleteName: r.athlete?.name ?? '—',
+        athleteName: r.athlete?.name ?? r.athlete_name ?? '—',
         athleteId: r.athlete_id,
         competitionTitle: r.competition?.title ?? '—',
         competitionId: r.competition_id,
@@ -285,8 +286,8 @@ export default function CoachLiveJudgingDashboard() {
   const fetchCompetitions = useCallback(async () => {
     const { data } = await supabase
       .from('competitions')
-      .select('id, title, date_start, location, discipline, status')
-      .in('status', ['open', 'registration_open', 'active', 'upcoming', 'published'])
+      .select('id, title:name, date_start, location, discipline:comp_type, status')
+      .in('status', ['à venir', 'en cours'])
       .order('date_start', { ascending: true })
       .limit(30);
     setCompetitions((data || []).map((c: any) => ({
@@ -304,7 +305,7 @@ export default function CoachLiveJudgingDashboard() {
     const { data } = await supabase
       .from('coach_judge_role_assignments')
       .select(`id, athlete_id, competition_id, role, tatami, assigned_at, status,
-        athlete:athletes(name), competition:competitions(title)`)
+        athlete:athletes(name), competition:competitions(title:name)`)
       .eq('coach_id', user.id)
       .order('assigned_at', { ascending: false })
       .limit(50);
@@ -312,7 +313,7 @@ export default function CoachLiveJudgingDashboard() {
     setRoleAssignments((data || []).map((r: any) => ({
       id: r.id,
       athleteId: r.athlete_id,
-      athleteName: r.athlete?.name ?? '—',
+      athleteName: r.athlete?.name ?? r.athlete_name ?? '—',
       competitionId: r.competition_id,
       competitionTitle: r.competition?.title ?? '—',
       role: r.role,

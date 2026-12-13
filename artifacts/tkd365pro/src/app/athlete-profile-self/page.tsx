@@ -246,12 +246,12 @@ export default function AthleteProfileSelfPage() {
           supabase
             .from('athlete_federal_rankings')
             .select('*')
-            .eq('athlete_id', athleteData.id)
+            .eq('athlete_name', athleteData.name ?? '')
             .order('rank_position', { ascending: true }),
           supabase
             .from('season_athlete_rankings')
             .select('*')
-            .eq('athlete_id', athleteData.id)
+            .eq('athlete_name', athleteData.name ?? '')
             .order('rank_position', { ascending: true })
             .limit(20),
         ]);

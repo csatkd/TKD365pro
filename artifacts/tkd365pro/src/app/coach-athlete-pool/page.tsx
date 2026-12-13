@@ -151,10 +151,8 @@ export default function CoachAthletePoolPage() {
         .select(`
           athlete_id,
           athletes:athlete_id (
-            id, full_name, belt_level, category, gender, status,
-            clubs:club_id (name)
-          )
-        `)
+            id, full_name:name, belt_level:belt, category, gender, status,
+            clubs:club_id (name))`)
         .eq('coach_id', profile.id);
 
       const athleteIds: string[] = [];
@@ -262,8 +260,8 @@ export default function CoachAthletePoolPage() {
       // ── Upcoming Matches / Competitions ───────────────────────────────────
       const { data: compData } = await supabase
         .from('competitions')
-        .select('id, title, discipline, date_start, location, status, current_phase')
-        .in('status', ['registration_open', 'in_progress', 'upcoming', 'draw_done', 'tatami_assigned'])
+        .select('id, title:name, discipline:comp_type, date_start, location, status, current_phase:staging_status')
+        .in('status', ['à venir', 'en cours'])
         .order('date_start', { ascending: true })
         .limit(10);
 

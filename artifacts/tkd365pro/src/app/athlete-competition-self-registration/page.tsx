@@ -165,7 +165,7 @@ export default function AthleteCompetitionSelfRegistration() {
     if (!user) return;
     const { data } = await supabase
       .from('athletes')
-      .select('id, full_name, license_no')
+      .select('id, full_name:name, license_no')
       .eq('user_id', user.id)
       .maybeSingle();
     if (data) setAthleteProfile(data);
@@ -175,7 +175,7 @@ export default function AthleteCompetitionSelfRegistration() {
     setLoading(true);
     const { data, error } = await supabase
       .from('competitions')
-      .select('id, name, comp_type, staging_status, date_start, date_end, registration_deadline, venue, city, level, tatami_count, require_medical_cert, require_licence, organizer, description, contact_email, is_public')
+      .select('id, name, comp_type, staging_status, date_start, date_end, registration_deadline, venue, city, level, tatami_count, require_medical_cert, require_licence, organizer, description:instance_notes, contact_email, is_public')
       .in('staging_status', ['open', 'staged'])
       .eq('is_public', true)
       .order('date_start', { ascending: true });

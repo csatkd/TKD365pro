@@ -197,10 +197,9 @@ export default function FederationPaymentAdminPage() {
         .from('payment_verifications')
         .select(`
           *,
-          athletes(full_name),
+          athletes(full_name:name),
           competitions(name),
-          verifier:user_profiles!payment_verifications_verifier_id_fkey(full_name)
-        `)
+          verifier:user_profiles!payment_verifications_verifier_id_fkey(full_name)`)
         .order('created_at', { ascending: false });
 
       if (error) { console.error(error.message); return; }

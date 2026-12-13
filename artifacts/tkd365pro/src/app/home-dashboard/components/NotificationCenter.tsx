@@ -134,7 +134,7 @@ export default function NotificationCenter({ userId }: { userId: string | null }
     const supabase = createClient();
     let query = supabase
       .from('notifications')
-      .select('id, user_id, title, message, type, is_read, is_archived, created_at, link_url')
+      .select('id, user_id, title, message, type, is_read, is_archived, created_at, link_url:action_url')
       .eq('is_archived', false)
       .order('created_at', { ascending: false })
       .limit(50);

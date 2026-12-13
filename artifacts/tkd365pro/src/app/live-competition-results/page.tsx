@@ -394,7 +394,7 @@ export default function LiveCompetitionResultsPage() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, comp_type, date_start, city, status')
-      .in('status', ['active', 'in_progress', 'completed', 'results_published'])
+      .in('status', ['en cours', 'terminée'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (data) {

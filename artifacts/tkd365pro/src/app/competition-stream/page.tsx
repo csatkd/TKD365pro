@@ -799,7 +799,7 @@ export default function CompetitionStreamPage() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, comp_type, date_start, city, status')
-      .in('status', ['active', 'ongoing', 'in_progress', 'published'])
+      .in('status', ['en cours', 'à venir'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (data && data.length > 0) {

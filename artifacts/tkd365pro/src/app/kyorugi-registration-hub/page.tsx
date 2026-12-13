@@ -151,8 +151,7 @@ export default function KyorugiRegistrationHubPage() {
           coach1_name, coach1_license,
           registration_status, payment_status, notes, review_notes, rejection_reason,
           reviewed_by, reviewed_at, created_at,
-          competitions(name)
-        `)
+          competitions(name)`)
         .order('created_at', { ascending: false });
 
       if (statusFilter !== 'all') query = query.eq('registration_status', statusFilter);

@@ -384,7 +384,7 @@ function EventApprovalTab() {
     try {
       const { data, error } = await supabase
         .from('tkd_events')
-        .select('id, title, event_type, status, start_date, end_date, location, description, created_by, created_at')
+        .select('id, title, event_type, status, start_date:date_start, end_date:date_end, location:city, description, created_by, created_at')
         .order('created_at', { ascending: false })
         .limit(150);
       if (error) throw error;
@@ -629,8 +629,8 @@ function PermissionAuditTab() {
     try {
       const { data, error } = await supabase
         .from('audit_logs')
-        .select('id, action, table_name, actor_id, actor_name, actor_code, record_id, changes, created_at')
-        .in('table_name', ['user_profiles', 'role_permissions', 'tkd_events'])
+        .select('id, action:action_type, table_name:entity_type, actor_id:user_id, actor_name:user_name, record_id:entity_id, changes, created_at')
+        .in('entity_type', ['user', 'setting', 'competition'])
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw error;

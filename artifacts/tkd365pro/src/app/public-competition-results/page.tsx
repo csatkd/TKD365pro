@@ -526,7 +526,7 @@ export default function PublicCompetitionResultsPage() {
     // Try match_scores first, then bracket_matches as fallback
     const { data: ms } = await supabase
       .from('match_scores')
-      .select('id, red_athlete_name, blue_athlete_name, red_club, blue_club, winner_side, red_score, blue_score, round_name, category_name, tatami_number, match_status, created_at')
+      .select('id, red_athlete_name:athlete_red_name, blue_athlete_name:athlete_blue_name, red_club:athlete_red_club, blue_club:athlete_blue_club, winner_side, red_score:score_red, blue_score:score_blue, round_name, category_name, tatami_number, created_at')
       .eq('competition_id', selectedCompId)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -537,7 +537,7 @@ export default function PublicCompetitionResultsPage() {
       // Fallback: bracket_matches
       const { data: bm } = await supabase
         .from('bracket_matches')
-        .select('id, red_athlete_name, blue_athlete_name, red_club, blue_club, winner_side, red_score, blue_score, round_name, category_name, tatami_number, match_status, created_at')
+        .select('id, category_name, created_at')
         .eq('competition_id', selectedCompId)
         .order('created_at', { ascending: false })
         .limit(200);

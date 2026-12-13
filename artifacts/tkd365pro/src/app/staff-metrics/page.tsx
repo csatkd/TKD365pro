@@ -136,10 +136,10 @@ export default function StaffMetricsPage() {
       const supabase = createClient();
 
       const [regRes, payRes, disputeRes, eventRes, athleteRes] = await Promise.all([
-        supabase.from('event_registrations').select('id, payment_status', { count: 'exact' }),
-        supabase.from('participation_fees').select('id, status', { count: 'exact' }),
+        supabase.from('event_registrations').select('id', { count: 'exact' }),
+        supabase.from('participation_fees').select('id, status:payment_status', { count: 'exact' }),
         supabase.from('match_protests').select('id, protest_status', { count: 'exact' }),
-        supabase.from('competitions').select('id, status').eq('status', 'active'),
+        supabase.from('competitions').select('id, status').eq('status', 'en cours'),
         supabase.from('user_profiles').select('id', { count: 'exact' }).eq('role', 'athlete'),
       ]);
 

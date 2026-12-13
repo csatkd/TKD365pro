@@ -145,7 +145,7 @@ export default function UserManagementPage() {
     try {
       const { data, error } = await supabase
         .from('user_profiles')
-        .select('id, full_name, email, phone, role, status, club_name, created_at, is_active')
+        .select('id, full_name, email, phone, role, created_at, is_active')
         .order('created_at', { ascending: false });
       if (error) throw error;
       setUsers(data ?? []);

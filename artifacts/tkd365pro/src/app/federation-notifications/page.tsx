@@ -403,7 +403,7 @@ export default function FederationNotificationsPage() {
     // Fetch recent audit logs for audit category
     const { data: auditData } = await supabase
       .from('audit_logs')
-      .select('id, action_type, entity_type, entity_id, description, user_email, created_at')
+      .select('id, action_type, entity_type, entity_id, description, created_at')
       .order('created_at', { ascending: false })
       .limit(50);
 

@@ -577,7 +577,7 @@ export default function LiveBracketViewPage() {
     try {
       const { data } = await supabase
         .from('kyorugi_matches')
-        .select('id, round_name, match_number, tatami, red_name, red_club, red_score, red_penalties, blue_name, blue_club, blue_score, blue_penalties, winner_side, win_method, match_status, category, weight_category')
+        .select('id, round_name, match_number, tatami, red_name, red_club, red_score, red_penalties, blue_name, blue_club, blue_score, blue_penalties, winner_side, win_method, match_status, category:category_id')
         .eq('competition_id', compId)
         .order('match_number', { ascending: true });
       if (data) {

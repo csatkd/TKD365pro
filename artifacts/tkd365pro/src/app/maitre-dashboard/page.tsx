@@ -165,7 +165,7 @@ export default function MaitreDashboardPage() {
         supabase.from('belt_grading_rules').select('id, is_active', { count: 'exact', head: true }),
         supabase.from('formations').select('id, title, status, start_date, location, formation_type').order('created_at', { ascending: false }).limit(5),
         supabase.from('athletes').select('id', { count: 'exact', head: true }),
-        supabase.from('grade_passages').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+        supabase.from('grade_passages').select('id', { count: 'exact', head: true }).eq('exam_result', 'en attente'),
       ]);
 
       const belts = beltsRes.data ?? [];

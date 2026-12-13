@@ -315,10 +315,8 @@ export default function CoachClubRegistrationsPage() {
           licence_url, licence_status, medical_cert_url, medical_cert_status,
           payment_proof_url, payment_proof_status,
           athletes!athlete_competition_entries_athlete_id_fkey(
-            full_name, belt_id,
-            belt_config(name)
-          )
-        `)
+            full_name:name, belt_id,
+            belt_config(name:label))`)
         .order('submitted_at', { ascending: false });
 
       // If coach has roster athletes, filter by them; otherwise show entries submitted by this coach

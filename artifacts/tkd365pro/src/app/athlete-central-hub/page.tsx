@@ -204,8 +204,8 @@ export default function AthleteCentralHubPage() {
       // Fetch Poomsae registrations
       const { data: poomsaeRegs } = await supabase
         .from('poomsae_registrations')
-        .select('id,competition_id,athlete_name,athlete_license,weight_category,age_category,belt_grade,registration_status,payment_status,created_at,competitions(name,date_start,date_end,location,city,status,registration_deadline)')
-        .eq('athlete_id', athleteData.id)
+        .select('id,competition_id,athlete_name,athlete_license,age_category,belt_grade,registration_status,payment_status,created_at,competitions(name,date_start,date_end,location,city,status,registration_deadline)')
+        .eq('athlete_license', athleteData.license_no ?? '')
         .order('created_at', { ascending: false });
 
       const poomsaeMapped: RegisteredCompetition[] = ((poomsaeRegs ?? []) as any[]).map((r) => ({
@@ -217,7 +217,7 @@ export default function AthleteCentralHubPage() {
       const { data: casseRegs } = await supabase
         .from('casse_registrations')
         .select('id,competition_id,athlete_name,athlete_license,weight_category,age_category,belt_grade,registration_status,payment_status,created_at,competitions(name,date_start,date_end,location,city,status,registration_deadline)')
-        .eq('athlete_id', athleteData.id)
+        .eq('athlete_license', athleteData.license_no ?? '')
         .order('created_at', { ascending: false });
 
       const casseMapped: RegisteredCompetition[] = ((casseRegs ?? []) as any[]).map((r) => ({

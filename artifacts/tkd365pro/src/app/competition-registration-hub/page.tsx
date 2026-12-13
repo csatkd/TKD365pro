@@ -657,7 +657,7 @@ export default function CompetitionRegistrationHub() {
     try {
       const { data, error } = await supabase
         .from('competitions')
-        .select('id, name, discipline, level, date_start, date_end, registration_deadline, venue, city, organizer, status, max_participants, contact_email, contact_phone, description, created_at')
+        .select('id, name, discipline:comp_type, level, date_start, date_end, registration_deadline, venue, city, organizer, status, max_participants:capacity, contact_email, contact_phone, description:instance_notes, created_at')
         .order('created_at', { ascending: false })
         .limit(100);
       if (error) throw error;

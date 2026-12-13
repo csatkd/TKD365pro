@@ -217,12 +217,13 @@ export default function CoachAthleteDashboardPage() {
   const fetchRegistrations = useCallback(async (rosterData: RosterAthlete[]) => {
     if (rosterData.length === 0) { setRegistrations([]); return; }
     const athleteIds = rosterData.map(a => a.athleteId);
+    const athleteLicenses = rosterData.map((a: any) => a.licenseNo).filter(Boolean) as string[];
 
     // Fetch from kyorugi_registrations
     const { data: kyoData } = await supabase
       .from('kyorugi_registrations')
-      .select(`id, athlete_id, status, payment_status, category_id, created_at,
-        competition:competitions(id, title, date_start, location),
+      .select(`id, athlete_id, status:registration_status, payment_status, created_at,
+        competition:competitions(id, title:name, date_start, location),
         athlete:athletes(name)`)
       .in('athlete_id', athleteIds)
       .order('created_at', { ascending: false })
@@ -231,27 +232,27 @@ export default function CoachAthleteDashboardPage() {
     // Fetch from poomsae_registrations
     const { data: pooData } = await supabase
       .from('poomsae_registrations')
-      .select(`id, athlete_id, status, payment_status, category_id, created_at,
-        competition:competitions(id, title, date_start, location),
-        athlete:athletes(name)`)
-      .in('athlete_id', athleteIds)
+      .select(`id, status:registration_status, payment_status, created_at,
+        competition:competitions(id, title:name, date_start, location),
+        athlete_name, athlete_license`)
+      .in('athlete_license', athleteLicenses)
       .order('created_at', { ascending: false })
       .limit(50);
 
     // Fetch from casse_registrations
     const { data: casseData } = await supabase
       .from('casse_registrations')
-      .select(`id, athlete_id, status, payment_status, category_id, created_at,
-        competition:competitions(id, title, date_start, location),
-        athlete:athletes(name)`)
-      .in('athlete_id', athleteIds)
+      .select(`id, status:registration_status, payment_status, created_at,
+        competition:competitions(id, title:name, date_start, location),
+        athlete_name, athlete_license`)
+      .in('athlete_license', athleteLicenses)
       .order('created_at', { ascending: false })
       .limit(50);
 
     const mapReg = (items: any[], discipline: string): EventRegistration[] =>
       (items || []).map((r: any) => ({
         id: r.id,
-        athleteName: r.athlete?.name ?? '—',
+        athleteName: r.athlete?.name ?? r.athlete_name ?? '—',
         athleteId: r.athlete_id,
         eventTitle: r.competition?.title ?? '—',
         eventId: r.competition?.id ?? '',
@@ -279,19 +280,19 @@ export default function CoachAthleteDashboardPage() {
     const [kyoRes, pooRes, casseRes] = await Promise.all([
       supabase
         .from('kyorugi_final_results')
-        .select('id, athlete_name, competition_title, category, rank, total_points, medal, published_at, competition_date')
+        .select('id, athlete_name, category:category_name, rank:final_rank, medal, published_at')
         .in('athlete_name', athleteNames)
         .order('published_at', { ascending: false })
         .limit(30),
       supabase
         .from('poomsae_final_results')
-        .select('id, athlete_name, competition_title, category, rank, total_points, medal, published_at, competition_date')
+        .select('id, athlete_name, category:category_name, rank:final_rank, medal, published_at')
         .in('athlete_name', athleteNames)
         .order('published_at', { ascending: false })
         .limit(30),
       supabase
         .from('casse_final_results')
-        .select('id, athlete_name, competition_title, category, rank, total_points, medal, published_at, competition_date')
+        .select('id, athlete_name, category:category_name, rank:final_rank, medal, published_at')
         .in('athlete_name', athleteNames)
         .order('published_at', { ascending: false })
         .limit(30),

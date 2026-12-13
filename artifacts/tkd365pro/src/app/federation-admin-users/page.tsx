@@ -406,10 +406,10 @@ export default function FederationAdminUsersPage() {
           .order('created_at', { ascending: false }),
         supabase
           .from('user_access_overrides')
-          .select('id, user_id, module, can_view, can_edit, can_delete, granted_by, expires_at, created_at'),
+          .select('id, user_id, module:permission_key, can_view:is_granted, granted_by, expires_at, created_at'),
         supabase
           .from('role_permissions')
-          .select('role, can_manage_users, can_manage_competitions, can_manage_clubs, can_view_reports, can_manage_finances, can_manage_content, can_manage_roles'),
+          .select('role, can_manage_users, can_manage_competitions, can_manage_clubs, can_view_reports, can_manage_content:can_manage_documents'),
       ]);
 
       if (usersRes.data) {

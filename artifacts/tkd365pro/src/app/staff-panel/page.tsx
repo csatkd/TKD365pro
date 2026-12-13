@@ -474,7 +474,7 @@ export default function StaffPanelPage() {
     try {
       let query = supabase
         .from('athlete_competition_entries')
-        .select(`id, athlete_id, competition_id, competition_name, competition_date, discipline, category, category_name, weight_category, belt_category, entry_status, admin_approval_status, admin_notes, rejection_reason, reviewed_by, reviewed_at, submitted_at, created_at, licence_url, licence_status, medical_cert_url, medical_cert_status, payment_proof_url, payment_proof_status, weigh_in_status, weigh_in_id, weigh_in_measured_weight, weigh_in_declared_weight, weigh_in_category_confirmed, weigh_in_at, athletes(id, user_id, user_profiles(full_name, role), belt_config(name), clubs(name))`)
+        .select(`id, athlete_id, competition_id, competition_name, competition_date, discipline, category, category_name, weight_category, belt_category, entry_status, admin_approval_status, admin_notes, rejection_reason, reviewed_by, reviewed_at, submitted_at, created_at, licence_url, licence_status, medical_cert_url, medical_cert_status, payment_proof_url, payment_proof_status, weigh_in_status, weigh_in_id, weigh_in_measured_weight, weigh_in_declared_weight, weigh_in_category_confirmed, weigh_in_at, athletes!athlete_competition_entries_athlete_id_fkey(id, user_id, user_profiles!athletes_created_by_fkey(full_name, role), belt_config(name:label), clubs(name))`)
         .order('submitted_at', { ascending: false })
         .limit(200);
       if (regStatusFilter !== 'all') query = query.eq('admin_approval_status', regStatusFilter);
@@ -578,7 +578,7 @@ export default function StaffPanelPage() {
   const fetchBulkAthletes = async () => {
     setBulkLoading(true);
     try {
-      const { data } = await supabase.from('athletes').select('id, user_profiles(full_name), license_no, clubs(name), belt_config(name), approval_status').order('created_at', { ascending: false }).limit(100);
+      const { data } = await supabase.from('athletes').select('id, user_profiles!athletes_created_by_fkey(full_name), license_no, clubs(name), belt_config(name:label), approval_status:status').order('created_at', { ascending: false }).limit(100);
       setBulkAthletes((data ?? []).map((a: any) => ({
         id: a.id,
         name: a.user_profiles?.full_name ?? 'Inconnu',

@@ -261,7 +261,7 @@ export default function ResultsRankingsPage() {
     setLoading(true);
     try {
       const [compRes, outRes] = await Promise.all([
-        supabase.from('competitions').select('id, name, type, status, date_start').order('date_start', { ascending: false }),
+        supabase.from('competitions').select('id, name, type:comp_type, status, date_start').order('date_start', { ascending: false }),
         supabase.from('competition_outcomes')
           .select('id, competition_id, event_type, category, stage, match_number, athlete_red_name, athlete_blue_name, athlete_red_club, athlete_blue_club, score_red, score_blue, winner_side, winner_name, winner_club, is_final, created_at')
           .order('created_at', { ascending: false }),

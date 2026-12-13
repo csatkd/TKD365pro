@@ -65,7 +65,7 @@ export function ActiveCompetitionProvider({ children }: { children: ReactNode })
     const { data, error } = await supabase
       .from('competitions')
       .select('id, name, date_start, city, status')
-      .in('status', ['open', 'live', 'ongoing'])
+      .in('status', ['à venir', 'en cours'])
       .order('date_start', { ascending: false });
     if (!error && data) {
       const comps = data as ActiveCompetition[];

@@ -214,8 +214,8 @@ export default function AthleteCompetitionHubPage() {
 
       // Fetch matches where athlete is red or blue
       const [redMatchesResult, blueMatchesResult] = await Promise.all([
-        supabase.from('kyorugi_matches').select('id,competition_id,round_name,match_number,tatami,scheduled_time,red_name,red_club,red_score,red_penalties,blue_name,blue_club,blue_score,blue_penalties,winner_side,win_method,match_status,competitions(name)').eq('red_athlete_id', athleteData.id).order('scheduled_time', { ascending: true }),
-        supabase.from('kyorugi_matches').select('id,competition_id,round_name,match_number,tatami,scheduled_time,red_name,red_club,red_score,red_penalties,blue_name,blue_club,blue_score,blue_penalties,winner_side,win_method,match_status,competitions(name)').eq('blue_athlete_id', athleteData.id).order('scheduled_time', { ascending: true }),
+        supabase.from('kyorugi_matches').select('id,competition_id,round_name,match_number,tatami,scheduled_time,red_name,red_club,red_score,red_penalties,blue_name,blue_club,blue_score,blue_penalties,winner_side,win_method,match_status,competitions!kyorugi_matches_competition_id_fkey(name)').eq('red_athlete_id', athleteData.id).order('scheduled_time', { ascending: true }),
+        supabase.from('kyorugi_matches').select('id,competition_id,round_name,match_number,tatami,scheduled_time,red_name,red_club,red_score,red_penalties,blue_name,blue_club,blue_score,blue_penalties,winner_side,win_method,match_status,competitions!kyorugi_matches_competition_id_fkey(name)').eq('blue_athlete_id', athleteData.id).order('scheduled_time', { ascending: true }),
       ]);
       const redMatches = redMatchesResult.data;
       const blueMatches = blueMatchesResult.data;

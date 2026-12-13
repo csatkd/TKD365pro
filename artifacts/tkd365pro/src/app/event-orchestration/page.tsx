@@ -313,7 +313,7 @@ export default function EventOrchestrationPage() {
       .from('competition_brackets')
       .select('*')
       .eq('competition_id', compId)
-      .order('match_number', { ascending: true })
+      
       .limit(50);
     if (!error && data) setBrackets(data as BracketEntry[]);
   }, [supabase]);

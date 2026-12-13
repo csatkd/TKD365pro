@@ -136,7 +136,7 @@ export default function StaffPrecompetitionValidation() {
       const { data, error } = await supabase
         .from('competitions')
         .select('id, name, date_start, status')
-        .in('status', ['registration_open', 'registration_closed', 'weigh_in', 'bracket_ready', 'in_progress', 'active', 'upcoming'])
+        .in('status', ['à venir', 'en cours'])
         .order('date_start', { ascending: true })
         .limit(30);
 
@@ -250,7 +250,7 @@ export default function StaffPrecompetitionValidation() {
     try {
       const { data: refs, error } = await supabase
         .from('referee_assignments')
-        .select('id, referee_id, assigned_tatami')
+        .select('id, referee_id, assigned_tatami:tatami_number')
         .eq('competition_id', selectedCompetitionId);
 
       if (error && error.code?.startsWith('42')) {
@@ -332,7 +332,7 @@ export default function StaffPrecompetitionValidation() {
     try {
       const { data: entries, error } = await supabase
         .from('athlete_competition_entries')
-        .select('id, athlete_id, medical_cert_status, medical_cert_verified')
+        .select('id, athlete_id, medical_cert_status, medical_cert_verified:medical_cert_valid')
         .eq('competition_id', selectedCompetitionId);
 
       if (error && error.code?.startsWith('42')) {
@@ -340,7 +340,7 @@ export default function StaffPrecompetitionValidation() {
         const { data: regs, error: err2 } = await supabase
           .from('event_registrations')
           .select('id, medical_cert_status')
-          .eq('competition_id', selectedCompetitionId);
+          .eq('event_id', selectedCompetitionId);
 
         if (err2 && err2.code?.startsWith('42')) {
           updateCheck('medical', { status: 'warning', detail: 'Table inscriptions non disponible — vérification ignorée' });

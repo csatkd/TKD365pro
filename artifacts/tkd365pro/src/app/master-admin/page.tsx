@@ -150,7 +150,7 @@ function SystemSettingsTab() {
       .from('system_settings')
       .select('*')
       .order('category', { ascending: true })
-      .order('key', { ascending: true });
+      .order('setting_key', { ascending: true });
     if (error) { showToast('Erreur chargement paramètres', 'error'); }
     else { setSettings(data ?? []); }
     setLoading(false);

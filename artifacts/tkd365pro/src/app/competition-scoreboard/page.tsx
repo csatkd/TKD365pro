@@ -262,8 +262,7 @@ export default function CompetitionScoreboardPage() {
         athlete_red_club, athlete_blue_club, score_red, score_blue,
         penalties_red, penalties_blue, winner_side, updated_at, created_at,
         match_rounds!inner(category, stage, event_type, competition_id,
-          competitions(name))
-      `)
+          competitions(name))`)
       .not('winner_side', 'is', null)
       .order('updated_at', { ascending: false })
       .limit(20);
@@ -298,8 +297,7 @@ export default function CompetitionScoreboardPage() {
       .select(`
         category, event_type, stage, status,
         competitions(name),
-        match_scores(id, winner_side)
-      `)
+        match_scores(id, winner_side)`)
       .in('status', ['pending', 'in_progress'])
       .order('created_at', { ascending: false })
       .limit(30);

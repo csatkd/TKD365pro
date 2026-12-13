@@ -142,7 +142,7 @@ export default function StaffClubHubPage() {
   const fetchClubs = useCallback(async () => {
     const { data, error } = await supabase
       .from('clubs')
-      .select('id, name, city, region, address, phone, email, website, founded_year, status, license_number, president_name, coach_name, member_count')
+      .select('id, name, city, region:district, address, phone, email, website, founded_year, status, license_number, president_name, coach_name, member_count')
       .order('name');
     if (error) { addToast({ type: 'error', message: 'Erreur chargement clubs' }); return; }
     setClubs(data || []);
@@ -151,7 +151,7 @@ export default function StaffClubHubPage() {
   const fetchCoaches = useCallback(async () => {
     const { data, error } = await supabase
       .from('user_profiles')
-      .select('id, full_name, email, phone, role, club_id, belt_grade, is_active, created_at')
+      .select('id, full_name, email, phone, role, club_id, is_active, created_at')
       .eq('role', 'coach')
       .order('full_name');
     if (error) { addToast({ type: 'error', message: 'Erreur chargement coachs' }); return; }
@@ -168,7 +168,7 @@ export default function StaffClubHubPage() {
   const fetchMembers = useCallback(async () => {
     const { data, error } = await supabase
       .from('user_profiles')
-      .select('id, full_name, email, phone, role, club_id, belt_grade, is_active, created_at')
+      .select('id, full_name, email, phone, role, club_id, is_active, created_at')
       .in('role', ['athlete', 'club', 'coach'])
       .order('full_name')
       .limit(100);
@@ -221,7 +221,7 @@ export default function StaffClubHubPage() {
   const fetchMessages = useCallback(async () => {
     const { data, error } = await supabase
       .from('messages')
-      .select('id, content, created_at, conversation_id, is_read, sender_id')
+      .select('id, content, created_at, conversation_id, sender_id')
       .order('created_at', { ascending: false })
       .limit(50);
     if (error) { addToast({ type: 'error', message: 'Erreur chargement messages' }); return; }

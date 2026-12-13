@@ -245,10 +245,10 @@ export default function DirectorMatchDisputeReviewPage() {
     const fetchBracket = async () => {
       const { data } = await supabase
         .from('bracket_matches')
-        .select('id, competition_id, category_name, red_athlete, blue_athlete, winner, status, round_number, match_position')
+        .select('id, competition_id, category_name, winner:winner_name, status, round_number, match_position')
         .eq('competition_id', selectedDispute.competition_id!)
         .eq('category_name', selectedDispute.category_name!)
-        .not('winner', 'is', null)
+        .not('winner_name', 'is', null)
         .order('round_number', { ascending: false })
         .limit(1)
         .single();

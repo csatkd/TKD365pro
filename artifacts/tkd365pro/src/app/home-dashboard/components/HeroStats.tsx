@@ -38,7 +38,7 @@ export default function HeroStats() {
     const [athletesRes, competitionsRes, gradesRes, formationsRes] = await Promise.all([
       supabase.from('athletes').select('id', { count: 'exact', head: true }),
       supabase.from('competitions').select('id, status', { count: 'exact' }),
-      supabase.from('grade_passages').select('id, status', { count: 'exact' }),
+      supabase.from('grade_passages').select('id, status:exam_result', { count: 'exact' }),
       supabase.from('formations').select('id', { count: 'exact', head: true }),
     ]);
 

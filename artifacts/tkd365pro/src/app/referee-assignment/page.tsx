@@ -110,7 +110,7 @@ export default function RefereeAssignmentPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
-    const query = supabase.from('referee_assignments').select('*').order('tatami_number').order('rotation_order');
+    const query = supabase.from('referee_assignments').select('*').order('tatami_number');
     if (selectedComp) query.eq('competition_id', selectedComp);
     const { data, error } = await query;
     if (error) addToast({ type: 'error', message: error.message });

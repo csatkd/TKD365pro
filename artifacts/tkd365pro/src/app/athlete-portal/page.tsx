@@ -314,8 +314,7 @@ export default function AthletePortalPage() {
       .from('event_registrations')
       .select(`
         id, event_id, full_name, email, registration_status, submitted_at, check_in_time,
-        tkd_events ( title, event_type, event_status, date_start, date_end, venue, city )
-      `)
+        tkd_events!event_registrations_event_id_fkey ( title, event_type, event_status, date_start, date_end, venue, city )`)
       .eq('user_id', user.id)
       .order('submitted_at', { ascending: false });
     if (data) setRegistrations(data as EventRegistration[]);
@@ -326,7 +325,7 @@ export default function AthletePortalPage() {
     if (!athleteInfo?.id) return;
     const { data } = await supabase
       .from('athlete_competition_entries')
-      .select('id, competition_name, competition_type, competition_date, location, category, result, rank, notes, created_at')
+      .select('id, competition_name, competition_type, competition_date, location, category, result, rank:rank_position, notes, created_at')
       .eq('athlete_id', athleteInfo.id)
       .order('competition_date', { ascending: false });
     if (data) setCompetitionHistory(data as CompetitionEntry[]);

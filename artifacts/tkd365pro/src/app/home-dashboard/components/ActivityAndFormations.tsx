@@ -104,8 +104,8 @@ export default function ActivityAndFormations() {
     const supabase = createClient();
     const { data } = await supabase
       .from('formations')
-      .select('id, title, type, date_start, date_end, location, current_participants, max_participants, organizer, level')
-      .order('date_start', { ascending: true })
+      .select('id, title, type:formation_type, date_start:start_date, date_end:end_date, location, organizer, level')
+      .order('start_date', { ascending: true })
       .limit(9);
 
     if (data && data.length > 0) {

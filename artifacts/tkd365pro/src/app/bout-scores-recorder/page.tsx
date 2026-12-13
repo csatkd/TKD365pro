@@ -315,7 +315,7 @@ export default function BoutScoresRecorderPage() {
         .from('competition_final_results')
         .select('*')
         .eq('competition_id', selectedCompId)
-        .order('rank', { ascending: true });
+        .order('final_rank', { ascending: true });
 
       if (data && data.length > 0) {
         const mapped: MedalAssignment[] = data.map((r: Record<string, unknown>) => ({

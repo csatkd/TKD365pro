@@ -147,8 +147,8 @@ export default function CoachAthleteMatchingPage() {
   const fetchCoaches = useCallback(async () => {
     const { data, error } = await supabase
       .from('federation_staff')
-      .select('id, full_name, role, club, ligue, speciality, email, phone')
-      .in('role', ['coach', 'maitre', 'entraineur'])
+      .select('id, full_name, role, club:entity_name, ligue:entity_name, speciality:position, email, phone')
+      .eq('role', 'club')
       .order('full_name');
     if (error) { addToast({ type: 'error', message: error.message }); return; }
 
@@ -223,8 +223,7 @@ export default function CoachAthleteMatchingPage() {
       .select(`
         id, coach_id, athlete_id, mentorship_type, status, notes, created_at,
         athletes!coach_athlete_roster_athlete_id_fkey(name, club, belt),
-        user_profiles!coach_athlete_roster_coach_id_fkey(full_name)
-      `)
+        user_profiles!coach_athlete_roster_coach_id_fkey(full_name)`)
       .order('created_at', { ascending: false });
 
     if (error) { addToast({ type: 'error', message: error.message }); return; }
@@ -261,8 +260,7 @@ export default function CoachAthleteMatchingPage() {
         .select(`
           id, coach_id, athlete_id,
           athletes!coach_athlete_roster_athlete_id_fkey(id, name, email, club, belt, license_expiry_date, insurance_expiry_date),
-          user_profiles!coach_athlete_roster_coach_id_fkey(full_name)
-        `)
+          user_profiles!coach_athlete_roster_coach_id_fkey(full_name)`)
         .eq('status', 'actif');
 
       if (rosterError) { addToast({ type: 'error', message: rosterError.message }); return; }

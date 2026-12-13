@@ -1674,7 +1674,7 @@ export default function FederationManagementPanel() {
       const supabase = createClient();
       const { data, error } = await supabase
         .from('competitions')
-        .select('id, name, discipline, status, start_date, end_date, location, created_at')
+        .select('id, name, discipline:comp_type, status, start_date:date_start, end_date:date_end, location, created_at')
         .order('created_at', { ascending: false })
         .limit(50);
       if (!error && data && data.length > 0) setCompetitions(data);

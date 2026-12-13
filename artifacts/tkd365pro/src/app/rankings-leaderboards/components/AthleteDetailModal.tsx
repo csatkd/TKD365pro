@@ -88,7 +88,7 @@ export default function AthleteDetailModal({ athleteName, athleteClub, onClose }
         // 1. Find athlete record
         const { data: athleteData } = await supabase
           .from('athletes')
-          .select('id, first_name, last_name, club_id, belt_color, clubs(name)')
+          .select('id, first_name:name, club_id, clubs(name)')
           .or(`first_name.ilike.%${athleteName.split(' ')[0]}%,last_name.ilike.%${athleteName.split(' ').slice(-1)[0]}%`)
           .limit(5);
 
@@ -188,7 +188,7 @@ export default function AthleteDetailModal({ athleteName, athleteClub, onClose }
           const { data: clubAthletes } = await supabase
             .from('athletes')
             .select('id')
-            .eq('club_name', clubName);
+            .eq('club', clubName);
 
           const { data: clubRedWins } = await supabase
             .from('kyorugi_matches')

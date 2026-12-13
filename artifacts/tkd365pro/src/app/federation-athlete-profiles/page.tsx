@@ -633,7 +633,7 @@ export default function FederationAthleteProfilesPage() {
     try {
       const { data } = await supabase
         .from('athlete_competition_entries')
-        .select('competition_id,entry_discipline,registration_status,competitions(name,competition_type)')
+        .select('competition_id,entry_discipline:discipline,registration_status:entry_status,competitions(name,competition_type:comp_type)')
         .eq('athlete_id', athlete.id)
         .limit(10);
       const entries: CompetitionEntry[] = (data ?? []).map((d: any) => ({

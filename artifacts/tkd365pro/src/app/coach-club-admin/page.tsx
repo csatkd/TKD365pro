@@ -196,8 +196,7 @@ export default function CoachClubAdminPage() {
       .select(`
         id, full_name, email, club_name, belt_grade, weight_category, age_category,
         registration_status, submitted_at,
-        tkd_events(title, event_type, date_start)
-      `)
+        tkd_events!event_registrations_event_id_fkey(title, event_type, date_start)`)
       .order('submitted_at', { ascending: false })
       .limit(100);
     if (error) { toastError('Erreur chargement inscriptions'); return; }

@@ -506,7 +506,7 @@ export default function LiveTatamiDashboardPage() {
         const { data: allComps } = await supabase
           .from('competitions')
           .select('id, name, date_start, status')
-          .in('status', ['en cours', 'à venir', 'live', 'ongoing', 'open'])
+          .in('status', ['en cours', 'à venir'])
           .order('date_start', { ascending: false })
           .limit(10);
         if (allComps) {

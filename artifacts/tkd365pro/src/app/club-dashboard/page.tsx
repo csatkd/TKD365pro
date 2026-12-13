@@ -157,7 +157,7 @@ export default function ClubDashboardPage() {
   const fetchClubInfo = useCallback(async () => {
     const { data, error } = await supabase
       .from('clubs')
-      .select('id, name, city, region')
+      .select('id, name, city, region:district')
       .limit(1)
       .maybeSingle();
     if (!error && data) setClubInfo(data as ClubInfo);

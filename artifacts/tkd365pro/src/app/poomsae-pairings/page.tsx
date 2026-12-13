@@ -420,7 +420,7 @@ export default function PoomsaePairingsPage() {
     try {
       const { data: regs } = await supabase
         .from('poomsae_registrations')
-        .select('id, athlete_name, athlete_license, belt_grade, age_category, athlete_gender, performance_type, club_name')
+        .select('id, athlete_name, athlete_license, belt_grade, age_category, athlete_gender, club_name')
         .eq('competition_id', selectedComp)
         .eq('registration_status', 'approved');
 

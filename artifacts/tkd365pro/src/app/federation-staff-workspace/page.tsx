@@ -164,8 +164,8 @@ export default function FederationStaffWorkspacePage() {
       const [athletesRes, clubsRes, eventsRes, regsRes] = await Promise.all([
         supabase.from('user_profiles').select('id', { count: 'exact', head: true }).eq('role', 'athlete'),
         supabase.from('clubs').select('id', { count: 'exact', head: true }),
-        supabase.from('tkd_events').select('id, title, type, status, start_date, location, max_participants, workflow_state').order('start_date', { ascending: true }).limit(20),
-        supabase.from('event_registrations').select('id, status, created_at, event_id').order('created_at', { ascending: false }).limit(200),
+        supabase.from('tkd_events').select('id, title, type:event_type, status, start_date:date_start, location:city, max_participants, workflow_state:status').order('date_start', { ascending: true }).limit(20),
+        supabase.from('event_registrations').select('id, status:registration_status, created_at, event_id').order('created_at', { ascending: false }).limit(200),
       ]);
 
       const totalAthletes = athletesRes.count ?? 0;

@@ -383,7 +383,7 @@ export default function AthleteMatchResultsPage() {
       // Get athlete name from user profile
       const { data: profile } = await supabase
         .from('user_profiles')
-        .select('full_name, first_name, last_name')
+        .select('full_name, first_name:full_name')
         .eq('id', user.id)
         .single();
 

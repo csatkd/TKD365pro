@@ -215,7 +215,7 @@ export default function DirectorResultsApprovalPage() {
       const { data: comps } = await supabase
         .from('competitions')
         .select('id, name, date_start, city, status, comp_type')
-        .in('status', ['results_ready', 'completed', 'active', 'results_pending', 'closed'])
+        .in('status', ['terminée', 'en cours'])
         .order('date_start', { ascending: false })
         .limit(30);
       if (comps) setCompetitions(comps);

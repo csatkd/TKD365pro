@@ -217,7 +217,7 @@ export default function AdminFederationExportsPage() {
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
         .from('clubs')
-        .select('region, name, status')
+        .select('region:district, name, status')
         .limit(200);
       rows = (data && data.length > 0) ? data.map((d) => ({
         'Région': d.region ?? '',
@@ -247,7 +247,7 @@ export default function AdminFederationExportsPage() {
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
         .from('user_profiles')
-        .select('full_name, license_number, club_name, belt_level, role')
+        .select('full_name, license_number:licence_no, role')
         .eq('role', 'athlete')
         .limit(200);
       rows = (data && data.length > 0) ? data.map((d) => ({

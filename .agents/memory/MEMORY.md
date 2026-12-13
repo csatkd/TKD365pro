@@ -1,1 +1,2 @@
-- [Next.js → Vite port](nextjs-port.md) — compat-module approach, scoped typecheck, known pre-existing Supabase enum 400.
+- [Next.js → Vite port](nextjs-port.md) — compat-module approach, scoped typecheck.
+- [Supabase schema drift](supabase-schema-drift.md) — pages queried wrong columns/enums/tables; live schema wins; how to audit; DB fixes go in supabase/fixes/.

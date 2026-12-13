@@ -505,7 +505,7 @@ export default function NotificationHubPage() {
       const { data, error } = await supabase
         .from('competition_workflow_notifications')
         .select('*, competitions(name)')
-        .order('created_at', { ascending: false })
+        .order('triggered_at', { ascending: false })
         .limit(30);
       if (!error && data) {
         setCompetitionUpdates(data.map((row: Record<string, unknown>) => {

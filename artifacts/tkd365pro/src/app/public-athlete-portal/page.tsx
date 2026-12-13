@@ -342,7 +342,7 @@ export default function PublicAthletePortalPage() {
     if (!selectedComp) { setCategories([]); return; }
     supabase
       .from('competition_categories')
-      .select('id,competition_id,name,comp_type,gender,min_age,max_age,min_weight,max_weight')
+      .select('id,competition_id,name,comp_type,gender,min_weight:weight_min,max_weight:weight_max')
       .eq('competition_id', selectedComp.id)
       .then(({ data }) => setCategories((data as CompetitionCategory[]) ?? []));
   }, [selectedComp, supabase]);

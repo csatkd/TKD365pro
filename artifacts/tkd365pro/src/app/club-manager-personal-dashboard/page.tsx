@@ -193,8 +193,8 @@ export default function ClubManagerPersonalDashboardPage() {
       if (athleteIds.length > 0) {
         const { data: rd } = await supabase
           .from('athlete_competition_entries')
-          .select(`id, athlete_id, registration_status, payment_status, category,
-            competition:competitions(id, title, comp_type, date_start, date_end, location, status)`)
+          .select(`id, athlete_id, registration_status:entry_status, payment_status, category,
+            competition:competitions(id, title:name, comp_type, date_start, date_end, location, status)`)
           .in('athlete_id', athleteIds)
           .order('created_at', { ascending: false });
         regsData = rd ?? [];
@@ -238,9 +238,9 @@ export default function ClubManagerPersonalDashboardPage() {
       const today = new Date().toISOString().split('T')[0];
       const { data: compData } = await supabase
         .from('competitions')
-        .select('id, title, comp_type, date_start, date_end, location, status')
+        .select('id, title:name, comp_type, date_start, date_end, location, status')
         .gte('date_start', today)
-        .in('status', ['publié', 'open', 'en_cours'])
+        .in('status', ['à venir', 'en cours'])
         .order('date_start', { ascending: true })
         .limit(20);
 

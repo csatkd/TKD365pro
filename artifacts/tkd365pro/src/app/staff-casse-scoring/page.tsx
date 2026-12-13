@@ -242,7 +242,7 @@ export default function StaffCasseScoringPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, date_start')
-        .eq('comp_type', 'Cassé')
+        .eq('comp_type', 'Casse')
         .order('date_start', { ascending: false });
       const list = data && data.length > 0 ? data : (await supabase.from('competitions').select('id, name, date_start').order('date_start', { ascending: false }).limit(20)).data || [];
       setCompetitions(list);

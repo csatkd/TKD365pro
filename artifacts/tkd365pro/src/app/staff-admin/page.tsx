@@ -452,7 +452,7 @@ export default function StaffAdminPage() {
     setLoading(true);
     const { data, error } = await supabase
       .from('participation_fees')
-      .select(`*, tkd_events(title), athletes(full_name), clubs(name)`)
+      .select(`*, tkd_events!participation_fees_event_id_fkey(title), athletes!participation_fees_athlete_id_fkey(full_name:name), clubs!participation_fees_club_id_fkey(name)`)
       .order('created_at', { ascending: false })
       .limit(200);
     if (error) toastError('Erreur chargement frais');

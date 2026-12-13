@@ -223,7 +223,7 @@ export default function TournamentPublicResultsPage() {
       const { data, error } = await supabase
         .from('competitions')
         .select('id, name, comp_type, date_start, date_end, city, status')
-        .in('status', ['completed', 'archived', 'published', 'results_published'])
+        .in('status', ['terminée', 'à venir'])
         .order('date_start', { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -270,9 +270,9 @@ export default function TournamentPublicResultsPage() {
       // Load bracket sessions (pools)
       const { data: bracketsData } = await supabase
         .from('bracket_generation_sessions')
-        .select('id, pool_label, discipline, age_category, gender, weight_min, weight_max, bracket_status, athlete_count')
+        .select('id, pool_label:category_name, discipline')
         .eq('competition_id', compId)
-        .order('pool_label', { ascending: true });
+        .order('category_name', { ascending: true });
 
       setStandings((standingsData ?? []) as FinalStanding[]);
       setBracketResults((bracketsData ?? []) as BracketResult[]);

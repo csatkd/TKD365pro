@@ -52,14 +52,13 @@ export default function CoachDashboardView() {
           .from('athletes')
           .select(`
             id,
-            full_name,
-            belt_level,
+            full_name:name,
+            belt_level:belt,
             category,
             status,
-            clubs:club_id (name)
-          `)
-          .eq('coach_id', profile!.id)
-          .order('full_name');
+            clubs:club_id (name)`)
+          .eq('coach', profile!.fullName ?? '')
+          .order('name');
 
         if (error) throw error;
 

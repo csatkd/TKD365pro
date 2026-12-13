@@ -162,10 +162,9 @@ export default function FederationPaymentOverviewPage() {
       .select(`
         id, label, fee_type, amount_due, amount_paid, payment_status,
         due_date, paid_date, payment_method, receipt_number, notes, created_at,
-        tkd_events ( title ),
-        athletes ( full_name ),
-        clubs ( name )
-      `)
+        tkd_events!participation_fees_event_id_fkey ( title ),
+        athletes!participation_fees_athlete_id_fkey ( full_name:name),
+        clubs!participation_fees_club_id_fkey ( name )`)
       .order('created_at', { ascending: false });
 
     if (!error && data) {

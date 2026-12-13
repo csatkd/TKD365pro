@@ -690,10 +690,10 @@ export default function AdminReportingDashboard() {
     try {
       // Competition revenue from competition_public_entries + competitions
       const [entriesRes, competitionsRes, athletesRes, gradeRes, clubsRes] = await Promise.all([
-        supabase.from('competition_public_entries').select('competition_id, payment_status, fee_amount').limit(200),
-        supabase.from('competitions').select('id, name, start_date').order('start_date', { ascending: false }).limit(10),
+        supabase.from('competition_public_entries').select('competition_id, payment_status, fee_amount:entry_fee').limit(200),
+        supabase.from('competitions').select('id, name, start_date:date_start').order('date_start', { ascending: false }).limit(10),
         supabase.from('athletes').select('id', { count: 'exact', head: true }),
-        supabase.from('grade_passages').select('belt_level, result').limit(200),
+        supabase.from('grade_passages').select('belt_level:target_belt, result:exam_result').limit(200),
         supabase.from('clubs').select('id, name').limit(20),
       ]);
 

@@ -157,8 +157,7 @@ export default function AthleteEventAssignmentsPage() {
             id, title, event_type, event_status, event_level,
             date_start, date_end, time_start, venue, city, organizer,
             participant_limit, participants_count, description, registration_deadline
-          )
-        `)
+          )`)
         .eq('athlete_id', athleteData.id)
         .order('assigned_at', { ascending: false });
 

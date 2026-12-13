@@ -137,14 +137,12 @@ export default function StaffRegistrationReviewPage() {
           payment_proof_url, payment_proof_status,
           weigh_in_status, weigh_in_id, weigh_in_measured_weight, weigh_in_declared_weight,
           weigh_in_category_confirmed, weigh_in_at,
-          athletes (
+          athletes!athlete_competition_entries_athlete_id_fkey (
             id,
             user_id,
-            user_profiles (full_name, role),
-            belt_config (name),
-            clubs (name)
-          )
-        `)
+            user_profiles!athletes_created_by_fkey (full_name, role),
+            belt_config (name:label),
+            clubs (name))`)
         .order('submitted_at', { ascending: false })
         .limit(200);
 
@@ -249,7 +247,7 @@ export default function StaffRegistrationReviewPage() {
           // Fetch athlete email from user_profiles via athletes table
           const { data: athleteData } = await supabase
             .from('athletes')
-            .select('user_profiles(email, full_name)')
+            .select('user_profiles!athletes_created_by_fkey(email, full_name)')
             .eq('id', entry.athlete_id)
             .single();
 

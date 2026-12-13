@@ -209,7 +209,7 @@ export default function AthleteCoachBracketDashboard() {
     const { data, error } = await supabase
       .from('competitions')
       .select('id, name, date_start, city, status, comp_type')
-      .in('status', ['active', 'registration_open', 'ongoing', 'published', 'completed'])
+      .in('status', ['en cours', 'à venir', 'terminée'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (!error && data) {

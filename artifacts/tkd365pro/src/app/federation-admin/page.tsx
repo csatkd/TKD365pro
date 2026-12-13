@@ -176,7 +176,7 @@ export default function FederationAdminPage() {
         supabase.from('user_profiles').select('*', { count: 'exact', head: true }).eq('role', 'athlete'),
         supabase.from('clubs').select('*', { count: 'exact', head: true }),
         supabase.from('competitions').select('*', { count: 'exact', head: true }),
-        supabase.from('competitions').select('*', { count: 'exact', head: true }).in('status', ['en cours', 'ouvert', 'inscription']),
+        supabase.from('competitions').select('*', { count: 'exact', head: true }).in('status', ['en cours', 'à venir']),
         supabase.from('user_profiles').select('*', { count: 'exact', head: true }).eq('is_active', false),
         supabase.from('event_registrations').select('*', { count: 'exact', head: true }),
         supabase.from('user_profiles').select('*', { count: 'exact', head: true }).in('role', ['federation', 'ligue', 'maitre', 'arbitre', 'coach']),
@@ -211,7 +211,7 @@ export default function FederationAdminPage() {
     try {
       const { data } = await supabase
         .from('competitions')
-        .select('id, name, competition_type, status, date_start, date_end, location, city, max_participants, registered_count, created_at')
+        .select('id, name, competition_type:comp_type, status, date_start, date_end, location, city, max_participants:capacity, registered_count:participants_count, created_at')
         .order('created_at', { ascending: false })
         .limit(60);
       setCompetitions(data ?? []);
@@ -241,7 +241,7 @@ export default function FederationAdminPage() {
     try {
       const { data } = await supabase
         .from('audit_logs')
-        .select('id, action, table_name, record_id, actor_id, actor_name, actor_code, changes, created_at')
+        .select('id, action:action_type, table_name:entity_type, record_id:entity_id, actor_id:user_id, actor_name:user_name, changes, created_at')
         .order('created_at', { ascending: false })
         .limit(60);
       setAuditLogs(data ?? []);

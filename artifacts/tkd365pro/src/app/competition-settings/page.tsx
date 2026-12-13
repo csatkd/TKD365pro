@@ -512,7 +512,7 @@ export default function CompetitionSettingsPage() {
     try {
       const [catRes, ruleRes] = await Promise.all([
         supabase.from('competition_categories').select('*').eq('competition_id', selectedCompId).order('name'),
-        supabase.from('competition_rules').select('*').eq('competition_id', selectedCompId).order('order_index'),
+        supabase.from('competition_rules').select('*').eq('competition_id', selectedCompId).order('sort_order'),
       ]);
       if (catRes.error) throw catRes.error;
       if (ruleRes.error) throw ruleRes.error;

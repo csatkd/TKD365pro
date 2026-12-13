@@ -59,9 +59,9 @@ export default function ClubManagerDashboardView() {
       try {
         const { data, error } = await supabase
           .from('tkd_events')
-          .select('id, title, event_type, status, start_date, end_date, location, max_participants, current_participants, level')
-          .eq('club_id', profile!.clubId)
-          .order('start_date', { ascending: false });
+          .select('id, title, event_type, status, start_date:date_start, end_date:date_end, location:city, max_participants, current_participants:participants_count')
+          .eq('created_by', profile!.id)
+          .order('date_start', { ascending: false });
 
         if (error) throw error;
         setEvents(data ?? []);

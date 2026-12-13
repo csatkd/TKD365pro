@@ -310,16 +310,16 @@ export default function AthleteDashboardCanonical() {
         // Live results from competition_final_results
         const { data: liveRes } = await supabase
           .from('competition_final_results')
-          .select('id, competition_id, athlete_name, category, discipline, rank_position, score, result_label, published_at, competition:competitions(name)')
+          .select('id, competition_id, athlete_name, category:category_name, discipline:event_type, rank_position:final_rank, score:total_score, published_at:updated_at, competition:competitions(name)')
           .or(`athlete_name.eq.${athleteData.name},athlete_license.eq.${athleteData.license_no ?? ''}`)
-          .order('published_at', { ascending: false })
+          .order('updated_at', { ascending: false })
           .limit(30);
         setLiveResults((liveRes as LiveResult[]) || []);
 
         // Certificates: stage_certificates + competition certificates
         const [stageCertRes, compCertRes] = await Promise.all([
-          supabase.from('stage_certificates').select('id, athlete_id, athlete_name, certificate_type, title:stage_title, issued_at:created_at, issued_by, formation_title:stage_title, download_url').or(`athlete_id.eq.${athleteData.id},athlete_name.eq.${athleteData.name}`).order('created_at', { ascending: false }),
-          supabase.from('competition_certificate_delivery_log').select('id, athlete_id, athlete_name, certificate_type, competition_name, issued_at, download_url').or(`athlete_id.eq.${athleteData.id},athlete_name.eq.${athleteData.name}`).order('issued_at', { ascending: false }),
+          supabase.from('stage_certificates').select('id, athlete_name:participant_name, title:stage_title, issued_at:created_at, formation_title:stage_title').or(`athlete_id.eq.${athleteData.id},athlete_name.eq.${athleteData.name}`).order('created_at', { ascending: false }),
+          supabase.from('competition_certificate_delivery_log').select('id, athlete_name, certificate_type, competition_name, issued_at:queued_at').or(`athlete_id.eq.${athleteData.id},athlete_name.eq.${athleteData.name}`).order('queued_at', { ascending: false }),
         ]);
 
         const allCerts: Certificate[] = [
@@ -355,7 +355,7 @@ export default function AthleteDashboardCanonical() {
       // Formations — fetch from tkd_events (type formation) or formations table
       const { data: formationsData } = await supabase
         .from('tkd_events')
-        .select('id, title, event_type, event_status, event_level, date_start, date_end, venue, city, description, organizer_name')
+        .select('id, title, event_type, event_status, event_level, date_start, date_end, venue, city, description, organizer_name:organizer')
         .eq('event_type', 'Formation')
         .order('date_start', { ascending: false })
         .limit(30);

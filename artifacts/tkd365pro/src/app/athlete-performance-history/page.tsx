@@ -205,8 +205,8 @@ export default function AthletePerformanceHistoryPage() {
       // Kyorugi final results
       const { data: kyoData } = await supabase
         .from('kyorugi_final_results')
-        .select('id,competition_id,category,rank_position,total_score,wins,losses,status,competitions(name,start_date)')
-        .eq('athlete_id', aid)
+        .select('id,competition_id,category:category_name,rank_position:final_rank,total_score,competitions(name,start_date:date_start)')
+        .eq('athlete_name', athleteData.name ?? '')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -228,8 +228,8 @@ export default function AthletePerformanceHistoryPage() {
       // Poomsae final results
       const { data: pooData } = await supabase
         .from('poomsae_final_results')
-        .select('id,competition_id,category,rank_position,total_score,status,competitions(name,start_date)')
-        .eq('athlete_id', aid)
+        .select('id,competition_id,category:category_name,rank_position:final_rank,total_score,competitions(name,start_date:date_start)')
+        .eq('athlete_name', athleteData.name ?? '')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -249,8 +249,8 @@ export default function AthletePerformanceHistoryPage() {
       // Cassé final results
       const { data: casData } = await supabase
         .from('casse_final_results')
-        .select('id,competition_id,category,rank_position,total_score,status,competitions(name,start_date)')
-        .eq('athlete_id', aid)
+        .select('id,competition_id,category:category_name,rank_position:final_rank,total_score,competitions(name,start_date:date_start)')
+        .eq('athlete_name', athleteData.name ?? '')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -269,9 +269,9 @@ export default function AthletePerformanceHistoryPage() {
 
       // Registrations: kyorugi
       const [kyoReg, pooReg, casReg] = await Promise.all([
-        supabase.from('kyorugi_registrations').select('id,status,created_at,competition_id,competitions(name,start_date)').eq('athlete_id', aid).order('created_at', { ascending: false }).limit(30),
-        supabase.from('poomsae_registrations').select('id,status,created_at,competition_id,competitions(name,start_date)').eq('athlete_id', aid).order('created_at', { ascending: false }).limit(30),
-        supabase.from('casse_registrations').select('id,status,created_at,competition_id,competitions(name,start_date)').eq('athlete_id', aid).order('created_at', { ascending: false }).limit(30),
+        supabase.from('kyorugi_registrations').select('id,status:registration_status,created_at,competition_id,competitions(name,start_date:date_start)').eq('athlete_id', aid).order('created_at', { ascending: false }).limit(30),
+        supabase.from('poomsae_registrations').select('id,status:registration_status,created_at,competition_id,competitions(name,start_date:date_start)').eq('athlete_license', athleteData.license_no ?? '').order('created_at', { ascending: false }).limit(30),
+        supabase.from('casse_registrations').select('id,status:registration_status,created_at,competition_id,competitions(name,start_date:date_start)').eq('athlete_license', athleteData.license_no ?? '').order('created_at', { ascending: false }).limit(30),
       ]);
 
       const allRegs: RegistrationEntry[] = [

@@ -99,28 +99,28 @@ export default function AIMatchingPanel({ context, className = '' }: AIMatchingP
       // Fetch recent athlete performance metrics
       const { data: metrics } = await supabase
         .from('athlete_performance_metrics')
-        .select('athlete_id, metric_type, metric_value, recorded_at')
-        .order('recorded_at', { ascending: false })
+        .select('athlete_id, metric_type:discipline, metric_value:avg_score, recorded_at:created_at')
+        .order('created_at', { ascending: false })
         .limit(20);
 
       // Fetch recent competition results
       const { data: results } = await supabase
         .from('competition_final_results')
-        .select('athlete_name, club_name, rank, discipline, competition_id')
+        .select('athlete_name, club_name:athlete_club, rank:final_rank, discipline:event_type, competition_id')
         .order('created_at', { ascending: false })
         .limit(15);
 
       // Fetch historical leaderboard
       const { data: leaderboard } = await supabase
         .from('historical_leaderboard')
-        .select('athlete_name, club_name, discipline, rank, points')
-        .order('points', { ascending: false })
+        .select('athlete_name, club_name, discipline:competition_type, rank:rank_position, points:total_points')
+        .order('total_points', { ascending: false })
         .limit(10);
 
       // Fetch athlete competition entries
       const { data: entries } = await supabase
         .from('athlete_competition_entries')
-        .select('athlete_id, competition_id, category, status')
+        .select('athlete_id, competition_id, category, status:entry_status')
         .limit(20);
 
       const summary: string[] = [];

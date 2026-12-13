@@ -359,7 +359,7 @@ export default function KyorugiJudgeSpectatorViewPage() {
       const [regRes, scoreRes, aggRes] = await Promise.all([
         supabase
           .from('kyorugi_registrations')
-          .select('id, competition_id, athlete_name, club_name, weight_category, age_category, gender, belt_rank, registration_status')
+          .select('id, competition_id, athlete_name, club_name, weight_category, age_category, gender:athlete_gender, belt_rank:belt_grade, registration_status')
           .eq('competition_id', selectedCompId)
           .order('athlete_name'),
         supabase

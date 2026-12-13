@@ -218,7 +218,7 @@ export default function EventPointagePage() {
 
     const { data, error } = await supabase
       .from('athletes')
-      .select('id, name, license_no, club, belt, status, weight_category')
+      .select('id, name, license_no, club, belt, status, weight_category:category')
       .eq('license_no', licenseNo)
       .maybeSingle();
 
@@ -296,7 +296,7 @@ export default function EventPointagePage() {
     setSearchLoading(true);
     const { data } = await supabase
       .from('athletes')
-      .select('id, name, license_no, club, belt, status, weight_category')
+      .select('id, name, license_no, club, belt, status, weight_category:category')
       .or(`name.ilike.%${q}%,license_no.ilike.%${q}%`)
       .limit(8);
     setSearchResults((data as Athlete[]) || []);

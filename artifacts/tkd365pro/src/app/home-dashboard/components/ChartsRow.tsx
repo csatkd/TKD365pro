@@ -130,7 +130,7 @@ export default function ChartsRow() {
     const supabase = createClient();
     const { data: beltPassData } = await supabase
       .from('grade_passages')
-      .select('belt_level, status');
+      .select('belt_level:target_belt, status:exam_result');
 
     if (beltPassData && beltPassData.length > 0) {
       const beltMap: Record<string, { total: number; passed: number }> = {};

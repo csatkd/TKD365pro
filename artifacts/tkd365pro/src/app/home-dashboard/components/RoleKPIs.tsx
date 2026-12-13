@@ -273,7 +273,7 @@ export default function RoleKPIs() {
       supabase.from('competitions').select('id, status'),
       supabase.from('ligues').select('id', { count: 'exact', head: true }),
       supabase.from('formations').select('id', { count: 'exact', head: true }),
-      supabase.from('grade_passages').select('id, status'),
+      supabase.from('grade_passages').select('id, status:exam_result'),
       supabase.from('training_sessions').select('id', { count: 'exact', head: true }),
       supabase.from('referee_assignments').select('id', { count: 'exact', head: true }),
       supabase.from('coach_athlete_roster').select('id', { count: 'exact', head: true }),

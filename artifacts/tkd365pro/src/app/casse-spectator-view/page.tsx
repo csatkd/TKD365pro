@@ -308,7 +308,7 @@ export default function CasseSpectatorViewPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, status, date_start, location')
-        .eq('comp_type', 'Cassé')
+        .eq('comp_type', 'Casse')
         .order('date_start', { ascending: false });
       if (data && data.length > 0) {
         setCompetitions(data);

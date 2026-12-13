@@ -214,8 +214,7 @@ export default function FederationRegistrationReviewPage() {
           club_id, club_name_manual, license_no, notes, registration_status,
           reviewed_by, reviewed_at, review_notes, rejection_reason, license_generated_at,
           created_at, discipline, category, weight_class, competition_level,
-          clubs(name)
-        `)
+          clubs(name)`)
         .order('created_at', { ascending: false });
 
       if (statusFilter !== 'all') {

@@ -336,7 +336,7 @@ export default function RefereeCompetitionHubPage() {
     if (!selectedCompId) return;
     const { data, error } = await supabase
       .from('kyorugi_matches')
-      .select('*, competition:competitions(name)')
+      .select('*, competition:competitions!kyorugi_matches_competition_id_fkey(name)')
       .eq('competition_id', selectedCompId)
       .order('tatami', { ascending: true })
       .order('match_number', { ascending: true });

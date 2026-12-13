@@ -194,7 +194,7 @@ export default function AthleteAnalyticsPage() {
   useEffect(() => { setMounted(true); fetchAthletes(); }, []);
 
   async function fetchAthletes() {
-    const { data } = await supabase.from('athletes').select('*').eq('status', 'active').order('name').limit(200);
+    const { data } = await supabase.from('athletes').select('*').eq('status', 'actif').order('name').limit(200);
     setAthletes(data || []);
     if (data && data.length > 0) selectAthlete(data[0]);
   }

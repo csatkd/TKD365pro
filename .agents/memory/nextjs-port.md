@@ -7,4 +7,3 @@ description: How the imported Next.js TKD365 app was ported and why; check befor
   **How to apply:** new pages go in `src/app/<route>/page.tsx` and are picked up automatically.
 - The full web typecheck OOMs at the default Node heap and has ~1200 pre-existing errors from the original app; the default typecheck is scoped on purpose.
   **Why:** the original app built with ignoreBuildErrors; root `pnpm run typecheck` must stay green.
-- The Supabase `competitions` query on the login screen returns 400 (`comp_status` enum has no `open`/`live`/`ongoing`) — pre-existing in the original app, not a port bug.

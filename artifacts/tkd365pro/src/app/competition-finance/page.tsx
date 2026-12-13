@@ -391,10 +391,9 @@ export default function CompetitionFinancePage() {
           id, event_id, athlete_id, club_id, fee_type, label,
           amount_due, amount_paid, payment_status, due_date, paid_date,
           payment_method, receipt_number, notes, created_at,
-          athletes(full_name),
-          clubs(name),
-          tkd_events(title)
-        `)
+          athletes!participation_fees_athlete_id_fkey(full_name:name),
+          clubs!participation_fees_club_id_fkey(name),
+          tkd_events!participation_fees_event_id_fkey(title)`)
         .order('created_at', { ascending: false });
 
       if (filterClub) query = query.eq('club_id', filterClub);
@@ -427,8 +426,7 @@ export default function CompetitionFinancePage() {
           athlete_count, subtotal, tax_rate, tax_amount, total_amount, amount_paid,
           invoice_status, payment_method, payment_date, payment_ref, notes, created_at,
           competitions(name),
-          clubs(name)
-        `)
+          clubs(name)`)
         .order('created_at', { ascending: false });
 
       if (filterCompetition) query = query.eq('competition_id', filterCompetition);

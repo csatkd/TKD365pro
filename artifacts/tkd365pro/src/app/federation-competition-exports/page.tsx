@@ -343,8 +343,8 @@ export default function FederationCompetitionExportsPage() {
     const supabase = createClient();
     supabase
       .from('competitions')
-      .select('id, name, discipline, start_date, location')
-      .order('start_date', { ascending: false })
+      .select('id, name, discipline:comp_type, start_date:date_start, location')
+      .order('date_start', { ascending: false })
       .then(({ data }) => {
         if (data && data.length > 0) {
           const mapped: Competition[] = data.map((c) => ({

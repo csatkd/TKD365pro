@@ -241,7 +241,7 @@ export default function CompetitionEntryPage() {
     setLoading(true);
     const { data } = await supabase
       .from('competitions')
-      .select('id, name, comp_type, date_start, date_end, location, registration_deadline, max_participants')
+      .select('id, name, comp_type, date_start, date_end, location, registration_deadline, max_participants:capacity')
       .order('date_start', { ascending: true });
     if (data) setCompetitions(data as Competition[]);
     setLoading(false);

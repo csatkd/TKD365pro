@@ -408,7 +408,7 @@ export default function FraisParticipationPage() {
   const loadRefs = useCallback(async () => {
     const [evRes, athRes, clubRes] = await Promise.all([
       supabase.from('tkd_events').select('id, title').order('title'),
-      supabase.from('athletes').select('id, full_name').order('full_name'),
+      supabase.from('athletes').select('id, full_name:name').order('name'),
       supabase.from('clubs').select('id, name').order('name'),
     ]);
     if (evRes.data)   setEvents(evRes.data);
@@ -424,10 +424,9 @@ export default function FraisParticipationPage() {
         .from('participation_fees')
         .select(`
           *,
-          tkd_events(title),
-          athletes(full_name),
-          clubs(name)
-        `)
+          tkd_events!participation_fees_event_id_fkey(title),
+          athletes!participation_fees_athlete_id_fkey(full_name:name),
+          clubs!participation_fees_club_id_fkey(name)`)
         .order('created_at', { ascending: false });
 
       if (error) throw error;

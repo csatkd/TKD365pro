@@ -673,10 +673,9 @@ export default function PaymentInvoicesPage() {
         amount_due, amount_paid, payment_status, due_date, paid_date,
         payment_method, receipt_number, payment_link, notes, created_by, created_at, updated_at,
         mobile_money_operator, mobile_money_phone, mobile_money_transaction_code,
-        tkd_events(title),
-        athletes(full_name),
-        clubs(name)
-      `, { count: 'exact' })
+        tkd_events!participation_fees_event_id_fkey(title),
+        athletes!participation_fees_athlete_id_fkey(full_name:name),
+        clubs!participation_fees_club_id_fkey(name)`, { count: 'exact' })
       .order('created_at', { ascending: false });
 
     if (search) {
@@ -692,7 +691,7 @@ export default function PaymentInvoicesPage() {
     const [feesRes, eventsRes, athletesRes, clubsRes] = await Promise.all([
       query,
       supabase.from('tkd_events').select('id, title').order('title'),
-      supabase.from('athletes').select('id, full_name').order('full_name'),
+      supabase.from('athletes').select('id, full_name:name').order('name'),
       supabase.from('clubs').select('id, name').order('name'),
     ]);
 

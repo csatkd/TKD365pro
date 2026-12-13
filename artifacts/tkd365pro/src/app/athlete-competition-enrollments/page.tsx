@@ -228,8 +228,8 @@ export default function AthleteCompetitionEnrollmentsPage() {
       // Fetch my registrations
       let regsQuery = supabase
         .from('athlete_competition_entries')
-        .select(`id, athlete_id, registration_status, payment_status, category, weight_category, age_category, created_at,
-          competition:competitions(id, title, comp_type, date_start, date_end, location, city, status)`)
+        .select(`id, athlete_id, registration_status:entry_status, payment_status, category, weight_category, age_category:belt_category, created_at,
+          competition:competitions(id, title:name, comp_type, date_start, date_end, location, city, status)`)
         .order('created_at', { ascending: false });
 
       if (athleteId) {
@@ -267,9 +267,9 @@ export default function AthleteCompetitionEnrollmentsPage() {
       const today = new Date().toISOString().split('T')[0];
       const { data: upcomingData } = await supabase
         .from('competitions')
-        .select('id, title, comp_type, date_start, date_end, location, city, status')
+        .select('id, title:name, comp_type, date_start, date_end, location, city, status')
         .gte('date_start', today)
-        .in('status', ['publié', 'open', 'en_cours'])
+        .in('status', ['à venir', 'en cours'])
         .order('date_start', { ascending: true })
         .limit(20);
 
@@ -295,7 +295,7 @@ export default function AthleteCompetitionEnrollmentsPage() {
       let resultsQuery = supabase
         .from('live_competition_results')
         .select(`id, competition_id, athlete_name, category, discipline, rank_position, score, result_label, published_at,
-          competition:competitions(id, title, date_start, location)`)
+          competition:competitions(id, title:name, date_start, location)`)
         .order('published_at', { ascending: false })
         .limit(50);
 

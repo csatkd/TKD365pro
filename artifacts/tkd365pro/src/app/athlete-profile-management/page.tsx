@@ -786,7 +786,7 @@ export default function AthleteProfileManagementPage() {
   }, [supabase]);
 
   const fetchCredentialTemplates = useCallback(async () => {
-    const { data } = await supabase.from('credential_templates').select('id,name,template_type,description').order('name');
+    const { data } = await supabase.from('credential_templates').select('id,name,template_type').order('name');
     setCredentialTemplates((data ?? []) as CredentialTemplate[]);
   }, [supabase]);
 
@@ -822,7 +822,7 @@ export default function AthleteProfileManagementPage() {
   const fetchAthleteCredentials = useCallback(async (athlete: Athlete) => {
     const { data } = await supabase
       .from('generated_credentials')
-      .select('id,template_id,recipient_name,issued_at,status,credential_templates(name,template_type)')
+      .select('id,template_id,recipient_name,issued_at,credential_templates(name,template_type)')
       .eq('recipient_name', athlete.name)
       .order('issued_at', { ascending: false });
     setAthleteCredentials((data ?? []) as GeneratedCredential[]);

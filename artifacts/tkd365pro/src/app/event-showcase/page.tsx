@@ -711,7 +711,7 @@ export default function EventShowcasePage() {
         const supabase = createClient();
         const { data: comps, error: compsErr } = await supabase
           .from('competitions')
-          .select('id, name, comp_type, status, date_start, date_end, location, city, level, capacity, participants_count, registration_deadline, description, organizer, entry_fee')
+          .select('id, name, comp_type, status, date_start, date_end, location, city, level, capacity, participants_count, registration_deadline, description:instance_notes, organizer, entry_fee')
           .order('date_start', { ascending: true });
         if (compsErr) throw compsErr;
 
@@ -738,7 +738,7 @@ export default function EventShowcasePage() {
           const ids = compList.map(c => c.id);
           const { data: cats } = await supabase
             .from('competition_categories')
-            .select('id, competition_id, name, gender, age_group, weight_class, min_age, max_age, min_weight, max_weight, max_participants, current_participants')
+            .select('id, competition_id, name, gender, age_group, weight_class, min_weight:weight_min, max_weight:weight_max, max_participants, current_participants')
             .in('competition_id', ids);
           const map: Record<string, Category[]> = {};
           (cats || []).forEach(cat => {

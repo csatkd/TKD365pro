@@ -231,8 +231,8 @@ export default function AdminExportCenterPage() {
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
         .from('competition_outcomes')
-        .select('rank_position, athlete_name, license_number, club_name, category_name, discipline, score_display, competition_name, competition_date, ligue')
-        .order('competition_date', { ascending: false })
+        .select(' athlete_name:winner_name, club_name:winner_club')
+        
         .limit(200);
 
       if (data && data.length > 0) {
@@ -336,8 +336,8 @@ export default function AdminExportCenterPage() {
       let rows: Record<string, unknown>[] = [];
       const { data } = await supabase
         .from('athlete_performance_metrics')
-        .select('athlete_name, license_number, club_name, coach_name, discipline, competitions_played, wins, losses, win_rate, medals_total, points_scored, points_conceded, grade_passages, current_belt, progression_label')
-        .order('athlete_name')
+        .select(' discipline, wins, losses, win_rate')
+        
         .limit(200);
 
       if (data && data.length > 0) {

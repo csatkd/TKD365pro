@@ -261,7 +261,7 @@ export default function FederationAdminDashboard() {
       supabase.from('user_profiles').select('id', { count: 'exact' }),
       supabase.from('clubs').select('id', { count: 'exact' }),
       supabase.from('user_profiles').select('id', { count: 'exact' }).eq('role', 'athlete'),
-      supabase.from('competitions').select('id', { count: 'exact' }).eq('status', 'terminé'),
+      supabase.from('competitions').select('id', { count: 'exact' }).eq('status', 'terminée'),
     ]);
     const activeEvCount = (evRes.data ?? []).filter(e => e.event_status === 'en cours' || e.event_status === 'publié').length;
     setStats({

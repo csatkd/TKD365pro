@@ -155,8 +155,7 @@ export default function CoachTeamDashboardPage() {
         id,
         athlete_id,
         assigned_at,
-        athlete:athletes(id, name, license_no, club, belt, status, age, gender, category, weight)
-      `)
+        athlete:athletes(id, name, license_no, club, belt, status, age, gender, category, weight)`)
       .eq('is_active', true)
       .order('assigned_at', { ascending: false });
     if (error) { toastError('Erreur chargement athlètes'); return; }
@@ -182,8 +181,7 @@ export default function CoachTeamDashboardPage() {
       .select(`
         id, club_name, club_city, competition_id, dossier_status, payment_status,
         total_fee, amount_paid, contact_name, contact_email, submitted_at,
-        competition:competitions(id, title, date_start)
-      `)
+        competition:competitions(id, title:name, date_start)`)
       .order('created_at', { ascending: false });
     if (error) { toastError('Erreur chargement dossiers'); return; }
     setDossiers((data || []).map((d: any) => ({
@@ -228,9 +226,8 @@ export default function CoachTeamDashboardPage() {
       .from('participation_fees')
       .select(`
         id, label, amount_due, amount_paid, payment_status, due_date, fee_type,
-        athlete:athletes(name),
-        event:tkd_events(title)
-      `)
+        athlete:athletes!participation_fees_athlete_id_fkey(name),
+        event:tkd_events!participation_fees_event_id_fkey(title)`)
       .order('created_at', { ascending: false });
     if (error) { toastError('Erreur chargement frais'); return; }
     setFees((data || []).map((f: any) => ({
@@ -252,8 +249,7 @@ export default function CoachTeamDashboardPage() {
       .from('club_registration_documents')
       .select(`
         id, dossier_id, document_type, document_name, file_url, is_required, is_validated, created_at,
-        dossier:club_competition_dossiers(club_name, competition:competitions(title))
-      `)
+        dossier:club_competition_dossiers(club_name, competition:competitions(title:name))`)
       .order('created_at', { ascending: false });
     if (error) { toastError('Erreur chargement documents'); return; }
     setDocuments((data || []).map((d: any) => ({

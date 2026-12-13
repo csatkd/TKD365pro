@@ -141,7 +141,7 @@ export default function CompetitionArchiveGatePage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, date_start, date_end, city, venue, status, comp_type, level')
-        .eq('status', 'published')
+        .eq('status', 'à venir')
         .order('date_start', { ascending: false });
       setCompetitions(data ?? []);
     } catch {
@@ -210,9 +210,9 @@ export default function CompetitionArchiveGatePage() {
       // Load participants from event_registrations
       const { data: regData } = await supabase
         .from('event_registrations')
-        .select('athlete_name, club_name, category, event_type')
-        .eq('competition_id', compId)
-        .eq('payment_status', 'validated');
+        .select('athlete_name:full_name, club_name, category:weight_category')
+        .eq('event_id', compId)
+        .eq('registration_status', 'approved');
 
       // Enrich with final rank/medal
       const participantList: ParticipantEntry[] = (regData ?? []).map(r => {

@@ -389,7 +389,7 @@ export default function KyorugiMatchRegistrationPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, date_start, comp_type')
-        .in('comp_type', ['kyorugi', 'mixed', 'Kyorugi'])
+        .in('comp_type', ['Kyorugi'])
         .order('date_start', { ascending: false })
         .limit(50);
       if (data && data.length > 0) {

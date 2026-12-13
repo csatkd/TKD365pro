@@ -283,8 +283,8 @@ export default function AthleteProfilePage() {
     try {
       const { data: regData } = await supabase
         .from('event_registrations')
-        .select('id, competition_id, athlete_name, category_name, registration_status, payment_status, created_at')
-        .ilike('athlete_name', `%${athlete.name}%`)
+        .select('id, competition_id:event_id, athlete_name:full_name, category_name:weight_category, registration_status, created_at')
+        .ilike('full_name', `%${athlete.name}%`)
         .order('created_at', { ascending: false })
         .limit(20);
       setEventRegistrations((regData as EventRegistration[]) || []);

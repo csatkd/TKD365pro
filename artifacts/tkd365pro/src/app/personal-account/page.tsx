@@ -186,7 +186,7 @@ export default function PersonalAccountPage() {
       // Load from user_profiles
       const { data: upData } = await supabase
         .from('user_profiles')
-        .select('phone, address, position')
+        .select('phone')
         .eq('id', profile.id)
         .single();
 

@@ -111,7 +111,7 @@ export default function CasseRegistrationManagementPage() {
   const fetchData = useCallback(async () => {
     setLoading(true);
     const [compRes, regRes] = await Promise.all([
-      supabase.from('competitions').select('*').eq('comp_type', 'Cassé').order('date_start', { ascending: false }),
+      supabase.from('competitions').select('*').eq('comp_type', 'Casse').order('date_start', { ascending: false }),
       supabase.from('casse_registrations').select('*').order('created_at', { ascending: false }),
     ]);
     if (compRes.data) {

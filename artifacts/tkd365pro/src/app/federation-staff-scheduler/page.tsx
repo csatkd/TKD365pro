@@ -219,7 +219,7 @@ export default function FederationStaffSchedulerPage() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, comp_type, status, date_start, date_end, city')
-      .in('status', ['draft', 'published', 'registration_open', 'registration_closed', 'in_progress'])
+      .in('status', ['à venir', 'en cours'])
       .order('date_start', { ascending: true });
     setCompetitions(data ?? []);
     if (data && data.length > 0 && !selectedComp) setSelectedComp(data[0]);
@@ -254,8 +254,7 @@ export default function FederationStaffSchedulerPage() {
         .select(`
           id, competition_id, arbiter_id, tatami_number, discipline, role,
           time_start, time_end, status, notes, conflict_detected, conflict_reason, created_at,
-          arbiters(id, full_name, email, certification_level, club_name, availability_status, specialties)
-        `)
+          arbiters(id, full_name, email, certification_level, club_name, availability_status, specialties)`)
         .eq('competition_id', compId)
         .order('tatami_number', { ascending: true });
 

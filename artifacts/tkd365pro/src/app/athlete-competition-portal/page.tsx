@@ -282,8 +282,8 @@ export default function AthleteCompetitionPortalPage() {
 
       const { data: compsData } = await supabase
         .from('competitions')
-        .select('id, name, discipline, level, date_start, date_end, registration_deadline, venue, city, status, global_capacity, organizer, description, require_medical_cert, require_licence, contact_email, is_public')
-        .eq('status', 'open')
+        .select('id, name, discipline:comp_type, level, date_start, date_end, registration_deadline, venue, city, status, global_capacity:capacity, organizer, description:instance_notes, require_medical_cert, require_licence, contact_email, is_public')
+        .eq('status', 'à venir')
         .eq('is_public', true)
         .order('date_start', { ascending: true });
 
@@ -291,9 +291,9 @@ export default function AthleteCompetitionPortalPage() {
         const compIds = compsData.map((c: any) => c.id);
         const { data: regCounts } = await supabase
           .from('event_registrations')
-          .select('competition_id')
-          .in('competition_id', compIds)
-          .eq('status', 'confirmed');
+          .select('competition_id:event_id')
+          .in('event_id', compIds)
+          .eq('registration_status', 'approved');
 
         const countMap: Record<string, number> = {};
         (regCounts || []).forEach((r: any) => {
@@ -306,14 +306,14 @@ export default function AthleteCompetitionPortalPage() {
 
       const { data: catsData } = await supabase
         .from('competition_categories')
-        .select('id, competition_id, name, gender, age_group, bracket_format, max_participants, entry_fee, registration_deadline')
+        .select('id, competition_id, name, gender, age_group, bracket_format:bracket_type, max_participants')
         .order('name', { ascending: true });
 
       if (catsData && catsData.length > 0) {
         const { data: catCounts } = await supabase
           .from('event_registrations')
-          .select('category_id')
-          .eq('status', 'confirmed');
+          .select('id')
+          .eq('registration_status', 'approved');
         const catMap: Record<string, number> = {};
         (catCounts || []).forEach((r: any) => {
           if (r.category_id) catMap[r.category_id] = (catMap[r.category_id] || 0) + 1;
@@ -326,7 +326,7 @@ export default function AthleteCompetitionPortalPage() {
       if (user) {
         const { data: ath } = await supabase
           .from('athletes')
-          .select('id, full_name, tkd_code, club_name:clubs(name), belt, gender, date_of_birth')
+          .select('id, full_name:name, tkd_code:license_no, club_name:clubs(name), belt, gender, date_of_birth')
           .eq('user_id', user.id)
           .single();
 

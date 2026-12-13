@@ -226,7 +226,7 @@ function EventsTab() {
     const { data, error } = await supabase
       .from('tkd_events')
       .select('*')
-      .order('start_date', { ascending: false });
+      .order('date_start', { ascending: false });
     if (!error) setEvents(data ?? []);
     setLoading(false);
   }, [supabase]);
@@ -1228,9 +1228,8 @@ function RegistrationReviewTab() {
       .select(`
         *,
         competition:competitions(name, comp_type, date_start),
-        athlete:athletes(name, belt, license_no, club),
-        category:competition_categories(name, discipline, gender, age_group, weight_class)
-      `)
+        athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, belt, license_no, club),
+        category:competition_categories(name, discipline:comp_type, gender, age_group, weight_class)`)
       .order('submitted_at', { ascending: false });
     if (!error) setEntries(data ?? []);
     setLoading(false);
@@ -1669,7 +1668,7 @@ function RegistrationsTab() {
   const load = useCallback(async () => {
     setLoading(true);
     const [rResult, eResult] = await Promise.all([
-      supabase.from('event_registrations').select('*, event:tkd_events(title)').order('registration_date', { ascending: false }),
+      supabase.from('event_registrations').select('*, event:tkd_events!event_registrations_event_id_fkey(title)').order('submitted_at', { ascending: false }),
       supabase.from('tkd_events').select('id, title').order('title'),
     ]);
     setRegs(rResult.data ?? []);

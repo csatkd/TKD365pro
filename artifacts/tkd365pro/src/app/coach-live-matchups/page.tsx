@@ -381,8 +381,8 @@ export default function CoachLiveMatchupsPage() {
     const today = new Date().toISOString().split('T')[0];
     const { data } = await supabase
       .from('competitions')
-      .select('id, title, date_start, status, discipline')
-      .in('status', ['en_cours', 'publié', 'active', 'open', 'locked'])
+      .select('id, title:name, date_start, status, discipline:comp_type')
+      .in('status', ['en cours', 'à venir'])
       .gte('date_start', new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0])
       .order('date_start', { ascending: false })
       .limit(20);

@@ -324,7 +324,7 @@ export default function StaffAthleteImportPage() {
 
   const loadBulkAthletes = useCallback(async () => {
     setBulkLoading(true);
-    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, approval_status').order('name');
+    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, approval_status:status').order('name');
     if (bulkFilter !== 'all') query.eq('approval_status', bulkFilter);
     const { data, error } = await query.limit(200);
     if (error) {
@@ -372,7 +372,7 @@ export default function StaffAthleteImportPage() {
 
   const loadReassignAthletes = useCallback(async () => {
     setReassignLoading(true);
-    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, approval_status').order('name').limit(300);
+    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, approval_status:status').order('name').limit(300);
     if (reassignFilter) query.eq('category', reassignFilter);
     const { data, error } = await query;
     if (error) {

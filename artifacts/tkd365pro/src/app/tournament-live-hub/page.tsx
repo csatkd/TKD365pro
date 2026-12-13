@@ -491,7 +491,7 @@ export default function TournamentLiveHubPage() {
     const { data, error } = await supabase
       .from('competitions')
       .select('id, name, date_start, city, status')
-      .in('status', ['active', 'ongoing', 'published', 'in_progress', 'registration_open', 'registration_closed'])
+      .in('status', ['en cours', 'à venir'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (!error && data) {
@@ -517,8 +517,8 @@ export default function TournamentLiveHubPage() {
     if (!compId) return;
     const { data, error } = await supabase
       .from('bracket_pools')
-      .select('*')
-      .eq('competition_id', compId)
+      .select('*, bracket_configs!inner(competition_id)')
+      .eq('bracket_configs.competition_id', compId)
       .order('pool_number', { ascending: true });
     if (!error && data) setPools(data);
   }, [supabase]);

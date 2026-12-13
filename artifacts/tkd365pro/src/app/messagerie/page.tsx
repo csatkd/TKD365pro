@@ -719,9 +719,7 @@ export default function MessageriePage() {
           *,
           participants:conversation_participants(
             id, conversation_id, user_id, joined_at, last_read_at,
-            user_profiles(id, full_name, role, tkd_code)
-          )
-        `)
+            user_profiles(id, full_name, role, tkd_code))`)
         .in('id', convIds)
         .order('last_message_at', { ascending: false });
 

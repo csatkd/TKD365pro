@@ -189,11 +189,10 @@ export default function CompetitionPaymentManagementPage() {
           payment_date,
           competitions (
             id,
-            title,
-            start_date,
+            title:name,
+            start_date:date_start,
             location
-          )
-        `)
+          )`)
         .order('created_at', { ascending: false });
 
       if (dossierError) throw dossierError;
@@ -307,13 +306,11 @@ export default function CompetitionPaymentManagementPage() {
           receipt_number,
           notes,
           label,
-          tkd_events (
+          tkd_events!participation_fees_event_id_fkey (
             id,
             title,
-            start_date,
-            location
-          )
-        `)
+            start_date:date_start,
+            location:city)`)
         .order('created_at', { ascending: false });
 
       // Merge participation_fees into compMap using event_id as key
@@ -428,8 +425,7 @@ export default function CompetitionPaymentManagementPage() {
             payment_reference,
             payment_date,
             payment_status
-          )
-        `)
+          )`)
         .eq('competition_id', compId)
         .order('created_at', { ascending: false });
 
@@ -477,16 +473,15 @@ export default function CompetitionPaymentManagementPage() {
           paid_date,
           notes,
           created_at,
-          athletes (
+          athletes!participation_fees_athlete_id_fkey (
             id,
-            full_name,
+            full_name:name,
             license_no
           ),
-          clubs (
+          clubs!participation_fees_club_id_fkey (
             id,
             name
-          )
-        `)
+          )`)
         .eq('event_id', compId)
         .order('created_at', { ascending: false });
 

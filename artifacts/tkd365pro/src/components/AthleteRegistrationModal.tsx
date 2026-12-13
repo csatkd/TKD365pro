@@ -113,8 +113,8 @@ export default function AthleteRegistrationModal({ event, onClose }: AthleteRegi
     try {
       let query = supabase
         .from('athletes')
-        .select('id, full_name, belt_level, category, weight_category, clubs:club_id(name)')
-        .order('full_name');
+        .select('id, full_name:name, belt_level:belt, category, weight_category:category, clubs:club_id(name)')
+        .order('name');
 
       // Coaches see only their own athletes; club managers see club athletes
       if (profile.role === 'coach') {

@@ -195,8 +195,7 @@ export default function AthleteComprehensiveProfilePage() {
           .select(`
             id, full_name, current_belt, exam_score, exam_grade, exam_decision,
             result_notes, belt_promoted, result_published,
-            session:belt_exam_sessions(title, exam_date, target_belt_id, location)
-          `)
+            session:belt_exam_sessions(title, exam_date, target_belt_id, location)`)
           .or(`athlete_id.eq.${athlete.id},full_name.ilike.%${athlete.name}%`)
           .order('created_at', { ascending: false }),
 
@@ -205,8 +204,7 @@ export default function AthleteComprehensiveProfilePage() {
           .from('session_attendances')
           .select(`
             id, attended, performance, coach_notes, created_at,
-            session:training_sessions(title, session_type, session_status, created_at)
-          `)
+            session:training_sessions(title, session_type, session_status, created_at)`)
           .eq('athlete_id', athlete.id)
           .order('created_at', { ascending: false })
           .limit(50),

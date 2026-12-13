@@ -109,7 +109,7 @@ export default function AccountProfilePage() {
       const supabase = createClient();
       const { data } = await supabase
         .from('audit_logs')
-        .select('id, created_at, action, ip_address, user_agent, entity_type')
+        .select('id, created_at, action:action_type, ip_address, entity_type')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(10);

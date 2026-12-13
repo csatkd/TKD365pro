@@ -657,7 +657,7 @@ function FederationSettingsTab() {
     try {
       const [fedRes, liguesRes] = await Promise.all([
         supabase.from('federations').select('*').limit(1).single(),
-        supabase.from('ligues').select('id, name, region, is_active').order('name'),
+        supabase.from('ligues').select('id, name, region').order('name'),
       ]);
       if (fedRes.data) { setFederation(fedRes.data); setForm(fedRes.data); }
       if (liguesRes.data) setLigues(liguesRes.data);

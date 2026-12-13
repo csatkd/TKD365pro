@@ -145,7 +145,7 @@ export default function EventReportsPage() {
 
   useEffect(() => {
     const fetchComps = async () => {
-      const { data } = await supabase.from('competitions').select('id, name, date_start, date_end, location, competition_type').order('date_start', { ascending: false });
+      const { data } = await supabase.from('competitions').select('id, name, date_start, date_end, location, competition_type:comp_type').order('date_start', { ascending: false });
       if (data) setCompetitions(data as Competition[]);
     };
     fetchComps();

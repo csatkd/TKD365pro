@@ -92,7 +92,7 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
         .limit(6),
       supabase
         .from('bracket_approval_requests')
-        .select('id, competition_name, category, status')
+        .select('id, competition_name, category, status:approval_status')
         .ilike('competition_name', pattern)
         .limit(6),
     ]);

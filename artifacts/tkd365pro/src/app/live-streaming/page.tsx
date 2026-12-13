@@ -347,7 +347,7 @@ export default function LiveStreamingPage() {
       const { data: kyo, error: kyoError } = await supabase
         .from('kyorugi_matches')
         .select('*')
-        .order('scheduled_at', { ascending: true });
+        .order('scheduled_time', { ascending: true });
 
       if (kyoError) throw kyoError;
       setMatches(kyo || []);
@@ -356,7 +356,7 @@ export default function LiveStreamingPage() {
       const { data: br, error: brError } = await supabase
         .from('bracket_progressions')
         .select('*')
-        .order('scheduled_at', { ascending: true });
+        .order('advanced_at', { ascending: true });
 
       if (brError) throw brError;
       setBrackets(br || []);

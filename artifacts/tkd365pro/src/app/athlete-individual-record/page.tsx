@@ -219,7 +219,7 @@ export default function AthleteIndividualRecordPage() {
         supabase
           .from('season_athlete_rankings')
           .select('*')
-          .eq('athlete_id', athlete.id)
+          .eq('athlete_name', athlete.name ?? '')
           .order('season', { ascending: false }),
       ]);
       setCompetitionEntries((compRes.data || []) as CompetitionEntry[]);

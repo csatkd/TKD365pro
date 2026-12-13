@@ -652,8 +652,8 @@ export default function FederationExportsPage() {
     const supabase = createClient();
     let query = supabase
       .from('competition_final_results')
-      .select('rank_position, athlete_name, license_number, club_name, category_name, score_display, discipline, competition_name, competition_date, result_status')
-      .order('competition_date', { ascending: false })
+      .select('rank_position:final_rank, athlete_name, club_name:athlete_club, category_name, score_display:total_score, discipline:event_type')
+      
       .limit(500);
 
     if (filters.discipline) query = query.eq('discipline', filters.discipline);
@@ -683,7 +683,7 @@ export default function FederationExportsPage() {
     const supabase = createClient();
     const { data, error } = await supabase
       .from('historical_leaderboard')
-      .select('rank_position, club_name, ligue_name, gold_medals, silver_medals, bronze_medals, total_medals, total_points, competitions_count')
+      .select('rank_position, club_name, ligue_name, gold_medals, silver_medals, bronze_medals, total_points, competitions_count:total_competitions')
       .order('rank_position', { ascending: true })
       .limit(200);
 
@@ -706,7 +706,7 @@ export default function FederationExportsPage() {
     const supabase = createClient();
     let query = supabase
       .from('user_profiles')
-      .select('full_name, license_number, club_name, ligue_name, weight_category, gender, belt_level, approval_status, competitions_count, medals_count, ranking_points')
+      .select('full_name, license_number:licence_no')
       .eq('role', 'athlete')
       .order('full_name')
       .limit(500);

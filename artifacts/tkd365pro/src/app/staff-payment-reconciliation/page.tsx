@@ -187,8 +187,7 @@ export default function StaffPaymentReconciliationPage() {
           submitter_email, created_at,
           competition_entry_payments (
             id, payment_method, payment_ref, payment_date, amount, notes
-          )
-        `)
+          )`)
         .order('created_at', { ascending: false });
 
       if (error) throw error;

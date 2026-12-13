@@ -475,8 +475,8 @@ export default function NotificationsDashboardPage() {
 
     const { data: brackets } = await supabase
       .from('bracket_approval_requests')
-      .select('id, competition_id, status, created_at, competitions(name)')
-      .eq('status', 'pending')
+      .select('id, competition_id, status:approval_status, created_at, competitions(name)')
+      .eq('approval_status', 'pending')
       .order('created_at', { ascending: false })
       .limit(10);
 
@@ -519,7 +519,7 @@ export default function NotificationsDashboardPage() {
 
     const { data: regs } = await supabase
       .from('athlete_registrations')
-      .select('id, athlete_id, status, created_at, athletes(full_name)')
+      .select('id, athlete_id, status, created_at, athletes(full_name:name)')
       .eq('status', 'pending')
       .order('created_at', { ascending: false })
       .limit(10);

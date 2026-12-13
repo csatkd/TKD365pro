@@ -334,7 +334,7 @@ export default function AthleteCoachLiveScoresPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, status, date_start, location')
-        .in('status', ['active', 'ongoing', 'published', 'in_progress', 'registration_open', 'registration_closed', 'draw_done', 'bracket_approved', 'tatami_assigned', 'scoring'])
+        .in('status', ['en cours', 'à venir'])
         .order('date_start', { ascending: false })
         .limit(20);
       if (data && data.length > 0) {
@@ -370,9 +370,9 @@ export default function AthleteCoachLiveScoresPage() {
           .order('match_number', { ascending: true }),
         supabase
           .from('athlete_competition_entries')
-          .select('id, competition_id, athlete_name, club_name, belt_grade, age_category, poomsae_pattern, registration_status')
+          .select('id, competition_id, belt_grade:belt_category, age_category:belt_category, registration_status:entry_status')
           .eq('competition_id', selectedComp)
-          .in('registration_status', ['approved', 'confirmed']),
+          .in('entry_status', ['approved', 'confirmed']),
         supabase
           .from('poomsae_judge_scores')
           .select('id, registration_id, round_number, judge_number, score_accuracy, score_presentation, technique_quality, deductions, is_locked, updated_at')

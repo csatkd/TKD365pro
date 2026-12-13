@@ -232,8 +232,8 @@ export default function ClubManagerPage() {
   const fetchAthletes = useCallback(async () => {
     const { data, error } = await supabase
       .from('athletes')
-      .select('id, full_name, belt_grade, gender, weight_category, age_category, status, club_name, license_number, created_at')
-      .order('full_name', { ascending: true });
+      .select('id, full_name:name, belt_grade:belt, gender, weight_category:category, age_category:category, status, club_name:club, license_number:license_no, created_at')
+      .order('name', { ascending: true });
     if (error) { addToast({ type: 'error', message: 'Erreur chargement athlètes' }); return; }
     setAthletes((data || []).map((a: any) => ({
       id: a.id,
@@ -252,7 +252,7 @@ export default function ClubManagerPage() {
   const fetchFees = useCallback(async () => {
     const { data, error } = await supabase
       .from('participation_fees')
-      .select(`id, label, fee_type, amount_due, amount_paid, payment_status, due_date, paid_date, athletes(full_name), tkd_events(title)`)
+      .select(`id, label, fee_type, amount_due, amount_paid, payment_status, due_date, paid_date, athletes!participation_fees_athlete_id_fkey(full_name:name), tkd_events!participation_fees_event_id_fkey(title)`)
       .order('created_at', { ascending: false });
     if (error) { addToast({ type: 'error', message: 'Erreur chargement frais' }); return; }
     setFees((data || []).map((f: any) => ({
@@ -267,7 +267,7 @@ export default function ClubManagerPage() {
   const fetchRegistrations = useCallback(async () => {
     const { data, error } = await supabase
       .from('event_registrations')
-      .select(`id, full_name, email, club_name, belt_grade, weight_category, age_category, registration_status, submitted_at, tkd_events(title, event_date)`)
+      .select(`id, full_name, email, club_name, belt_grade, weight_category, age_category, registration_status, submitted_at, tkd_events!event_registrations_event_id_fkey(title)`)
       .order('submitted_at', { ascending: false });
     if (error) { addToast({ type: 'error', message: 'Erreur chargement inscriptions' }); return; }
     setRegistrations((data || []).map((r: any) => ({
@@ -281,12 +281,14 @@ export default function ClubManagerPage() {
   const fetchPerformance = useCallback(async () => {
     const { data, error } = await supabase
       .from('match_scores')
-      .select(`id, winner_id, loser_id, category, winner:athletes!match_scores_winner_id_fkey(id, full_name), loser:athletes!match_scores_loser_id_fkey(id, full_name)`);
+      .select('id, winner_athlete_id, athlete_red_id, athlete_blue_id, athlete_red_name, athlete_blue_name, category:category_name');
     if (error) { addToast({ type: 'error', message: 'Erreur chargement performances' }); return; }
     const map: Record<string, { name: string; wins: number; losses: number; category: string | null }> = {};
     (data || []).forEach((m: any) => {
-      const wId = m.winner_id; const lId = m.loser_id;
-      const wName = m.winner?.full_name ?? 'Inconnu'; const lName = m.loser?.full_name ?? 'Inconnu';
+      const wId = m.winner_athlete_id;
+      const lId = !wId ? null : (wId === m.athlete_red_id ? m.athlete_blue_id : m.athlete_red_id);
+      const wName = (wId === m.athlete_red_id ? m.athlete_red_name : m.athlete_blue_name) ?? 'Inconnu';
+      const lName = (wId === m.athlete_red_id ? m.athlete_blue_name : m.athlete_red_name) ?? 'Inconnu';
       if (wId) { if (!map[wId]) map[wId] = { name: wName, wins: 0, losses: 0, category: m.category }; map[wId].wins += 1; }
       if (lId) { if (!map[lId]) map[lId] = { name: lName, wins: 0, losses: 0, category: m.category }; map[lId].losses += 1; }
     });

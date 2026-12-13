@@ -210,7 +210,7 @@ export default function ArbiterTatamiAssignmentPage() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, comp_type, status, date_start, date_end, city')
-      .in('status', ['brouillon', 'publié', 'inscriptions_ouvertes', 'en_cours', 'terminé'])
+      .in('status', ['à venir', 'en cours', 'terminée'])
       .order('date_start', { ascending: false })
       .limit(50);
     setCompetitions(data ?? []);
@@ -238,7 +238,7 @@ export default function ArbiterTatamiAssignmentPage() {
         .select('*')
         .eq('competition_id', competitionId)
         .order('tatami_number')
-        .order('time_start');
+        .order('scheduled_time');
 
       // Load arbiter assignments from arbiter_availability_slots
       const { data: arbiterSlots } = await supabase

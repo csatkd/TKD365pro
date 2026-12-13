@@ -117,8 +117,8 @@ export default function AnalyticsDashboardPage() {
       // Fetch competitions
       const { data: compData } = await supabase
         .from('competitions')
-        .select('id, type, status, start_date, current_participants, max_participants')
-        .order('start_date', { ascending: true });
+        .select('id, type:comp_type, status, start_date:date_start, current_participants:participants_count, max_participants:capacity')
+        .order('date_start', { ascending: true });
 
       if (compData && compData.length > 0) {
         // Build monthly trends
@@ -183,7 +183,7 @@ export default function AnalyticsDashboardPage() {
       // Fetch belt progression
       const { data: gradeData } = await supabase
         .from('grade_passages')
-        .select('belt_level, status');
+        .select('belt_level:target_belt, status:exam_result');
 
       if (gradeData && gradeData.length > 0) {
         const beltMap: Record<string, { total: number; promoted: number }> = {};

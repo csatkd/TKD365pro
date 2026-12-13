@@ -135,7 +135,7 @@ export default function AthleteRegistrationProfile() {
   }, [supabase]);
 
   const loadBelts = useCallback(async () => {
-    const { data } = await supabase.from('belt_config').select('id, belt_name, belt_color, rank_order').order('rank_order');
+    const { data } = await supabase.from('belt_config').select('id, belt_name:label, belt_color:hex_color, rank_order:display_order').order('display_order');
     if (data) setBelts(data);
   }, [supabase]);
 
@@ -169,7 +169,7 @@ export default function AthleteRegistrationProfile() {
     if (!user) return;
     const { data } = await supabase
       .from('athletes')
-      .select('id, full_name, license_no, club_id, belt_id, gender, birth_date, weight_kg, phone, emergency_contact')
+      .select('id, full_name:name, license_no, club_id, belt_id, gender, birth_date:date_of_birth, weight_kg:weight, phone, emergency_contact')
       .eq('user_id', user.id)
       .maybeSingle();
     if (data) {

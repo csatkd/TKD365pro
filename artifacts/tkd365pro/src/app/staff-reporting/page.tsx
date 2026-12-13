@@ -191,7 +191,7 @@ export default function StaffReportingPage() {
       let rows: Record<string, unknown>[] = [];
 
       if (section === 'competitions') {
-        const { data } = await supabase.from('competitions').select('name,competition_type,start_date,end_date,venue,status,max_participants').order('start_date', { ascending: false }).limit(50);
+        const { data } = await supabase.from('competitions').select('name,competition_type:comp_type,start_date:date_start,end_date:date_end,venue,status,max_participants:capacity').order('date_start', { ascending: false }).limit(50);
         if (data && data.length > 0) {
           rows = data.map((d) => ({
             'Nom': d.name, 'Type': d.competition_type ?? '—', 'Date début': d.start_date ?? '—',
@@ -200,7 +200,7 @@ export default function StaffReportingPage() {
           }));
         }
       } else if (section === 'athletes') {
-        const { data } = await supabase.from('athletes').select('license_number,full_name,club,belt_rank,weight_category,status').limit(50);
+        const { data } = await supabase.from('athletes').select('license_number:license_no,full_name:name,club,belt_rank:belt,weight_category:category,status').limit(50);
         if (data && data.length > 0) {
           rows = data.map((d) => ({
             'Licence': d.license_number ?? '—', 'Nom complet': d.full_name ?? '—', 'Club': d.club ?? '—',
@@ -209,7 +209,7 @@ export default function StaffReportingPage() {
           }));
         }
       } else if (section === 'judges') {
-        const { data } = await supabase.from('judge_profiles').select('full_name,judge_grade,specialization,license_number,club_name,is_active').limit(50);
+        const { data } = await supabase.from('judge_profiles').select('full_name,judge_grade,specialization,license_number,club_name:club_affiliation,is_active').limit(50);
         if (data && data.length > 0) {
           rows = data.map((d) => ({
             'Nom': d.full_name ?? '—', 'Grade': d.judge_grade ?? '—', 'Spécialité': d.specialization ?? '—',
@@ -218,7 +218,7 @@ export default function StaffReportingPage() {
           }));
         }
       } else if (section === 'registrations') {
-        const { data } = await supabase.from('event_registrations').select('athlete_name,license_number,club_name,category,registration_status,payment_status,created_at').limit(50);
+        const { data } = await supabase.from('event_registrations').select('athlete_name:full_name,license_number,club_name,category:weight_category,registration_status,created_at').limit(50);
         if (data && data.length > 0) {
           rows = data.map((d) => ({
             'Compétition': '—', 'Athlète': d.athlete_name ?? '—', 'Licence': d.license_number ?? '—',

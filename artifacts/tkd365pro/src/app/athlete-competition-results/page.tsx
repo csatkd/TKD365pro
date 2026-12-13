@@ -268,8 +268,7 @@ export default function AthleteCompetitionResultsPage() {
             total_score,
             notes,
             created_at,
-            competitions!inner(name, date_start, city)
-          `)
+            competitions!inner(name, date_start, city)`)
           .order('created_at', { ascending: false });
 
         if (profile?.id) {

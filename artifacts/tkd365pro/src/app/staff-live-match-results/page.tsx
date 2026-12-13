@@ -695,7 +695,7 @@ export default function StaffLiveMatchResultsPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, date_start, city, status')
-        .in('status', ['active', 'in_progress', 'registration_closed', 'bracket_approved', 'tatami_assigned', 'ongoing'])
+        .in('status', ['en cours'])
         .order('date_start', { ascending: false })
         .limit(30);
       if (data) setCompetitions(data);

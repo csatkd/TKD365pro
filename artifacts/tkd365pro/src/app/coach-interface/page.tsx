@@ -210,7 +210,7 @@ export default function CoachInterfacePage() {
     if (athleteIds.length > 0) {
       const { data: rankData } = await supabase
         .from('athlete_federal_rankings')
-        .select('athlete_id, rank_position, discipline, total_points')
+        .select('athlete_id, rank_position, total_points')
         .in('athlete_id', athleteIds)
         .order('rank_position', { ascending: true });
       (rankData || []).forEach((r: any) => {
@@ -248,12 +248,12 @@ export default function CoachInterfacePage() {
     // Fetch competitions where roster athletes are registered
     const { data: kyoRegs } = await supabase
       .from('kyorugi_registrations')
-      .select('competition_id, status')
+      .select('competition_id, status:registration_status')
       .in('athlete_id', athleteIds);
 
     const { data: compData } = await supabase
       .from('competitions')
-      .select('id, title, discipline, date_start, date_end, location, status')
+      .select('id, title:name, discipline:comp_type, date_start, date_end, location, status')
       .order('date_start', { ascending: true })
       .limit(30);
 
@@ -279,9 +279,9 @@ export default function CoachInterfacePage() {
 
     const { data } = await supabase
       .from('athlete_tatami_assignments')
-      .select(`id, athlete_id, tatami_number, discipline, match_time, category, status,
-        competition:competitions(title)`)
-      .in('athlete_id', athleteIds)
+      .select(`id, tatami_number, discipline, match_time, category, status,
+        competition:competitions(title:name)`)
+      .in('athlete_name', rosterData.map(a => a.name))
       .order('match_time', { ascending: true })
       .limit(50);
 

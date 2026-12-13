@@ -112,7 +112,7 @@ export default function EnrolledAthletesOverviewPage() {
       // Fetch competitions for filter dropdown
       const { data: compsData } = await supabase
         .from('competitions')
-        .select('id, name, competition_type')
+        .select('id, name, competition_type:comp_type')
         .order('name');
       setCompetitions(compsData || []);
 
@@ -123,26 +123,17 @@ export default function EnrolledAthletesOverviewPage() {
           id,
           athlete_id,
           event_id,
-          registration_status,
-          payment_status,
           category,
-          weight_category,
-          created_at,
           athletes (
             id,
-            full_name,
+            full_name:name,
             email,
             license_no,
-            clubs ( name )
-          ),
+            clubs ( name )),
           tkd_events (
             id,
             title,
-            event_type,
-            competition_id,
-            competitions ( id, name, competition_type )
-          )
-        `)
+            event_type)`)
         .order(sortField === 'enrolled_at' ? 'created_at' : sortField === 'athlete_name' ? 'athlete_id' : 'event_id', { ascending: sortDir === 'asc' })
         .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
 
@@ -162,15 +153,14 @@ export default function EnrolledAthletesOverviewPage() {
           id,
           athlete_id,
           competition_id,
-          entry_discipline,
+          entry_discipline:discipline,
           weight_category,
           belt_category,
-          registration_status,
+          registration_status:entry_status,
           payment_status,
           created_at,
-          athletes ( id, full_name, email, license_no, clubs ( name ) ),
-          competitions ( id, name, competition_type )
-        `)
+          athletes!athlete_competition_entries_athlete_id_fkey ( id, full_name:name, email, license_no, clubs ( name )),
+          competitions ( id, name, competition_type:comp_type)`)
         .order('created_at', { ascending: sortDir === 'asc' })
         .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
 

@@ -136,7 +136,7 @@ export default function StaffMedicalIncidentPage() {
       const { data, error } = await supabase
         .from('competitions')
         .select('id, name, date_start, status')
-        .in('status', ['active', 'ongoing', 'in_progress', 'published'])
+        .in('status', ['en cours', 'à venir'])
         .order('date_start', { ascending: false })
         .limit(20);
 

@@ -143,7 +143,7 @@ export default function ClubMembersManagementPage() {
     const { data } = await supabase
       .from('clubs')
       .select('id')
-      .eq('user_id', user.id)
+      .eq('created_by', user.id)
       .maybeSingle();
     if (data?.id) {
       setClubId(data.id);

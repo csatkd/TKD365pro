@@ -502,7 +502,7 @@ export default function AdminPaymentReconciliationPage() {
           const { data: entries } = await supabase
             .from('competition_public_entries')
             .select('entry_fee, payment_status')
-            .eq('event_id', c.id);
+            .eq('competition_id', c.id);
 
           const rows = entries ?? [];
           const paid = rows.filter((r: Record<string, unknown>) => r.payment_status === 'paid');
@@ -572,9 +572,8 @@ export default function AdminPaymentReconciliationPage() {
         .select(`
           id, athlete_full_name, club_name, category_name, entry_fee,
           payment_status, confirmation_code, created_at,
-          competition_entry_payments (payment_method, payment_ref, payment_date)
-        `)
-        .eq('event_id', compId)
+          competition_entry_payments (payment_method, payment_ref, payment_date)`)
+        .eq('competition_id', compId)
         .order('created_at', { ascending: false });
 
       if (error || !data || data.length === 0) {

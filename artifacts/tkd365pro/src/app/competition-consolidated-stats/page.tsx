@@ -359,9 +359,9 @@ export default function CompetitionConsolidatedStatsPage() {
 
       // Participation by discipline
       const [kyorugiRes, poomsaeRes, casseRes] = await Promise.all([
-        supabase.from('kyorugi_registrations').select('id, status').eq('competition_id', compId),
-        supabase.from('poomsae_registrations').select('id, status').eq('competition_id', compId),
-        supabase.from('casse_registrations').select('id, status').eq('competition_id', compId),
+        supabase.from('kyorugi_registrations').select('id, status:registration_status').eq('competition_id', compId),
+        supabase.from('poomsae_registrations').select('id, status:registration_status').eq('competition_id', compId),
+        supabase.from('casse_registrations').select('id, status:registration_status').eq('competition_id', compId),
       ]);
 
       const kyorugiData = kyorugiRes.data ?? [];
@@ -370,9 +370,9 @@ export default function CompetitionConsolidatedStatsPage() {
 
       // Categories count
       const [catKy, catPo, catCa] = await Promise.all([
-        supabase.from('competition_categories').select('id').eq('competition_id', compId).eq('discipline', 'kyorugi'),
-        supabase.from('competition_categories').select('id').eq('competition_id', compId).eq('discipline', 'poomsae'),
-        supabase.from('competition_categories').select('id').eq('competition_id', compId).eq('discipline', 'casse'),
+        supabase.from('competition_categories').select('id').eq('competition_id', compId).eq('comp_type', 'Kyorugi'),
+        supabase.from('competition_categories').select('id').eq('competition_id', compId).eq('comp_type', 'Poomsae'),
+        supabase.from('competition_categories').select('id').eq('competition_id', compId).eq('comp_type', 'Casse'),
       ]);
 
       const participation: DisciplineParticipation[] = [
@@ -401,9 +401,9 @@ export default function CompetitionConsolidatedStatsPage() {
 
       // Results summary
       const [kyFinal, poFinal, caFinal] = await Promise.all([
-        supabase.from('kyorugi_final_results').select('medal, athlete_name, club_name').eq('competition_id', compId),
-        supabase.from('poomsae_final_results').select('medal, athlete_name, club_name').eq('competition_id', compId),
-        supabase.from('casse_final_results').select('medal, athlete_name, club_name').eq('competition_id', compId),
+        supabase.from('kyorugi_final_results').select('medal, athlete_name, club_name:athlete_club').eq('competition_id', compId),
+        supabase.from('poomsae_final_results').select('medal, athlete_name, club_name:athlete_club').eq('competition_id', compId),
+        supabase.from('casse_final_results').select('medal, athlete_name, club_name:athlete_club').eq('competition_id', compId),
       ]);
 
       const [kyMatches, poMatches, caMatches] = await Promise.all([
@@ -444,7 +444,7 @@ export default function CompetitionConsolidatedStatsPage() {
 
       // Incidents
       const [medIncidents, forfeits, protests] = await Promise.all([
-        supabase.from('medical_incidents').select('id, status').eq('competition_id', compId),
+        supabase.from('medical_incidents').select('id, status:incident_status').eq('competition_id', compId),
         supabase.from('athlete_forfeits').select('id, forfeit_status').eq('competition_id', compId),
         supabase.from('competition_protests').select('id, status').eq('competition_id', compId),
       ]);
@@ -513,8 +513,8 @@ export default function CompetitionConsolidatedStatsPage() {
 
       // Financial
       const [invoicesRes, feesRes] = await Promise.all([
-        supabase.from('competition_invoices').select('amount, status').eq('competition_id', compId),
-        supabase.from('participation_fees').select('amount, status').eq('competition_id', compId),
+        supabase.from('competition_invoices').select('amount:total_amount, status:invoice_status').eq('competition_id', compId),
+        supabase.from('participation_fees').select('amount:amount_due, status:payment_status').eq('event_id', compId),
       ]);
 
       const invoices = invoicesRes.data ?? [];

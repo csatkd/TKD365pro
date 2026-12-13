@@ -155,7 +155,7 @@ export default function ClubManagerInterfacePage() {
   const fetchAthletes = useCallback(async () => {
     const query = supabase
       .from('athletes')
-      .select('id, name, belt, gender, weight_category, age_category, status, license_no, club')
+      .select('id, name, belt, gender, weight_category:category, age_category:category, status, license_no, club')
       .order('name');
 
     if (profile?.clubId) {
@@ -221,7 +221,7 @@ export default function ClubManagerInterfacePage() {
   const fetchCompetitions = useCallback(async () => {
     const { data, error } = await supabase
       .from('competitions')
-      .select('id, title, discipline, date_start, location, status')
+      .select('id, title:name, discipline:comp_type, date_start, location, status')
       .order('date_start', { ascending: false })
       .limit(20);
 
@@ -245,7 +245,7 @@ export default function ClubManagerInterfacePage() {
   const fetchTatamiAssignments = useCallback(async () => {
     const { data, error } = await supabase
       .from('athlete_tatami_assignments')
-      .select('id, athlete_name, competition_title, tatami_number, discipline, match_time, category, status')
+      .select('id, athlete_name, tatami_number, discipline, match_time, category, status')
       .order('match_time', { ascending: true })
       .limit(30);
 
@@ -269,7 +269,7 @@ export default function ClubManagerInterfacePage() {
   const fetchRevenue = useCallback(async () => {
     const { data, error } = await supabase
       .from('participation_fees')
-      .select('id, label, fee_type, amount_due, amount_paid, payment_status, due_date, athlete_name, event_title')
+      .select('id, label, fee_type, amount_due, amount_paid, payment_status, due_date, event_title:label')
       .order('due_date', { ascending: false })
       .limit(30);
 

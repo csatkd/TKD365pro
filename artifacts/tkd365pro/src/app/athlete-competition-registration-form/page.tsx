@@ -227,7 +227,7 @@ export default function AthleteCompetitionRegistrationForm() {
     if (!user) return;
     const { data } = await supabase
       .from('athletes')
-      .select('id, full_name, license_no, belt, gender')
+      .select('id, full_name:name, license_no, belt, gender')
       .eq('user_id', user.id)
       .maybeSingle();
     if (data) setAthleteProfile(data);

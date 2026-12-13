@@ -384,7 +384,7 @@ export default function AthleteCompetitionSearchRegister() {
     setLoading(true);
     const { data, error } = await supabase
       .from('competitions')
-      .select('id, name, comp_type, staging_status, date_start, date_end, registration_deadline, venue, city, level, require_medical_cert, require_licence, organizer, description, is_public, tatami_count')
+      .select('id, name, comp_type, staging_status, date_start, date_end, registration_deadline, venue, city, level, require_medical_cert, require_licence, organizer, description:instance_notes, is_public, tatami_count')
       .in('staging_status', ['open', 'staged'])
       .eq('is_public', true)
       .order('date_start', { ascending: true });

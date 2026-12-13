@@ -162,7 +162,7 @@ export default function StaffEventRegistrationPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, comp_type, date_start, date_end, status, location')
-        .in('status', ['upcoming', 'active', 'en_cours', 'published'])
+        .in('status', ['à venir', 'en cours'])
         .order('date_start', { ascending: false })
         .limit(30);
       if (data) {
@@ -180,14 +180,25 @@ export default function StaffEventRegistrationPage() {
     try {
       const { data } = await supabase
         .from('event_registrations')
-        .select(`
-          *,
-          athletes(id, full_name, tkd_code, belt_level, birth_date, gender, weight_kg, clubs(name)),
-          competitions(name, date_start)
-        `)
-        .eq('competition_id', selectedComp)
+        .select('*')
+        .eq('event_id', selectedComp)
         .order('created_at', { ascending: false });
-      if (data) setRegistrations(data as EventRegistration[]);
+      // event_registrations stores the athlete inline (no athletes FK): rebuild the nested shape the UI expects.
+      if (data) setRegistrations(data.map((r: any) => ({
+        ...r,
+        category_name: r.category_name ?? r.age_category,
+        weight_class: r.weight_class ?? r.weight_category,
+        athletes: {
+          id: r.user_id ?? r.id,
+          full_name: r.full_name,
+          tkd_code: r.license_number,
+          belt_level: r.belt_grade,
+          birth_date: null,
+          gender: r.gender,
+          weight_kg: null,
+          clubs: r.club_name ? { name: r.club_name } : null,
+        },
+      })) as EventRegistration[]);
     } finally {
       setLoading(false);
     }
@@ -244,7 +255,7 @@ export default function StaffEventRegistrationPage() {
     try {
       const { data } = await supabase
         .from('athletes')
-        .select('id, full_name, tkd_code, belt_level, birth_date, gender, weight_kg, clubs(name)')
+        .select('id, full_name:name, tkd_code:license_no, belt_level:belt, birth_date:date_of_birth, gender, weight_kg:weight, clubs(name)')
         .or(`full_name.ilike.%${query}%,tkd_code.ilike.%${query}%`)
         .limit(10);
       setAthleteResults((data as Athlete[]) || []);
@@ -273,9 +284,9 @@ export default function StaffEventRegistrationPage() {
       const { data: existing } = await supabase
         .from('event_registrations')
         .select('id')
-        .eq('competition_id', selectedComp)
-        .eq('athlete_id', selectedAthlete.id)
-        .eq('category_name', categoryName)
+        .eq('event_id', selectedComp)
+        .eq('user_id', selectedAthlete.id)
+        .eq('weight_category', categoryName)
         .maybeSingle();
 
       if (existing) {

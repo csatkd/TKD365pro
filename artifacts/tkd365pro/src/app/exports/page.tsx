@@ -263,8 +263,8 @@ export default function ExportsPage() {
   const fetchAthletes = useCallback(async (): Promise<Record<string, unknown>[]> => {
     let query = supabase
       .from('athletes')
-      .select('license_no, full_name, club, ligue, belt_level, weight_category, status, phone, created_at')
-      .order('full_name');
+      .select('license_no, full_name:name, club, ligue, belt_level:belt, weight_category:category, status, phone, created_at')
+      .order('name');
 
     if (filters.status) query = query.eq('status', filters.status);
     if (filters.ligue) query = query.ilike('ligue', `%${filters.ligue}%`);
@@ -290,8 +290,8 @@ export default function ExportsPage() {
   const fetchEvents = useCallback(async (): Promise<Record<string, unknown>[]> => {
     let query = supabase
       .from('tkd_events')
-      .select('title, event_type, start_date, end_date, location, max_participants, current_participants, status, organizer_name')
-      .order('start_date', { ascending: false });
+      .select('title, event_type, start_date:date_start, end_date:date_end, location:city, max_participants, current_participants:participants_count, status, organizer_name:organizer')
+      .order('date_start', { ascending: false });
 
     if (filters.dateFrom) query = query.gte('start_date', filters.dateFrom);
     if (filters.dateTo) query = query.lte('start_date', filters.dateTo);
@@ -318,12 +318,11 @@ export default function ExportsPage() {
       .from('match_scores')
       .select(`
         id,
-        red_score,
-        blue_score,
-        winner_corner,
+        red_score:score_red,
+        blue_score:score_blue,
+        winner_corner:winner_side,
         created_at,
-        match_rounds ( competition_id, round_name, event_type, competitions ( name, date_start, location ) )
-      `)
+        match_rounds ( competition_id, round_name:stage, event_type, competitions ( name, date_start, location ))`)
       .order('created_at', { ascending: false });
 
     if (filters.dateFrom) query = query.gte('created_at', filters.dateFrom);
@@ -351,7 +350,7 @@ export default function ExportsPage() {
   const fetchFormations = useCallback(async (): Promise<Record<string, unknown>[]> => {
     let query = supabase
       .from('formations')
-      .select('title, start_date, end_date, location, type, level, max_attendees, status, instructor')
+      .select('title, start_date, end_date, location, type:formation_type, level, max_attendees, status, instructor')
       .order('start_date', { ascending: false });
 
     if (filters.dateFrom) query = query.gte('start_date', filters.dateFrom);
@@ -377,7 +376,7 @@ export default function ExportsPage() {
   const fetchDocuments = useCallback(async (): Promise<Record<string, unknown>[]> => {
     let query = supabase
       .from('federation_documents')
-      .select('title, category, entity_name, created_at, status, file_type, file_size')
+      .select('title, category, entity_name:related_entity, created_at, status:doc_status, file_type, file_size')
       .order('created_at', { ascending: false });
 
     if (filters.dateFrom) query = query.gte('created_at', filters.dateFrom);
@@ -402,10 +401,9 @@ export default function ExportsPage() {
     let query = supabase
       .from('kyorugi_registrations')
       .select(`
-        athlete_name, athlete_license, club_name, weight_category, gender, weight,
+        athlete_name, athlete_license, club_name, weight_category, gender:athlete_gender, weight:weight_category,
         registration_status, payment_status, created_at,
-        competitions ( name )
-      `)
+        competitions ( name )`)
       .order('created_at', { ascending: false });
 
     if (filters.club) query = query.ilike('club_name', `%${filters.club}%`);
@@ -439,8 +437,7 @@ export default function ExportsPage() {
       .select(`
         athlete_name, athlete_license, club_name, registrant_type, belt_grade,
         age_category, poomsae_pattern, registration_status, payment_status, created_at,
-        competitions ( name )
-      `)
+        competitions ( name )`)
       .order('created_at', { ascending: false });
 
     if (filters.club) query = query.ilike('club_name', `%${filters.club}%`);
@@ -477,9 +474,8 @@ export default function ExportsPage() {
         .select(`
           round_name, red_name, red_club, blue_name, blue_club,
           red_score, blue_score, winner_side, match_status,
-          competitions ( name, date_start, comp_type ),
-          kyorugi_categories ( name )
-        `)
+          competitions!kyorugi_matches_competition_id_fkey ( name, date_start, comp_type ),
+          kyorugi_categories ( name )`)
         .in('round_name', ['Finale', 'Petite finale'])
         .eq('match_status', 'completed')
         .order('created_at', { ascending: false }),
@@ -488,9 +484,7 @@ export default function ExportsPage() {
         .select(`
           rank_position, final_score,
           poomsae_registrations ( athlete_name, club_name, age_category, poomsae_pattern,
-            competitions ( name, date_start )
-          )
-        `)
+            competitions ( name, date_start ))`)
         .in('rank_position', [1, 2, 3])
         .order('rank_position'),
     ]);

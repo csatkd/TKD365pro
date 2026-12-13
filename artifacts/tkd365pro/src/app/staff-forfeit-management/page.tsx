@@ -144,7 +144,7 @@ export default function StaffForfeitManagement() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, date_start, status')
-      .in('status', ['active', 'registration_open', 'in_progress', 'ongoing', 'published'])
+      .in('status', ['en cours', 'à venir'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (data && data.length > 0) {

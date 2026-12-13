@@ -520,7 +520,7 @@ export default function TournamentControlPanelPage() {
     const { data, error } = await supabase
       .from('competitions')
       .select('id, name, date_start, city, status')
-      .in('status', ['active', 'ongoing', 'published', 'in_progress', 'registration_open', 'registration_closed'])
+      .in('status', ['en cours', 'à venir'])
       .order('date_start', { ascending: false })
       .limit(20);
     if (!error && data) {

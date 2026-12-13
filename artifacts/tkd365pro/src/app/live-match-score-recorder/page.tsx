@@ -884,7 +884,7 @@ export default function LiveMatchScoreRecorderPage() {
 
   const loadCompetitions = useCallback(async () => {
     const { data } = await supabase.from('competitions').select('id, name, date_start, city, status')
-      .in('status', ['active', 'in_progress', 'ongoing', 'published', 'open'])
+      .in('status', ['en cours', 'à venir'])
       .order('date_start', { ascending: false }).limit(20);
     if (data && data.length > 0) {
       setCompetitions(data); setSelectedCompId(data[0].id);

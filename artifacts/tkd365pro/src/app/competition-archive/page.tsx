@@ -146,7 +146,7 @@ export default function CompetitionArchivePage() {
     try {
       let query = supabase
         .from('competitions')
-        .select('id, name, type, status, level, date_start, date_end, city, venue, organizer, participant_count, division', { count: 'exact' });
+        .select('id, name, type:comp_type, status, level, date_start, date_end, city, venue, organizer, participant_count:participants_count, division:level', { count: 'exact' });
 
       if (currentFilters.search) {
         query = query.ilike('name', `%${currentFilters.search}%`);
@@ -188,9 +188,9 @@ export default function CompetitionArchivePage() {
   const fetchStats = useCallback(async () => {
     const [total, kyorugi, poomsae, casse, protests] = await Promise.all([
       supabase.from('competitions').select('id', { count: 'exact', head: true }),
-      supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('type', 'Kyorugi'),
-      supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('type', 'Poomsae'),
-      supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('type', 'Casse'),
+      supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('comp_type', 'Kyorugi'),
+      supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('comp_type', 'Poomsae'),
+      supabase.from('competitions').select('id', { count: 'exact', head: true }).eq('comp_type', 'Casse'),
       supabase.from('match_protests').select('id', { count: 'exact', head: true }),
     ]);
     const athletes = await supabase.from('athletes').select('id', { count: 'exact', head: true });
@@ -316,7 +316,7 @@ export default function CompetitionArchivePage() {
         .from('event_checkins')
         .select('*')
         .eq('event_id', comp.id)
-        .order('checked_in_at', { ascending: true });
+        .order('checkin_at', { ascending: true });
 
       const rows = (data ?? []).map((r) => [
         r.athlete_name ?? '',

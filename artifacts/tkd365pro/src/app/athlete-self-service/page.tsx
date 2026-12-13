@@ -157,8 +157,7 @@ export default function AthleteSelfServicePage() {
           category_name, entry_status, payment_status, entry_fee,
           payment_mode, confirmation_code, confirmed_at, rejection_reason,
           payment_rejection_reason, created_at,
-          competitions(name, date_start, venue, city, comp_type)
-        `)
+          competitions(name, date_start, venue, city, comp_type)`)
         .eq('submitter_email', targetEmail)
         .order('created_at', { ascending: false });
 

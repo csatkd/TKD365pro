@@ -156,8 +156,7 @@ export default function CoachCompetitionHubPage() {
       .from('coach_athlete_roster')
       .select(`
         id, athlete_id, assigned_at, is_active, mentorship_type, notes,
-        athlete:athletes(id, name, license_no, club, belt, status, age, gender, category, weight)
-      `)
+        athlete:athletes(id, name, license_no, club, belt, status, age, gender, category, weight)`)
       .eq('is_active', true)
       .order('assigned_at', { ascending: false });
     if (error) { toastError('Erreur chargement effectif'); return; }
@@ -182,8 +181,8 @@ export default function CoachCompetitionHubPage() {
     // Use competitions as training schedule proxy (upcoming events/competitions)
     const { data, error } = await supabase
       .from('competitions')
-      .select('id, title, discipline, date_start, date_end, location, status')
-      .in('status', ['publié', 'en_cours', 'brouillon'])
+      .select('id, title:name, discipline:comp_type, date_start, date_end, location, status')
+      .in('status', ['à venir', 'en cours'])
       .order('date_start', { ascending: true })
       .limit(20);
     if (error) { toastError('Erreur chargement programme'); return; }
@@ -238,8 +237,7 @@ export default function CoachCompetitionHubPage() {
       .select(`
         id, competition_name, competition_date, location, category,
         result, rank_position, athlete_id,
-        athlete:athletes(name)
-      `)
+        athlete:athletes!athlete_competition_entries_athlete_id_fkey(name)`)
       .order('competition_date', { ascending: false })
       .limit(60);
     if (error) { toastError('Erreur chargement inscriptions'); return; }
@@ -248,10 +246,9 @@ export default function CoachCompetitionHubPage() {
     const { data: kyoData } = await supabase
       .from('kyorugi_registrations')
       .select(`
-        id, status, payment_status, category, created_at,
+        id, status:registration_status, payment_status, category:weight_category, created_at,
         athlete:athletes(name),
-        competition:competitions(title, date_start, location, discipline)
-      `)
+        competition:competitions(title:name, date_start, location, discipline:comp_type)`)
       .order('created_at', { ascending: false })
       .limit(40);
 
@@ -303,8 +300,7 @@ export default function CoachCompetitionHubPage() {
       .select(`
         id, athlete_id, period_label, period_month, period_year,
         wins, losses, draws, total_matches, win_rate, avg_score, poomsae_avg,
-        athlete:athletes(name)
-      `)
+        athlete:athletes(name)`)
       .order('period_year', { ascending: false })
       .order('period_month', { ascending: false })
       .limit(60);

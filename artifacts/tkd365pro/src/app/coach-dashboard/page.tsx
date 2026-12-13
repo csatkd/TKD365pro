@@ -315,7 +315,7 @@ export default function CoachDashboardPage() {
   const fetchCompetitions = useCallback(async () => {
     const { data, error } = await supabase
       .from('competitions')
-      .select('id, title, discipline, date_start, date_end, location, status')
+      .select('id, title:name, discipline:comp_type, date_start, date_end, location, status')
       .order('date_start', { ascending: true })
       .limit(30);
     if (error) { toastError('Erreur chargement compétitions'); return; }
@@ -354,7 +354,7 @@ export default function CoachDashboardPage() {
     const athleteIds = athletes.map((a) => a.athleteId);
     const { data, error } = await supabase
       .from('athlete_belt_history')
-      .select('id, athlete_id, belt_level, previous_belt, exam_date, result, examiner_name, notes, athlete:athletes(name)')
+      .select('id, athlete_id, belt_level:belt, exam_date, notes, athlete:athletes(name)')
       .in('athlete_id', athleteIds)
       .order('exam_date', { ascending: false });
     if (error) { toastError('Erreur chargement ceintures'); return; }
@@ -374,8 +374,8 @@ export default function CoachDashboardPage() {
   const fetchFormations = useCallback(async () => {
     const { data, error } = await supabase
       .from('tkd_events')
-      .select('id, title, event_type, date_start, date_end, location, status, description, max_participants')
-      .in('event_type', ['formation', 'stage', 'séminaire', 'atelier'])
+      .select('id, title, event_type, date_start, date_end, location:city, status, description, max_participants')
+      .in('event_type', ['Formation'])
       .order('date_start', { ascending: true })
       .limit(30);
     if (error) { toastError('Erreur chargement formations'); return; }

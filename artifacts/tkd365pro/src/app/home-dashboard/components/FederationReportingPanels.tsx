@@ -54,8 +54,8 @@ export default function FederationReportingPanels() {
       // Fetch recent grade passages (certifications)
       const { data: gradeData } = await supabase
         .from('grade_passages')
-        .select('id, athlete_name, belt_level, passage_date, status')
-        .order('passage_date', { ascending: false })
+        .select('id, athlete_name:candidate_name, belt_level:target_belt, passage_date:exam_date, status:exam_result')
+        .order('exam_date', { ascending: false })
         .limit(6);
 
       if (gradeData && gradeData.length > 0) {
@@ -72,8 +72,8 @@ export default function FederationReportingPanels() {
       // Fetch completed competitions
       const { data: compData } = await supabase
         .from('competitions')
-        .select('id, name, type, current_participants, end_date, status')
-        .order('end_date', { ascending: false })
+        .select('id, name, type:comp_type, current_participants:participants_count, end_date:date_end, status')
+        .order('date_end', { ascending: false })
         .limit(4);
 
       if (compData && compData.length > 0) {
@@ -126,7 +126,7 @@ export default function FederationReportingPanels() {
       // Fetch notification delivery metrics
       const { data: notifData } = await supabase
         .from('notifications')
-        .select('channel, status')
+        .select('channel:type')
         .limit(500);
 
       if (notifData && notifData.length > 0) {

@@ -266,7 +266,7 @@ export default function OperationsDashboardPage() {
       }
 
       // Check-ins (recent 50)
-      let checkinQuery = supabase.from('event_checkins').select('*').order('checked_in_at', { ascending: false }).limit(50);
+      let checkinQuery = supabase.from('event_checkins').select('*').order('checkin_at', { ascending: false }).limit(50);
       const { data: checkinData } = await checkinQuery;
       if (checkinData) setCheckIns(checkinData as CheckIn[]);
 

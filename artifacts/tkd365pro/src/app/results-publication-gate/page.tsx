@@ -284,7 +284,7 @@ export default function ResultsPublicationGatePage() {
     const { data } = await supabase
       .from('competitions')
       .select('id, name, date_start, city, venue, status, comp_type')
-      .eq('status', 'results')
+      .eq('status', 'terminée')
       .order('date_start', { ascending: false });
     if (data) setCompetitions(data);
   }, [supabase]);
@@ -425,9 +425,9 @@ export default function ResultsPublicationGatePage() {
           // Look up email by athlete name in athlete_competition_entries
           const { data: entryData } = await supabase
             .from('athlete_competition_entries')
-            .select('athlete_email, user_id')
+            .select('user_id:submitted_by_user_id, athlete:athletes!athlete_competition_entries_athlete_id_fkey!inner(name)')
             .eq('competition_id', selectedComp)
-            .ilike('athlete_name', a.athleteName)
+            .eq('athlete.name', a.athleteName)
             .limit(1)
             .maybeSingle();
 

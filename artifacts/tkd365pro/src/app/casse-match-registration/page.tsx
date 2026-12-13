@@ -478,7 +478,7 @@ export default function CasseMatchRegistrationPage() {
       const { data } = await supabase
         .from('competitions')
         .select('id, name, date_start, comp_type')
-        .in('comp_type', ['casse', 'cassé', 'mixed', 'Cassé'])
+        .in('comp_type', ['Casse'])
         .order('date_start', { ascending: false })
         .limit(50);
       if (data && data.length > 0) {

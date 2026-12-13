@@ -627,7 +627,7 @@ export default function SuperAdminHubPage() {
     try {
       const { data, error: err } = await supabase
         .from('user_profiles')
-        .select('id, email, full_name, tkd_code, phone, club_id, ligue_id, is_active, created_at, grade, weight, birth_date, gender')
+        .select('id, email, full_name, tkd_code, phone, club_id, ligue_id, is_active, created_at, birth_date')
         .eq('role', 'athlete')
         .order('full_name');
       if (err) throw err;
@@ -650,7 +650,7 @@ export default function SuperAdminHubPage() {
     try {
       const { data, error: err } = await supabase
         .from('user_profiles')
-        .select('id, email, full_name, tkd_code, phone, club_id, is_active, created_at, grade')
+        .select('id, email, full_name, tkd_code, phone, club_id, is_active, created_at')
         .eq('role', 'coach')
         .order('full_name');
       if (err) throw err;

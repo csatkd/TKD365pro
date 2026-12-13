@@ -666,7 +666,7 @@ function ActivityLog() {
     try {
       let q = supabase
         .from('audit_logs')
-        .select('id, action_type, entity_type, entity_id, description, actor_name, status, created_at, metadata')
+        .select('id, action_type, entity_type, entity_id, description, actor_name:user_name, status, created_at, metadata:details')
         .order('created_at', { ascending: false })
         .limit(50);
 

@@ -472,8 +472,7 @@ export default function StaffMobileMoneyValidationPage() {
         .select(`
           id, payment_id, source_table, operator, phone_number, transaction_code,
           amount, currency, decision, rejection_reason, notes, decided_at,
-          decided_by, user_profiles!payment_validation_decisions_decided_by_fkey(full_name)
-        `)
+          decided_by, user_profiles!payment_validation_decisions_decided_by_fkey(full_name)`)
         .order('decided_at', { ascending: false })
         .limit(100);
       if (error) throw error;

@@ -147,9 +147,9 @@ export default function FederationStaffSettingsPage() {
     try {
       const { data } = await supabase
         .from('audit_logs')
-        .select('id, created_at, event_type, ip_address, user_agent, metadata')
+        .select('id, created_at, event_type:action_type, ip_address, metadata:details')
         .eq('user_id', user.id)
-        .in('event_type', ['login', 'logout', 'password_change', 'role_change', 'profile_update', 'login_failed'])
+        .in('action_type', ['login', 'update'])
         .order('created_at', { ascending: false })
         .limit(30);
       setLoginEvents((data as LoginEvent[]) || []);

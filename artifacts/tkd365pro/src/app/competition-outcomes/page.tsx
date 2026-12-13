@@ -197,7 +197,7 @@ export default function CompetitionOutcomesPage() {
   const fetchCompetitions = useCallback(async () => {
     const { data } = await supabase
       .from('competitions')
-      .select('id, name, type, status, date_start')
+      .select('id, name, type:comp_type, status, date_start')
       .order('date_start', { ascending: false });
     if (data) setCompetitions(data);
   }, [supabase]);

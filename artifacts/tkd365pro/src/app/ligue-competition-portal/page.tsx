@@ -272,7 +272,7 @@ export default function LigueCompetitionPortalPage() {
     const fetchLigue = async () => {
       const { data } = await supabase
         .from('ligues')
-        .select('id, name, code, region, contact_email, contact_phone')
+        .select('id, name, code, region, contact_email:email, contact_phone:phone')
         .eq('created_by', user.id)
         .maybeSingle();
       if (data) {
@@ -294,8 +294,8 @@ export default function LigueCompetitionPortalPage() {
     try {
       const { data, error } = await supabase
         .from('competitions')
-        .select('id, name, comp_type, date_start, date_end, location, registration_deadline, status, global_capacity, enrolled_count, organizer, description, require_medical_cert, require_licence, contact_email, level, venue, city')
-        .eq('status', 'open')
+        .select('id, name, comp_type, date_start, date_end, location, registration_deadline, status, global_capacity:capacity, enrolled_count:participants_count, organizer, description:instance_notes, require_medical_cert, require_licence, contact_email, level, venue, city')
+        .eq('status', 'à venir')
         .order('date_start', { ascending: true });
 
       if (error || !data || data.length === 0) {
@@ -335,7 +335,7 @@ export default function LigueCompetitionPortalPage() {
     try {
       const { data, error } = await supabase
         .from('competition_categories')
-        .select('id, competition_id, name, gender, age_group, bracket_format, max_participants, entry_fee, registration_deadline, enrolled_count, weight_class, form_name')
+        .select('id, competition_id, name, gender, age_group, bracket_format:bracket_type, max_participants, weight_class')
         .eq('competition_id', competitionId)
         .order('name', { ascending: true });
 

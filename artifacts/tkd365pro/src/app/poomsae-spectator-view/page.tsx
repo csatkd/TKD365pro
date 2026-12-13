@@ -322,13 +322,13 @@ export default function PoomsaeSpectatorViewPage() {
         .in('registration_id',
           (await supabase.from('poomsae_registrations').select('id').eq('competition_id', compId).eq('registration_status', 'approved')).data?.map(r => r.id) ?? []
         )
-        .order('round_number'),
+        ,
       supabase.from('poomsae_judge_scores')
         .select('id, registration_id, round_number, judge_number, judge_name, score_accuracy, score_presentation, deductions, is_locked')
         .in('registration_id',
           (await supabase.from('poomsae_registrations').select('id').eq('competition_id', compId).eq('registration_status', 'approved')).data?.map(r => r.id) ?? []
         )
-        .order('round_number').order('judge_number'),
+        ,
     ]);
     if (regRes.data) setRegistrations(regRes.data);
     if (aggRes.data) setAllAggregates(aggRes.data);

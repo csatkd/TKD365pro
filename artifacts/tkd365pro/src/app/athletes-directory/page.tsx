@@ -517,7 +517,7 @@ export default function AthletesDirectoryPage() {
       const [clubData, ligueData, compData, weightData] = await Promise.all([
         supabase.from('athletes').select('club').not('club', 'is', null),
         supabase.from('athletes').select('ligue').not('ligue', 'is', null),
-        supabase.from('competitions').select('id, name, competition_type').order('name'),
+        supabase.from('competitions').select('id, name, competition_type:comp_type').order('name'),
         supabase.from('athlete_competition_entries').select('weight_category').not('weight_category', 'is', null),
       ]);
       setClubs([...new Set((clubData.data || []).map((r: { club: string }) => r.club).filter(Boolean))].sort() as string[]);
