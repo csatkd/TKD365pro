@@ -1,0 +1,1605 @@
+[
+  {
+    "file": "artifacts/tkd365pro/src/app/account-management/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/account-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/account-settings/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-auth-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-competition-launch/page.tsx",
+    "table": "competitions",
+    "code": "42703",
+    "message": "column competitions.discipline does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-control-panel/page.tsx",
+    "table": "federations",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.federations' in the schema cache",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-control-panel/page.tsx",
+    "table": "ligues",
+    "code": "42703",
+    "message": "column ligues.is_active does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-control-panel/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-event-panel/page.tsx",
+    "table": "event_registrations",
+    "code": "42703",
+    "message": "column event_registrations.status does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-federation-exports/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-federation-exports/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-reporting-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-users/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/analytics-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-management/page.tsx",
+    "table": "arbiter_availability_slots",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.arbiter_availability_slots' in the schema cache",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-management/page.tsx",
+    "table": "arbiter_conflicts",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.arbiter_conflicts' in the schema cache",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-score-submission/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-tatami-assignment/page.tsx",
+    "table": "arbiter_availability_slots",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.arbiter_availability_slots' in the schema cache",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-tatami-assignment/page.tsx",
+    "table": "arbiter_conflicts",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.arbiter_conflicts' in the schema cache",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-tatami-assignment/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/arbiter-tatami-scoring/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-analytics/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-career-stats/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-competition-portal/page.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-competition-portal/page.tsx",
+    "table": "event_registrations",
+    "code": "42703",
+    "message": "column event_registrations.competition_id does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-match-results/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-portal/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-portal/page.tsx",
+    "table": "poomsae_rankings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-profile-management/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-profile-management/page.tsx",
+    "table": "generated_credentials",
+    "code": "42703",
+    "message": "column generated_credentials.status does not exist",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-registration-portal/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-registration-profile/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/athlete-stats/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/auth/callback/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/belt-exam-results/page.tsx",
+    "table": "athletes",
+    "code": "42703",
+    "message": "column athletes.current_belt does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-manager/page.tsx",
+    "table": "clubs",
+    "code": "42703",
+    "message": "column clubs.region does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-manager/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-manager/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-members-management/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-members-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-staff-athletes/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-summary-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/clubs-competition-portal/page.tsx",
+    "table": "club_registration_participants",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.club_registration_participants' in the schema cache",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/clubs-competition-portal/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/clubs/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-athlete-matching/page.tsx",
+    "table": "coach_athlete_roster",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-athlete-pool/page.tsx",
+    "table": "coach_athlete_roster",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-athlete-results/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-athlete-results/page.tsx",
+    "table": "poomsae_rankings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-live-matchups/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-referee-interface/page.tsx",
+    "table": "match_rounds",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-referee-interface/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-referee-interface/page.tsx",
+    "table": "poomsae_rankings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/coach-referee-interface/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-archive-gate/page.tsx",
+    "table": "competition_archive_snapshots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-command-center/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-consolidated-stats/page.tsx",
+    "table": "poomsae_match_pairings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-director-dashboard/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-enrollment/page.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-enrollment/page.tsx",
+    "table": "event_registrations",
+    "code": "42703",
+    "message": "column event_registrations.competition_id does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-exports/page.tsx",
+    "table": "club_medal_leaderboard",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-finance/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-finance/page.tsx",
+    "table": "competition_invoices",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-finance/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-payment-management/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-registration-brackets/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-registration-hub/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-registration-hub/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 6
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-scoreboard/page.tsx",
+    "table": "match_rounds",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/competition-scoreboard/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/complete-profile/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/complete-profile/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/director-results-approval/page.tsx",
+    "table": "leaderboard_publish_log",
+    "code": "42703",
+    "message": "column leaderboard_publish_log.publish_type does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/director-results-approval/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/email-verification/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/enrolled-athletes-overview/page.tsx",
+    "table": "athlete_competition_entries",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/enrolled-athletes-overview/page.tsx",
+    "table": "event_athlete_assignments",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/exports/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin-dashboard/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 6
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin-hub/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin-hub/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin-staff/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin-users/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-admin/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 6
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-clubs-athletes-management/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-coach-management/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-coach-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-competition-setup/page.tsx",
+    "table": "competition_workflow_states",
+    "code": "42703",
+    "message": "column competition_workflow_states.current_phase does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-csv-import/page.tsx",
+    "table": "athletes",
+    "code": "42703",
+    "message": "column athletes.full_name does not exist",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-direct-messaging/page.tsx",
+    "table": "conversation_participants",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-direct-messaging/page.tsx",
+    "table": "conversations",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-direct-messaging/page.tsx",
+    "table": "messages",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-direct-messaging/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-director-admin/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-director-appeals/page.tsx",
+    "table": "bracket_matches",
+    "code": "42703",
+    "message": "column bracket_matches.winner does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-exports/page.tsx",
+    "table": "audit_logs",
+    "code": "42703",
+    "message": "column audit_logs.action does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-exports/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-landing/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-league-club-admin/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-management-panel/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-official-profiles/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-ops-admin/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-payment-admin/page.tsx",
+    "table": "payment_admin_audit_trail",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-payment-admin/page.tsx",
+    "table": "payment_receipts",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-payment-admin/page.tsx",
+    "table": "payment_status_overrides",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-payment-admin/page.tsx",
+    "table": "payment_verifications",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-payment-overview/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-registration-review/page.tsx",
+    "table": "public_registrations",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-reports/page.tsx",
+    "table": "audit_logs",
+    "code": "42703",
+    "message": "column audit_logs.action does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-account-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-admin/page.tsx",
+    "table": "user_access_overrides",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-admin/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 6
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-match-assignments/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-roles/page.tsx",
+    "table": "permission_matrix_overrides",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.permission_matrix_overrides' in the schema cache",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-roles/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-scheduler/page.tsx",
+    "table": "arbiter_conflicts",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.arbiter_conflicts' in the schema cache",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-settings/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-workspace/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-staff-workspace/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-user-admin/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-user-admin/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/feuille-de-match/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/frais-participation/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/frais-participation/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/home-dashboard/components/CoachDashboardView.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/home-dashboard/components/LiveCompetitionProgress.tsx",
+    "table": "coach_team_assignments",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/home-dashboard/components/RankingsSection.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/home-dashboard/components/RoleKPIs.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/HomePageClient.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/live-tatami-dashboard/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/master-admin/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/master-admin/page.tsx",
+    "table": "system_settings",
+    "code": "42703",
+    "message": "column system_settings.value does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/master-admin/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-outcomes/page.tsx",
+    "table": "match_rounds",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-outcomes/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-result-entry/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-result-validation/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-results/page.tsx",
+    "table": "match_rounds",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-results/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/match-results/page.tsx",
+    "table": "poomsae_rankings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/member-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/member-dashboard/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/messagerie/page.tsx",
+    "table": "conversations",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/messagerie/page.tsx",
+    "table": "messages",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/messagerie/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/oversight-dashboard/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/oversight-dashboard/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/passage-grades/page.tsx",
+    "table": "grade_passages",
+    "code": "42703",
+    "message": "column grade_passages.approval_status does not exist",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/payment-invoices/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/payment-invoices/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/personal-account/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/personal-profile/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/poomsae-casse-match-pairings/page.tsx",
+    "table": "poomsae_match_pairings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/poomsae-pairings/page.tsx",
+    "table": "poomsae_match_pairings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 6
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/post-competition-recorder/page.tsx",
+    "table": "match_rounds",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/post-competition-recorder/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/production-tests/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/public-competition-results/page.tsx",
+    "table": "match_scores",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/public-registration/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/public-results/page.tsx",
+    "table": "poomsae_match_pairings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/rankings-leaderboards/components/AthleteDetailModal.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/realtime-tatami-monitor/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/referee-assignment/page.tsx",
+    "table": "referee_assignments",
+    "code": "42703",
+    "message": "column referee_assignments.referee_name does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/referee-dashboard/page.tsx",
+    "table": "referee_assignments",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/referee-dashboard/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/referee-judge-assignments/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/registration-management/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/registration-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/reset-password/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/results-publication-gate/page.tsx",
+    "table": "leaderboard_publish_log",
+    "code": "42703",
+    "message": "column leaderboard_publish_log.status does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/results-publication-gate/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/results-visibility-admin/page.tsx",
+    "table": "poomsae_match_pairings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/role-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/settings/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 7
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/sign-up-login-screen/components/LoginForm.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/sign-up-login-screen/components/SuperAdminPanel.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/spectator-bracket-view/page.tsx",
+    "table": "poomsae_match_pairings",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-admin/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-admin/page.tsx",
+    "table": "participation_fees",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-admin/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-administration/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-athlete-import/page.tsx",
+    "table": "athletes",
+    "code": "42703",
+    "message": "column athletes.approval_status does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-channel/page.tsx",
+    "table": "staff_channel_members",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-channel/page.tsx",
+    "table": "staff_channel_messages",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-channel/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-club-hub/page.tsx",
+    "table": "clubs",
+    "code": "42703",
+    "message": "column clubs.region does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-club-hub/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-club-hub/page.tsx",
+    "table": "messages",
+    "code": "42703",
+    "message": "column messages.is_read does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-club-hub/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-event-registration/page.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-event-registration/page.tsx",
+    "table": "event_registrations",
+    "code": "42703",
+    "message": "column event_registrations.checked_in does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-event-registration/page.tsx",
+    "table": "event_registrations",
+    "code": "42703",
+    "message": "column event_registrations.competition_id does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-forfeit-management/page.tsx",
+    "table": "bracket_advancement_log",
+    "code": "42703",
+    "message": "column bracket_advancement_log.advance_reason does not exist",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-metrics/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-mobile-money-validation/page.tsx",
+    "table": "payment_validation_decisions",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-panel/page.tsx",
+    "table": "athlete_competition_entries",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-panel/page.tsx",
+    "table": "athletes",
+    "code": "42703",
+    "message": "column athletes.approval_status does not exist",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-panel/page.tsx",
+    "table": "athletes",
+    "code": "42703",
+    "message": "column athletes.birth_date does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-panel/page.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-panel/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-poomsae-scoring/page.tsx",
+    "table": "poomsae_judge_scores",
+    "code": "42703",
+    "message": "column poomsae_judge_scores.created_at does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-registration-review/page.tsx",
+    "table": "athlete_competition_entries",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-registration-review/page.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-user-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-account-gen/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-clubs/page.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-competitions/page.tsx",
+    "table": "admin_competitions",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-hub/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 9
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-roles/page.tsx",
+    "table": "audit_role_logs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-staff/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/super-admin-users/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/tatami-scheduling/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/tirages-au-sort-approval/page.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/user-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42703",
+    "message": "column user_profiles.club_name does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/user-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42703",
+    "message": "column user_profiles.status does not exist",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/user-management/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/user-profile/page.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 5
+  },
+  {
+    "file": "artifacts/tkd365pro/src/components/AthleteRegistrationModal.tsx",
+    "table": "athletes",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/components/GlobalSearchModal.tsx",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/components/RouteGuard.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/components/WorkflowStateMachineTab.tsx",
+    "table": "arbiter_availability_slots",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.arbiter_availability_slots' in the schema cache",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/components/WorkflowStateMachineTab.tsx",
+    "table": "tatami_match_slots",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 2
+  },
+  {
+    "file": "artifacts/tkd365pro/src/contexts/AuthContext.tsx",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/hooks/useRealtimeDashboard.ts",
+    "table": "clubs",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/hooks/useRealtimeDashboard.ts",
+    "table": "user_profiles",
+    "code": "42P17",
+    "message": "infinite recursion detected in policy for relation \"user_profiles\"",
+    "count": 1
+  }
+]

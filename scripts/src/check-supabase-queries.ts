@@ -1,353 +1,346 @@
-import fs from "node:fs";
+/**
+ * Vérifie que les requêtes Supabase écrites dans le front correspondent au
+ * schéma réel de la base.
+ *
+ * Pour chaque chaîne `supabase.from('<table>')...` trouvée dans
+ * artifacts/tkd365pro/src, le script reconstruit une requête REST GET
+ * (`limit=0`) avec : le `select`, les colonnes écrites par insert/update/upsert,
+ * les filtres (eq, in, ilike, or, …) et les tris. PostgREST renvoie une erreur
+ * si une table, une colonne, une relation ou une valeur d'enum n'existe pas.
+ * Aucune ligne n'est lue ni modifiée.
+ *
+ * Usage : pnpm --filter @workspace/scripts run check:supabase-queries
+ * Env    : SUPABASE_URL (ou VITE_SUPABASE_URL), SUPABASE_ANON_KEY (ou VITE_SUPABASE_ANON_KEY)
+ * Sortie : liste « fichier:ligne table code message ».
+ *
+ * Erreurs connues : scripts/supabase-query-baseline.json liste les erreurs déjà
+ * connues (corrections SQL en attente dans supabase/fixes/, requêtes pas encore
+ * corrigées). Elles sont affichées mais ne font pas échouer le contrôle ; seule
+ * une NOUVELLE erreur donne le code de sortie 1. Les lignes ne font pas partie
+ * de la clé (fichier + table + code + message), pour que déplacer du code ne
+ * casse pas la comparaison.
+ *   --update-baseline : réécrit la liste avec les erreurs actuelles
+ *                       (à lancer après avoir corrigé des requêtes ou appliqué un fix SQL).
+ */
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import process from "node:process";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-type QueryCheck = {
-  file: string;
-  line: number;
-  table: string;
-  select: string;
-  params: Map<string, string>;
-};
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const SRC_DIR = path.join(ROOT, "artifacts/tkd365pro/src");
+const BASELINE_PATH = path.join(ROOT, "scripts/supabase-query-baseline.json");
+const CONCURRENCY = 8;
+// `.from()` receivers that are not Supabase tables (storage buckets, typed arrays…).
+const NON_DB_RECEIVERS = new Set(["Array", "Buffer", "Uint8Array", "Int8Array", "Set", "Map", "Object", "storage"]);
 
-type ProbeResult = {
-  query: QueryCheck;
-  code: string;
-  message: string;
-  kind: "schema" | "access" | "network";
-};
+type BaselineEntry = { file: string; table: string; code: string; message: string; count: number };
 
-const workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const sourceRoot = path.join(workspaceRoot, "artifacts/tkd365pro/src");
-const supabaseUrl = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
-const anonKey = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY;
-const concurrency = 12;
-const storageMethods = new Set([
-  "list",
-  "upload",
-  "download",
-  "remove",
-  "createSignedUrl",
-  "createSignedUrls",
-  "getPublicUrl",
-  "move",
-  "copy",
-]);
-const nonDbReceivers = new Set([
-  "Array",
-  "Buffer",
-  "Uint8Array",
-  "Int8Array",
-  "Set",
-  "Map",
-  "Object",
-  "storage",
-]);
-
-if (!supabaseUrl || !anonKey) {
-  console.error(
-    "Supabase configuration is missing. Set SUPABASE_URL and SUPABASE_ANON_KEY (or their VITE_ equivalents).",
-  );
-  process.exit(2);
+function failureKey(f: { file: string; table: string; code: string; message: string }): string {
+  return [f.file, f.table, f.code, f.message].join("\u0000");
 }
 
-if (!fs.existsSync(sourceRoot)) {
-  console.error(`Application source directory not found: ${sourceRoot}`);
-  process.exit(2);
+type Probe = { table: string; params: [string, string][] };
+type Site = { file: string; line: number; table: string; probe: Probe };
+
+function walkFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) walkFiles(full, out);
+    else if (/\.(tsx?|jsx?)$/.test(name) && !name.endsWith(".d.ts")) out.push(full);
+  }
+  return out;
 }
 
-function stringValue(node: ts.Expression | undefined): string | undefined {
+function str(node: ts.Expression | undefined): string | undefined {
   if (!node) return undefined;
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-    return node.text;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  return undefined;
+}
+
+/** Literal scalar value usable in a PostgREST filter, or undefined if dynamic. */
+function literal(node: ts.Expression | undefined): string | undefined {
+  if (!node) return undefined;
+  const s = str(node);
+  if (s !== undefined) return s;
+  if (ts.isNumericLiteral(node)) return node.text;
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return "true";
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return "false";
+  if (node.kind === ts.SyntaxKind.NullKeyword) return "null";
+  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) {
+    return `-${node.operand.text}`;
   }
   return undefined;
 }
 
-function propertyName(node: ts.CallExpression): string | undefined {
-  return ts.isPropertyAccessExpression(node.expression)
-    ? node.expression.name.text
-    : undefined;
+/** Same whitespace stripping supabase-js applies to select strings. */
+function cleanSelect(s: string): string {
+  let quoted = false;
+  return s
+    .split("")
+    .map((c) => {
+      if (/\s/.test(c) && !quoted) return "";
+      if (c === '"') quoted = !quoted;
+      return c;
+    })
+    .join("");
 }
 
-function isLiteralArray(node: ts.Expression | undefined): string[] | undefined {
-  if (!node || !ts.isArrayLiteralExpression(node)) return undefined;
-  const values = node.elements.map((element) =>
-    ts.isExpression(element) ? stringValue(element) : undefined,
-  );
-  return values.every((value): value is string => value !== undefined)
-    ? values
-    : undefined;
+function quoteListValue(v: string): string {
+  return /[,()"\s]/.test(v) ? `"${v.replace(/"/g, '\\"')}"` : v;
 }
 
-function quoteInValue(value: string): string {
-  return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+function objectKeys(node: ts.Expression | undefined): string[] {
+  if (!node) return [];
+  if (ts.isArrayLiteralExpression(node)) return objectKeys(node.elements[0] as ts.Expression | undefined);
+  if (!ts.isObjectLiteralExpression(node)) return [];
+  const keys: string[] = [];
+  for (const p of node.properties) {
+    if ((ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name) {
+      if (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) keys.push(p.name.text);
+    }
+  }
+  return keys;
 }
 
-function filterValue(operator: string, node: ts.Expression | undefined): string {
-  if (operator === "is") {
-    const value = stringValue(node);
-    if (value === "null" || value === "true" || value === "false") return `is.${value}`;
-    if (node?.kind === ts.SyntaxKind.NullKeyword) return "is.null";
-    if (node?.kind === ts.SyntaxKind.TrueKeyword) return "is.true";
-    if (node?.kind === ts.SyntaxKind.FalseKeyword) return "is.false";
-  }
+const SIMPLE_OPS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is"]);
 
-  if (operator === "in") {
-    const values = isLiteralArray(node);
-    if (values) return `in.(${values.map(quoteInValue).join(",")})`;
-  }
+function buildProbe(table: string, fromCall: ts.CallExpression): Probe {
+  let select: string | undefined;
+  const writtenCols: string[] = [];
+  const filters: [string, string][] = [];
+  const orders: string[] = [];
 
-  const literal = stringValue(node);
-  if (literal !== undefined) return `${operator}.${literal}`;
-  if (node && (ts.isNumericLiteral(node) || node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword)) {
-    return `${operator}.${node.getText()}`;
-  }
-  // A null check validates the column without guessing an ID or exposing values.
-  return "not.is.null";
-}
-
-function isNonDbFromCall(node: ts.CallExpression): boolean {
-  if (!ts.isPropertyAccessExpression(node.expression)) return true;
-  const receiver = node.expression.expression;
-  if (ts.isIdentifier(receiver) && nonDbReceivers.has(receiver.text)) {
-    return true;
-  }
-  if (
-    ts.isPropertyAccessExpression(receiver) &&
-    receiver.name.text === "storage"
+  // Walk up the method chain: from(...).a(...).b(...)
+  let node: ts.Node = fromCall;
+  while (
+    ts.isPropertyAccessExpression(node.parent) &&
+    node.parent.expression === node &&
+    ts.isCallExpression(node.parent.parent)
   ) {
-    return true;
-  }
-  return false;
-}
-
-function collectQueries(filePath: string): QueryCheck[] {
-  const content = fs.readFileSync(filePath, "utf8");
-  const sourceFile = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
-  const queries: QueryCheck[] = [];
-
-  function visit(node: ts.Node) {
-    if (
-      ts.isCallExpression(node) &&
-      propertyName(node) === "from" &&
-      node.arguments.length > 0 &&
-      !isNonDbFromCall(node)
-    ) {
-      const table = stringValue(node.arguments[0]);
-      if (table) {
-        const chain: ts.CallExpression[] = [node];
-        let current: ts.Node = node;
-        while (
-          current.parent &&
-          ts.isPropertyAccessExpression(current.parent) &&
-          current.parent.expression === current &&
-          current.parent.parent &&
-          ts.isCallExpression(current.parent.parent) &&
-          current.parent.parent.expression === current.parent
-        ) {
-          current = current.parent.parent;
-          chain.push(current as ts.CallExpression);
-        }
-
-        // Supabase Storage uses the same .from() entry point, but these calls
-        // address buckets/objects rather than Postgres relations.
-        if (chain.some((call) => storageMethods.has(propertyName(call) ?? ""))) {
-          ts.forEachChild(node, visit);
-          return;
-        }
-
-        let select = "*";
-        const params = new Map<string, string>();
-        for (const call of chain) {
-          const method = propertyName(call);
-          const args = call.arguments;
-          if (method === "select" && args.length) {
-            const rawSelect = stringValue(args[0]);
-            if (rawSelect !== undefined) {
-              select = rawSelect.replace(/\s+/g, "");
-            }
-          } else if (
-            ["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in"].includes(
-              method ?? "",
-            ) &&
-            args.length >= 2
-          ) {
-            const column = stringValue(args[0]);
-            if (column) params.set(column, filterValue(method!, args[1]));
-          } else if (method === "not" && args.length >= 3) {
-            const column = stringValue(args[0]);
-            const operator = stringValue(args[1]);
-            if (column && operator) {
-              const val = filterValue(operator, args[2]);
-              params.set(column, val.startsWith("not.") ? val : `not.${val}`);
-            }
-          } else if (method === "order" && args.length) {
-            const column = stringValue(args[0]);
-            const opts = args[1];
-            const hasForeignTable =
-              opts &&
-              ts.isObjectLiteralExpression(opts) &&
-              opts.properties.some(
-                (p) =>
-                  ts.isPropertyAssignment(p) &&
-                  (p.name.getText(sourceFile) === "foreignTable" ||
-                    p.name.getText(sourceFile) === "referencedTable"),
-              );
-            if (column && !hasForeignTable) {
-              params.set(`${column}.order`, "asc");
-            }
-          }
-        }
-
-        const position = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
-        queries.push({
-          file: path.relative(workspaceRoot, filePath),
-          line: position.line + 1,
-          table,
-          select,
-          params,
-        });
-      }
-    }
-    ts.forEachChild(node, visit);
-  }
-
-  visit(sourceFile);
-  return queries;
-}
-
-function findSourceFiles(dir: string): string[] {
-  const files: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== "node_modules" && entry.name !== "generated") {
-        files.push(...findSourceFiles(fullPath));
-      }
-    } else if (/\.(tsx?|jsx?)$/.test(entry.name)) {
-      files.push(fullPath);
-    }
-  }
-  return files;
-}
-
-function makeUrl(query: QueryCheck): string {
-  const url = new URL(`/rest/v1/${encodeURIComponent(query.table)}`, supabaseUrl);
-  url.searchParams.set("select", query.select);
-  url.searchParams.set("limit", "0");
-  for (const [key, value] of query.params) {
-    if (key.endsWith(".order")) {
-      url.searchParams.set("order", `${key.slice(0, -6)}.${value}`);
-    } else {
-      url.searchParams.set(key, value);
-    }
-  }
-  return url.toString();
-}
-
-async function probe(query: QueryCheck): Promise<ProbeResult | undefined> {
-  try {
-    const response = await fetch(makeUrl(query), {
-      headers: { apikey: anonKey!, accept: "application/json" },
-      signal: AbortSignal.timeout(20_000),
-    });
-    if (response.ok) return undefined;
-
-    const payload = (await response.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
-    const code = typeof payload.code === "string" ? payload.code : `HTTP_${response.status}`;
-    const message =
-      typeof payload.message === "string" ? payload.message : response.statusText;
-    const kind =
-      code === "42P17" || code === "42501" || code.startsWith("PGRST3")
-        ? "access"
-        : "schema";
-    return { query, code, message, kind };
-  } catch (error) {
-    return {
-      query,
-      code: "NETWORK",
-      message: error instanceof Error ? error.message : String(error),
-      kind: "network",
+    const method = node.parent.name.text;
+    const call = node.parent.parent;
+    const [a0, a1, a2] = call.arguments;
+    const col = str(a0);
+    const dynamicFilter = (c: string) => {
+      // Value not known statically: still verify that the column exists.
+      if (!c.includes(".")) filters.push([c, "is.null"]);
     };
+
+    if (method === "select") {
+      const s = str(a0);
+      select = s !== undefined ? cleanSelect(s) : "*";
+    } else if (method === "insert" || method === "update" || method === "upsert") {
+      writtenCols.push(...objectKeys(a0));
+    } else if (SIMPLE_OPS.has(method) && col) {
+      const v = literal(a1);
+      if (v !== undefined) filters.push([col, `${method}.${v}`]);
+      else dynamicFilter(col);
+    } else if (method === "in" && col) {
+      if (a1 && ts.isArrayLiteralExpression(a1)) {
+        const vals = a1.elements.map((e) => literal(e as ts.Expression));
+        if (vals.length > 0 && vals.every((v) => v !== undefined)) {
+          filters.push([col, `in.(${(vals as string[]).map(quoteListValue).join(",")})`]);
+        } else dynamicFilter(col);
+      } else dynamicFilter(col);
+    } else if (method === "not" && col) {
+      const op = str(a1);
+      const v = literal(a2);
+      if (op && v !== undefined) filters.push([col, `not.${op}.${v}`]);
+      else dynamicFilter(col);
+    } else if (method === "filter" && col) {
+      const op = str(a1);
+      const v = literal(a2);
+      if (op && v !== undefined) filters.push([col, `${op}.${v}`]);
+      else dynamicFilter(col);
+    } else if ((method === "contains" || method === "containedBy" || method === "overlaps") && col) {
+      dynamicFilter(col);
+    } else if (method === "match" && a0 && ts.isObjectLiteralExpression(a0)) {
+      for (const p of a0.properties) {
+        if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+          const v = literal(p.initializer);
+          if (v !== undefined) filters.push([p.name.text, `eq.${v}`]);
+          else dynamicFilter(p.name.text);
+        }
+      }
+    } else if (method === "or") {
+      const s = str(a0);
+      const opts = a1 && ts.isObjectLiteralExpression(a1) ? a1 : undefined;
+      if (s !== undefined && !opts) filters.push(["or", `(${s})`]);
+    } else if (method === "order" && col) {
+      const opts = a1 && ts.isObjectLiteralExpression(a1) ? objectKeys(a1) : [];
+      if (!opts.includes("foreignTable") && !opts.includes("referencedTable")) orders.push(col);
+    }
+    node = call;
   }
+
+  let finalSelect = select ?? "*";
+  if (writtenCols.length > 0) finalSelect = [finalSelect, ...new Set(writtenCols)].join(",");
+
+  const params: [string, string][] = [["select", finalSelect], ...filters];
+  if (orders.length > 0) params.push(["order", orders.join(",")]);
+  params.push(["limit", "0"]);
+  return { table, params };
 }
 
-const queries = findSourceFiles(sourceRoot).flatMap(collectQueries);
-const unique = new Map<string, QueryCheck>();
-for (const query of queries) unique.set(makeUrl(query), query);
-const checks = [...unique.values()];
-const failures: ProbeResult[] = [];
-let cursor = 0;
-
-async function worker() {
-  while (cursor < checks.length) {
-    const query = checks[cursor++];
-    const result = await probe(query);
-    if (result) failures.push(result);
+function collectSites(): Site[] {
+  const sites: Site[] = [];
+  for (const file of walkFiles(SRC_DIR)) {
+    const text = readFileSync(file, "utf8");
+    if (!text.includes(".from(")) continue;
+    const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+    const visit = (n: ts.Node) => {
+      if (
+        ts.isCallExpression(n) &&
+        ts.isPropertyAccessExpression(n.expression) &&
+        n.expression.name.text === "from" &&
+        n.arguments.length === 1
+      ) {
+        const table = str(n.arguments[0]);
+        const receiver = n.expression.expression;
+        const receiverName = ts.isPropertyAccessExpression(receiver)
+          ? receiver.name.text
+          : ts.isIdentifier(receiver)
+            ? receiver.text
+            : "";
+        if (table && !NON_DB_RECEIVERS.has(receiverName)) {
+          const { line } = sf.getLineAndCharacterOfPosition(n.getStart(sf));
+          sites.push({ file: path.relative(ROOT, file), line: line + 1, table, probe: buildProbe(table, n) });
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(sf);
   }
+  return sites;
 }
 
-console.log(`Checking ${checks.length} unique Supabase queries from ${queries.length} call sites…`);
-await Promise.all(Array.from({ length: Math.min(concurrency, checks.length) }, worker));
+type Result = { status: number; code: string; message: string } | null;
 
-const byKind = {
-  schema: failures.filter((failure) => failure.kind === "schema"),
-  access: failures.filter((failure) => failure.kind === "access"),
-  network: failures.filter((failure) => failure.kind === "network"),
-};
-
-if (byKind.schema.length) {
-  console.error(`\nSCHEMA issues: ${byKind.schema.length}`);
-  for (const item of byKind.schema) {
-    console.error(
-      `  ${item.code} ${item.query.file}:${item.query.line} — ${item.query.table}: ${item.message}`,
-    );
-  }
-}
-
-if (byKind.network.length) {
-  console.error(`\nNETWORK issues: ${byKind.network.length}`);
-  for (const item of byKind.network) {
-    console.error(
-      `  ${item.code} ${item.query.file}:${item.query.line} — ${item.query.table}: ${item.message}`,
-    );
-  }
-}
-
-if (byKind.access.length) {
-  const grouped = new Map<string, { code: string; table: string; message: string; count: number; sample: string }>();
-  for (const item of byKind.access) {
-    const key = `${item.code}:${item.query.table}:${item.message}`;
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.count++;
-    } else {
-      grouped.set(key, {
-        code: item.code,
-        table: item.query.table,
-        message: item.message,
-        count: 1,
-        sample: `${item.query.file}:${item.query.line}`,
-      });
+async function runProbe(baseUrl: string, key: string, probe: Probe): Promise<Result> {
+  const qs = probe.params.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  const url = `${baseUrl}/rest/v1/${encodeURIComponent(probe.table)}?${qs}`;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+      if (res.ok) {
+        await res.arrayBuffer();
+        return null;
+      }
+      const body = await res.text();
+      if ([502, 503, 504].includes(res.status) && attempt < 2) continue;
+      try {
+        const j = JSON.parse(body) as { code?: string; message?: string; details?: string; hint?: string };
+        return { status: res.status, code: j.code ?? String(res.status), message: j.message ?? body };
+      } catch {
+        return { status: res.status, code: String(res.status), message: body.slice(0, 200) };
+      }
+    } catch (err) {
+      if (attempt < 2) continue;
+      return { status: 0, code: "NETWORK", message: String(err) };
     }
   }
-  console.error(`\nACCESS issues: ${byKind.access.length} (${grouped.size} tables)`);
-  for (const entry of grouped.values()) {
-    console.error(
-      `  ${entry.code} ${entry.table} (${entry.count}×, e.g. ${entry.sample}): ${entry.message}`,
-    );
-  }
 }
 
-const passed = checks.length - failures.length;
-console.log(
-  `\nResult: ${passed}/${checks.length} queries accepted; ${byKind.schema.length} schema errors, ${byKind.access.length} access blockers, ${byKind.network.length} network errors.`,
-);
+async function main() {
+  const baseUrl = (process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "").replace(/\/$/, "");
+  const key = process.env.SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? "";
+  if (!baseUrl || !key) {
+    console.error("SUPABASE_URL / SUPABASE_ANON_KEY (ou VITE_*) manquants.");
+    process.exit(2);
+  }
 
-if (byKind.schema.length || byKind.network.length) process.exitCode = 1;
+  const sites = collectSites();
+  // Dedupe identical probes so each distinct query hits the API once.
+  const byKey = new Map<string, { probe: Probe; sites: Site[]; result?: Result }>();
+  for (const s of sites) {
+    const k = JSON.stringify(s.probe);
+    const entry = byKey.get(k) ?? { probe: s.probe, sites: [] };
+    entry.sites.push(s);
+    byKey.set(k, entry);
+  }
+  const entries = [...byKey.values()];
+
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: CONCURRENCY }, async () => {
+      while (next < entries.length) {
+        const e = entries[next++];
+        e.result = await runProbe(baseUrl, key, e.probe);
+      }
+    }),
+  );
+
+  const failures = entries
+    .filter((e) => e.result)
+    .flatMap((e) => e.sites.map((s) => ({ site: s, result: e.result! })))
+    .sort((a, b) => a.site.file.localeCompare(b.site.file) || a.site.line - b.site.line);
+
+  // Compare with the baseline of known errors (multiset by key).
+  const baseline: BaselineEntry[] = existsSync(BASELINE_PATH)
+    ? (JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as BaselineEntry[])
+    : [];
+  const remaining = new Map<string, number>();
+  for (const b of baseline) remaining.set(failureKey(b), (remaining.get(failureKey(b)) ?? 0) + b.count);
+
+  const known: typeof failures = [];
+  const fresh: typeof failures = [];
+  for (const f of failures) {
+    const k = failureKey({ file: f.site.file, table: f.site.table, ...f.result });
+    const n = remaining.get(k) ?? 0;
+    if (n > 0) {
+      remaining.set(k, n - 1);
+      known.push(f);
+    } else fresh.push(f);
+  }
+  const resolved = [...remaining.values()].reduce((a, b) => a + b, 0);
+
+  const print = ({ site, result }: (typeof failures)[number]) =>
+    console.log(`  ${site.file}:${site.line}  ${site.table}  [${result.code}] ${result.message}`);
+
+  if (known.length) {
+    console.log(`Erreurs connues (${known.length}, listées dans scripts/supabase-query-baseline.json) :`);
+    known.forEach(print);
+  }
+  if (fresh.length) {
+    console.log(`\nNOUVELLES erreurs (${fresh.length}) :`);
+    fresh.forEach(print);
+  }
+
+  const byCode = new Map<string, number>();
+  for (const f of failures) byCode.set(f.result.code, (byCode.get(f.result.code) ?? 0) + 1);
+  console.log(
+    `\n${sites.length} requêtes analysées (${entries.length} distinctes), ${failures.length} en erreur` +
+      (byCode.size ? ` (${[...byCode].map(([c, n]) => `${c}: ${n}`).join(", ")})` : "") +
+      ` — ${fresh.length} nouvelle(s), ${known.length} connue(s), ${resolved} corrigée(s) depuis la liste.`,
+  );
+
+  if (process.argv.includes("--update-baseline")) {
+    const counts = new Map<string, BaselineEntry>();
+    for (const f of failures) {
+      const e = { file: f.site.file, table: f.site.table, code: f.result.code, message: f.result.message };
+      const k = failureKey(e);
+      const cur = counts.get(k);
+      if (cur) cur.count++;
+      else counts.set(k, { ...e, count: 1 });
+    }
+    const out = [...counts.values()].sort(
+      (a, b) => a.file.localeCompare(b.file) || a.table.localeCompare(b.table) || a.message.localeCompare(b.message),
+    );
+    writeFileSync(BASELINE_PATH, JSON.stringify(out, null, 2) + "\n");
+    console.log(`Liste des erreurs connues mise à jour (${failures.length} erreurs).`);
+    process.exit(0);
+  }
+
+  if (resolved > 0) {
+    console.log("Des erreurs connues ont disparu : lancez avec --update-baseline pour retirer ces entrées de la liste.");
+  }
+  if (fresh.some((f) => f.result.code === "NETWORK")) process.exit(2);
+  process.exit(fresh.length > 0 ? 1 : 0);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(2);
+});

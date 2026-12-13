@@ -13,3 +13,6 @@ description: The ported pages were written against columns/tables/enums that the
   **Why:** avoids parallel duplicate tables (e.g. a second tatami table would hide tatamis from the command center).
   **How to apply:** equivalents: events→tkd_events/competitions, match_slots/tatami_match_schedule→tatami_match_slots, competition_tatamis→tatami_sessions, weigh-ins→athlete_weigh_ins, live/final results→competition_final_results, rankings→historical_leaderboard, registrations→athlete_competition_entries. Re-audit by listing every `.from('x')` name and probing `x?limit=0` for PGRST205.
 - athlete_federal_rankings.athlete_id points to user_profiles (mostly null); match on athlete_name instead.
+- The audit is automated as the `supabase-queries` validation step (scripts package). It also checks insert/update/upsert object keys and literal filter values. Known errors live in a baseline JSON; only new errors fail.
+  **Why:** many pending errors need the user's SQL fixes, so failing on all of them would block every task.
+  **How to apply:** after fixing queries or after the user applies supabase/fixes SQL, rerun the check with `--update-baseline` to shrink the list.
