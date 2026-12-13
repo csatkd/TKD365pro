@@ -247,7 +247,7 @@ export default function AthleteRegistrationPortalPage() {
   // ── Fetch clubs ──────────────────────────────────────────────────────────────
   const fetchClubs = useCallback(async (q: string) => {
     setLoadingClubs(true);
-    const query = supabase.from('clubs').select('id, name, code, city, ligue_name').eq('status', 'active').order('name');
+    const query = supabase.from('clubs').select('id, name, code, city, ligue_name').eq('status', 'actif').order('name');
     if (q.trim()) query.ilike('name', `%${q.trim()}%`);
     const { data } = await query.limit(30);
     setClubs((data as Club[]) || []);
