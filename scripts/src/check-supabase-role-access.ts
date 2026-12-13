@@ -60,11 +60,11 @@ UPDATE public.user_profiles SET role = 'coach', club_id = :'club_a_id' WHERE id 
 UPDATE public.user_profiles SET club_id = NULL WHERE id = :'unlinked_club_user';
 
 INSERT INTO public.athletes (name, license_no, club_id, user_id, is_public, status)
-VALUES ('RLS test athlete A', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_a_id', :'athlete_user', false, 'actif')
+VALUES ('RLS test athlete A', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_a_id', :'athlete_user', true, 'actif')
 RETURNING id AS athlete_a_id \gset
 
 INSERT INTO public.athletes (name, license_no, club_id, is_public, status)
-VALUES ('RLS test athlete B', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_b_id', true, 'actif')
+VALUES ('RLS test athlete B', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_b_id', false, 'actif')
 RETURNING id AS athlete_b_id \gset
 
 INSERT INTO public.coach_athlete_roster (coach_id, athlete_id, is_active)
@@ -136,6 +136,13 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own event registration' E
 FROM public.event_registrations WHERE id = :'registration_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own participation fee' ELSE 'FAIL|athlete reads own participation fee' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
+INSERT INTO public.athlete_competition_entries (athlete_id, competition_name, submitted_by_user_id, submitted_by_role)
+VALUES (:'athlete_a_id', 'RLS athlete submission', :'athlete_user', 'athlete');
+INSERT INTO public.event_registrations (event_id, user_id, full_name, email)
+VALUES (:'event_id', :'athlete_user', 'RLS athlete submission', 'rls-athlete@example.invalid');
+INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
+VALUES (:'event_id', :'athlete_a_id', :'athlete_user', :'club_a_id', 'RLS athlete fee submission');
+SELECT 'PASS|athlete can submit own registration and fee';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read a club dossier' ELSE 'FAIL|athlete cannot read a club dossier' END
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
 
@@ -165,6 +172,15 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own participation fee' ELSE 
 FROM public.participation_fees WHERE id = :'fee_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club fee' ELSE 'FAIL|club cannot read another club fee' END
 FROM public.participation_fees WHERE id = :'fee_b_id';
+INSERT INTO public.athlete_competition_entries (athlete_id, competition_name, submitted_by_user_id, submitted_by_role)
+VALUES (:'athlete_a_id', 'RLS club submission', :'club_user_a1', 'club');
+INSERT INTO public.event_registrations (event_id, registrant_type, user_id, full_name, email, club_name)
+SELECT :'event_id', 'athlete', :'athlete_user', 'RLS club submission',
+       'rls-club@example.invalid', c.name
+FROM public.clubs c WHERE c.id = :'club_a_id';
+INSERT INTO public.participation_fees (event_id, athlete_id, club_id, label)
+VALUES (:'event_id', :'athlete_a_id', :'club_a_id', 'RLS club fee submission');
+SELECT 'PASS|club can submit own registrations and fee';
 WITH changed AS (
   UPDATE public.event_registrations SET notes = notes WHERE id = :'registration_a_id' RETURNING id
 )
@@ -236,6 +252,43 @@ BEGIN
   IF NOT blocked THEN RAISE EXCEPTION 'Club inserted an entry for another club'; END IF;
 END $$;
 SELECT 'PASS|club cannot insert another club entry';
+DO $$
+DECLARE
+  blocked boolean := false;
+  other_club_name text;
+  event_id uuid;
+BEGIN
+  SELECT c.name INTO other_club_name FROM public.clubs c
+  WHERE c.id <> public.ap_current_club_id() ORDER BY c.id LIMIT 1;
+  SELECT e.id INTO event_id FROM public.tkd_events e ORDER BY e.id LIMIT 1;
+  BEGIN
+    INSERT INTO public.event_registrations (event_id, full_name, email, club_name)
+    VALUES (event_id, 'RLS forbidden registration', 'rls-forbidden@example.invalid', other_club_name);
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted a registration for another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot insert another club registration';
+DO $$
+DECLARE
+  blocked boolean := false;
+  other_club_id uuid;
+  other_athlete_id uuid;
+BEGIN
+  SELECT id INTO other_club_id FROM public.clubs
+  WHERE id <> public.ap_current_club_id() ORDER BY id LIMIT 1;
+  SELECT id INTO other_athlete_id FROM public.athletes
+  WHERE name = 'RLS test athlete B' LIMIT 1;
+  BEGIN
+    INSERT INTO public.participation_fees (athlete_id, club_id, label)
+    VALUES (other_athlete_id, other_club_id, 'RLS forbidden fee');
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted a fee for another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot insert another club fee';
 
 -- A second club account in the same club can share its dossier; a different
 -- club account cannot see or mutate the dossier or its participant rows.
@@ -353,21 +406,17 @@ RESET ROLE;
 SET LOCAL session_replication_role = replica;
 SET LOCAL ROLE anon;
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|public view returns public competition result' ELSE 'FAIL|public view returns public competition result' END
-FROM public.public_athlete_competition_results WHERE id = :'entry_b_id';
+FROM public.public_athlete_competition_results WHERE id = :'entry_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|public view omits medical and payment proofs' ELSE 'FAIL|public view omits medical and payment proofs' END
 FROM public.public_athlete_competition_results
-WHERE id = :'entry_b_id'
+WHERE id = :'entry_a_id'
   AND (to_jsonb(public_athlete_competition_results) ? 'medical_cert_url'
        OR to_jsonb(public_athlete_competition_results) ? 'payment_proof_url');
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous users cannot read private entry table' ELSE 'FAIL|anonymous users cannot read private entry table' END
 FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
-WITH inserted AS (
-  INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email)
-  VALUES (:'event_id', 'athlete', 'RLS public submission', 'rls-public@example.invalid')
-  RETURNING id
-)
-SELECT CASE WHEN count(*) = 1 THEN 'PASS|public registration form can still submit' ELSE 'FAIL|public registration form can still submit' END
-FROM inserted;
+INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email)
+VALUES (:'event_id', 'athlete', 'RLS public submission', 'rls-public@example.invalid');
+SELECT 'PASS|public registration form can still submit';
 
 RESET ROLE;
 ROLLBACK;

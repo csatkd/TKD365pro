@@ -45,7 +45,15 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-  SELECT p_user_id = auth.uid() AND (
+  SELECT p_user_id = auth.uid()
+    AND EXISTS (
+      SELECT 1
+      FROM public.user_profiles p
+      WHERE p.id = auth.uid()
+        AND p.is_active = true
+        AND p.role = 'athlete'
+    )
+    AND (
     p_club_name IS NULL
     OR EXISTS (
       SELECT 1
