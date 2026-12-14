@@ -500,7 +500,7 @@ function TatamiModal({ tatami, competitions, onClose, onSaved }: {
 
 export default function CompetitionManagementPage() {
   const supabase = createClient();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('competitions');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -591,7 +591,7 @@ export default function CompetitionManagementPage() {
   return (
     <div className="min-h-screen bg-[hsl(var(--background))]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}

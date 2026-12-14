@@ -207,7 +207,7 @@ const defaultUserForm: UserFormData = { full_name: '', email: '', role: 'athlete
 export default function FederationAdminDashboard() {
   const { role, isSuperAdmin } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -681,7 +681,7 @@ export default function FederationAdminDashboard() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 py-6">
         {/* Header */}

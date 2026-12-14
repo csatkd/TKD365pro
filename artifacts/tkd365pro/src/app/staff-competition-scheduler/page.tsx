@@ -481,7 +481,7 @@ function ScheduleView({ competitions }: { competitions: Competition[] }) {
 export default function StaffCompetitionSchedulerPage() {
   useStaffGuard();
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [tab, setTab] = useState<ActiveTab>('list');
@@ -651,7 +651,7 @@ export default function StaffCompetitionSchedulerPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {deleteTarget && (
         <DeleteModal

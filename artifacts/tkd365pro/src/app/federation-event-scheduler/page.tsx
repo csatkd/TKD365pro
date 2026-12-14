@@ -756,7 +756,7 @@ function CalendarView({ events, currentDate, onEventClick }: CalendarViewProps) 
 
 export default function FederationEventSchedulerPage() {
   const supabase = createClient();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, toasts, removeToast } = useToast();
 
   const [events, setEvents] = useState<TkdEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -868,7 +868,7 @@ export default function FederationEventSchedulerPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Page Header */}

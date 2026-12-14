@@ -206,7 +206,7 @@ function StatCard({ label, value, change, trend }: { label: string; value: strin
 
 export default function AdminExportDashboardPage() {
   const { isAuthorized, isLoading } = useStaffGuard(['federation']);
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('competition_results');
   const [search, setSearch] = useState('');
@@ -378,7 +378,7 @@ export default function AdminExportDashboardPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 

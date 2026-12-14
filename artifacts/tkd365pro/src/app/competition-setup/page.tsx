@@ -564,7 +564,7 @@ function ConfirmDialog({ message, onConfirm, onCancel }: {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function CompetitionSetupPage() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { profile, role } = useAuth();
   const supabase = createClient();
 
@@ -976,7 +976,7 @@ export default function CompetitionSetupPage() {
   return (
     <>
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
       {pendingAction && (
         <ConfirmDialog
           message={pendingAction.confirmMessage}

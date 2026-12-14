@@ -115,7 +115,7 @@ function toLocalDatetimeInput(iso: string | null): string {
 export default function StaffTatamiDashboard() {
   const { user } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
   const printRef = useRef<HTMLDivElement>(null);
 
@@ -355,7 +355,7 @@ export default function StaffTatamiDashboard() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Print styles */}
       <style>{`

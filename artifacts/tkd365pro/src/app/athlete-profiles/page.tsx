@@ -418,7 +418,7 @@ export default function AthleteProfilesPage() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -523,7 +523,7 @@ export default function AthleteProfilesPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 

@@ -738,7 +738,7 @@ function AthleteRow({ athlete, onEdit, onDelete, onCredentials, onBeltHistory }:
 
 export default function AthleteProfileManagementPage() {
   const supabase = createClient();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { user } = useAuth();
 
   // ── State ──
@@ -873,7 +873,7 @@ export default function AthleteProfileManagementPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Header */}

@@ -183,7 +183,7 @@ function StepIndicator({ currentStatus }: { currentStatus: ApprovalStatus }) {
 
 export default function DirectorResultsApprovalPage() {
   const supabase = createClient();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<Competition | null>(null);
@@ -523,7 +523,7 @@ export default function DirectorResultsApprovalPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
 

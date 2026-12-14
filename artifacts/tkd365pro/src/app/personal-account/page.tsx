@@ -134,7 +134,7 @@ function Field({
 
 export default function PersonalAccountPage() {
   const { profile, refreshProfile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>('profile');
@@ -316,7 +316,7 @@ export default function PersonalAccountPage() {
   return (
     <div className="min-h-screen bg-slate-50" style={{ fontFamily: 'DM Sans, sans-serif' }}>
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
 

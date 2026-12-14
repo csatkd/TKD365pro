@@ -127,7 +127,7 @@ function useDragList<T extends { id: string }>(
 export default function BracketVisualEditorPage() {
   const supabase = createClient();
   const { user } = useAuth();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { loading: guardLoading } = useStaffGuard();
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -588,7 +588,7 @@ export default function BracketVisualEditorPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-[1600px] mx-auto px-4 py-6">
         {/* ── Header ── */}

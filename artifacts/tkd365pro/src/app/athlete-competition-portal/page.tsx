@@ -211,7 +211,7 @@ function DisciplineBadge({ discipline }: { discipline: Discipline }) {
 export default function AthleteCompetitionPortalPage() {
   const { isAuthorized, isLoading: guardLoading } = useAthleteGuard(['athlete', 'coach', 'club', 'federation', 'ligue']);
   const { user, profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [step, setStep] = useState<PortalStep>('discipline');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -431,7 +431,7 @@ export default function AthleteCompetitionPortalPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="max-w-4xl mx-auto px-4 py-8">
 

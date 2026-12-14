@@ -468,7 +468,7 @@ function StatsBar({ stats }: { stats: TournamentStats }) {
 
 export default function TournamentLiveHubPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -681,7 +681,7 @@ export default function TournamentLiveHubPage() {
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="flex-1 max-w-[1600px] mx-auto w-full px-4 sm:px-6 py-6 space-y-6">
 

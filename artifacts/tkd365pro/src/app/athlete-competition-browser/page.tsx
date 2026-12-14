@@ -146,7 +146,7 @@ function TypeBadge({ type }: { type: CompType }) {
 export default function AthleteCompetitionBrowserPage() {
   const { profile } = useAuth();
   const supabase = createClient();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [categories, setCategories] = useState<Record<string, CompetitionCategory[]>>({});
@@ -314,7 +314,7 @@ export default function AthleteCompetitionBrowserPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-6xl mx-auto px-4 py-8">
 

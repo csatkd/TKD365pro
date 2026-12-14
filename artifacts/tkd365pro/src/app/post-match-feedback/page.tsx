@@ -172,7 +172,7 @@ function DimensionSlider({ dim, value, onChange, readOnly = false }: {
 export default function PostMatchFeedbackPage() {
   const supabase = createClient();
   const { user, profile } = useAuth();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
 
   const [feedbacks, setFeedbacks] = useState<MatchFeedback[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -328,7 +328,7 @@ export default function PostMatchFeedbackPage() {
   return (
     <div className="min-h-screen bg-slate-50 font-['DM_Sans',sans-serif]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* ── Header ── */}

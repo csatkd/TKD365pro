@@ -184,7 +184,7 @@ function LivePulse() {
 
 export default function AthleteCoachBracketDashboard() {
   const { user, profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [tab, setTab] = useState<DashTab>('mine');
@@ -329,7 +329,7 @@ export default function AthleteCoachBracketDashboard() {
             <p className="text-sm text-slate-500">Chargement du tableau de bord…</p>
           </div>
         </div>
-        <ToastContainer />
+        <ToastContainer toasts={toasts} removeToast={removeToast} />
       </div>
     );
   }
@@ -337,7 +337,7 @@ export default function AthleteCoachBracketDashboard() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
 

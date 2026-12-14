@@ -306,7 +306,7 @@ export default function StaffAdministrationPage() {
   useStaffGuard();
   const supabase = createClient();
   const { user } = useAuth();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('staff');
   const [loading, setLoading] = useState(false);
@@ -531,7 +531,7 @@ export default function StaffAdministrationPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {showInviteModal && (
         <InviteModal onClose={() => setShowInviteModal(false)} onSent={() => { fetchInvitations(); }} />

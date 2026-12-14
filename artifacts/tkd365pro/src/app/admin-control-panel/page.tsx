@@ -815,12 +815,13 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode; description: st
 export default function AdminControlPanelPage() {
   const { profile, isSuperAdmin } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useSuperAdminGuard();
+  const { toasts, removeToast } = useToast();
   const [activeTab, setActiveTab] = useState<TabKey>('roles');
 
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         {/* Header */}

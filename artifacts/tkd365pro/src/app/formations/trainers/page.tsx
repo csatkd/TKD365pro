@@ -85,7 +85,7 @@ const EMPTY_AVAIL: Omit<TrainerAvailability, 'id' | 'trainer_id'> = {
 
 export default function TrainersPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [trainers, setTrainers] = useState<TrainerProfile[]>([]);
@@ -303,7 +303,7 @@ export default function TrainersPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Header */}

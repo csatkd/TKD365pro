@@ -496,7 +496,7 @@ function RingPanel({
 
 export default function TournamentControlPanelPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -781,7 +781,7 @@ export default function TournamentControlPanelPage() {
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Modals */}
       {moveModal && (

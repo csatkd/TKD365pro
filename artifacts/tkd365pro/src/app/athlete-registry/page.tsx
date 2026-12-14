@@ -430,7 +430,7 @@ function AthleteDetailModal({ detail, onClose, showContact }: {
 export default function AthleteRegistryPage() {
   const { permissions } = useAuth();
   const supabase = createClient();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
 
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [loading, setLoading] = useState(true);
@@ -608,7 +608,7 @@ export default function AthleteRegistryPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {selectedDetail && (
         <AthleteDetailModal

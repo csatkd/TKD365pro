@@ -119,7 +119,7 @@ function formatTime(secs: number): string {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function LiveMatchCountdownPage() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
   const supabase = createClient();
 
@@ -385,7 +385,7 @@ export default function LiveMatchCountdownPage() {
   return (
     <div className="min-h-screen bg-slate-950 font-[DM_Sans,sans-serif]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Header */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 border-b border-slate-700/60 px-6 py-4">

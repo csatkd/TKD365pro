@@ -527,7 +527,7 @@ function CapacityBar({ enrolled, max }: { enrolled: number; max: number }) {
 export default function CompetitionEnrollmentPage() {
   const { isAuthorized, isLoading: guardLoading } = useAthleteGuard(['athlete', 'coach', 'club', 'federation', 'ligue']);
   const { user, profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [step, setStep] = useState<EnrollStep>('browse');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -980,7 +980,7 @@ export default function CompetitionEnrollmentPage() {
         nextStepHref="/staff-mobile-money-validation"
         nextStepLabel="Étape suivante : Validation Staff"
       />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main id="main-content" className="max-w-4xl mx-auto px-4 py-8">
 

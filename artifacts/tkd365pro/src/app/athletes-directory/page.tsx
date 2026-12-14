@@ -505,7 +505,7 @@ export default function AthletesDirectoryPage() {
   const [hasMore, setHasMore] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
   const [selectedAthlete, setSelectedAthlete] = useState<Athlete | null>(null);
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
   const PAGE_SIZE = 24;
 
@@ -640,7 +640,7 @@ export default function AthletesDirectoryPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {selectedAthlete && (
         <ProfileModal athlete={selectedAthlete} onClose={() => setSelectedAthlete(null)} />

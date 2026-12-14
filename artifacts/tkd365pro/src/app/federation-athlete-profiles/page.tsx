@@ -542,7 +542,7 @@ function DeleteConfirmModal({ athlete, onClose, onConfirm, deleting }: DeleteCon
 
 export default function FederationAthleteProfilesPage() {
   const supabase = createClient();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -783,7 +783,7 @@ export default function FederationAthleteProfilesPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Header */}

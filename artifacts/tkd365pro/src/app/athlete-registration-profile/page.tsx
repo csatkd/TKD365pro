@@ -90,7 +90,7 @@ const GENDER_OPTIONS = [
 
 export default function AthleteRegistrationProfile() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [step, setStep] = useState<Step>('profile');
@@ -342,7 +342,7 @@ export default function AthleteRegistrationProfile() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-3xl mx-auto px-4 py-8">
         {/* Header */}

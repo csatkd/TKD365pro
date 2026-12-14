@@ -629,7 +629,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
 export default function CompetitionRegistrationHub() {
   const { isAuthorized, isLoading: guardLoading } = useClubGuard(ALLOWED_ROLES);
   const { profile, isSuperAdmin } = useAuth();
-  const { error: toastError } = useToast();
+  const { error: toastError, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('competitions');
   const [search, setSearch] = useState('');
@@ -799,7 +799,7 @@ export default function CompetitionRegistrationHub() {
   return (
     <div className="min-h-screen bg-[hsl(var(--background))]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Modals */}
       {compModal.open && (

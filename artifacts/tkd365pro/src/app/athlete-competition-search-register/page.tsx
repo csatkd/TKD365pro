@@ -313,7 +313,7 @@ function CompetitionCard({ comp, onSelect }: CompetitionCardProps) {
 
 export default function AthleteCompetitionSearchRegister() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [step, setStep] = useState<Step>('search');
@@ -536,7 +536,7 @@ export default function AthleteCompetitionSearchRegister() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-4xl mx-auto px-4 py-8">
 

@@ -539,7 +539,7 @@ export default function MatchResultValidationPage() {
   const supabase = createClient();
   const { profile } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<TabKey>('pending');
   const [validations, setValidations] = useState<Validation[]>([]);
@@ -1004,7 +1004,7 @@ export default function MatchResultValidationPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
         {/* Header */}

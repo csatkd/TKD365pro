@@ -175,7 +175,7 @@ function BracketStageChip({ stage, active, onClick }: { stage: BracketStage; act
 
 export default function BoutScoresRecorderPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const [supabase] = useState(() => createClient());
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('bout-entry');
@@ -508,7 +508,7 @@ export default function BoutScoresRecorderPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* ── Header ── */}
       <div className="bg-white border-b border-slate-200 sticky top-0 z-10">

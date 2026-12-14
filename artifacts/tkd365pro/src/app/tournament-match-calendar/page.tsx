@@ -704,7 +704,7 @@ function AutoGenerateModal({ competitionId, onClose, onGenerated, userId }: Auto
 
 export default function TournamentMatchCalendarPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   // State
@@ -932,7 +932,7 @@ export default function TournamentMatchCalendarPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {showAutoGenModal && selectedCompetition && (
         <AutoGenerateModal

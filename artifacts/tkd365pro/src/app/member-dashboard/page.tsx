@@ -182,7 +182,7 @@ function generateCertHTML(cert: CertificateLog): string {
 
 export default function MemberDashboardPage() {
   const { profile, user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>('profile');
@@ -339,7 +339,7 @@ export default function MemberDashboardPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* ── Hero Header ── */}
       <div className="bg-gradient-to-br from-[#1e3a5f] via-[#2d5a8e] to-[#1e3a5f] text-white">

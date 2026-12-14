@@ -99,7 +99,7 @@ function MedalPill({ medal }: { medal: 'gold' | 'silver' | 'bronze' | null }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function PushCompetitionResultsPage() {
   const supabase = createClient();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<string>('');
@@ -330,7 +330,7 @@ export default function PushCompetitionResultsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* ─── Header ─────────────────────────────────────────────────── */}

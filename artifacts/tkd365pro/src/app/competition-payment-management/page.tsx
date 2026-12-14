@@ -150,7 +150,7 @@ type ActiveTab = 'overview' | 'entries' | 'refunds';
 
 export default function CompetitionPaymentManagementPage() {
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
-  const { toastSuccess, toastError } = useToast();
+  const { toastSuccess, toastError, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<CompetitionRevenue[]>([]);
   const [refunds, setRefunds] = useState<RefundRecord[]>([]);
@@ -643,7 +643,7 @@ export default function CompetitionPaymentManagementPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 

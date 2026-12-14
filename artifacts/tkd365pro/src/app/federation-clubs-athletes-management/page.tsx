@@ -130,7 +130,7 @@ function StatusBadge({ status }: { status: string }) {
 
 export default function FederationClubsAthletesManagement() {
   const { profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('clubs');
@@ -337,7 +337,7 @@ export default function FederationClubsAthletesManagement() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 

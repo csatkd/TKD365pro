@@ -1810,6 +1810,7 @@ const TABS: { key: ActiveTab; label: string; icon: React.ElementType }[] = [
 
 export default function AdminEventPanel() {
   const { loading: authLoading } = useStaffGuard();
+  const { toasts, removeToast } = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>('events');
   const [realtimeIndicator, triggerRealtime] = useRealtimeIndicator();
   const [competitions, setCompetitions] = useState<Array<{ id: string; name: string; status: string }>>([]);
@@ -1846,7 +1847,7 @@ export default function AdminEventPanel() {
   return (
     <div className="min-h-screen bg-[hsl(var(--background))]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}

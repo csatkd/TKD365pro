@@ -189,7 +189,7 @@ function CompForm({ form, setForm }: { form: NewCompForm; setForm: React.Dispatc
 
 export default function CompetitionInstanceManagement() {
   const supabase = createClient();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('instances');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -415,7 +415,7 @@ export default function CompetitionInstanceManagement() {
   return (
     <div className="min-h-screen bg-[#0d1117] text-slate-100 font-['DM_Sans',sans-serif]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
 

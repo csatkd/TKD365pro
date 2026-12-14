@@ -400,7 +400,7 @@ export default function AdminDataPopulatorPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer toasts={toast.toasts} onRemove={toast.remove} />
+      <ToastContainer toasts={toast.toasts} removeToast={toast.removeToast} />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* Header */}

@@ -324,7 +324,7 @@ async function exportConsolidatedPDF(stats: ConsolidatedStats): Promise<void> {
 
 export default function CompetitionConsolidatedStatsPage() {
   const supabase = createClient();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>('');
@@ -603,7 +603,7 @@ export default function CompetitionConsolidatedStatsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Header */}

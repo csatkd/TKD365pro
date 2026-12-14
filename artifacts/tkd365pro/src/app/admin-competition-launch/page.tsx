@@ -1008,7 +1008,7 @@ const INITIAL_FORM: CompForm = {
 export default function AdminCompetitionLaunchPage() {
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'staff']);
   const { profile } = useAuth();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [currentStep, setCurrentStep] = useState<WizardStep>('discipline');
@@ -1192,7 +1192,7 @@ export default function AdminCompetitionLaunchPage() {
     return (
       <div className="min-h-screen bg-[hsl(var(--background))]">
         <TopBar />
-        <ToastContainer />
+        <ToastContainer toasts={toasts} removeToast={removeToast} />
         <div className="max-w-2xl mx-auto px-4 py-16 text-center">
           <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 className="w-10 h-10 text-green-600" />
@@ -1222,7 +1222,7 @@ export default function AdminCompetitionLaunchPage() {
   return (
     <div className="min-h-screen bg-[hsl(var(--background))]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-6">
         {/* Header */}

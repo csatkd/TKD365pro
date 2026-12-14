@@ -264,7 +264,7 @@ function buildRounds(athletes: PoolAthlete[]): BracketRound[] {
 
 export default function FederationTournamentBracketsPage() {
   const { user, profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeView, setActiveView] = useState<ActiveView>('pools');
@@ -590,7 +590,7 @@ export default function FederationTournamentBracketsPage() {
   return (
     <>
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
       <div className="min-h-screen bg-slate-50">
 
         {/* ── Header ── */}

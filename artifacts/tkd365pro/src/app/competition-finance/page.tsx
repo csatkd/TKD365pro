@@ -340,7 +340,7 @@ function InvoiceModal({ invoice, competitions, clubs, onClose, onSave, saving }:
 
 export default function CompetitionFinancePage() {
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<Tab>('frais');
@@ -656,7 +656,7 @@ export default function CompetitionFinancePage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Invoice Modal */}
       {invoiceModal !== null && (

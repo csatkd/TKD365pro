@@ -171,7 +171,7 @@ function ValidationWarnings({ flags, compact = false }: { flags: ValidationFlags
 
 export default function FederationStaffMatchAssignmentsPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [assignments, setAssignments] = useState<MatchOfficialAssignment[]>([]);
@@ -449,7 +449,7 @@ export default function FederationStaffMatchAssignmentsPage() {
   return (
     <div className="min-h-screen bg-[#0f1117]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
 

@@ -73,7 +73,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export default function UserProfilePage() {
   const { profile, refreshProfile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -358,7 +358,7 @@ export default function UserProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
         {/* ── Page Header ── */}

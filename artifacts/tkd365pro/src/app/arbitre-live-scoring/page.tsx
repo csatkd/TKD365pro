@@ -660,7 +660,7 @@ export default function ArbitreLiveScoringPage() {
   const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
   const { user, profile } = useAuth();
   const { activeCompetition } = useActiveCompetition();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [discipline, setDiscipline] = useState<Discipline>('kyorugi');
@@ -1043,7 +1043,7 @@ export default function ArbitreLiveScoringPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-2xl md:max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-5 pb-24">
         {/* Header */}

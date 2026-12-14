@@ -89,7 +89,7 @@ function StatCard({ label, value, icon: Icon, color }: { label: string; value: n
 
 export default function EnrolledAthletesOverviewPage() {
   const supabase = createClient();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [athletes, setAthletes] = useState<EnrolledAthlete[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -356,7 +356,7 @@ export default function EnrolledAthletesOverviewPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 

@@ -379,7 +379,7 @@ function Scale({ size = 16, className = '' }: { size?: number; className?: strin
 
 export default function KyorugiPairingsPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -562,7 +562,7 @@ export default function KyorugiPairingsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* ── Header ── */}
       <div className="bg-gradient-to-r from-[#0a1628] to-[#1a3a5c] text-white px-4 py-6 md:px-8">

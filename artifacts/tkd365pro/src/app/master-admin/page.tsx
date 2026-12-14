@@ -848,12 +848,13 @@ function ComplianceTab() {
 
 export default function MasterAdminPage() {
   useSuperAdminGuard();
+  const { toasts, removeToast } = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>('settings');
 
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         {/* Header */}

@@ -144,7 +144,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 
 export default function PersonalProfilePage() {
   const { profile, refreshProfile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>('info');
@@ -379,7 +379,7 @@ export default function PersonalProfilePage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-5xl mx-auto px-4 py-8">
         {/* Header */}

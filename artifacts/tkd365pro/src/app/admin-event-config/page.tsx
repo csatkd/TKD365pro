@@ -204,7 +204,7 @@ function StatusBadge({ status }: { status: string }) {
 
 export default function AdminEventConfigPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>('dates');
@@ -514,7 +514,7 @@ export default function AdminEventConfigPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6">
         {/* Header */}

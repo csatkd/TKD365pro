@@ -251,7 +251,7 @@ function CategoryRow({
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function CompetitionDefinitionPage() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const supabase = createClient();
 
@@ -402,7 +402,7 @@ export default function CompetitionDefinitionPage() {
   return (
     <div className="min-h-screen bg-[hsl(var(--background))]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 

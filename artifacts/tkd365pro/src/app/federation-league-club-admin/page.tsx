@@ -528,7 +528,7 @@ function AssignModal({ club, ligues, onClose, onSaved }: AssignModalProps) {
 
 export default function FederationLeagueClubAdminPage() {
   const supabase = createClient();
-  const { success: toastSuccess, error: toastError } = useToast();
+  const { success: toastSuccess, error: toastError, toasts, removeToast } = useToast();
 
   const [tab, setTab] = useState<ViewTab>('ligues');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
@@ -595,7 +595,7 @@ export default function FederationLeagueClubAdminPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Header */}
       <div className="bg-white border-b border-slate-200">

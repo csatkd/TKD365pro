@@ -236,7 +236,7 @@ function groupMatchups(seeds: AthleteSeed[]): { slot: number; a: AthleteSeed; b:
 
 export default function TournamentBracketManagementPage() {
   const { user, profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('brackets');
@@ -865,7 +865,7 @@ export default function TournamentBracketManagementPage() {
   return (
     <>
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
       <div className="min-h-screen bg-slate-50">
         {/* ── Header ── */}
         <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4">

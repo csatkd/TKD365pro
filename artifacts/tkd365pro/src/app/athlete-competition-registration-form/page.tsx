@@ -198,7 +198,7 @@ function FileCard({ label, description, required, file, preview, icon, accentCol
 
 export default function AthleteCompetitionRegistrationForm() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [step, setStep] = useState<Step>('competition');
@@ -408,7 +408,7 @@ export default function AthleteCompetitionRegistrationForm() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-3xl mx-auto px-4 py-8">
         {/* Header */}

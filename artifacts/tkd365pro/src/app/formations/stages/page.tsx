@@ -632,7 +632,7 @@ function StageCard({ stage, onEdit, onDelete, onViewParticipants, onRegister }: 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function StagesPage() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const [stages, setStages] = useState<TechnicalStage[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -712,7 +712,7 @@ export default function StagesPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}

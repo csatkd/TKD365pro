@@ -192,7 +192,7 @@ function StatCard({ icon, label, value, sub, color }: { icon: React.ReactNode; l
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function TournamentPublicResultsPage() {
   const supabase = createClient();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { profile, isSuperAdmin } = useAuth();
   const canExport = isSuperAdmin || ['federation', 'ligue', 'maitre'].includes(profile?.role ?? '');
   const [exportDataset, setExportDataset] = useState<ExportDataset>('standings');
@@ -520,7 +520,7 @@ export default function TournamentPublicResultsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* ── Header ── */}

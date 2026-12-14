@@ -251,7 +251,7 @@ function BoutCard({ bout, onAdvanceBracket }: { bout: ActiveBout; onAdvanceBrack
 export default function EventOrchestrationPage() {
   useStaffGuard();
   const { user } = useAuth();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -458,7 +458,7 @@ export default function EventOrchestrationPage() {
   return (
     <div className="min-h-screen bg-background pb-20 sm:pb-0">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
 

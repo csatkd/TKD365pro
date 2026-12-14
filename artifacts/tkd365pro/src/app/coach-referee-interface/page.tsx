@@ -159,7 +159,7 @@ function TatamiBadge({ number, active = false }: { number: number; active?: bool
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function CoachRefereeInterface() {
   const { user, profile } = useAuth();
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
 
   // Determine user mode based on role
@@ -390,7 +390,7 @@ export default function CoachRefereeInterface() {
   return (
     <div className="min-h-screen bg-[#f0f4f8]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
 

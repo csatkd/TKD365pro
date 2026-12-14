@@ -123,7 +123,7 @@ const REG_STATUSES: RegStatus[] = ['pending', 'approved', 'rejected', 'waitliste
 
 export default function CompetitionRegistrationBracketsPage() {
   const { user, profile, isSuperAdmin } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const isFederationAdmin = profile?.role === 'federation' || !!isSuperAdmin;
@@ -451,7 +451,7 @@ export default function CompetitionRegistrationBracketsPage() {
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100 font-['DM_Sans',sans-serif]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 py-8">
         {/* Header */}

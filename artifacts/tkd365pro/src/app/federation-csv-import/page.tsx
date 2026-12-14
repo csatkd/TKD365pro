@@ -196,7 +196,7 @@ function StatusBadge({ status }: { status: RowStatus }) {
 export default function FederationCsvImportPage() {
   const { isAuthorized, isLoading: guardLoading } = useClubGuard(['federation', 'ligue', 'club', 'coach']);
   const { profile } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -553,7 +553,7 @@ export default function FederationCsvImportPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 

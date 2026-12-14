@@ -541,7 +541,7 @@ function SummaryBar({ entries }: { entries: RegistrationEntry[] }) {
 
 export default function KyorugiMultiRegistrationPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState('');
@@ -658,7 +658,7 @@ export default function KyorugiMultiRegistrationPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-5xl mx-auto px-4 py-8">
         {/* Page header */}

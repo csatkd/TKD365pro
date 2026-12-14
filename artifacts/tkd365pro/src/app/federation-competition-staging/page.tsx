@@ -315,7 +315,7 @@ function CompletionChecklist({ form }: { form: CompetitionForm }) {
 
 export default function FederationCompetitionStagingPage() {
   const { user } = useAuth();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('competitions');
@@ -639,7 +639,7 @@ export default function FederationCompetitionStagingPage() {
   return (
     <div className="min-h-screen bg-[hsl(var(--background))]">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 

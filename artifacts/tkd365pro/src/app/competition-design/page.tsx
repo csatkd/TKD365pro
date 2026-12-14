@@ -179,7 +179,7 @@ export default function CompetitionDesignPage() {
   useStaffGuard();
   const { user } = useAuth();
   const supabase = createClient();
-  const { showToast } = useToast();
+  const { showToast, toasts, removeToast } = useToast();
 
   // Data
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -570,7 +570,7 @@ export default function CompetitionDesignPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
