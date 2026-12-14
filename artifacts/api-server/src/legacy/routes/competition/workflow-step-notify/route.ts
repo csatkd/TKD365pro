@@ -150,6 +150,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: `Unknown step: ${step}` }, { status: 400 });
     }
 
+    if (step === 'results') {
+      const { data: workflowState, error: workflowError } = await supabase
+        .from('competition_workflow_states')
+        .select('phase')
+        .eq('competition_id', competition_id)
+        .maybeSingle();
+      if (workflowError) {
+        return NextResponse.json({ success: false, error: 'Unable to verify official publication phase' }, { status: 500 });
+      }
+      if (workflowState?.phase !== 'published') {
+        return NextResponse.json(
+          { success: false, error: 'Official results notifications require the published workflow phase' },
+          { status: 409 }
+        );
+      }
+    }
+
     // ── Fetch enrolled athletes with emails for this competition ──────────────
     const { data: enrollments } = await supabase
       .from('event_registrations')

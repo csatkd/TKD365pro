@@ -88,6 +88,7 @@ export default function StaffResultsRecorderPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>('');
   const [selectedComp, setSelectedComp] = useState<Competition | null>(null);
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -106,8 +107,11 @@ export default function StaffResultsRecorderPage() {
 
   // Stats
   const totalEntries = useMemo(() => categoryGroups.reduce((s, g) => s + g.entries.length, 0), [categoryGroups]);
-  const publishedCategories = useMemo(() => categoryGroups.filter(g => g.isPublished).length, [categoryGroups]);
-  const draftCategories = useMemo(() => categoryGroups.filter(g => !g.isPublished).length, [categoryGroups]);
+  const publishedCategories = useMemo(
+    () => workflowPhase === 'published' ? categoryGroups.filter(g => g.isPublished).length : 0,
+    [categoryGroups, workflowPhase]
+  );
+  const draftCategories = useMemo(() => categoryGroups.length - publishedCategories, [categoryGroups.length, publishedCategories]);
   const totalMedals = useMemo(() => categoryGroups.reduce((s, g) => s + g.entries.filter(e => e.medal).length, 0), [categoryGroups]);
 
   // ─── Load competitions ────────────────────────────────────────────────────
@@ -136,7 +140,20 @@ export default function StaffResultsRecorderPage() {
   const loadResults = useCallback(async (compId: string) => {
     if (!compId) return;
     setLoading(true);
+    setWorkflowPhase(null);
     try {
+      const { data: workflowState, error: workflowError } = await supabase
+        .from('competition_workflow_states')
+        .select('phase')
+        .eq('competition_id', compId)
+        .maybeSingle();
+      if (workflowError) {
+        addToast(`Impossible de vérifier la phase officielle; la publication reste verrouillée : ${workflowError.message}`, 'error');
+      } else {
+        setWorkflowPhase(workflowState?.phase ?? null);
+      }
+      const officiallyPublished = !workflowError && workflowState?.phase === 'published';
+
       const { data, error } = await supabase
         .from('competition_final_results')
         .select('*')
@@ -174,7 +191,7 @@ export default function StaffResultsRecorderPage() {
         entries: entries.sort((a, b) => (a.final_rank ?? 99) - (b.final_rank ?? 99)),
         isExpanded: true,
         isSaving: false,
-        isPublished: entries.every(e => e.publish_status === 'published'),
+        isPublished: officiallyPublished && entries.every(e => e.publish_status === 'published'),
       }));
 
       setCategoryGroups(groups.sort((a, b) => a.category_name.localeCompare(b.category_name)));
@@ -183,7 +200,7 @@ export default function StaffResultsRecorderPage() {
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, addToast]);
 
   useEffect(() => {
     if (selectedCompId) {
@@ -276,6 +293,10 @@ export default function StaffResultsRecorderPage() {
   // ─── Publish category ─────────────────────────────────────────────────────
 
   const publishCategory = async (groupKey: string) => {
+    if (workflowPhase !== 'published') {
+      addToast('La publication de catégorie attend la transition officielle vers « Publié ».', 'error');
+      return;
+    }
     const group = categoryGroups.find(g => g.key === groupKey);
     if (!group) return;
 
@@ -435,7 +456,7 @@ export default function StaffResultsRecorderPage() {
               </div>
               <h1 className="text-xl font-bold text-slate-800">Enregistrement Résultats — Staff</h1>
             </div>
-            <p className="text-sm text-slate-500">Saisie des scores, classements finalistes, podiums et publication officielle</p>
+             <p className="text-sm text-slate-500">Saisie des résultats et publication par catégorie après la transition officielle</p>
           </div>
           <button
             onClick={() => { if (selectedCompId) loadResults(selectedCompId); }}
@@ -446,6 +467,20 @@ export default function StaffResultsRecorderPage() {
             Actualiser
           </button>
         </div>
+
+        {selectedComp && workflowPhase !== 'published' && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-sm text-amber-800">
+              Les résultats restent en brouillon pour les athlètes jusqu’à la publication officielle.
+            </p>
+            <a
+              href={`/results-publication-gate?competition_id=${encodeURIComponent(selectedComp.id)}`}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-amber-900 hover:underline"
+            >
+              Ouvrir la porte officielle <Send size={14} />
+            </a>
+          </div>
+        )}
 
         {/* ── Competition selector ── */}
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
@@ -643,7 +678,8 @@ export default function StaffResultsRecorderPage() {
                   {!group.isPublished && (
                     <button
                       onClick={() => publishCategory(group.key)}
-                      disabled={group.isSaving || group.entries.length === 0}
+                      disabled={group.isSaving || group.entries.length === 0 || workflowPhase !== 'published'}
+                      title={workflowPhase !== 'published' ? 'La phase officielle « Publié » est requise' : undefined}
                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-green-500 hover:bg-green-600 disabled:opacity-50 rounded-lg transition-colors"
                     >
                       {group.isSaving ? <Loader2 size={11} className="animate-spin" /> : <Send size={11} />}

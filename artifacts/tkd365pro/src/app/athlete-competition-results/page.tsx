@@ -302,6 +302,21 @@ export default function AthleteCompetitionResultsPage() {
         }
       }
 
+      const standingsCompetitionIds = [...new Set(standingsData.map((standing) => standing.competition_id))];
+      if (standingsCompetitionIds.length > 0) {
+        const { data: workflowStates, error: workflowError } = await supabase
+          .from('competition_workflow_states')
+          .select('competition_id, phase')
+          .in('competition_id', standingsCompetitionIds);
+        if (workflowError) throw workflowError;
+        const publishedCompetitionIds = new Set(
+          (workflowStates ?? [])
+            .filter((state: { competition_id: string; phase: string }) => state.phase === 'published')
+            .map((state: { competition_id: string; phase: string }) => state.competition_id)
+        );
+        standingsData = standingsData.filter((standing) => publishedCompetitionIds.has(standing.competition_id));
+      }
+
       // ── Fallback for ranking history: try by athlete_name if athlete_id returned nothing ──
       let historyData = (historyRes.data as RankingHistory[]) ?? [];
       if (historyData.length === 0 && athleteName && profile?.id) {

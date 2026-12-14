@@ -455,6 +455,8 @@ export default function PublicCompetitionResultsPage() {
   const [matchupSearch, setMatchupSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [resultsLoading, setResultsLoading] = useState(false);
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
+  const [workflowPhaseLoading, setWorkflowPhaseLoading] = useState(false);
   const [matchupsLoading, setMatchupsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -504,7 +506,29 @@ export default function PublicCompetitionResultsPage() {
   const fetchResults = useCallback(async () => {
     if (!selectedCompId) return;
     setResultsLoading(true);
+    setWorkflowPhaseLoading(true);
     setError(null);
+    const { data: workflowState, error: workflowError } = await supabase
+      .from('competition_workflow_states')
+      .select('phase')
+      .eq('competition_id', selectedCompId)
+      .maybeSingle();
+    if (workflowError) {
+      setError(workflowError.message);
+      setWorkflowPhase(null);
+      setResults([]);
+      setWorkflowPhaseLoading(false);
+      setResultsLoading(false);
+      return;
+    }
+    setWorkflowPhase(workflowState?.phase ?? null);
+    setWorkflowPhaseLoading(false);
+    if (workflowState?.phase !== 'published') {
+      setResults([]);
+      setResultsLoading(false);
+      return;
+    }
+
     const { data, error: err } = await supabase
       .from('competition_final_results')
       .select('id, competition_id, category_name, event_type, athlete_name, athlete_club, final_rank, medal, total_score')
@@ -523,6 +547,17 @@ export default function PublicCompetitionResultsPage() {
   const fetchMatchups = useCallback(async () => {
     if (!selectedCompId) return;
     setMatchupsLoading(true);
+    const { data: workflowState, error: workflowError } = await supabase
+      .from('competition_workflow_states')
+      .select('phase')
+      .eq('competition_id', selectedCompId)
+      .maybeSingle();
+    if (workflowError || workflowState?.phase !== 'published') {
+      setMatchups([]);
+      setMatchupsLoading(false);
+      return;
+    }
+    setWorkflowPhase('published');
     // Try match_scores first, then bracket_matches as fallback
     const { data: ms } = await supabase
       .from('match_scores')
@@ -715,6 +750,12 @@ export default function PublicCompetitionResultsPage() {
                   <button onClick={fetchResults} className="mt-3 flex items-center gap-1.5 mx-auto px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-600 text-xs font-medium hover:bg-red-100 transition-colors">
                     <RefreshCw size={12} /> Réessayer
                   </button>
+                </div>
+              ) : !workflowPhaseLoading && workflowPhase !== 'published' ? (
+                <div className="text-center py-12 text-amber-800">
+                  <Globe size={32} className="mx-auto mb-3 text-amber-500" />
+                  <p className="text-sm font-semibold">Résultats non publiés</p>
+                  <p className="text-xs mt-1 text-amber-700">Les résultats et l’historique des matchs apparaîtront après la publication officielle.</p>
                 </div>
               ) : (
                 <>

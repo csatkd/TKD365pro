@@ -32,6 +32,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Competition not found' }, { status: 404 });
     }
 
+    const { data: workflowState, error: workflowError } = await supabase
+      .from('competition_workflow_states')
+      .select('phase')
+      .eq('competition_id', competition_id)
+      .maybeSingle();
+    if (workflowError) {
+      return NextResponse.json({ success: false, error: 'Unable to verify official publication phase' }, { status: 500 });
+    }
+    if (workflowState?.phase !== 'published') {
+      return NextResponse.json(
+        { success: false, error: 'Official results publication must pass through the workflow gate first' },
+        { status: 409 }
+      );
+    }
+
     // ── 2. Fetch all final results for this competition ───────────────────────
     const { data: results, error: resultsError } = await supabase
       .from('competition_final_results')

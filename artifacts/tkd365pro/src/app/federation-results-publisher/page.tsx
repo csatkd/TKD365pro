@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { getPermissions } from '@/lib/rolePermissions';
-import { Trophy, Medal, Star, Swords, Zap, Globe, Lock, EyeOff, ChevronDown, ChevronUp, Search, Filter, Clock, Building2, Users, Flag, Shield, X, Hash, Loader2, RefreshCw } from 'lucide-react';
+import { Trophy, Medal, Star, Swords, Zap, Globe, Lock, EyeOff, ChevronDown, ChevronUp, Search, Filter, Clock, Building2, Users, Flag, Shield, X, Hash, Loader2, RefreshCw, ArrowRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -171,10 +171,11 @@ interface CategoryResultsCardProps {
   categoryKey: string;
   results: MedalResult[];
   publishStatus: PublishStatus;
+  publicationAllowed: boolean;
   onTogglePublish: (key: string, current: PublishStatus) => void;
 }
 
-function CategoryResultsCard({ categoryKey, results, publishStatus, onTogglePublish }: CategoryResultsCardProps) {
+function CategoryResultsCard({ categoryKey, results, publishStatus, publicationAllowed, onTogglePublish }: CategoryResultsCardProps) {
   const [expanded, setExpanded] = useState(true);
   const firstResult = results[0];
   const discipline = firstResult?.event_type;
@@ -195,8 +196,10 @@ function CategoryResultsCard({ categoryKey, results, publishStatus, onTogglePubl
           <PublishStatusBadge status={publishStatus} />
           <button
             onClick={() => onTogglePublish(categoryKey, publishStatus)}
+            disabled={publishStatus !== 'published' && !publicationAllowed}
+            title={publishStatus !== 'published' && !publicationAllowed ? 'La phase officielle « Publié » est requise' : undefined}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              publishStatus === 'published' ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-green-600 text-white hover:bg-green-700'
+              publishStatus === 'published' ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-green-600 text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed'
             }`}
           >
             {publishStatus === 'published' ? <><EyeOff size={12} /> Dépublier</> : <><Globe size={12} /> Publier</>}
@@ -261,6 +264,8 @@ export default function FederationResultsPublisher() {
   const [searchQuery, setSearchQuery] = useState('');
   const [publishStatuses, setPublishStatuses] = useState<Record<string, PublishStatus>>({});
   const [loading, setLoading] = useState(false);
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
+  const [workflowPhaseLoading, setWorkflowPhaseLoading] = useState(false);
   const [compsLoading, setCompsLoading] = useState(true);
   const [publishAllModal, setPublishAllModal] = useState(false);
   const [results, setResults] = useState<MedalResult[]>([]);
@@ -298,14 +303,27 @@ export default function FederationResultsPublisher() {
     if (!selectedCompetitionId) return;
     const loadResults = async () => {
       setLoading(true);
+      setWorkflowPhase(null);
+      setWorkflowPhaseLoading(true);
       try {
+        const { data: workflowState, error: workflowError } = await supabase
+          .from('competition_workflow_states')
+          .select('phase')
+          .eq('competition_id', selectedCompetitionId)
+          .maybeSingle();
+        if (workflowError) {
+          addToast(`Impossible de vérifier la phase officielle : ${workflowError.message}`, 'error');
+        } else {
+          setWorkflowPhase(workflowState?.phase ?? null);
+        }
+
         const { data, error } = await supabase
           .from('competition_final_results')
           .select('id, competition_id, category_name, event_type, athlete_id, athlete_name, athlete_club, final_rank, medal, total_score, notes')
           .eq('competition_id', selectedCompetitionId)
           .order('final_rank', { ascending: true });
         if (!error && data) {
-          setResults(data.map(r => ({
+          setResults(data.map((r: any) => ({
             id: r.id,
             rank: r.final_rank,
             medal: r.medal as MedalType | null,
@@ -323,6 +341,7 @@ export default function FederationResultsPublisher() {
         console.error('Failed to load results:', err);
         setResults([]);
       } finally {
+        setWorkflowPhaseLoading(false);
         setLoading(false);
       }
     };
@@ -349,17 +368,26 @@ export default function FederationResultsPublisher() {
   const totalBronze = results.filter(r => r.medal === 'bronze').length;
   const totalPublished = Object.values(publishStatuses).filter(s => s === 'published').length;
   const totalCategories = Object.keys(groupResultsByCategory(results)).length;
+  const publicationAllowed = workflowPhase === 'published' && !workflowPhaseLoading;
 
   const handleTogglePublish = useCallback((key: string, current: PublishStatus) => {
     const next: PublishStatus = current === 'published' ? 'draft' : 'published';
+    if (next === 'published' && !publicationAllowed) {
+      addToast('La publication par catégorie attend la phase officielle « Publié ».', 'error');
+      return;
+    }
     setPublishStatuses(prev => ({ ...prev, [key]: next }));
     addToast(
       next === 'published' ? 'Résultats publiés avec succès' : 'Résultats dépubliés',
       next === 'published' ? 'success' : 'info'
     );
-  }, [addToast]);
+  }, [addToast, publicationAllowed]);
 
   const handlePublishAll = useCallback(() => {
+    if (!publicationAllowed) {
+      addToast('La compétition doit d’abord passer par la porte officielle de publication.', 'error');
+      return;
+    }
     const allKeys = Object.keys(groupResultsByCategory(results));
     const newStatuses: Record<string, PublishStatus> = {};
     allKeys.forEach(k => { newStatuses[k] = 'published'; });
@@ -382,7 +410,7 @@ export default function FederationResultsPublisher() {
         console.warn('[workflow-step-notify] results trigger failed:', err);
       });
     }
-  }, [results, addToast, selectedCompetitionId, selectedCompetition, user?.id]);
+  }, [results, addToast, selectedCompetitionId, selectedCompetition, user?.id, publicationAllowed]);
 
   const getPublishStatus = (key: string): PublishStatus => publishStatuses[key] ?? 'draft';
 
@@ -426,7 +454,7 @@ export default function FederationResultsPublisher() {
               <button onClick={() => setPublishAllModal(false)} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
                 Annuler
               </button>
-              <button onClick={handlePublishAll} className="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors">
+              <button onClick={handlePublishAll} disabled={!publicationAllowed} className="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                 Publier tout
               </button>
             </div>
@@ -456,11 +484,17 @@ export default function FederationResultsPublisher() {
               <RefreshCw size={15} /> Actualiser
             </button>
             <button
-              onClick={() => setPublishAllModal(true)}
-              disabled={results.length === 0}
+              onClick={() => {
+                if (!publicationAllowed) {
+                  addToast('La compétition doit d’abord passer par la porte officielle de publication.', 'error');
+                  return;
+                }
+                setPublishAllModal(true);
+              }}
+              disabled={results.length === 0 || !publicationAllowed}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Globe size={15} /> Publier tout
+              {publicationAllowed ? <><Globe size={15} /> Publier tout</> : <><Lock size={15} /> Après phase « Publié »</>}
             </button>
           </div>
         </div>
@@ -515,6 +549,20 @@ export default function FederationResultsPublisher() {
             </div>
           )}
         </div>
+
+        {selectedCompetition && !publicationAllowed && (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 mb-5 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-sm text-amber-800">
+              Les publications par catégorie attendent la transition officielle vers « Publié ».
+            </p>
+            <a
+              href={`/results-publication-gate?competition_id=${encodeURIComponent(selectedCompetitionId)}`}
+              className="inline-flex items-center gap-2 text-sm font-semibold text-amber-900 hover:underline"
+            >
+              Ouvrir la porte officielle <ArrowRight size={14} />
+            </a>
+          </div>
+        )}
 
         {/* KPI Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
@@ -618,6 +666,7 @@ export default function FederationResultsPublisher() {
                         categoryKey={key}
                         results={catResults}
                         publishStatus={getPublishStatus(key)}
+                        publicationAllowed={publicationAllowed}
                         onTogglePublish={handleTogglePublish}
                       />
                     ))

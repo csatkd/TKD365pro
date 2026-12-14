@@ -129,6 +129,7 @@ export default function UnifiedCompetitionResultsPage() {
   const loadResults = useCallback(async (compId: string) => {
     if (!compId) { setAllResults([]); return; }
     setLoading(true);
+    setAllResults([]);
     try {
       // Query competition_final_results (published only for athletes/coaches)
       const { data: finalData, error: finalErr } = await supabase
@@ -140,6 +141,18 @@ export default function UnifiedCompetitionResultsPage() {
         .order('final_rank');
 
       if (finalErr) throw finalErr;
+
+      const { data: workflowState, error: workflowError } = await supabase
+        .from('competition_workflow_states')
+        .select('phase')
+        .eq('competition_id', compId)
+        .maybeSingle();
+      if (workflowError) throw workflowError;
+      if (workflowState?.phase !== 'published') {
+        setAllResults([]);
+        setExpandedCategories(new Set());
+        return;
+      }
 
       const results: ResultEntry[] = (finalData ?? []).map((r: any) => ({
         id: r.id,

@@ -306,8 +306,23 @@ export default function AthleteCompetitionEnrollmentsPage() {
       }
 
       const { data: resultsData } = await resultsQuery;
+      const resultsCompetitionIds = [...new Set((resultsData ?? []).map((result: any) => result.competition_id))];
+      let publishedResults = resultsData ?? [];
+      if (resultsCompetitionIds.length > 0) {
+        const { data: workflowStates, error: workflowError } = await supabase
+          .from('competition_workflow_states')
+          .select('competition_id, phase')
+          .in('competition_id', resultsCompetitionIds);
+        if (workflowError) throw workflowError;
+        const officiallyPublishedIds = new Set(
+          (workflowStates ?? [])
+            .filter((state: { competition_id: string; phase: string }) => state.phase === 'published')
+            .map((state: { competition_id: string; phase: string }) => state.competition_id)
+        );
+        publishedResults = publishedResults.filter((result: any) => officiallyPublishedIds.has(result.competition_id));
+      }
 
-      const historyItems: CompetitionResult[] = (resultsData ?? []).map((r: any) => {
+      const historyItems: CompetitionResult[] = publishedResults.map((r: any) => {
         const comp = Array.isArray(r.competition) ? r.competition[0] : r.competition;
         return {
           id: r.id,
