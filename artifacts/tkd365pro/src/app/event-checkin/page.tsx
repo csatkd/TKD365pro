@@ -96,6 +96,7 @@ export default function EventCheckinPage() {
 
   // Verification modal
   const [verifyAthlete, setVerifyAthlete] = useState<Athlete | null>(null);
+  const [verifyMethod, setVerifyMethod] = useState<'qr' | 'manual'>('manual');
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyNotes, setVerifyNotes] = useState('');
 
@@ -154,27 +155,110 @@ export default function EventCheckinPage() {
 
   // ─── QR Scanner ─────────────────────────────────────────────────────────────
 
+  const stopScanner = useCallback(() => {
+    scannerActiveRef.current = false;
+    scanCooldownRef.current = false;
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setScannerActive(false);
+  }, []);
+
   const handleQRResult = useCallback(async (qrData: string) => {
-    let licenseNo = qrData.trim();
+    const raw = qrData.trim();
+    if (!raw) return;
+
+    stopScanner();
+    let licenseNo = '';
+    let athleteId = '';
+    let badgeToken = '';
     try {
-      const parsed = JSON.parse(qrData);
-      if (parsed?.license_no) licenseNo = parsed.license_no;
-      else if (parsed?.id) licenseNo = parsed.id;
-    } catch {}
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        licenseNo = parsed.license_no || parsed.license || parsed.athlete_license || parsed.licenseNo || '';
+        athleteId = parsed.athlete_id || parsed.athleteId || parsed.id || '';
+        badgeToken = parsed.qr_token || parsed.token || '';
+      }
+    } catch {
+      // Un QR de licence peut contenir directement le numéro.
+    }
 
-    const { data, error } = await supabase
+    if (badgeToken || (!licenseNo && !athleteId)) {
+      const { data: badge, error: badgeError } = await supabase
+        .from('accreditation_badges')
+        .select('access_level, athlete_license, is_active, valid_from, valid_until')
+        .eq('qr_token', badgeToken || raw)
+        .maybeSingle();
+      if (badgeError) {
+        toastError(`Vérification du badge impossible : ${badgeError.message}`);
+        return;
+      }
+      if (badge) {
+        if (badge.access_level !== 'athlete') {
+          toastError('Ce QR ne correspond pas à un badge d’athlète.');
+          return;
+        }
+        if (!badge.is_active) {
+          toastError('Ce badge d’athlète est désactivé.');
+          return;
+        }
+        const now = Date.now();
+        if (new Date(badge.valid_from).getTime() > now) {
+          toastError('Ce badge d’athlète n’est pas encore valide.');
+          return;
+        }
+        if (badge.valid_until && new Date(badge.valid_until).getTime() < now) {
+          toastError('Ce badge d’athlète a expiré.');
+          return;
+        }
+        licenseNo = badge.athlete_license || '';
+        if (!licenseNo) {
+          toastError('Ce badge n’est pas relié à une licence d’athlète.');
+          return;
+        }
+      } else if (badgeToken) {
+        toastError('Badge d’accréditation introuvable.');
+        return;
+      }
+    }
+
+    if (!licenseNo && !athleteId) licenseNo = raw;
+
+    let athleteQuery = supabase
       .from('athletes')
-      .select('id, name, license_no, club, belt, status')
-      .eq('license_no', licenseNo)
-      .maybeSingle();
+      .select('id, name, license_no, club, belt, status');
+    athleteQuery = licenseNo
+      ? athleteQuery.eq('license_no', licenseNo)
+      : athleteQuery.eq('id', athleteId);
+    let athleteResult = await athleteQuery.maybeSingle();
+    if (!athleteResult.error && !athleteResult.data && athleteId && !licenseNo) {
+      athleteResult = await supabase
+        .from('athletes')
+        .select('id, name, license_no, club, belt, status')
+        .eq('license_no', athleteId)
+        .maybeSingle();
+    }
+    const { data, error } = athleteResult;
 
-    if (error) { console.log('QR lookup error:', error.message); return; }
+    if (error) {
+      toastError(`Recherche de l’athlète impossible : ${error.message}`);
+      return;
+    }
     if (!data) {
-      toastError(`Athlète introuvable pour le QR: ${licenseNo}`);
+      toastError(`Aucun athlète ni badge valide ne correspond à ${licenseNo || athleteId}.`);
+      return;
+    }
+    if (data.status !== 'actif') {
+      toastError(`${data.name} n’est pas actif et ne peut pas être pointé.`);
       return;
     }
     setVerifyAthlete(data);
-  }, [supabase, toastError]);
+    setVerifyMethod('qr');
+  }, [stopScanner, supabase, toastError]);
 
   const scanFrame = useCallback(() => {
     if (!scannerActiveRef.current) return;
@@ -234,20 +318,6 @@ export default function EventCheckinPage() {
     }
   }, [scanFrame]);
 
-  const stopScanner = useCallback(() => {
-    scannerActiveRef.current = false;
-    if (animFrameRef.current) {
-      cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(t => t.stop());
-      streamRef.current = null;
-    }
-    if (videoRef.current) videoRef.current.srcObject = null;
-    setScannerActive(false);
-  }, []);
-
   useEffect(() => {
     return () => { stopScanner(); };
   }, [stopScanner]);
@@ -281,6 +351,26 @@ export default function EventCheckinPage() {
     }
     setVerifyLoading(true);
     try {
+      const { data: activeCheckin, error: duplicateCheckError } = await supabase
+        .from('event_checkins')
+        .select('id')
+        .eq('event_id', selectedEvent.id)
+        .eq('license_no', athlete.license_no)
+        .eq('session_label', sessionLabel)
+        .is('checkout_at', null)
+        .limit(1)
+        .maybeSingle();
+      if (duplicateCheckError) {
+        toastError(`Vérification du pointage impossible : ${duplicateCheckError.message}`);
+        return;
+      }
+      if (activeCheckin) {
+        toastError(`${athlete.name} est déjà présent(e) pour la session « ${sessionLabel} ».`);
+        setVerifyAthlete(null);
+        setVerifyNotes('');
+        return;
+      }
+
       const { error } = await supabase.from('event_checkins').insert({
         event_id: selectedEvent.id,
         athlete_id: athlete.id,
@@ -504,7 +594,7 @@ export default function EventCheckinPage() {
                 <div className="px-4 py-2 bg-primary-50 border-t border-primary-100">
                   <p className="text-xs text-primary-600 flex items-center gap-1.5">
                     <ScanLine className="w-3.5 h-3.5 animate-pulse" />
-                    Pointez la caméra vers le QR code du badge athlète
+                    Pointez la caméra vers le QR du badge d’accréditation ou de la licence
                   </p>
                 </div>
               )}
@@ -576,7 +666,11 @@ export default function EventCheckinPage() {
                           {athlete.belt}
                         </span>
                         <button
-                          onClick={() => setVerifyAthlete(athlete)}
+                          onClick={() => {
+                            stopScanner();
+                            setVerifyMethod('manual');
+                            setVerifyAthlete(athlete);
+                          }}
                           className="px-2.5 py-1 bg-primary-600 text-white text-xs rounded-lg hover:bg-primary-700 transition-colors"
                         >
                           Pointer
@@ -801,7 +895,7 @@ export default function EventCheckinPage() {
                   Annuler
                 </button>
                 <button
-                  onClick={() => handleCheckin(verifyAthlete, scannerActive ? 'qr' : 'manual')}
+                  onClick={() => handleCheckin(verifyAthlete, verifyMethod)}
                   disabled={verifyLoading}
                   className="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-xl font-semibold hover:bg-primary-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                 >
