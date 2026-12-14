@@ -89,6 +89,11 @@ VALUES ('RLS unpublished competition')
 RETURNING id AS unpublished_comp_id \gset
 INSERT INTO public.competition_workflow_states (competition_id)
 VALUES (:'unpublished_comp_id');
+INSERT INTO public.competitions (name)
+VALUES ('RLS archived competition')
+RETURNING id AS archived_comp_id \gset
+INSERT INTO public.competition_workflow_states (competition_id, phase)
+VALUES (:'archived_comp_id', 'archived');
 
 INSERT INTO public.athlete_competition_entries (
   athlete_id, competition_id, competition_name, medical_cert_url, payment_proof_url,
@@ -136,6 +141,27 @@ INSERT INTO public.post_competition_rankings (
   competition_id, discipline, category, athlete_name, final_rank, ranking_points, season
 )
 VALUES (:'unpublished_comp_id', 'Kyorugi', 'RLS-Unpublished-Cat', 'RLS Unpublished Ranked', 1, 100, '2026');
+INSERT INTO public.athlete_competition_entries (
+  athlete_id, competition_id, competition_name
+)
+VALUES (:'athlete_a_id', :'archived_comp_id', 'RLS archived competition A')
+RETURNING id AS archived_entry_a_id \gset
+INSERT INTO public.competition_final_results (
+  competition_id, category_name, athlete_name, final_rank, publish_status
+)
+VALUES (:'archived_comp_id', 'RLS Cat', 'RLS Archived Athlete', 1, 'published')
+RETURNING id AS archived_final_result_id \gset
+INSERT INTO public.kyorugi_final_results (
+  competition_id, registration_id, category_name, athlete_name, final_rank
+)
+VALUES (:'archived_comp_id', gen_random_uuid(), 'RLS Cat', 'RLS Archived Kyorugi', 1);
+INSERT INTO public.club_medal_leaderboard (competition_id, club_name, gold_medals)
+VALUES (:'archived_comp_id', 'RLS Archived Club', 1)
+RETURNING id AS archived_club_medal_id \gset
+INSERT INTO public.post_competition_rankings (
+  competition_id, discipline, category, athlete_name, final_rank, ranking_points, season
+)
+VALUES (:'archived_comp_id', 'Kyorugi', 'RLS-Archived-Cat', 'RLS Archived Ranked', 1, 100, '2026');
 INSERT INTO public.athlete_competition_entries (
   athlete_id, competition_name, medical_cert_url, payment_proof_url
 )
@@ -776,6 +802,16 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|national rankings view returns publishe
 FROM public.national_rankings WHERE category = 'RLS-Published-Cat';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|national rankings view hides unpublished ranking' ELSE 'FAIL|national rankings view hides unpublished ranking' END
 FROM public.national_rankings WHERE category = 'RLS-Unpublished-Cat';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|public view keeps archived competition result visible' ELSE 'FAIL|public view keeps archived competition result visible' END
+FROM public.public_athlete_competition_results WHERE id = :'archived_entry_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|anonymous reads archived competition final result' ELSE 'FAIL|anonymous reads archived competition final result' END
+FROM public.competition_final_results WHERE id = :'archived_final_result_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|official standings view keeps archived discipline result visible' ELSE 'FAIL|official standings view keeps archived discipline result visible' END
+FROM public.official_final_standings WHERE competition_id = :'archived_comp_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|anonymous reads archived club medal leaderboard' ELSE 'FAIL|anonymous reads archived club medal leaderboard' END
+FROM public.club_medal_leaderboard WHERE id = :'archived_club_medal_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|national rankings view keeps archived ranking visible' ELSE 'FAIL|national rankings view keeps archived ranking visible' END
+FROM public.national_rankings WHERE category = 'RLS-Archived-Cat';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|public view omits medical and payment proofs' ELSE 'FAIL|public view omits medical and payment proofs' END
 FROM public.public_athlete_competition_results
 WHERE id = :'entry_a_id'
