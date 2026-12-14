@@ -10,19 +10,17 @@ import { alertEventRegistrationConfirmation } from '@/lib/emailAlerts';
 import { useClubGuard } from '@/hooks/useClubGuard';
 
 type RegistrationStatus = 'pending' | 'approved' | 'rejected' | 'waitlisted';
-type RegistrantType = 'athlete' | 'club' | 'team';
 type PaymentStatus = 'en_attente' | 'payé' | 'exonéré' | 'annulé';
 
 interface Registration {
   id: string;
   competition_id: string;
+  athlete_id: string;
   competition_name?: string;
-  registrant_type: RegistrantType;
   registration_status: RegistrationStatus;
   athlete_name: string;
   license_no: string;
   club_name: string;
-  ligue_name: string;
   gender: string;
   birth_date: string;
   weight: number | null;
@@ -31,8 +29,6 @@ interface Registration {
   medical_cert_valid: boolean;
   medical_cert_url: string | null;
   medical_cert_expiry: string | null;
-  id_photo_url: string | null;
-  passport_no: string | null;
   payment_status: PaymentStatus;
   fee_amount: number;
   notes: string;
@@ -44,6 +40,7 @@ interface Competition {
   name: string;
   comp_type: string;
   date_start: string;
+  location?: string | null;
 }
 
 const statusConfig: Record<RegistrationStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
@@ -65,7 +62,7 @@ const GENDER_OPTIONS = [{ value: 'H', label: 'Homme' }, { value: 'F', label: 'Fe
 
 export default function AthleteRegistrationPage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
   const { isAuthorized, isLoading } = useClubGuard(['federation', 'ligue', 'club', 'coach']);
 
@@ -84,20 +81,107 @@ export default function AthleteRegistrationPage() {
   // Medical cert upload state
   const [medicalCertFile, setMedicalCertFile] = useState<File | null>(null);
   const [uploadingCert, setUploadingCert] = useState(false);
+  const [lookingUpAthlete, setLookingUpAthlete] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
-    const query = supabase.from('event_registrations').select('*').order('created_at', { ascending: false });
-    if (selectedComp) query.eq('competition_id', selectedComp);
-    const { data, error } = await query;
-    if (error) addToast({ type: 'error', message: error.message });
-    else setRegistrations((data as Registration[]) || []);
-    setLoading(false);
+    try {
+      let query = supabase
+        .from('athlete_competition_entries')
+        .select(`
+          id,
+          competition_id,
+          athlete_id,
+          competition_name,
+          category,
+          category_name,
+          weight_category,
+          entry_status,
+          admin_approval_status,
+          payment_status,
+          medical_cert_url,
+          medical_cert_status,
+          medical_cert_valid,
+          medical_cert_expiry,
+          fee_amount,
+          notes,
+          created_at,
+          athletes!athlete_competition_entries_athlete_id_fkey (
+            id,
+            name,
+            license_no,
+            club_id,
+            belt,
+            gender,
+            date_of_birth,
+            weight,
+            clubs ( name )
+          )
+        `)
+        .order('created_at', { ascending: false });
+      if (selectedComp) query = query.eq('competition_id', selectedComp);
+
+      const { data, error } = await query;
+      if (error) {
+        addToast({ type: 'error', message: error.message });
+        setRegistrations([]);
+      } else {
+        setRegistrations((data || []).map((row: any) => {
+          const athlete = Array.isArray(row.athletes) ? row.athletes[0] : row.athletes;
+          const club = Array.isArray(athlete?.clubs) ? athlete.clubs[0] : athlete?.clubs;
+          const rawStatus = row.entry_status;
+          const registrationStatus: RegistrationStatus =
+            rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'waitlisted'
+              ? rawStatus
+              : 'pending';
+          const rawPaymentStatus = row.payment_status;
+          const paymentStatus: PaymentStatus =
+            rawPaymentStatus === 'paid' || rawPaymentStatus === 'payé'
+              ? 'payé'
+              : rawPaymentStatus === 'waived' || rawPaymentStatus === 'exonéré'
+              ? 'exonéré'
+              : rawPaymentStatus === 'cancelled' || rawPaymentStatus === 'annulé'
+              ? 'annulé'
+              : 'en_attente';
+          return {
+            id: row.id,
+            competition_id: row.competition_id,
+            athlete_id: row.athlete_id,
+            competition_name: row.competition_name || '',
+            registration_status: registrationStatus,
+            athlete_name: athlete?.name || '',
+            license_no: athlete?.license_no || '',
+            club_name: club?.name || '',
+            gender: athlete?.gender || '',
+            birth_date: athlete?.date_of_birth || '',
+            weight: athlete?.weight ?? null,
+            belt_grade: athlete?.belt || '',
+            category_name: row.category_name || row.category || row.weight_category || '',
+            medical_cert_valid: row.medical_cert_valid ?? row.medical_cert_status === 'verified',
+            medical_cert_url: row.medical_cert_url || null,
+            medical_cert_expiry: row.medical_cert_expiry || null,
+            payment_status: paymentStatus,
+            fee_amount: Number(row.fee_amount || 0),
+            notes: row.notes || '',
+            created_at: row.created_at,
+          };
+        }) as Registration[]);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [selectedComp]);
 
   useEffect(() => {
     const fetchComps = async () => {
-      const { data } = await supabase.from('competitions').select('id, name, comp_type, date_start').order('date_start', { ascending: false });
+      const { data, error } = await supabase
+        .from('competitions')
+        .select('id, name, comp_type, date_start, location')
+        .order('date_start', { ascending: false });
+      if (error) {
+        addToast({ type: 'error', message: error.message });
+        return;
+      }
       if (data) setCompetitions(data as Competition[]);
     };
     fetchComps();
@@ -105,8 +189,62 @@ export default function AthleteRegistrationPage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
+  const lookupAthlete = async () => {
+    const licenseNo = editingReg?.license_no?.trim();
+    if (!licenseNo) {
+      addToast({ type: 'error', message: 'Saisissez le numéro de licence à rechercher' });
+      return;
+    }
+
+    setLookingUpAthlete(true);
+    const { data, error } = await supabase
+      .from('athletes')
+      .select('id, name, license_no, club_id, belt, gender, date_of_birth, weight, clubs ( name )')
+      .eq('license_no', licenseNo)
+      .maybeSingle();
+    setLookingUpAthlete(false);
+
+    if (error) {
+      addToast({ type: 'error', message: error.message });
+      return;
+    }
+    if (!data) {
+      setEditingReg((current) => ({
+        ...current,
+        athlete_id: undefined,
+        athlete_name: '',
+        club_name: '',
+        gender: '',
+        birth_date: '',
+        weight: null,
+        belt_grade: '',
+      }));
+      addToast({ type: 'error', message: 'Dossier introuvable ou non accessible pour ce compte' });
+      return;
+    }
+
+    const athlete = data as any;
+    const club = Array.isArray(athlete.clubs) ? athlete.clubs[0] : athlete.clubs;
+    setEditingReg((current) => ({
+      ...current,
+      athlete_id: athlete.id,
+      athlete_name: athlete.name || '',
+      license_no: athlete.license_no || licenseNo,
+      club_name: club?.name || '',
+      gender: athlete.gender || '',
+      birth_date: athlete.date_of_birth || '',
+      weight: athlete.weight ?? null,
+      belt_grade: athlete.belt || '',
+    }));
+    addToast({ type: 'success', message: 'Dossier athlète vérifié et associé' });
+  };
+
   const saveRegistration = async () => {
     if (!editingReg) return;
+    if (!editingReg.athlete_id) {
+      addToast({ type: 'error', message: 'Vérifiez le numéro de licence pour associer un dossier athlète' });
+      return;
+    }
 
     const { valid, errors } = validateRegistrationForm({
       athlete_name: editingReg.athlete_name,
@@ -155,34 +293,85 @@ export default function AthleteRegistrationPage() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const certValid = certUrl !== null && certExpiry !== null && new Date(certExpiry) >= today;
+    const competitionId = editingReg.competition_id || selectedComp;
+    const categoryName = editingReg.category_name?.trim() || '';
+    if (!competitionId) {
+      addToast({ type: 'error', message: 'Sélectionnez une compétition' });
+      setSaving(false);
+      return;
+    }
 
-    const payload = {
-      competition_id: editingReg.competition_id || selectedComp || null,
-      registrant_type: editingReg.registrant_type || 'athlete',
-      registration_status: editingReg.registration_status || 'pending',
-      athlete_name: editingReg.athlete_name || '',
-      license_no: editingReg.license_no || '',
-      club_name: editingReg.club_name || '',
-      ligue_name: editingReg.ligue_name || '',
-      gender: editingReg.gender || 'H',
-      birth_date: editingReg.birth_date || null,
-      weight: editingReg.weight || null,
-      belt_grade: editingReg.belt_grade || '',
-      category_name: editingReg.category_name || '',
-      medical_cert_valid: certValid,
-      medical_cert_url: certUrl,
-      medical_cert_expiry: certExpiry,
-      passport_no: editingReg.passport_no || null,
-      payment_status: editingReg.payment_status || 'en_attente',
-      fee_amount: editingReg.fee_amount || 0,
-      notes: editingReg.notes || '',
-    };
+    if (!editingReg.id) {
+      const { data: duplicate, error: duplicateError } = await supabase
+        .from('athlete_competition_entries')
+        .select('id')
+        .eq('competition_id', competitionId)
+        .eq('athlete_id', editingReg.athlete_id)
+        .eq('category_name', categoryName)
+        .maybeSingle();
+      if (duplicateError) {
+        addToast({ type: 'error', message: duplicateError.message });
+        setSaving(false);
+        return;
+      }
+      if (duplicate) {
+        addToast({ type: 'error', message: 'Cet athlète est déjà inscrit dans cette catégorie' });
+        setSaving(false);
+        return;
+      }
+    }
+
+    const competition = competitions.find((item) => item.id === competitionId);
+    const registrationStatus = editingReg.registration_status || 'pending';
+    const approvalStatus =
+      registrationStatus === 'approved' ? 'approved' : registrationStatus === 'rejected' ? 'rejected' : 'pending';
+    const paymentStatus = editingReg.payment_status || 'en_attente';
     const isNew = !editingReg.id;
     let result;
     if (editingReg.id) {
-      result = await supabase.from('event_registrations').update(payload).eq('id', editingReg.id);
+      result = await supabase.from('athlete_competition_entries').update({
+        competition_id: competitionId,
+        competition_name: competition?.name || editingReg.competition_name || '',
+        competition_type: competition?.comp_type || '',
+        competition_date: competition?.date_start || null,
+        location: competition?.location || '',
+        category: categoryName,
+        category_name: categoryName,
+        weight_category: categoryName,
+        entry_status: registrationStatus,
+        admin_approval_status: approvalStatus,
+        medical_cert_valid: certValid,
+        medical_cert_url: certUrl,
+        medical_cert_expiry: certExpiry,
+        medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
+        payment_status: paymentStatus,
+        fee_amount: editingReg.fee_amount || 0,
+        notes: editingReg.notes || '',
+      }).eq('id', editingReg.id);
     } else {
-      result = await supabase.from('event_registrations').insert(payload);
+      result = await supabase.from('athlete_competition_entries').insert({
+        athlete_id: editingReg.athlete_id,
+        competition_id: competitionId,
+        competition_name: competition?.name || '',
+        competition_type: competition?.comp_type || '',
+        competition_date: competition?.date_start || null,
+        location: competition?.location || '',
+        category: categoryName,
+        category_name: categoryName,
+        weight_category: categoryName,
+        entry_status: registrationStatus,
+        admin_approval_status: approvalStatus,
+        medical_cert_valid: certValid,
+        medical_cert_url: certUrl,
+        medical_cert_expiry: certExpiry,
+        medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
+        payment_status: paymentStatus,
+        fee_amount: editingReg.fee_amount || 0,
+        notes: editingReg.notes || '',
+        submitted_by_user_id: user?.id ?? null,
+        submitted_by_role: profile?.role || 'club',
+        submitted_at: new Date().toISOString(),
+      });
     }
     const { error } = result;
     setSaving(false);
@@ -190,16 +379,15 @@ export default function AthleteRegistrationPage() {
       addToast({ type: 'error', message: error.message });
     } else {
       addToast({ type: 'success', message: 'Inscription sauvegardée' });
-      if (isNew && editingReg.athlete_name) {
-        const comp = competitions.find(c => c.id === (editingReg.competition_id || selectedComp));
+      if (isNew && editingReg.athlete_name && user?.email) {
         alertEventRegistrationConfirmation({
-          registrantName: editingReg.athlete_name,
-          registrantEmail: `${editingReg.license_no?.toLowerCase().replace(/[^a-z0-9]/g, '')}@athlete.tkd.tn`,
-          eventName: comp?.name || 'Compétition TKD',
-          eventType: comp?.comp_type || 'Compétition',
-          eventDate: comp?.date_start ? new Date(comp.date_start).toLocaleDateString('fr-FR') : '—',
-          eventLocation: '—',
-          registrantType: 'athlete',
+          registrantName: profile?.fullName || user.email,
+          registrantEmail: user.email,
+          eventName: competition?.name || 'Compétition TKD',
+          eventType: competition?.comp_type || 'Compétition',
+          eventDate: competition?.date_start ? new Date(competition.date_start).toLocaleDateString('fr-FR') : '—',
+          eventLocation: competition?.location || '—',
+          registrantType: 'club',
           licenseNumber: editingReg.license_no,
           clubName: editingReg.club_name,
         });
@@ -213,13 +401,17 @@ export default function AthleteRegistrationPage() {
   };
 
   const updateStatus = async (id: string, status: RegistrationStatus) => {
-    const { error } = await supabase.from('event_registrations').update({ registration_status: status }).eq('id', id);
+    const approvalStatus = status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending';
+    const { error } = await supabase
+      .from('athlete_competition_entries')
+      .update({ entry_status: status, admin_approval_status: approvalStatus })
+      .eq('id', id);
     if (error) addToast({ type: 'error', message: error.message });
     else { addToast({ type: 'success', message: 'Statut mis à jour' }); fetchData(); }
   };
 
   const deleteReg = async (id: string) => {
-    const { error } = await supabase.from('event_registrations').delete().eq('id', id);
+    const { error } = await supabase.from('athlete_competition_entries').delete().eq('id', id);
     if (error) addToast({ type: 'error', message: error.message });
     else { addToast({ type: 'success', message: 'Inscription supprimée' }); fetchData(); }
   };
@@ -271,7 +463,7 @@ export default function AthleteRegistrationPage() {
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-800 text-white">Portail d&apos;Inscription</h1>
               </div>
-              <p className="text-navy-300 text-sm">Gestion des inscriptions athlètes, clubs et équipes — validation et paiement</p>
+              <p className="text-navy-300 text-sm">Inscription des athlètes déjà enregistrés aux compétitions, avec suivi des validations et paiements</p>
             </div>
             {/* Mobile-stacked controls */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -349,7 +541,7 @@ export default function AthleteRegistrationPage() {
             <table className="w-full text-sm min-w-[640px]">
               <thead className="bg-navy-50 border-b border-navy-100">
                 <tr>
-                  {['Athlète / Licence', 'Club / Ligue', 'Catégorie', 'Cert. Médical', 'Paiement', 'Statut', 'Actions'].map(h => (
+                  {['Athlète / Licence', 'Club', 'Catégorie', 'Cert. Médical', 'Paiement', 'Statut', 'Actions'].map(h => (
                     <th key={h} className="px-4 py-3 text-left text-xs font-700 text-navy-600 uppercase tracking-wide whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -376,7 +568,6 @@ export default function AthleteRegistrationPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="text-navy-700">{reg.club_name || '—'}</div>
-                        <div className="text-xs text-navy-400">{reg.ligue_name}</div>
                       </td>
                       <td className="px-4 py-3">
                         <span className="px-2 py-1 rounded-lg bg-primary-50 text-primary-700 text-xs font-600">{reg.category_name || '—'}</span>
@@ -469,8 +660,8 @@ export default function AthleteRegistrationPage() {
                 <input
                   type="text"
                   value={editingReg.athlete_name ?? ''}
-                  onChange={e => { setEditingReg(r => ({ ...r!, athlete_name: e.target.value })); setFormErrors(fe => ({ ...fe, athlete_name: '' })); }}
-                  placeholder="Prénom Nom"
+                  readOnly
+                  placeholder="Vérifiez d’abord le numéro de licence"
                   className={formErrors.athlete_name ? inputErrorClass : inputClass}
                 />
                 {formErrors.athlete_name && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.athlete_name}</p>}
@@ -482,35 +673,49 @@ export default function AthleteRegistrationPage() {
                 <input
                   type="text"
                   value={editingReg.license_no ?? ''}
-                  onChange={e => { setEditingReg(r => ({ ...r!, license_no: e.target.value })); setFormErrors(fe => ({ ...fe, license_no: '' })); }}
+                  readOnly={Boolean(editingReg.id)}
+                  onChange={e => {
+                    setEditingReg(r => ({
+                      ...r!,
+                      license_no: e.target.value,
+                      athlete_id: undefined,
+                      athlete_name: '',
+                      club_name: '',
+                      gender: '',
+                      birth_date: '',
+                      weight: null,
+                      belt_grade: '',
+                    }));
+                    setFormErrors(fe => ({ ...fe, license_no: '' }));
+                  }}
                   placeholder="Ex: TKD-12345"
                   className={formErrors.license_no ? inputErrorClass : inputClass}
                 />
+                {!editingReg.id && (
+                  <button
+                    type="button"
+                    onClick={lookupAthlete}
+                    disabled={lookingUpAthlete}
+                    className="mt-2 px-3 py-2 rounded-lg border border-primary-200 text-primary-700 text-xs font-600 hover:bg-primary-50 disabled:opacity-60"
+                  >
+                    {lookingUpAthlete ? 'Vérification…' : 'Vérifier le dossier athlète'}
+                  </button>
+                )}
                 {formErrors.license_no && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.license_no}</p>}
               </div>
 
-              {/* Club & Ligue */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Club from athlete profile */}
+              <div>
                 <div>
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Club <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     value={editingReg.club_name ?? ''}
-                    onChange={e => { setEditingReg(r => ({ ...r!, club_name: e.target.value })); setFormErrors(fe => ({ ...fe, club_name: '' })); }}
-                    placeholder="Nom du club"
+                    readOnly
+                    placeholder="Associé au dossier athlète"
                     className={formErrors.club_name ? inputErrorClass : inputClass}
                   />
                   {formErrors.club_name && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.club_name}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Ligue</label>
-                  <input
-                    type="text"
-                    value={editingReg.ligue_name ?? ''}
-                    onChange={e => setEditingReg(r => ({ ...r!, ligue_name: e.target.value }))}
-                    placeholder="Nom de la ligue"
-                    className={inputClass}
-                  />
                 </div>
               </div>
 
@@ -520,7 +725,7 @@ export default function AthleteRegistrationPage() {
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Genre <span className="text-red-500">*</span></label>
                   <select
                     value={editingReg.gender ?? ''}
-                    onChange={e => { setEditingReg(r => ({ ...r!, gender: e.target.value })); setFormErrors(fe => ({ ...fe, gender: '' })); }}
+                    disabled
                     className={formErrors.gender ? inputErrorClass : inputClass}
                   >
                     <option value="">Sélectionner...</option>
@@ -533,7 +738,7 @@ export default function AthleteRegistrationPage() {
                   <input
                     type="date"
                     value={editingReg.birth_date ?? ''}
-                    onChange={e => { setEditingReg(r => ({ ...r!, birth_date: e.target.value })); setFormErrors(fe => ({ ...fe, birth_date: '' })); }}
+                    readOnly
                     className={formErrors.birth_date ? inputErrorClass : inputClass}
                   />
                   {formErrors.birth_date && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.birth_date}</p>}
@@ -546,7 +751,7 @@ export default function AthleteRegistrationPage() {
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Ceinture <span className="text-red-500">*</span></label>
                   <select
                     value={editingReg.belt_grade ?? ''}
-                    onChange={e => { setEditingReg(r => ({ ...r!, belt_grade: e.target.value })); setFormErrors(fe => ({ ...fe, belt_grade: '' })); }}
+                    disabled
                     className={formErrors.belt_grade ? inputErrorClass : inputClass}
                   >
                     <option value="">Sélectionner...</option>
@@ -575,7 +780,7 @@ export default function AthleteRegistrationPage() {
                     type="number"
                     min={20} max={200}
                     value={editingReg.weight ?? ''}
-                    onChange={e => { setEditingReg(r => ({ ...r!, weight: e.target.value ? parseFloat(e.target.value) : null })); setFormErrors(fe => ({ ...fe, weight: '' })); }}
+                    readOnly
                     placeholder="Ex: 68"
                     className={formErrors.weight ? inputErrorClass : inputClass}
                   />
