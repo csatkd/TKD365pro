@@ -600,11 +600,13 @@ export default function CompetitionEnrollmentPage() {
         .order('name', { ascending: true });
 
       if (catsData && catsData.length > 0) {
-        // Count per category using event_registrations (category-level tracking)
+        // Count per category using athlete_competition_entries
+        const catIds = catsData.map((c: any) => c.id);
         const { data: catCounts } = await supabase
-          .from('event_registrations')
-          .select('id')
-          .eq('registration_status', 'approved');
+          .from('athlete_competition_entries')
+          .select('category_id')
+          .in('category_id', catIds)
+          .neq('entry_status', 'cancelled');
 
         const catCountMap: Record<string, number> = {};
         (catCounts || []).forEach((r: any) => {
@@ -903,43 +905,48 @@ export default function CompetitionEnrollmentPage() {
     try {
       const supabase = createClient();
       const fees = calculateFees(selectedCategory);
+      const totalFee = Number.isFinite(fees.total) ? fees.total : 0;
+      const notes = [
+        totalFee > 0 ? `Frais: ${totalFee} FCFA` : null,
+        measuredWeight !== null ? `Poids: ${measuredWeight} kg` : null,
+        weightOverrideActive ? 'Dérogation catégorie poids' : null,
+      ].filter(Boolean).join(' · ');
 
-      // Insert into event_registrations for category-level tracking
       const { data, error } = await supabase
-        .from('event_registrations')
-        .insert({
-          event_id: selectedComp.id,
-          registrant_type: 'athlete',
-          user_id: user?.id ?? null,
-          full_name: athleteProfile.name || user?.email || 'Athlète',
-          registration_status: 'pending',
-          weight_category: selectedCategory.name,
-          discipline: selectedComp.discipline ?? null,
-          notes: [
-            `Frais: ${fees.total} FCFA`,
-            measuredWeight !== null ? `Poids: ${measuredWeight} kg` : null,
-            weightOverrideActive ? 'Dérogation catégorie poids' : null,
-          ].filter(Boolean).join(' · '),
-          submitted_at: new Date().toISOString(),
-        })
-        .select('id')
-        .single();
-
-      if (error) throw error;
-
-      // Also insert into athlete_competition_entries for athlete history tracking
-      await supabase
         .from('athlete_competition_entries')
         .insert({
           athlete_id: athleteProfile.id,
           competition_id: selectedComp.id,
           competition_name: selectedComp.name,
           competition_type: selectedComp.discipline,
+          discipline: selectedComp.discipline,
           competition_date: selectedComp.date_start,
-          location: `${selectedComp.city} — ${selectedComp.venue}`,
+          location: [selectedComp.city, selectedComp.venue].filter(Boolean).join(' — '),
+          category_id: selectedCategory.id,
           category: selectedCategory.name,
+          category_name: selectedCategory.name,
+          weight_category: selectedCategory.name,
+          entry_status: 'pending',
+          admin_approval_status: 'pending',
+          payment_status: 'unpaid',
+          entry_fee: totalFee,
+          fee_amount: totalFee,
+          licence_valid: athleteProfile.licence_valid,
+          medical_cert_valid: athleteProfile.medical_cert_valid,
+          medical_cert_url: athleteProfile.medical_cert_url,
+          medical_cert_expiry: athleteProfile.medical_cert_expiry,
+          medical_cert_status: athleteProfile.medical_cert_status ?? 'pending',
+          weigh_in_declared_weight: measuredWeight,
+          submitted_by_role: profile?.role || 'athlete',
+          submitted_by_user_id: user?.id ?? null,
+          submitted_at: new Date().toISOString(),
+          notes: notes || null,
           result: 'pending',
-        });
+        })
+        .select('id')
+        .single();
+
+      if (error) throw error;
 
       setEnrollmentId(data?.id ?? 'ENR-' + Date.now());
       setStep('success');

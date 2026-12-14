@@ -179,26 +179,73 @@ export default function StaffEventRegistrationPage() {
     setLoading(true);
     try {
       const { data } = await supabase
-        .from('event_registrations')
-        .select('*')
-        .eq('event_id', selectedComp)
+        .from('athlete_competition_entries')
+        .select(`
+          id,
+          competition_id,
+          athlete_id,
+          category,
+          category_name,
+          weight_category,
+          entry_status,
+          admin_approval_status,
+          admin_notes,
+          payment_status,
+          weigh_in_status,
+          weigh_in_at,
+          reviewed_by,
+          created_at,
+          submitted_at,
+          athletes!athlete_competition_entries_athlete_id_fkey (
+            id,
+            full_name:name,
+            tkd_code:license_no,
+            club_id,
+            belt_level:belt,
+            birth_date:date_of_birth,
+            gender,
+            weight_kg:weight,
+            clubs ( name )
+          )
+        `)
+        .eq('competition_id', selectedComp)
         .order('created_at', { ascending: false });
-      // event_registrations stores the athlete inline (no athletes FK): rebuild the nested shape the UI expects.
-      if (data) setRegistrations(data.map((r: any) => ({
-        ...r,
-        category_name: r.category_name ?? r.age_category,
-        weight_class: r.weight_class ?? r.weight_category,
-        athletes: {
-          id: r.user_id ?? r.id,
-          full_name: r.full_name,
-          tkd_code: r.license_number,
-          belt_level: r.belt_grade,
-          birth_date: null,
-          gender: r.gender,
-          weight_kg: null,
-          clubs: r.club_name ? { name: r.club_name } : null,
-        },
-      })) as EventRegistration[]);
+
+      if (data) {
+        setRegistrations(
+          data.map((r: any) => {
+            const mappedStatus =
+              r.entry_status === 'approved'
+                ? 'confirmed'
+                : r.entry_status === 'rejected'
+                ? 'cancelled'
+                : r.entry_status || 'pending';
+            const mappedEligibility =
+              r.admin_approval_status === 'approved'
+                ? 'eligible'
+                : r.admin_approval_status === 'rejected'
+                ? 'ineligible'
+                : 'pending_review';
+            return {
+              id: r.id,
+              competition_id: r.competition_id,
+              athlete_id: r.athlete_id,
+              category_name: r.category_name || r.category || '',
+              weight_class: r.weight_category || null,
+              registration_status: mappedStatus,
+              payment_status: r.payment_status || 'unpaid',
+              eligibility_status: mappedEligibility,
+              eligibility_notes: r.admin_notes || null,
+              checked_in: Boolean(r.weigh_in_at || r.weigh_in_status === 'passed'),
+              check_in_time: r.weigh_in_at || null,
+              check_in_by: r.reviewed_by || null,
+              created_at: r.created_at,
+              updated_at: r.submitted_at || r.created_at,
+              athletes: r.athletes || null,
+            };
+          }) as EventRegistration[]
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -226,7 +273,7 @@ export default function StaffEventRegistrationPage() {
         {
           event: '*',
           schema: 'public',
-          table: 'event_registrations',
+          table: 'athlete_competition_entries',
           filter: `competition_id=eq.${selectedComp}`,
         },
         () => {
@@ -280,13 +327,16 @@ export default function StaffEventRegistrationPage() {
     }
     setSaving(true);
     try {
+      const trimmedCategory = categoryName.trim();
+      const trimmedWeight = weightClass.trim();
+
       // Check for duplicate
       const { data: existing } = await supabase
-        .from('event_registrations')
+        .from('athlete_competition_entries')
         .select('id')
-        .eq('event_id', selectedComp)
-        .eq('user_id', selectedAthlete.id)
-        .eq('weight_category', categoryName)
+        .eq('competition_id', selectedComp)
+        .eq('athlete_id', selectedAthlete.id)
+        .eq('category_name', trimmedCategory)
         .maybeSingle();
 
       if (existing) {
@@ -294,16 +344,26 @@ export default function StaffEventRegistrationPage() {
         return;
       }
 
-      const mappedRegStatus = regStatus === 'confirmed' ? 'approved' : regStatus === 'cancelled' ? 'rejected' : regStatus;
-      const { error } = await supabase.from('event_registrations').insert({
-        event_id: selectedComp,
-        registrant_type: 'athlete',
-        user_id: selectedAthlete.id,
-        full_name: selectedAthlete.full_name,
-        weight_category: weightClass || categoryName || null,
-        age_category: categoryName || null,
-        registration_status: mappedRegStatus,
-        eligibility_status: 'pending_review',
+      const compData = competitions.find((c) => c.id === selectedComp);
+      const mappedEntryStatus =
+        regStatus === 'confirmed' ? 'approved' : regStatus === 'cancelled' ? 'rejected' : regStatus;
+      const { error } = await supabase.from('athlete_competition_entries').insert({
+        athlete_id: selectedAthlete.id,
+        competition_id: selectedComp,
+        competition_name: compData?.name || '',
+        competition_type: compData?.comp_type || 'Kyorugi',
+        discipline: compData?.comp_type || 'Kyorugi',
+        competition_date: compData?.date_start || '',
+        location: compData?.location || '',
+        category: trimmedCategory,
+        category_name: trimmedCategory,
+        weight_category: trimmedWeight || trimmedCategory,
+        entry_status: mappedEntryStatus,
+        admin_approval_status: 'pending',
+        payment_status: 'unpaid',
+        submitted_by_role: profile?.role || 'staff',
+        submitted_by_user_id: user?.id ?? null,
+        submitted_at: new Date().toISOString(),
       });
 
       if (error) throw error;
@@ -324,10 +384,12 @@ export default function StaffEventRegistrationPage() {
   };
 
   // ─── Update registration status ────────────────────────────────────────────
-  const updateStatus = async (regId: string, field: string, value: string | boolean) => {
+  const updateStatus = async (regId: string, _field: string, value: string | boolean) => {
+    const mappedEntryStatus =
+      value === 'confirmed' ? 'approved' : value === 'cancelled' ? 'rejected' : String(value);
     const { error } = await supabase
-      .from('event_registrations')
-      .update({ [field]: value, updated_at: new Date().toISOString() })
+      .from('athlete_competition_entries')
+      .update({ entry_status: mappedEntryStatus })
       .eq('id', regId);
     if (!error) {
       showToast('Statut mis à jour');
@@ -339,12 +401,14 @@ export default function StaffEventRegistrationPage() {
 
   // ─── Check-in athlete ──────────────────────────────────────────────────────
   const handleCheckIn = async (regId: string, currentCheckedIn: boolean) => {
+    const now = new Date().toISOString();
     const { error } = await supabase
-      .from('event_registrations')
+      .from('athlete_competition_entries')
       .update({
-        check_in_time: !currentCheckedIn ? new Date().toISOString() : null,
-        check_in_by: !currentCheckedIn ? (user?.id || null) : null,
-        updated_at: new Date().toISOString(),
+        weigh_in_status: !currentCheckedIn ? 'passed' : 'pending',
+        weigh_in_at: !currentCheckedIn ? now : null,
+        reviewed_by: !currentCheckedIn ? (user?.id || null) : null,
+        reviewed_at: !currentCheckedIn ? now : null,
       })
       .eq('id', regId);
     if (!error) {
@@ -358,12 +422,15 @@ export default function StaffEventRegistrationPage() {
   // ─── Update eligibility ────────────────────────────────────────────────────
   const updateEligibility = async (regId: string, status: string) => {
     const notes = eligibilityNotes[regId] || null;
+    const mappedApproval =
+      status === 'eligible' ? 'approved' : status === 'ineligible' ? 'rejected' : 'pending';
     const { error } = await supabase
-      .from('event_registrations')
+      .from('athlete_competition_entries')
       .update({
-        eligibility_status: status,
-        eligibility_notes: notes,
-        updated_at: new Date().toISOString(),
+        admin_approval_status: mappedApproval,
+        admin_notes: notes,
+        reviewed_by: user?.id || null,
+        reviewed_at: new Date().toISOString(),
       })
       .eq('id', regId);
     if (!error) {
@@ -377,7 +444,7 @@ export default function StaffEventRegistrationPage() {
   // ─── Delete registration ───────────────────────────────────────────────────
   const deleteRegistration = async (regId: string) => {
     if (!confirm('Supprimer cette inscription ?')) return;
-    const { error } = await supabase.from('event_registrations').delete().eq('id', regId);
+    const { error } = await supabase.from('athlete_competition_entries').delete().eq('id', regId);
     if (!error) {
       showToast('Inscription supprimée');
       loadRegistrations();

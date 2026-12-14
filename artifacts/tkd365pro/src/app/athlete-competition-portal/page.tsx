@@ -253,14 +253,14 @@ export default function AthleteCompetitionPortalPage() {
       if (compsData && compsData.length > 0) {
         const compIds = compsData.map((c: any) => c.id);
         const { data: regCounts } = await supabase
-          .from('event_registrations')
-          .select('competition_id:event_id')
-          .in('event_id', compIds)
-          .eq('registration_status', 'approved');
+          .from('athlete_competition_entries')
+          .select('competition_id')
+          .in('competition_id', compIds)
+          .neq('entry_status', 'cancelled');
 
         const countMap: Record<string, number> = {};
         (regCounts || []).forEach((r: any) => {
-          countMap[r.competition_id] = (countMap[r.competition_id] || 0) + 1;
+          if (r.competition_id) countMap[r.competition_id] = (countMap[r.competition_id] || 0) + 1;
         });
         setCompetitions(compsData.map((c: any) => ({ ...c, enrolled_count: countMap[c.id] || 0 })));
       } else {
@@ -273,10 +273,12 @@ export default function AthleteCompetitionPortalPage() {
         .order('name', { ascending: true });
 
       if (catsData && catsData.length > 0) {
+        const catIds = catsData.map((c: any) => c.id);
         const { data: catCounts } = await supabase
-          .from('event_registrations')
-          .select('id')
-          .eq('registration_status', 'approved');
+          .from('athlete_competition_entries')
+          .select('category_id')
+          .in('category_id', catIds)
+          .neq('entry_status', 'cancelled');
         const catMap: Record<string, number> = {};
         (catCounts || []).forEach((r: any) => {
           if (r.category_id) catMap[r.category_id] = (catMap[r.category_id] || 0) + 1;
@@ -363,19 +365,41 @@ export default function AthleteCompetitionPortalPage() {
     try {
       const supabase = createClient();
       const fees = calcFees(selectedCategory);
+      const totalFee = Number.isFinite(fees.total) ? fees.total : 0;
+      const weightCategory =
+        selectedComp.discipline === 'Kyorugi' && selectedWeight
+          ? selectedWeight
+          : selectedCategory.weight_class || selectedCategory.name;
+      const notesParts = [
+        totalFee > 0 ? `Frais: ${totalFee} FCFA` : null,
+        selectedComp.discipline === 'Poomsae' && selectedForm ? `Forme: ${selectedForm}` : null,
+      ].filter(Boolean);
 
       const { data, error } = await supabase
-        .from('event_registrations')
+        .from('athlete_competition_entries')
         .insert({
-          event_id: selectedComp.id,
-          registrant_type: 'athlete',
-          user_id: user?.id ?? null,
-          full_name: athleteProfile.name || user?.email || 'Athlète',
-          registration_status: 'pending',
-          weight_category: selectedCategory.name,
-          discipline: selectedComp.discipline ?? null,
-          notes: `Frais: ${fees.total} FCFA`,
+          athlete_id: athleteProfile.id,
+          competition_id: selectedComp.id,
+          competition_name: selectedComp.name,
+          competition_type: selectedComp.discipline,
+          discipline: selectedComp.discipline,
+          competition_date: selectedComp.date_start,
+          location: [selectedComp.city, selectedComp.venue].filter(Boolean).join(' — '),
+          category_id: selectedCategory.id,
+          category: selectedCategory.name,
+          category_name: selectedCategory.name,
+          weight_category: weightCategory,
+          entry_status: 'pending',
+          admin_approval_status: 'pending',
+          payment_status: 'unpaid',
+          entry_fee: totalFee,
+          fee_amount: totalFee,
+          licence_valid: athleteProfile.licence_valid,
+          medical_cert_valid: athleteProfile.medical_cert_valid,
+          submitted_by_role: profile?.role || 'athlete',
+          submitted_by_user_id: user?.id ?? null,
           submitted_at: new Date().toISOString(),
+          notes: notesParts.length > 0 ? notesParts.join(' · ') : null,
         })
         .select('id')
         .single();
