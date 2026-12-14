@@ -1,2 +1,3 @@
 - [Next.js → Vite port](nextjs-port.md) — compat-module approach, scoped typecheck.
 - [Supabase schema drift](supabase-schema-drift.md) — pages queried wrong columns/enums/tables; live schema wins; how to audit; DB fixes go in supabase/fixes/.
+- [pnpm audit fix side effects](pnpm-audit-fix.md) — review workspace YAML after audit fixes because pnpm may normalize keys and remove comments.

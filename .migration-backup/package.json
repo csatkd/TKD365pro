@@ -71,7 +71,7 @@
     "recharts": "^2.15.2",
     "resend": "^6.12.4",
     "sonner": "^1.7.1",
-    "xlsx": "0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
