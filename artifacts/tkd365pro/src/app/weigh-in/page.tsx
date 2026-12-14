@@ -1,7 +1,7 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, type FormEvent } from 'react';
 import TopBar from '@/components/TopBar';
-import { Scale, Plus, Search, X, Save, CheckCircle2, Clock, AlertCircle, RefreshCw, Pencil, Hash, Zap, Link2, FileText } from 'lucide-react';
+import { Scale, Plus, Search, X, Save, CheckCircle2, Clock, AlertCircle, RefreshCw, Pencil, Hash, Zap, Link2, FileText, Camera, CameraOff, QrCode, ScanLine, LoaderCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
@@ -78,7 +78,7 @@ const AGE_GROUPS = ['Poussin', 'Benjamin', 'Minime', 'Cadet', 'Junior', 'Senior'
 
 export default function WeighInPage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
 
@@ -93,6 +93,18 @@ export default function WeighInPage() {
   const [editingWI, setEditingWI] = useState<Partial<WeighIn> | null>(null);
   const [lastAutoAssign, setLastAutoAssign] = useState<{ name: string; status: AutoAssignmentStatus } | null>(null);
   const [linkedEntries, setLinkedEntries] = useState<Record<string, LinkedEntry>>({});
+  const [showQrScanner, setShowQrScanner] = useState(false);
+  const [qrCameraActive, setQrCameraActive] = useState(false);
+  const [qrCameraError, setQrCameraError] = useState('');
+  const [qrLookupBusy, setQrLookupBusy] = useState(false);
+  const [manualQrValue, setManualQrValue] = useState('');
+  const qrVideoRef = useRef<HTMLVideoElement>(null);
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
+  const qrStreamRef = useRef<MediaStream | null>(null);
+  const qrFrameRef = useRef<number | null>(null);
+  const qrCameraActiveRef = useRef(false);
+  const qrLookupBusyRef = useRef(false);
+  const canScanQr = profile?.role === 'federation' || profile?.role === 'ligue';
 
   // Fetch linked registration entries for the selected competition
   const fetchLinkedEntries = useCallback(async (compId: string) => {
@@ -278,6 +290,206 @@ export default function WeighInPage() {
     }
   };
 
+  const stopQrCamera = useCallback(() => {
+    qrCameraActiveRef.current = false;
+    if (qrFrameRef.current !== null) cancelAnimationFrame(qrFrameRef.current);
+    qrFrameRef.current = null;
+    qrStreamRef.current?.getTracks().forEach(track => track.stop());
+    qrStreamRef.current = null;
+    if (qrVideoRef.current) qrVideoRef.current.srcObject = null;
+    setQrCameraActive(false);
+  }, []);
+
+  const handleQrLookup = useCallback(async (rawValue: string) => {
+    const raw = rawValue.trim();
+    if (!raw || qrLookupBusyRef.current) return;
+    if (!selectedComp) {
+      setQrCameraError('Choisissez une compétition avant de scanner un athlète.');
+      return;
+    }
+
+    qrLookupBusyRef.current = true;
+    setQrLookupBusy(true);
+    setQrCameraError('');
+    try {
+      let payload: Record<string, unknown> | null = null;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          payload = parsed as Record<string, unknown>;
+        }
+      } catch {
+        // Les QR de licence contiennent souvent directement le numéro.
+      }
+
+      const payloadText = (...keys: string[]) => {
+        for (const key of keys) {
+          const value = payload?.[key];
+          if (typeof value === 'string' && value.trim()) return value.trim();
+        }
+        return '';
+      };
+
+      let licenseNo = payloadText('license_no', 'license', 'athlete_license', 'licenseNo');
+      let athleteId = payloadText('athlete_id', 'athleteId', 'id');
+      const badgeToken = payloadText('qr_token', 'token');
+      let badgeMatched = false;
+
+      if (badgeToken || (!licenseNo && !athleteId)) {
+        const { data: badge, error: badgeError } = await supabase
+          .from('accreditation_badges')
+          .select('access_level, athlete_license, competition_id, is_active, valid_from, valid_until')
+          .eq('qr_token', badgeToken || raw)
+          .maybeSingle();
+        if (badgeError) throw new Error(`Vérification du badge impossible : ${badgeError.message}`);
+        if (badge) {
+          badgeMatched = true;
+          if (badge.access_level !== 'athlete') throw new Error('Ce QR appartient à un badge qui n’est pas celui d’un athlète.');
+          if (!badge.is_active) throw new Error('Ce badge d’athlète est désactivé.');
+          const now = Date.now();
+          if (new Date(badge.valid_from).getTime() > now) throw new Error('Ce badge n’est pas encore valide.');
+          if (badge.valid_until && new Date(badge.valid_until).getTime() < now) throw new Error('Ce badge d’athlète a expiré.');
+          if (badge.competition_id && badge.competition_id !== selectedComp) {
+            throw new Error('Ce badge est associé à une autre compétition.');
+          }
+          licenseNo = badge.athlete_license || '';
+          if (!licenseNo) throw new Error('Ce badge n’est pas relié à un numéro de licence.');
+        }
+      }
+
+      if (!licenseNo && !athleteId && !badgeMatched) licenseNo = raw;
+      if (!licenseNo && !athleteId) throw new Error('Le QR ne contient ni numéro de licence ni identifiant d’athlète.');
+
+      let athleteQuery = supabase
+        .from('athletes')
+        .select('id, name, license_no, club, gender, weight_category:category');
+      athleteQuery = licenseNo
+        ? athleteQuery.eq('license_no', licenseNo)
+        : athleteQuery.eq('id', athleteId);
+      const { data: athlete, error: athleteError } = await athleteQuery.maybeSingle();
+      if (athleteError) throw new Error(`Recherche de l’athlète impossible : ${athleteError.message}`);
+      if (!athlete) throw new Error(`Aucun athlète ne correspond à ${licenseNo || athleteId}.`);
+
+      const { data: existingWeighIn, error: existingError } = await supabase
+        .from('athlete_weigh_ins')
+        .select('*')
+        .eq('competition_id', selectedComp)
+        .eq('license_no', athlete.license_no)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (existingError) throw new Error(`Vérification de la pesée existante impossible : ${existingError.message}`);
+
+      const storedGender = String(existingWeighIn?.gender || athlete.gender || 'H').trim().toLocaleLowerCase('fr');
+      const gender = ['f', 'femme', 'féminin', 'female'].includes(storedGender)
+        ? 'F'
+        : ['mixte', 'mixed'].includes(storedGender) ? 'Mixte' : 'H';
+      setLastAutoAssign(null);
+      setEditingWI({
+        ...(existingWeighIn as Partial<WeighIn> | null),
+        competition_id: selectedComp,
+        athlete_name: athlete.name,
+        license_no: athlete.license_no,
+        club: athlete.club || '',
+        category_name: existingWeighIn?.category_name || athlete.weight_category || '',
+        gender,
+        age_group: existingWeighIn?.age_group || '',
+        declared_weight: existingWeighIn?.declared_weight ?? null,
+        measured_weight: existingWeighIn?.measured_weight ?? null,
+        weigh_in_status: existingWeighIn?.weigh_in_status || 'pending',
+        weigh_in_time: existingWeighIn?.weigh_in_time || new Date().toISOString(),
+        official_name: existingWeighIn?.official_name || user?.email || '',
+        notes: existingWeighIn?.notes || '',
+      });
+      setManualQrValue('');
+      stopQrCamera();
+      setShowQrScanner(false);
+      setShowModal(true);
+      addToast({
+        type: 'success',
+        message: existingWeighIn
+          ? `${athlete.name} identifié — pesée existante ouverte pour modification.`
+          : `${athlete.name} identifié — saisissez son poids mesuré.`,
+      });
+    } catch (error) {
+      setQrCameraError(error instanceof Error ? error.message : 'Le QR n’a pas pu être vérifié.');
+    } finally {
+      qrLookupBusyRef.current = false;
+      setQrLookupBusy(false);
+    }
+  }, [addToast, selectedComp, stopQrCamera, supabase, user?.email]);
+
+  const scanQrFrame = useCallback(() => {
+    if (!qrCameraActiveRef.current || qrLookupBusyRef.current) return;
+    const video = qrVideoRef.current;
+    const canvas = qrCanvasRef.current;
+    if (!video || !canvas || video.readyState < HTMLMediaElement.HAVE_ENOUGH_DATA) {
+      qrFrameRef.current = requestAnimationFrame(scanQrFrame);
+      return;
+    }
+
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) {
+      qrFrameRef.current = requestAnimationFrame(scanQrFrame);
+      return;
+    }
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    import('jsqr').then(({ default: jsQR }) => {
+      if (!qrCameraActiveRef.current || qrLookupBusyRef.current) return;
+      const code = jsQR(pixels.data, pixels.width, pixels.height, { inversionAttempts: 'dontInvert' });
+      if (code?.data) {
+        stopQrCamera();
+        void handleQrLookup(code.data);
+      } else if (qrCameraActiveRef.current) {
+        qrFrameRef.current = requestAnimationFrame(scanQrFrame);
+      }
+    }).catch(() => {
+      if (qrCameraActiveRef.current) {
+        setQrCameraError('Le lecteur QR n’a pas pu démarrer. Réessayez ou saisissez le code manuellement.');
+        stopQrCamera();
+      }
+    });
+  }, [handleQrLookup, stopQrCamera]);
+
+  const startQrCamera = useCallback(async () => {
+    setQrCameraError('');
+    if (!selectedComp) {
+      setQrCameraError('Choisissez une compétition avant de scanner un athlète.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setQrCameraError('La caméra nécessite un navigateur compatible et une connexion sécurisée (HTTPS).');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: 'environment' } },
+      });
+      qrStreamRef.current = stream;
+      if (!qrVideoRef.current) {
+        stopQrCamera();
+        setQrCameraError('La caméra n’est pas disponible dans cette fenêtre.');
+        return;
+      }
+      qrVideoRef.current.srcObject = stream;
+      await qrVideoRef.current.play();
+      qrCameraActiveRef.current = true;
+      setQrCameraActive(true);
+      qrFrameRef.current = requestAnimationFrame(scanQrFrame);
+    } catch (error) {
+      stopQrCamera();
+      setQrCameraError(error instanceof Error ? `Accès à la caméra refusé : ${error.message}` : 'Impossible d’accéder à la caméra. Vérifiez les permissions.');
+    }
+  }, [scanQrFrame, selectedComp, stopQrCamera]);
+
+  useEffect(() => () => stopQrCamera(), [stopQrCamera]);
+
   const quickStatus = async (id: string, status: WeighInStatus) => {
     const { error } = await supabase.from('athlete_weigh_ins').update({ weigh_in_status: status, weigh_in_time: new Date().toISOString() }).eq('id', id);
     if (error) {
@@ -352,6 +564,16 @@ export default function WeighInPage() {
                 <option value="">Toutes les compétitions</option>
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-navy-800 bg-white">{c.name}</option>)}
               </select>
+              {canScanQr && (
+                <button
+                  onClick={() => { setQrCameraError(''); setShowQrScanner(true); }}
+                  disabled={!selectedComp}
+                  title={!selectedComp ? 'Choisissez une compétition avant de scanner' : 'Identifier un athlète par QR'}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl border border-white/25 text-white text-sm font-600 hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                >
+                  <QrCode size={14} /> Scanner QR
+                </button>
+              )}
               <button onClick={() => { setEditingWI({}); setShowModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-secondary-500 text-white text-sm font-600 hover:bg-secondary-600 transition-all">
                 <Plus size={14} /> Nouvelle pesée
@@ -537,6 +759,121 @@ export default function WeighInPage() {
           </div>
         </div>
       </div>
+
+      {showQrScanner && canScanQr && (
+        <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <section className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-navy-100">
+              <div>
+                <h2 className="text-lg font-700 text-navy-800 flex items-center gap-2">
+                  <QrCode size={19} className="text-primary-600" /> Identifier un athlète
+                </h2>
+                <p className="text-xs text-navy-500 mt-1">Compétition sélectionnée : {competitions.find(c => c.id === selectedComp)?.name || '—'}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { stopQrCamera(); setShowQrScanner(false); }}
+                aria-label="Fermer le scanner QR"
+                className="p-2 rounded-lg text-navy-400 hover:bg-navy-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {qrCameraError && (
+                <div role="alert" className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+                  <AlertCircle size={15} className="mt-0.5 flex-shrink-0" />
+                  <span>{qrCameraError}</span>
+                </div>
+              )}
+
+              <div className="relative aspect-video rounded-xl overflow-hidden bg-navy-950">
+                {!qrCameraActive && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-navy-300">
+                    <QrCode size={42} className="opacity-60" />
+                    <span className="text-sm">Démarrez la caméra ou saisissez le code</span>
+                  </div>
+                )}
+                <video
+                  ref={qrVideoRef}
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${qrCameraActive ? 'block' : 'hidden'}`}
+                />
+                <canvas ref={qrCanvasRef} className="hidden" />
+                {qrCameraActive && (
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="w-48 h-48 border-2 border-secondary-400 rounded-2xl shadow-[0_0_0_999px_rgba(4,12,28,0.3)]" />
+                  </div>
+                )}
+              </div>
+
+              {qrCameraActive && (
+                <p className="text-center text-xs text-navy-500 flex items-center justify-center gap-1.5">
+                  <ScanLine size={13} className="text-secondary-600 animate-pulse" />
+                  Présentez le QR de la licence ou du badge d’accréditation
+                </p>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                {qrCameraActive ? (
+                  <button
+                    type="button"
+                    onClick={stopQrCamera}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-navy-200 text-navy-700 text-sm font-600 hover:bg-navy-50"
+                  >
+                    <CameraOff size={15} /> Arrêter la caméra
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void startQrCamera()}
+                    disabled={qrLookupBusy}
+                    className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 disabled:opacity-60"
+                  >
+                    <Camera size={15} /> Démarrer la caméra
+                  </button>
+                )}
+                {qrLookupBusy && (
+                  <div className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm text-navy-500">
+                    <LoaderCircle size={15} className="animate-spin" /> Recherche de l’athlète…
+                  </div>
+                )}
+              </div>
+
+              <form
+                onSubmit={(event: FormEvent<HTMLFormElement>) => {
+                  event.preventDefault();
+                  void handleQrLookup(manualQrValue);
+                }}
+                className="border-t border-navy-100 pt-4"
+              >
+                <label htmlFor="weigh-in-qr-manual" className="block text-xs font-600 text-navy-600 mb-1.5">
+                  Saisie manuelle du code QR
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="weigh-in-qr-manual"
+                    value={manualQrValue}
+                    onChange={event => setManualQrValue(event.target.value)}
+                    placeholder="Numéro de licence ou jeton du badge"
+                    className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!manualQrValue.trim() || qrLookupBusy}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary-500 text-white text-sm font-600 hover:bg-secondary-600 disabled:opacity-50"
+                  >
+                    {qrLookupBusy ? <LoaderCircle size={14} className="animate-spin" /> : <Search size={14} />}
+                    Identifier
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* Modal */}
       {showModal && editingWI !== null && (
