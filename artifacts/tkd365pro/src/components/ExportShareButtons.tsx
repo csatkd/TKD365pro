@@ -29,6 +29,8 @@ export interface ExportShareButtonsProps {
   className?: string;
   /** Button size variant */
   size?: 'sm' | 'md';
+  /** Called when an export or copy is requested without rows */
+  onEmptyRows?: () => void;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -69,12 +71,17 @@ export default function ExportShareButtons({
   filename = 'export',
   className = '',
   size = 'md',
+  onEmptyRows,
 }: ExportShareButtonsProps) {
   const [pdfLoading, setPdfLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // ── PDF Export ──────────────────────────────────────────────────────────────
   const handleExportPDF = useCallback(async () => {
+    if (rows.length === 0) {
+      onEmptyRows?.();
+      return;
+    }
     if (pdfLoading) return;
     setPdfLoading(true);
     try {
@@ -153,10 +160,14 @@ export default function ExportShareButtons({
     } finally {
       setPdfLoading(false);
     }
-  }, [pdfLoading, title, subtitle, columns, rows, filename]);
+  }, [pdfLoading, title, subtitle, columns, rows, filename, onEmptyRows]);
 
   // ── Copy to Clipboard ───────────────────────────────────────────────────────
   const handleCopy = useCallback(async () => {
+    if (rows.length === 0) {
+      onEmptyRows?.();
+      return;
+    }
     if (copied) return;
     try {
       const text = buildClipboardText(title, subtitle, columns, rows);
@@ -166,7 +177,7 @@ export default function ExportShareButtons({
     } catch (err) {
       console.error('Clipboard error:', err);
     }
-  }, [copied, title, subtitle, columns, rows]);
+  }, [copied, title, subtitle, columns, rows, onEmptyRows]);
 
   // ── Styles ──────────────────────────────────────────────────────────────────
   const base =
@@ -177,7 +188,7 @@ export default function ExportShareButtons({
       {/* Export PDF */}
       <button
         onClick={handleExportPDF}
-        disabled={pdfLoading || rows.length === 0}
+        disabled={pdfLoading || (rows.length === 0 && !onEmptyRows)}
         title="Exporter en PDF"
         className={`${base} bg-white border-navy-200 text-navy-700 hover:bg-navy-50 hover:border-navy-300 disabled:opacity-40 disabled:cursor-not-allowed`}
       >
@@ -192,7 +203,7 @@ export default function ExportShareButtons({
       {/* Copy to clipboard */}
       <button
         onClick={handleCopy}
-        disabled={rows.length === 0}
+        disabled={rows.length === 0 && !onEmptyRows}
         title="Copier dans le presse-papiers"
         className={`${base} ${
           copied

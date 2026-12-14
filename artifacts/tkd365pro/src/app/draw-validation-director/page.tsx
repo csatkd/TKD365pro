@@ -81,114 +81,6 @@ const SEVERITY_CFG = {
   info:     { label: 'Information',  color: 'text-blue-700',   bg: 'bg-blue-100',   border: 'border-blue-300' },
 };
 
-// ─── Mock data ────────────────────────────────────────────────────────────────
-
-function buildMockDraws(): DrawItem[] {
-  const now = new Date();
-  const ago = (h: number) => new Date(now.getTime() - h * 3600000).toISOString();
-  return [
-    {
-      id: 'draw-001', competition_id: 'comp-1',
-      competition_name: 'Championnat National Kyorugi 2026',
-      discipline: 'kyorugi', category: '-58kg Hommes',
-      submitted_by_name: 'Karim Benali',
-      approval_status: 'under_review', total_matches: 7,
-      bracket_data: {}, reviewer_notes: null,
-      reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(3), updated_at: ago(1),
-    },
-    {
-      id: 'draw-002', competition_id: 'comp-1',
-      competition_name: 'Championnat National Kyorugi 2026',
-      discipline: 'kyorugi', category: '-68kg Hommes',
-      submitted_by_name: 'Karim Benali',
-      approval_status: 'pending', total_matches: 15,
-      bracket_data: {}, reviewer_notes: null,
-      reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(4), updated_at: ago(4),
-    },
-    {
-      id: 'draw-003', competition_id: 'comp-1',
-      competition_name: 'Championnat National Kyorugi 2026',
-      discipline: 'kyorugi', category: '-49kg Femmes',
-      submitted_by_name: 'Karim Benali',
-      approval_status: 'approved', total_matches: 7,
-      bracket_data: {},
-      reviewer_notes: 'Tirage conforme, aucune anomalie détectée.',
-      reviewed_by_name: 'Directeur de Compétition', reviewed_at: ago(0.5),
-      created_at: ago(5), updated_at: ago(0.5),
-    },
-    {
-      id: 'draw-004', competition_id: 'comp-2',
-      competition_name: 'Open Régional Poomsae',
-      discipline: 'poomsae', category: 'Poomsae Individuel — Ceintures Noires',
-      submitted_by_name: 'Nadia Tazi',
-      approval_status: 'disputed', total_matches: 12,
-      bracket_data: {},
-      reviewer_notes: 'Contestation en cours sur le classement de la poule B.',
-      reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(6), updated_at: ago(2),
-    },
-    {
-      id: 'draw-005', competition_id: 'comp-2',
-      competition_name: 'Open Régional Poomsae',
-      discipline: 'poomsae', category: 'Poomsae Équipes Mixtes',
-      submitted_by_name: 'Nadia Tazi',
-      approval_status: 'rejected', total_matches: 6,
-      bracket_data: {},
-      reviewer_notes: 'Erreur dans la répartition des équipes — à régénérer.',
-      reviewed_by_name: 'Directeur de Compétition', reviewed_at: ago(1),
-      created_at: ago(8), updated_at: ago(1),
-    },
-    {
-      id: 'draw-006', competition_id: 'comp-3',
-      competition_name: 'Coupe Fédérale Cassé 2026',
-      discipline: 'casse', category: 'Cassé Vitesse — Seniors',
-      submitted_by_name: 'Omar Diallo',
-      approval_status: 'pending', total_matches: 8,
-      bracket_data: {}, reviewer_notes: null,
-      reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(2), updated_at: ago(2),
-    },
-  ];
-}
-
-function buildMockConflicts(drawId: string): DrawConflict[] {
-  const base: Record<string, DrawConflict[]> = {
-    'draw-001': [
-      {
-        id: 'c1', draw_id: 'draw-001', conflict_type: 'same_club',
-        severity: 'warning',
-        description: 'Deux athlètes du Club Olympique Alger se retrouvent dans la même demi-finale.',
-        affected_athletes: ['Yacine Hamdi', 'Sofiane Mekki'], resolved: false,
-      },
-    ],
-    'draw-004': [
-      {
-        id: 'c2', draw_id: 'draw-004', conflict_type: 'seeding_error',
-        severity: 'critical',
-        description: 'L\'athlète classé n°1 national est placé dans la même poule que le n°2 national.',
-        affected_athletes: ['Amira Bensalem', 'Fatima Zahra Oukil'], resolved: false,
-      },
-      {
-        id: 'c3', draw_id: 'draw-004', conflict_type: 'bye_imbalance',
-        severity: 'warning',
-        description: 'La poule B comporte 3 exemptions contre 1 pour la poule A.',
-        affected_athletes: [], resolved: false,
-      },
-    ],
-    'draw-002': [
-      {
-        id: 'c4', draw_id: 'draw-002', conflict_type: 'weight_violation',
-        severity: 'critical',
-        description: 'Un athlète inscrit en -68kg a été pesé à 70.2kg lors du weigh-in.',
-        affected_athletes: ['Mehdi Larbi'], resolved: false,
-      },
-    ],
-  };
-  return base[drawId] ?? [];
-}
-
 // ─── Conflict Badge ───────────────────────────────────────────────────────────
 
 function ConflictBadge({ conflicts }: { conflicts: DrawConflict[] }) {
@@ -615,7 +507,7 @@ function DrawCard({
 
 // ─── Summary Stats ────────────────────────────────────────────────────────────
 
-function SummaryStats({ items, allConflicts }: { items: DrawItem[]; allConflicts: Record<string, DrawConflict[]> }) {
+function SummaryStats({ items, allConflicts, loadError }: { items: DrawItem[]; allConflicts: Record<string, DrawConflict[]>; loadError: boolean }) {
   const pending      = items.filter(i => i.approval_status === 'pending').length;
   const underReview  = items.filter(i => i.approval_status === 'under_review').length;
   const approved     = items.filter(i => i.approval_status === 'approved').length;
@@ -624,12 +516,12 @@ function SummaryStats({ items, allConflicts }: { items: DrawItem[]; allConflicts
   const totalCritical = Object.values(allConflicts).flat().filter(c => c.severity === 'critical' && !c.resolved).length;
 
   const stats = [
-    { label: 'En attente',   value: pending,     color: 'text-slate-700',   bg: 'bg-slate-50',    border: 'border-slate-200',   icon: <Clock size={18} className="text-slate-400" /> },
-    { label: 'En révision',  value: underReview, color: 'text-blue-700',    bg: 'bg-blue-50',     border: 'border-blue-200',    icon: <Eye size={18} className="text-blue-500" /> },
-    { label: 'Approuvés',    value: approved,    color: 'text-emerald-700', bg: 'bg-emerald-50',  border: 'border-emerald-200', icon: <CheckCircle2 size={18} className="text-emerald-500" /> },
-    { label: 'Rejetés',      value: rejected,    color: 'text-red-700',     bg: 'bg-red-50',      border: 'border-red-200',     icon: <XCircle size={18} className="text-red-500" /> },
-    { label: 'Contestés',    value: disputed,    color: 'text-amber-700',   bg: 'bg-amber-50',    border: 'border-amber-200',   icon: <AlertTriangle size={18} className="text-amber-500" /> },
-    { label: 'Conflits critiques', value: totalCritical, color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-300', icon: <Flag size={18} className="text-red-500" /> },
+    { label: 'En attente',   value: loadError ? '—' : pending,     color: 'text-slate-700',   bg: 'bg-slate-50',    border: 'border-slate-200',   icon: <Clock size={18} className="text-slate-400" /> },
+    { label: 'En révision',  value: loadError ? '—' : underReview, color: 'text-blue-700',    bg: 'bg-blue-50',     border: 'border-blue-200',    icon: <Eye size={18} className="text-blue-500" /> },
+    { label: 'Approuvés',    value: loadError ? '—' : approved,    color: 'text-emerald-700', bg: 'bg-emerald-50',  border: 'border-emerald-200', icon: <CheckCircle2 size={18} className="text-emerald-500" /> },
+    { label: 'Rejetés',      value: loadError ? '—' : rejected,    color: 'text-red-700',     bg: 'bg-red-50',      border: 'border-red-200',     icon: <XCircle size={18} className="text-red-500" /> },
+    { label: 'Contestés',    value: loadError ? '—' : disputed,    color: 'text-amber-700',   bg: 'bg-amber-50',    border: 'border-amber-200',   icon: <AlertTriangle size={18} className="text-amber-500" /> },
+    { label: 'Conflits critiques', value: loadError ? '—' : totalCritical, color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-300', icon: <Flag size={18} className="text-red-500" /> },
   ];
 
   return (
@@ -650,7 +542,7 @@ function SummaryStats({ items, allConflicts }: { items: DrawItem[]; allConflicts
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function DrawValidationDirectorPage() {
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
   const { user } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
@@ -660,18 +552,24 @@ export default function DrawValidationDirectorPage() {
   const [items, setItems] = useState<DrawItem[]>([]);
   const [conflicts, setConflicts] = useState<Record<string, DrawConflict[]>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterDisc, setFilterDisc] = useState<string>('all');
   const [search, setSearch] = useState('');
 
   // ── Load competitions ──
   const loadCompetitions = useCallback(async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('competitions')
       .select('id, name, comp_type, date_start, city')
       .order('date_start', { ascending: false })
       .limit(20);
-    if (data && data.length > 0) setCompetitions(data);
+    if (error) {
+      setLoadError(true);
+      setCompetitions([]);
+    } else {
+      setCompetitions(data ?? []);
+    }
   }, [supabase]);
 
   // ── Load draw items ──
@@ -689,24 +587,21 @@ export default function DrawValidationDirectorPage() {
 
       const { data, error } = await query;
 
-      if (error || !data || data.length === 0) {
-        const mock = buildMockDraws();
-        setItems(mock);
-        const mockConflicts: Record<string, DrawConflict[]> = {};
-        mock.forEach(m => { mockConflicts[m.id] = buildMockConflicts(m.id); });
-        setConflicts(mockConflicts);
+      if (error) {
+        setLoadError(true);
+        setItems([]);
+        setConflicts({});
       } else {
-        setItems(data as DrawItem[]);
+        setLoadError(false);
+        setItems((data ?? []) as DrawItem[]);
         const conflictMap: Record<string, DrawConflict[]> = {};
-        data.forEach(item => { conflictMap[item.id] = []; });
+        (data ?? []).forEach(item => { conflictMap[item.id] = []; });
         setConflicts(conflictMap);
       }
     } catch {
-      const mock = buildMockDraws();
-      setItems(mock);
-      const mockConflicts: Record<string, DrawConflict[]> = {};
-      mock.forEach(m => { mockConflicts[m.id] = buildMockConflicts(m.id); });
-      setConflicts(mockConflicts);
+      setLoadError(true);
+      setItems([]);
+      setConflicts({});
     } finally {
       setLoading(false);
     }
@@ -864,7 +759,7 @@ export default function DrawValidationDirectorPage() {
         </div>
 
         {/* Summary stats */}
-        {!loading && <SummaryStats items={items} allConflicts={conflicts} />}
+        {!loading && <SummaryStats items={items} allConflicts={conflicts} loadError={loadError} />}
 
         {/* Filters */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-sm">
@@ -937,7 +832,7 @@ export default function DrawValidationDirectorPage() {
         ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <FileCheck size={40} className="text-slate-300 mb-3" />
-            <p className="text-base font-semibold text-slate-600">Aucun tirage trouvé</p>
+            <p className="text-base font-semibold text-slate-600">{loadError ? 'Impossible de charger les tirages.' : 'Aucun tirage trouvé'}</p>
             <p className="text-sm text-slate-400 mt-1">Modifiez les filtres ou attendez la génération des tirages.</p>
           </div>
         ) : (

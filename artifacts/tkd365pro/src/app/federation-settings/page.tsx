@@ -1,9 +1,10 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
+import { createClient } from '@/lib/supabase/client';
 import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell,  } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -62,17 +63,6 @@ interface SystemSetting {
 
 // ─── Mock Data ────────────────────────────────────────────────────────────────
 
-const MOCK_USERS: UserRecord[] = [
-  { id: 'u1', name: 'Amadou Diallo', email: 'amadou.diallo@fftda.sn', role: 'federation', status: 'active', lastLogin: '2026-05-08', createdAt: '2025-01-15', ligue: 'Ligue Dakar' },
-  { id: 'u2', name: 'Fatou Ndiaye', email: 'fatou.ndiaye@ligue-thies.sn', role: 'ligue', status: 'active', lastLogin: '2026-05-07', createdAt: '2025-03-10', ligue: 'Ligue Thiès' },
-  { id: 'u3', name: 'Ibrahima Sow', email: 'ibrahima.sow@club-dakar.sn', role: 'club', status: 'active', lastLogin: '2026-05-06', createdAt: '2025-02-20', club: 'Club Dakar TKD' },
-  { id: 'u4', name: 'Mariama Balde', email: 'mariama.balde@coach.sn', role: 'coach', status: 'active', lastLogin: '2026-05-05', createdAt: '2025-04-01', club: 'Club Ziguinchor' },
-  { id: 'u5', name: 'Ousmane Faye', email: 'ousmane.faye@arbitre.sn', role: 'arbitre', status: 'suspended', lastLogin: '2026-04-20', createdAt: '2025-01-30' },
-  { id: 'u6', name: 'Aissatou Camara', email: 'aissatou.camara@athlete.sn', role: 'athlete', status: 'active', lastLogin: '2026-05-08', createdAt: '2025-05-12', club: 'Club Saint-Louis' },
-  { id: 'u7', name: 'Moussa Diop', email: 'moussa.diop@ligue-kaolack.sn', role: 'ligue', status: 'pending', lastLogin: '—', createdAt: '2026-05-01', ligue: 'Ligue Kaolack' },
-  { id: 'u8', name: 'Rokhaya Mbaye', email: 'rokhaya.mbaye@maitre.sn', role: 'maitre', status: 'active', lastLogin: '2026-05-04', createdAt: '2025-06-18' },
-];
-
 const PERMISSION_KEYS = [
   { key: 'canAccessAdminGroup', label: 'Accès Admin' },
   { key: 'canAccessCompetitionAdmin', label: 'Admin Compétitions' },
@@ -94,76 +84,6 @@ const PERMISSION_KEYS = [
   { key: 'canManageBelts', label: 'Gérer Ceintures' },
   { key: 'canViewFinancials', label: 'Voir Finances' },
   { key: 'canManageFormations', label: 'Gérer Formations' },
-];
-
-const MOCK_ROLES: RolePermission[] = [
-  {
-    id: 'r1', role: 'super_admin', label: 'Super Administrateur', color: 'text-red-700', bgColor: 'bg-red-50 border-red-200',
-    description: 'Accès complet à toutes les fonctionnalités du système', userCount: 2,
-    permissions: { canAccessAdminGroup: true, canAccessCompetitionAdmin: true, canAccessUserManagement: true, canAccessFinance: true, canAccessAuditLogs: true, canApproveAthletes: true, canCreateCompetitions: true, canEditCompetitions: true, canDeleteRecords: true, canExportData: true, canManageRoles: true, canManageStaff: true, canManageClubs: true, canViewAuditLog: true, canSendMessages: true, canScoreMatches: true, canRegisterForCompetitions: true, canManageBelts: true, canViewFinancials: true, canManageFormations: true },
-  },
-  {
-    id: 'r2', role: 'federation', label: 'Fédération', color: 'text-blue-700', bgColor: 'bg-blue-50 border-blue-200',
-    description: 'Gestion complète de la fédération nationale', userCount: 8,
-    permissions: { canAccessAdminGroup: true, canAccessCompetitionAdmin: true, canAccessUserManagement: true, canAccessFinance: true, canAccessAuditLogs: true, canApproveAthletes: true, canCreateCompetitions: true, canEditCompetitions: true, canDeleteRecords: false, canExportData: true, canManageRoles: false, canManageStaff: true, canManageClubs: true, canViewAuditLog: true, canSendMessages: true, canScoreMatches: false, canRegisterForCompetitions: true, canManageBelts: true, canViewFinancials: true, canManageFormations: true },
-  },
-  {
-    id: 'r3', role: 'ligue', label: 'Ligue', color: 'text-purple-700', bgColor: 'bg-purple-50 border-purple-200',
-    description: 'Administration des ligues régionales', userCount: 14,
-    permissions: { canAccessAdminGroup: true, canAccessCompetitionAdmin: true, canAccessUserManagement: false, canAccessFinance: true, canAccessAuditLogs: false, canApproveAthletes: true, canCreateCompetitions: true, canEditCompetitions: true, canDeleteRecords: false, canExportData: true, canManageRoles: false, canManageStaff: false, canManageClubs: true, canViewAuditLog: false, canSendMessages: true, canScoreMatches: false, canRegisterForCompetitions: true, canManageBelts: true, canViewFinancials: true, canManageFormations: true },
-  },
-  {
-    id: 'r4', role: 'club', label: 'Club', color: 'text-teal-700', bgColor: 'bg-teal-50 border-teal-200',
-    description: 'Gestion des clubs affiliés', userCount: 47,
-    permissions: { canAccessAdminGroup: false, canAccessCompetitionAdmin: false, canAccessUserManagement: false, canAccessFinance: true, canAccessAuditLogs: false, canApproveAthletes: false, canCreateCompetitions: false, canEditCompetitions: false, canDeleteRecords: false, canExportData: false, canManageRoles: false, canManageStaff: false, canManageClubs: true, canViewAuditLog: false, canSendMessages: true, canScoreMatches: false, canRegisterForCompetitions: true, canManageBelts: false, canViewFinancials: true, canManageFormations: false },
-  },
-  {
-    id: 'r5', role: 'coach', label: 'Coach', color: 'text-yellow-700', bgColor: 'bg-yellow-50 border-yellow-200',
-    description: 'Encadrement des athlètes et suivi des performances', userCount: 63,
-    permissions: { canAccessAdminGroup: false, canAccessCompetitionAdmin: false, canAccessUserManagement: false, canAccessFinance: false, canAccessAuditLogs: false, canApproveAthletes: false, canCreateCompetitions: false, canEditCompetitions: false, canDeleteRecords: false, canExportData: false, canManageRoles: false, canManageStaff: false, canManageClubs: false, canViewAuditLog: false, canSendMessages: true, canScoreMatches: false, canRegisterForCompetitions: true, canManageBelts: false, canViewFinancials: false, canManageFormations: false },
-  },
-  {
-    id: 'r6', role: 'arbitre', label: 'Arbitre', color: 'text-amber-700', bgColor: 'bg-amber-50 border-amber-200',
-    description: 'Arbitrage et scoring des compétitions', userCount: 28,
-    permissions: { canAccessAdminGroup: false, canAccessCompetitionAdmin: false, canAccessUserManagement: false, canAccessFinance: false, canAccessAuditLogs: false, canApproveAthletes: false, canCreateCompetitions: false, canEditCompetitions: false, canDeleteRecords: false, canExportData: false, canManageRoles: false, canManageStaff: false, canManageClubs: false, canViewAuditLog: false, canSendMessages: true, canScoreMatches: true, canRegisterForCompetitions: false, canManageBelts: false, canViewFinancials: false, canManageFormations: false },
-  },
-];
-
-const MOCK_TEMPLATES: CompetitionTemplate[] = [
-  {
-    id: 't1', name: 'Kyorugi — Championnat National', discipline: 'Kyorugi',
-    categories: ['Cadet', 'Junior', 'Senior', 'Vétéran'],
-    weightClasses: ['-49kg', '-54kg', '-58kg', '-63kg', '-68kg', '-74kg', '-80kg', '-87kg', '+87kg'],
-    ageGroups: ['14-17 ans', '15-17 ans', '18-30 ans', '30+ ans'],
-    scoringSystem: 'PSS Daedo', duration: '3 × 2 min', status: 'active', usageCount: 12,
-  },
-  {
-    id: 't2', name: 'Poomsae — Compétition Régionale', discipline: 'Poomsae',
-    categories: ['Individuel', 'Paire', 'Équipe'],
-    forms: ['Taegeuk 1-8', 'Koryo', 'Keumgang', 'Taebaek', 'Pyongwon', 'Sipjin', 'Jitae', 'Cheonkwon', 'Hansu', 'Ilyeo'],
-    ageGroups: ['Minime', 'Cadet', 'Junior', 'Senior', 'Vétéran'],
-    scoringSystem: 'Notation 10 points', duration: '—', status: 'active', usageCount: 8,
-  },
-  {
-    id: 't3', name: 'Cassé — Démonstration Technique', discipline: 'Cassé',
-    categories: ['Cassé de Puissance', 'Cassé de Vitesse', 'Cassé Artistique'],
-    ageGroups: ['Cadet', 'Junior', 'Senior'],
-    scoringSystem: 'Jury 5 juges', duration: '—', status: 'active', usageCount: 5,
-  },
-  {
-    id: 't4', name: 'Kyorugi — Open International', discipline: 'Kyorugi',
-    categories: ['Junior', 'Senior'],
-    weightClasses: ['-49kg', '-54kg', '-58kg', '-63kg', '-68kg', '-74kg', '-80kg', '+80kg'],
-    ageGroups: ['15-17 ans', '18+ ans'],
-    scoringSystem: 'PSS KPNP', duration: '3 × 2 min', status: 'draft', usageCount: 0,
-  },
-  {
-    id: 't5', name: 'Poomsae — Championnat Sénégal', discipline: 'Poomsae',
-    categories: ['Individuel Masculin', 'Individuel Féminin', 'Mixte'],
-    forms: ['Taegeuk 1-8', 'Koryo', 'Keumgang'],
-    ageGroups: ['Cadet', 'Junior', 'Senior'],
-    scoringSystem: 'Notation 10 points', duration: '—', status: 'archived', usageCount: 3,
-  },
 ];
 
 const SYSTEM_SETTINGS: SystemSetting[] = [
@@ -245,9 +165,32 @@ function UserManagementTab() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const [supabase] = useState(() => createClient());
   const { addToast } = useToast();
 
-  const filtered = MOCK_USERS.filter((u) => {
+  useEffect(() => {
+    let cancelled = false;
+    supabase.from('user_profiles').select('*').order('created_at', { ascending: false }).then(({ data, error }) => {
+      if (cancelled) return;
+      setLoadError(!!error);
+      setUsers((data ?? []).map((row: any) => ({
+        id: String(row.id),
+        name: String(row.full_name ?? row.name ?? ''),
+        email: String(row.email ?? ''),
+        role: String(row.role ?? ''),
+        status: row.status === 'suspended' ? 'suspended' : row.status === 'pending' ? 'pending' : 'active',
+        lastLogin: row.last_login_at ?? '—',
+        createdAt: row.created_at ?? '—',
+        club: row.club ?? undefined,
+        ligue: row.ligue ?? undefined,
+      })));
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
+
+  const filtered = users.filter((u) => {
     const matchSearch = u.name.toLowerCase().includes(search.toLowerCase()) || u.email.toLowerCase().includes(search.toLowerCase());
     const matchRole = roleFilter === 'all' || u.role === roleFilter;
     const matchStatus = statusFilter === 'all' || u.status === statusFilter;
@@ -255,10 +198,10 @@ function UserManagementTab() {
   });
 
   const stats = {
-    total: MOCK_USERS.length,
-    active: MOCK_USERS.filter((u) => u.status === 'active').length,
-    suspended: MOCK_USERS.filter((u) => u.status === 'suspended').length,
-    pending: MOCK_USERS.filter((u) => u.status === 'pending').length,
+    total: users.length,
+    active: users.filter((u) => u.status === 'active').length,
+    suspended: users.filter((u) => u.status === 'suspended').length,
+    pending: users.filter((u) => u.status === 'pending').length,
   };
 
   return (
@@ -276,7 +219,7 @@ function UserManagementTab() {
               <kpi.icon className={`w-5 h-5 ${kpi.color}`} />
             </div>
             <div>
-              <p className="text-2xl font-bold text-slate-800">{kpi.value}</p>
+              <p className="text-2xl font-bold text-slate-800">{loadError ? '—' : kpi.value}</p>
               <p className="text-xs text-slate-500">{kpi.label}</p>
             </div>
           </div>
@@ -411,7 +354,7 @@ function UserManagementTab() {
 
 function RolePermissionsTab() {
   const [expandedRole, setExpandedRole] = useState<string | null>('r2');
-  const [localRoles, setLocalRoles] = useState<RolePermission[]>(MOCK_ROLES);
+  const [localRoles, setLocalRoles] = useState<RolePermission[]>([]);
   const { addToast } = useToast();
 
   const togglePermission = (roleId: string, permKey: string) => {
@@ -518,7 +461,8 @@ function CompetitionTemplatesTab() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const { addToast } = useToast();
 
-  const filtered = MOCK_TEMPLATES.filter((t) => {
+  const templates: CompetitionTemplate[] = [];
+  const filtered = templates.filter((t) => {
     const matchDiscipline = disciplineFilter === 'all' || t.discipline === disciplineFilter;
     const matchStatus = statusFilter === 'all' || t.status === statusFilter;
     return matchDiscipline && matchStatus;

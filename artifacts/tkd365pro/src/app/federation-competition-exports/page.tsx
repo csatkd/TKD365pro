@@ -60,60 +60,9 @@ interface ParticipationRow {
   'Médaille': string;
 }
 
-// ─── Mock Competitions ────────────────────────────────────────────────────────
-
-const MOCK_COMPETITIONS: Competition[] = [
-  { id: 'comp-1', name: 'Championnat National Kyorugi U18', discipline: 'Kyorugi', date: '12–14 Avr 2026', location: 'Tunis' },
-  { id: 'comp-2', name: 'Championnat National Poomsae', discipline: 'Poomsae', date: '3–4 Mai 2026', location: 'Sfax' },
-  { id: 'comp-3', name: 'Open Poomsae Ligue Nord', discipline: 'Poomsae', date: '20 Avr 2026', location: 'Bizerte' },
-  { id: 'comp-4', name: 'Coupe Interclubs Kyorugi', discipline: 'Kyorugi', date: '10 Mai 2026', location: 'Sousse' },
-  { id: 'comp-5', name: 'Open Ligue Sfax', discipline: 'Kyorugi', date: '22 Mar 2026', location: 'Sfax' },
-];
-
-// ─── Mock Roster Data ─────────────────────────────────────────────────────────
-
-const MOCK_ROSTER: RosterRow[] = [
-  { '#': 1, 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Ligue': 'Ligue Tunis', 'Catégorie': 'U18 -58kg', 'Genre': 'H', 'Ceinture': 'Noire 1er Dan', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 2, 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Ligue': 'Ligue Centre', 'Catégorie': 'U18 -58kg', 'Genre': 'H', 'Ceinture': 'Noire 2e Dan', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 3, 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Ligue': 'Ligue Cap Bon', 'Catégorie': 'U18 -58kg', 'Genre': 'H', 'Ceinture': 'Noire 1er Dan', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 4, 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Ligue': 'Ligue Sousse', 'Catégorie': 'Senior -80kg', 'Genre': 'H', 'Ceinture': 'Noire 2e Dan', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 5, 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Ligue': 'Ligue Tunis', 'Catégorie': 'U18 -49kg', 'Genre': 'F', 'Ceinture': 'Noire 1er Dan', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 6, 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Ligue': 'Ligue Nord', 'Catégorie': 'U15 -44kg', 'Genre': 'F', 'Ceinture': 'Bleue', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 7, 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Ligue': 'Ligue Sfax', 'Catégorie': 'Senior -67kg', 'Genre': 'F', 'Ceinture': 'Noire 1er Dan', 'Statut Inscription': 'En attente', 'Statut Paiement': 'En attente' },
-  { '#': 8, 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Ligue': 'Ligue Sud', 'Catégorie': 'U21 -57kg', 'Genre': 'F', 'Ceinture': 'Rouge', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 9, 'Athlète': 'Mohamed Jebali', 'Licence': 'TKD-2024-009', 'Club': 'Club Kairouan TKD', 'Ligue': 'Ligue Centre', 'Catégorie': 'U21 -68kg', 'Genre': 'H', 'Ceinture': 'Noire 1er Dan', 'Statut Inscription': 'Confirmé', 'Statut Paiement': 'Payé' },
-  { '#': 10, 'Athlète': 'Rim Gharbi', 'Licence': 'TKD-2024-010', 'Club': 'Club Gabès TKD', 'Ligue': 'Ligue Sud', 'Catégorie': 'U15 -44kg', 'Genre': 'F', 'Ceinture': 'Verte', 'Statut Inscription': 'Annulé', 'Statut Paiement': 'Remboursé' },
-];
-
-// ─── Mock Payment Data ────────────────────────────────────────────────────────
-
-const MOCK_PAYMENTS: PaymentRow[] = [
-  { 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Catégorie': 'U18 -58kg', 'Montant (DT)': '45.00', 'Statut Paiement': 'Payé', 'Méthode': 'Virement', 'Date Paiement': '2026-03-15', 'Référence': 'PAY-2026-0001' },
-  { 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Catégorie': 'U18 -58kg', 'Montant (DT)': '45.00', 'Statut Paiement': 'Payé', 'Méthode': 'Espèces', 'Date Paiement': '2026-03-18', 'Référence': 'PAY-2026-0002' },
-  { 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Catégorie': 'U18 -58kg', 'Montant (DT)': '45.00', 'Statut Paiement': 'Payé', 'Méthode': 'Chèque', 'Date Paiement': '2026-03-20', 'Référence': 'PAY-2026-0003' },
-  { 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Catégorie': 'Senior -80kg', 'Montant (DT)': '55.00', 'Statut Paiement': 'Payé', 'Méthode': 'Virement', 'Date Paiement': '2026-03-12', 'Référence': 'PAY-2026-0004' },
-  { 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Catégorie': 'U18 -49kg', 'Montant (DT)': '45.00', 'Statut Paiement': 'Payé', 'Méthode': 'Virement', 'Date Paiement': '2026-03-14', 'Référence': 'PAY-2026-0005' },
-  { 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Catégorie': 'U15 -44kg', 'Montant (DT)': '35.00', 'Statut Paiement': 'Payé', 'Méthode': 'Espèces', 'Date Paiement': '2026-03-22', 'Référence': 'PAY-2026-0006' },
-  { 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Catégorie': 'Senior -67kg', 'Montant (DT)': '55.00', 'Statut Paiement': 'En attente', 'Méthode': '—', 'Date Paiement': '—', 'Référence': '—' },
-  { 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Catégorie': 'U21 -57kg', 'Montant (DT)': '45.00', 'Statut Paiement': 'Payé', 'Méthode': 'Virement', 'Date Paiement': '2026-03-25', 'Référence': 'PAY-2026-0007' },
-  { 'Athlète': 'Mohamed Jebali', 'Licence': 'TKD-2024-009', 'Club': 'Club Kairouan TKD', 'Catégorie': 'U21 -68kg', 'Montant (DT)': '45.00', 'Statut Paiement': 'Payé', 'Méthode': 'Chèque', 'Date Paiement': '2026-03-28', 'Référence': 'PAY-2026-0008' },
-  { 'Athlète': 'Rim Gharbi', 'Licence': 'TKD-2024-010', 'Club': 'Club Gabès TKD', 'Catégorie': 'U15 -44kg', 'Montant (DT)': '35.00', 'Statut Paiement': 'Remboursé', 'Méthode': 'Virement', 'Date Paiement': '2026-04-01', 'Référence': 'PAY-2026-0009' },
-];
-
-// ─── Mock Participation Data ──────────────────────────────────────────────────
-
-const MOCK_PARTICIPATION: ParticipationRow[] = [
-  { 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Ligue': 'Ligue Tunis', 'Catégorie': 'U18 -58kg', 'Présent': 'Oui', 'Heure Pointage': '08:32', 'Résultat': '1er', 'Médaille': '🥇 Or' },
-  { 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Ligue': 'Ligue Centre', 'Catégorie': 'U18 -58kg', 'Présent': 'Oui', 'Heure Pointage': '08:45', 'Résultat': '2e', 'Médaille': '🥈 Argent' },
-  { 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Ligue': 'Ligue Cap Bon', 'Catégorie': 'U18 -58kg', 'Présent': 'Oui', 'Heure Pointage': '08:51', 'Résultat': '3e', 'Médaille': '🥉 Bronze' },
-  { 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Ligue': 'Ligue Sousse', 'Catégorie': 'Senior -80kg', 'Présent': 'Oui', 'Heure Pointage': '09:10', 'Résultat': '1er', 'Médaille': '🥇 Or' },
-  { 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Ligue': 'Ligue Tunis', 'Catégorie': 'U18 -49kg', 'Présent': 'Oui', 'Heure Pointage': '09:05', 'Résultat': '2e', 'Médaille': '🥈 Argent' },
-  { 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Ligue': 'Ligue Nord', 'Catégorie': 'U15 -44kg', 'Présent': 'Oui', 'Heure Pointage': '08:58', 'Résultat': '1er', 'Médaille': '🥇 Or' },
-  { 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Ligue': 'Ligue Sfax', 'Catégorie': 'Senior -67kg', 'Présent': 'Non', 'Heure Pointage': '—', 'Résultat': 'Forfait', 'Médaille': '—' },
-  { 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Ligue': 'Ligue Sud', 'Catégorie': 'U21 -57kg', 'Présent': 'Oui', 'Heure Pointage': '09:22', 'Résultat': '3e', 'Médaille': '🥉 Bronze' },
-  { 'Athlète': 'Mohamed Jebali', 'Licence': 'TKD-2024-009', 'Club': 'Club Kairouan TKD', 'Ligue': 'Ligue Centre', 'Catégorie': 'U21 -68kg', 'Présent': 'Oui', 'Heure Pointage': '09:30', 'Résultat': '4e', 'Médaille': '—' },
-  { 'Athlète': 'Rim Gharbi', 'Licence': 'TKD-2024-010', 'Club': 'Club Gabès TKD', 'Ligue': 'Ligue Sud', 'Catégorie': 'U15 -44kg', 'Présent': 'Non', 'Heure Pointage': '—', 'Résultat': 'Annulé', 'Médaille': '—' },
-];
+const ROSTER_HEADERS = ['#', 'Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Genre', 'Ceinture', 'Statut Inscription', 'Statut Paiement'];
+const PAYMENT_HEADERS = ['Athlète', 'Licence', 'Club', 'Catégorie', 'Montant (DT)', 'Statut Paiement', 'Méthode', 'Date Paiement', 'Référence'];
+const PARTICIPATION_HEADERS = ['Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Présent', 'Heure Pointage', 'Résultat', 'Médaille'];
 
 // ─── CSV / PDF Helpers ────────────────────────────────────────────────────────
 
@@ -263,19 +212,20 @@ function ExportBtn({ label, onClick, status, variant = 'csv' }: {
 
 // ─── Payment Summary KPIs ─────────────────────────────────────────────────────
 
-function PaymentKPIs({ rows }: { rows: PaymentRow[] }) {
-  const paid = rows.filter((r) => r['Statut Paiement'] === 'Payé');
-  const pending = rows.filter((r) => r['Statut Paiement'] === 'En attente');
-  const refunded = rows.filter((r) => r['Statut Paiement'] === 'Remboursé');
+function PaymentKPIs({ rows, failed }: { rows: PaymentRow[] | null; failed: boolean }) {
+  const paid = (rows ?? []).filter((r) => r['Statut Paiement'] === 'Payé');
+  const pending = (rows ?? []).filter((r) => r['Statut Paiement'] === 'En attente');
+  const refunded = (rows ?? []).filter((r) => r['Statut Paiement'] === 'Remboursé');
   const totalAmount = paid.reduce((sum, r) => sum + parseFloat(r['Montant (DT)'] || '0'), 0);
+  const missing = failed || rows === null;
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
       {[
-        { label: 'Total Encaissé', value: `${totalAmount.toFixed(2)} DT`, sub: `${paid.length} paiements`, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-        { label: 'En Attente', value: `${pending.length}`, sub: 'paiements', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
-        { label: 'Remboursés', value: `${refunded.length}`, sub: 'dossiers', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
-        { label: 'Total Inscrits', value: `${rows.length}`, sub: 'athlètes', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+        { label: 'Total Encaissé', value: missing ? '—' : `${totalAmount.toFixed(2)} DT`, sub: missing ? 'indisponible' : `${paid.length} paiements`, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+        { label: 'En Attente', value: missing ? '—' : `${pending.length}`, sub: 'paiements', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+        { label: 'Remboursés', value: missing ? '—' : `${refunded.length}`, sub: 'dossiers', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
+        { label: 'Total Inscrits', value: missing ? '—' : `${rows.length}`, sub: 'athlètes', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
       ].map((kpi) => (
         <div key={kpi.label} className={`rounded-xl border ${kpi.border} ${kpi.bg} px-4 py-3`}>
           <p className="text-[11px] text-navy-500 mb-0.5">{kpi.label}</p>
@@ -289,19 +239,20 @@ function PaymentKPIs({ rows }: { rows: PaymentRow[] }) {
 
 // ─── Participation KPIs ───────────────────────────────────────────────────────
 
-function ParticipationKPIs({ rows }: { rows: ParticipationRow[] }) {
-  const present = rows.filter((r) => r['Présent'] === 'Oui').length;
-  const absent = rows.filter((r) => r['Présent'] === 'Non').length;
-  const medals = rows.filter((r) => r['Médaille'] !== '—' && r['Médaille'] !== '').length;
-  const rate = rows.length > 0 ? Math.round((present / rows.length) * 100) : 0;
+function ParticipationKPIs({ rows, failed }: { rows: ParticipationRow[] | null; failed: boolean }) {
+  const present = (rows ?? []).filter((r) => r['Présent'] === 'Oui').length;
+  const absent = (rows ?? []).filter((r) => r['Présent'] === 'Non').length;
+  const medals = (rows ?? []).filter((r) => r['Médaille'] !== '—' && r['Médaille'] !== '').length;
+  const missing = failed || rows === null;
+  const rate = !missing && rows.length > 0 ? `${Math.round((present / rows.length) * 100)}%` : '—';
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
       {[
-        { label: 'Taux de Présence', value: `${rate}%`, sub: `${present}/${rows.length} athlètes`, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-        { label: 'Présents', value: `${present}`, sub: 'athlètes pointés', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-        { label: 'Absents / Forfait', value: `${absent}`, sub: 'non présentés', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
-        { label: 'Médailles', value: `${medals}`, sub: 'décernées', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+        { label: 'Taux de Présence', value: rate, sub: missing ? 'indisponible' : `${present}/${rows.length} athlètes`, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+        { label: 'Présents', value: missing ? '—' : `${present}`, sub: 'athlètes pointés', color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+        { label: 'Absents / Forfait', value: missing ? '—' : `${absent}`, sub: 'non présentés', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
+        { label: 'Médailles', value: missing ? '—' : `${medals}`, sub: 'décernées', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
       ].map((kpi) => (
         <div key={kpi.label} className={`rounded-xl border ${kpi.border} ${kpi.bg} px-4 py-3`}>
           <p className="text-[11px] text-navy-500 mb-0.5">{kpi.label}</p>
@@ -317,7 +268,8 @@ function ParticipationKPIs({ rows }: { rows: ParticipationRow[] }) {
 
 export default function FederationCompetitionExportsPage() {
   const { profile } = useAuth();
-  const { showToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
+  const showToast = useCallback((msg: string, type: 'success' | 'error' | 'warning') => addToast(type, msg), [addToast]);
 
   const perms = getPermissions(profile?.role, profile?.is_super_admin);
 
@@ -325,9 +277,14 @@ export default function FederationCompetitionExportsPage() {
   const canAccess = perms.canAccessAdminGroup || perms.canExportData;
 
   const [activeTab, setActiveTab] = useState<TabId>('roster');
-  const [selectedCompetition, setSelectedCompetition] = useState<string>(MOCK_COMPETITIONS[0].id);
-  const [competitions, setCompetitions] = useState<Competition[]>(MOCK_COMPETITIONS);
+  const [selectedCompetition, setSelectedCompetition] = useState<string>('');
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [compDropdownOpen, setCompDropdownOpen] = useState(false);
+
+  const [rosterData, setRosterData] = useState<RosterRow[] | null>(null);
+  const [paymentsData, setPaymentsData] = useState<PaymentRow[] | null>(null);
+  const [participationData, setParticipationData] = useState<ParticipationRow[] | null>(null);
+  const [tabErrors, setTabErrors] = useState<Partial<Record<TabId, boolean>>>({});
 
   // Filter states
   const [filterCategory, setFilterCategory] = useState('');
@@ -345,63 +302,173 @@ export default function FederationCompetitionExportsPage() {
       .from('competitions')
       .select('id, name, discipline:comp_type, start_date:date_start, location')
       .order('date_start', { ascending: false })
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const mapped: Competition[] = data.map((c) => ({
-            id: c.id,
-            name: c.name,
-            discipline: c.discipline ?? '—',
-            date: c.start_date ? new Date(c.start_date).toLocaleDateString('fr-FR') : '—',
-            location: c.location ?? '—',
-          }));
-          setCompetitions(mapped);
-          setSelectedCompetition(mapped[0].id);
+      .then(({ data, error }) => {
+        if (error) {
+          setCompetitions([]);
+          return;
         }
+        const mapped: Competition[] = (data ?? []).map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          discipline: c.discipline ?? '—',
+          date: c.start_date ? new Date(c.start_date).toLocaleDateString('fr-FR') : '—',
+          location: c.location ?? '—',
+        }));
+        setCompetitions(mapped);
+        if (mapped.length > 0) setSelectedCompetition(mapped[0].id);
       });
   }, []);
 
-  const selectedComp = competitions.find((c) => c.id === selectedCompetition) ?? competitions[0];
+  useEffect(() => {
+    if (!selectedCompetition) {
+      setRosterData([]);
+      setPaymentsData([]);
+      setParticipationData([]);
+      setTabErrors({});
+      return;
+    }
+    let cancelled = false;
+    const supabase = createClient();
+    const medalMap: Record<number, string> = { 1: '🥇 Or', 2: '🥈 Argent', 3: '🥉 Bronze' };
+    const statusMap: Record<string, string> = { approved: 'Confirmé', pending: 'En attente', rejected: 'Annulé', cancelled: 'Annulé' };
+    const payMap: Record<string, string> = { paid: 'Payé', verified: 'Payé', pending: 'En attente', refunded: 'Remboursé' };
+
+    Promise.all([
+      supabase
+        .from('athlete_competition_entries')
+        .select('athlete_id, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, license_no, club), category_name, weight_category, admin_approval_status, payment_status')
+        .eq('competition_id', selectedCompetition)
+        .limit(500),
+      supabase
+        .from('competition_invoices')
+        .select('invoice_number, total_amount, invoice_status, payment_method, payment_date, created_at')
+        .eq('competition_id', selectedCompetition)
+        .limit(500),
+      supabase
+        .from('competition_final_results')
+        .select('athlete_name, athlete_club, category_name, final_rank, created_at')
+        .eq('competition_id', selectedCompetition)
+        .order('final_rank', { ascending: true })
+        .limit(500),
+    ]).then(([rosterRes, payRes, partRes]) => {
+      if (cancelled) return;
+      const errors: Partial<Record<TabId, boolean>> = {};
+
+      if (rosterRes.error) {
+        errors.roster = true;
+        setRosterData(null);
+      } else {
+        setRosterData(
+          (rosterRes.data ?? []).map((r: any, idx: number) => ({
+            '#': idx + 1,
+            'Athlète': (Array.isArray(r.athlete) ? r.athlete[0] : r.athlete)?.name ?? '',
+            'Licence': (Array.isArray(r.athlete) ? r.athlete[0] : r.athlete)?.license_no ?? '',
+            'Club': (Array.isArray(r.athlete) ? r.athlete[0] : r.athlete)?.club ?? '',
+            'Ligue': '—',
+            'Catégorie': r.category_name ?? r.weight_category ?? '—',
+            'Genre': '—',
+            'Ceinture': '—',
+            'Statut Inscription': statusMap[r.admin_approval_status] ?? (r.admin_approval_status ?? 'En attente'),
+            'Statut Paiement': payMap[r.payment_status] ?? (r.payment_status ?? 'En attente'),
+          })),
+        );
+      }
+
+      if (payRes.error) {
+        errors.payments = true;
+        setPaymentsData(null);
+      } else {
+        setPaymentsData(
+          (payRes.data ?? []).map((p: any) => ({
+            'Athlète': p.invoice_number ?? '—',
+            'Licence': '—',
+            'Club': '—',
+            'Catégorie': '—',
+            'Montant (DT)': Number(p.total_amount ?? 0).toFixed(2),
+            'Statut Paiement': payMap[p.invoice_status] ?? (p.invoice_status ?? 'En attente'),
+            'Méthode': p.payment_method ?? '—',
+            'Date Paiement': p.payment_date ? new Date(p.payment_date).toLocaleDateString('fr-FR') : '—',
+            'Référence': p.invoice_number ?? '—',
+          })),
+        );
+      }
+
+      if (partRes.error) {
+        errors.participation = true;
+        setParticipationData(null);
+      } else {
+        setParticipationData(
+          (partRes.data ?? []).map((p: any) => {
+            const rank = p.final_rank as number | null;
+            return {
+              'Athlète': p.athlete_name ?? '',
+              'Licence': '—',
+              'Club': p.athlete_club ?? '',
+              'Ligue': '—',
+              'Catégorie': p.category_name ?? '—',
+              'Présent': 'Oui',
+              'Heure Pointage': '—',
+              'Résultat': rank != null ? `${rank}e` : '—',
+              'Médaille': rank != null ? (medalMap[rank] ?? '—') : '—',
+            };
+          }),
+        );
+      }
+      setTabErrors(errors);
+    });
+
+    return () => { cancelled = true; };
+  }, [selectedCompetition]);
+
+  const selectedComp = competitions.find((c) => c.id === selectedCompetition) ?? competitions[0] ?? null;
 
   // Filtered data helpers
-  const filteredRoster = MOCK_ROSTER.filter((r) => {
+  const filteredRoster = (rosterData ?? []).filter((r) => {
     if (filterCategory && r['Catégorie'] !== filterCategory) return false;
     if (filterStatus && r['Statut Inscription'] !== filterStatus) return false;
     if (filterGender && r['Genre'] !== filterGender) return false;
     return true;
   });
 
-  const filteredPayments = MOCK_PAYMENTS.filter((r) => {
+  const filteredPayments = (paymentsData ?? []).filter((r) => {
     if (filterCategory && r['Catégorie'] !== filterCategory) return false;
     if (filterStatus && r['Statut Paiement'] !== filterStatus) return false;
     return true;
   });
 
-  const filteredParticipation = MOCK_PARTICIPATION.filter((r) => {
+  const filteredParticipation = (participationData ?? []).filter((r) => {
     if (filterCategory && r['Catégorie'] !== filterCategory) return false;
     if (filterStatus && r['Présent'] !== filterStatus) return false;
     return true;
   });
 
-  const rosterHeaders = Object.keys(MOCK_ROSTER[0]) as string[];
-  const paymentHeaders = Object.keys(MOCK_PAYMENTS[0]) as string[];
-  const participationHeaders = Object.keys(MOCK_PARTICIPATION[0]) as string[];
+  const rosterHeaders = ROSTER_HEADERS;
+  const paymentHeaders = PAYMENT_HEADERS;
+  const participationHeaders = PARTICIPATION_HEADERS;
 
-  const getActiveData = (): { headers: string[]; rows: Record<string, unknown>[]; label: string } => {
-    if (activeTab === 'roster') return { headers: rosterHeaders, rows: filteredRoster as unknown as Record<string, unknown>[], label: 'Liste des Athlètes' };
-    if (activeTab === 'payments') return { headers: paymentHeaders, rows: filteredPayments as unknown as Record<string, unknown>[], label: 'Récapitulatif Paiements' };
-    return { headers: participationHeaders, rows: filteredParticipation as unknown as Record<string, unknown>[], label: 'Rapport de Participation' };
+  const getActiveData = (): { headers: string[]; rows: Record<string, unknown>[]; label: string; failed: boolean } => {
+    if (activeTab === 'roster') return { headers: rosterHeaders, rows: filteredRoster as unknown as Record<string, unknown>[], label: 'Liste des Athlètes', failed: !!tabErrors.roster };
+    if (activeTab === 'payments') return { headers: paymentHeaders, rows: filteredPayments as unknown as Record<string, unknown>[], label: 'Récapitulatif Paiements', failed: !!tabErrors.payments };
+    return { headers: participationHeaders, rows: filteredParticipation as unknown as Record<string, unknown>[], label: 'Rapport de Participation', failed: !!tabErrors.participation };
   };
 
   const handleExportCSV = useCallback(async () => {
+    const { headers, rows, label, failed } = getActiveData();
+    if (failed) {
+      showToast('Export impossible : les données n\'ont pas pu être chargées.', 'error');
+      return;
+    }
+    if (rows.length === 0) {
+      showToast(`Aucune donnée à exporter — ${label}. Aucun fichier généré.`, 'warning');
+      return;
+    }
     setCsvStatus('loading');
-    await new Promise((r) => setTimeout(r, 700));
     try {
-      const { headers, rows, label } = getActiveData();
       const csv = rowsToCSV(headers, rows);
       const compName = selectedComp?.name?.replace(/\s+/g, '_') ?? 'competition';
       downloadCSV(`TKD365_${label.replace(/\s+/g, '_')}_${compName}_${new Date().toISOString().slice(0, 10)}.csv`, csv);
       setCsvStatus('done');
-      showToast('Export CSV généré avec succès', 'success');
+      showToast(`Export CSV généré avec succès (${rows.length} lignes)`, 'success');
       setTimeout(() => setCsvStatus('idle'), 3000);
     } catch {
       setCsvStatus('error');
@@ -409,17 +476,24 @@ export default function FederationCompetitionExportsPage() {
       setTimeout(() => setCsvStatus('idle'), 3000);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedCompetition, filterCategory, filterStatus, filterGender, selectedComp]);
+  }, [activeTab, selectedCompetition, filterCategory, filterStatus, filterGender, selectedComp, rosterData, paymentsData, participationData, tabErrors]);
 
   const handleExportPDF = useCallback(async () => {
+    const { headers, rows, label, failed } = getActiveData();
+    if (failed) {
+      showToast('Export impossible : les données n\'ont pas pu être chargées.', 'error');
+      return;
+    }
+    if (rows.length === 0) {
+      showToast(`Aucune donnée à exporter — ${label}. Aucun fichier généré.`, 'warning');
+      return;
+    }
     setPdfStatus('loading');
-    await new Promise((r) => setTimeout(r, 800));
     try {
-      const { headers, rows, label } = getActiveData();
       const subtitle = `${selectedComp?.name ?? ''} — ${selectedComp?.date ?? ''} — ${selectedComp?.location ?? ''}`;
       downloadPDF(`${label} — ${selectedComp?.name ?? ''}`, headers, rows, subtitle);
       setPdfStatus('done');
-      showToast('Export PDF ouvert dans un nouvel onglet', 'success');
+      showToast(`Export PDF ouvert dans un nouvel onglet (${rows.length} lignes)`, 'success');
       setTimeout(() => setPdfStatus('idle'), 3000);
     } catch {
       setPdfStatus('error');
@@ -427,7 +501,7 @@ export default function FederationCompetitionExportsPage() {
       setTimeout(() => setPdfStatus('idle'), 3000);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, selectedCompetition, filterCategory, filterStatus, filterGender, selectedComp]);
+  }, [activeTab, selectedCompetition, filterCategory, filterStatus, filterGender, selectedComp, rosterData, paymentsData, participationData, tabErrors]);
 
   // Access denied
   if (!canAccess) {
@@ -447,12 +521,12 @@ export default function FederationCompetitionExportsPage() {
     );
   }
 
-  const categories = Array.from(new Set(MOCK_ROSTER.map((r) => r['Catégorie'])));
+  const categories = Array.from(new Set((rosterData ?? []).map((r) => r['Catégorie']).filter(Boolean)));
 
   return (
     <div className="min-h-screen bg-navy-50 flex flex-col">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6">
 
@@ -632,9 +706,9 @@ export default function FederationCompetitionExportsPage() {
               )}
 
               <span className="ml-auto text-xs text-navy-400 font-500">
-                {activeTab === 'roster' && `${filteredRoster.length} athlète(s)`}
-                {activeTab === 'payments' && `${filteredPayments.length} paiement(s)`}
-                {activeTab === 'participation' && `${filteredParticipation.length} entrée(s)`}
+                {activeTab === 'roster' && (tabErrors.roster || rosterData === null ? '— athlète(s)' : `${filteredRoster.length} athlète(s)`)}
+                {activeTab === 'payments' && (tabErrors.payments || paymentsData === null ? '— paiement(s)' : `${filteredPayments.length} paiement(s)`)}
+                {activeTab === 'participation' && (tabErrors.participation || participationData === null ? '— entrée(s)' : `${filteredParticipation.length} entrée(s)`)}
               </span>
             </div>
           </div>
@@ -642,12 +716,12 @@ export default function FederationCompetitionExportsPage() {
           {/* KPIs for payments and participation */}
           {activeTab === 'payments' && (
             <div className="px-5 pt-4">
-              <PaymentKPIs rows={filteredPayments} />
+              <PaymentKPIs rows={paymentsData === null ? null : filteredPayments} failed={!!tabErrors.payments} />
             </div>
           )}
           {activeTab === 'participation' && (
             <div className="px-5 pt-4">
-              <ParticipationKPIs rows={filteredParticipation} />
+              <ParticipationKPIs rows={participationData === null ? null : filteredParticipation} failed={!!tabErrors.participation} />
             </div>
           )}
 
@@ -659,17 +733,17 @@ export default function FederationCompetitionExportsPage() {
             </div>
 
             {activeTab === 'roster' && (
-              filteredRoster.length > 0
+              tabErrors.roster ? <ErrorState /> : filteredRoster.length > 0
                 ? <PreviewTable headers={rosterHeaders} rows={filteredRoster as unknown as Record<string, unknown>[]} />
                 : <EmptyState />
             )}
             {activeTab === 'payments' && (
-              filteredPayments.length > 0
+              tabErrors.payments ? <ErrorState /> : filteredPayments.length > 0
                 ? <PreviewTable headers={paymentHeaders} rows={filteredPayments as unknown as Record<string, unknown>[]} />
                 : <EmptyState />
             )}
             {activeTab === 'participation' && (
-              filteredParticipation.length > 0
+              tabErrors.participation ? <ErrorState /> : filteredParticipation.length > 0
                 ? <PreviewTable headers={participationHeaders} rows={filteredParticipation as unknown as Record<string, unknown>[]} />
                 : <EmptyState />
             )}
@@ -696,7 +770,19 @@ function EmptyState() {
         <Filter size={18} className="text-navy-400" />
       </div>
       <p className="text-sm font-600 text-navy-600 mb-1">Aucune donnée</p>
-      <p className="text-xs text-navy-400">Aucun enregistrement ne correspond aux filtres sélectionnés.</p>
+      <p className="text-xs text-navy-400">Aucun enregistrement disponible pour cette sélection.</p>
+    </div>
+  );
+}
+
+function ErrorState() {
+  return (
+    <div className="flex flex-col items-center justify-center py-12 text-center">
+      <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center mb-3">
+        <AlertCircle size={18} className="text-red-500" />
+      </div>
+      <p className="text-sm font-600 text-red-600 mb-1">Erreur de chargement</p>
+      <p className="text-xs text-navy-400">Impossible de charger les données. Aucun export ne sera généré tant que la source est indisponible.</p>
     </div>
   );
 }

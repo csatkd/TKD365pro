@@ -70,47 +70,6 @@ interface AthleteReportRow {
   status: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_COMPETITION_REPORT: CompetitionReportRow[] = [
-  { competition: 'Championnat National U18', date: '14/04/2026', discipline: 'Kyorugi', location: 'Tunis', total_athletes: 128, total_clubs: 24, total_entries: 142, paid_entries: 138, pending_entries: 4, gold: 8, silver: 8, bronze: 16, revenue: '7 100 TND', status: 'Terminé' },
-  { competition: 'Championnat National Poomsae', date: '04/05/2026', discipline: 'Poomsae', location: 'Sousse', total_athletes: 96, total_clubs: 18, total_entries: 110, paid_entries: 105, pending_entries: 5, gold: 6, silver: 6, bronze: 12, revenue: '5 500 TND', status: 'Terminé' },
-  { competition: 'Open Ligue Sfax', date: '22/03/2026', discipline: 'Kyorugi', location: 'Sfax', total_athletes: 64, total_clubs: 12, total_entries: 72, paid_entries: 70, pending_entries: 2, gold: 4, silver: 4, bronze: 8, revenue: '3 600 TND', status: 'Terminé' },
-  { competition: 'Coupe Interclubs', date: '10/05/2026', discipline: 'Kyorugi', location: 'Monastir', total_athletes: 80, total_clubs: 16, total_entries: 88, paid_entries: 82, pending_entries: 6, gold: 5, silver: 5, bronze: 10, revenue: '4 400 TND', status: 'En cours' },
-  { competition: 'Championnat Régional Nord', date: '28/05/2026', discipline: 'Poomsae', location: 'Bizerte', total_athletes: 48, total_clubs: 10, total_entries: 54, paid_entries: 40, pending_entries: 14, gold: 3, silver: 3, bronze: 6, revenue: '2 700 TND', status: 'Planifié' },
-  { competition: 'Grand Prix Tunis', date: '15/06/2026', discipline: 'Kyorugi', location: 'Tunis', total_athletes: 0, total_clubs: 0, total_entries: 22, paid_entries: 18, pending_entries: 4, gold: 0, silver: 0, bronze: 0, revenue: '1 100 TND', status: 'Planifié' },
-];
-
-const MOCK_PAYMENT_REPORT: PaymentReportRow[] = [
-  { athlete: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', competition: 'Championnat National U18', amount: '50 TND', method: 'Virement', reference: 'VIR-2026-0041', date: '01/04/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-  { athlete: 'Fatma Trabelsi', license: 'TKD-2024-002', club: 'Club Sfax TKD', competition: 'Open Ligue Sfax', amount: '50 TND', method: 'Mobile Money', reference: 'MM-2026-0087', date: '10/03/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-  { athlete: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', competition: 'Championnat National Poomsae', amount: '50 TND', method: 'Espèces', reference: 'ESP-2026-0023', date: '20/04/2026', status: 'Vérifié', verified_by: 'Staff Sousse' },
-  { athlete: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', competition: 'Championnat National Poomsae', amount: '50 TND', method: 'Chèque', reference: 'CHQ-2026-0012', date: '20/04/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-  { athlete: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', competition: 'Championnat National U18', amount: '50 TND', method: 'Virement', reference: 'VIR-2026-0042', date: '02/04/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-  { athlete: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', competition: 'Championnat National Poomsae', amount: '50 TND', method: 'Mobile Money', reference: 'MM-2026-0091', date: '21/04/2026', status: 'En attente', verified_by: '—' },
-  { athlete: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', competition: 'Championnat National U18', amount: '50 TND', method: 'Virement', reference: 'VIR-2026-0043', date: '03/04/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-  { athlete: 'Ines Belhaj', license: 'TKD-2024-008', club: 'Club Gafsa TKD', competition: 'Open Ligue Sfax', amount: '50 TND', method: 'Espèces', reference: 'ESP-2026-0031', date: '11/03/2026', status: 'Vérifié', verified_by: 'Staff Sfax' },
-  { athlete: 'Mohamed Gharbi', license: 'TKD-2024-009', club: 'Club Gafsa TKD', competition: 'Coupe Interclubs', amount: '50 TND', method: 'Mobile Money', reference: 'MM-2026-0104', date: '28/04/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-  { athlete: 'Leila Hamdi', license: 'TKD-2024-010', club: 'Club Kairouan TKD', competition: 'Championnat National Poomsae', amount: '50 TND', method: 'Chèque', reference: 'CHQ-2026-0015', date: '22/04/2026', status: 'Rejeté', verified_by: 'Admin Fédération' },
-  { athlete: 'Rami Jebali', license: 'TKD-2024-011', club: 'Club Ariana TKD', competition: 'Coupe Interclubs', amount: '50 TND', method: 'Virement', reference: 'VIR-2026-0055', date: '29/04/2026', status: 'En attente', verified_by: '—' },
-  { athlete: 'Hana Dridi', license: 'TKD-2024-012', club: 'Club Étoile Tunis', competition: 'Championnat National U18', amount: '50 TND', method: 'Mobile Money', reference: 'MM-2026-0112', date: '04/04/2026', status: 'Vérifié', verified_by: 'Admin Fédération' },
-];
-
-const MOCK_ATHLETE_REPORT: AthleteReportRow[] = [
-  { full_name: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', belt: 'Noire 1er Dan', gender: 'H', birth_year: '2008', license_status: 'Valide', competitions: 8, medals: 4, points: 1240, last_competition: '14/04/2026', status: 'Actif' },
-  { full_name: 'Fatma Trabelsi', license: 'TKD-2024-002', club: 'Club Sfax TKD', ligue: 'Ligue Sfax', belt: 'Noire 1er Dan', gender: 'F', birth_year: '2001', license_status: 'Valide', competitions: 7, medals: 3, points: 1080, last_competition: '22/03/2026', status: 'Actif' },
-  { full_name: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', ligue: 'Ligue Sousse', belt: 'Noire 2e Dan', gender: 'H', birth_year: '1999', license_status: 'Valide', competitions: 9, medals: 5, points: 1420, last_competition: '04/05/2026', status: 'Actif' },
-  { full_name: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', belt: 'Verte', gender: 'F', birth_year: '2011', license_status: 'Valide', competitions: 5, medals: 3, points: 980, last_competition: '04/05/2026', status: 'Actif' },
-  { full_name: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', belt: 'Noire 1er Dan', gender: 'H', birth_year: '2005', license_status: 'Valide', competitions: 6, medals: 2, points: 720, last_competition: '14/04/2026', status: 'Actif' },
-  { full_name: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', belt: 'Noire 1er Dan', gender: 'F', birth_year: '2008', license_status: 'Valide', competitions: 6, medals: 2, points: 690, last_competition: '04/05/2026', status: 'Actif' },
-  { full_name: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', ligue: 'Ligue Centre', belt: 'Noire 2e Dan', gender: 'H', birth_year: '1998', license_status: 'Valide', competitions: 7, medals: 2, points: 480, last_competition: '14/04/2026', status: 'Actif' },
-  { full_name: 'Ines Belhaj', license: 'TKD-2024-008', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', belt: 'Rouge', gender: 'F', birth_year: '2005', license_status: 'Expirée', competitions: 5, medals: 1, points: 310, last_competition: '22/03/2026', status: 'Actif' },
-  { full_name: 'Mohamed Gharbi', license: 'TKD-2024-009', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', belt: 'Rouge', gender: 'H', birth_year: '2005', license_status: 'Valide', competitions: 5, medals: 1, points: 380, last_competition: '10/05/2026', status: 'Actif' },
-  { full_name: 'Leila Hamdi', license: 'TKD-2024-010', club: 'Club Kairouan TKD', ligue: 'Ligue Centre', belt: 'Bleue', gender: 'F', birth_year: '2002', license_status: 'Suspendue', competitions: 4, medals: 2, points: 540, last_competition: '04/05/2026', status: 'Suspendu' },
-  { full_name: 'Rami Jebali', license: 'TKD-2024-011', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', belt: 'Jaune', gender: 'H', birth_year: '2012', license_status: 'Valide', competitions: 2, medals: 0, points: 120, last_competition: '10/05/2026', status: 'Actif' },
-  { full_name: 'Hana Dridi', license: 'TKD-2024-012', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', belt: 'Noire 1er Dan', gender: 'F', birth_year: '2007', license_status: 'Valide', competitions: 6, medals: 3, points: 870, last_competition: '14/04/2026', status: 'Actif' },
-];
-
 // ─── CSV / PDF Helpers ────────────────────────────────────────────────────────
 
 function escapeCSV(val: unknown): string {
@@ -182,7 +141,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: s
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function FederationReportsPage() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const { user } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ReportTab>('competition');
@@ -200,9 +159,116 @@ export default function FederationReportsPage() {
   const [customSummary, setCustomSummary] = useState('');
   const [previewRows, setPreviewRows] = useState(10);
 
+  const [competitionReport, setCompetitionReport] = useState<CompetitionReportRow[] | null>(null);
+  const [paymentReport, setPaymentReport] = useState<PaymentReportRow[] | null>(null);
+  const [athleteReport, setAthleteReport] = useState<AthleteReportRow[] | null>(null);
+  const [tabErrors, setTabErrors] = useState<Partial<Record<ReportTab, boolean>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    const compStatusMap: Record<string, string> = { 'terminée': 'Terminé', 'en cours': 'En cours', 'à venir': 'Planifié' };
+    const payStatusMap: Record<string, string> = { verified: 'Vérifié', override: 'Vérifié', pending: 'En attente', rejected: 'Rejeté' };
+
+    Promise.all([
+      supabase
+        .from('competitions')
+        .select('name, date_start, comp_type, location, participants_count, status')
+        .order('date_start', { ascending: false })
+        .limit(200),
+      supabase
+        .from('payment_verifications')
+        .select('amount_declared, amount_verified, currency, payment_method, reference_number, verification_status, created_at, athletes(full_name:name, license_no, club), competitions(name)')
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase
+        .from('athletes')
+        .select('name, license_no, club, ligue, belt, gender, status')
+        .order('name')
+        .limit(300),
+    ]).then(([compRes, payRes, athRes]) => {
+      if (cancelled) return;
+      const errors: Partial<Record<ReportTab, boolean>> = {};
+
+      if (compRes.error) {
+        errors.competition = true;
+        setCompetitionReport(null);
+      } else {
+        setCompetitionReport(
+          (compRes.data ?? []).map((c: any) => ({
+            competition: c.name ?? '',
+            date: c.date_start ? new Date(c.date_start).toLocaleDateString('fr-FR') : '—',
+            discipline: c.comp_type ?? '—',
+            location: c.location ?? '—',
+            total_athletes: c.participants_count ?? 0,
+            total_clubs: 0,
+            total_entries: c.participants_count ?? 0,
+            paid_entries: 0,
+            pending_entries: 0,
+            gold: 0,
+            silver: 0,
+            bronze: 0,
+            revenue: '0 FCFA',
+            status: compStatusMap[c.status] ?? (c.status ?? '—'),
+          })),
+        );
+      }
+
+      if (payRes.error) {
+        errors.payment = true;
+        setPaymentReport(null);
+      } else {
+        setPaymentReport(
+          (payRes.data ?? []).map((p: any) => {
+            const athlete = Array.isArray(p.athletes) ? p.athletes[0] : p.athletes;
+            const competition = Array.isArray(p.competitions) ? p.competitions[0] : p.competitions;
+            return {
+            athlete: athlete?.full_name ?? '—',
+            license: athlete?.license_no ?? '—',
+            club: athlete?.club ?? '—',
+            competition: competition?.name ?? '—',
+            amount: `${Number(p.amount_verified ?? p.amount_declared ?? 0).toLocaleString('fr-FR')} ${p.currency ?? 'TND'}`,
+            method: p.payment_method ?? '—',
+            reference: p.reference_number ?? '—',
+            date: p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '—',
+            status: payStatusMap[p.verification_status] ?? (p.verification_status ?? 'En attente'),
+            verified_by: '—',
+          };
+          }),
+        );
+      }
+
+      if (athRes.error) {
+        errors.athlete = true;
+        setAthleteReport(null);
+      } else {
+        setAthleteReport(
+          (athRes.data ?? []).map((a: any) => ({
+            full_name: a.name ?? '',
+            license: a.license_no ?? '—',
+            club: a.club ?? '—',
+            ligue: a.ligue ?? '—',
+            belt: a.belt ?? '—',
+            gender: a.gender ?? '—',
+            birth_year: '—',
+            license_status: a.status === 'actif' ? 'Valide' : 'Expirée',
+            competitions: 0,
+            medals: 0,
+            points: 0,
+            last_competition: '—',
+            status: a.status === 'actif' ? 'Actif' : (a.status ?? 'Inactif'),
+          })),
+        );
+      }
+      setTabErrors(errors);
+    });
+
+    return () => { cancelled = true; };
+  }, []);
+
   // ─── Filtered Data ──────────────────────────────────────────────────────────
 
-  const filteredCompetitions = MOCK_COMPETITION_REPORT.filter((r) => {
+  const filteredCompetitions = (competitionReport ?? []).filter((r) => {
     const q = filters.search.toLowerCase();
     return (
       (!q || r.competition.toLowerCase().includes(q) || r.location.toLowerCase().includes(q) || r.discipline.toLowerCase().includes(q)) &&
@@ -211,7 +277,7 @@ export default function FederationReportsPage() {
     );
   });
 
-  const filteredPayments = MOCK_PAYMENT_REPORT.filter((r) => {
+  const filteredPayments = (paymentReport ?? []).filter((r) => {
     const q = filters.search.toLowerCase();
     return (
       (!q || r.athlete.toLowerCase().includes(q) || r.license.toLowerCase().includes(q) || r.club.toLowerCase().includes(q) || r.reference.toLowerCase().includes(q)) &&
@@ -221,7 +287,7 @@ export default function FederationReportsPage() {
     );
   });
 
-  const filteredAthletes = MOCK_ATHLETE_REPORT.filter((r) => {
+  const filteredAthletes = (athleteReport ?? []).filter((r) => {
     const q = filters.search.toLowerCase();
     return (
       (!q || r.full_name.toLowerCase().includes(q) || r.license.toLowerCase().includes(q) || r.club.toLowerCase().includes(q)) &&
@@ -233,33 +299,48 @@ export default function FederationReportsPage() {
 
   // ─── KPI Summaries ──────────────────────────────────────────────────────────
 
+  const compMissing = !!tabErrors.competition || competitionReport === null;
+  const payMissing = !!tabErrors.payment || paymentReport === null;
+  const athMissing = !!tabErrors.athlete || athleteReport === null;
+
   const competitionKPIs = {
-    total: filteredCompetitions.length,
-    totalAthletes: filteredCompetitions.reduce((s, r) => s + r.total_athletes, 0),
-    totalEntries: filteredCompetitions.reduce((s, r) => s + r.total_entries, 0),
-    totalMedals: filteredCompetitions.reduce((s, r) => s + r.gold + r.silver + r.bronze, 0),
+    total: compMissing ? null : filteredCompetitions.length,
+    totalAthletes: compMissing ? null : filteredCompetitions.reduce((s, r) => s + r.total_athletes, 0),
+    totalEntries: compMissing ? null : filteredCompetitions.reduce((s, r) => s + r.total_entries, 0),
+    totalMedals: compMissing ? null : filteredCompetitions.reduce((s, r) => s + r.gold + r.silver + r.bronze, 0),
   };
 
   const paymentKPIs = {
-    total: filteredPayments.length,
-    verified: filteredPayments.filter((r) => r.status === 'Vérifié').length,
-    pending: filteredPayments.filter((r) => r.status === 'En attente').length,
-    rejected: filteredPayments.filter((r) => r.status === 'Rejeté').length,
+    total: payMissing ? null : filteredPayments.length,
+    verified: payMissing ? null : filteredPayments.filter((r) => r.status === 'Vérifié').length,
+    pending: payMissing ? null : filteredPayments.filter((r) => r.status === 'En attente').length,
+    rejected: payMissing ? null : filteredPayments.filter((r) => r.status === 'Rejeté').length,
   };
 
   const athleteKPIs = {
-    total: filteredAthletes.length,
-    active: filteredAthletes.filter((r) => r.status === 'Actif').length,
-    licensed: filteredAthletes.filter((r) => r.license_status === 'Valide').length,
-    totalMedals: filteredAthletes.reduce((s, r) => s + r.medals, 0),
+    total: athMissing ? null : filteredAthletes.length,
+    active: athMissing ? null : filteredAthletes.filter((r) => r.status === 'Actif').length,
+    licensed: athMissing ? null : filteredAthletes.filter((r) => r.license_status === 'Valide').length,
+    totalMedals: athMissing ? null : filteredAthletes.reduce((s, r) => s + r.medals, 0),
   };
 
   // ─── Export Handlers ────────────────────────────────────────────────────────
 
   const handleExport = useCallback(
     async (format: ExportFormat) => {
+      if (tabErrors[activeTab]) {
+        addToast('error', 'Export impossible : les données n\'ont pas pu être chargées.');
+        return;
+      }
+      const activeCount =
+        activeTab === 'competition' ? filteredCompetitions.length :
+        activeTab === 'payment' ? filteredPayments.length :
+        filteredAthletes.length;
+      if (activeCount === 0) {
+        addToast('warning', 'Aucune donnée à exporter pour cet onglet. Aucun fichier généré.');
+        return;
+      }
       setExportStatus('loading');
-      await new Promise((r) => setTimeout(r, 600));
 
       try {
         const now = new Date().toISOString().slice(0, 10);
@@ -315,22 +396,22 @@ export default function FederationReportsPage() {
             action_type: 'export',
             entity_type: 'competition',
             entity_id: null,
-            description: `Rapport ${activeTab} exporté en ${format.toUpperCase()} — ${filteredCompetitions.length + filteredPayments.length + filteredAthletes.length} lignes`,
+            description: `Rapport ${activeTab} exporté en ${format.toUpperCase()} — ${activeCount} lignes`,
             status: 'success',
             details: { tab: activeTab, format, filters: JSON.stringify(filters) },
           });
         } catch { /* non-blocking */ }
 
         setExportStatus('done');
-        addToast({ type: 'success', message: `Rapport exporté en ${format.toUpperCase()} avec succès` });
+        addToast('success', `Rapport exporté en ${format.toUpperCase()} avec succès (${activeCount} lignes)`);
         setTimeout(() => setExportStatus('idle'), 2500);
       } catch {
         setExportStatus('error');
-        addToast({ type: 'error', message: 'Erreur lors de l\'export du rapport' });
+        addToast('error', 'Erreur lors de l\'export du rapport');
         setTimeout(() => setExportStatus('idle'), 3000);
       }
     },
-    [activeTab, filteredCompetitions, filteredPayments, filteredAthletes, filters, user, addToast]
+    [activeTab, tabErrors, filteredCompetitions, filteredPayments, filteredAthletes, filters, user, addToast]
   );
 
   const resetFilters = () => {
@@ -341,17 +422,17 @@ export default function FederationReportsPage() {
 
   // ─── Tab Config ─────────────────────────────────────────────────────────────
 
-  const tabs: { id: ReportTab; label: string; icon: React.ReactNode; count: number }[] = [
-    { id: 'competition', label: 'Compétitions', icon: <Trophy className="w-4 h-4" />, count: filteredCompetitions.length },
-    { id: 'payment', label: 'Paiements', icon: <CreditCard className="w-4 h-4" />, count: filteredPayments.length },
-    { id: 'athlete', label: 'Athlètes', icon: <Users className="w-4 h-4" />, count: filteredAthletes.length },
+  const tabs: { id: ReportTab; label: string; icon: React.ReactNode; count: string }[] = [
+    { id: 'competition', label: 'Compétitions', icon: <Trophy className="w-4 h-4" />, count: compMissing ? '—' : String(filteredCompetitions.length) },
+    { id: 'payment', label: 'Paiements', icon: <CreditCard className="w-4 h-4" />, count: payMissing ? '—' : String(filteredPayments.length) },
+    { id: 'athlete', label: 'Athlètes', icon: <Users className="w-4 h-4" />, count: athMissing ? '—' : String(filteredAthletes.length) },
   ];
 
   // ─── Unique filter options ──────────────────────────────────────────────────
 
-  const competitionOptions = [...new Set(MOCK_COMPETITION_REPORT.map((r) => r.competition))];
-  const clubOptions = [...new Set([...MOCK_PAYMENT_REPORT.map((r) => r.club), ...MOCK_ATHLETE_REPORT.map((r) => r.club)])];
-  const ligueOptions = [...new Set(MOCK_ATHLETE_REPORT.map((r) => r.ligue))];
+  const competitionOptions = [...new Set((competitionReport ?? []).map((r) => r.competition).filter(Boolean))];
+  const clubOptions = [...new Set([...(paymentReport ?? []).map((r) => r.club), ...(athleteReport ?? []).map((r) => r.club)].filter((v) => v && v !== '—'))];
+  const ligueOptions = [...new Set((athleteReport ?? []).map((r) => r.ligue).filter((v) => v && v !== '—'))];
 
   const competitionStatusOptions = ['Terminé', 'En cours', 'Planifié'];
   const paymentStatusOptions = ['Vérifié', 'En attente', 'Rejeté'];
@@ -365,7 +446,7 @@ export default function FederationReportsPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
 
@@ -624,6 +705,18 @@ export default function FederationReportsPage() {
           </div>
 
           <div className="overflow-x-auto">
+            {tabErrors[activeTab] ? (
+              <div className="py-12 text-center text-sm text-rose-600">
+                Impossible de charger les données de cet onglet.
+              </div>
+            ) : (activeTab === 'competition' && filteredCompetitions.length === 0) ||
+                (activeTab === 'payment' && filteredPayments.length === 0) ||
+                (activeTab === 'athlete' && filteredAthletes.length === 0) ? (
+              <div className="py-12 text-center text-sm text-slate-400">
+                Aucune donnée disponible pour ce rapport.
+              </div>
+            ) : (
+            <>
             {/* Competition Table */}
             {activeTab === 'competition' && (
               <table className="w-full text-sm min-w-[800px]">
@@ -730,6 +823,8 @@ export default function FederationReportsPage() {
                 </tbody>
               </table>
             )}
+            </>
+            )}
           </div>
 
           {/* Pagination info */}
@@ -762,13 +857,13 @@ export default function FederationReportsPage() {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function KpiCard({ icon, label, value, bg }: { icon: React.ReactNode; label: string; value: number; bg: string }) {
+function KpiCard({ icon, label, value, bg }: { icon: React.ReactNode; label: string; value: number | null; bg: string }) {
   return (
     <div className={`${bg} border border-slate-200 rounded-xl p-4 flex items-center gap-3`}>
       <div className="flex-shrink-0">{icon}</div>
       <div>
         <div className="text-xs text-slate-500 font-medium">{label}</div>
-        <div className="text-xl font-bold text-slate-900" style={{ fontFamily: 'DM Sans, sans-serif' }}>{value.toLocaleString('fr-FR')}</div>
+        <div className="text-xl font-bold text-slate-900" style={{ fontFamily: 'DM Sans, sans-serif' }}>{value === null ? '—' : value.toLocaleString('fr-FR')}</div>
       </div>
     </div>
   );

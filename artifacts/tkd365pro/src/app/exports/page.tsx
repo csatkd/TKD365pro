@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import {
   Download, FileText, Users, Trophy, BookOpen, CheckCircle2, AlertCircle,
@@ -95,61 +95,6 @@ function formatDateRange(from: string, to: string): string {
   return `Jusqu'au ${to}`;
 }
 
-// ─── Mock fallback data ───────────────────────────────────────────────────────
-
-const mockAthletes = [
-  { 'Licence': 'TKD-2024-001', 'Nom complet': 'Ahmed Ben Ali', 'Club': 'Club Étoile Tunis', 'Ligue': 'Ligue Tunis', 'Ceinture': 'Noire 1er Dan', 'Catégorie': 'U18 -58kg', 'Statut': 'Actif', 'Téléphone': '+216 20 123 456' },
-  { 'Licence': 'TKD-2024-002', 'Nom complet': 'Fatma Trabelsi', 'Club': 'Club Sfax TKD', 'Ligue': 'Ligue Sfax', 'Ceinture': 'Rouge', 'Catégorie': 'Senior -67kg', 'Statut': 'Actif', 'Téléphone': '+216 25 234 567' },
-  { 'Licence': 'TKD-2024-003', 'Nom complet': 'Youssef Mansouri', 'Club': 'Club Sousse Elite', 'Ligue': 'Ligue Sousse', 'Ceinture': 'Noire 2e Dan', 'Catégorie': 'Senior -80kg', 'Statut': 'Actif', 'Téléphone': '+216 22 345 678' },
-  { 'Licence': 'TKD-2024-004', 'Nom complet': 'Sarra Khelifi', 'Club': 'Club Bizerte TKD', 'Ligue': 'Ligue Nord', 'Ceinture': 'Bleue', 'Catégorie': 'U15 -44kg', 'Statut': 'Actif', 'Téléphone': '+216 27 456 789' },
-  { 'Licence': 'TKD-2024-005', 'Nom complet': 'Karim Bouazizi', 'Club': 'Club Nabeul TKD', 'Ligue': 'Ligue Cap Bon', 'Ceinture': 'Noire 1er Dan', 'Catégorie': 'U21 -68kg', 'Statut': 'Inactif', 'Téléphone': '+216 29 567 890' },
-];
-
-const mockEvents = [
-  { 'Événement': 'Championnat National Kyorugi U18', 'Type': 'Kyorugi', 'Date début': '2026-04-12', 'Date fin': '2026-04-14', 'Lieu': 'Tunis', 'Participants max': 320, 'Inscrits': 312, 'Statut': 'En cours', 'Organisateur': 'Fédération Nationale' },
-  { 'Événement': 'Open Poomsae Ligue Nord', 'Type': 'Poomsae', 'Date début': '2026-04-20', 'Date fin': '2026-04-20', 'Lieu': 'Bizerte', 'Participants max': 200, 'Inscrits': 148, 'Statut': 'À venir', 'Organisateur': 'Ligue Nord' },
-  { 'Événement': 'Coupe de Casse Interclubs', 'Type': 'Casse', 'Date début': '2026-04-27', 'Date fin': '2026-04-27', 'Lieu': 'Sousse', 'Participants max': 100, 'Inscrits': 89, 'Statut': 'À venir', 'Organisateur': 'Ligue Centre' },
-  { 'Événement': 'Championnat National Poomsae', 'Type': 'Poomsae', 'Date début': '2026-05-03', 'Date fin': '2026-05-04', 'Lieu': 'Sfax', 'Participants max': 300, 'Inscrits': 276, 'Statut': 'Terminée', 'Organisateur': 'Fédération Nationale' },
-];
-
-const mockResults = [
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Date': '2026-04-12', 'Type': 'Kyorugi', 'Catégorie': 'U18 -58kg', 'Athlète': 'Ahmed Ben Ali', 'Club': 'Club Étoile Tunis', 'Classement': '1er', 'Score': '12-8', 'Statut': 'Terminé' },
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Date': '2026-04-12', 'Type': 'Kyorugi', 'Catégorie': 'Senior -67kg', 'Athlète': 'Fatma Trabelsi', 'Club': 'Club Sfax TKD', 'Classement': '2e', 'Score': '9-11', 'Statut': 'Terminé' },
-  { 'Compétition': 'Championnat National Poomsae', 'Date': '2026-05-03', 'Type': 'Poomsae', 'Catégorie': 'Senior Homme', 'Athlète': 'Youssef Mansouri', 'Club': 'Club Sousse Elite', 'Classement': '1er', 'Score': '8.45', 'Statut': 'Terminé' },
-];
-
-const mockFormations = [
-  { 'Formation': 'Formation Arbitres Nationaux — Kyorugi', 'Date': '2026-04-05', 'Lieu': 'Tunis', 'Type': 'Arbitrage', 'Niveau': 'National', 'Inscrits': 24, 'Présents': 22, 'Taux présence': '91.7%', 'Statut': 'Terminée' },
-  { 'Formation': 'Stage Coaching Poomsae', 'Date': '2026-04-15', 'Lieu': 'Sfax', 'Type': 'Coaching', 'Niveau': 'Régional', 'Inscrits': 18, 'Présents': 16, 'Taux présence': '88.9%', 'Statut': 'Planifiée' },
-  { 'Formation': 'Formation Maître — Ceintures Noires', 'Date': '2026-04-22', 'Lieu': 'Sousse', 'Type': 'Maître', 'Niveau': 'National', 'Inscrits': 12, 'Présents': 12, 'Taux présence': '100%', 'Statut': 'Planifiée' },
-];
-
-const mockDocuments = [
-  { 'Titre': 'Certificat Médical — Ahmed Ben Ali', 'Catégorie': 'Certificat Athlète', 'Athlète/Entité': 'Ahmed Ben Ali', 'Date création': '2026-03-15', 'Statut': 'Actif', 'Type fichier': 'PDF', 'Taille': '245 KB' },
-  { 'Titre': 'Permis Événement — Championnat U18', 'Catégorie': 'Permis Événement', 'Athlète/Entité': 'Fédération Nationale', 'Date création': '2026-03-20', 'Statut': 'Actif', 'Type fichier': 'PDF', 'Taille': '180 KB' },
-  { 'Titre': 'Résultats Poomsae National 2025', 'Catégorie': 'Résultat Compétition', 'Athlète/Entité': 'Fédération Nationale', 'Date création': '2026-01-10', 'Statut': 'Archivé', 'Type fichier': 'PDF', 'Taille': '512 KB' },
-  { 'Titre': 'Règlement Fédéral 2025-2026', 'Catégorie': 'Document Fédération', 'Athlète/Entité': 'Fédération Nationale', 'Date création': '2025-09-01', 'Statut': 'Actif', 'Type fichier': 'PDF', 'Taille': '1.2 MB' },
-];
-
-const mockKyorugiRegs = [
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Catégorie': 'U18 -58kg', 'Genre': 'H', 'Poids': '57.5 kg', 'Statut inscription': 'Approuvé', 'Paiement': 'Payé', 'Date inscription': '2026-03-10' },
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Catégorie': 'Senior -67kg', 'Genre': 'F', 'Poids': '65.0 kg', 'Statut inscription': 'Approuvé', 'Paiement': 'Payé', 'Date inscription': '2026-03-11' },
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Catégorie': 'Senior -80kg', 'Genre': 'H', 'Poids': '79.2 kg', 'Statut inscription': 'En attente', 'Paiement': 'En attente', 'Date inscription': '2026-03-15' },
-];
-
-const mockPoomsaeRegs = [
-  { 'Compétition': 'Championnat National Poomsae', 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Type': 'Individuel', 'Ceinture': 'Bleue', 'Catégorie âge': 'U15', 'Poomsae': 'Taegeuk 4 Jang', 'Statut inscription': 'Approuvé', 'Paiement': 'Payé', 'Date inscription': '2026-03-20' },
-  { 'Compétition': 'Championnat National Poomsae', 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Type': 'Individuel', 'Ceinture': 'Noire 1er Dan', 'Catégorie âge': 'U21', 'Poomsae': 'Koryo', 'Statut inscription': 'Approuvé', 'Paiement': 'Payé', 'Date inscription': '2026-03-21' },
-  { 'Compétition': 'Open Poomsae Ligue Nord', 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Type': 'Individuel', 'Ceinture': 'Noire 1er Dan', 'Catégorie âge': 'Senior', 'Poomsae': 'Keumgang', 'Statut inscription': 'En attente', 'Paiement': 'En attente', 'Date inscription': '2026-04-01' },
-];
-
-const mockPodiums = [
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Type': 'Kyorugi', 'Catégorie': 'U18 -58kg', 'Médaille': '🥇 Or', 'Athlète': 'Ahmed Ben Ali', 'Club': 'Club Étoile Tunis', 'Score final': '12-8', 'Date': '2026-04-14' },
-  { 'Compétition': 'Championnat National Kyorugi U18', 'Type': 'Kyorugi', 'Catégorie': 'U18 -58kg', 'Médaille': '🥈 Argent', 'Athlète': 'Fatma Trabelsi', 'Club': 'Club Sfax TKD', 'Score final': '8-12', 'Date': '2026-04-14' },
-  { 'Compétition': 'Championnat National Poomsae', 'Type': 'Poomsae', 'Catégorie': 'Senior Homme Dan', 'Médaille': '🥇 Or', 'Athlète': 'Youssef Mansouri', 'Club': 'Club Sousse Elite', 'Score final': '8.45', 'Date': '2026-05-04' },
-  { 'Compétition': 'Championnat National Poomsae', 'Type': 'Poomsae', 'Catégorie': 'U15 Couleur', 'Médaille': '🥇 Or', 'Athlète': 'Sarra Khelifi', 'Club': 'Club Bizerte TKD', 'Score final': '7.92', 'Date': '2026-05-04' },
-];
-
 // ─── Export Card Component ────────────────────────────────────────────────────
 
 interface ExportCardProps {
@@ -231,7 +176,53 @@ function ExportCard({ id, icon, title, description, badge, badgeColor, stats, on
 
 export default function ExportsPage() {
   const supabase = createClient();
-  const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
+  const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
+
+  const [counts, setCounts] = useState<Record<string, number | null>>({
+    athletes: null,
+    clubs: null,
+    competitions: null,
+    events: null,
+    results: null,
+    formations: null,
+    documents: null,
+    kyorugi_regs: null,
+    poomsae_regs: null,
+    podiums: null,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      supabase.from('athletes').select('id', { count: 'exact', head: true }),
+      supabase.from('clubs').select('id', { count: 'exact', head: true }),
+      supabase.from('competitions').select('id', { count: 'exact', head: true }),
+      supabase.from('tkd_events').select('id', { count: 'exact', head: true }),
+      supabase.from('match_scores').select('id', { count: 'exact', head: true }),
+      supabase.from('formations').select('id', { count: 'exact', head: true }),
+      supabase.from('federation_documents').select('id', { count: 'exact', head: true }),
+      supabase.from('kyorugi_registrations').select('id', { count: 'exact', head: true }),
+      supabase.from('poomsae_registrations').select('id', { count: 'exact', head: true }),
+      supabase.from('competition_final_results').select('id', { count: 'exact', head: true }),
+    ]).then(([ath, cl, comp, ev, ms, form, doc, kyo, poo, pod]) => {
+      if (cancelled) return;
+      setCounts({
+        athletes: ath.error ? null : (ath.count ?? 0),
+        clubs: cl.error ? null : (cl.count ?? 0),
+        competitions: comp.error ? null : (comp.count ?? 0),
+        events: ev.error ? null : (ev.count ?? 0),
+        results: ms.error ? null : (ms.count ?? 0),
+        formations: form.error ? null : (form.count ?? 0),
+        documents: doc.error ? null : (doc.count ?? 0),
+        kyorugi_regs: kyo.error ? null : (kyo.count ?? 0),
+        poomsae_regs: poo.error ? null : (poo.count ?? 0),
+        podiums: pod.error ? null : (pod.count ?? 0),
+      });
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
+
+  const fmtCount = (k: string) => (counts[k] == null ? '—' : counts[k]!.toLocaleString('fr-FR'));
 
   const [jobs, setJobs] = useState<Record<string, ExportStatus>>({
     athletes: 'idle',
@@ -273,7 +264,8 @@ export default function ExportsPage() {
     if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59');
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockAthletes;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((a) => ({
       'Licence': a.license_no ?? '',
@@ -298,7 +290,8 @@ export default function ExportsPage() {
     if (filters.status) query = query.ilike('status', `%${filters.status}%`);
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockEvents;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((e) => ({
       'Événement': e.title ?? '',
@@ -329,7 +322,8 @@ export default function ExportsPage() {
     if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59');
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockResults;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((r: Record<string, unknown>) => {
       const round = r.match_rounds as Record<string, unknown> | null;
@@ -358,7 +352,8 @@ export default function ExportsPage() {
     if (filters.status) query = query.ilike('status', `%${filters.status}%`);
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockFormations;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((f) => ({
       'Formation': f.title ?? '',
@@ -384,7 +379,8 @@ export default function ExportsPage() {
     if (filters.status) query = query.ilike('status', `%${filters.status}%`);
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockDocuments;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((d) => ({
       'Titre': d.title ?? '',
@@ -412,7 +408,8 @@ export default function ExportsPage() {
     if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59');
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockKyorugiRegs;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((r: Record<string, unknown>) => {
       const comp = r.competitions as Record<string, unknown> | null;
@@ -446,7 +443,8 @@ export default function ExportsPage() {
     if (filters.dateTo) query = query.lte('created_at', filters.dateTo + 'T23:59:59');
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockPoomsaeRegs;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     return data.map((r: Record<string, unknown>) => {
       const comp = r.competitions as Record<string, unknown> | null;
@@ -520,7 +518,7 @@ export default function ExportsPage() {
       }
     }
 
-    if (rows.length === 0) return mockPodiums;
+    if (kyorugiRes.error && poomsaeRes.error) throw kyorugiRes.error;
     return rows;
   }, [supabase, filters]);
 
@@ -583,7 +581,7 @@ export default function ExportsPage() {
         }
 
         if (rows.length === 0) {
-          toastError('Aucune donnée à exporter pour cette période.');
+          toastWarning('Aucune donnée à exporter pour cette période. Aucun fichier généré.');
           setJobStatus(id, 'idle');
           return;
         }
@@ -618,9 +616,8 @@ export default function ExportsPage() {
       badge: 'Conformité Fédération',
       badgeColor: 'bg-primary-50 text-primary-700',
       stats: [
-        { label: 'Athlètes', value: '248' },
-        { label: 'Clubs', value: '34' },
-        { label: 'Ligues', value: '8' },
+        { label: 'Athlètes', value: fmtCount('athletes') },
+        { label: 'Clubs', value: fmtCount('clubs') },
       ],
       onExport: handleExport,
       status: jobs.athletes ?? 'idle',
@@ -634,9 +631,7 @@ export default function ExportsPage() {
       badge: 'Vérification Club',
       badgeColor: 'bg-red-50 text-red-700',
       stats: [
-        { label: 'Inscrits', value: '312' },
-        { label: 'Approuvés', value: '286' },
-        { label: 'En attente', value: '26' },
+        { label: 'Inscrits', value: fmtCount('kyorugi_regs') },
       ],
       onExport: handleExport,
       status: jobs.kyorugi_regs ?? 'idle',
@@ -650,9 +645,7 @@ export default function ExportsPage() {
       badge: 'Vérification Club',
       badgeColor: 'bg-violet-50 text-violet-700',
       stats: [
-        { label: 'Inscrits', value: '276' },
-        { label: 'Individuel', value: '198' },
-        { label: 'Équipe/Paire', value: '78' },
+        { label: 'Inscrits', value: fmtCount('poomsae_regs') },
       ],
       onExport: handleExport,
       status: jobs.poomsae_regs ?? 'idle',
@@ -666,9 +659,8 @@ export default function ExportsPage() {
       badge: 'Dossiers Fédération',
       badgeColor: 'bg-yellow-50 text-yellow-700',
       stats: [
-        { label: 'Médailles', value: '312' },
-        { label: 'Compétitions', value: '18' },
-        { label: 'Disciplines', value: '2' },
+        { label: 'Résultats', value: fmtCount('podiums') },
+        { label: 'Compétitions', value: fmtCount('competitions') },
       ],
       onExport: handleExport,
       status: jobs.podiums ?? 'idle',
@@ -682,9 +674,8 @@ export default function ExportsPage() {
       badge: 'Classements & Scores',
       badgeColor: 'bg-amber-50 text-amber-700',
       stats: [
-        { label: 'Matchs', value: '186' },
-        { label: 'Compétitions', value: '18' },
-        { label: 'Médailles', value: '312' },
+        { label: 'Scores', value: fmtCount('results') },
+        { label: 'Compétitions', value: fmtCount('competitions') },
       ],
       onExport: handleExport,
       status: jobs.results ?? 'idle',
@@ -698,9 +689,8 @@ export default function ExportsPage() {
       badge: 'Kyorugi · Poomsae · Casse',
       badgeColor: 'bg-emerald-50 text-emerald-700',
       stats: [
-        { label: 'Événements', value: '24' },
-        { label: 'Participants', value: '1 420' },
-        { label: 'Clubs', value: '34' },
+        { label: 'Événements', value: fmtCount('events') },
+        { label: 'Clubs', value: fmtCount('clubs') },
       ],
       onExport: handleExport,
       status: jobs.events ?? 'idle',
@@ -714,9 +704,7 @@ export default function ExportsPage() {
       badge: 'Conformité & Suivi',
       badgeColor: 'bg-blue-50 text-blue-700',
       stats: [
-        { label: 'Formations', value: '12' },
-        { label: 'Participants', value: '186' },
-        { label: 'Taux moy.', value: '91%' },
+        { label: 'Formations', value: fmtCount('formations') },
       ],
       onExport: handleExport,
       status: jobs.formations ?? 'idle',
@@ -730,9 +718,7 @@ export default function ExportsPage() {
       badge: 'Archivage Fédéral',
       badgeColor: 'bg-purple-50 text-purple-700',
       stats: [
-        { label: 'Documents', value: '64' },
-        { label: 'Actifs', value: '48' },
-        { label: 'Archivés', value: '16' },
+        { label: 'Documents', value: fmtCount('documents') },
       ],
       onExport: handleExport,
       status: jobs.documents ?? 'idle',
@@ -880,10 +866,10 @@ export default function ExportsPage() {
         {/* Summary KPI bar */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           {[
-            { icon: <Users size={16} className="text-primary-600" />, label: 'Athlètes licenciés', value: '248', bg: 'bg-primary-50' },
-            { icon: <Trophy size={16} className="text-amber-600" />, label: 'Compétitions saison', value: '18', bg: 'bg-amber-50' },
-            { icon: <BookOpen size={16} className="text-blue-600" />, label: 'Formations organisée', value: '12', bg: 'bg-blue-50' },
-            { icon: <Building2 size={16} className="text-purple-600" />, label: 'Clubs affiliés', value: '34', bg: 'bg-purple-50' },
+            { icon: <Users size={16} className="text-primary-600" />, label: 'Athlètes licenciés', value: fmtCount('athletes'), bg: 'bg-primary-50' },
+            { icon: <Trophy size={16} className="text-amber-600" />, label: 'Compétitions saison', value: fmtCount('competitions'), bg: 'bg-amber-50' },
+            { icon: <BookOpen size={16} className="text-blue-600" />, label: 'Formations organisée', value: fmtCount('formations'), bg: 'bg-blue-50' },
+            { icon: <Building2 size={16} className="text-purple-600" />, label: 'Clubs affiliés', value: fmtCount('clubs'), bg: 'bg-purple-50' },
           ].map((kpi) => (
             <div key={kpi.label} className="bg-white rounded-xl border border-navy-100 p-4 flex items-center gap-3 card-shadow">
               <div className={`w-9 h-9 rounded-lg ${kpi.bg} flex items-center justify-center shrink-0`}>

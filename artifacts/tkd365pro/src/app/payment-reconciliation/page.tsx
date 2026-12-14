@@ -51,32 +51,6 @@ interface ClubSettlement {
   settlement_status: 'settled' | 'partial' | 'outstanding';
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_RECORDS: ReconciliationRecord[] = [
-  { id: '1', record_type: 'competition_fee', reference: 'COMP-2026-001', entity_name: 'Ahmed Ben Ali', entity_type: 'athlete', competition_name: 'Championnat National U18', category: 'U18 -58kg Kyorugi', amount_due: 15000, amount_paid: 15000, balance: 0, payment_status: 'paid', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-001', payment_date: '2026-04-03', due_date: '2026-04-10', notes: null, created_at: '2026-04-01T10:00:00Z' },
-  { id: '2', record_type: 'athlete_registration', reference: 'REG-2026-002', entity_name: 'Fatma Trabelsi', entity_type: 'athlete', competition_name: 'Championnat National Senior', category: 'Senior -67kg Kyorugi', amount_due: 15000, amount_paid: 15000, balance: 0, payment_status: 'pending_verification', payment_method: 'Chèque', payment_ref: 'CHQ-00123', payment_date: '2026-04-04', due_date: '2026-04-12', notes: 'Chèque reçu par courrier', created_at: '2026-04-02T09:30:00Z' },
-  { id: '3', record_type: 'athlete_registration', reference: 'REG-2026-003', entity_name: 'Youssef Mansouri', entity_type: 'athlete', competition_name: 'Championnat National Senior', category: 'Senior -80kg Kyorugi', amount_due: 15000, amount_paid: 0, balance: 15000, payment_status: 'unpaid', payment_method: null, payment_ref: null, payment_date: null, due_date: '2026-04-12', notes: null, created_at: '2026-04-03T14:15:00Z' },
-  { id: '4', record_type: 'competition_fee', reference: 'COMP-2026-004', entity_name: 'Sarra Khelifi', entity_type: 'athlete', competition_name: 'Open Poomsae Régional', category: 'U15 -44kg Poomsae', amount_due: 12000, amount_paid: 12000, balance: 0, payment_status: 'paid', payment_method: 'Espèces', payment_ref: null, payment_date: '2026-04-05', due_date: '2026-04-08', notes: 'Payé en main propre', created_at: '2026-04-04T11:00:00Z' },
-  { id: '5', record_type: 'athlete_registration', reference: 'REG-2026-005', entity_name: 'Karim Bouazizi', entity_type: 'athlete', competition_name: 'Championnat National U21', category: 'U21 -68kg Kyorugi', amount_due: 15000, amount_paid: 15000, balance: 0, payment_status: 'refunded', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-005', payment_date: '2026-04-06', due_date: '2026-04-10', notes: 'Remboursé suite rejet dossier', created_at: '2026-04-05T08:45:00Z' },
-  { id: '6', record_type: 'competition_fee', reference: 'COMP-2026-006', entity_name: 'Rania Hamdi', entity_type: 'athlete', competition_name: 'Open Poomsae Régional', category: 'U18 -44kg Poomsae', amount_due: 12000, amount_paid: 0, balance: 0, payment_status: 'waived', payment_method: null, payment_ref: null, payment_date: null, due_date: '2026-04-08', notes: 'Dispensée — athlète nationale', created_at: '2026-04-06T16:00:00Z' },
-  { id: '7', record_type: 'club_settlement', reference: 'CLUB-2026-007', entity_name: 'Club Sfax TKD', entity_type: 'club', competition_name: 'Championnat National Senior', category: 'Poomsae Équipe Senior', amount_due: 36000, amount_paid: 36000, balance: 0, payment_status: 'pending_verification', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-007', payment_date: '2026-04-08', due_date: '2026-04-15', notes: null, created_at: '2026-04-07T10:30:00Z' },
-  { id: '8', record_type: 'athlete_registration', reference: 'REG-2026-008', entity_name: 'Nour Belhaj', entity_type: 'athlete', competition_name: 'Open Poomsae Régional', category: 'U12 -30kg Poomsae', amount_due: 10500, amount_paid: 0, balance: 10500, payment_status: 'unpaid', payment_method: null, payment_ref: null, payment_date: null, due_date: '2026-04-08', notes: null, created_at: '2026-04-08T09:00:00Z' },
-  { id: '9', record_type: 'club_settlement', reference: 'CLUB-2026-009', entity_name: 'Club Étoile Tunis', entity_type: 'club', competition_name: 'Championnat National U18', category: 'Règlement Club', amount_due: 75000, amount_paid: 45000, balance: 30000, payment_status: 'pending_verification', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-009', payment_date: '2026-04-09', due_date: '2026-04-20', notes: 'Paiement partiel reçu', created_at: '2026-04-09T11:00:00Z' },
-  { id: '10', record_type: 'revenue_audit', reference: 'AUDIT-2026-010', entity_name: 'Fédération TKD', entity_type: 'federation', competition_name: 'Championnat National U18', category: 'Audit Revenus Compétition', amount_due: 250000, amount_paid: 220000, balance: 30000, payment_status: 'pending_verification', payment_method: 'Multiple', payment_ref: 'AUDIT-Q1-2026', payment_date: '2026-04-10', due_date: '2026-04-30', notes: 'Audit trimestriel Q1 2026', created_at: '2026-04-10T08:00:00Z' },
-  { id: '11', record_type: 'competition_fee', reference: 'COMP-2026-011', entity_name: 'Mehdi Chaabane', entity_type: 'athlete', competition_name: 'Championnat National Senior', category: 'Senior +87kg Kyorugi', amount_due: 15000, amount_paid: 0, balance: 15000, payment_status: 'unpaid', payment_method: null, payment_ref: null, payment_date: null, due_date: '2026-04-12', notes: null, created_at: '2026-04-10T14:00:00Z' },
-  { id: '12', record_type: 'club_settlement', reference: 'CLUB-2026-012', entity_name: 'Club Monastir Champ.', entity_type: 'club', competition_name: 'Open Poomsae Régional', category: 'Règlement Club', amount_due: 48000, amount_paid: 48000, balance: 0, payment_status: 'paid', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-012', payment_date: '2026-04-11', due_date: '2026-04-15', notes: null, created_at: '2026-04-11T09:00:00Z' },
-];
-
-const MOCK_CLUB_SETTLEMENTS: ClubSettlement[] = [
-  { club_name: 'Club Étoile Tunis', athlete_count: 12, total_fees: 180000, paid: 150000, pending: 15000, outstanding: 15000, settlement_status: 'partial' },
-  { club_name: 'Club Sfax TKD', athlete_count: 8, total_fees: 120000, paid: 120000, pending: 0, outstanding: 0, settlement_status: 'settled' },
-  { club_name: 'Club Monastir Champ.', athlete_count: 6, total_fees: 90000, paid: 90000, pending: 0, outstanding: 0, settlement_status: 'settled' },
-  { club_name: 'Club Sousse Elite', athlete_count: 5, total_fees: 75000, paid: 30000, pending: 15000, outstanding: 30000, settlement_status: 'outstanding' },
-  { club_name: 'Club Bizerte TKD', athlete_count: 4, total_fees: 60000, paid: 60000, pending: 0, outstanding: 0, settlement_status: 'settled' },
-  { club_name: 'Club Nabeul TKD', athlete_count: 3, total_fees: 45000, paid: 0, pending: 0, outstanding: 45000, settlement_status: 'outstanding' },
-];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatFCFA(amount: number): string {
@@ -453,9 +427,11 @@ function DetailDrawer({ record, onClose }: { record: ReconciliationRecord; onClo
 type TabKey = 'overview' | 'registrations' | 'settlements' | 'audit';
 
 export default function PaymentReconciliationPage() {
-  const { toastSuccess, toastError } = useToast();
+  const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
   const [records, setRecords] = useState<ReconciliationRecord[]>([]);
+  const [clubSettlements, setClubSettlements] = useState<ClubSettlement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
@@ -468,40 +444,73 @@ export default function PaymentReconciliationPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setFetchError(false);
     try {
       const supabase = createClient();
       const { data, error } = await supabase
         .from('competition_public_entries')
         .select('id, confirmation_code, athlete_full_name, club_name, category_name, entry_type, payment_status, entry_fee, created_at')
         .order('created_at', { ascending: false })
-        .limit(50);
+        .limit(200);
 
-      if (data && !error && data.length > 0) {
-        const mapped: ReconciliationRecord[] = data.map((e: Record<string, unknown>, i: number) => ({
-          id: String(e.id),
-          record_type: (e.entry_type === 'club' ? 'club_settlement' : 'athlete_registration') as RecordType,
-          reference: String(e.confirmation_code ?? `REF-${i + 1}`),
-          entity_name: String(e.athlete_full_name ?? ''),
-          entity_type: e.entry_type === 'club' ? 'club' : 'athlete',
-          competition_name: 'Compétition TKD365',
-          category: String(e.category_name ?? ''),
-          amount_due: Number(e.entry_fee ?? 0),
-          amount_paid: (e.payment_status as string) === 'paid' ? Number(e.entry_fee ?? 0) : 0,
-          balance: (e.payment_status as string) === 'paid' ? 0 : Number(e.entry_fee ?? 0),
-          payment_status: (e.payment_status as PaymentStatus) ?? 'unpaid',
-          payment_method: null,
-          payment_ref: null,
-          payment_date: null,
-          due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-          notes: null,
-          created_at: String(e.created_at),
-        }));
-        setRecords(mapped);
-      } else {
-        setRecords(MOCK_RECORDS);
-      }
+      if (error) throw error;
+
+      const rows = data ?? [];
+      const mapped: ReconciliationRecord[] = rows.map((e: Record<string, unknown>, i: number) => ({
+        id: String(e.id),
+        record_type: (e.entry_type === 'club' ? 'club_settlement' : 'athlete_registration') as RecordType,
+        reference: String(e.confirmation_code ?? `REF-${i + 1}`),
+        entity_name: String(e.athlete_full_name ?? ''),
+        entity_type: e.entry_type === 'club' ? 'club' : 'athlete',
+        competition_name: 'Compétition TKD365',
+        category: String(e.category_name ?? ''),
+        amount_due: Number(e.entry_fee ?? 0),
+        amount_paid: (e.payment_status as string) === 'paid' ? Number(e.entry_fee ?? 0) : 0,
+        balance: (e.payment_status as string) === 'paid' ? 0 : Number(e.entry_fee ?? 0),
+        payment_status: (e.payment_status as PaymentStatus) ?? 'unpaid',
+        payment_method: null,
+        payment_ref: null,
+        payment_date: null,
+        due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        notes: null,
+        created_at: String(e.created_at),
+      }));
+      setRecords(mapped);
+
+      // Derive club settlements from real rows
+      const clubMap = new Map<string, ClubSettlement>();
+      rows.forEach((e: Record<string, unknown>) => {
+        const club = String(e.club_name || '').trim();
+        if (!club) return;
+        const fee = Number(e.entry_fee ?? 0);
+        const st = String(e.payment_status ?? 'unpaid');
+        const existing = clubMap.get(club) ?? {
+          club_name: club,
+          athlete_count: 0,
+          total_fees: 0,
+          paid: 0,
+          pending: 0,
+          outstanding: 0,
+          settlement_status: 'settled' as const,
+        };
+        existing.athlete_count += 1;
+        existing.total_fees += fee;
+        if (st === 'paid') existing.paid += fee;
+        else if (st === 'pending_verification') existing.pending += fee;
+        else if (st === 'unpaid') existing.outstanding += fee;
+        existing.settlement_status =
+          existing.outstanding === 0 && existing.pending === 0
+            ? 'settled'
+            : existing.paid > 0
+            ? 'partial'
+            : 'outstanding';
+        clubMap.set(club, existing);
+      });
+      setClubSettlements(Array.from(clubMap.values()));
     } catch {
-      setRecords(MOCK_RECORDS);
+      setFetchError(true);
+      setRecords([]);
+      setClubSettlements([]);
     } finally {
       setLoading(false);
       setLastRefresh(new Date());
@@ -569,6 +578,14 @@ export default function PaymentReconciliationPage() {
   }
 
   function handleExport() {
+    if (fetchError) {
+      toastError('Export impossible : les données n\'ont pas pu être chargées.');
+      return;
+    }
+    if (filtered.length === 0) {
+      toastWarning('Aucune donnée à exporter. Aucun fichier généré.');
+      return;
+    }
     const headers = ['Référence', 'Type', 'Entité', 'Compétition', 'Catégorie', 'Montant dû (FCFA)', 'Montant payé (FCFA)', 'Solde (FCFA)', 'Statut', 'Méthode', 'Date paiement', 'Échéance'];
     const rows = filtered.map(r => ({
       'Référence': r.reference,
@@ -598,7 +615,7 @@ export default function PaymentReconciliationPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-8">
         {/* Header */}
@@ -645,32 +662,32 @@ export default function PaymentReconciliationPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
           <KPICard
             label="Total Collecté"
-            value={formatFCFA(summary.total_collected)}
-            sub={`Taux: ${summary.collection_rate}%`}
+            value={fetchError ? '—' : formatFCFA(summary.total_collected)}
+            sub={fetchError ? 'Source indisponible' : `Taux: ${summary.collection_rate}%`}
             trend="up"
             icon={<DollarSign className="w-5 h-5 text-emerald-600" />}
             accent="bg-emerald-50"
           />
           <KPICard
             label="En Attente"
-            value={formatFCFA(summary.total_pending)}
-            sub={`${records.filter(r => r.payment_status === 'pending_verification').length} dossiers`}
+            value={fetchError ? '—' : formatFCFA(summary.total_pending)}
+            sub={fetchError ? 'Source indisponible' : `${records.filter(r => r.payment_status === 'pending_verification').length} dossiers`}
             trend="neutral"
             icon={<Clock className="w-5 h-5 text-amber-600" />}
             accent="bg-amber-50"
           />
           <KPICard
             label="Impayés"
-            value={formatFCFA(summary.total_outstanding)}
-            sub={`${records.filter(r => r.payment_status === 'unpaid').length} dossiers`}
+            value={fetchError ? '—' : formatFCFA(summary.total_outstanding)}
+            sub={fetchError ? 'Source indisponible' : `${records.filter(r => r.payment_status === 'unpaid').length} dossiers`}
             trend="down"
             icon={<AlertTriangle className="w-5 h-5 text-red-600" />}
             accent="bg-red-50"
           />
           <KPICard
             label="Total Dû"
-            value={formatFCFA(summary.total_due)}
-            sub={`${summary.record_count} enregistrements`}
+            value={fetchError ? '—' : formatFCFA(summary.total_due)}
+            sub={fetchError ? 'Source indisponible' : `${summary.record_count} enregistrements`}
             trend="neutral"
             icon={<Layers className="w-5 h-5 text-violet-600" />}
             accent="bg-violet-50"
@@ -707,7 +724,11 @@ export default function PaymentReconciliationPage() {
             </div>
             {/* Mobile: stacked cards */}
             <div className="sm:hidden divide-y divide-slate-100">
-              {MOCK_CLUB_SETTLEMENTS.map((club) => {
+              {clubSettlements.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-400">
+                  {fetchError ? 'Impossible de charger les règlements par club.' : 'Aucun règlement club enregistré.'}
+                </div>
+              ) : clubSettlements.map((club) => {
                 const statusCfg = {
                   settled: { label: 'Soldé', cls: 'bg-emerald-50 text-emerald-700' },
                   partial: { label: 'Partiel', cls: 'bg-amber-50 text-amber-700' },
@@ -766,7 +787,13 @@ export default function PaymentReconciliationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {MOCK_CLUB_SETTLEMENTS.map((club) => {
+                  {clubSettlements.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-10 text-center text-sm text-slate-400">
+                        {fetchError ? 'Impossible de charger les règlements par club.' : 'Aucun règlement club enregistré.'}
+                      </td>
+                    </tr>
+                  ) : clubSettlements.map((club) => {
                     const statusCfg = {
                       settled: { label: 'Soldé', cls: 'bg-emerald-50 text-emerald-700' },
                       partial: { label: 'Partiel', cls: 'bg-amber-50 text-amber-700' },
@@ -952,6 +979,12 @@ export default function PaymentReconciliationPage() {
                       ))}
                     </tr>
                   ))
+                ) : fetchError ? (
+                  <tr>
+                    <td colSpan={10} className="px-6 py-16 text-center text-sm text-red-600">
+                      Impossible de charger les enregistrements de paiement.
+                    </td>
+                  </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={10} className="px-6 py-16 text-center">

@@ -46,30 +46,6 @@ interface AthleteRegistration {
   notes?: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_COMPETITIONS: Competition[] = [
-  { id: 'c1', name: 'Championnat National Senior 2026', date_start: '2026-06-15', city: 'Alger', venue: 'Salle Harcha', status: 'open', total_registered: 142 },
-  { id: 'c2', name: 'Coupe de la Fédération — Juniors', date_start: '2026-07-20', city: 'Oran', venue: 'Complexe Sportif', status: 'open', total_registered: 87 },
-  { id: 'c3', name: 'Grand Prix Poomsae 2026', date_start: '2026-08-10', city: 'Constantine', venue: 'Palais des Sports', status: 'upcoming', total_registered: 54 },
-  { id: 'c4', name: 'Tournoi Régional Cassé', date_start: '2026-05-25', city: 'Annaba', venue: 'Salle Omnisports', status: 'closed', total_registered: 38 },
-];
-
-const MOCK_REGISTRATIONS: AthleteRegistration[] = [
-  { id: 'r1', athlete_name: 'Karim Benali', athlete_code: 'ALG-2024-001', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'kyorugi', category: 'Senior H', weight_class: '-68kg', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2500, payment_date: '2026-05-10', registered_at: '2026-05-08', belt_grade: '1er Dan', license_no: 'ALG-2024-001' },
-  { id: 'r2', athlete_name: 'Yacine Meziane', athlete_code: 'ALG-2024-002', club_name: 'Club Oran TKD', ligue_name: 'Ligue Oran', discipline: 'kyorugi', category: 'Senior H', weight_class: '-74kg', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'en_attente', payment_amount: 2500, registered_at: '2026-05-09', belt_grade: '2e Dan', license_no: 'ALG-2024-002' },
-  { id: 'r3', athlete_name: 'Sofiane Hadj', athlete_code: 'ALG-2024-003', club_name: 'Club Constantine', ligue_name: 'Ligue Constantine', discipline: 'kyorugi', category: 'Senior H', weight_class: '-80kg', gender: 'H', age_category: 'Senior', registration_status: 'pending', payment_status: 'en_attente', payment_amount: 2500, registered_at: '2026-05-10', belt_grade: '1er Dan', license_no: 'ALG-2024-003' },
-  { id: 'r4', athlete_name: 'Amina Khelil', athlete_code: 'ALG-2024-005', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'kyorugi', category: 'Senior F', weight_class: '-57kg', gender: 'F', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2500, payment_date: '2026-05-11', registered_at: '2026-05-08', belt_grade: '1er Dan', license_no: 'ALG-2024-005' },
-  { id: 'r5', athlete_name: 'Sara Boudali', athlete_code: 'ALG-2024-006', club_name: 'Club Tizi Ouzou', ligue_name: 'Ligue Tizi Ouzou', discipline: 'kyorugi', category: 'Senior F', weight_class: '-62kg', gender: 'F', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'exonéré', payment_amount: 0, registered_at: '2026-05-07', belt_grade: '2e Dan', license_no: 'ALG-2024-006' },
-  { id: 'r6', athlete_name: 'Nadia Ferhat', athlete_code: 'ALG-2024-007', club_name: 'Club Sétif', ligue_name: 'Ligue Sétif', discipline: 'kyorugi', category: 'Senior F', weight_class: '-67kg', gender: 'F', age_category: 'Senior', registration_status: 'cancelled', payment_status: 'remboursé', payment_amount: 2500, registered_at: '2026-05-06', belt_grade: '1er Dan', license_no: 'ALG-2024-007' },
-  { id: 'r7', athlete_name: 'Hamza Aouad', athlete_code: 'ALG-2024-009', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'poomsae', category: 'Individuel H Senior', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2000, payment_date: '2026-05-09', registered_at: '2026-05-08', belt_grade: '2e Dan', license_no: 'ALG-2024-009' },
-  { id: 'r8', athlete_name: 'Bilal Cherif', athlete_code: 'ALG-2024-010', club_name: 'Club Oran TKD', ligue_name: 'Ligue Oran', discipline: 'poomsae', category: 'Individuel H Senior', gender: 'H', age_category: 'Senior', registration_status: 'pending', payment_status: 'en_attente', payment_amount: 2000, registered_at: '2026-05-10', belt_grade: '1er Dan', license_no: 'ALG-2024-010' },
-  { id: 'r9', athlete_name: 'Fatima Zerrouk', athlete_code: 'ALG-2024-011', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'poomsae', category: 'Individuel F Senior', gender: 'F', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 2000, payment_date: '2026-05-08', registered_at: '2026-05-07', belt_grade: '1er Dan', license_no: 'ALG-2024-011' },
-  { id: 'r10', athlete_name: 'Omar Belkacem', athlete_code: 'ALG-2024-012', club_name: 'Club Alger Centre', ligue_name: 'Ligue Alger', discipline: 'casse', category: 'Cassé H Senior', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'payé', payment_amount: 1800, payment_date: '2026-05-09', registered_at: '2026-05-08', belt_grade: '3e Dan', license_no: 'ALG-2024-012' },
-  { id: 'r11', athlete_name: 'Tarek Bouzid', athlete_code: 'ALG-2024-013', club_name: 'Club Oran TKD', ligue_name: 'Ligue Oran', discipline: 'casse', category: 'Cassé H Senior', gender: 'H', age_category: 'Senior', registration_status: 'waitlisted', payment_status: 'en_attente', payment_amount: 1800, registered_at: '2026-05-11', belt_grade: '2e Dan', license_no: 'ALG-2024-013' },
-  { id: 'r12', athlete_name: 'Riad Bouazza', athlete_code: 'ALG-2024-004', club_name: 'Club Annaba', ligue_name: 'Ligue Annaba', discipline: 'kyorugi', category: 'Senior H', weight_class: '-87kg', gender: 'H', age_category: 'Senior', registration_status: 'confirmed', payment_status: 'annulé', payment_amount: 2500, registered_at: '2026-05-05', belt_grade: '2e Dan', license_no: 'ALG-2024-004', notes: 'Paiement refusé — vérifier avec le club' },
-];
-
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const paymentStatusConfig: Record<PaymentStatus, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
@@ -250,12 +226,13 @@ function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
 export default function FederationCompetitionRegistrationsPage() {
   const { profile } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
 
-  const [competitions, setCompetitions] = useState<Competition[]>(MOCK_COMPETITIONS);
-  const [registrations, setRegistrations] = useState<AthleteRegistration[]>(MOCK_REGISTRATIONS);
-  const [selectedCompetition, setSelectedCompetition] = useState<Competition>(MOCK_COMPETITIONS[0]);
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [registrations, setRegistrations] = useState<AthleteRegistration[]>([]);
+  const [selectedCompetition, setSelectedCompetition] = useState<Competition | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -273,6 +250,72 @@ export default function FederationCompetitionRegistrationsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   const permissions = getPermissions(profile?.role);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const [{ data: compData, error: compError }, { data: entryData, error: entryError }] = await Promise.all([
+        supabase.from('competitions').select('id, name, date_start, city, location, status'),
+        supabase.from('athlete_competition_entries').select('*, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, belt, license_no, club, gender)'),
+      ]);
+      if (cancelled) return;
+      if (compError || entryError) {
+        setLoadError(true);
+        setCompetitions([]);
+        setRegistrations([]);
+        setSelectedCompetition(null);
+        setLoading(false);
+        return;
+      }
+      const entries = (entryData ?? []) as any[];
+      const mappedCompetitions: Competition[] = (compData ?? []).map((row: any) => ({
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        date_start: String(row.date_start ?? ''),
+        city: row.city ?? undefined,
+        venue: row.location ?? undefined,
+        status: String(row.status ?? ''),
+        total_registered: entries.filter(entry => entry.competition_id === row.id).length,
+      }));
+      const mappedRegistrations: AthleteRegistration[] = entries.map((row: any) => {
+        const athlete = Array.isArray(row.athlete) ? row.athlete[0] : row.athlete;
+        const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
+        const rawPayment = String(row.payment_status ?? 'en_attente').toLowerCase();
+        return {
+          id: String(row.id),
+          athlete_name: String(athlete?.name ?? ''),
+          athlete_code: String(athlete?.license_no ?? ''),
+          club_name: String(athlete?.club ?? ''),
+          discipline: String(row.competition_type ?? '').toLowerCase().includes('poomsae') ? 'poomsae' : String(row.competition_type ?? '').toLowerCase().includes('cass') ? 'casse' : 'kyorugi',
+          category: String(row.category_name ?? ''),
+          weight_class: row.weight_category ?? undefined,
+          gender: athlete?.gender === 'F' ? 'F' : 'H',
+          age_category: '',
+          registration_status: rawStatus === 'confirmed' || rawStatus === 'approved' ? 'confirmed' : rawStatus === 'cancelled' || rawStatus === 'rejected' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
+          payment_status: (['payé', 'exonéré', 'annulé', 'remboursé'].includes(rawPayment) ? rawPayment : 'en_attente') as PaymentStatus,
+          payment_amount: Number(row.entry_fee ?? 0),
+          registered_at: String(row.created_at ?? ''),
+          belt_grade: String(athlete?.belt ?? ''),
+          license_no: String(athlete?.license_no ?? ''),
+          notes: row.notes ?? undefined,
+        };
+      });
+      setLoadError(false);
+      setCompetitions(mappedCompetitions);
+      setRegistrations(mappedRegistrations);
+      setSelectedCompetition(current => current ?? mappedCompetitions[0] ?? null);
+      setLoading(false);
+    })().catch(() => {
+      if (cancelled) return;
+      setLoadError(true);
+      setCompetitions([]);
+      setRegistrations([]);
+      setSelectedCompetition(null);
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
 
   // Access guard
   const canAccess = permissions.canAccessCompetitionAdmin || permissions.canAccessAthleteManagement;
@@ -337,7 +380,36 @@ export default function FederationCompetitionRegistrationsPage() {
       setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
       addToast(`${count} paiement(s) marqué(s) comme payé`, 'success');
     } else if (bulkAction === 'export') {
-      addToast(`Export de ${count} inscription(s) en cours...`, 'info');
+      const selected = registrations.filter(registration => selectedIds.has(registration.id));
+      if (loadError) addToast('Export impossible : les inscriptions n’ont pas pu être chargées.', 'error');
+      else if (selected.length === 0) addToast('Aucune inscription à exporter. Aucun fichier généré.', 'warning');
+      else {
+        const rows = selected.map(registration => [
+          registration.athlete_name,
+          registration.license_no,
+          registration.club_name,
+          registration.ligue_name ?? '',
+          registration.discipline,
+          registration.category,
+          registration.weight_class ?? '',
+          registration.gender,
+          registration.registration_status,
+          registration.payment_status,
+          registration.payment_amount,
+          registration.registered_at,
+        ]);
+        const csv = [
+          ['Athlète', 'Licence', 'Club', 'Ligue', 'Discipline', 'Catégorie', 'Poids', 'Genre', 'Statut inscription', 'Statut paiement', 'Montant', 'Date inscription'],
+          ...rows,
+        ].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n');
+        const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `inscriptions-${selectedCompetition?.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? 'competition'}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+        addToast(`Export CSV téléchargé (${selected.length} inscriptions).`, 'success');
+      }
     } else if (bulkAction === 'notify') {
       addToast(`Notification envoyée à ${count} athlète(s)`, 'success');
     }
@@ -423,7 +495,7 @@ export default function FederationCompetitionRegistrationsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {competitions.map(comp => (
               <button key={comp.id} onClick={() => { setSelectedCompetition(comp); setSelectedIds(new Set()); }}
-                className={`text-left p-3 rounded-xl border-2 transition-all ${selectedCompetition.id === comp.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-gray-50 hover:border-blue-300 hover:bg-blue-50/50'}`}>
+                className={`text-left p-3 rounded-xl border-2 transition-all ${selectedCompetition?.id === comp.id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 bg-gray-50 hover:border-blue-300 hover:bg-blue-50/50'}`}>
                 <div className="flex items-start justify-between gap-2 mb-1.5">
                   <span className="text-sm font-semibold text-gray-900 leading-tight">{comp.name}</span>
                   <span className={`shrink-0 text-xs px-1.5 py-0.5 rounded-full font-medium ${comp.status === 'open' ? 'bg-green-100 text-green-700' : comp.status === 'upcoming' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-500'}`}>
@@ -554,7 +626,7 @@ export default function FederationCompetitionRegistrationsPage() {
             <span className="font-semibold text-gray-700">{filtered.length}</span> inscription(s) affichée(s)
             {filtered.length !== registrations.length && <span className="text-gray-400"> sur {registrations.length}</span>}
           </span>
-          <span className="text-xs text-gray-400">{selectedCompetition.name}</span>
+          <span className="text-xs text-gray-400">{loadError ? '—' : selectedCompetition?.name ?? 'Aucune compétition sélectionnée'}</span>
         </div>
 
         {/* ── Table ── */}

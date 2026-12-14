@@ -109,43 +109,6 @@ const POOMSAE_FORMS: string[] = [
   'Koryo', 'Keumgang', 'Taebaek', 'Pyongwon', 'Sipjin', 'Jitae', 'Cheonkwon', 'Hansu', 'Ilyeo',
 ];
 
-// ─── Mock fallback data ───────────────────────────────────────────────────────
-
-const MOCK_COMPETITIONS: Competition[] = [
-  {
-    id: 'comp-1', name: 'Championnat National Kyorugi 2026', discipline: 'Kyorugi', level: 'National',
-    date_start: '2026-06-15', date_end: '2026-06-16', registration_deadline: '2026-06-01',
-    venue: 'Palais des Sports', city: 'Yaoundé', status: 'open', global_capacity: 200, enrolled_count: 143,
-    organizer: 'Fédération Nationale de Taekwondo', description: 'Championnat national regroupant les meilleurs athlètes.',
-    require_medical_cert: true, require_licence: true, contact_email: 'competition@tkd365.pro',
-  },
-  {
-    id: 'comp-2', name: 'Open Régional Poomsae — Littoral', discipline: 'Poomsae', level: 'Régional',
-    date_start: '2026-07-05', date_end: '2026-07-05', registration_deadline: '2026-06-25',
-    venue: 'Salle Omnisports', city: 'Douala', status: 'open', global_capacity: 80, enrolled_count: 52,
-    organizer: 'Ligue du Littoral', description: 'Open régional ouvert à tous les athlètes licenciés.',
-    require_medical_cert: true, require_licence: true, contact_email: 'ligue.littoral@tkd365.pro',
-  },
-  {
-    id: 'comp-3', name: 'Interclubs Cassé — Adamaoua', discipline: 'Casse', level: 'Interclubs',
-    date_start: '2026-08-10', date_end: '2026-08-10', registration_deadline: '2026-07-30',
-    venue: 'Gymnase Municipal', city: 'Ngaoundéré', status: 'open', global_capacity: 50, enrolled_count: 12,
-    organizer: 'Ligue de l\'Adamaoua', description: 'Compétition interclubs de cassé ouverte aux ceintures noires.',
-    require_medical_cert: false, require_licence: true, contact_email: null,
-  },
-];
-
-const MOCK_CATEGORIES: CompetitionCategory[] = [
-  { id: 'cat-1', competition_id: 'comp-1', name: '-58 kg Masculin Senior', gender: 'M', age_group: 'Senior', bracket_format: 'Élimination directe', max_participants: 32, entry_fee: 5000, registration_deadline: null, enrolled_count: 24, weight_class: '-58 kg' },
-  { id: 'cat-2', competition_id: 'comp-1', name: '-68 kg Masculin Senior', gender: 'M', age_group: 'Senior', bracket_format: 'Élimination directe', max_participants: 32, entry_fee: 5000, registration_deadline: null, enrolled_count: 31, weight_class: '-68 kg' },
-  { id: 'cat-3', competition_id: 'comp-1', name: '-49 kg Féminin Senior', gender: 'F', age_group: 'Senior', bracket_format: 'Élimination directe', max_participants: 24, entry_fee: 5000, registration_deadline: null, enrolled_count: 18, weight_class: '-49 kg' },
-  { id: 'cat-4', competition_id: 'comp-1', name: '-45 kg Cadet Masculin', gender: 'M', age_group: 'Cadet', bracket_format: 'Poules + Élimination', max_participants: 20, entry_fee: 3000, registration_deadline: null, enrolled_count: 15, weight_class: '-45 kg' },
-  { id: 'cat-5', competition_id: 'comp-2', name: 'Poomsae Individuel Senior M', gender: 'M', age_group: 'Senior', bracket_format: 'Individuel classé', max_participants: 20, entry_fee: 4000, registration_deadline: null, enrolled_count: 19, form_name: 'Koryo' },
-  { id: 'cat-6', competition_id: 'comp-2', name: 'Poomsae Individuel Senior F', gender: 'F', age_group: 'Senior', bracket_format: 'Individuel classé', max_participants: 20, entry_fee: 4000, registration_deadline: null, enrolled_count: 17, form_name: 'Taegeuk 8 Jang' },
-  { id: 'cat-7', competition_id: 'comp-3', name: 'Cassé Créativité 1er Dan', gender: 'Mixte', age_group: 'Tous', bracket_format: 'Individuel classé', max_participants: 15, entry_fee: 2500, registration_deadline: null, enrolled_count: 6 },
-  { id: 'cat-8', competition_id: 'comp-3', name: 'Cassé Puissance 2e Dan+', gender: 'Mixte', age_group: 'Tous', bracket_format: 'Individuel classé', max_participants: 15, entry_fee: 2500, registration_deadline: null, enrolled_count: 6 },
-];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatFCFA(amount: number): string {
@@ -301,7 +264,7 @@ export default function AthleteCompetitionPortalPage() {
         });
         setCompetitions(compsData.map((c: any) => ({ ...c, enrolled_count: countMap[c.id] || 0 })));
       } else {
-        setCompetitions(MOCK_COMPETITIONS);
+        setCompetitions([]);
       }
 
       const { data: catsData } = await supabase
@@ -320,7 +283,7 @@ export default function AthleteCompetitionPortalPage() {
         });
         setCategories(catsData.map((c: any) => ({ ...c, enrolled_count: catMap[c.id] || 0 })));
       } else {
-        setCategories(MOCK_CATEGORIES);
+        setCategories([]);
       }
 
       if (user) {
@@ -357,8 +320,8 @@ export default function AthleteCompetitionPortalPage() {
         }
       }
     } catch {
-      setCompetitions(MOCK_COMPETITIONS);
-      setCategories(MOCK_CATEGORIES);
+      setCompetitions([]);
+      setCategories([]);
     } finally {
       setLoading(false);
     }

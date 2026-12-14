@@ -1,5 +1,5 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import TopBar from '@/components/TopBar';
 import {
   Award, Plus, CheckCircle2, XCircle, Clock, Search,
@@ -10,6 +10,7 @@ import {
 import Icon from '@/components/ui/AppIcon';
 import EventFilesSection from '@/components/EventFilesSection';
 import { useAuth } from '@/contexts/AuthContext';
+import { createClient } from '@/lib/supabase/client';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -66,21 +67,6 @@ const beltLevels: BeltLevel[] = [
 ];
 
 const getBelt = (id: string) => beltLevels.find((b) => b.id === id) ?? beltLevels[0];
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const mockCandidates: Candidate[] = [
-  { id: 'g1', name: 'Amir Ben Salah', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', currentBelt: 'rouge', targetBelt: '1dan', beltCategory: 'noire', examDate: '15 Avr 2026', result: 'en attente', approvalStatus: 'soumis', coach: 'Maître Karim Jlassi', age: 19, licenseNo: 'TKD-2024-0412' },
-  { id: 'g2', name: 'Sarra Meddeb', club: 'Club Sfax Sport', ligue: 'Ligue Sud', currentBelt: 'bleue', targetBelt: 'rouge', beltCategory: 'couleur', examDate: '15 Avr 2026', result: 'reçu', approvalStatus: 'approuvé', coach: 'Coach Nadia Trabelsi', age: 16, licenseNo: 'TKD-2023-0887' },
-  { id: 'g3', name: 'Youssef Gharbi', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', currentBelt: '1dan', targetBelt: '2dan', beltCategory: 'noire', examDate: '20 Avr 2026', result: 'en attente', approvalStatus: 'en révision', coach: 'Maître Slim Bouaziz', age: 24, licenseNo: 'TKD-2021-0156', notes: 'Dossier incomplet — attestation médicale manquante' },
-  { id: 'g4', name: 'Lina Chaabane', club: 'Club Sousse Elite', ligue: 'Ligue Centre', currentBelt: 'verte', targetBelt: 'bleue', beltCategory: 'couleur', examDate: '10 Avr 2026', result: 'reçu', approvalStatus: 'approuvé', coach: 'Coach Amine Saidi', age: 14, licenseNo: 'TKD-2025-0034' },
-  { id: 'g5', name: 'Mehdi Oueslati', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', currentBelt: 'orange', targetBelt: 'verte', beltCategory: 'couleur', examDate: '10 Avr 2026', result: 'ajourné', approvalStatus: 'rejeté', coach: 'Coach Fatma Belhaj', age: 13, licenseNo: 'TKD-2025-0201', notes: 'Technique insuffisante — à représenter dans 3 mois' },
-  { id: 'g6', name: 'Rim Khelifi', club: 'Club Monastir Sport', ligue: 'Ligue Centre', currentBelt: '2dan', targetBelt: '3dan', beltCategory: 'noire', examDate: '25 Avr 2026', result: 'en attente', approvalStatus: 'soumis', coach: 'Maître Hedi Mansour', age: 28, licenseNo: 'TKD-2019-0078' },
-  { id: 'g7', name: 'Tarek Bouzid', club: 'Club Gabès TKD', ligue: 'Ligue Sud-Est', currentBelt: 'jaune', targetBelt: 'orange', beltCategory: 'couleur', examDate: '12 Avr 2026', result: 'reçu', approvalStatus: 'approuvé', coach: 'Coach Rania Hamdi', age: 11, licenseNo: 'TKD-2025-0312' },
-  { id: 'g8', name: 'Nour Hamrouni', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', currentBelt: '3dan', targetBelt: '4dan', beltCategory: 'noire', examDate: '25 Avr 2026', result: 'en attente', approvalStatus: 'en révision', coach: 'Maître Karim Jlassi', age: 32, licenseNo: 'TKD-2016-0023', notes: 'En attente de validation fédérale' },
-  { id: 'g9', name: 'Khalil Dridi', club: 'Club Sfax Sport', ligue: 'Ligue Sud', currentBelt: 'blanche', targetBelt: 'jaune', beltCategory: 'couleur', examDate: '8 Avr 2026', result: 'reçu', approvalStatus: 'approuvé', coach: 'Coach Nadia Trabelsi', age: 9, licenseNo: 'TKD-2026-0001' },
-  { id: 'g10', name: 'Ines Ferchichi', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', currentBelt: 'rouge', targetBelt: '1dan', beltCategory: 'noire', examDate: '15 Avr 2026', result: 'ajourné', approvalStatus: 'rejeté', coach: 'Maître Slim Bouaziz', age: 21, licenseNo: 'TKD-2022-0445', notes: 'Poomsae non validé — nouvelle tentative autorisée' },
-];
 
 // ─── Role Permissions ─────────────────────────────────────────────────────────
 
@@ -393,13 +379,52 @@ function CreateCandidateModal({ onClose }: CreateModalProps) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function GradesPage() {
+  const [supabase] = useState(() => createClient());
   const [activeRole, setActiveRole] = useState<RoleKey>('Fédération');
   const [beltFilter, setBeltFilter] = useState<BeltCategory | 'all'>('all');
   const [resultFilter, setResultFilter] = useState<ExamResult | 'all'>('all');
   const [search, setSearch] = useState('');
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [showCreate, setShowCreate] = useState(false);
-  const [candidates, setCandidates] = useState<Candidate[]>(mockCandidates);
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    supabase.from('grade_passages').select('*').order('created_at', { ascending: false }).then(({ data, error }) => {
+      if (cancelled) return;
+      setLoadError(!!error);
+      const beltId = (value: string | null | undefined) => {
+        const normalized = String(value ?? '').toLowerCase();
+        if (normalized.includes('jaune')) return 'jaune';
+        if (normalized.includes('orange')) return 'orange';
+        if (normalized.includes('vert')) return 'verte';
+        if (normalized.includes('bleu')) return 'bleue';
+        if (normalized.includes('rouge')) return 'rouge';
+        if (normalized.includes('dan')) return `${normalized.match(/\d+/)?.[0] ?? 1}dan`;
+        return 'blanche';
+      };
+      setCandidates((data ?? []).map((row: any) => {
+        const result: ExamResult = ['reçu', 'passed'].includes(String(row.exam_result).toLowerCase()) ? 'reçu' : ['ajourné', 'failed', 'échoué'].includes(String(row.exam_result).toLowerCase()) ? 'ajourné' : 'en attente';
+        return {
+          id: String(row.id),
+          name: String(row.candidate_name ?? ''),
+          club: String(row.club ?? ''),
+          ligue: String(row.ligue ?? ''),
+          currentBelt: beltId(row.current_belt),
+          targetBelt: beltId(row.target_belt),
+          beltCategory: String(row.target_belt ?? '').toLowerCase().includes('dan') ? 'noire' : 'couleur',
+          examDate: row.exam_date ? new Date(row.exam_date).toLocaleDateString('fr-FR') : '—',
+          result,
+          approvalStatus: result === 'reçu' ? 'approuvé' : result === 'ajourné' ? 'rejeté' : 'soumis',
+          coach: '',
+          age: 0,
+          licenseNo: String(row.license_no ?? ''),
+          notes: undefined,
+        };
+      }));
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
   const { isSuperAdmin } = useAuth();
 
   const perms = isSuperAdmin
@@ -422,10 +447,10 @@ export default function GradesPage() {
   };
 
   // Stats
-  const total = candidates.length;
-  const recus = candidates.filter((c) => c.result === 'reçu').length;
-  const enAttente = candidates.filter((c) => c.result === 'en attente').length;
-  const noires = candidates.filter((c) => c.beltCategory === 'noire').length;
+  const total = loadError ? '—' : candidates.length;
+  const recus = loadError ? '—' : candidates.filter((c) => c.result === 'reçu').length;
+  const enAttente = loadError ? '—' : candidates.filter((c) => c.result === 'en attente').length;
+  const noires = loadError ? '—' : candidates.filter((c) => c.beltCategory === 'noire').length;
 
   return (
     <div className="min-h-screen bg-navy-50/30">

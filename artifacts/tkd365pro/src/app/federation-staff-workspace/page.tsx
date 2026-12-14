@@ -116,24 +116,6 @@ const alertLevelConfig: Record<string, { icon: React.ElementType; color: string;
   info:     { icon: Bell,          color: 'text-blue-700',   bg: 'bg-blue-50',   border: 'border-blue-200' },
 };
 
-// ─── Mock fallback data ───────────────────────────────────────────────────────
-const MOCK_TRENDS: RegistrationTrend[] = [
-  { month: 'Avr', athletes: 142, clubs: 8 },
-  { month: 'Mai', athletes: 178, clubs: 11 },
-  { month: 'Jun', athletes: 203, clubs: 14 },
-  { month: 'Jul', athletes: 189, clubs: 12 },
-  { month: 'Aoû', athletes: 221, clubs: 16 },
-  { month: 'Sep', athletes: 258, clubs: 19 },
-];
-
-const MOCK_ALERTS: SystemAlert[] = [
-  { id: '1', level: 'warning',  message: '3 licences athlètes expirent dans 7 jours', timestamp: new Date(Date.now() - 3600000).toISOString(), resolved: false },
-  { id: '2', level: 'info',     message: 'Sauvegarde automatique effectuée avec succès', timestamp: new Date(Date.now() - 7200000).toISOString(), resolved: true },
-  { id: '3', level: 'critical', message: '5 dossiers d\'inscription en attente depuis +48h', timestamp: new Date(Date.now() - 172800000).toISOString(), resolved: false },
-  { id: '4', level: 'warning',  message: 'Quota inscriptions atteint à 85% pour la compétition nationale', timestamp: new Date(Date.now() - 86400000).toISOString(), resolved: false },
-  { id: '5', level: 'info',     message: 'Mise à jour classements fédéraux publiée', timestamp: new Date(Date.now() - 10800000).toISOString(), resolved: true },
-];
-
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function FederationStaffWorkspacePage() {
   const { user } = useAuth();
@@ -141,6 +123,7 @@ export default function FederationStaffWorkspacePage() {
 
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
@@ -151,12 +134,12 @@ export default function FederationStaffWorkspacePage() {
   });
   const [pendingApprovals, setPendingApprovals] = useState<PendingApproval[]>([]);
   const [events, setEvents] = useState<EventOversight[]>([]);
-  const [trends, setTrends] = useState<RegistrationTrend[]>(MOCK_TRENDS);
-  const [alerts, setAlerts] = useState<SystemAlert[]>(MOCK_ALERTS);
+  const [trends, setTrends] = useState<RegistrationTrend[]>([]);
+  const [alerts, setAlerts] = useState<SystemAlert[]>([]);
   const [approvalFilter, setApprovalFilter] = useState<string>('all');
   const [eventSearch, setEventSearch] = useState('');
 
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
 
   const fetchData = useCallback(async () => {
     try {
@@ -167,6 +150,20 @@ export default function FederationStaffWorkspacePage() {
         supabase.from('tkd_events').select('id, title, type:event_type, status, start_date:date_start, location:city, max_participants, workflow_state:status').order('date_start', { ascending: true }).limit(20),
         supabase.from('event_registrations').select('id, status:registration_status, created_at, event_id').order('created_at', { ascending: false }).limit(200),
       ]);
+      if (athletesRes.error || clubsRes.error || eventsRes.error || regsRes.error) {
+        setLoadError(true);
+        setKpis({
+          totalAthletes: 0, totalClubs: 0, activeCompetitions: 0,
+          pendingApprovals: 0, openRegistrations: 0, totalEvents: 0,
+          athletesTrend: 0, clubsTrend: 0, approvalsTrend: 0,
+        });
+        setPendingApprovals([]);
+        setEvents([]);
+        setTrends([]);
+        setAlerts([]);
+        return;
+      }
+      setLoadError(false);
 
       const totalAthletes = athletesRes.count ?? 0;
       const totalClubs = clubsRes.count ?? 0;
@@ -224,10 +221,19 @@ export default function FederationStaffWorkspacePage() {
         monthMap[key].athletes++;
       });
       const trendData = Object.entries(monthMap).slice(-6).map(([month, v]) => ({ month, ...v }));
-      if (trendData.length >= 3) setTrends(trendData);
+      setTrends(trendData);
 
     } catch {
-      // silently use mock data
+      setLoadError(true);
+      setPendingApprovals([]);
+      setEvents([]);
+      setKpis({
+        totalAthletes: 0, totalClubs: 0, activeCompetitions: 0,
+        pendingApprovals: 0, openRegistrations: 0, totalEvents: 0,
+        athletesTrend: 0, clubsTrend: 0, approvalsTrend: 0,
+      });
+      setTrends([]);
+      setAlerts([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -326,12 +332,12 @@ export default function FederationStaffWorkspacePage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Athlètes', value: kpis.totalAthletes.toLocaleString('fr-FR'), icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', trend: 'up' as const, trendVal: '+12%' },
-              { label: 'Clubs', value: kpis.totalClubs.toLocaleString('fr-FR'), icon: Building2, color: 'text-violet-600', bg: 'bg-violet-50', trend: 'up' as const, trendVal: '+5%' },
-              { label: 'Compétitions actives', value: kpis.activeCompetitions, icon: Trophy, color: 'text-amber-600', bg: 'bg-amber-50', trend: 'neutral' as const, trendVal: '—' },
-              { label: 'Approbations en attente', value: kpis.pendingApprovals, icon: Clock, color: 'text-red-600', bg: 'bg-red-50', trend: kpis.pendingApprovals > 10 ? 'down' as const : 'up' as const, trendVal: kpis.pendingApprovals > 10 ? 'Urgent' : 'OK' },
-              { label: 'Inscriptions ouvertes', value: kpis.openRegistrations, icon: FileText, color: 'text-emerald-600', bg: 'bg-emerald-50', trend: 'up' as const, trendVal: '+8%' },
-              { label: 'Événements totaux', value: kpis.totalEvents, icon: Calendar, color: 'text-sky-600', bg: 'bg-sky-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Athlètes', value: loadError ? '—' : kpis.totalAthletes.toLocaleString('fr-FR'), icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Clubs', value: loadError ? '—' : kpis.totalClubs.toLocaleString('fr-FR'), icon: Building2, color: 'text-violet-600', bg: 'bg-violet-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Compétitions actives', value: loadError ? '—' : kpis.activeCompetitions, icon: Trophy, color: 'text-amber-600', bg: 'bg-amber-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Approbations en attente', value: loadError ? '—' : kpis.pendingApprovals, icon: Clock, color: 'text-red-600', bg: 'bg-red-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Inscriptions ouvertes', value: loadError ? '—' : kpis.openRegistrations, icon: FileText, color: 'text-emerald-600', bg: 'bg-emerald-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Événements totaux', value: loadError ? '—' : kpis.totalEvents, icon: Calendar, color: 'text-sky-600', bg: 'bg-sky-50', trend: 'neutral' as const, trendVal: '—' },
             ].map((c, i) => {
               const Ic = c.icon;
               return (

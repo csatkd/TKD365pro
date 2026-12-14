@@ -22,46 +22,45 @@ interface Competition {
   location: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
+interface ScheduleRow {
+  tatami: string;
+  heure: string;
+  categorie: string;
+  discipline: string;
+  athlete1: string;
+  club1: string;
+  athlete2: string;
+  club2: string;
+  statut: string;
+}
 
-const MOCK_COMPETITIONS: Competition[] = [
-  { id: 'comp-1', name: 'Championnat National Kyorugi U18', discipline: 'Kyorugi', date: '12–14 Avr 2026', location: 'Tunis' },
-  { id: 'comp-2', name: 'Championnat National Poomsae', discipline: 'Poomsae', date: '3–4 Mai 2026', location: 'Sfax' },
-  { id: 'comp-3', name: 'Open Poomsae Ligue Nord', discipline: 'Poomsae', date: '20 Avr 2026', location: 'Bizerte' },
-  { id: 'comp-4', name: 'Coupe Interclubs Kyorugi', discipline: 'Kyorugi', date: '10 Mai 2026', location: 'Sousse' },
-  { id: 'comp-5', name: 'Open Ligue Sfax', discipline: 'Kyorugi', date: '22 Mar 2026', location: 'Sfax' },
-];
+interface BracketRow {
+  categorie: string;
+  discipline: string;
+  tour: string;
+  match: string;
+  athlete1: string;
+  club1: string;
+  ceinture1: string;
+  athlete2: string;
+  club2: string;
+  ceinture2: string;
+  vainqueur: string;
+}
 
-const MOCK_SCHEDULE = [
-  { tatami: 'Tatami 1', heure: '08:00', categorie: 'U15 -44kg F', discipline: 'Kyorugi', athlete1: 'Sarra Khelifi', club1: 'Club Bizerte TKD', athlete2: 'Rim Gharbi', club2: 'Club Gabès TKD', statut: 'Confirmé' },
-  { tatami: 'Tatami 1', heure: '08:30', categorie: 'U18 -58kg H', discipline: 'Kyorugi', athlete1: 'Ahmed Ben Ali', club1: 'Club Étoile Tunis', athlete2: 'Bilel Chaabane', club2: 'Club Monastir TKD', statut: 'Confirmé' },
-  { tatami: 'Tatami 1', heure: '09:00', categorie: 'U18 -58kg H', discipline: 'Kyorugi', athlete1: 'Karim Bouazizi', club1: 'Club Nabeul TKD', athlete2: 'BYE', club2: '—', statut: 'Confirmé' },
-  { tatami: 'Tatami 2', heure: '08:00', categorie: 'Senior -80kg H', discipline: 'Kyorugi', athlete1: 'Youssef Mansouri', club1: 'Club Sousse Elite', athlete2: 'Mohamed Jebali', club2: 'Club Kairouan TKD', statut: 'Confirmé' },
-  { tatami: 'Tatami 2', heure: '08:30', categorie: 'U18 -49kg F', discipline: 'Kyorugi', athlete1: 'Nour Hamdi', club1: 'Club Ariana TKD', athlete2: 'Ines Belhaj', club2: 'Club Gafsa TKD', statut: 'Confirmé' },
-  { tatami: 'Tatami 2', heure: '09:00', categorie: 'Senior -67kg F', discipline: 'Kyorugi', athlete1: 'Fatma Trabelsi', club1: 'Club Sfax TKD', athlete2: 'BYE', club2: '—', statut: 'En attente' },
-  { tatami: 'Tatami 3', heure: '10:00', categorie: 'U21 -57kg F', discipline: 'Poomsae', athlete1: 'Ines Belhaj', club1: 'Club Gafsa TKD', athlete2: 'Nour Hamdi', club2: 'Club Ariana TKD', statut: 'Confirmé' },
-  { tatami: 'Tatami 3', heure: '10:30', categorie: 'U21 -68kg H', discipline: 'Poomsae', athlete1: 'Mohamed Jebali', club1: 'Club Kairouan TKD', athlete2: 'Ahmed Ben Ali', club2: 'Club Étoile Tunis', statut: 'Confirmé' },
-];
-
-const MOCK_BRACKETS = [
-  { categorie: 'U18 -58kg H', discipline: 'Kyorugi', tour: 'Quart de finale', match: 'QF1', athlete1: 'Ahmed Ben Ali (1)', club1: 'Club Étoile Tunis', ceinture1: 'Noire 1er Dan', athlete2: 'Bilel Chaabane (4)', club2: 'Club Monastir TKD', ceinture2: 'Noire 2e Dan', vainqueur: 'Ahmed Ben Ali' },
-  { categorie: 'U18 -58kg H', discipline: 'Kyorugi', tour: 'Quart de finale', match: 'QF2', athlete1: 'Karim Bouazizi (2)', club1: 'Club Nabeul TKD', ceinture1: 'Noire 1er Dan', athlete2: 'BYE', club2: '—', ceinture2: '—', vainqueur: 'Karim Bouazizi' },
-  { categorie: 'U18 -58kg H', discipline: 'Kyorugi', tour: 'Demi-finale', match: 'SF1', athlete1: 'Ahmed Ben Ali (1)', club1: 'Club Étoile Tunis', ceinture1: 'Noire 1er Dan', athlete2: 'Karim Bouazizi (2)', club2: 'Club Nabeul TKD', ceinture2: 'Noire 1er Dan', vainqueur: 'Ahmed Ben Ali' },
-  { categorie: 'U18 -58kg H', discipline: 'Kyorugi', tour: 'Finale', match: 'F1', athlete1: 'Ahmed Ben Ali (1)', club1: 'Club Étoile Tunis', ceinture1: 'Noire 1er Dan', athlete2: 'Youssef Mansouri (3)', club2: 'Club Sousse Elite', ceinture2: 'Noire 2e Dan', vainqueur: 'Ahmed Ben Ali' },
-  { categorie: 'Senior -80kg H', discipline: 'Kyorugi', tour: 'Finale', match: 'F1', athlete1: 'Youssef Mansouri (1)', club1: 'Club Sousse Elite', ceinture1: 'Noire 2e Dan', athlete2: 'Mohamed Jebali (2)', club2: 'Club Kairouan TKD', ceinture2: 'Noire 1er Dan', vainqueur: 'Youssef Mansouri' },
-  { categorie: 'U15 -44kg F', discipline: 'Kyorugi', tour: 'Finale', match: 'F1', athlete1: 'Sarra Khelifi (1)', club1: 'Club Bizerte TKD', ceinture1: 'Bleue', athlete2: 'Rim Gharbi (2)', club2: 'Club Gabès TKD', ceinture2: 'Verte', vainqueur: 'Sarra Khelifi' },
-];
-
-const MOCK_RANKED_ROSTER = [
-  { rang: 1, athlete: 'Ahmed Ben Ali', licence: 'TKD-2024-001', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', categorie: 'U18 -58kg H', ceinture: 'Noire 1er Dan', points: 120, medaille: '🥇 Or', victoires: 5, defaites: 0 },
-  { rang: 2, athlete: 'Bilel Chaabane', licence: 'TKD-2024-007', club: 'Club Monastir TKD', ligue: 'Ligue Centre', categorie: 'U18 -58kg H', ceinture: 'Noire 2e Dan', points: 95, medaille: '🥈 Argent', victoires: 3, defaites: 1 },
-  { rang: 3, athlete: 'Karim Bouazizi', licence: 'TKD-2024-005', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', categorie: 'U18 -58kg H', ceinture: 'Noire 1er Dan', points: 80, medaille: '🥉 Bronze', victoires: 2, defaites: 1 },
-  { rang: 4, athlete: 'Youssef Mansouri', licence: 'TKD-2024-003', club: 'Club Sousse Elite', ligue: 'Ligue Sousse', categorie: 'Senior -80kg H', ceinture: 'Noire 2e Dan', points: 120, medaille: '🥇 Or', victoires: 4, defaites: 0 },
-  { rang: 5, athlete: 'Nour Hamdi', licence: 'TKD-2024-006', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', categorie: 'U18 -49kg F', ceinture: 'Noire 1er Dan', points: 95, medaille: '🥈 Argent', victoires: 3, defaites: 1 },
-  { rang: 6, athlete: 'Sarra Khelifi', licence: 'TKD-2024-004', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', categorie: 'U15 -44kg F', ceinture: 'Bleue', points: 120, medaille: '🥇 Or', victoires: 2, defaites: 0 },
-  { rang: 7, athlete: 'Ines Belhaj', licence: 'TKD-2024-008', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', categorie: 'U21 -57kg F', ceinture: 'Rouge', points: 80, medaille: '🥉 Bronze', victoires: 2, defaites: 1 },
-  { rang: 8, athlete: 'Mohamed Jebali', licence: 'TKD-2024-009', club: 'Club Kairouan TKD', ligue: 'Ligue Centre', categorie: 'U21 -68kg H', ceinture: 'Noire 1er Dan', points: 60, medaille: '4e', victoires: 1, defaites: 1 },
-];
+interface RankedRosterRow {
+  rang: number;
+  athlete: string;
+  licence: string;
+  club: string;
+  ligue: string;
+  categorie: string;
+  ceinture: string;
+  points: number;
+  medaille: string;
+  victoires: number;
+  defaites: number;
+}
 
 // ─── QR Code SVG Generator (pure, no external lib) ───────────────────────────
 
@@ -165,9 +164,9 @@ function openPDFWindow(html: string) {
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 
-function buildSchedulePDF(comp: Competition): string {
-  const grouped: Record<string, typeof MOCK_SCHEDULE> = {};
-  MOCK_SCHEDULE.forEach((s) => {
+function buildSchedulePDF(comp: Competition, scheduleRows: ScheduleRow[]): string {
+  const grouped: Record<string, ScheduleRow[]> = {};
+  scheduleRows.forEach((s) => {
     if (!grouped[s.tatami]) grouped[s.tatami] = [];
     grouped[s.tatami].push(s);
   });
@@ -192,10 +191,10 @@ function buildSchedulePDF(comp: Competition): string {
   `).join('');
 
   const kpis = `<div class="kpi-row">
-    <div class="kpi-box"><div class="kpi-val">${MOCK_SCHEDULE.length}</div><div class="kpi-lbl">Matchs planifiés</div></div>
+    <div class="kpi-box"><div class="kpi-val">${scheduleRows.length}</div><div class="kpi-lbl">Matchs planifiés</div></div>
     <div class="kpi-box"><div class="kpi-val">${Object.keys(grouped).length}</div><div class="kpi-lbl">Tatamis actifs</div></div>
-    <div class="kpi-box"><div class="kpi-val">${MOCK_SCHEDULE.filter(s => s.statut === 'Confirmé').length}</div><div class="kpi-lbl">Confirmés</div></div>
-    <div class="kpi-box"><div class="kpi-val">${[...new Set(MOCK_SCHEDULE.map(s => s.categorie))].length}</div><div class="kpi-lbl">Catégories</div></div>
+    <div class="kpi-box"><div class="kpi-val">${scheduleRows.filter(s => s.statut === 'Confirmé').length}</div><div class="kpi-lbl">Confirmés</div></div>
+    <div class="kpi-box"><div class="kpi-val">${[...new Set(scheduleRows.map(s => s.categorie))].length}</div><div class="kpi-lbl">Catégories</div></div>
   </div>`;
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>Horaire — ${comp.name}</title><style>${getBaseStyles()}</style></head>
@@ -211,9 +210,9 @@ function buildSchedulePDF(comp: Competition): string {
   </body></html>`;
 }
 
-function buildBracketPDF(comp: Competition): string {
-  const grouped: Record<string, typeof MOCK_BRACKETS> = {};
-  MOCK_BRACKETS.forEach((b) => {
+function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
+  const grouped: Record<string, BracketRow[]> = {};
+  bracketRows.forEach((b) => {
     if (!grouped[b.categorie]) grouped[b.categorie] = [];
     grouped[b.categorie].push(b);
   });
@@ -239,10 +238,10 @@ function buildBracketPDF(comp: Competition): string {
   `).join('');
 
   const kpis = `<div class="kpi-row">
-    <div class="kpi-box"><div class="kpi-val">${MOCK_BRACKETS.length}</div><div class="kpi-lbl">Matchs total</div></div>
+    <div class="kpi-box"><div class="kpi-val">${bracketRows.length}</div><div class="kpi-lbl">Matchs total</div></div>
     <div class="kpi-box"><div class="kpi-val">${Object.keys(grouped).length}</div><div class="kpi-lbl">Catégories</div></div>
-    <div class="kpi-box"><div class="kpi-val">${[...new Set(MOCK_BRACKETS.map(b => b.discipline))].length}</div><div class="kpi-lbl">Disciplines</div></div>
-    <div class="kpi-box"><div class="kpi-val">${MOCK_BRACKETS.filter(b => b.tour === 'Finale').length}</div><div class="kpi-lbl">Finales</div></div>
+    <div class="kpi-box"><div class="kpi-val">${[...new Set(bracketRows.map(b => b.discipline))].length}</div><div class="kpi-lbl">Disciplines</div></div>
+    <div class="kpi-box"><div class="kpi-val">${bracketRows.filter(b => b.tour === 'Finale').length}</div><div class="kpi-lbl">Finales</div></div>
   </div>`;
 
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>Brackets — ${comp.name}</title><style>${getBaseStyles()}</style></head>
@@ -258,9 +257,9 @@ function buildBracketPDF(comp: Competition): string {
   </body></html>`;
 }
 
-function buildRosterPDF(comp: Competition): string {
-  const byCategory: Record<string, typeof MOCK_RANKED_ROSTER> = {};
-  MOCK_RANKED_ROSTER.forEach((a) => {
+function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): string {
+  const byCategory: Record<string, RankedRosterRow[]> = {};
+  rosterRows.forEach((a) => {
     if (!byCategory[a.categorie]) byCategory[a.categorie] = [];
     byCategory[a.categorie].push(a);
   });
@@ -286,12 +285,12 @@ function buildRosterPDF(comp: Competition): string {
     </table>
   `).join('');
 
-  const totalGold = MOCK_RANKED_ROSTER.filter(a => a.medaille.includes('Or')).length;
-  const totalSilver = MOCK_RANKED_ROSTER.filter(a => a.medaille.includes('Argent')).length;
-  const totalBronze = MOCK_RANKED_ROSTER.filter(a => a.medaille.includes('Bronze')).length;
+  const totalGold = rosterRows.filter(a => a.medaille.includes('Or')).length;
+  const totalSilver = rosterRows.filter(a => a.medaille.includes('Argent')).length;
+  const totalBronze = rosterRows.filter(a => a.medaille.includes('Bronze')).length;
 
   const kpis = `<div class="kpi-row">
-    <div class="kpi-box"><div class="kpi-val">${MOCK_RANKED_ROSTER.length}</div><div class="kpi-lbl">Athlètes classés</div></div>
+    <div class="kpi-box"><div class="kpi-val">${rosterRows.length}</div><div class="kpi-lbl">Athlètes classés</div></div>
     <div class="kpi-box"><div class="kpi-val" style="color:#b45309">${totalGold} 🥇</div><div class="kpi-lbl">Médailles Or</div></div>
     <div class="kpi-box"><div class="kpi-val" style="color:#475569">${totalSilver} 🥈</div><div class="kpi-lbl">Médailles Argent</div></div>
     <div class="kpi-box"><div class="kpi-val" style="color:#92400e">${totalBronze} 🥉</div><div class="kpi-lbl">Médailles Bronze</div></div>
@@ -321,7 +320,10 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode; color: string }[]
 
 // ─── Preview Components ───────────────────────────────────────────────────────
 
-function SchedulePreview() {
+function SchedulePreview({ rows, failed, loading }: { rows: ScheduleRow[]; failed: boolean; loading: boolean }) {
+  if (loading) return <div className="py-10 text-center text-xs text-navy-400">Chargement de l&apos;horaire…</div>;
+  if (failed) return <div className="py-10 text-center text-xs text-red-500">Impossible de charger l&apos;horaire de cette compétition.</div>;
+  if (rows.length === 0) return <div className="py-10 text-center text-xs text-navy-400">Aucun match planifié pour cette compétition.</div>;
   return (
     <div className="overflow-x-auto rounded-xl border border-navy-100">
       <table className="w-full text-xs">
@@ -333,7 +335,7 @@ function SchedulePreview() {
           </tr>
         </thead>
         <tbody>
-          {MOCK_SCHEDULE.map((s, i) => (
+          {rows.map((s, i) => (
             <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-navy-50/40'}>
               <td className="px-3 py-2 text-navy-700 border-b border-navy-50 font-600">{s.tatami}</td>
               <td className="px-3 py-2 text-navy-700 border-b border-navy-50 font-700 text-blue-700">{s.heure}</td>
@@ -354,7 +356,10 @@ function SchedulePreview() {
   );
 }
 
-function BracketPreview() {
+function BracketPreview({ rows, failed, loading }: { rows: BracketRow[]; failed: boolean; loading: boolean }) {
+  if (loading) return <div className="py-10 text-center text-xs text-navy-400">Chargement des brackets…</div>;
+  if (failed) return <div className="py-10 text-center text-xs text-red-500">Impossible de charger les brackets de cette compétition.</div>;
+  if (rows.length === 0) return <div className="py-10 text-center text-xs text-navy-400">Aucun bracket enregistré pour cette compétition.</div>;
   return (
     <div className="overflow-x-auto rounded-xl border border-navy-100">
       <table className="w-full text-xs">
@@ -366,16 +371,16 @@ function BracketPreview() {
           </tr>
         </thead>
         <tbody>
-          {MOCK_BRACKETS.map((b, i) => (
+          {rows.map((b, i) => (
             <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-navy-50/40'}>
               <td className="px-3 py-2 text-navy-700 border-b border-navy-50 font-600">{b.categorie}</td>
               <td className="px-3 py-2 border-b border-navy-50">
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-600 ${b.tour === 'Finale' ? 'bg-amber-50 text-amber-700' : b.tour === 'Demi-finale' ? 'bg-blue-50 text-blue-700' : 'bg-navy-50 text-navy-600'}`}>{b.tour}</span>
               </td>
               <td className="px-3 py-2 text-navy-500 border-b border-navy-50">{b.match}</td>
-              <td className={`px-3 py-2 border-b border-navy-50 ${b.vainqueur === b.athlete1.split(' (')[0] ? 'text-emerald-700 font-600' : 'text-navy-700'}`}>{b.athlete1}</td>
-              <td className={`px-3 py-2 border-b border-navy-50 ${b.athlete2 === 'BYE' ? 'text-navy-400 italic' : b.vainqueur === b.athlete2.split(' (')[0] ? 'text-emerald-700 font-600' : 'text-navy-700'}`}>{b.athlete2}</td>
-              <td className="px-3 py-2 border-b border-navy-50 text-emerald-700 font-700">{b.vainqueur}</td>
+              <td className={`px-3 py-2 border-b border-navy-50 ${b.vainqueur && b.vainqueur === b.athlete1.split(' (')[0] ? 'text-emerald-700 font-600' : 'text-navy-700'}`}>{b.athlete1}</td>
+              <td className={`px-3 py-2 border-b border-navy-50 ${b.athlete2 === 'BYE' ? 'text-navy-400 italic' : b.vainqueur && b.vainqueur === b.athlete2.split(' (')[0] ? 'text-emerald-700 font-600' : 'text-navy-700'}`}>{b.athlete2}</td>
+              <td className="px-3 py-2 border-b border-navy-50 text-emerald-700 font-700">{b.vainqueur || '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -384,7 +389,10 @@ function BracketPreview() {
   );
 }
 
-function RosterPreview() {
+function RosterPreview({ rows, failed, loading }: { rows: RankedRosterRow[]; failed: boolean; loading: boolean }) {
+  if (loading) return <div className="py-10 text-center text-xs text-navy-400">Chargement du roster classé…</div>;
+  if (failed) return <div className="py-10 text-center text-xs text-red-500">Impossible de charger le classement de cette compétition.</div>;
+  if (rows.length === 0) return <div className="py-10 text-center text-xs text-navy-400">Aucun athlète classé pour cette compétition.</div>;
   return (
     <div className="overflow-x-auto rounded-xl border border-navy-100">
       <table className="w-full text-xs">
@@ -396,7 +404,7 @@ function RosterPreview() {
           </tr>
         </thead>
         <tbody>
-          {MOCK_RANKED_ROSTER.map((a, i) => (
+          {rows.map((a, i) => (
             <tr key={i} className={i % 2 === 0 ? 'bg-white' : 'bg-navy-50/40'}>
               <td className="px-3 py-2 border-b border-navy-50">
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-navy-800 text-white text-[10px] font-700">{a.rang}</span>
@@ -424,15 +432,24 @@ function RosterPreview() {
 
 export default function CompetitionExportsEnhancedPage() {
   const { profile } = useAuth();
-  const { showToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
+  const showToast = useCallback((msg: string, type: 'success' | 'error' | 'warning') => addToast(type, msg), [addToast]);
   const perms = getPermissions(profile?.role, profile?.is_super_admin);
   const canAccess = perms.canAccessAdminGroup || perms.canExportData;
 
   const [activeTab, setActiveTab] = useState<TabId>('schedule');
-  const [selectedCompetition, setSelectedCompetition] = useState<string>(MOCK_COMPETITIONS[0].id);
-  const [competitions, setCompetitions] = useState<Competition[]>(MOCK_COMPETITIONS);
+  const [selectedCompetition, setSelectedCompetition] = useState<string>('');
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [compDropdownOpen, setCompDropdownOpen] = useState(false);
   const [qrVisible, setQrVisible] = useState(false);
+
+  const [scheduleRows, setScheduleRows] = useState<ScheduleRow[] | null>(null);
+  const [bracketRows, setBracketRows] = useState<BracketRow[] | null>(null);
+  const [rosterRows, setRosterRows] = useState<RankedRosterRow[] | null>(null);
+  const [scheduleError, setScheduleError] = useState(false);
+  const [bracketError, setBracketError] = useState(false);
+  const [rosterError, setRosterError] = useState(false);
+  const [loadingData, setLoadingData] = useState(false);
 
   // Export statuses
   const [scheduleStatus, setScheduleStatus] = useState<ExportStatus>('idle');
@@ -449,22 +466,123 @@ export default function CompetitionExportsEnhancedPage() {
       .from('competitions')
       .select('id, name, discipline:comp_type, start_date:date_start, location')
       .order('date_start', { ascending: false })
-      .then(({ data }) => {
-        if (data && data.length > 0) {
-          const mapped: Competition[] = data.map((c) => ({
-            id: c.id,
-            name: c.name,
-            discipline: c.discipline ?? '—',
-            date: c.start_date ? new Date(c.start_date).toLocaleDateString('fr-FR') : '—',
-            location: c.location ?? '—',
-          }));
-          setCompetitions(mapped);
-          setSelectedCompetition(mapped[0].id);
+      .then(({ data, error }) => {
+        if (error) {
+          setCompetitions([]);
+          return;
         }
+        const mapped: Competition[] = (data ?? []).map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          discipline: c.discipline ?? '—',
+          date: c.start_date ? new Date(c.start_date).toLocaleDateString('fr-FR') : '—',
+          location: c.location ?? '—',
+        }));
+        setCompetitions(mapped);
+        if (mapped.length > 0) setSelectedCompetition(mapped[0].id);
       });
   }, []);
 
-  const selectedComp = competitions.find((c) => c.id === selectedCompetition) ?? competitions[0];
+  const selectedComp = competitions.find((c) => c.id === selectedCompetition) ?? competitions[0] ?? null;
+
+  useEffect(() => {
+    if (!selectedCompetition) {
+      setScheduleRows([]);
+      setBracketRows([]);
+      setRosterRows([]);
+      setScheduleError(false);
+      setBracketError(false);
+      setRosterError(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingData(true);
+    const supabase = createClient();
+    const medalMap: Record<number, string> = { 1: '🥇 Or', 2: '🥈 Argent', 3: '🥉 Bronze' };
+
+    Promise.all([
+      supabase
+        .from('tatami_match_slots')
+        .select('id, tatami_number, category_name, match_id, red_athlete, blue_athlete, round_name, scheduled_time, slot_status')
+        .eq('competition_id', selectedCompetition)
+        .order('tatami_number')
+        .order('scheduled_time'),
+      supabase
+        .from('competition_final_results')
+        .select('final_rank, athlete_name, athlete_club, category_name, total_score, event_type')
+        .eq('competition_id', selectedCompetition)
+        .order('final_rank', { ascending: true }),
+    ]).then(([slotsRes, resultsRes]) => {
+      if (cancelled) return;
+      if (slotsRes.error) {
+        setScheduleError(true);
+        setBracketError(true);
+        setScheduleRows(null);
+        setBracketRows(null);
+      } else {
+        setScheduleError(false);
+        setBracketError(false);
+        const slots = slotsRes.data ?? [];
+        const disc = selectedComp?.discipline ?? '—';
+        setScheduleRows(
+          slots.map((s: any) => ({
+            tatami: s.tatami_number ? `Tatami ${s.tatami_number}` : 'Tatami',
+            heure: s.scheduled_time ? String(s.scheduled_time).slice(0, 5) : '—',
+            categorie: s.category_name ?? '—',
+            discipline: disc,
+            athlete1: s.red_athlete ?? '—',
+            club1: '—',
+            athlete2: s.blue_athlete ?? 'BYE',
+            club2: '—',
+            statut: s.slot_status === 'completed' || s.slot_status === 'scheduled' ? 'Confirmé' : 'En attente',
+          })),
+        );
+        setBracketRows(
+          slots.map((s: any, idx: number) => ({
+            categorie: s.category_name ?? '—',
+            discipline: disc,
+            tour: s.round_name ?? 'Tour',
+            match: s.match_id ? String(s.match_id) : `M${idx + 1}`,
+            athlete1: s.red_athlete ?? '—',
+            club1: '—',
+            ceinture1: '—',
+            athlete2: s.blue_athlete ?? 'BYE',
+            club2: '—',
+            ceinture2: '—',
+            vainqueur: '',
+          })),
+        );
+      }
+
+      if (resultsRes.error) {
+        setRosterError(true);
+        setRosterRows(null);
+      } else {
+        setRosterError(false);
+        setRosterRows(
+          (resultsRes.data ?? []).map((r: any, idx: number) => {
+            const rank = (r.final_rank as number | null) ?? idx + 1;
+            return {
+              rang: rank,
+              athlete: r.athlete_name ?? '—',
+              licence: '—',
+              club: r.athlete_club ?? '—',
+              ligue: '—',
+              categorie: r.category_name ?? '—',
+              ceinture: '—',
+              points: Number(r.total_score ?? 0),
+              medaille: medalMap[rank] ?? `${rank}e`,
+              victoires: 0,
+              defaites: 0,
+            };
+          }),
+        );
+      }
+      setLoadingData(false);
+    });
+
+    return () => { cancelled = true; };
+  }, [selectedCompetition, selectedComp?.discipline]);
 
   useEffect(() => {
     if (selectedComp) {
@@ -474,10 +592,18 @@ export default function CompetitionExportsEnhancedPage() {
   }, [selectedComp]);
 
   const handleSchedulePDF = useCallback(async () => {
+    if (!selectedComp || scheduleError) {
+      showToast('Impossible de générer le PDF Horaire : données indisponibles.', 'error');
+      return;
+    }
+    const rows = scheduleRows ?? [];
+    if (rows.length === 0) {
+      showToast('Aucun match planifié à exporter. Aucun fichier généré.', 'warning');
+      return;
+    }
     setScheduleStatus('loading');
-    await new Promise(r => setTimeout(r, 800));
     try {
-      openPDFWindow(buildSchedulePDF(selectedComp));
+      openPDFWindow(buildSchedulePDF(selectedComp, rows));
       setScheduleStatus('done');
       showToast('PDF Horaire ouvert dans un nouvel onglet', 'success');
       setTimeout(() => setScheduleStatus('idle'), 3000);
@@ -486,13 +612,21 @@ export default function CompetitionExportsEnhancedPage() {
       showToast('Erreur génération PDF Horaire', 'error');
       setTimeout(() => setScheduleStatus('idle'), 3000);
     }
-  }, [selectedComp, showToast]);
+  }, [selectedComp, scheduleRows, scheduleError, showToast]);
 
   const handleBracketPDF = useCallback(async () => {
+    if (!selectedComp || bracketError) {
+      showToast('Impossible de générer le PDF Brackets : données indisponibles.', 'error');
+      return;
+    }
+    const rows = bracketRows ?? [];
+    if (rows.length === 0) {
+      showToast('Aucun bracket à exporter. Aucun fichier généré.', 'warning');
+      return;
+    }
     setBracketStatus('loading');
-    await new Promise(r => setTimeout(r, 800));
     try {
-      openPDFWindow(buildBracketPDF(selectedComp));
+      openPDFWindow(buildBracketPDF(selectedComp, rows));
       setBracketStatus('done');
       showToast('PDF Brackets ouvert dans un nouvel onglet', 'success');
       setTimeout(() => setBracketStatus('idle'), 3000);
@@ -501,13 +635,21 @@ export default function CompetitionExportsEnhancedPage() {
       showToast('Erreur génération PDF Brackets', 'error');
       setTimeout(() => setBracketStatus('idle'), 3000);
     }
-  }, [selectedComp, showToast]);
+  }, [selectedComp, bracketRows, bracketError, showToast]);
 
   const handleRosterPDF = useCallback(async () => {
+    if (!selectedComp || rosterError) {
+      showToast('Impossible de générer le PDF Roster : données indisponibles.', 'error');
+      return;
+    }
+    const rows = rosterRows ?? [];
+    if (rows.length === 0) {
+      showToast('Aucun athlète classé à exporter. Aucun fichier généré.', 'warning');
+      return;
+    }
     setRosterStatus('loading');
-    await new Promise(r => setTimeout(r, 800));
     try {
-      openPDFWindow(buildRosterPDF(selectedComp));
+      openPDFWindow(buildRosterPDF(selectedComp, rows));
       setRosterStatus('done');
       showToast('PDF Roster Classé ouvert dans un nouvel onglet', 'success');
       setTimeout(() => setRosterStatus('idle'), 3000);
@@ -516,31 +658,43 @@ export default function CompetitionExportsEnhancedPage() {
       showToast('Erreur génération PDF Roster', 'error');
       setTimeout(() => setRosterStatus('idle'), 3000);
     }
-  }, [selectedComp, showToast]);
+  }, [selectedComp, rosterRows, rosterError, showToast]);
 
   const handleBatchDownload = useCallback(async () => {
+    if (!selectedComp) {
+      showToast('Aucune compétition sélectionnée. Aucun fichier généré.', 'warning');
+      return;
+    }
+    const sRows = scheduleRows ?? [];
+    const bRows = bracketRows ?? [];
+    const rRows = rosterRows ?? [];
+    const docs: { label: string; html: string }[] = [];
+    if (!scheduleError && sRows.length > 0) docs.push({ label: 'Horaire', html: buildSchedulePDF(selectedComp, sRows) });
+    if (!bracketError && bRows.length > 0) docs.push({ label: 'Brackets', html: buildBracketPDF(selectedComp, bRows) });
+    if (!rosterError && rRows.length > 0) docs.push({ label: 'Roster Classé', html: buildRosterPDF(selectedComp, rRows) });
+
+    if (docs.length === 0) {
+      showToast('Aucune donnée disponible à exporter pour cette compétition. Aucun fichier généré.', 'warning');
+      return;
+    }
+
     setBatchStatus('loading');
     setBatchProgress(0);
     try {
-      await new Promise(r => setTimeout(r, 600));
-      setBatchProgress(33);
-      openPDFWindow(buildSchedulePDF(selectedComp));
-      await new Promise(r => setTimeout(r, 500));
-      setBatchProgress(66);
-      openPDFWindow(buildBracketPDF(selectedComp));
-      await new Promise(r => setTimeout(r, 500));
-      setBatchProgress(100);
-      openPDFWindow(buildRosterPDF(selectedComp));
-      await new Promise(r => setTimeout(r, 300));
+      for (let i = 0; i < docs.length; i++) {
+        openPDFWindow(docs[i].html);
+        setBatchProgress(Math.round(((i + 1) / docs.length) * 100));
+        await new Promise((r) => setTimeout(r, 300));
+      }
       setBatchStatus('done');
-      showToast('3 documents PDF ouverts — Horaire, Brackets & Roster Classé', 'success');
+      showToast(`${docs.length} document(s) PDF ouvert(s) — ${docs.map((d) => d.label).join(', ')}`, 'success');
       setTimeout(() => { setBatchStatus('idle'); setBatchProgress(0); }, 4000);
     } catch {
       setBatchStatus('error');
       showToast('Erreur lors du téléchargement en lot', 'error');
       setTimeout(() => { setBatchStatus('idle'); setBatchProgress(0); }, 3000);
     }
-  }, [selectedComp, showToast]);
+  }, [selectedComp, scheduleRows, bracketRows, rosterRows, scheduleError, bracketError, rosterError, showToast]);
 
   if (!canAccess) {
     return (
@@ -562,7 +716,7 @@ export default function CompetitionExportsEnhancedPage() {
   return (
     <div className="min-h-screen bg-navy-50 flex flex-col">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-6">
 
@@ -705,10 +859,10 @@ export default function CompetitionExportsEnhancedPage() {
               <div className="px-5 py-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
                   {[
-                    { label: 'Matchs planifiés', value: MOCK_SCHEDULE.length, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-                    { label: 'Tatamis actifs', value: [...new Set(MOCK_SCHEDULE.map(s => s.tatami))].length, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' },
-                    { label: 'Confirmés', value: MOCK_SCHEDULE.filter(s => s.statut === 'Confirmé').length, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
-                    { label: 'Catégories', value: [...new Set(MOCK_SCHEDULE.map(s => s.categorie))].length, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+                    { label: 'Matchs planifiés', value: scheduleError || scheduleRows === null ? '—' : scheduleRows.length, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+                    { label: 'Tatamis actifs', value: scheduleError || scheduleRows === null ? '—' : [...new Set(scheduleRows.map(s => s.tatami))].length, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' },
+                    { label: 'Confirmés', value: scheduleError || scheduleRows === null ? '—' : scheduleRows.filter(s => s.statut === 'Confirmé').length, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+                    { label: 'Catégories', value: scheduleError || scheduleRows === null ? '—' : [...new Set(scheduleRows.map(s => s.categorie))].length, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
                   ].map(kpi => (
                     <div key={kpi.label} className={`rounded-xl border ${kpi.border} ${kpi.bg} px-4 py-3`}>
                       <p className="text-[11px] text-navy-500 mb-0.5">{kpi.label}</p>
@@ -720,7 +874,7 @@ export default function CompetitionExportsEnhancedPage() {
                   <Clock size={13} className="text-navy-400" />
                   <span className="text-xs font-600 text-navy-500 uppercase tracking-wide">Aperçu Horaire par Tatami</span>
                 </div>
-                <SchedulePreview />
+                <SchedulePreview rows={scheduleRows ?? []} failed={scheduleError} loading={loadingData} />
               </div>
               <div className="px-5 py-3 border-t border-navy-100 bg-navy-50/30 flex items-center gap-2">
                 <Shield size={12} className="text-navy-400 shrink-0" />
@@ -750,10 +904,10 @@ export default function CompetitionExportsEnhancedPage() {
               <div className="px-5 py-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
                   {[
-                    { label: 'Matchs total', value: MOCK_BRACKETS.length, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' },
-                    { label: 'Catégories', value: [...new Set(MOCK_BRACKETS.map(b => b.categorie))].length, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-                    { label: 'Disciplines', value: [...new Set(MOCK_BRACKETS.map(b => b.discipline))].length, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
-                    { label: 'Finales', value: MOCK_BRACKETS.filter(b => b.tour === 'Finale').length, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+                    { label: 'Matchs total', value: bracketError || bracketRows === null ? '—' : bracketRows.length, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-200' },
+                    { label: 'Catégories', value: bracketError || bracketRows === null ? '—' : [...new Set(bracketRows.map(b => b.categorie))].length, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+                    { label: 'Disciplines', value: bracketError || bracketRows === null ? '—' : [...new Set(bracketRows.map(b => b.discipline))].length, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+                    { label: 'Finales', value: bracketError || bracketRows === null ? '—' : bracketRows.filter(b => b.tour === 'Finale').length, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
                   ].map(kpi => (
                     <div key={kpi.label} className={`rounded-xl border ${kpi.border} ${kpi.bg} px-4 py-3`}>
                       <p className="text-[11px] text-navy-500 mb-0.5">{kpi.label}</p>
@@ -765,7 +919,7 @@ export default function CompetitionExportsEnhancedPage() {
                   <Layers size={13} className="text-navy-400" />
                   <span className="text-xs font-600 text-navy-500 uppercase tracking-wide">Aperçu Brackets par Catégorie</span>
                 </div>
-                <BracketPreview />
+                <BracketPreview rows={bracketRows ?? []} failed={bracketError} loading={loadingData} />
               </div>
               <div className="px-5 py-3 border-t border-navy-100 bg-navy-50/30 flex items-center gap-2">
                 <Shield size={12} className="text-navy-400 shrink-0" />
@@ -795,10 +949,10 @@ export default function CompetitionExportsEnhancedPage() {
               <div className="px-5 py-4">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
                   {[
-                    { label: 'Athlètes classés', value: MOCK_RANKED_ROSTER.length, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
-                    { label: 'Médailles Or', value: `${MOCK_RANKED_ROSTER.filter(a => a.medaille.includes('Or')).length} 🥇`, color: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-200' },
-                    { label: 'Médailles Argent', value: `${MOCK_RANKED_ROSTER.filter(a => a.medaille.includes('Argent')).length} 🥈`, color: 'text-slate-600', bg: 'bg-slate-50', border: 'border-slate-200' },
-                    { label: 'Médailles Bronze', value: `${MOCK_RANKED_ROSTER.filter(a => a.medaille.includes('Bronze')).length} 🥉`, color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200' },
+                    { label: 'Athlètes classés', value: rosterError || rosterRows === null ? '—' : rosterRows.length, color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
+                    { label: 'Médailles Or', value: rosterError || rosterRows === null ? '—' : `${rosterRows.filter(a => a.medaille.includes('Or')).length} 🥇`, color: 'text-yellow-700', bg: 'bg-yellow-50', border: 'border-yellow-200' },
+                    { label: 'Médailles Argent', value: rosterError || rosterRows === null ? '—' : `${rosterRows.filter(a => a.medaille.includes('Argent')).length} 🥈`, color: 'text-slate-600', bg: 'bg-slate-50', border: 'border-slate-200' },
+                    { label: 'Médailles Bronze', value: rosterError || rosterRows === null ? '—' : `${rosterRows.filter(a => a.medaille.includes('Bronze')).length} 🥉`, color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200' },
                   ].map(kpi => (
                     <div key={kpi.label} className={`rounded-xl border ${kpi.border} ${kpi.bg} px-4 py-3`}>
                       <p className="text-[11px] text-navy-500 mb-0.5">{kpi.label}</p>
@@ -810,7 +964,7 @@ export default function CompetitionExportsEnhancedPage() {
                   <Star size={13} className="text-navy-400" />
                   <span className="text-xs font-600 text-navy-500 uppercase tracking-wide">Aperçu Roster Classé par Rang</span>
                 </div>
-                <RosterPreview />
+                <RosterPreview rows={rosterRows ?? []} failed={rosterError} loading={loadingData} />
               </div>
               <div className="px-5 py-3 border-t border-navy-100 bg-navy-50/30 flex items-center gap-2">
                 <Shield size={12} className="text-navy-400 shrink-0" />
@@ -864,7 +1018,7 @@ export default function CompetitionExportsEnhancedPage() {
                       desc: 'Planning complet par tatami avec créneaux horaires, catégories et statuts.',
                       color: 'border-blue-200 bg-blue-50',
                       badge: 'bg-blue-100 text-blue-700',
-                      items: [`${MOCK_SCHEDULE.length} matchs`, `${[...new Set(MOCK_SCHEDULE.map(s => s.tatami))].length} tatamis`, 'QR code intégré'],
+                      items: [scheduleError || scheduleRows === null ? '— matchs' : `${scheduleRows.length} matchs`, scheduleError || scheduleRows === null ? '— tatamis' : `${[...new Set(scheduleRows.map(s => s.tatami))].length} tatamis`, 'QR code intégré'],
                     },
                     {
                       icon: <Layers size={20} className="text-purple-600" />,
@@ -872,7 +1026,7 @@ export default function CompetitionExportsEnhancedPage() {
                       desc: 'Tableaux d\'élimination par catégorie et discipline avec seeds et vainqueurs.',
                       color: 'border-purple-200 bg-purple-50',
                       badge: 'bg-purple-100 text-purple-700',
-                      items: [`${MOCK_BRACKETS.length} matchs`, `${[...new Set(MOCK_BRACKETS.map(b => b.categorie))].length} catégories`, 'Seeds & ceintures'],
+                      items: [bracketError || bracketRows === null ? '— matchs' : `${bracketRows.length} matchs`, bracketError || bracketRows === null ? '— catégories' : `${[...new Set(bracketRows.map(b => b.categorie))].length} catégories`, 'Seeds & ceintures'],
                     },
                     {
                       icon: <Medal size={20} className="text-amber-600" />,
@@ -880,7 +1034,7 @@ export default function CompetitionExportsEnhancedPage() {
                       desc: 'Liste complète des athlètes classés par rang, points, médailles et catégorie.',
                       color: 'border-amber-200 bg-amber-50',
                       badge: 'bg-amber-100 text-amber-700',
-                      items: [`${MOCK_RANKED_ROSTER.length} athlètes`, 'Classement officiel', 'Palmarès médailles'],
+                      items: [rosterError || rosterRows === null ? '— athlètes' : `${rosterRows.length} athlètes`, 'Classement officiel', 'Palmarès médailles'],
                     },
                   ].map((doc) => (
                     <div key={doc.title} className={`rounded-2xl border ${doc.color} p-4`}>

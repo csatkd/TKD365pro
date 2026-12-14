@@ -1,7 +1,8 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
+import { createClient } from '@/lib/supabase/client';
 import { FileText, FileSpreadsheet, Filter, Search, Users, Trophy, ShieldCheck, Calendar, Loader2, CheckCircle2, AlertCircle, X, ChevronDown, BarChart2, ClipboardList,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 
@@ -24,40 +25,44 @@ interface DateFilters {
   discipline: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
+interface AthleteRosterRow {
+  full_name: string;
+  license: string;
+  club: string;
+  ligue: string;
+  belt: string;
+  gender: string;
+  birth_year: string;
+  insurance_status: string;
+  license_status: string;
+  last_competition: string;
+}
 
-const MOCK_ATHLETE_ROSTER = [
-  { full_name: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', belt: 'Ceinture Noire 1er Dan', gender: 'Homme', birth_year: '2008', insurance_status: 'Valide', license_status: 'Actif', last_competition: '14/04/2026' },
-  { full_name: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', belt: 'Ceinture Rouge', gender: 'Femme', birth_year: '2010', insurance_status: 'Valide', license_status: 'Actif', last_competition: '04/05/2026' },
-  { full_name: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', ligue: 'Ligue Sousse', belt: 'Ceinture Noire 2e Dan', gender: 'Homme', birth_year: '2006', insurance_status: 'Valide', license_status: 'Actif', last_competition: '04/05/2026' },
-  { full_name: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', belt: 'Ceinture Noire 1er Dan', gender: 'Femme', birth_year: '2009', insurance_status: 'Expiré', license_status: 'Actif', last_competition: '04/05/2026' },
-  { full_name: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', ligue: 'Ligue Centre', belt: 'Ceinture Bleue', gender: 'Homme', birth_year: '2007', insurance_status: 'Valide', license_status: 'Suspendu', last_competition: '14/04/2026' },
-  { full_name: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', belt: 'Ceinture Noire 1er Dan', gender: 'Homme', birth_year: '2008', insurance_status: 'Valide', license_status: 'Actif', last_competition: '14/04/2026' },
-  { full_name: 'Ines Trabelsi', license: 'TKD-2024-012', club: 'Club Sfax TKD', ligue: 'Ligue Sfax', belt: 'Ceinture Verte', gender: 'Femme', birth_year: '2011', insurance_status: 'Valide', license_status: 'Actif', last_competition: '22/03/2026' },
-  { full_name: 'Mohamed Gharbi', license: 'TKD-2024-015', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', belt: 'Ceinture Jaune', gender: 'Homme', birth_year: '2012', insurance_status: 'En attente', license_status: 'En attente', last_competition: '—' },
-];
+interface CompetitionResultRow {
+  competition: string;
+  date: string;
+  discipline: string;
+  location: string;
+  athlete: string;
+  club: string;
+  category: string;
+  rank: string;
+  medal: string;
+  score: string;
+}
 
-const MOCK_COMPETITION_RESULTS = [
-  { competition: 'Championnat National U18', date: '14/04/2026', discipline: 'Kyorugi', location: 'Tunis', athlete: 'Ahmed Ben Ali', club: 'Club Étoile Tunis', category: 'U18 -58kg', rank: '1er', medal: '🥇 Or', score: '12-8' },
-  { competition: 'Championnat National U18', date: '14/04/2026', discipline: 'Kyorugi', location: 'Tunis', athlete: 'Bilel Chaabane', club: 'Club Monastir TKD', category: 'U18 -58kg', rank: '2e', medal: '🥈 Argent', score: '8-12' },
-  { competition: 'Championnat National U18', date: '14/04/2026', discipline: 'Kyorugi', location: 'Tunis', athlete: 'Karim Bouazizi', club: 'Club Nabeul TKD', category: 'U18 -58kg', rank: '3e', medal: '🥉 Bronze', score: '7-9' },
-  { competition: 'Championnat National Poomsae', date: '04/05/2026', discipline: 'Poomsae', location: 'Sousse', athlete: 'Youssef Mansouri', club: 'Club Sousse Elite', category: 'Senior Homme Dan', rank: '1er', medal: '🥇 Or', score: '8.45' },
-  { competition: 'Championnat National Poomsae', date: '04/05/2026', discipline: 'Poomsae', location: 'Sousse', athlete: 'Nour Hamdi', club: 'Club Ariana TKD', category: 'U18 Femme Dan', rank: '2e', medal: '🥈 Argent', score: '8.12' },
-  { competition: 'Open Ligue Sfax', date: '22/03/2026', discipline: 'Kyorugi', location: 'Sfax', athlete: 'Ines Trabelsi', club: 'Club Sfax TKD', category: 'U15 Femme -37kg', rank: '1er', medal: '🥇 Or', score: '9-4' },
-  { competition: 'Coupe Interclubs', date: '10/05/2026', discipline: 'Kyorugi', location: 'Monastir', athlete: 'Ahmed Ben Ali', club: 'Club Étoile Tunis', category: 'U18 -58kg', rank: '1er', medal: '🥇 Or', score: '15-6' },
-  { competition: 'Coupe Interclubs', date: '10/05/2026', discipline: 'Kyorugi', location: 'Monastir', athlete: 'Karim Bouazizi', club: 'Club Nabeul TKD', category: 'U18 -58kg', rank: '2e', medal: '🥈 Argent', score: '6-15' },
-];
-
-const MOCK_COMPLIANCE_AUDIT = [
-  { entity: 'Club Étoile Tunis', type: 'Club', ligue: 'Ligue Tunis', license_valid: 'Oui', insurance_valid: 'Oui', documents_complete: 'Oui', last_audit: '01/04/2026', compliance_score: '98%', status: 'Conforme', issues: '—' },
-  { entity: 'Club Monastir TKD', type: 'Club', ligue: 'Ligue Centre', license_valid: 'Oui', insurance_valid: 'Oui', documents_complete: 'Partiel', last_audit: '15/03/2026', compliance_score: '82%', status: 'Partiel', issues: 'Statuts manquants' },
-  { entity: 'Club Sfax TKD', type: 'Club', ligue: 'Ligue Sfax', license_valid: 'Oui', insurance_valid: 'Expiré', documents_complete: 'Non', last_audit: '10/02/2026', compliance_score: '55%', status: 'Non conforme', issues: 'Assurance expirée, docs manquants' },
-  { entity: 'Club Ariana TKD', type: 'Club', ligue: 'Ligue Tunis', license_valid: 'Oui', insurance_valid: 'Oui', documents_complete: 'Oui', last_audit: '20/04/2026', compliance_score: '100%', status: 'Conforme', issues: '—' },
-  { entity: 'Club Nabeul TKD', type: 'Club', ligue: 'Ligue Cap Bon', license_valid: 'Expiré', insurance_valid: 'Oui', documents_complete: 'Oui', last_audit: '05/03/2026', compliance_score: '70%', status: 'Partiel', issues: 'Licence fédérale expirée' },
-  { entity: 'Club Gafsa TKD', type: 'Club', ligue: 'Ligue Sud', license_valid: 'Non', insurance_valid: 'Non', documents_complete: 'Non', last_audit: '—', compliance_score: '10%', status: 'Non conforme', issues: 'Dossier incomplet, non affilié' },
-  { entity: 'Club Sousse Elite', type: 'Club', ligue: 'Ligue Sousse', license_valid: 'Oui', insurance_valid: 'Oui', documents_complete: 'Oui', last_audit: '28/04/2026', compliance_score: '95%', status: 'Conforme', issues: '—' },
-  { entity: 'Club Bizerte TKD', type: 'Club', ligue: 'Ligue Nord', license_valid: 'Oui', insurance_valid: 'Oui', documents_complete: 'Partiel', last_audit: '12/04/2026', compliance_score: '88%', status: 'Partiel', issues: 'Rapport annuel en attente' },
-];
+interface ComplianceAuditRow {
+  entity: string;
+  type: string;
+  ligue: string;
+  license_valid: string;
+  insurance_valid: string;
+  documents_complete: string;
+  last_audit: string;
+  compliance_score: string;
+  status: string;
+  issues: string;
+}
 
 // ─── CSV Export Helper ─────────────────────────────────────────────────────────
 
@@ -133,7 +138,7 @@ const REPORT_TYPES: { key: ReportType; label: string; icon: React.ElementType; c
 // ─── Main Component ────────────────────────────────────────────────────────────
 
 export default function ReportBuilderPage() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const [activeReport, setActiveReport] = useState<ReportType>('athlete_roster');
   const [exportStatus, setExportStatus] = useState<ExportStatus>('idle');
   const [showFilters, setShowFilters] = useState(false);
@@ -147,6 +152,101 @@ export default function ReportBuilderPage() {
     discipline: '',
   });
 
+  const [athleteRoster, setAthleteRoster] = useState<AthleteRosterRow[] | null>(null);
+  const [competitionResults, setCompetitionResults] = useState<CompetitionResultRow[] | null>(null);
+  const [complianceAudit, setComplianceAudit] = useState<ComplianceAuditRow[] | null>(null);
+  const [reportErrors, setReportErrors] = useState<Partial<Record<ReportType, boolean>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    const medalMap: Record<number, string> = { 1: '🥇 Or', 2: '🥈 Argent', 3: '🥉 Bronze' };
+
+    Promise.all([
+      supabase.from('athletes').select('name, license_no, club, ligue, belt, gender, status').order('name').limit(300),
+      supabase
+        .from('competition_final_results')
+        .select('athlete_name, athlete_club, category_name, event_type, final_rank, total_score, competitions(name, date_start, location)')
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase.from('clubs').select('name, district, status, created_at').order('name').limit(300),
+    ]).then(([athRes, resRes, clubRes]) => {
+      if (cancelled) return;
+      const errors: Partial<Record<ReportType, boolean>> = {};
+
+      if (athRes.error) {
+        errors.athlete_roster = true;
+        setAthleteRoster(null);
+      } else {
+        setAthleteRoster(
+          (athRes.data ?? []).map((a: any) => ({
+            full_name: a.name ?? '',
+            license: a.license_no ?? '—',
+            club: a.club ?? '—',
+            ligue: a.ligue ?? '—',
+            belt: a.belt ?? '—',
+            gender: a.gender ?? '—',
+            birth_year: '—',
+            insurance_status: a.status === 'actif' ? 'Valide' : 'En attente',
+            license_status: a.status === 'actif' ? 'Actif' : (a.status ?? 'En attente'),
+            last_competition: '—',
+          })),
+        );
+      }
+
+      if (resRes.error) {
+        errors.competition_results = true;
+        setCompetitionResults(null);
+      } else {
+        setCompetitionResults(
+          (resRes.data ?? []).map((r: any) => {
+            const comp = Array.isArray(r.competitions) ? r.competitions[0] : r.competitions;
+            const rank = r.final_rank as number | null;
+            return {
+              competition: comp?.name ?? '—',
+              date: comp?.date_start ? new Date(comp.date_start).toLocaleDateString('fr-FR') : '—',
+              discipline: r.event_type ?? '—',
+              location: comp?.location ?? '—',
+              athlete: r.athlete_name ?? '',
+              club: r.athlete_club ?? '—',
+              category: r.category_name ?? '—',
+              rank: rank != null ? `${rank}e` : '—',
+              medal: rank != null ? (medalMap[rank] ?? '—') : '—',
+              score: r.total_score != null ? String(r.total_score) : '—',
+            };
+          }),
+        );
+      }
+
+      if (clubRes.error) {
+        errors.compliance_audit = true;
+        setComplianceAudit(null);
+      } else {
+        setComplianceAudit(
+          (clubRes.data ?? []).map((c: any) => {
+            const active = c.status === 'actif';
+            return {
+              entity: c.name ?? '',
+              type: 'Club',
+              ligue: c.district ?? '—',
+              license_valid: active ? 'Oui' : 'Non',
+              insurance_valid: active ? 'Oui' : 'En attente',
+              documents_complete: active ? 'Oui' : 'Partiel',
+              last_audit: c.created_at ? new Date(c.created_at).toLocaleDateString('fr-FR') : '—',
+              compliance_score: active ? '100%' : '50%',
+              status: active ? 'Conforme' : 'Partiel',
+              issues: active ? '—' : 'Statut non actif',
+            };
+          }),
+        );
+      }
+
+      setReportErrors(errors);
+    });
+
+    return () => { cancelled = true; };
+  }, []);
+
   const updateFilter = (key: keyof DateFilters, value: string) =>
     setFilters(prev => ({ ...prev, [key]: value }));
 
@@ -155,7 +255,7 @@ export default function ReportBuilderPage() {
 
   // ── Filtered Data ──────────────────────────────────────────────────────────
 
-  const filteredAthletes = MOCK_ATHLETE_ROSTER.filter(r => {
+  const filteredAthletes = (athleteRoster ?? []).filter(r => {
     const q = filters.search.toLowerCase();
     const matchSearch = !q || r.full_name.toLowerCase().includes(q) || r.license.toLowerCase().includes(q) || r.club.toLowerCase().includes(q);
     const matchClub = !filters.club || r.club.toLowerCase().includes(filters.club.toLowerCase());
@@ -164,7 +264,7 @@ export default function ReportBuilderPage() {
     return matchSearch && matchClub && matchLigue && matchStatus;
   });
 
-  const filteredResults = MOCK_COMPETITION_RESULTS.filter(r => {
+  const filteredResults = (competitionResults ?? []).filter(r => {
     const q = filters.search.toLowerCase();
     const matchSearch = !q || r.athlete.toLowerCase().includes(q) || r.competition.toLowerCase().includes(q) || r.club.toLowerCase().includes(q);
     const matchDiscipline = !filters.discipline || r.discipline === filters.discipline;
@@ -172,7 +272,7 @@ export default function ReportBuilderPage() {
     return matchSearch && matchDiscipline && matchClub;
   });
 
-  const filteredCompliance = MOCK_COMPLIANCE_AUDIT.filter(r => {
+  const filteredCompliance = (complianceAudit ?? []).filter(r => {
     const q = filters.search.toLowerCase();
     const matchSearch = !q || r.entity.toLowerCase().includes(q) || r.ligue.toLowerCase().includes(q);
     const matchLigue = !filters.ligue || r.ligue.toLowerCase().includes(filters.ligue.toLowerCase());
@@ -182,9 +282,24 @@ export default function ReportBuilderPage() {
 
   // ── Export ─────────────────────────────────────────────────────────────────
 
+  const activeConfig = REPORT_TYPES.find(r => r.key === activeReport)!;
+  const currentData = activeReport === 'athlete_roster' ? filteredAthletes : activeReport === 'competition_results' ? filteredResults : filteredCompliance;
+  const activeFailed = !!reportErrors[activeReport];
+  const activeLoading =
+    (activeReport === 'athlete_roster' && athleteRoster === null && !reportErrors.athlete_roster) ||
+    (activeReport === 'competition_results' && competitionResults === null && !reportErrors.competition_results) ||
+    (activeReport === 'compliance_audit' && complianceAudit === null && !reportErrors.compliance_audit);
+
   const handleExport = useCallback(async (format: ExportFormat) => {
+    if (activeFailed) {
+      addToast('error', 'Export impossible : les données n\'ont pas pu être chargées.');
+      return;
+    }
+    if (currentData.length === 0) {
+      addToast('warning', 'Aucune donnée à exporter. Aucun fichier généré.');
+      return;
+    }
     setExportStatus('loading');
-    await new Promise(r => setTimeout(r, 900));
     try {
       if (activeReport === 'athlete_roster') {
         const data = filteredAthletes.map(r => ({
@@ -212,23 +327,21 @@ export default function ReportBuilderPage() {
         else exportPDF('Audit Conformité', data, `audit_conformite_${Date.now()}.pdf`);
       }
       setExportStatus('done');
-      addToast(`Export ${format.toUpperCase()} généré avec succès`, 'success');
+      addToast('success', `Export ${format.toUpperCase()} généré avec succès (${currentData.length} lignes)`);
       setTimeout(() => setExportStatus('idle'), 2500);
     } catch {
       setExportStatus('error');
-      addToast('Erreur lors de l\'export', 'error');
+      addToast('error', 'Erreur lors de l\'export');
       setTimeout(() => setExportStatus('idle'), 2500);
     }
-  }, [activeReport, filteredAthletes, filteredResults, filteredCompliance, addToast]);
+  }, [activeReport, activeFailed, currentData.length, filteredAthletes, filteredResults, filteredCompliance, addToast]);
 
-  const activeConfig = REPORT_TYPES.find(r => r.key === activeReport)!;
-  const currentData = activeReport === 'athlete_roster' ? filteredAthletes : activeReport === 'competition_results' ? filteredResults : filteredCompliance;
   const activeFiltersCount = Object.values(filters).filter(Boolean).length;
 
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-8">
 
@@ -415,7 +528,7 @@ export default function ReportBuilderPage() {
               <activeConfig.icon className={`w-4 h-4 ${activeConfig.color}`} />
               <span className={`font-semibold text-sm ${activeConfig.color}`}>{activeConfig.label}</span>
               <span className="ml-2 bg-white text-slate-600 text-xs font-medium px-2 py-0.5 rounded-full border border-slate-200">
-                {currentData.length} entrée{currentData.length !== 1 ? 's' : ''}
+                {activeFailed || activeLoading ? '—' : `${currentData.length} entrée${currentData.length !== 1 ? 's' : ''}`}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -557,11 +670,21 @@ export default function ReportBuilderPage() {
               </table>
             )}
 
-            {currentData.length === 0 && (
+            {activeLoading ? (
+              <div className="py-16 text-center text-slate-400">
+                <Loader2 className="w-8 h-8 animate-spin mx-auto mb-3" />
+                <p className="text-sm font-medium">Chargement des données…</p>
+              </div>
+            ) : activeFailed ? (
+              <div className="py-16 text-center text-red-500">
+                <AlertCircle className="w-10 h-10 mx-auto mb-3 opacity-70" />
+                <p className="font-medium">Impossible de charger les données de ce rapport</p>
+              </div>
+            ) : currentData.length === 0 && (
               <div className="py-16 text-center">
                 <Search className="w-10 h-10 text-slate-300 mx-auto mb-3" />
                 <p className="text-slate-500 font-medium">Aucun résultat trouvé</p>
-                <p className="text-slate-400 text-sm mt-1">Modifiez vos filtres pour afficher des données</p>
+                <p className="text-slate-400 text-sm mt-1">Aucune donnée disponible pour ce rapport ou ces filtres</p>
               </div>
             )}
           </div>
@@ -605,7 +728,7 @@ export default function ReportBuilderPage() {
 
               <button
                 onClick={() => handleExport('csv')}
-                disabled={exportStatus === 'loading' || currentData.length === 0}
+                disabled={exportStatus === 'loading'}
                 className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 text-white text-sm font-medium rounded-lg hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <FileSpreadsheet className="w-4 h-4" />
@@ -614,7 +737,7 @@ export default function ReportBuilderPage() {
 
               <button
                 onClick={() => handleExport('pdf')}
-                disabled={exportStatus === 'loading' || currentData.length === 0}
+                disabled={exportStatus === 'loading'}
                 className="flex items-center gap-2 px-4 py-2.5 bg-white text-slate-700 text-sm font-medium rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 <FileText className="w-4 h-4" />

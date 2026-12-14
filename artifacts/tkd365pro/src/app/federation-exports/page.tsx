@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, FileText, Users, Trophy, Medal, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, X, BarChart2, Award, ClipboardList, RefreshCw, ShieldCheck, ClipboardCheck, Hash, AlertTriangle, CheckCircle, Eye, Lock,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -280,56 +280,12 @@ function downloadPDF(
   setTimeout(() => URL.revokeObjectURL(url), 12000);
 }
 
-// ─── Mock Fallback Data ───────────────────────────────────────────────────────
-
-const mockResults = [
-  { 'Rang': '🥇 1er', 'Athlète': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Catégorie': 'U18 -58kg', 'Score': '12-8', 'Discipline': 'Kyorugi', 'Compétition': 'Championnat National U18', 'Date': '2026-04-14', 'Statut': 'Validé' },
-  { 'Rang': '🥈 2e', 'Athlète': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Catégorie': 'U18 -58kg', 'Score': '8-12', 'Discipline': 'Kyorugi', 'Compétition': 'Championnat National U18', 'Date': '2026-04-14', 'Statut': 'Validé' },
-  { 'Rang': '🥉 3e', 'Athlète': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Catégorie': 'U18 -58kg', 'Score': '7-9', 'Discipline': 'Kyorugi', 'Compétition': 'Championnat National U18', 'Date': '2026-04-14', 'Statut': 'Validé' },
-  { 'Rang': '🥇 1er', 'Athlète': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Catégorie': 'Senior Homme Dan', 'Score': '8.45', 'Discipline': 'Poomsae', 'Compétition': 'Championnat National Poomsae', 'Date': '2026-05-04', 'Statut': 'Validé' },
-  { 'Rang': '🥈 2e', 'Athlète': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Catégorie': 'U18 Femme Dan', 'Score': '8.12', 'Discipline': 'Poomsae', 'Compétition': 'Championnat National Poomsae', 'Date': '2026-05-04', 'Statut': 'Validé' },
-  { 'Rang': '🥇 1er', 'Athlète': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Catégorie': 'U15 Couleur', 'Score': '7.92', 'Discipline': 'Poomsae', 'Compétition': 'Championnat National Poomsae', 'Date': '2026-05-04', 'Statut': 'Validé' },
-  { 'Rang': '🥈 2e', 'Athlète': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Catégorie': 'Senior -67kg', 'Score': '9-11', 'Discipline': 'Kyorugi', 'Compétition': 'Open Ligue Sfax', 'Date': '2026-03-22', 'Statut': 'Validé' },
-  { 'Rang': '🥉 3e', 'Athlète': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Catégorie': 'U21 -57kg', 'Score': '6-8', 'Discipline': 'Kyorugi', 'Compétition': 'Open Ligue Sfax', 'Date': '2026-03-22', 'Statut': 'Validé' },
-];
-
-const mockRankings = [
-  { 'Rang': 1, 'Club': 'Club Étoile Tunis', 'Ligue': 'Ligue Tunis', 'Or': 5, 'Argent': 3, 'Bronze': 2, 'Total Médailles': 10, 'Points': 47, 'Compétitions': 6 },
-  { 'Rang': 2, 'Club': 'Club Sousse Elite', 'Ligue': 'Ligue Sousse', 'Or': 4, 'Argent': 4, 'Bronze': 3, 'Total Médailles': 11, 'Points': 43, 'Compétitions': 6 },
-  { 'Rang': 3, 'Club': 'Club Sfax TKD', 'Ligue': 'Ligue Sfax', 'Or': 3, 'Argent': 2, 'Bronze': 4, 'Total Médailles': 9, 'Points': 35, 'Compétitions': 5 },
-  { 'Rang': 4, 'Club': 'Club Bizerte TKD', 'Ligue': 'Ligue Nord', 'Or': 2, 'Argent': 3, 'Bronze': 2, 'Total Médailles': 7, 'Points': 27, 'Compétitions': 4 },
-  { 'Rang': 5, 'Club': 'Club Monastir TKD', 'Ligue': 'Ligue Centre', 'Or': 2, 'Argent': 2, 'Bronze': 3, 'Total Médailles': 7, 'Points': 25, 'Compétitions': 5 },
-  { 'Rang': 6, 'Club': 'Club Nabeul TKD', 'Ligue': 'Ligue Cap Bon', 'Or': 1, 'Argent': 2, 'Bronze': 3, 'Total Médailles': 6, 'Points': 18, 'Compétitions': 4 },
-  { 'Rang': 7, 'Club': 'Club Ariana TKD', 'Ligue': 'Ligue Tunis', 'Or': 1, 'Argent': 1, 'Bronze': 2, 'Total Médailles': 4, 'Points': 15, 'Compétitions': 3 },
-  { 'Rang': 8, 'Club': 'Club Gafsa TKD', 'Ligue': 'Ligue Sud', 'Or': 0, 'Argent': 2, 'Bronze': 2, 'Total Médailles': 4, 'Points': 10, 'Compétitions': 3 },
-];
-
-const mockAthletes = [
-  { 'Nom': 'Ahmed Ben Ali', 'Licence': 'TKD-2024-001', 'Club': 'Club Étoile Tunis', 'Ligue': 'Ligue Tunis', 'Catégorie': 'U18 -58kg', 'Genre': 'H', 'Ceinture': 'Noire 1er Dan', 'Statut': 'Approuvé', 'Compétitions': 8, 'Médailles': 4, 'Points Ranking': 1240 },
-  { 'Nom': 'Fatma Trabelsi', 'Licence': 'TKD-2024-002', 'Club': 'Club Sfax TKD', 'Ligue': 'Ligue Sfax', 'Catégorie': 'Senior -67kg', 'Genre': 'F', 'Ceinture': 'Noire 1er Dan', 'Statut': 'Approuvé', 'Compétitions': 7, 'Médailles': 3, 'Points Ranking': 1080 },
-  { 'Nom': 'Youssef Mansouri', 'Licence': 'TKD-2024-003', 'Club': 'Club Sousse Elite', 'Ligue': 'Ligue Sousse', 'Catégorie': 'Senior -80kg', 'Genre': 'H', 'Ceinture': 'Noire 2e Dan', 'Statut': 'Approuvé', 'Compétitions': 9, 'Médailles': 5, 'Points Ranking': 1420 },
-  { 'Nom': 'Sarra Khelifi', 'Licence': 'TKD-2024-004', 'Club': 'Club Bizerte TKD', 'Ligue': 'Ligue Nord', 'Catégorie': 'U15 -44kg', 'Genre': 'F', 'Ceinture': 'Verte', 'Statut': 'Approuvé', 'Compétitions': 5, 'Médailles': 3, 'Points Ranking': 680 },
-  { 'Nom': 'Karim Bouazizi', 'Licence': 'TKD-2024-005', 'Club': 'Club Nabeul TKD', 'Ligue': 'Ligue Cap Bon', 'Catégorie': 'U21 -68kg', 'Genre': 'H', 'Ceinture': 'Noire 1er Dan', 'Statut': 'En attente', 'Compétitions': 6, 'Médailles': 2, 'Points Ranking': 720 },
-  { 'Nom': 'Nour Hamdi', 'Licence': 'TKD-2024-006', 'Club': 'Club Ariana TKD', 'Ligue': 'Ligue Tunis', 'Catégorie': 'U18 -49kg', 'Genre': 'F', 'Ceinture': 'Noire 1er Dan', 'Statut': 'Approuvé', 'Compétitions': 7, 'Médailles': 3, 'Points Ranking': 960 },
-  { 'Nom': 'Bilel Chaabane', 'Licence': 'TKD-2024-007', 'Club': 'Club Monastir TKD', 'Ligue': 'Ligue Centre', 'Catégorie': 'Senior -74kg', 'Genre': 'H', 'Ceinture': 'Noire 2e Dan', 'Statut': 'Approuvé', 'Compétitions': 8, 'Médailles': 4, 'Points Ranking': 1180 },
-  { 'Nom': 'Ines Belhaj', 'Licence': 'TKD-2024-008', 'Club': 'Club Gafsa TKD', 'Ligue': 'Ligue Sud', 'Catégorie': 'U21 -57kg', 'Genre': 'F', 'Ceinture': 'Rouge', 'Statut': 'Approuvé', 'Compétitions': 5, 'Médailles': 2, 'Points Ranking': 540 },
-];
-
 // ─── Tab Config ───────────────────────────────────────────────────────────────
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode; accent: string; border: string; badge: string }[] = [
   { id: 'results', label: 'Résultats Compétitions', icon: <Trophy size={15} />, accent: 'text-amber-500', border: 'border-amber-500', badge: 'bg-amber-50 text-amber-700' },
   { id: 'rankings', label: 'Classements & Palmarès', icon: <BarChart2 size={15} />, accent: 'text-blue-500', border: 'border-blue-500', badge: 'bg-blue-50 text-blue-700' },
   { id: 'athletes', label: 'Données Athlètes', icon: <Users size={15} />, accent: 'text-emerald-500', border: 'border-emerald-500', badge: 'bg-emerald-50 text-emerald-700' },
-];
-
-// ─── KPI Strip ────────────────────────────────────────────────────────────────
-
-const KPI_CARDS = [
-  { label: 'Compétitions saison', value: '22', sub: '6 terminées', icon: Trophy, color: '#f59e0b', bg: 'from-amber-500/10 to-amber-600/5', border: 'border-amber-500/20' },
-  { label: 'Résultats enregistrés', value: '1 847', sub: 'Kyorugi & Poomsae', icon: Medal, color: '#3b82f6', bg: 'from-blue-500/10 to-blue-600/5', border: 'border-blue-500/20' },
-  { label: 'Athlètes licenciés', value: '4 312', sub: '93% approuvés', icon: Users, color: '#10b981', bg: 'from-emerald-500/10 to-emerald-600/5', border: 'border-emerald-500/20' },
-  { label: 'Clubs participants', value: '148', sub: '10 ligues régionales', icon: Award, color: '#8b5cf6', bg: 'from-violet-500/10 to-violet-600/5', border: 'border-violet-500/20' },
 ];
 
 // ─── Export Button ────────────────────────────────────────────────────────────
@@ -619,12 +575,49 @@ export default function FederationExportsPage() {
     );
   }
 
-  const { showToast, toasts } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
+  const showToast = useCallback((msg: string, type: 'success' | 'error' | 'warning') => addToast(type, msg), [addToast]);
   const [activeTab, setActiveTab] = useState<TabId>('results');
   const [exportStatuses, setExportStatuses] = useState<Record<string, ExportStatus>>({});
   const [showFilters, setShowFilters] = useState(false);
   const [previewData, setPreviewData] = useState<{ headers: string[]; rows: Record<string, unknown>[] } | null>(null);
+  const [previewEmpty, setPreviewEmpty] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
+
+  const [kpiCounts, setKpiCounts] = useState<{
+    competitions: number | null;
+    results: number | null;
+    athletes: number | null;
+    clubs: number | null;
+  }>({ competitions: null, results: null, athletes: null, clubs: null });
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    Promise.all([
+      supabase.from('competitions').select('id', { count: 'exact', head: true }),
+      supabase.from('competition_final_results').select('id', { count: 'exact', head: true }),
+      supabase.from('athletes').select('id', { count: 'exact', head: true }),
+      supabase.from('clubs').select('id', { count: 'exact', head: true }),
+    ]).then(([c, r, a, cl]) => {
+      if (cancelled) return;
+      setKpiCounts({
+        competitions: c.error ? null : (c.count ?? 0),
+        results: r.error ? null : (r.count ?? 0),
+        athletes: a.error ? null : (a.count ?? 0),
+        clubs: cl.error ? null : (cl.count ?? 0),
+      });
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const fmtKpi = (n: number | null) => (n === null ? '—' : n.toLocaleString('fr-FR'));
+  const kpiCards = [
+    { label: 'Compétitions saison', value: fmtKpi(kpiCounts.competitions), sub: 'base fédérale', icon: Trophy, color: '#f59e0b', bg: 'from-amber-500/10 to-amber-600/5', border: 'border-amber-500/20' },
+    { label: 'Résultats enregistrés', value: fmtKpi(kpiCounts.results), sub: 'Kyorugi & Poomsae', icon: Medal, color: '#3b82f6', bg: 'from-blue-500/10 to-blue-600/5', border: 'border-blue-500/20' },
+    { label: 'Athlètes licenciés', value: fmtKpi(kpiCounts.athletes), sub: 'dossiers enregistrés', icon: Users, color: '#10b981', bg: 'from-emerald-500/10 to-emerald-600/5', border: 'border-emerald-500/20' },
+    { label: 'Clubs participants', value: fmtKpi(kpiCounts.clubs), sub: 'clubs affiliés', icon: Award, color: '#8b5cf6', bg: 'from-violet-500/10 to-violet-600/5', border: 'border-violet-500/20' },
+  ];
 
   // Compliance state
   const [integrityReport, setIntegrityReport] = useState<IntegrityReport | null>(null);
@@ -652,31 +645,32 @@ export default function FederationExportsPage() {
     const supabase = createClient();
     let query = supabase
       .from('competition_final_results')
-      .select('rank_position:final_rank, athlete_name, club_name:athlete_club, category_name, score_display:total_score, discipline:event_type')
-      
+      .select('rank_position:final_rank, athlete_name, club_name:athlete_club, category_name, score_display:total_score, discipline:event_type, competitions(name, date_start)')
       .limit(500);
 
-    if (filters.discipline) query = query.eq('discipline', filters.discipline);
+    if (filters.discipline) query = query.eq('event_type', filters.discipline);
     if (filters.category) query = query.ilike('category_name', `%${filters.category}%`);
-    if (filters.dateFrom) query = query.gte('competition_date', filters.dateFrom);
-    if (filters.dateTo) query = query.lte('competition_date', filters.dateTo);
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockResults;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
     const medalMap: Record<number, string> = { 1: '🥇 1er', 2: '🥈 2e', 3: '🥉 3e' };
-    return data.map((r) => ({
-      'Rang': medalMap[r.rank_position as number] ?? `${r.rank_position}e`,
-      'Athlète': r.athlete_name ?? '',
-      'Licence': r.license_number ?? '',
-      'Club': r.club_name ?? '',
-      'Catégorie': r.category_name ?? '',
-      'Score': r.score_display ?? '',
-      'Discipline': r.discipline ?? '',
-      'Compétition': r.competition_name ?? '',
-      'Date': r.competition_date ?? '',
-      'Statut': r.result_status ?? 'Validé',
-    }));
+    return data.map((r: any) => {
+      const comp = Array.isArray(r.competitions) ? r.competitions[0] : r.competitions;
+      return {
+        'Rang': r.rank_position == null ? '' : (medalMap[r.rank_position as number] ?? `${r.rank_position}e`),
+        'Athlète': r.athlete_name ?? '',
+        'Licence': '',
+        'Club': r.club_name ?? '',
+        'Catégorie': r.category_name ?? '',
+        'Score': r.score_display ?? '',
+        'Discipline': r.discipline ?? '',
+        'Compétition': comp?.name ?? '',
+        'Date': comp?.date_start ?? '',
+        'Statut': 'Validé',
+      };
+    });
   }, [filters]);
 
   const fetchRankings = useCallback(async (): Promise<Record<string, unknown>[]> => {
@@ -687,16 +681,17 @@ export default function FederationExportsPage() {
       .order('rank_position', { ascending: true })
       .limit(200);
 
-    if (error || !data || data.length === 0) return mockRankings;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
-    return data.map((r) => ({
+    return data.map((r: any) => ({
       'Rang': r.rank_position ?? '',
       'Club': r.club_name ?? '',
       'Ligue': r.ligue_name ?? '',
       'Or': r.gold_medals ?? 0,
       'Argent': r.silver_medals ?? 0,
       'Bronze': r.bronze_medals ?? 0,
-      'Total Médailles': r.total_medals ?? 0,
+      'Total Médailles': (r.gold_medals ?? 0) + (r.silver_medals ?? 0) + (r.bronze_medals ?? 0),
       'Points': r.total_points ?? 0,
       'Compétitions': r.competitions_count ?? 0,
     }));
@@ -705,30 +700,29 @@ export default function FederationExportsPage() {
   const fetchAthletes = useCallback(async (): Promise<Record<string, unknown>[]> => {
     const supabase = createClient();
     let query = supabase
-      .from('user_profiles')
-      .select('full_name, license_number:licence_no')
-      .eq('role', 'athlete')
-      .order('full_name')
+      .from('athletes')
+      .select('name, license_no, club, category, gender, belt, status')
+      .order('name')
       .limit(500);
 
-    if (filters.status) query = query.eq('approval_status', filters.status);
-    if (filters.category) query = query.ilike('weight_category', `%${filters.category}%`);
+    if (filters.category) query = query.ilike('category', `%${filters.category}%`);
 
     const { data, error } = await query;
-    if (error || !data || data.length === 0) return mockAthletes;
+    if (error) throw error;
+    if (!data || data.length === 0) return [];
 
-    return data.map((r) => ({
-      'Nom': r.full_name ?? '',
-      'Licence': r.license_number ?? '',
-      'Club': r.club_name ?? '',
-      'Ligue': r.ligue_name ?? '',
-      'Catégorie': r.weight_category ?? '',
+    return data.map((r: any) => ({
+      'Nom': r.name ?? '',
+      'Licence': r.license_no ?? '',
+      'Club': r.club ?? '',
+      'Ligue': '',
+      'Catégorie': r.category ?? '',
       'Genre': r.gender ?? '',
-      'Ceinture': r.belt_level ?? '',
-      'Statut': r.approval_status ?? '',
-      'Compétitions': r.competitions_count ?? 0,
-      'Médailles': r.medals_count ?? 0,
-      'Points Ranking': r.ranking_points ?? 0,
+      'Ceinture': r.belt ?? '',
+      'Statut': r.status ?? '',
+      'Compétitions': 0,
+      'Médailles': 0,
+      'Points Ranking': 0,
     }));
   }, [filters]);
 
@@ -737,6 +731,7 @@ export default function FederationExportsPage() {
   const loadPreview = useCallback(async () => {
     setIsLoadingPreview(true);
     setPreviewData(null);
+    setPreviewEmpty(false);
     setIntegrityReport(null);
     setCurrentSignature(null);
     try {
@@ -747,6 +742,8 @@ export default function FederationExportsPage() {
 
       if (rows.length > 0) {
         setPreviewData({ headers: Object.keys(rows[0]), rows });
+      } else {
+        setPreviewEmpty(true);
       }
     } catch {
       showToast('Erreur lors du chargement de l\'aperçu', 'error');
@@ -801,8 +798,8 @@ export default function FederationExportsPage() {
       }
 
       if (rows.length === 0) {
-        setStatus(key, 'error');
-        showToast('Aucune donnée disponible pour cet export', 'error');
+        setStatus(key, 'idle');
+        showToast('Aucune donnée disponible pour cet export. Aucun fichier généré.', 'warning');
         return;
       }
 
@@ -886,7 +883,7 @@ export default function FederationExportsPage() {
   return (
     <>
       <TopBar />
-      <ToastContainer toasts={toasts} />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="min-h-screen bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 pt-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
@@ -910,7 +907,7 @@ export default function FederationExportsPage() {
 
           {/* ── KPI Strip ── */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            {KPI_CARDS.map((kpi) => (
+            {kpiCards.map((kpi) => (
               <div key={kpi.label} className={`bg-gradient-to-br ${kpi.bg} border ${kpi.border} rounded-2xl p-4`}>
                 <div className="flex items-center gap-2 mb-2">
                   <kpi.icon size={16} style={{ color: kpi.color }} />
@@ -1147,9 +1144,11 @@ export default function FederationExportsPage() {
                   <div className="w-16 h-16 rounded-2xl bg-navy-50 border border-navy-100 flex items-center justify-center mb-4">
                     <Download size={28} className="text-navy-300" />
                   </div>
-                  <p className="text-navy-600 font-600 mb-1">Prêt à exporter</p>
+                  <p className="text-navy-600 font-600 mb-1">{previewEmpty ? 'Aucune donnée disponible' : 'Prêt à exporter'}</p>
                   <p className="text-sm text-navy-400 max-w-sm">
-                    Cliquez sur &quot;Aperçu données&quot; pour visualiser et vérifier l&apos;intégrité, ou exportez directement. Chaque export génère une signature numérique SHA-256.
+                    {previewEmpty
+                      ? 'Aucun enregistrement trouvé pour cet onglet et ces filtres.'
+                      : 'Cliquez sur "Aperçu données" pour visualiser et vérifier l\'intégrité, ou exportez directement. Chaque export génère une signature numérique SHA-256.'}
                   </p>
                 </div>
               )}

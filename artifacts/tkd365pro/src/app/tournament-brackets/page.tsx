@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useMultiRealtimeSync } from '@/hooks/useRealtimeSync';
+import { createClient } from '@/lib/supabase/client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -74,6 +75,7 @@ interface Competition {
 
 interface Category {
   id: string;
+  competition_id?: string;
   name: string;
   discipline: Discipline;
   gender: string;
@@ -85,76 +87,6 @@ interface Category {
   casse_scores?: CasseScore[];
   bracket_generated: boolean;
 }
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-const MOCK_COMPETITIONS: Competition[] = [
-  { id: 'c1', name: 'Championnat National 2026', comp_type: 'kyorugi', status: 'in_progress', date_start: '2026-04-20' },
-  { id: 'c2', name: 'Coupe Fédérale Poomsae', comp_type: 'poomsae', status: 'upcoming', date_start: '2026-05-10' },
-  { id: 'c3', name: 'Tournoi Régional Casse', comp_type: 'casse', status: 'upcoming', date_start: '2026-05-18' },
-  { id: 'c4', name: 'Open International TKD', comp_type: 'kyorugi', status: 'upcoming', date_start: '2026-06-01' },
-];
-
-const MOCK_CATEGORIES: Category[] = [
-  {
-    id: 'cat1', name: '-68kg Hommes Senior', discipline: 'kyorugi', gender: 'H', age_group: 'Senior', weight_class: '-68kg',
-    bracket_generated: true,
-    athletes: [
-      { id: 'a1', name: 'Karim Benali', club: 'Club Alger Centre', belt_grade: '1er Dan', gender: 'H', weight: 67, age_category: 'Senior', category: '-68kg H', seed: 1, registration_status: 'confirmed', wins: 2, losses: 0 },
-      { id: 'a2', name: 'Yacine Meziane', club: 'Club Oran TKD', belt_grade: '2e Dan', gender: 'H', weight: 66, age_category: 'Senior', category: '-68kg H', seed: 2, registration_status: 'confirmed', wins: 1, losses: 1 },
-      { id: 'a3', name: 'Sofiane Hadj', club: 'Club Constantine', belt_grade: '1er Dan', gender: 'H', weight: 68, age_category: 'Senior', category: '-68kg H', seed: 3, registration_status: 'confirmed', wins: 1, losses: 0 },
-      { id: 'a4', name: 'Riad Bouazza', club: 'Club Annaba', belt_grade: '2e Dan', gender: 'H', weight: 67, age_category: 'Senior', category: '-68kg H', seed: 4, registration_status: 'confirmed', wins: 0, losses: 1 },
-    ],
-    matches: [
-      { id: 'm1', round_name: 'Quarts de finale', match_number: 1, tatami: 1, red_athlete: { id: 'a1', name: 'Karim Benali', club: 'Club Alger Centre', belt_grade: '1er Dan', gender: 'H', weight: 67, age_category: 'Senior', category: '-68kg H', seed: 1, registration_status: 'confirmed' }, blue_athlete: { id: 'a4', name: 'Riad Bouazza', club: 'Club Annaba', belt_grade: '2e Dan', gender: 'H', weight: 67, age_category: 'Senior', category: '-68kg H', seed: 4, registration_status: 'confirmed' }, red_score: 12, blue_score: 8, red_penalties: 0, blue_penalties: 1, winner_side: 'red', win_method: 'Points', match_status: 'completed', category: '-68kg H', discipline: 'kyorugi' },
-      { id: 'm2', round_name: 'Quarts de finale', match_number: 2, tatami: 1, red_athlete: { id: 'a2', name: 'Yacine Meziane', club: 'Club Oran TKD', belt_grade: '2e Dan', gender: 'H', weight: 66, age_category: 'Senior', category: '-68kg H', seed: 2, registration_status: 'confirmed' }, blue_athlete: { id: 'a3', name: 'Sofiane Hadj', club: 'Club Constantine', belt_grade: '1er Dan', gender: 'H', weight: 68, age_category: 'Senior', category: '-68kg H', seed: 3, registration_status: 'confirmed' }, red_score: 6, blue_score: 9, red_penalties: 0, blue_penalties: 0, winner_side: 'blue', win_method: 'Points', match_status: 'in_progress', category: '-68kg H', discipline: 'kyorugi' },
-      { id: 'm3', round_name: 'Finale', match_number: 3, tatami: 1, red_athlete: { id: 'a1', name: 'Karim Benali', club: 'Club Alger Centre', belt_grade: '1er Dan', gender: 'H', weight: 67, age_category: 'Senior', category: '-68kg H', seed: 1, registration_status: 'confirmed' }, blue_athlete: null, red_score: 0, blue_score: 0, red_penalties: 0, blue_penalties: 0, winner_side: null, win_method: '', match_status: 'scheduled', category: '-68kg H', discipline: 'kyorugi' },
-    ],
-  },
-  {
-    id: 'cat2', name: '-57kg Femmes Senior', discipline: 'kyorugi', gender: 'F', age_group: 'Senior', weight_class: '-57kg',
-    bracket_generated: true,
-    athletes: [
-      { id: 'a5', name: 'Amina Khelil', club: 'Club Alger Centre', belt_grade: '1er Dan', gender: 'F', weight: 56, age_category: 'Senior', category: '-57kg F', seed: 1, registration_status: 'confirmed', wins: 1, losses: 0 },
-      { id: 'a6', name: 'Sara Boudali', club: 'Club Tizi Ouzou', belt_grade: '2e Dan', gender: 'F', weight: 57, age_category: 'Senior', category: '-57kg F', seed: 2, registration_status: 'confirmed', wins: 0, losses: 0 },
-      { id: 'a7', name: 'Nadia Ferhat', club: 'Club Sétif', belt_grade: '1er Dan', gender: 'F', weight: 56, age_category: 'Senior', category: '-57kg F', seed: 3, registration_status: 'pending', wins: 0, losses: 0 },
-      { id: 'a8', name: 'Leila Mansouri', club: 'Club Blida', belt_grade: '1er Dan', gender: 'F', weight: 55, age_category: 'Senior', category: '-57kg F', seed: 4, registration_status: 'confirmed', wins: 0, losses: 0 },
-    ],
-    matches: [
-      { id: 'm4', round_name: 'Demi-finales', match_number: 1, tatami: 2, red_athlete: { id: 'a5', name: 'Amina Khelil', club: 'Club Alger Centre', belt_grade: '1er Dan', gender: 'F', weight: 56, age_category: 'Senior', category: '-57kg F', seed: 1, registration_status: 'confirmed' }, blue_athlete: { id: 'a8', name: 'Leila Mansouri', club: 'Club Blida', belt_grade: '1er Dan', gender: 'F', weight: 55, age_category: 'Senior', category: '-57kg F', seed: 4, registration_status: 'confirmed' }, red_score: 0, blue_score: 0, red_penalties: 0, blue_penalties: 0, winner_side: null, win_method: '', match_status: 'scheduled', category: '-57kg F', discipline: 'kyorugi' },
-      { id: 'm5', round_name: 'Demi-finales', match_number: 2, tatami: 2, red_athlete: { id: 'a6', name: 'Sara Boudali', club: 'Club Tizi Ouzou', belt_grade: '2e Dan', gender: 'F', weight: 57, age_category: 'Senior', category: '-57kg F', seed: 2, registration_status: 'confirmed' }, blue_athlete: { id: 'a7', name: 'Nadia Ferhat', club: 'Club Sétif', belt_grade: '1er Dan', gender: 'F', weight: 56, age_category: 'Senior', category: '-57kg F', seed: 3, registration_status: 'pending' }, red_score: 0, blue_score: 0, red_penalties: 0, blue_penalties: 0, winner_side: null, win_method: '', match_status: 'scheduled', category: '-57kg F', discipline: 'kyorugi' },
-    ],
-  },
-  {
-    id: 'cat3', name: 'Individuel Hommes Senior', discipline: 'poomsae', gender: 'H', age_group: 'Senior',
-    bracket_generated: true,
-    athletes: [
-      { id: 'p1', name: 'Hamza Aouad', club: 'Club Alger Centre', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Individuel H Senior', seed: 1, registration_status: 'confirmed' },
-      { id: 'p2', name: 'Bilal Cherif', club: 'Club Oran TKD', belt_grade: '1er Dan', gender: 'H', age_category: 'Senior', category: 'Individuel H Senior', seed: 2, registration_status: 'confirmed' },
-      { id: 'p3', name: 'Walid Saadi', club: 'Club Constantine', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Individuel H Senior', seed: 3, registration_status: 'confirmed' },
-    ],
-    matches: [],
-    poomsae_scores: [
-      { id: 'ps1', athlete: { id: 'p1', name: 'Hamza Aouad', club: 'Club Alger Centre', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Individuel H Senior', seed: 1, registration_status: 'confirmed' }, scores: [7.2, 7.4, 7.1], final_score: 7.23, rank: 1, category: 'Individuel H Senior' },
-      { id: 'ps2', athlete: { id: 'p2', name: 'Bilal Cherif', club: 'Club Oran TKD', belt_grade: '1er Dan', gender: 'H', age_category: 'Senior', category: 'Individuel H Senior', seed: 2, registration_status: 'confirmed' }, scores: [7.0, 7.1, 6.9], final_score: 7.0, rank: 2, category: 'Individuel H Senior' },
-      { id: 'ps3', athlete: { id: 'p3', name: 'Walid Saadi', club: 'Club Constantine', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Individuel H Senior', seed: 3, registration_status: 'confirmed' }, scores: [6.8, 6.9, 7.0], final_score: 6.9, rank: 3, category: 'Individuel H Senior' },
-    ],
-  },
-  {
-    id: 'cat4', name: 'Cassé Hommes Senior', discipline: 'casse', gender: 'H', age_group: 'Senior',
-    bracket_generated: true,
-    athletes: [
-      { id: 'cs1', name: 'Omar Belkacem', club: 'Club Alger Centre', belt_grade: '3e Dan', gender: 'H', age_category: 'Senior', category: 'Casse H Senior', seed: 1, registration_status: 'confirmed' },
-      { id: 'cs2', name: 'Tarek Bouzid', club: 'Club Oran TKD', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Casse H Senior', seed: 2, registration_status: 'confirmed' },
-      { id: 'cs3', name: 'Mourad Kaci', club: 'Club Constantine', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Casse H Senior', seed: 3, registration_status: 'confirmed' },
-    ],
-    matches: [],
-    casse_scores: [
-      { id: 'css1', athlete: { id: 'cs1', name: 'Omar Belkacem', club: 'Club Alger Centre', belt_grade: '3e Dan', gender: 'H', age_category: 'Senior', category: 'Casse H Senior', seed: 1, registration_status: 'confirmed' }, technique: 'Coup de pied sauté', score: 9.2, rank: 1, category: 'Casse H Senior' },
-      { id: 'css2', athlete: { id: 'cs2', name: 'Tarek Bouzid', club: 'Club Oran TKD', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Casse H Senior', seed: 2, registration_status: 'confirmed' }, technique: 'Coup de pied retourné', score: 8.8, rank: 2, category: 'Casse H Senior' },
-      { id: 'css3', athlete: { id: 'cs3', name: 'Mourad Kaci', club: 'Club Constantine', belt_grade: '2e Dan', gender: 'H', age_category: 'Senior', category: 'Casse H Senior', seed: 3, registration_status: 'confirmed' }, technique: 'Double coup de pied', score: 8.5, rank: 3, category: 'Casse H Senior' },
-    ],
-  },
-];
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
@@ -383,10 +315,92 @@ export default function TournamentBracketsPage() {
   useStaffGuard();
   const { user } = useAuth();
   const { addToast } = useToast();
+  const [supabase] = useState(() => createClient());
 
-  const [selectedCompetition, setSelectedCompetition] = useState<Competition>(MOCK_COMPETITIONS[0]);
-  const [selectedCategory, setSelectedCategory] = useState<Category>(MOCK_CATEGORIES[0]);
-  const [categories, setCategories] = useState<Category[]>(MOCK_CATEGORIES);
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [selectedCompetition, setSelectedCompetition] = useState<Competition | null>(null);
+  const [selectedCategoryValue, setSelectedCategory] = useState<Category | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loadError, setLoadError] = useState(false);
+  const emptyCategory: Category = {
+    id: '', name: '', discipline: 'kyorugi', gender: '', age_group: '',
+    athletes: [], matches: [], poomsae_scores: [], casse_scores: [], bracket_generated: false,
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [{ data: compData, error: compError }, { data: categoryData, error: categoryError }, { data: entryData, error: entryError }] = await Promise.all([
+        supabase.from('competitions').select('id, name, comp_type, status, date_start').order('date_start', { ascending: false }),
+        supabase.from('competition_categories').select('*').order('name'),
+        supabase.from('athlete_competition_entries').select('*, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, belt, gender, club)'),
+      ]);
+      if (cancelled) return;
+      if (compError || categoryError || entryError) {
+        setLoadError(true);
+        setCompetitions([]);
+        setCategories([]);
+        setSelectedCompetition(null);
+        setSelectedCategory(null);
+        return;
+      }
+      const loadedCompetitions = (compData ?? []) as Competition[];
+      const competitionTypes = new Map(loadedCompetitions.map((competition) => [competition.id, competition.comp_type]));
+      const entriesByCategory = new Map<string, Athlete[]>();
+      (entryData ?? []).forEach((entry: any) => {
+        if (!entry.category_id) return;
+        const athleteData = Array.isArray(entry.athlete) ? entry.athlete[0] : entry.athlete;
+        const entryStatus: Athlete['registration_status'] = ['confirmed', 'approved'].includes(String(entry.entry_status ?? entry.admin_approval_status).toLowerCase()) ? 'confirmed' : 'pending';
+        const current = entriesByCategory.get(String(entry.category_id)) ?? [];
+        current.push({
+          id: String(entry.athlete_id ?? entry.id),
+          name: String(athleteData?.name ?? ''),
+          club: String(athleteData?.club ?? ''),
+          belt_grade: String(athleteData?.belt ?? ''),
+          gender: athleteData?.gender === 'F' ? 'F' : 'H',
+          age_category: '',
+          category: String(entry.category_name ?? ''),
+          seed: current.length + 1,
+          registration_status: entryStatus,
+        });
+        entriesByCategory.set(String(entry.category_id), current);
+      });
+      const loadedCategories: Category[] = (categoryData ?? []).map((row: any) => {
+        const rawDiscipline = String(row.comp_type ?? competitionTypes.get(row.competition_id) ?? '').toLowerCase();
+        const discipline: Discipline = rawDiscipline.includes('poomsae') ? 'poomsae' : rawDiscipline.includes('casse') ? 'casse' : 'kyorugi';
+        return {
+          id: String(row.id),
+          competition_id: String(row.competition_id ?? ''),
+          name: String(row.name ?? ''),
+          discipline,
+          gender: String(row.gender ?? ''),
+          age_group: String(row.age_group ?? ''),
+          weight_class: row.weight_class ?? row.weight_label ?? undefined,
+          athletes: entriesByCategory.get(String(row.id)) ?? [],
+          matches: [],
+          poomsae_scores: [],
+          casse_scores: [],
+          bracket_generated: false,
+        };
+      });
+      setLoadError(false);
+      setCompetitions(loadedCompetitions);
+      setCategories(loadedCategories);
+      setSelectedCompetition((current) => current ?? loadedCompetitions[0] ?? null);
+      setSelectedCategory((current) => current ?? loadedCategories[0] ?? null);
+    })().catch(() => {
+      if (cancelled) return;
+      setLoadError(true);
+      setCompetitions([]);
+      setCategories([]);
+      setSelectedCompetition(null);
+      setSelectedCategory(null);
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
+
+  const selectedCategory = selectedCategoryValue ?? emptyCategory;
+  const activeCategory = selectedCategory;
   const [activeTab, setActiveTab] = useState<BracketTab>('bracket');
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline | 'all'>('all');
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
@@ -414,14 +428,37 @@ export default function TournamentBracketsPage() {
 
   // Filter categories by discipline
   const filteredCategories = categories.filter(c =>
-    disciplineFilter === 'all' || c.discipline === disciplineFilter
+    (!selectedCompetition || !c.competition_id || c.competition_id === selectedCompetition.id) &&
+    (disciplineFilter === 'all' || c.discipline === disciplineFilter)
   );
 
   // KPI counts
-  const totalMatches = selectedCategory.matches.length;
-  const completedMatches = selectedCategory.matches.filter(m => m.match_status === 'completed').length;
-  const inProgressMatches = selectedCategory.matches.filter(m => m.match_status === 'in_progress').length;
-  const confirmedAthletes = selectedCategory.athletes.filter(a => a.registration_status === 'confirmed').length;
+  const totalMatches = activeCategory.matches.length;
+  const completedMatches = activeCategory.matches.filter(m => m.match_status === 'completed').length;
+  const inProgressMatches = activeCategory.matches.filter(m => m.match_status === 'in_progress').length;
+  const confirmedAthletes = activeCategory.athletes.filter(a => a.registration_status === 'confirmed').length;
+  const handleExportBracket = () => {
+    if (loadError) {
+      addToast({ type: 'warning', message: 'Export impossible : les données du tableau n’ont pas pu être chargées.' });
+      return;
+    }
+    if (selectedCategory.matches.length === 0) {
+      addToast({ type: 'warning', message: 'Aucun match à exporter. Aucun fichier généré.' });
+      return;
+    }
+    const headers = ['Match', 'Tour', 'Athlète rouge', 'Score rouge', 'Athlète bleu', 'Score bleu', 'Statut'];
+    const rows = selectedCategory.matches.map(match => [
+      match.match_number, match.round_name, match.red_athlete?.name ?? '', match.red_score,
+      match.blue_athlete?.name ?? '', match.blue_score, statusConfig[match.match_status].label,
+    ]);
+    const csv = [headers, ...rows].map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    link.href = url;
+    link.download = `tableau-${selectedCategory.name || 'competition'}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   // Update match score
   const handleSaveMatch = useCallback((matchId: string, updates: Partial<Match>) => {
@@ -546,11 +583,16 @@ export default function TournamentBracketsPage() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <label className="text-xs font-bold text-navy-600 uppercase tracking-wide whitespace-nowrap">Compétition</label>
             <div className="flex flex-wrap gap-2">
-              {MOCK_COMPETITIONS.map(comp => (
-                <button key={comp.id} onClick={() => setSelectedCompetition(comp)} className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selectedCompetition.id === comp.id ? 'bg-primary-600 text-white border-primary-600' : 'border-navy-200 text-navy-600 hover:border-primary-300 hover:text-primary-600'}`}>
+              {competitions.map(comp => (
+                <button key={comp.id} onClick={() => {
+                  setSelectedCompetition(comp);
+                  const firstCategory = categories.find(category => category.competition_id === comp.id);
+                  setSelectedCategory(firstCategory ?? null);
+                }} className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${selectedCompetition?.id === comp.id ? 'bg-primary-600 text-white border-primary-600' : 'border-navy-200 text-navy-600 hover:border-primary-300 hover:text-primary-600'}`}>
                   {comp.name}
                 </button>
               ))}
+              {competitions.length === 0 && <span className="text-sm text-navy-400">{loadError ? '—' : 'Aucune compétition disponible'}</span>}
             </div>
           </div>
         </div>
@@ -601,6 +643,11 @@ export default function TournamentBracketsPage() {
                     </button>
                   );
                 })}
+                {filteredCategories.length === 0 && (
+                  <p className="px-4 py-8 text-center text-sm text-navy-400">
+                    {loadError ? 'Impossible de charger les catégories.' : 'Aucune catégorie disponible pour cette compétition.'}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -615,7 +662,7 @@ export default function TournamentBracketsPage() {
                     <span className={disciplineConfig[selectedCategory.discipline].color}>{disciplineConfig[selectedCategory.discipline].icon}</span>
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-navy-900 truncate">{selectedCategory.name}</h2>
+                    <h2 className="text-sm sm:text-base font-bold text-navy-900 truncate">{selectedCategory.name || 'Aucune catégorie sélectionnée'}</h2>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${disciplineConfig[selectedCategory.discipline].bg} ${disciplineConfig[selectedCategory.discipline].color}`}>
                         {disciplineConfig[selectedCategory.discipline].label}
@@ -628,19 +675,19 @@ export default function TournamentBracketsPage() {
                 {/* KPIs */}
                 <div className="grid grid-cols-4 gap-2 sm:flex sm:items-center sm:gap-4">
                   <div className="text-center">
-                    <p className="text-base sm:text-lg font-bold text-navy-800">{confirmedAthletes}</p>
+                    <p className="text-base sm:text-lg font-bold text-navy-800">{loadError ? '—' : confirmedAthletes}</p>
                     <p className="text-[10px] sm:text-xs text-navy-400">Athlètes</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-base sm:text-lg font-bold text-green-600">{completedMatches}</p>
+                    <p className="text-base sm:text-lg font-bold text-green-600">{loadError ? '—' : completedMatches}</p>
                     <p className="text-[10px] sm:text-xs text-navy-400">Terminés</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-base sm:text-lg font-bold text-orange-500">{inProgressMatches}</p>
+                    <p className="text-base sm:text-lg font-bold text-orange-500">{loadError ? '—' : inProgressMatches}</p>
                     <p className="text-[10px] sm:text-xs text-navy-400">En cours</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-base sm:text-lg font-bold text-navy-600">{totalMatches - completedMatches - inProgressMatches}</p>
+                    <p className="text-base sm:text-lg font-bold text-navy-600">{loadError ? '—' : totalMatches - completedMatches - inProgressMatches}</p>
                     <p className="text-[10px] sm:text-xs text-navy-400">Planifiés</p>
                   </div>
                 </div>
@@ -719,7 +766,7 @@ export default function TournamentBracketsPage() {
                         <p className="text-xs text-navy-400 mt-0.5">Cliquez sur un match pour saisir le résultat</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-navy-200 text-navy-600 text-xs font-bold hover:bg-navy-50 transition-colors">
+                        <button onClick={handleExportBracket} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-navy-200 text-navy-600 text-xs font-bold hover:bg-navy-50 transition-colors">
                           <Download size={13} /> Exporter
                         </button>
                       </div>

@@ -124,19 +124,6 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_PAYMENTS: PaymentRow[] = [
-  { id: '1', confirmation_code: 'TKD-A1B2C3D4', athlete_full_name: 'Ahmed Ben Ali', athlete_license_no: 'TKD-2024-001', club_name: 'Club Étoile Tunis', category_name: 'U18 -58kg Kyorugi', entry_type: 'athlete', entry_status: 'approved', payment_status: 'paid', entry_fee: 50, submitter_email: 'ahmed@example.com', created_at: '2026-04-01T10:00:00Z', payment_id: 'p1', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-001', payment_date: '2026-04-03', payment_amount: 50, payment_notes: null },
-  { id: '2', confirmation_code: 'TKD-E5F6G7H8', athlete_full_name: 'Fatma Trabelsi', athlete_license_no: 'TKD-2024-002', club_name: 'Club Sfax TKD', category_name: 'Senior -67kg Kyorugi', entry_type: 'athlete', entry_status: 'confirmed', payment_status: 'pending_verification', entry_fee: 50, submitter_email: 'fatma@example.com', created_at: '2026-04-02T09:30:00Z', payment_id: 'p2', payment_method: 'Chèque', payment_ref: 'CHQ-00123', payment_date: '2026-04-04', payment_amount: 50, payment_notes: 'Chèque reçu par courrier' },
-  { id: '3', confirmation_code: 'TKD-I9J0K1L2', athlete_full_name: 'Youssef Mansouri', athlete_license_no: 'TKD-2024-003', club_name: 'Club Sousse Elite', category_name: 'Senior -80kg Kyorugi', entry_type: 'athlete', entry_status: 'pending', payment_status: 'unpaid', entry_fee: 50, submitter_email: 'youssef@example.com', created_at: '2026-04-03T14:15:00Z', payment_id: null, payment_method: null, payment_ref: null, payment_date: null, payment_amount: null, payment_notes: null },
-  { id: '4', confirmation_code: 'TKD-M3N4O5P6', athlete_full_name: 'Sarra Khelifi', athlete_license_no: 'TKD-2024-004', club_name: 'Club Bizerte TKD', category_name: 'U15 -44kg Poomsae', entry_type: 'athlete', entry_status: 'approved', payment_status: 'paid', entry_fee: 40, submitter_email: 'sarra@example.com', created_at: '2026-04-04T11:00:00Z', payment_id: 'p4', payment_method: 'Espèces', payment_ref: null, payment_date: '2026-04-05', payment_amount: 40, payment_notes: 'Payé en main propre' },
-  { id: '5', confirmation_code: 'TKD-Q7R8S9T0', athlete_full_name: 'Karim Bouazizi', athlete_license_no: 'TKD-2024-005', club_name: 'Club Nabeul TKD', category_name: 'U21 -68kg Kyorugi', entry_type: 'athlete', entry_status: 'rejected', payment_status: 'refunded', entry_fee: 50, submitter_email: 'karim@example.com', created_at: '2026-04-05T08:45:00Z', payment_id: 'p5', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-005', payment_date: '2026-04-06', payment_amount: 50, payment_notes: 'Remboursé suite rejet dossier' },
-  { id: '6', confirmation_code: 'TKD-U1V2W3X4', athlete_full_name: 'Rania Hamdi', athlete_license_no: 'TKD-2024-006', club_name: 'Club Monastir Champ.', category_name: 'U18 -44kg Poomsae', entry_type: 'athlete', entry_status: 'approved', payment_status: 'waived', entry_fee: 40, submitter_email: 'rania@example.com', created_at: '2026-04-06T16:00:00Z', payment_id: null, payment_method: null, payment_ref: null, payment_date: null, payment_amount: null, payment_notes: 'Dispensée — athlète nationale' },
-  { id: '7', confirmation_code: 'TKD-Y5Z6A7B8', athlete_full_name: 'Club Sfax TKD (Équipe)', athlete_license_no: null, club_name: 'Club Sfax TKD', category_name: 'Poomsae Équipe Senior', entry_type: 'club', entry_status: 'confirmed', payment_status: 'pending_verification', entry_fee: 120, submitter_email: 'sfax.tkd@example.com', created_at: '2026-04-07T10:30:00Z', payment_id: 'p7', payment_method: 'Virement bancaire', payment_ref: 'VIR-2026-007', payment_date: '2026-04-08', payment_amount: 120, payment_notes: null },
-  { id: '8', confirmation_code: 'TKD-C9D0E1F2', athlete_full_name: 'Nour Belhaj', athlete_license_no: 'TKD-2024-008', club_name: 'Club Gafsa TKD', category_name: 'U12 -30kg Poomsae', entry_type: 'athlete', entry_status: 'pending', payment_status: 'unpaid', entry_fee: 35, submitter_email: 'nour@example.com', created_at: '2026-04-08T09:00:00Z', payment_id: null, payment_method: null, payment_ref: null, payment_date: null, payment_amount: null, payment_notes: null },
-];
-
 // ─── Status Config ────────────────────────────────────────────────────────────
 
 const PAYMENT_STATUS_CONFIG: Record<PaymentStatus, { label: string; color: string; icon: React.ReactNode }> = {
@@ -161,10 +148,11 @@ const PAYMENT_METHODS = ['Virement bancaire', 'Espèces', 'Chèque', 'Carte banc
 
 export default function StaffPaymentReconciliationPage() {
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
-  const { toastSuccess, toastError } = useToast();
+  const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
 
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [filters, setFilters] = useState<Filters>({ search: '', paymentStatus: '', entryStatus: '', paymentMethod: '', dateFrom: '', dateTo: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [selectedRow, setSelectedRow] = useState<PaymentRow | null>(null);
@@ -177,6 +165,7 @@ export default function StaffPaymentReconciliationPage() {
 
   const fetchPayments = useCallback(async () => {
     setLoading(true);
+    setFetchError(false);
     try {
       const supabase = createClient();
       const { data, error } = await supabase
@@ -217,9 +206,10 @@ export default function StaffPaymentReconciliationPage() {
         };
       });
 
-      setRows(mapped.length > 0 ? mapped : MOCK_PAYMENTS);
+      setRows(mapped);
     } catch {
-      setRows(MOCK_PAYMENTS);
+      setFetchError(true);
+      setRows([]);
     } finally {
       setLoading(false);
     }
@@ -298,16 +288,7 @@ export default function StaffPaymentReconciliationPage() {
       setReconcileModal(null);
       fetchPayments();
     } catch {
-      // Optimistic update for mock data
-      setRows((prev) =>
-        prev.map((r) =>
-          r.id === reconcileModal.id
-            ? { ...r, payment_status: reconcileForm.paymentStatus as PaymentStatus, payment_method: reconcileForm.paymentMethod || r.payment_method, payment_ref: reconcileForm.paymentRef || r.payment_ref, payment_date: reconcileForm.paymentDate || r.payment_date, payment_notes: reconcileForm.notes || r.payment_notes }
-            : r
-        )
-      );
-      toastSuccess('Paiement mis à jour (mode démo)');
-      setReconcileModal(null);
+      toastError('Erreur lors de la mise à jour du paiement.');
     } finally {
       setSaving(false);
     }
@@ -316,6 +297,14 @@ export default function StaffPaymentReconciliationPage() {
   // ─── Export ─────────────────────────────────────────────────────────────────
 
   const handleExport = (format: 'csv' | 'pdf') => {
+    if (fetchError) {
+      toastError('Export impossible : les paiements n\'ont pas pu être chargés.');
+      return;
+    }
+    if (filtered.length === 0) {
+      toastWarning('Aucune donnée à exporter. Aucun fichier généré.');
+      return;
+    }
     setExportLoading(true);
     const headers = ['Code', 'Athlète / Club', 'Licence', 'Club', 'Catégorie', 'Type', 'Statut Inscription', 'Statut Paiement', 'Méthode', 'Référence', 'Date Paiement', 'Montant Attendu', 'Montant Payé', 'Email', 'Date Inscription'];
     const exportRows = filtered.map((r) => ({
@@ -358,7 +347,7 @@ export default function StaffPaymentReconciliationPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
@@ -399,12 +388,12 @@ export default function StaffPaymentReconciliationPage() {
         {/* KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
           {[
-            { label: 'Total inscriptions', value: totalEntries, icon: <BadgeCheck className="w-4 h-4" />, color: 'text-slate-700', bg: 'bg-white' },
-            { label: 'Payés', value: totalPaid, icon: <CheckCircle2 className="w-4 h-4" />, color: 'text-green-700', bg: 'bg-green-50' },
-            { label: 'En vérification', value: totalPending, icon: <Clock className="w-4 h-4" />, color: 'text-amber-700', bg: 'bg-amber-50' },
-            { label: 'Non payés', value: totalUnpaid, icon: <XCircle className="w-4 h-4" />, color: 'text-red-700', bg: 'bg-red-50' },
-            { label: 'Montant encaissé', value: `${totalAmount.toLocaleString('fr-FR')} FCFA`, icon: <Banknote className="w-4 h-4" />, color: 'text-primary-700', bg: 'bg-primary-50' },
-            { label: 'Montant attendu', value: `${totalExpected.toLocaleString('fr-FR')} FCFA`, icon: <AlertCircle className="w-4 h-4" />, color: 'text-slate-600', bg: 'bg-slate-100' },
+            { label: 'Total inscriptions', value: fetchError ? '—' : totalEntries, icon: <BadgeCheck className="w-4 h-4" />, color: 'text-slate-700', bg: 'bg-white' },
+            { label: 'Payés', value: fetchError ? '—' : totalPaid, icon: <CheckCircle2 className="w-4 h-4" />, color: 'text-green-700', bg: 'bg-green-50' },
+            { label: 'En vérification', value: fetchError ? '—' : totalPending, icon: <Clock className="w-4 h-4" />, color: 'text-amber-700', bg: 'bg-amber-50' },
+            { label: 'Non payés', value: fetchError ? '—' : totalUnpaid, icon: <XCircle className="w-4 h-4" />, color: 'text-red-700', bg: 'bg-red-50' },
+            { label: 'Montant encaissé', value: fetchError ? '—' : `${totalAmount.toLocaleString('fr-FR')} FCFA`, icon: <Banknote className="w-4 h-4" />, color: 'text-primary-700', bg: 'bg-primary-50' },
+            { label: 'Montant attendu', value: fetchError ? '—' : `${totalExpected.toLocaleString('fr-FR')} FCFA`, icon: <AlertCircle className="w-4 h-4" />, color: 'text-slate-600', bg: 'bg-slate-100' },
           ].map((kpi) => (
             <div key={kpi.label} className={`${kpi.bg} rounded-xl border border-slate-200 p-4`}>
               <div className={`flex items-center gap-1.5 ${kpi.color} mb-1`}>
@@ -483,6 +472,11 @@ export default function StaffPaymentReconciliationPage() {
           {loading ? (
             <div className="flex items-center justify-center py-20">
               <Loader2 className="w-7 h-7 animate-spin text-primary-400" />
+            </div>
+          ) : fetchError ? (
+            <div className="flex flex-col items-center justify-center py-20 text-red-500">
+              <AlertCircle className="w-10 h-10 mb-3 opacity-60" />
+              <p className="text-sm font-medium">Impossible de charger les paiements.</p>
             </div>
           ) : filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-slate-400">

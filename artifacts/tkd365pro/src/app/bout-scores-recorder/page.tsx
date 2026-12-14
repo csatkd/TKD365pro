@@ -176,7 +176,7 @@ function BracketStageChip({ stage, active, onClick }: { stage: BracketStage; act
 export default function BoutScoresRecorderPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('bout-entry');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -184,7 +184,8 @@ export default function BoutScoresRecorderPage() {
   const [bouts, setBouts] = useState<BoutRecord[]>([]);
   const [medals, setMedals] = useState<MedalAssignment[]>([]);
   const [bracketNodes, setBracketNodes] = useState<BracketNode[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Filters
@@ -221,31 +222,24 @@ export default function BoutScoresRecorderPage() {
 
   const loadCompetitions = useCallback(async () => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('competitions')
         .select('id, name, date_start, city')
         .order('date_start', { ascending: false })
         .limit(50);
-      if (data && data.length > 0) {
+      if (error) {
+        setLoadError(true);
+        setCompetitions([]);
+        setSelectedCompId('');
+      } else if (data) {
+        setLoadError(false);
         setCompetitions(data);
         if (!selectedCompId) setSelectedCompId(data[0].id);
-      } else {
-        // Fallback mock competitions
-        const mock: Competition[] = [
-          { id: 'mock-1', name: 'Championnat National 2026', date_start: '2026-09-15', city: 'Alger' },
-          { id: 'mock-2', name: 'Coupe de la Ligue Est', date_start: '2026-08-20', city: 'Constantine' },
-          { id: 'mock-3', name: 'Open International TKD', date_start: '2026-07-10', city: 'Oran' },
-        ];
-        setCompetitions(mock);
-        if (!selectedCompId) setSelectedCompId(mock[0].id);
       }
     } catch {
-      const mock: Competition[] = [
-        { id: 'mock-1', name: 'Championnat National 2026', date_start: '2026-09-15', city: 'Alger' },
-        { id: 'mock-2', name: 'Coupe de la Ligue Est', date_start: '2026-08-20', city: 'Constantine' },
-      ];
-      setCompetitions(mock);
-      if (!selectedCompId) setSelectedCompId(mock[0].id);
+      setLoadError(true);
+      setCompetitions([]);
+      setSelectedCompId('');
     }
   }, [supabase, selectedCompId]);
 
@@ -255,13 +249,16 @@ export default function BoutScoresRecorderPage() {
     if (!selectedCompId) return;
     setLoading(true);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('competition_outcomes')
         .select('*')
         .eq('competition_id', selectedCompId)
         .order('created_at', { ascending: false });
 
-      if (data && data.length > 0) {
+      if (error) {
+        setLoadError(true);
+        setBouts([]);
+      } else if (data && data.length > 0) {
         const mapped: BoutRecord[] = data.map((r: Record<string, unknown>) => ({
           id: r.id as string,
           competition_id: r.competition_id as string,
@@ -289,15 +286,8 @@ export default function BoutScoresRecorderPage() {
         }));
         setBouts(mapped);
       } else {
-        // Mock bouts
-        const mockBouts: BoutRecord[] = [
-          { id: 'b1', competition_id: selectedCompId, discipline: 'kyorugi', category: '-58kg Seniors H', stage: 'quarts', match_number: 1, tatami_number: 1, red_athlete: 'Karim Benali', red_club: 'Club Alger', blue_athlete: 'Yacine Hamdi', blue_club: 'Club Oran', red_score: 12, blue_score: 8, red_penalties: 1, blue_penalties: 2, winner_side: 'red', winner_name: 'Karim Benali', decision_type: 'points', referee_name: 'Arbitre Meziane', bout_status: 'completed', notes: '', is_final: false, created_at: new Date().toISOString() },
-          { id: 'b2', competition_id: selectedCompId, discipline: 'kyorugi', category: '-58kg Seniors H', stage: 'demis', match_number: 2, tatami_number: 1, red_athlete: 'Karim Benali', red_club: 'Club Alger', blue_athlete: 'Sofiane Kaci', blue_club: 'Club Constantine', red_score: 15, blue_score: 15, red_penalties: 0, blue_penalties: 3, winner_side: 'red', winner_name: 'Karim Benali', decision_type: 'gam_jeom', referee_name: 'Arbitre Meziane', bout_status: 'completed', notes: 'Victoire aux pénalités', is_final: false, created_at: new Date().toISOString() },
-          { id: 'b3', competition_id: selectedCompId, discipline: 'poomsae', category: 'Seniors Hommes', stage: 'finale', match_number: 1, tatami_number: 2, red_athlete: 'Amine Touati', red_club: 'Club Blida', blue_athlete: 'Riad Saidi', blue_club: 'Club Annaba', red_score: 8, blue_score: 7, red_penalties: 0, blue_penalties: 0, winner_side: 'red', winner_name: 'Amine Touati', decision_type: 'points', referee_name: 'Arbitre Bensalem', bout_status: 'completed', notes: '', is_final: true, created_at: new Date().toISOString() },
-          { id: 'b4', competition_id: selectedCompId, discipline: 'casse', category: 'Juniors Mixte', stage: 'finale', match_number: 1, tatami_number: 3, red_athlete: 'Lina Cherif', red_club: 'Club Sétif', blue_athlete: 'Nour Belaid', blue_club: 'Club Tizi Ouzou', red_score: 9, blue_score: 8, red_penalties: 0, blue_penalties: 0, winner_side: 'red', winner_name: 'Lina Cherif', decision_type: 'points', referee_name: 'Arbitre Hadj', bout_status: 'completed', notes: '', is_final: true, created_at: new Date().toISOString() },
-          { id: 'b5', competition_id: selectedCompId, discipline: 'kyorugi', category: '-58kg Seniors H', stage: 'finale', match_number: 3, tatami_number: 1, red_athlete: 'Karim Benali', red_club: 'Club Alger', blue_athlete: 'Omar Bouzid', blue_club: 'Club Batna', red_score: 0, blue_score: 0, red_penalties: 0, blue_penalties: 0, winner_side: null, winner_name: '', decision_type: 'points', referee_name: '', bout_status: 'pending', notes: '', is_final: true, created_at: new Date().toISOString() },
-        ];
-        setBouts(mockBouts);
+        setLoadError(false);
+        setBouts([]);
       }
     } catch {
       setBouts([]);
@@ -311,13 +301,16 @@ export default function BoutScoresRecorderPage() {
   const loadMedals = useCallback(async () => {
     if (!selectedCompId) return;
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('competition_final_results')
         .select('*')
         .eq('competition_id', selectedCompId)
         .order('final_rank', { ascending: true });
 
-      if (data && data.length > 0) {
+      if (error) {
+        setLoadError(true);
+        setMedals([]);
+      } else if (data && data.length > 0) {
         const mapped: MedalAssignment[] = data.map((r: Record<string, unknown>) => ({
           id: r.id as string,
           competition_id: r.competition_id as string,
@@ -333,13 +326,8 @@ export default function BoutScoresRecorderPage() {
         }));
         setMedals(mapped);
       } else {
-        const mockMedals: MedalAssignment[] = [
-          { id: 'm1', competition_id: selectedCompId, discipline: 'poomsae', category: 'Seniors Hommes', athlete_name: 'Amine Touati', club_name: 'Club Blida', medal_type: 'gold', final_score: 8.2, rank: 1, assigned_by: 'Staff Fédéral', assigned_at: new Date().toISOString() },
-          { id: 'm2', competition_id: selectedCompId, discipline: 'poomsae', category: 'Seniors Hommes', athlete_name: 'Riad Saidi', club_name: 'Club Annaba', medal_type: 'silver', final_score: 7.9, rank: 2, assigned_by: 'Staff Fédéral', assigned_at: new Date().toISOString() },
-          { id: 'm3', competition_id: selectedCompId, discipline: 'casse', category: 'Juniors Mixte', athlete_name: 'Lina Cherif', club_name: 'Club Sétif', medal_type: 'gold', final_score: 9.1, rank: 1, assigned_by: 'Staff Fédéral', assigned_at: new Date().toISOString() },
-          { id: 'm4', competition_id: selectedCompId, discipline: 'casse', category: 'Juniors Mixte', athlete_name: 'Nour Belaid', club_name: 'Club Tizi Ouzou', medal_type: 'silver', final_score: 8.7, rank: 2, assigned_by: 'Staff Fédéral', assigned_at: new Date().toISOString() },
-        ];
-        setMedals(mockMedals);
+        setLoadError(false);
+        setMedals([]);
       }
     } catch {
       setMedals([]);
@@ -583,10 +571,10 @@ export default function BoutScoresRecorderPage() {
 
         {/* ── KPI Strip ── */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <StatCard label="Combats Total" value={summaryStats.total} icon={<Swords size={18} className="text-slate-600" />} color="bg-white border-slate-200 text-slate-800" />
-          <StatCard label="Terminés" value={summaryStats.completed} icon={<CheckCircle2 size={18} className="text-green-600" />} color="bg-green-50 border-green-200 text-green-800" />
-          <StatCard label="En attente" value={summaryStats.pending} icon={<Clock size={18} className="text-amber-600" />} color="bg-amber-50 border-amber-200 text-amber-800" />
-          <StatCard label="Médailles" value={summaryStats.medals} icon={<Medal size={18} className="text-yellow-600" />} color="bg-yellow-50 border-yellow-200 text-yellow-800" />
+          <StatCard label="Combats Total" value={loadError ? '—' : summaryStats.total} icon={<Swords size={18} className="text-slate-600" />} color="bg-white border-slate-200 text-slate-800" />
+          <StatCard label="Terminés" value={loadError ? '—' : summaryStats.completed} icon={<CheckCircle2 size={18} className="text-green-600" />} color="bg-green-50 border-green-200 text-green-800" />
+          <StatCard label="En attente" value={loadError ? '—' : summaryStats.pending} icon={<Clock size={18} className="text-amber-600" />} color="bg-amber-50 border-amber-200 text-amber-800" />
+          <StatCard label="Médailles" value={loadError ? '—' : summaryStats.medals} icon={<Medal size={18} className="text-yellow-600" />} color="bg-yellow-50 border-yellow-200 text-yellow-800" />
         </div>
 
         {/* ── TAB: Bout Entry ── */}
@@ -638,7 +626,7 @@ export default function BoutScoresRecorderPage() {
             ) : filteredBouts.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
                 <Swords size={40} className="mx-auto text-slate-300 mb-3" />
-                <p className="text-slate-500 font-500">Aucun combat trouvé</p>
+                <p className="text-slate-500 font-500">{loadError ? 'Impossible de charger les combats.' : 'Aucun combat trouvé'}</p>
                 <p className="text-slate-400 text-sm mt-1">Ajoutez un nouveau combat pour commencer la saisie.</p>
               </div>
             ) : (
@@ -930,19 +918,19 @@ export default function BoutScoresRecorderPage() {
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-5">
                 <div className="text-center p-3 bg-slate-50 rounded-xl">
-                  <p className="text-2xl font-800 text-slate-800">{summaryStats.total}</p>
+                  <p className="text-2xl font-800 text-slate-800">{loadError ? '—' : summaryStats.total}</p>
                   <p className="text-xs text-slate-500 mt-1">Combats total</p>
                 </div>
                 <div className="text-center p-3 bg-green-50 rounded-xl">
-                  <p className="text-2xl font-800 text-green-700">{summaryStats.completed}</p>
+                  <p className="text-2xl font-800 text-green-700">{loadError ? '—' : summaryStats.completed}</p>
                   <p className="text-xs text-green-600 mt-1">Terminés</p>
                 </div>
                 <div className="text-center p-3 bg-amber-50 rounded-xl">
-                  <p className="text-2xl font-800 text-amber-700">{summaryStats.pending}</p>
+                  <p className="text-2xl font-800 text-amber-700">{loadError ? '—' : summaryStats.pending}</p>
                   <p className="text-xs text-amber-600 mt-1">En attente</p>
                 </div>
                 <div className="text-center p-3 bg-yellow-50 rounded-xl">
-                  <p className="text-2xl font-800 text-yellow-700">{summaryStats.medals}</p>
+                  <p className="text-2xl font-800 text-yellow-700">{loadError ? '—' : summaryStats.medals}</p>
                   <p className="text-xs text-yellow-600 mt-1">Médailles</p>
                 </div>
               </div>

@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from '@/lib/next-compat/link';
 import { ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Loader2, Calendar, MapPin, Users, ArrowRight } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -37,54 +38,6 @@ interface RegistrationData {
   contactPhone: string;
   notes: string;
 }
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const mockEvents: Event[] = [
-  {
-    id: 'e1',
-    title: 'Championnat National Kyorugi 2026',
-    type: 'Kyorugi',
-    date: '14–16 Mai 2026',
-    city: 'Alger',
-    venue: 'Salle Omnisports Harcha',
-    level: 'National',
-    spots: 48,
-    registered: 31,
-    color: 'from-orange-500 to-red-600',
-  },
-  {
-    id: 'e2',
-    title: 'Open International Poomsae',
-    type: 'Poomsae',
-    date: '22 Juin 2026',
-    city: 'Oran',
-    venue: 'Palais des Sports',
-    level: 'International',
-    spots: 120,
-    registered: 87,
-    color: 'from-purple-500 to-indigo-600',
-  },
-  {
-    id: 'e3',
-    title: 'Stage National Arbitres',
-    type: 'Casse',
-    date: '5–7 Juillet 2026',
-    city: 'Constantine',
-    venue: 'Centre Sportif National',
-    level: 'National',
-    spots: 30,
-    registered: 18,
-    color: 'from-teal-500 to-green-600',
-  },
-];
-
-const mockAthletes: Athlete[] = [
-  { id: 'a1', firstName: 'Karim', lastName: 'Benali', beltGrade: '2e Dan', weightCategory: '-68kg', ageCategory: 'Senior', gender: 'M' },
-  { id: 'a2', firstName: 'Yasmine', lastName: 'Ouali', beltGrade: '3e Dan', weightCategory: '-57kg', ageCategory: 'Senior', gender: 'F' },
-  { id: 'a3', firstName: 'Mehdi', lastName: 'Cherif', beltGrade: '1er Dan', weightCategory: '-80kg', ageCategory: 'Senior', gender: 'M' },
-  { id: 'a4', firstName: 'Amira', lastName: 'Khelil', beltGrade: '1er Dan', weightCategory: '-49kg', ageCategory: 'Junior', gender: 'F' },
-];
 
 // ─── Components ────────────────────────────────────────────────────────────────
 
@@ -405,6 +358,11 @@ function SuccessStep() {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function EventCheckoutPage() {
+  const [supabase] = useState(() => createClient());
+  const [events, setEvents] = useState<Event[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [registrationData, setRegistrationData] = useState<RegistrationData>({
@@ -416,7 +374,58 @@ export default function EventCheckoutPage() {
     notes: '',
   });
 
-  const selectedEvent = mockEvents.find((e) => e.id === registrationData.eventId);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [{ data: compData, error: compError }, { data: athleteData, error: athleteError }] = await Promise.all([
+        supabase.from('competitions').select('id, name, comp_type, date_start, date_end, city, location, level, capacity, participants_count').order('date_start', { ascending: true }),
+        supabase.from('athletes').select('id, name, belt, gender'),
+      ]);
+      if (cancelled) return;
+      if (compError || athleteError) {
+        setLoadError(true);
+        setEvents([]);
+        setAthletes([]);
+      } else {
+        const colors = ['from-orange-500 to-red-600', 'from-purple-500 to-indigo-600', 'from-teal-500 to-green-600'];
+        setLoadError(false);
+        setEvents((compData ?? []).map((row: any, index: number) => ({
+          id: String(row.id),
+          title: String(row.name ?? ''),
+          type: String(row.comp_type ?? '').toLowerCase().includes('poomsae') ? 'Poomsae' : String(row.comp_type ?? '').toLowerCase().includes('cass') ? 'Casse' : 'Kyorugi',
+          date: row.date_start ? new Date(row.date_start).toLocaleDateString('fr-FR') : '—',
+          city: String(row.city ?? ''),
+          venue: String(row.location ?? ''),
+          level: (row.level ?? 'National') as Event['level'],
+          spots: Number(row.capacity ?? 0),
+          registered: Number(row.participants_count ?? 0),
+          color: colors[index % colors.length],
+        })));
+        setAthletes((athleteData ?? []).map((row: any) => {
+          const [firstName = '', ...lastNames] = String(row.name ?? '').split(' ');
+          return {
+            id: String(row.id),
+            firstName,
+            lastName: lastNames.join(' '),
+            beltGrade: String(row.belt ?? ''),
+            weightCategory: '',
+            ageCategory: '',
+            gender: row.gender === 'F' ? 'F' : 'M',
+          };
+        }));
+      }
+      setLoading(false);
+    })().catch(() => {
+      if (cancelled) return;
+      setLoadError(true);
+      setEvents([]);
+      setAthletes([]);
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
+
+  const selectedEvent = events.find((e) => e.id === registrationData.eventId);
   const steps = ['Événement', 'Athlètes', 'Confirmation', 'Succès'];
 
   const handleEventSelect = (eventId: string) => {
@@ -482,23 +491,27 @@ export default function EventCheckoutPage() {
         {/* Step Content */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-8 mb-6">
           {currentStep === 0 && (
-            <EventSelectionStep
-              events={mockEvents}
-              selectedEventId={registrationData.eventId}
-              onSelect={handleEventSelect}
-            />
+            loading ? (
+              <div className="py-10 text-center text-sm text-slate-500">Chargement des événements…</div>
+            ) : loadError ? (
+              <div className="py-10 text-center text-sm text-red-600">Impossible de charger les événements. Réessayez plus tard.</div>
+            ) : events.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-500">Aucun événement disponible pour le moment.</div>
+            ) : (
+              <EventSelectionStep events={events} selectedEventId={registrationData.eventId} onSelect={handleEventSelect} />
+            )
           )}
           {currentStep === 1 && (
-            <AthleteSelectionStep
-              athletes={mockAthletes}
-              selectedAthleteIds={registrationData.athletes}
-              onToggle={handleAthleteToggle}
-            />
+            athletes.length === 0 ? (
+              <div className="py-10 text-center text-sm text-slate-500">{loadError ? 'Impossible de charger les athlètes.' : 'Aucun athlète disponible.'}</div>
+            ) : (
+              <AthleteSelectionStep athletes={athletes} selectedAthleteIds={registrationData.athletes} onToggle={handleAthleteToggle} />
+            )
           )}
           {currentStep === 2 && (
             <ConfirmationStep
               event={selectedEvent || null}
-              athletes={mockAthletes}
+              athletes={athletes}
               registrationData={registrationData}
               onDataChange={handleDataChange}
             />

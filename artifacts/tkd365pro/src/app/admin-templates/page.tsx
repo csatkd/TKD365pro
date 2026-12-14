@@ -108,14 +108,6 @@ const EMPTY_FORM: TemplateFormData = {
   is_active: true,
 };
 
-const MOCK_RECIPIENTS: RecipientRecord[] = [
-  { id: '1', full_name: 'Ahmed Ben Ali', role: 'Athlète', club: 'Club TKD Tunis', category: '-68kg Senior', email: 'ahmed@example.com', date: '15 Mai 2026', event: 'Championnat National 2026', license_number: 'TKD-2026-001' },
-  { id: '2', full_name: 'Sonia Trabelsi', role: 'Coach', club: 'Club Sfax TKD', category: 'Entraîneur Principal', email: 'sonia@example.com', date: '15 Mai 2026', event: 'Championnat National 2026', license_number: 'TKD-2026-002' },
-  { id: '3', full_name: 'Karim Mansouri', role: 'Arbitre', club: 'Fédération', category: 'Arbitre International', email: 'karim@example.com', date: '15 Mai 2026', event: 'Championnat National 2026', license_number: 'TKD-2026-003' },
-  { id: '4', full_name: 'Leila Chaabane', role: 'Compétiteur', club: 'Club Sousse TKD', category: '-57kg Senior', email: 'leila@example.com', date: '15 Mai 2026', event: 'Championnat National 2026', license_number: 'TKD-2026-004' },
-  { id: '5', full_name: 'Mohamed Jebali', role: 'VIP', club: 'Comité Olympique', category: 'Invité Officiel', email: 'mjebali@example.com', date: '15 Mai 2026', event: 'Championnat National 2026', license_number: 'TKD-2026-005' },
-];
-
 const DATA_FIELDS = [
   { key: 'full_name', label: 'Nom complet', example: 'Ahmed Ben Ali' },
   { key: 'role', label: 'Rôle', example: 'Athlète' },
@@ -160,68 +152,6 @@ interface ExportQueueItem {
   progress: number;
   download_url?: string;
 }
-
-// ─── Mock Scheduled Jobs ──────────────────────────────────────────────────────
-
-const MOCK_SCHEDULED_JOBS: ScheduledJob[] = [
-  {
-    id: 'sj1',
-    name: 'Accréditations Championnat Mensuel',
-    template_id: '',
-    template_name: 'Accréditation Standard',
-    frequency: 'monthly',
-    next_run: '2026-05-01T08:00:00Z',
-    last_run: '2026-04-01T08:00:00Z',
-    recipient_count: 45,
-    mode: 'email',
-    status: 'pending',
-    progress: 0,
-    auto_email: true,
-    email_subject: 'Votre accréditation — Championnat Mensuel',
-    created_at: '2026-03-01T10:00:00Z',
-    runs_completed: 3,
-  },
-  {
-    id: 'sj2',
-    name: 'Badges Arbitres — Hebdomadaire',
-    template_id: '',
-    template_name: 'Badge Arbitre Officiel',
-    frequency: 'weekly',
-    next_run: '2026-04-14T09:00:00Z',
-    last_run: '2026-04-07T09:00:00Z',
-    recipient_count: 12,
-    mode: 'download',
-    status: 'paused',
-    progress: 0,
-    auto_email: false,
-    created_at: '2026-03-15T10:00:00Z',
-    runs_completed: 4,
-  },
-  {
-    id: 'sj3',
-    name: 'Certificats Formations — Quotidien',
-    template_id: '',
-    template_name: 'Certificat Participation',
-    frequency: 'daily',
-    next_run: '2026-04-12T07:00:00Z',
-    last_run: '2026-04-11T07:00:00Z',
-    recipient_count: 8,
-    mode: 'email',
-    status: 'running',
-    progress: 65,
-    auto_email: true,
-    email_subject: 'Votre certificat de formation',
-    created_at: '2026-04-01T10:00:00Z',
-    runs_completed: 10,
-  },
-];
-
-const MOCK_EXPORT_QUEUE: ExportQueueItem[] = [
-  { id: 'eq1', template_name: 'Accréditation Standard', recipient_count: 120, format: 'A6 PDF', queued_at: '2026-04-11T15:30:00Z', status: 'ready', progress: 100, download_url: '#' },
-  { id: 'eq2', template_name: 'Badge Compétiteur', recipient_count: 85, format: 'A6 PDF', queued_at: '2026-04-11T16:00:00Z', status: 'processing', progress: 42 },
-  { id: 'eq3', template_name: 'Certificat Participation', recipient_count: 200, format: 'A4 PDF', queued_at: '2026-04-11T16:15:00Z', status: 'queued', progress: 0 },
-  { id: 'eq4', template_name: 'Badge VIP', recipient_count: 15, format: 'A6 PDF', queued_at: '2026-04-11T14:00:00Z', status: 'failed', progress: 0 },
-];
 
 // ─── PDF Generation Utility ───────────────────────────────────────────────────
 
@@ -411,8 +341,35 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
 
 function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] }) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [recipients] = useState<RecipientRecord[]>(MOCK_RECIPIENTS);
+  const [recipients, setRecipients] = useState<RecipientRecord[]>([]);
   const [selectedRecipients, setSelectedRecipients] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    supabase
+      .from('athletes')
+      .select('id, name, club, category, email, license_no, created_at')
+      .order('name')
+      .limit(200)
+      .then(({ data, error }) => {
+        if (cancelled || error) return;
+        setRecipients(
+          (data ?? []).map((a: any) => ({
+            id: String(a.id),
+            full_name: a.name ?? '',
+            role: 'Athlète',
+            club: a.club ?? '—',
+            category: a.category ?? '—',
+            email: a.email ?? '',
+            date: new Date().toLocaleDateString('fr-FR'),
+            event: 'Événement fédéral',
+            license_number: a.license_no ?? '—',
+          })),
+        );
+      });
+    return () => { cancelled = true; };
+  }, []);
   const [mode, setMode] = useState<'download' | 'email'>('download');
   const [generating, setGenerating] = useState(false);
   const [jobs, setJobs] = useState<GenerationJob[]>([]);
@@ -699,8 +656,8 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
 // ─── Batch Scheduling Panel ───────────────────────────────────────────────────
 
 function BatchSchedulingPanel({ templates }: { templates: CredentialTemplate[] }) {
-  const [jobs, setJobs] = useState<ScheduledJob[]>(MOCK_SCHEDULED_JOBS);
-  const [exportQueue, setExportQueue] = useState<ExportQueueItem[]>(MOCK_EXPORT_QUEUE);
+  const [jobs, setJobs] = useState<ScheduledJob[]>([]);
+  const [exportQueue, setExportQueue] = useState<ExportQueueItem[]>([]);
   const [activeSubTab, setActiveSubTab] = useState<'jobs' | 'queue' | 'logs'>('jobs');
   const [showNewJobForm, setShowNewJobForm] = useState(false);
   const [newJob, setNewJob] = useState({
@@ -1674,7 +1631,17 @@ export default function AdminTemplatesPage() {
                   <Printer size={13} /> Imprimer
                 </button>
                 <button
-                  onClick={() => downloadCredentialPDF(previewTemplate, MOCK_RECIPIENTS[0])}
+                  onClick={() => downloadCredentialPDF(previewTemplate, {
+                    id: 'preview',
+                    full_name: sampleData.full_name || 'Exemple',
+                    role: sampleData.role || 'Athlète',
+                    club: sampleData.club || '—',
+                    category: sampleData.category || '—',
+                    email: '',
+                    date: sampleData.date || new Date().toLocaleDateString('fr-FR'),
+                    event: sampleData.event || '—',
+                    license_number: sampleData.license_number || '—',
+                  })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 transition-all"
                 >
                   <Download size={13} /> Télécharger

@@ -71,80 +71,6 @@ const DISC_CFG: Record<Discipline, { label: string; icon: React.ReactNode; color
   casse:   { label: 'Cassé',   icon: <Zap size={13} />,     color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200' },
 };
 
-// ─── Mock data helpers ────────────────────────────────────────────────────────
-
-function buildMockItems(): DrawApprovalItem[] {
-  const now = new Date();
-  const ago = (h: number) => new Date(now.getTime() - h * 3600000).toISOString();
-  return [
-    {
-      id: 'dar-001', competition_id: 'comp-1', competition_name: 'Championnat National Kyorugi 2026',
-      discipline: 'kyorugi', category: '-58kg Hommes', submitted_by_name: 'Karim Benali',
-      approval_status: 'under_review', total_matches: 7, bracket_data: {},
-      reviewer_notes: null, reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(3), updated_at: ago(1),
-    },
-    {
-      id: 'dar-002', competition_id: 'comp-1', competition_name: 'Championnat National Kyorugi 2026',
-      discipline: 'kyorugi', category: '-68kg Hommes', submitted_by_name: 'Karim Benali',
-      approval_status: 'pending', total_matches: 15, bracket_data: {},
-      reviewer_notes: null, reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(4), updated_at: ago(4),
-    },
-    {
-      id: 'dar-003', competition_id: 'comp-1', competition_name: 'Championnat National Kyorugi 2026',
-      discipline: 'kyorugi', category: '-49kg Femmes', submitted_by_name: 'Karim Benali',
-      approval_status: 'approved', total_matches: 7, bracket_data: {},
-      reviewer_notes: 'Tirage conforme, aucune anomalie détectée.',
-      reviewed_by_name: 'Directeur Technique', reviewed_at: ago(0.5),
-      created_at: ago(5), updated_at: ago(0.5),
-    },
-    {
-      id: 'dar-004', competition_id: 'comp-2', competition_name: 'Open Régional Poomsae',
-      discipline: 'poomsae', category: 'Poomsae Individuel — Ceintures Noires', submitted_by_name: 'Nadia Tazi',
-      approval_status: 'disputed', total_matches: 12, bracket_data: {},
-      reviewer_notes: 'Contestation en cours sur le classement de la poule B.',
-      reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(6), updated_at: ago(2),
-    },
-    {
-      id: 'dar-005', competition_id: 'comp-2', competition_name: 'Open Régional Poomsae',
-      discipline: 'poomsae', category: 'Poomsae Équipes Mixtes', submitted_by_name: 'Nadia Tazi',
-      approval_status: 'rejected', total_matches: 6, bracket_data: {},
-      reviewer_notes: 'Erreur dans la répartition des équipes — à régénérer.',
-      reviewed_by_name: 'Responsable Arbitrage', reviewed_at: ago(1),
-      created_at: ago(8), updated_at: ago(1),
-    },
-    {
-      id: 'dar-006', competition_id: 'comp-3', competition_name: 'Coupe Fédérale Cassé 2026',
-      discipline: 'casse', category: 'Cassé Vitesse — Seniors', submitted_by_name: 'Omar Diallo',
-      approval_status: 'pending', total_matches: 8, bracket_data: {},
-      reviewer_notes: null, reviewed_by_name: null, reviewed_at: null,
-      created_at: ago(2), updated_at: ago(2),
-    },
-  ];
-}
-
-function buildMockVotes(requestId: string): DrawVote[] {
-  const now = new Date();
-  const ago = (h: number) => new Date(now.getTime() - h * 3600000).toISOString();
-  const base: Record<string, DrawVote[]> = {
-    'dar-001': [
-      { id: 'v1', request_id: 'dar-001', voter_name: 'Directeur Technique', voter_role: 'DT Fédéral', decision: 'approve', comment: 'Tirage équilibré, conforme au règlement.', voted_at: ago(1) },
-      { id: 'v2', request_id: 'dar-001', voter_name: 'Responsable Arbitrage', voter_role: 'Staff Fédéral', decision: 'approve', comment: null, voted_at: ago(0.5) },
-    ],
-    'dar-003': [
-      { id: 'v3', request_id: 'dar-003', voter_name: 'Directeur Technique', voter_role: 'DT Fédéral', decision: 'approve', comment: 'Validé.', voted_at: ago(0.8) },
-      { id: 'v4', request_id: 'dar-003', voter_name: 'Secrétaire Général', voter_role: 'Staff Fédéral', decision: 'approve', comment: null, voted_at: ago(0.6) },
-      { id: 'v5', request_id: 'dar-003', voter_name: 'Responsable Arbitrage', voter_role: 'Staff Fédéral', decision: 'abstain', comment: 'Absent lors du tirage.', voted_at: ago(0.4) },
-    ],
-    'dar-004': [
-      { id: 'v6', request_id: 'dar-004', voter_name: 'Coach Club Olympique', voter_role: 'Coach', decision: 'reject', comment: 'Poule B mal constituée — deux athlètes du même club en finale directe.', voted_at: ago(1.5) },
-    ],
-  };
-  return base[requestId] ?? [];
-}
-
 // ─── VotePanel ────────────────────────────────────────────────────────────────
 
 function VotePanel({
@@ -516,7 +442,7 @@ function DrawCard({
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function TiragesApprovalPage() {
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
   const { user } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
@@ -526,6 +452,7 @@ export default function TiragesApprovalPage() {
   const [items, setItems] = useState<DrawApprovalItem[]>([]);
   const [votes, setVotes] = useState<Record<string, DrawVote[]>>({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterDisc, setFilterDisc] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -533,12 +460,17 @@ export default function TiragesApprovalPage() {
 
   // ── Load competitions ──
   const loadCompetitions = useCallback(async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('competitions')
       .select('id, name, comp_type, date_start, city')
       .order('date_start', { ascending: false })
       .limit(20);
-    if (data && data.length > 0) setCompetitions(data);
+    if (error) {
+      setLoadError(true);
+      setCompetitions([]);
+    } else {
+      setCompetitions(data ?? []);
+    }
   }, [supabase]);
 
   // ── Load draw approval items ──
@@ -556,19 +488,17 @@ export default function TiragesApprovalPage() {
 
       const { data, error } = await query;
 
-      if (error || !data || data.length === 0) {
-        // Fall back to mock data
-        const mock = buildMockItems();
-        setItems(mock);
-        const mockVotes: Record<string, DrawVote[]> = {};
-        mock.forEach(m => { mockVotes[m.id] = buildMockVotes(m.id); });
-        setVotes(mockVotes);
+      if (error) {
+        setLoadError(true);
+        setItems([]);
+        setVotes({});
       } else {
-        setItems(data as DrawApprovalItem[]);
+        setLoadError(false);
+        setItems((data ?? []) as DrawApprovalItem[]);
         // Load votes for each item
         const voteMap: Record<string, DrawVote[]> = {};
         await Promise.all(
-          data.map(async (item) => {
+          (data ?? []).map(async (item) => {
             const { data: vData } = await supabase
               .from('bracket_approval_votes')
               .select('*')
@@ -596,15 +526,13 @@ export default function TiragesApprovalPage() {
         }
       }
     } catch {
-      const mock = buildMockItems();
-      setItems(mock);
-      const mockVotes: Record<string, DrawVote[]> = {};
-      mock.forEach(m => { mockVotes[m.id] = buildMockVotes(m.id); });
-      setVotes(mockVotes);
+      setLoadError(true);
+      setItems([]);
+      setVotes({});
     } finally {
       setLoading(false);
     }
-  }, [supabase, selectedCompId]);
+    }, [supabase, selectedCompId]);
 
   useEffect(() => {
     loadCompetitions();
@@ -825,11 +753,11 @@ export default function TiragesApprovalPage() {
         {/* ── KPI cards ── */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
           {[
-            { label: 'Total',       value: stats.total,        color: 'text-slate-700',   bg: 'bg-white',        border: 'border-slate-200' },
-            { label: 'En attente',  value: stats.pending,      color: 'text-amber-700',   bg: 'bg-amber-50',     border: 'border-amber-200' },
-            { label: 'En révision', value: stats.under_review, color: 'text-blue-700',    bg: 'bg-blue-50',      border: 'border-blue-200' },
-            { label: 'Approuvés',   value: stats.approved,     color: 'text-emerald-700', bg: 'bg-emerald-50',   border: 'border-emerald-200' },
-            { label: 'Rejetés',     value: stats.rejected + stats.disputed, color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
+            { label: 'Total',       value: loadError ? '—' : stats.total,        color: 'text-slate-700',   bg: 'bg-white',        border: 'border-slate-200' },
+            { label: 'En attente',  value: loadError ? '—' : stats.pending,      color: 'text-amber-700',   bg: 'bg-amber-50',     border: 'border-amber-200' },
+            { label: 'En révision', value: loadError ? '—' : stats.under_review, color: 'text-blue-700',    bg: 'bg-blue-50',      border: 'border-blue-200' },
+            { label: 'Approuvés',   value: loadError ? '—' : stats.approved,     color: 'text-emerald-700', bg: 'bg-emerald-50',   border: 'border-emerald-200' },
+            { label: 'Rejetés',     value: loadError ? '—' : stats.rejected + stats.disputed, color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
           ].map(s => (
             <div key={s.label} className={`${s.bg} border ${s.border} rounded-2xl p-4 text-center shadow-sm`}>
               <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
@@ -890,7 +818,7 @@ export default function TiragesApprovalPage() {
         ) : filtered.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm">
             <ShieldCheck size={40} className="mx-auto text-slate-300 mb-3" />
-            <p className="text-slate-500 font-medium">Aucun tirage à approuver</p>
+            <p className="text-slate-500 font-medium">{loadError ? 'Impossible de charger les tirages.' : 'Aucun tirage à approuver'}</p>
             <p className="text-sm text-slate-400 mt-1">Générez d&apos;abord les tirages depuis l&apos;écran Tirages au Sort.</p>
             <Link
               href="/tirages-au-sort"

@@ -72,32 +72,6 @@ interface CertificateEntry {
   generated: boolean;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_COMPETITIONS: Competition[] = [
-  { id: 'c1', name: 'Championnat National Senior 2026', date_start: '2026-07-20', city: 'Alger', status: 'active', comp_type: 'national' },
-  { id: 'c2', name: 'Coupe de la Fédération — Juniors', date_start: '2026-07-15', city: 'Oran', status: 'completed', comp_type: 'cup' },
-];
-
-const MOCK_BOUTS: ScoredBout[] = [
-  { id: 'b1', competition_id: 'c1', category_name: '-68kg Hommes', event_type: 'Kyorugi', round_name: 'Finale', tatami_number: 1, athlete_red_name: 'Karim Benali', athlete_red_club: 'Club Alger Centre', athlete_blue_name: 'Yacine Hamdi', athlete_blue_club: 'Club Oran Est', score_red: 12, score_blue: 8, winner_name: 'Karim Benali', winner_side: 'red', bout_status: 'scored', advancement_status: 'confirmed', publish_stage: 'staged', scored_at: '2026-07-20T14:30:00Z', arbiter_name: 'Ref. Mourad Saidi' },
-  { id: 'b2', competition_id: 'c1', category_name: '-68kg Hommes', event_type: 'Kyorugi', round_name: 'Demi-finale', tatami_number: 1, athlete_red_name: 'Karim Benali', athlete_red_club: 'Club Alger Centre', athlete_blue_name: 'Sofiane Kaci', athlete_blue_club: 'Club Blida', score_red: 9, score_blue: 5, winner_name: 'Karim Benali', winner_side: 'red', bout_status: 'scored', advancement_status: 'confirmed', publish_stage: 'staged', scored_at: '2026-07-20T11:00:00Z', arbiter_name: 'Ref. Mourad Saidi' },
-  { id: 'b3', competition_id: 'c1', category_name: '-68kg Hommes', event_type: 'Kyorugi', round_name: 'Demi-finale', tatami_number: 2, athlete_red_name: 'Yacine Hamdi', athlete_red_club: 'Club Oran Est', athlete_blue_name: 'Riad Bouazza', athlete_blue_club: 'Club Constantine', score_red: 7, score_blue: 6, winner_name: 'Yacine Hamdi', winner_side: 'red', bout_status: 'disputed', advancement_status: 'pending', publish_stage: 'draft', scored_at: '2026-07-20T11:45:00Z', arbiter_name: 'Ref. Aissa Benkhelil', notes: 'Réclamation déposée par le coach de Constantine' },
-  { id: 'b4', competition_id: 'c1', category_name: '-57kg Femmes', event_type: 'Kyorugi', round_name: 'Finale', tatami_number: 3, athlete_red_name: 'Amira Zouaoui', athlete_red_club: 'Club Sétif', athlete_blue_name: 'Nadia Cherif', athlete_blue_club: 'Club Annaba', score_red: 15, score_blue: 10, winner_name: 'Amira Zouaoui', winner_side: 'red', bout_status: 'scored', advancement_status: 'confirmed', publish_stage: 'staged', scored_at: '2026-07-20T15:00:00Z', arbiter_name: 'Ref. Fatima Boudali' },
-  { id: 'b5', competition_id: 'c1', category_name: '-57kg Femmes', event_type: 'Kyorugi', round_name: 'Demi-finale', tatami_number: 3, athlete_red_name: 'Amira Zouaoui', athlete_red_club: 'Club Sétif', athlete_blue_name: 'Houda Mansouri', athlete_blue_club: 'Club Tizi Ouzou', score_red: 11, score_blue: 4, winner_name: 'Amira Zouaoui', winner_side: 'red', bout_status: 'scored', advancement_status: 'confirmed', publish_stage: 'staged', scored_at: '2026-07-20T12:00:00Z', arbiter_name: 'Ref. Fatima Boudali' },
-  { id: 'b6', competition_id: 'c1', category_name: 'Poomsae Individuel Hommes', event_type: 'Poomsae', round_name: 'Finale', tatami_number: 4, athlete_red_name: 'Bilal Rahmani', athlete_red_club: 'Club Alger Nord', athlete_blue_name: 'Tarek Bensalem', athlete_blue_club: 'Club Béjaïa', score_red: 8.45, score_blue: 8.20, winner_name: 'Bilal Rahmani', winner_side: 'red', bout_status: 'scored', advancement_status: 'pending', publish_stage: 'draft', scored_at: '2026-07-20T16:00:00Z', arbiter_name: 'Ref. Samir Ouali' },
-  { id: 'b7', competition_id: 'c1', category_name: '-80kg Hommes', event_type: 'Kyorugi', round_name: 'Quart de finale', tatami_number: 2, athlete_red_name: 'Mehdi Larbi', athlete_red_club: 'Club Batna', athlete_blue_name: 'Nassim Bouzid', athlete_blue_club: 'Club Skikda', score_red: 0, score_blue: 0, winner_name: '', winner_side: 'red', bout_status: 'pending', advancement_status: 'pending', publish_stage: 'draft', scored_at: undefined, arbiter_name: undefined },
-];
-
-const MOCK_CERTIFICATES: CertificateEntry[] = [
-  { id: 'cert1', athlete_name: 'Karim Benali', athlete_club: 'Club Alger Centre', category_name: '-68kg Hommes', event_type: 'Kyorugi', rank: 1, medal: 'gold', competition_name: 'Championnat National Senior 2026', generated: true },
-  { id: 'cert2', athlete_name: 'Yacine Hamdi', athlete_club: 'Club Oran Est', category_name: '-68kg Hommes', event_type: 'Kyorugi', rank: 2, medal: 'silver', competition_name: 'Championnat National Senior 2026', generated: false },
-  { id: 'cert3', athlete_name: 'Sofiane Kaci', athlete_club: 'Club Blida', category_name: '-68kg Hommes', event_type: 'Kyorugi', rank: 3, medal: 'bronze', competition_name: 'Championnat National Senior 2026', generated: false },
-  { id: 'cert4', athlete_name: 'Amira Zouaoui', athlete_club: 'Club Sétif', category_name: '-57kg Femmes', event_type: 'Kyorugi', rank: 1, medal: 'gold', competition_name: 'Championnat National Senior 2026', generated: true },
-  { id: 'cert5', athlete_name: 'Nadia Cherif', athlete_club: 'Club Annaba', category_name: '-57kg Femmes', event_type: 'Kyorugi', rank: 2, medal: 'silver', competition_name: 'Championnat National Senior 2026', generated: false },
-  { id: 'cert6', athlete_name: 'Bilal Rahmani', athlete_club: 'Club Alger Nord', category_name: 'Poomsae Individuel Hommes', event_type: 'Poomsae', rank: 1, medal: 'gold', competition_name: 'Championnat National Senior 2026', generated: false },
-];
-
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const disciplineConfig: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
@@ -159,13 +133,14 @@ type ActiveTab = 'bouts' | 'certificates' | 'publication';
 export default function OfficialsBoutReviewPage() {
   const { user, role, isSuperAdmin } = useAuth();
   const { addToast } = useToast();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
 
-  const [competitions, setCompetitions] = useState<Competition[]>(MOCK_COMPETITIONS);
-  const [selectedCompId, setSelectedCompId] = useState<string>('c1');
-  const [bouts, setBouts] = useState<ScoredBout[]>(MOCK_BOUTS);
-  const [certificates, setCertificates] = useState<CertificateEntry[]>(MOCK_CERTIFICATES);
-  const [loading, setLoading] = useState(false);
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [selectedCompId, setSelectedCompId] = useState<string>('');
+  const [bouts, setBouts] = useState<ScoredBout[]>([]);
+  const [certificates, setCertificates] = useState<CertificateEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('bouts');
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline>('all');
   const [statusFilter, setStatusFilter] = useState<BoutStatus | 'all'>('all');
@@ -175,6 +150,73 @@ export default function OfficialsBoutReviewPage() {
   const [generatingCert, setGeneratingCert] = useState<string | null>(null);
   const [stagingAll, setStagingAll] = useState(false);
   const [publishingAll, setPublishingAll] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [{ data: compData, error: compError }, { data: boutData, error: boutError }, { data: resultData, error: resultError }] = await Promise.all([
+        supabase.from('competitions').select('id, name, date_start, city, status, comp_type').order('date_start', { ascending: false }),
+        supabase.from('competition_outcomes').select('*').order('created_at', { ascending: false }),
+        supabase.from('competition_final_results').select('*, competition:competitions(name)'),
+      ]);
+      if (cancelled) return;
+      if (compError || boutError || resultError) {
+        setLoadError(true);
+        setCompetitions([]);
+        setSelectedCompId('');
+        setBouts([]);
+        setCertificates([]);
+      } else {
+        const loadedCompetitions = (compData ?? []) as Competition[];
+        setLoadError(false);
+        setCompetitions(loadedCompetitions);
+        setSelectedCompId(current => current || loadedCompetitions[0]?.id || '');
+        setBouts((boutData ?? []).map((row: any) => ({
+          id: String(row.id),
+          competition_id: String(row.competition_id ?? ''),
+          category_name: String(row.category ?? ''),
+          event_type: row.event_type === 'Poomsae' ? 'Poomsae' : row.event_type === 'Cassé' ? 'Casse' : 'Kyorugi',
+          round_name: String(row.stage ?? ''),
+          tatami_number: Number(row.tatami_number ?? 0),
+          athlete_red_name: String(row.athlete_red_name ?? ''),
+          athlete_red_club: String(row.athlete_red_club ?? ''),
+          athlete_blue_name: String(row.athlete_blue_name ?? ''),
+          athlete_blue_club: String(row.athlete_blue_club ?? ''),
+          score_red: Number(row.score_red ?? 0),
+          score_blue: Number(row.score_blue ?? 0),
+          winner_name: String(row.winner_name ?? ''),
+          winner_side: row.winner_side ?? null,
+          bout_status: row.bout_status === 'disputed' ? 'disputed' : row.bout_status === 'pending' ? 'pending' : 'scored',
+          advancement_status: row.advancement_status ?? 'pending',
+          publish_stage: row.publish_stage ?? 'draft',
+          scored_at: row.scored_at ?? undefined,
+          arbiter_name: row.submitted_by ?? undefined,
+          notes: row.notes ?? undefined,
+        })));
+        setCertificates((resultData ?? []).map((row: any) => ({
+          id: String(row.id),
+          athlete_name: String(row.athlete_name ?? ''),
+          athlete_club: String(row.club_name ?? ''),
+          category_name: String(row.category ?? ''),
+          event_type: String(row.discipline ?? 'Kyorugi'),
+          rank: Number(row.rank ?? 0),
+          medal: row.rank === 1 ? 'gold' : row.rank === 2 ? 'silver' : row.rank === 3 ? 'bronze' : null,
+          competition_name: Array.isArray(row.competition) ? row.competition[0]?.name ?? '' : row.competition?.name ?? '',
+          generated: false,
+        })));
+      }
+      setLoading(false);
+    })().catch(() => {
+      if (cancelled) return;
+      setLoadError(true);
+      setCompetitions([]);
+      setSelectedCompId('');
+      setBouts([]);
+      setCertificates([]);
+      setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [supabase]);
 
   const permissions = getPermissions(role, isSuperAdmin);
 
@@ -319,10 +361,10 @@ export default function OfficialsBoutReviewPage() {
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: 'Bouts scorés', value: `${kpis.scoredBouts}/${kpis.totalBouts}`, icon: <CheckCircle2 size={16} />, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
-            { label: 'Avancements confirmés', value: kpis.confirmedBouts, icon: <CheckCheck size={16} />, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100' },
-            { label: 'Bouts contestés', value: kpis.disputedBouts, icon: <AlertTriangle size={16} />, color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-100' },
-            { label: 'Résultats préparés', value: kpis.stagedBouts, icon: <Globe size={16} />, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-100' },
+            { label: 'Bouts scorés', value: loadError ? '—' : `${kpis.scoredBouts}/${kpis.totalBouts}`, icon: <CheckCircle2 size={16} />, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
+            { label: 'Avancements confirmés', value: loadError ? '—' : kpis.confirmedBouts, icon: <CheckCheck size={16} />, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100' },
+            { label: 'Bouts contestés', value: loadError ? '—' : kpis.disputedBouts, icon: <AlertTriangle size={16} />, color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-100' },
+            { label: 'Résultats préparés', value: loadError ? '—' : kpis.stagedBouts, icon: <Globe size={16} />, color: 'text-indigo-600', bg: 'bg-indigo-50', border: 'border-indigo-100' },
           ].map((kpi, i) => (
             <div key={i} className={`rounded-xl border ${kpi.border} ${kpi.bg} p-4`}>
               <div className={`flex items-center gap-2 ${kpi.color} mb-1`}>
@@ -397,7 +439,7 @@ export default function OfficialsBoutReviewPage() {
             {categorySummaries.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
                 <Trophy size={32} className="mx-auto text-slate-300 mb-3" />
-                <p className="text-slate-500 text-sm">Aucun bout trouvé pour les filtres sélectionnés</p>
+                <p className="text-slate-500 text-sm">{loadError ? 'Impossible de charger les combats.' : loading ? 'Chargement des combats…' : 'Aucun combat trouvé pour les filtres sélectionnés'}</p>
               </div>
             ) : (
               categorySummaries.map(cat => {

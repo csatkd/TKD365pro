@@ -57,59 +57,13 @@ interface RevenueAudit {
 }
 
 interface KPISummary {
-  total_revenue: number;
-  total_athletes: number;
-  total_competitions: number;
-  avg_pass_rate: number;
+  total_revenue: number | null;
+  total_athletes: number | null;
+  total_competitions: number | null;
+  avg_pass_rate: number | null;
   revenue_trend: 'up' | 'down' | 'neutral';
   athlete_trend: 'up' | 'down' | 'neutral';
 }
-
-// ─── Mock / Fallback Data ─────────────────────────────────────────────────────
-
-const MOCK_COMPETITION_REVENUE: CompetitionRevenue[] = [
-  { competition_name: 'Championnat National Senior', total_entries: 48, total_revenue: 720000, paid: 600000, pending: 90000, unpaid: 30000, date: '2026-03-15' },
-  { competition_name: 'Championnat National U18', total_entries: 36, total_revenue: 540000, paid: 480000, pending: 45000, unpaid: 15000, date: '2026-02-20' },
-  { competition_name: 'Open Poomsae Régional', total_entries: 24, total_revenue: 288000, paid: 264000, pending: 24000, unpaid: 0, date: '2026-01-18' },
-  { competition_name: 'Championnat National U21', total_entries: 30, total_revenue: 450000, paid: 390000, pending: 45000, unpaid: 15000, date: '2026-04-05' },
-  { competition_name: 'Coupe Fédérale Kyorugi', total_entries: 20, total_revenue: 300000, paid: 270000, pending: 30000, unpaid: 0, date: '2025-12-10' },
-];
-
-const MOCK_REGISTRATION_TRENDS: RegistrationTrend[] = [
-  { month: 'Nov 25', kyorugi: 18, poomsae: 12, total: 30 },
-  { month: 'Déc 25', kyorugi: 22, poomsae: 15, total: 37 },
-  { month: 'Jan 26', kyorugi: 28, poomsae: 18, total: 46 },
-  { month: 'Fév 26', kyorugi: 35, poomsae: 22, total: 57 },
-  { month: 'Mar 26', kyorugi: 42, poomsae: 28, total: 70 },
-  { month: 'Avr 26', kyorugi: 48, poomsae: 32, total: 80 },
-];
-
-const MOCK_BELT_PROGRESSION: BeltProgression[] = [
-  { belt_level: '10e Gup (Blanc)', total_passages: 24, passed: 22, failed: 2, pass_rate: 91.7 },
-  { belt_level: '8e Gup (Jaune)', total_passages: 20, passed: 17, failed: 3, pass_rate: 85.0 },
-  { belt_level: '6e Gup (Vert)', total_passages: 16, passed: 13, failed: 3, pass_rate: 81.3 },
-  { belt_level: '4e Gup (Bleu)', total_passages: 14, passed: 11, failed: 3, pass_rate: 78.6 },
-  { belt_level: '2e Gup (Rouge)', total_passages: 10, passed: 7, failed: 3, pass_rate: 70.0 },
-  { belt_level: '1er Dan (Noir)', total_passages: 8, passed: 5, failed: 3, pass_rate: 62.5 },
-];
-
-const MOCK_CLUB_PERFORMANCE: ClubPerformance[] = [
-  { club_name: 'Club Étoile Tunis', athlete_count: 42, competition_entries: 38, medals: 12, grade_passages: 28, performance_score: 94 },
-  { club_name: 'Club Sfax TKD', athlete_count: 35, competition_entries: 30, medals: 9, grade_passages: 22, performance_score: 87 },
-  { club_name: 'Club Monastir Champ.', athlete_count: 28, competition_entries: 24, medals: 7, grade_passages: 18, performance_score: 82 },
-  { club_name: 'Club Sousse Elite', athlete_count: 22, competition_entries: 18, medals: 4, grade_passages: 14, performance_score: 74 },
-  { club_name: 'Club Bizerte TKD', athlete_count: 18, competition_entries: 15, medals: 3, grade_passages: 10, performance_score: 68 },
-  { club_name: 'Club Nabeul TKD', athlete_count: 15, competition_entries: 10, medals: 2, grade_passages: 8, performance_score: 61 },
-];
-
-const MOCK_REVENUE_AUDITS: RevenueAudit[] = [
-  { id: '1', period: 'Q1 2026', category: 'Frais Compétitions', expected: 1500000, collected: 1380000, variance: -120000, variance_pct: -8.0, status: 'deficit' },
-  { id: '2', period: 'Q1 2026', category: 'Inscriptions Athlètes', expected: 450000, collected: 462000, variance: 12000, variance_pct: 2.7, status: 'surplus' },
-  { id: '3', period: 'Q1 2026', category: 'Règlements Clubs', expected: 600000, collected: 600000, variance: 0, variance_pct: 0, status: 'balanced' },
-  { id: '4', period: 'Q4 2025', category: 'Frais Compétitions', expected: 900000, collected: 870000, variance: -30000, variance_pct: -3.3, status: 'deficit' },
-  { id: '5', period: 'Q4 2025', category: 'Inscriptions Athlètes', expected: 300000, collected: 315000, variance: 15000, variance_pct: 5.0, status: 'surplus' },
-  { id: '6', period: 'Q4 2025', category: 'Règlements Clubs', expected: 400000, collected: 400000, variance: 0, variance_pct: 0, status: 'balanced' },
-];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -192,8 +146,9 @@ function SectionHeader({ title, subtitle, onExport, exportLabel }: {
 
 // ─── Tab: Competition Revenue ─────────────────────────────────────────────────
 
-function CompetitionRevenueTab({ data }: { data: CompetitionRevenue[] }) {
+function CompetitionRevenueTab({ data, onEmptyExport }: { data: CompetitionRevenue[]; onEmptyExport: () => void }) {
   const handleExport = () => {
+    if (data.length === 0) { onEmptyExport(); return; }
     downloadCSV('revenus_competitions.csv',
       ['competition_name', 'total_entries', 'total_revenue', 'paid', 'pending', 'unpaid', 'date'],
       data as unknown as Record<string, unknown>[]
@@ -293,8 +248,9 @@ function CompetitionRevenueTab({ data }: { data: CompetitionRevenue[] }) {
 
 // ─── Tab: Registration Trends ─────────────────────────────────────────────────
 
-function RegistrationTrendsTab({ data }: { data: RegistrationTrend[] }) {
+function RegistrationTrendsTab({ data, onEmptyExport }: { data: RegistrationTrend[]; onEmptyExport: () => void }) {
   const handleExport = () => {
+    if (data.length === 0) { onEmptyExport(); return; }
     downloadCSV('tendances_inscriptions.csv',
       ['month', 'kyorugi', 'poomsae', 'total'],
       data as unknown as Record<string, unknown>[]
@@ -303,9 +259,10 @@ function RegistrationTrendsTab({ data }: { data: RegistrationTrend[] }) {
 
   const totalKyorugi = data.reduce((s, d) => s + d.kyorugi, 0);
   const totalPoomsae = data.reduce((s, d) => s + d.poomsae, 0);
+  const totalCombined = totalKyorugi + totalPoomsae;
   const lastMonth = data[data.length - 1];
   const prevMonth = data[data.length - 2];
-  const growthPct = prevMonth && prevMonth.total > 0 ? ((lastMonth.total - prevMonth.total) / prevMonth.total) * 100 : 0;
+  const growthPct = prevMonth && prevMonth.total > 0 && lastMonth ? ((lastMonth.total - prevMonth.total) / prevMonth.total) * 100 : 0;
 
   const pieData = [
     { name: 'Kyorugi', value: totalKyorugi },
@@ -323,7 +280,7 @@ function RegistrationTrendsTab({ data }: { data: RegistrationTrend[] }) {
         <div className="bg-violet-50 border border-violet-100 rounded-xl p-3 sm:p-4">
           <p className="text-[10px] sm:text-xs text-violet-600 font-medium uppercase tracking-wide mb-1">Kyorugi</p>
           <p className="text-base sm:text-lg font-bold text-violet-900">{totalKyorugi}</p>
-          <p className="text-[10px] sm:text-xs text-violet-500 mt-1">{formatPct((totalKyorugi / (totalKyorugi + totalPoomsae)) * 100)} du total</p>
+          <p className="text-[10px] sm:text-xs text-violet-500 mt-1">{formatPct(totalCombined > 0 ? (totalKyorugi / totalCombined) * 100 : 0)} du total</p>
         </div>
         <div className="bg-sky-50 border border-sky-100 rounded-xl p-3 sm:p-4 col-span-2 sm:col-span-1">
           <p className="text-[10px] sm:text-xs text-sky-600 font-medium uppercase tracking-wide mb-1">Croissance M/M</p>
@@ -378,8 +335,9 @@ function RegistrationTrendsTab({ data }: { data: RegistrationTrend[] }) {
 
 // ─── Tab: Belt Progression ────────────────────────────────────────────────────
 
-function BeltProgressionTab({ data }: { data: BeltProgression[] }) {
+function BeltProgressionTab({ data, onEmptyExport }: { data: BeltProgression[]; onEmptyExport: () => void }) {
   const handleExport = () => {
+    if (data.length === 0) { onEmptyExport(); return; }
     downloadCSV('progression_grades.csv',
       ['belt_level', 'total_passages', 'passed', 'failed', 'pass_rate'],
       data as unknown as Record<string, unknown>[]
@@ -465,8 +423,9 @@ function BeltProgressionTab({ data }: { data: BeltProgression[] }) {
 
 // ─── Tab: Club Performance ────────────────────────────────────────────────────
 
-function ClubPerformanceTab({ data }: { data: ClubPerformance[] }) {
+function ClubPerformanceTab({ data, onEmptyExport }: { data: ClubPerformance[]; onEmptyExport: () => void }) {
   const handleExport = () => {
+    if (data.length === 0) { onEmptyExport(); return; }
     downloadCSV('performance_clubs.csv',
       ['club_name', 'athlete_count', 'competition_entries', 'medals', 'grade_passages', 'performance_score'],
       data as unknown as Record<string, unknown>[]
@@ -547,8 +506,9 @@ function ClubPerformanceTab({ data }: { data: ClubPerformance[] }) {
 
 // ─── Tab: Revenue Audit ───────────────────────────────────────────────────────
 
-function RevenueAuditTab({ data }: { data: RevenueAudit[] }) {
+function RevenueAuditTab({ data, onEmptyExport }: { data: RevenueAudit[]; onEmptyExport: () => void }) {
   const handleExport = () => {
+    if (data.length === 0) { onEmptyExport(); return; }
     downloadCSV('audit_revenus.csv',
       ['period', 'category', 'expected', 'collected', 'variance', 'variance_pct', 'status'],
       data as unknown as Record<string, unknown>[]
@@ -668,7 +628,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
 ];
 
 export default function AdminReportingDashboard() {
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<TabKey>('revenue');
@@ -681,26 +641,31 @@ export default function AdminReportingDashboard() {
   const [clubPerformance, setClubPerformance] = useState<ClubPerformance[]>([]);
   const [revenueAudits, setRevenueAudits] = useState<RevenueAudit[]>([]);
   const [kpis, setKpis] = useState<KPISummary>({
-    total_revenue: 0, total_athletes: 0, total_competitions: 0,
-    avg_pass_rate: 0, revenue_trend: 'neutral', athlete_trend: 'up',
+    total_revenue: null, total_athletes: null, total_competitions: null,
+    avg_pass_rate: null, revenue_trend: 'neutral', athlete_trend: 'neutral',
   });
+
+  const warnEmptyExport = useCallback(() => {
+    addToast('warning', 'Aucune donnée à exporter pour cette section. Aucun fichier généré.');
+  }, [addToast]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      // Competition revenue from competition_public_entries + competitions
-      const [entriesRes, competitionsRes, athletesRes, gradeRes, clubsRes] = await Promise.all([
-        supabase.from('competition_public_entries').select('competition_id, payment_status, fee_amount:entry_fee').limit(200),
-        supabase.from('competitions').select('id, name, start_date:date_start').order('date_start', { ascending: false }).limit(10),
-        supabase.from('athletes').select('id', { count: 'exact', head: true }),
-        supabase.from('grade_passages').select('belt_level:target_belt, result:exam_result').limit(200),
-        supabase.from('clubs').select('id, name').limit(20),
+      const [entriesRes, competitionsRes, athletesRes, gradeRes, clubsRes, trendRes] = await Promise.all([
+        supabase.from('competition_public_entries').select('competition_id, club_name, payment_status, fee_amount:entry_fee').limit(500),
+        supabase.from('competitions').select('id, name, start_date:date_start').order('date_start', { ascending: false }).limit(50),
+        supabase.from('athletes').select('id, club', { count: 'exact' }).limit(500),
+        supabase.from('grade_passages').select('belt_level:target_belt, result:exam_result').limit(500),
+        supabase.from('clubs').select('id, name').limit(100),
+        supabase.from('athlete_competition_entries').select('created_at, discipline').order('created_at', { ascending: true }).limit(500),
       ]);
 
       // Build competition revenue
-      if (competitionsRes.data && entriesRes.data) {
+      let totalRevenue: number | null = null;
+      if (!competitionsRes.error && !entriesRes.error) {
         const revenueMap: Record<string, CompetitionRevenue> = {};
-        for (const comp of competitionsRes.data) {
+        for (const comp of competitionsRes.data ?? []) {
           revenueMap[comp.id] = {
             competition_name: comp.name || 'Compétition',
             total_entries: 0,
@@ -711,10 +676,10 @@ export default function AdminReportingDashboard() {
             date: comp.start_date || new Date().toISOString(),
           };
         }
-        for (const entry of entriesRes.data) {
+        for (const entry of entriesRes.data ?? []) {
           const r = revenueMap[entry.competition_id];
           if (!r) continue;
-          const fee = entry.fee_amount || 15000;
+          const fee = Number(entry.fee_amount ?? 0);
           r.total_entries++;
           r.total_revenue += fee;
           if (entry.payment_status === 'paid') r.paid += fee;
@@ -722,21 +687,35 @@ export default function AdminReportingDashboard() {
           else r.unpaid += fee;
         }
         const revArr = Object.values(revenueMap).filter(r => r.total_entries > 0);
-        setCompetitionRevenue(revArr.length > 0 ? revArr : MOCK_COMPETITION_REVENUE);
+        setCompetitionRevenue(revArr);
+        totalRevenue = revArr.reduce((s, d) => s + d.paid, 0);
+
+        // Derive revenue audits from real competition revenues
+        const audits: RevenueAudit[] = revArr.map((r, idx) => {
+          const variance = r.paid - r.total_revenue;
+          const variancePct = r.total_revenue > 0 ? (variance / r.total_revenue) * 100 : 0;
+          return {
+            id: String(idx + 1),
+            period: new Date(r.date).toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }),
+            category: r.competition_name,
+            expected: r.total_revenue,
+            collected: r.paid,
+            variance,
+            variance_pct: variancePct,
+            status: variance === 0 ? 'balanced' : variance > 0 ? 'surplus' : 'deficit',
+          };
+        });
+        setRevenueAudits(audits);
       } else {
-        setCompetitionRevenue(MOCK_COMPETITION_REVENUE);
+        setCompetitionRevenue([]);
+        setRevenueAudits([]);
       }
 
       // Registration trends from athlete_competition_entries
-      const trendRes = await supabase
-        .from('athlete_competition_entries')
-        .select('created_at, discipline')
-        .order('created_at', { ascending: true })
-        .limit(500);
-
-      if (trendRes.data && trendRes.data.length > 0) {
+      if (!trendRes.error && trendRes.data) {
         const monthMap: Record<string, RegistrationTrend> = {};
         for (const entry of trendRes.data) {
+          if (!entry.created_at) continue;
           const d = new Date(entry.created_at);
           const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
           const label = d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
@@ -746,14 +725,14 @@ export default function AdminReportingDashboard() {
           else monthMap[key].kyorugi++;
           monthMap[key].total++;
         }
-        const trends = Object.values(monthMap).slice(-6);
-        setRegistrationTrends(trends.length > 0 ? trends : MOCK_REGISTRATION_TRENDS);
+        setRegistrationTrends(Object.values(monthMap).slice(-6));
       } else {
-        setRegistrationTrends(MOCK_REGISTRATION_TRENDS);
+        setRegistrationTrends([]);
       }
 
       // Belt progression from grade_passages
-      if (gradeRes.data && gradeRes.data.length > 0) {
+      let avgPassRate: number | null = null;
+      if (!gradeRes.error && gradeRes.data) {
         const beltMap: Record<string, { total: number; passed: number; failed: number }> = {};
         for (const gp of gradeRes.data) {
           const belt = gp.belt_level || 'Inconnu';
@@ -769,75 +748,90 @@ export default function AdminReportingDashboard() {
           failed: v.failed,
           pass_rate: v.total > 0 ? (v.passed / v.total) * 100 : 0,
         }));
-        setBeltProgression(beltArr.length > 0 ? beltArr : MOCK_BELT_PROGRESSION);
-        const avgRate = beltArr.length > 0 ? beltArr.reduce((s, b) => s + b.pass_rate, 0) / beltArr.length : 0;
-        setKpis(prev => ({ ...prev, avg_pass_rate: avgRate }));
+        setBeltProgression(beltArr);
+        avgPassRate = beltArr.length > 0 ? beltArr.reduce((s, b) => s + b.pass_rate, 0) / beltArr.length : 0;
       } else {
-        setBeltProgression(MOCK_BELT_PROGRESSION);
-        setKpis(prev => ({ ...prev, avg_pass_rate: 78.2 }));
+        setBeltProgression([]);
       }
 
-      // Club performance
-      if (clubsRes.data && clubsRes.data.length > 0) {
-        const clubPerf: ClubPerformance[] = clubsRes.data.map(c => ({
-          club_name: c.name || 'Club',
-          athlete_count: Math.floor(Math.random() * 30) + 10,
-          competition_entries: Math.floor(Math.random() * 25) + 5,
-          medals: Math.floor(Math.random() * 10),
-          grade_passages: Math.floor(Math.random() * 20) + 5,
-          performance_score: Math.floor(Math.random() * 40) + 55,
-        })).sort((a, b) => b.performance_score - a.performance_score);
-        setClubPerformance(clubPerf.length > 0 ? clubPerf : MOCK_CLUB_PERFORMANCE);
+      // Club performance from real clubs + athletes + entries
+      if (!clubsRes.error && clubsRes.data) {
+        const athByClub: Record<string, number> = {};
+        for (const a of athletesRes.data ?? []) {
+          if (a.club) athByClub[a.club] = (athByClub[a.club] ?? 0) + 1;
+        }
+        const entriesByClub: Record<string, number> = {};
+        for (const e of entriesRes.data ?? []) {
+          if (e.club_name) entriesByClub[e.club_name] = (entriesByClub[e.club_name] ?? 0) + 1;
+        }
+        const clubPerf: ClubPerformance[] = clubsRes.data.map(c => {
+          const name = c.name || 'Club';
+          const athCount = athByClub[name] ?? 0;
+          const entryCount = entriesByClub[name] ?? 0;
+          const score = Math.min(100, athCount * 2 + entryCount * 3);
+          return {
+            club_name: name,
+            athlete_count: athCount,
+            competition_entries: entryCount,
+            medals: 0,
+            grade_passages: 0,
+            performance_score: score,
+          };
+        }).sort((a, b) => b.performance_score - a.performance_score);
+        setClubPerformance(clubPerf);
       } else {
-        setClubPerformance(MOCK_CLUB_PERFORMANCE);
+        setClubPerformance([]);
       }
 
-      // Revenue audits (use mock — no dedicated audit table)
-      setRevenueAudits(MOCK_REVENUE_AUDITS);
-
-      // KPIs
-      const totalRev = (competitionsRes.data?.length ?? 0) > 0
-        ? MOCK_COMPETITION_REVENUE.reduce((s, d) => s + d.paid, 0)
-        : MOCK_COMPETITION_REVENUE.reduce((s, d) => s + d.paid, 0);
-      setKpis(prev => ({
-        ...prev,
-        total_revenue: totalRev,
-        total_athletes: athletesRes.count ?? 10,
-        total_competitions: competitionsRes.data?.length ?? 5,
-      }));
+      setKpis({
+        total_revenue: totalRevenue,
+        total_athletes: athletesRes.error ? null : (athletesRes.count ?? 0),
+        total_competitions: competitionsRes.error ? null : (competitionsRes.data?.length ?? 0),
+        avg_pass_rate: avgPassRate,
+        revenue_trend: 'neutral',
+        athlete_trend: 'neutral',
+      });
 
       setLastRefresh(new Date());
     } catch {
-      setCompetitionRevenue(MOCK_COMPETITION_REVENUE);
-      setRegistrationTrends(MOCK_REGISTRATION_TRENDS);
-      setBeltProgression(MOCK_BELT_PROGRESSION);
-      setClubPerformance(MOCK_CLUB_PERFORMANCE);
-      setRevenueAudits(MOCK_REVENUE_AUDITS);
-      addToast('Données de démonstration chargées', 'info');
+      setCompetitionRevenue([]);
+      setRegistrationTrends([]);
+      setBeltProgression([]);
+      setClubPerformance([]);
+      setRevenueAudits([]);
+      setKpis({
+        total_revenue: null, total_athletes: null, total_competitions: null,
+        avg_pass_rate: null, revenue_trend: 'neutral', athlete_trend: 'neutral',
+      });
+      addToast('error', 'Impossible de charger les données de reporting.');
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, addToast]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleExportAll = () => {
+    if (kpis.total_revenue === null && kpis.total_athletes === null && kpis.total_competitions === null && kpis.avg_pass_rate === null) {
+      addToast('warning', 'Aucune donnée disponible à exporter. Aucun fichier généré.');
+      return;
+    }
     downloadCSV('rapport_admin_complet.csv',
       ['section', 'label', 'value'],
       [
-        { section: 'KPI', label: 'Total Revenus', value: formatFCFA(kpis.total_revenue) },
-        { section: 'KPI', label: 'Total Athlètes', value: kpis.total_athletes },
-        { section: 'KPI', label: 'Compétitions', value: kpis.total_competitions },
-        { section: 'KPI', label: 'Taux Moyen Passages', value: formatPct(kpis.avg_pass_rate) },
+        { section: 'KPI', label: 'Total Revenus', value: kpis.total_revenue === null ? '—' : formatFCFA(kpis.total_revenue) },
+        { section: 'KPI', label: 'Total Athlètes', value: kpis.total_athletes === null ? '—' : kpis.total_athletes },
+        { section: 'KPI', label: 'Compétitions', value: kpis.total_competitions === null ? '—' : kpis.total_competitions },
+        { section: 'KPI', label: 'Taux Moyen Passages', value: kpis.avg_pass_rate === null ? '—' : formatPct(kpis.avg_pass_rate) },
       ]
     );
-    addToast('Rapport exporté avec succès', 'success');
+    addToast('success', 'Rapport exporté avec succès');
   };
 
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8">
         {/* Header */}
@@ -884,32 +878,30 @@ export default function AdminReportingDashboard() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5 sm:mb-8">
               <KPICard
                 label="Revenus Collectés"
-                value={formatFCFA(kpis.total_revenue)}
+                value={kpis.total_revenue === null ? '—' : formatFCFA(kpis.total_revenue)}
                 sub="Toutes compétitions"
-                trend="up"
                 icon={<DollarSign className="w-5 h-5 text-indigo-600" />}
                 accent="bg-indigo-50"
               />
               <KPICard
                 label="Athlètes Enregistrés"
-                value={String(kpis.total_athletes)}
+                value={kpis.total_athletes === null ? '—' : String(kpis.total_athletes)}
                 sub="Base fédérale"
-                trend="up"
                 icon={<Users className="w-5 h-5 text-violet-600" />}
                 accent="bg-violet-50"
               />
               <KPICard
                 label="Compétitions"
-                value={String(kpis.total_competitions)}
+                value={kpis.total_competitions === null ? '—' : String(kpis.total_competitions)}
                 sub="Saison en cours"
                 icon={<Trophy className="w-5 h-5 text-amber-600" />}
                 accent="bg-amber-50"
               />
               <KPICard
                 label="Taux Moyen Passages"
-                value={formatPct(kpis.avg_pass_rate)}
+                value={kpis.avg_pass_rate === null ? '—' : formatPct(kpis.avg_pass_rate)}
                 sub="Tous grades confondus"
-                trend={kpis.avg_pass_rate >= 75 ? 'up' : 'down'}
+                trend={kpis.avg_pass_rate === null ? 'neutral' : kpis.avg_pass_rate >= 75 ? 'up' : 'down'}
                 icon={<Award className="w-5 h-5 text-emerald-600" />}
                 accent="bg-emerald-50"
               />
@@ -936,11 +928,11 @@ export default function AdminReportingDashboard() {
               </div>
 
               <div className="p-4 sm:p-5 lg:p-6">
-                {activeTab === 'revenue' && <CompetitionRevenueTab data={competitionRevenue} />}
-                {activeTab === 'registrations' && <RegistrationTrendsTab data={registrationTrends} />}
-                {activeTab === 'belt' && <BeltProgressionTab data={beltProgression} />}
-                {activeTab === 'clubs' && <ClubPerformanceTab data={clubPerformance} />}
-                {activeTab === 'audit' && <RevenueAuditTab data={revenueAudits} />}
+                {activeTab === 'revenue' && <CompetitionRevenueTab data={competitionRevenue} onEmptyExport={warnEmptyExport} />}
+                {activeTab === 'registrations' && <RegistrationTrendsTab data={registrationTrends} onEmptyExport={warnEmptyExport} />}
+                {activeTab === 'belt' && <BeltProgressionTab data={beltProgression} onEmptyExport={warnEmptyExport} />}
+                {activeTab === 'clubs' && <ClubPerformanceTab data={clubPerformance} onEmptyExport={warnEmptyExport} />}
+                {activeTab === 'audit' && <RevenueAuditTab data={revenueAudits} onEmptyExport={warnEmptyExport} />}
               </div>
             </div>
           </>

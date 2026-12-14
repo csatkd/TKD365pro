@@ -97,17 +97,6 @@ const RING_STATUS_CONFIG = {
   conflict:  { label: 'Conflit',    bg: 'bg-red-100',    text: 'text-red-700',    border: 'border-red-200' },
 };
 
-const MOCK_COMPETITORS: Omit<Competitor, 'id'>[] = [
-  { athlete_name: 'Ali Hassan', athlete_club: 'Club Olympique', athlete_id: null, seed_position: 1, bracket_slot: 1, ring_number: null, is_bye: false, placement_order: 1 },
-  { athlete_name: 'Kim Min-jun', athlete_club: 'TKD Elite', athlete_id: null, seed_position: 2, bracket_slot: 2, ring_number: null, is_bye: false, placement_order: 2 },
-  { athlete_name: 'Carlos Ruiz', athlete_club: 'Dragon Rouge', athlete_id: null, seed_position: 3, bracket_slot: 3, ring_number: null, is_bye: false, placement_order: 3 },
-  { athlete_name: 'Ahmed Benali', athlete_club: 'Tigre Blanc', athlete_id: null, seed_position: 4, bracket_slot: 4, ring_number: null, is_bye: false, placement_order: 4 },
-  { athlete_name: 'Yuki Tanaka', athlete_club: 'Phoenix TKD', athlete_id: null, seed_position: 5, bracket_slot: 5, ring_number: null, is_bye: false, placement_order: 5 },
-  { athlete_name: 'Pierre Martin', athlete_club: 'Étoile Dorée', athlete_id: null, seed_position: 6, bracket_slot: 6, ring_number: null, is_bye: false, placement_order: 6 },
-  { athlete_name: 'Luca Rossi', athlete_club: 'Cobra Club', athlete_id: null, seed_position: 7, bracket_slot: 7, ring_number: null, is_bye: false, placement_order: 7 },
-  { athlete_name: 'Omar Diallo', athlete_club: 'Panthère Noire', athlete_id: null, seed_position: 8, bracket_slot: 8, ring_number: null, is_bye: false, placement_order: 8 },
-];
-
 // ─── Drag helpers (no external lib) ──────────────────────────────────────────
 
 function useDragList<T extends { id: string }>(
@@ -239,41 +228,11 @@ export default function BracketVisualEditorPage() {
         .single();
       if (newSession) {
         setSession(newSession as EditorSession);
-        await initializeMockData(newSession.id, compId, catId);
+        setTotalRings(newSession.total_rings || 2);
+        await loadSessionData(newSession.id, compId, catId);
       }
     }
     setLoading(false);
-  };
-
-  const initializeMockData = async (sessionId: string, compId: string, catId: string) => {
-    const cat = categories.find(c => c.id === catId);
-    // Create mock competitors
-    const placements = MOCK_COMPETITORS.map((c, i) => ({
-      session_id: sessionId,
-      competition_id: compId,
-      category_id: catId,
-      ...c,
-      id: undefined,
-    }));
-    const { data: placementsData } = await supabase.from('bracket_editor_placements').insert(placements).select();
-    if (placementsData) setCompetitors(placementsData as Competitor[]);
-
-    // Create 2 default rings
-    const rings = [1, 2].map(n => ({
-      session_id: sessionId,
-      competition_id: compId,
-      ring_number: n,
-      ring_name: `Tatami ${n}`,
-      category_id: catId,
-      category_name: cat?.name || 'Catégorie',
-      discipline: cat?.comp_type || 'kyorugi',
-      assignment_status: 'pending' as const,
-    }));
-    const { data: ringsData } = await supabase.from('bracket_ring_assignments').insert(rings).select();
-    if (ringsData) setRingAssignments(ringsData as RingAssignment[]);
-
-    // Generate initial matches from competitors
-    generateMatchesFromCompetitors(sessionId, compId, placementsData as Competitor[], ringsData as RingAssignment[]);
   };
 
   const generateMatchesFromCompetitors = async (
@@ -654,6 +613,7 @@ export default function BracketVisualEditorPage() {
                 rows={activeTab === 'matches' ? matchOrderExportRows : ringExportRows}
                 filename={`brackets-${selectedCompData?.name?.toLowerCase().replace(/\s+/g, '-') ?? 'export'}`}
                 size="sm"
+                onEmptyRows={() => addToast('Aucune donnée à exporter. Aucun fichier généré.', 'warning')}
               />
             )}
             {session && (

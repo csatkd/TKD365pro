@@ -38,91 +38,6 @@ interface Competition {
   registrationDeadline: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const mockCompetitions: Competition[] = [
-  {
-    id: 'c1', name: 'Championnat National Kyorugi U18', type: 'Kyorugi', status: 'en cours',
-    dateStart: '2026-04-12', dateEnd: '2026-04-14', dateDisplay: '12–14 Avr 2026',
-    location: 'Tunis — Salle Omnisports', venue: 'Salle Omnisports El Menzah', city: 'Tunis',
-    capacity: 500, participants: 312, organizer: 'Fédération Nationale', organizerLevel: 'Fédération',
-    level: 'National', categories: ['U18 -45kg', 'U18 -55kg', 'U18 -63kg', 'U18 +73kg'],
-    registrationDeadline: '2026-04-05'
-  },
-  {
-    id: 'c2', name: 'Open Poomsae Ligue Nord', type: 'Poomsae', status: 'à venir',
-    dateStart: '2026-04-20', dateEnd: '2026-04-20', dateDisplay: '20 Avr 2026',
-    location: 'Bizerte — Complexe Sportif', venue: 'Complexe Sportif de Bizerte', city: 'Bizerte',
-    capacity: 300, participants: 148, organizer: 'Ligue Nord', organizerLevel: 'Ligue',
-    level: 'Régional', categories: ['Individuel', 'Paire', 'Équipe'],
-    registrationDeadline: '2026-04-13'
-  },
-  {
-    id: 'c3', name: 'Coupe de Casse Interclubs', type: 'Casse', status: 'à venir',
-    dateStart: '2026-04-27', dateEnd: '2026-04-27', dateDisplay: '27 Avr 2026',
-    location: 'Sfax — Dojo Central', venue: 'Dojo Central de Sfax', city: 'Sfax',
-    capacity: 200, participants: 96, organizer: 'Ligue Sud', organizerLevel: 'Ligue',
-    level: 'Régional', categories: ['Vitesse', 'Puissance', 'Technique'],
-    registrationDeadline: '2026-04-20'
-  },
-  {
-    id: 'c4', name: 'Grand Prix Kyorugi Senior', type: 'Kyorugi', status: 'à venir',
-    dateStart: '2026-05-03', dateEnd: '2026-05-04', dateDisplay: '3–4 Mai 2026',
-    location: 'Sousse — Palais des Sports', venue: 'Palais des Sports de Sousse', city: 'Sousse',
-    capacity: 600, participants: 224, organizer: 'Fédération Nationale', organizerLevel: 'Fédération',
-    level: 'National', categories: ['Senior -58kg', 'Senior -68kg', 'Senior -80kg', 'Senior +80kg'],
-    registrationDeadline: '2026-04-25'
-  },
-  {
-    id: 'c5', name: 'Championnat Régional Poomsae', type: 'Poomsae', status: 'terminée',
-    dateStart: '2026-03-08', dateEnd: '2026-03-08', dateDisplay: '8 Mar 2026',
-    location: 'Nabeul — Salle Municipale', venue: 'Salle Municipale de Nabeul', city: 'Nabeul',
-    capacity: 250, participants: 187, organizer: 'Ligue Cap Bon', organizerLevel: 'Ligue',
-    level: 'Régional', categories: ['Individuel', 'Paire'],
-    registrationDeadline: '2026-03-01'
-  },
-  {
-    id: 'c6', name: 'Tournoi Kyorugi Cadet', type: 'Kyorugi', status: 'terminée',
-    dateStart: '2026-03-15', dateEnd: '2026-03-15', dateDisplay: '15 Mar 2026',
-    location: 'Gabès — Complexe Sportif', venue: 'Complexe Sportif de Gabès', city: 'Gabès',
-    capacity: 350, participants: 264, organizer: 'Ligue Sud-Est', organizerLevel: 'Ligue',
-    level: 'Régional', categories: ['Cadet -37kg', 'Cadet -45kg', 'Cadet -55kg'],
-    registrationDeadline: '2026-03-08'
-  },
-  {
-    id: 'c7', name: 'Démonstration Casse Nationale', type: 'Casse', status: 'terminée',
-    dateStart: '2026-03-22', dateEnd: '2026-03-22', dateDisplay: '22 Mar 2026',
-    location: 'Tunis — Palais des Congrès', venue: 'Palais des Congrès de Tunis', city: 'Tunis',
-    capacity: 150, participants: 72, organizer: 'Fédération Nationale', organizerLevel: 'Fédération',
-    level: 'National', categories: ['Vitesse', 'Puissance'],
-    registrationDeadline: '2026-03-15'
-  },
-  {
-    id: 'c8', name: 'Interligues Poomsae 2026', type: 'Poomsae', status: 'en cours',
-    dateStart: '2026-04-10', dateEnd: '2026-04-11', dateDisplay: '10–11 Avr 2026',
-    location: 'Monastir — Salle Omnisports', venue: 'Salle Omnisports de Monastir', city: 'Monastir',
-    capacity: 400, participants: 203, organizer: 'Fédération Nationale', organizerLevel: 'Fédération',
-    level: 'National', categories: ['Individuel', 'Équipe', 'Mixte'],
-    registrationDeadline: '2026-04-03'
-  },
-  {
-    id: 'c9', name: 'Tournoi Club Étoile Kyorugi', type: 'Kyorugi', status: 'à venir',
-    dateStart: '2026-05-10', dateEnd: '2026-05-10', dateDisplay: '10 Mai 2026',
-    location: 'Tunis — Dojo Étoile', venue: 'Dojo Club Étoile de Tunis', city: 'Tunis',
-    capacity: 120, participants: 64, organizer: 'Club Étoile de Tunis', organizerLevel: 'Club',
-    level: 'Local', categories: ['Junior -45kg', 'Junior -55kg'],
-    registrationDeadline: '2026-05-03'
-  },
-  {
-    id: 'c10', name: 'Coupe Poomsae Jeunes Sfax', type: 'Poomsae', status: 'à venir',
-    dateStart: '2026-05-17', dateEnd: '2026-05-17', dateDisplay: '17 Mai 2026',
-    location: 'Sfax — Salle Club Avenir', venue: 'Salle Club Avenir Sportif', city: 'Sfax',
-    capacity: 100, participants: 52, organizer: 'Club Avenir Sportif Sfax', organizerLevel: 'Club',
-    level: 'Local', categories: ['Individuel', 'Paire'],
-    registrationDeadline: '2026-05-10'
-  },
-];
-
 // ─── Role permissions ─────────────────────────────────────────────────────────
 
 const rolePermissions: Record<RoleKey, { canCreate: boolean; canEdit: boolean; canDelete: boolean; canView: boolean; scope: string }> = {
@@ -935,8 +850,9 @@ function ScheduleView({ competitions, perms, onView, onEdit, onDelete }: Schedul
 export default function CompetitionsPage() {
   const { role: authRole, isSuperAdmin } = useAuth();
   const activeRole = mapAuthRole(authRole);
-  const [competitions, setCompetitions] = useState<Competition[]>(mockCompetitions);
+  const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<CompType | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<CompStatus | 'all'>('all');
@@ -944,20 +860,24 @@ export default function CompetitionsPage() {
   const [modal, setModal] = useState<{ mode: 'create' | 'edit' | 'delete' | 'view'; competition?: Competition } | null>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 12;
-  const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
+  const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
 
   const perms = isSuperAdmin
     ? { canCreate: true, canEdit: true, canDelete: true, canView: true, scope: 'Toutes les compétitions' }
     : rolePermissions[activeRole];
 
   const loadCompetitions = useCallback(async () => {
+    setLoadError(false);
     const supabase = createClient();
     const { data, error } = await supabase
       .from('competitions')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data && data.length > 0) {
-      const mapped: Competition[] = data.map((r: any) => ({
+    if (error) {
+      setLoadError(true);
+      setCompetitions([]);
+    } else {
+      const mapped: Competition[] = (data ?? []).map((r: any) => ({
         id: r.id,
         name: r.name,
         type: r.comp_type as CompType,
@@ -977,8 +897,6 @@ export default function CompetitionsPage() {
         registrationDeadline: r.registration_deadline,
       }));
       setCompetitions(mapped);
-    } else {
-      setCompetitions(mockCompetitions);
     }
     setLoading(false);
   }, []);
@@ -1068,13 +986,21 @@ export default function CompetitionsPage() {
               <span className="text-xs font-600 text-navy-700">{activeRole}</span>
             </div>
             <button
-              onClick={() => exportCompetitionsCSV(filtered)}
+              onClick={() => {
+                if (loadError) { toastError('Export impossible : les compétitions n\'ont pas pu être chargées.'); return; }
+                if (filtered.length === 0) { toastWarning('Aucune compétition à exporter. Aucun fichier généré.'); return; }
+                exportCompetitionsCSV(filtered);
+              }}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 text-sm font-600 hover:bg-emerald-100 transition-all active:scale-95"
             >
               <Download size={14} /> CSV
             </button>
             <button
-              onClick={() => exportCompetitionsPDF(filtered)}
+              onClick={() => {
+                if (loadError) { toastError('Export impossible : les compétitions n\'ont pas pu être chargées.'); return; }
+                if (filtered.length === 0) { toastWarning('Aucune compétition à exporter. Aucun fichier généré.'); return; }
+                exportCompetitionsPDF(filtered);
+              }}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-rose-300 bg-rose-50 text-rose-700 text-sm font-600 hover:bg-rose-100 transition-all active:scale-95"
             >
               <FileText size={14} /> PDF
@@ -1093,10 +1019,10 @@ export default function CompetitionsPage() {
         {/* ── KPI Cards ── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { label: 'Total', value: competitions.length, icon: Trophy, color: 'text-primary-600', bg: 'bg-primary-50' },
-            { label: 'À venir', value: competitions.filter(c => c.status === 'à venir').length, icon: Clock, color: 'text-blue-600', bg: 'bg-blue-50' },
-            { label: 'En cours', value: competitions.filter(c => c.status === 'en cours').length, icon: AlertCircle, color: 'text-amber-600', bg: 'bg-amber-50' },
-            { label: 'Terminées', value: competitions.filter(c => c.status === 'terminée').length, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
+            { label: 'Total', value: loadError ? '—' : competitions.length, icon: Trophy, color: 'text-primary-600', bg: 'bg-primary-50' },
+            { label: 'À venir', value: loadError ? '—' : competitions.filter(c => c.status === 'à venir').length, icon: Clock, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'En cours', value: loadError ? '—' : competitions.filter(c => c.status === 'en cours').length, icon: AlertCircle, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Terminées', value: loadError ? '—' : competitions.filter(c => c.status === 'terminée').length, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
           ].map((kpi, i) => (
             <div key={`kpi-${i}`} className="bg-white rounded-xl border border-navy-100 p-4 flex items-center gap-3 card-shadow-sm">
               <div className={`w-10 h-10 rounded-lg ${kpi.bg} flex items-center justify-center shrink-0`}>

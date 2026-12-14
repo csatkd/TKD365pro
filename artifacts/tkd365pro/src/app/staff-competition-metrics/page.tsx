@@ -61,54 +61,6 @@ interface PerformanceTrend {
 const DISCIPLINE_COLORS = ['#f59e0b', '#0ea5e9', '#8b5cf6', '#10b981', '#ef4444'];
 const PAYMENT_COLORS = ['#0ea5e9', '#f59e0b', '#8b5cf6', '#10b981', '#ef4444'];
 
-// ─── Mock fallback data ───────────────────────────────────────────────────────
-
-const MOCK_DISCIPLINE: DisciplineData[] = [
-  { discipline: 'Kyorugi', participants: 312, competitions: 8 },
-  { discipline: 'Poomsae', participants: 198, competitions: 6 },
-  { discipline: 'Cassé', participants: 87, competitions: 4 },
-  { discipline: 'Démonstration', participants: 54, competitions: 3 },
-  { discipline: 'Mixte', participants: 41, competitions: 2 },
-];
-
-const MOCK_REVENUE: RevenueData[] = [
-  { method: 'Carte bancaire', amount: 18450, count: 184 },
-  { method: 'Virement', amount: 9200, count: 46 },
-  { method: 'Espèces', amount: 3750, count: 75 },
-  { method: 'Chèque', amount: 2100, count: 21 },
-  { method: 'En ligne', amount: 6800, count: 68 },
-];
-
-const MOCK_RETENTION: RetentionData[] = [
-  { period: 'Jan', returning: 142, new: 58, total: 200 },
-  { period: 'Fév', returning: 155, new: 45, total: 200 },
-  { period: 'Mar', returning: 168, new: 72, total: 240 },
-  { period: 'Avr', returning: 180, new: 60, total: 240 },
-  { period: 'Mai', returning: 195, new: 85, total: 280 },
-  { period: 'Jun', returning: 210, new: 70, total: 280 },
-  { period: 'Jul', returning: 188, new: 52, total: 240 },
-  { period: 'Aoû', returning: 172, new: 48, total: 220 },
-  { period: 'Sep', returning: 220, new: 100, total: 320 },
-  { period: 'Oct', returning: 245, new: 95, total: 340 },
-  { period: 'Nov', returning: 260, new: 80, total: 340 },
-  { period: 'Déc', returning: 230, new: 70, total: 300 },
-];
-
-const MOCK_PERFORMANCE: PerformanceTrend[] = [
-  { month: 'Jan', kyorugi: 28, poomsae: 18, casse: 8 },
-  { month: 'Fév', kyorugi: 32, poomsae: 22, casse: 10 },
-  { month: 'Mar', kyorugi: 45, poomsae: 30, casse: 14 },
-  { month: 'Avr', kyorugi: 40, poomsae: 28, casse: 12 },
-  { month: 'Mai', kyorugi: 55, poomsae: 38, casse: 18 },
-  { month: 'Jun', kyorugi: 50, poomsae: 35, casse: 16 },
-  { month: 'Jul', kyorugi: 38, poomsae: 25, casse: 11 },
-  { month: 'Aoû', kyorugi: 35, poomsae: 22, casse: 9 },
-  { month: 'Sep', kyorugi: 62, poomsae: 44, casse: 22 },
-  { month: 'Oct', kyorugi: 70, poomsae: 50, casse: 25 },
-  { month: 'Nov', kyorugi: 65, poomsae: 46, casse: 23 },
-  { month: 'Déc', kyorugi: 58, poomsae: 40, casse: 20 },
-];
-
 // ─── Custom Tooltip ───────────────────────────────────────────────────────────
 
 const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: string }) => {
@@ -140,80 +92,135 @@ export default function StaffCompetitionMetrics() {
   const [retentionData, setRetentionData] = useState<RetentionData[]>([]);
   const [performanceData, setPerformanceData] = useState<PerformanceTrend[]>([]);
 
-  const [kpis, setKpis] = useState({
-    totalParticipants: 0,
-    totalRevenue: 0,
-    retentionRate: 0,
-    avgPerEvent: 0,
+  const [entriesError, setEntriesError] = useState(false);
+  const [paymentsError, setPaymentsError] = useState(false);
+
+  const [kpis, setKpis] = useState<{
+    totalParticipants: number | null;
+    totalRevenue: number | null;
+    retentionRate: number | null;
+    avgPerEvent: number | null;
+  }>({
+    totalParticipants: null,
+    totalRevenue: null,
+    retentionRate: null,
+    avgPerEvent: null,
   });
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setEntriesError(false);
+    setPaymentsError(false);
     try {
       const supabase = createClient();
 
-      // Try to fetch real data from Supabase
-      const { data: entries } = await supabase
-        .from('competition_public_entries')
-        .select('entry_type, created_at')
-        .order('created_at', { ascending: false });
+      const [entriesRes, paymentsRes] = await Promise.all([
+        supabase
+          .from('competition_public_entries')
+          .select('entry_type, competition_id, athlete_license_no, created_at')
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('competition_entry_payments')
+          .select('payment_method, amount, created_at')
+          .order('created_at', { ascending: false }),
+      ]);
 
-      const { data: payments } = await supabase
-        .from('competition_entry_payments')
-        .select('payment_method, amount, created_at')
-        .order('created_at', { ascending: false });
+      const months = period === '3m' ? 3 : period === '6m' ? 6 : 12;
 
-      // Build discipline data from real entries if available
-      if (entries && entries.length > 0) {
-        const disciplineMap: Record<string, { participants: number; competitions: number }> = {};
-        entries.forEach((e) => {
-          const key = e.entry_type || 'Autre';
-          if (!disciplineMap[key]) disciplineMap[key] = { participants: 0, competitions: 0 };
-          disciplineMap[key].participants += 1;
-          disciplineMap[key].competitions = Math.max(1, Math.floor(disciplineMap[key].participants / 30));
-        });
-        const built = Object.entries(disciplineMap).map(([discipline, v]) => ({ discipline, ...v }));
-        setDisciplineData(built.length ? built : MOCK_DISCIPLINE);
-        setKpis((prev) => ({ ...prev, totalParticipants: entries.length, avgPerEvent: Math.round(entries.length / Math.max(1, built.length)) }));
+      let totalParticipants: number | null = null;
+      let avgPerEvent: number | null = null;
+      let retentionRate: number | null = null;
+
+      if (entriesRes.error) {
+        setEntriesError(true);
+        setDisciplineData([]);
+        setRetentionData([]);
+        setPerformanceData([]);
       } else {
-        setDisciplineData(MOCK_DISCIPLINE);
-        setKpis((prev) => ({ ...prev, totalParticipants: 692, avgPerEvent: 138 }));
+        const entries = entriesRes.data ?? [];
+        const disciplineMap: Record<string, { participants: number; comps: Set<string> }> = {};
+        const monthPerfMap: Record<string, PerformanceTrend> = {};
+        const monthRetMap: Record<string, RetentionData> = {};
+        const seenAthletes = new Set<string>();
+        const compIds = new Set<string>();
+
+        entries.forEach((e: any) => {
+          const key = e.entry_type || 'Autre';
+          if (!disciplineMap[key]) disciplineMap[key] = { participants: 0, comps: new Set() };
+          disciplineMap[key].participants += 1;
+          if (e.competition_id) {
+            disciplineMap[key].comps.add(e.competition_id);
+            compIds.add(e.competition_id);
+          }
+
+          if (e.created_at) {
+            const d = new Date(e.created_at);
+            const mKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const label = d.toLocaleDateString('fr-FR', { month: 'short' });
+            if (!monthPerfMap[mKey]) monthPerfMap[mKey] = { month: label, kyorugi: 0, poomsae: 0, casse: 0 };
+            const lower = key.toLowerCase();
+            if (lower.includes('poomsae')) monthPerfMap[mKey].poomsae += 1;
+            else if (lower.includes('casse')) monthPerfMap[mKey].casse += 1;
+            else monthPerfMap[mKey].kyorugi += 1;
+
+            if (!monthRetMap[mKey]) monthRetMap[mKey] = { period: label, returning: 0, new: 0, total: 0 };
+            const lic = e.athlete_license_no as string | null;
+            if (lic && seenAthletes.has(lic)) {
+              monthRetMap[mKey].returning += 1;
+            } else {
+              monthRetMap[mKey].new += 1;
+              if (lic) seenAthletes.add(lic);
+            }
+            monthRetMap[mKey].total += 1;
+          }
+        });
+
+        const built = Object.entries(disciplineMap).map(([discipline, v]) => ({
+          discipline,
+          participants: v.participants,
+          competitions: v.comps.size,
+        }));
+        setDisciplineData(built);
+
+        const retArr = Object.values(monthRetMap).slice(-months);
+        const perfArr = Object.values(monthPerfMap).slice(-months);
+        setRetentionData(retArr);
+        setPerformanceData(perfArr);
+
+        totalParticipants = entries.length;
+        avgPerEvent = compIds.size > 0 ? Math.round(entries.length / compIds.size) : 0;
+        const lastRet = retArr[retArr.length - 1];
+        retentionRate = lastRet && lastRet.total > 0 ? Math.round((lastRet.returning / lastRet.total) * 100) : 0;
       }
 
-      // Build revenue data from real payments if available
-      if (payments && payments.length > 0) {
+      let totalRevenue: number | null = null;
+      if (paymentsRes.error) {
+        setPaymentsError(true);
+        setRevenueData([]);
+      } else {
+        const payments = paymentsRes.data ?? [];
         const revMap: Record<string, { amount: number; count: number }> = {};
-        payments.forEach((p) => {
+        payments.forEach((p: any) => {
           const key = p.payment_method || 'Autre';
           if (!revMap[key]) revMap[key] = { amount: 0, count: 0 };
           revMap[key].amount += Number(p.amount) || 0;
           revMap[key].count += 1;
         });
         const built = Object.entries(revMap).map(([method, v]) => ({ method, ...v }));
-        const total = built.reduce((s, r) => s + r.amount, 0);
-        setRevenueData(built.length ? built : MOCK_REVENUE);
-        setKpis((prev) => ({ ...prev, totalRevenue: total || 40300 }));
-      } else {
-        setRevenueData(MOCK_REVENUE);
-        setKpis((prev) => ({ ...prev, totalRevenue: 40300 }));
+        setRevenueData(built);
+        totalRevenue = built.reduce((s, r) => s + r.amount, 0);
       }
 
-      // Retention & performance always use mock (no dedicated table yet)
-      const months = period === '3m' ? 3 : period === '6m' ? 6 : 12;
-      setRetentionData(MOCK_RETENTION.slice(-months));
-      setPerformanceData(MOCK_PERFORMANCE.slice(-months));
-
-      const lastRetention = MOCK_RETENTION[MOCK_RETENTION.length - 1];
-      const rate = lastRetention ? Math.round((lastRetention.returning / lastRetention.total) * 100) : 76;
-      setKpis((prev) => ({ ...prev, retentionRate: rate }));
+      setKpis({ totalParticipants, totalRevenue, retentionRate, avgPerEvent });
     } catch {
-      setDisciplineData(MOCK_DISCIPLINE);
-      setRevenueData(MOCK_REVENUE);
-      const months = period === '3m' ? 3 : period === '6m' ? 6 : 12;
-      setRetentionData(MOCK_RETENTION.slice(-months));
-      setPerformanceData(MOCK_PERFORMANCE.slice(-months));
-      setKpis({ totalParticipants: 692, totalRevenue: 40300, retentionRate: 76, avgPerEvent: 138 });
-      addToast('Données de démonstration affichées', 'info');
+      setEntriesError(true);
+      setPaymentsError(true);
+      setDisciplineData([]);
+      setRevenueData([]);
+      setRetentionData([]);
+      setPerformanceData([]);
+      setKpis({ totalParticipants: null, totalRevenue: null, retentionRate: null, avgPerEvent: null });
+      addToast('error', 'Impossible de charger les métriques de compétition.');
     } finally {
       setLoading(false);
     }
@@ -226,28 +233,28 @@ export default function StaffCompetitionMetrics() {
   const kpiCards: KPI[] = [
     {
       label: 'Total Participants',
-      value: kpis.totalParticipants.toLocaleString('fr-FR'),
+      value: kpis.totalParticipants === null ? '—' : kpis.totalParticipants.toLocaleString('fr-FR'),
       sub: 'toutes disciplines confondues',
       icon: <Users size={20} />,
       color: 'text-amber-400',
     },
     {
       label: 'Revenus Collectés',
-      value: `${kpis.totalRevenue.toLocaleString('fr-FR')} €`,
+      value: kpis.totalRevenue === null ? '—' : `${kpis.totalRevenue.toLocaleString('fr-FR')} €`,
       sub: 'tous modes de paiement',
       icon: <DollarSign size={20} />,
       color: 'text-sky-400',
     },
     {
       label: 'Taux de Rétention',
-      value: `${kpis.retentionRate}%`,
+      value: kpis.retentionRate === null ? '—' : `${kpis.retentionRate}%`,
       sub: 'athlètes récurrents',
       icon: <Repeat2 size={20} />,
       color: 'text-violet-400',
     },
     {
       label: 'Moy. par Compétition',
-      value: kpis.avgPerEvent.toLocaleString('fr-FR'),
+      value: kpis.avgPerEvent === null ? '—' : kpis.avgPerEvent.toLocaleString('fr-FR'),
       sub: 'participants / événement',
       icon: <Trophy size={20} />,
       color: 'text-emerald-400',
@@ -339,6 +346,14 @@ export default function StaffCompetitionMetrics() {
               <div className="h-56 flex items-center justify-center">
                 <RefreshCw size={24} className="animate-spin text-gray-600" />
               </div>
+            ) : entriesError ? (
+              <div className="h-56 flex items-center justify-center text-sm text-red-400">
+                Impossible de charger les données de participation.
+              </div>
+            ) : disciplineData.length === 0 ? (
+              <div className="h-56 flex items-center justify-center text-sm text-gray-500">
+                Aucune participation enregistrée pour le moment.
+              </div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={disciplineData} barCategoryGap="30%">
@@ -375,6 +390,14 @@ export default function StaffCompetitionMetrics() {
             {loading ? (
               <div className="h-56 flex items-center justify-center">
                 <RefreshCw size={24} className="animate-spin text-gray-600" />
+              </div>
+            ) : paymentsError ? (
+              <div className="h-56 flex items-center justify-center text-sm text-red-400">
+                Impossible de charger les revenus.
+              </div>
+            ) : revenueData.length === 0 ? (
+              <div className="h-56 flex items-center justify-center text-sm text-gray-500">
+                Aucun paiement enregistré pour le moment.
               </div>
             ) : (
               <div className="flex items-center gap-4">
@@ -435,6 +458,14 @@ export default function StaffCompetitionMetrics() {
               <div className="h-56 flex items-center justify-center">
                 <RefreshCw size={24} className="animate-spin text-gray-600" />
               </div>
+            ) : entriesError ? (
+              <div className="h-56 flex items-center justify-center text-sm text-red-400">
+                Impossible de charger la rétention.
+              </div>
+            ) : retentionData.length === 0 ? (
+              <div className="h-56 flex items-center justify-center text-sm text-gray-500">
+                Aucune donnée de rétention sur cette période.
+              </div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
                 <AreaChart data={retentionData}>
@@ -475,6 +506,14 @@ export default function StaffCompetitionMetrics() {
             {loading ? (
               <div className="h-56 flex items-center justify-center">
                 <RefreshCw size={24} className="animate-spin text-gray-600" />
+              </div>
+            ) : entriesError ? (
+              <div className="h-56 flex items-center justify-center text-sm text-red-400">
+                Impossible de charger les tendances.
+              </div>
+            ) : performanceData.length === 0 ? (
+              <div className="h-56 flex items-center justify-center text-sm text-gray-500">
+                Aucune donnée de tendance sur cette période.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height={220}>
@@ -519,6 +558,20 @@ export default function StaffCompetitionMetrics() {
                         ))}
                       </tr>
                     ))
+                  : entriesError ? (
+                      <tr>
+                        <td colSpan={4} className="py-8 text-center text-sm text-red-400">
+                          Impossible de charger le détail par discipline.
+                        </td>
+                      </tr>
+                    )
+                  : disciplineData.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-8 text-center text-sm text-gray-500">
+                          Aucune discipline enregistrée pour le moment.
+                        </td>
+                      </tr>
+                    )
                   : disciplineData.map((d, i) => (
                       <tr key={d.discipline} className="hover:bg-gray-800/50 transition-colors">
                         <td className="py-3 pr-4">

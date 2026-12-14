@@ -1,6 +1,8 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
+import { ToastContainer, useToast } from '@/components/ui/Toast';
+import { createClient } from '@/lib/supabase/client';
 import { ClipboardList, Plus, Pencil, Eye, CheckCircle2, Clock, Search, Calendar, MapPin, User, X, Shield, Award, Filter, RefreshCw, CheckCheck, Ban, UserCheck, UserPlus, AlertCircle, LayoutList, LayoutGrid, ChevronDown, ChevronUp, Download, FileText } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import { alertDesignationAssignment } from '@/lib/emailAlerts';
@@ -30,99 +32,6 @@ interface Assignment {
   assignedDate: string;
   notes?: string;
 }
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const mockAssignments: Assignment[] = [
-  {
-    id: 'a1', arbitreName: 'Mohamed Ben Ali', arbitreGrade: 'Arbitre National A', arbitreClub: 'Club Étoile Tunis',
-    competition: 'Championnat National Kyorugi U18', compType: 'Kyorugi',
-    compDate: '12–14 Avr 2026', location: 'Tunis — Salle Omnisports',
-    role: 'Arbitre Central', status: 'confirmé',
-    assignedBy: 'Fédération Nationale', assignedDate: '01 Avr 2026',
-    notes: 'Expérience requise catégorie U18'
-  },
-  {
-    id: 'a2', arbitreName: 'Sonia Trabelsi', arbitreGrade: 'Arbitre International', arbitreClub: 'Club Sfax TKD',
-    competition: 'Championnat National Kyorugi U18', compType: 'Kyorugi',
-    compDate: '12–14 Avr 2026', location: 'Tunis — Salle Omnisports',
-    role: 'Arbitre de Coin', status: 'confirmé',
-    assignedBy: 'Fédération Nationale', assignedDate: '01 Avr 2026',
-  },
-  {
-    id: 'a3', arbitreName: 'Karim Mansouri', arbitreGrade: 'Arbitre Régional B', arbitreClub: 'Ligue Nord',
-    competition: 'Open Poomsae Ligue Nord', compType: 'Poomsae',
-    compDate: '20 Avr 2026', location: 'Bizerte — Complexe Sportif',
-    role: 'Juge de Table', status: 'en attente',
-    assignedBy: 'Ligue Nord', assignedDate: '05 Avr 2026',
-  },
-  {
-    id: 'a4', arbitreName: 'Fatma Khelifi', arbitreGrade: 'Arbitre National B', arbitreClub: 'Club Monastir',
-    competition: 'Open Poomsae Ligue Nord', compType: 'Poomsae',
-    compDate: '20 Avr 2026', location: 'Bizerte — Complexe Sportif',
-    role: 'Arbitre Central', status: 'assigné',
-    assignedBy: 'Ligue Nord', assignedDate: '06 Avr 2026',
-    notes: 'En attente de confirmation de l\'arbitre'
-  },
-  {
-    id: 'a5', arbitreName: 'Youssef Hamdi', arbitreGrade: 'Arbitre Régional A', arbitreClub: 'Club Sousse',
-    competition: 'Coupe de Casse Interclubs', compType: 'Casse',
-    compDate: '27 Avr 2026', location: 'Sfax — Dojo Central',
-    role: 'Chronométreur', status: 'en attente',
-    assignedBy: 'Ligue Sud', assignedDate: '07 Avr 2026',
-  },
-  {
-    id: 'a6', arbitreName: 'Leila Bouzid', arbitreGrade: 'Arbitre International', arbitreClub: 'Fédération Nationale',
-    competition: 'Grand Prix Kyorugi Senior', compType: 'Kyorugi',
-    compDate: '3–4 Mai 2026', location: 'Sousse — Palais des Sports',
-    role: 'Arbitre Central', status: 'assigné',
-    assignedBy: 'Fédération Nationale', assignedDate: '06 Avr 2026',
-  },
-  {
-    id: 'a7', arbitreName: 'Nabil Chaabane', arbitreGrade: 'Arbitre Régional B', arbitreClub: 'Club Nabeul',
-    competition: 'Interligues Poomsae 2026', compType: 'Poomsae',
-    compDate: '10–11 Avr 2026', location: 'Monastir — Salle Omnisports',
-    role: 'Juge de Table', status: 'absent',
-    assignedBy: 'Fédération Nationale', assignedDate: '28 Mar 2026',
-    notes: 'Indisponible sur la période'
-  },
-  {
-    id: 'a8', arbitreName: 'Amira Sassi', arbitreGrade: 'Arbitre National A', arbitreClub: 'Club Ariana',
-    competition: 'Interligues Poomsae 2026', compType: 'Poomsae',
-    compDate: '10–11 Avr 2026', location: 'Monastir — Salle Omnisports',
-    role: 'Arbitre de Coin', status: 'confirmé',
-    assignedBy: 'Fédération Nationale', assignedDate: '30 Mar 2026',
-  },
-  {
-    id: 'a9', arbitreName: 'Riadh Gharbi', arbitreGrade: 'Arbitre Régional A', arbitreClub: 'Club Gafsa',
-    competition: 'Championnat National Kyorugi U18', compType: 'Kyorugi',
-    compDate: '12–14 Avr 2026', location: 'Tunis — Salle Omnisports',
-    role: 'Chronométreur', status: 'en attente',
-    assignedBy: 'Fédération Nationale', assignedDate: '03 Avr 2026',
-  },
-  {
-    id: 'a10', arbitreName: 'Ines Maaloul', arbitreGrade: 'Arbitre National B', arbitreClub: 'Club Gabès',
-    competition: 'Coupe de Casse Interclubs', compType: 'Casse',
-    compDate: '27 Avr 2026', location: 'Sfax — Dojo Central',
-    role: 'Arbitre de Coin', status: 'assigné',
-    assignedBy: 'Ligue Sud', assignedDate: '07 Avr 2026',
-  },
-  {
-    id: 'a11', arbitreName: 'Tarek Bouaziz', arbitreGrade: 'Arbitre Régional A', arbitreClub: 'Club Kélibia',
-    competition: 'Grand Prix Kyorugi Senior', compType: 'Kyorugi',
-    compDate: '3–4 Mai 2026', location: 'Sousse — Palais des Sports',
-    role: 'Arbitre de Coin', status: 'absent',
-    assignedBy: 'Fédération Nationale', assignedDate: '02 Avr 2026',
-    notes: 'Blessure — remplaçant requis'
-  },
-  {
-    id: 'a12', arbitreName: 'Salma Jebali', arbitreGrade: 'Arbitre National A', arbitreClub: 'Club Hammamet',
-    competition: 'Open Poomsae Ligue Nord', compType: 'Poomsae',
-    compDate: '20 Avr 2026', location: 'Bizerte — Complexe Sportif',
-    role: 'Juge de Table', status: 'confirmé',
-    assignedBy: 'Ligue Nord', assignedDate: '08 Avr 2026',
-  },
-];
 
 // ─── Role permissions ─────────────────────────────────────────────────────────
 
@@ -683,9 +592,65 @@ export default function DesignationsPage() {
   const [search, setSearch]             = useState('');
   const [viewMode, setViewMode]         = useState<'list' | 'cards'>('list');
   const [modal, setModal]               = useState<{ mode: ModalMode; assignment?: Assignment } | null>(null);
-  const [assignments, setAssignments]   = useState<Assignment[]>(mockAssignments);
+  const [assignments, setAssignments]   = useState<Assignment[]>([]);
+  const [loadError, setLoadError]       = useState(false);
   const [sortField, setSortField]       = useState<'arbitreName' | 'compDate' | 'competition'>('compDate');
   const [sortAsc, setSortAsc]           = useState(true);
+  const { toasts, removeToast, warning: toastWarning, error: toastError } = useToast();
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    const statusMap: Record<string, AssignmentStatus> = {
+      pending: 'en attente',
+      assigned: 'assigné',
+      confirmed: 'confirmé',
+      absent: 'absent',
+      declined: 'absent',
+    };
+    const roleMap: Record<string, ArbitreRole> = {
+      arbitre_central: 'Arbitre Central',
+      juge_lateral_1: 'Arbitre de Coin',
+      juge_lateral_2: 'Arbitre de Coin',
+      juge_table: 'Juge de Table',
+      chronometreur: 'Chronométreur',
+    };
+    supabase
+      .from('judge_assignments')
+      .select('*, competitions(name, comp_type, date_start, location)')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setLoadError(true);
+          setAssignments([]);
+          return;
+        }
+        setLoadError(false);
+        setAssignments(
+          (data ?? []).map((r: any) => {
+            const comp = Array.isArray(r.competitions) ? r.competitions[0] : r.competitions;
+            const ctype = (comp?.comp_type as CompType) || 'Kyorugi';
+            return {
+              id: String(r.id),
+              arbitreName: r.judge_name ?? '',
+              arbitreGrade: r.judge_role ?? 'Arbitre',
+              arbitreClub: r.session_label ?? '—',
+              competition: comp?.name ?? '—',
+              compType: ALL_COMP_TYPES.includes(ctype) ? ctype : 'Kyorugi',
+              compDate: comp?.date_start ? new Date(comp.date_start).toLocaleDateString('fr-FR') : '—',
+              location: comp?.location ?? '—',
+              role: roleMap[r.judge_role] ?? 'Arbitre Central',
+              status: statusMap[r.assignment_status] ?? 'en attente',
+              assignedBy: 'Fédération',
+              assignedDate: r.created_at ? new Date(r.created_at).toLocaleDateString('fr-FR') : '—',
+              notes: r.notes ?? undefined,
+            };
+          }),
+        );
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   const { isSuperAdmin } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
@@ -777,6 +742,7 @@ export default function DesignationsPage() {
   return (
     <div className="min-h-screen bg-navy-50/40">
       <TopBar />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-8">
 
@@ -803,7 +769,11 @@ export default function DesignationsPage() {
             )}
             {/* Export buttons */}
             <button
-              onClick={() => exportDesignationsCSV(filtered)}
+              onClick={() => {
+                if (loadError) { toastError('Export impossible : les désignations n\'ont pas pu être chargées.'); return; }
+                if (filtered.length === 0) { toastWarning('Aucune désignation à exporter. Aucun fichier généré.'); return; }
+                exportDesignationsCSV(filtered);
+              }}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 text-sm font-600 hover:bg-emerald-100 transition-all active:scale-95"
               title="Exporter en CSV"
             >
@@ -811,7 +781,11 @@ export default function DesignationsPage() {
               CSV
             </button>
             <button
-              onClick={() => exportDesignationsPDF(filtered)}
+              onClick={() => {
+                if (loadError) { toastError('Export impossible : les désignations n\'ont pas pu être chargées.'); return; }
+                if (filtered.length === 0) { toastWarning('Aucune désignation à exporter. Aucun fichier généré.'); return; }
+                exportDesignationsPDF(filtered);
+              }}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-sm font-600 hover:bg-rose-100 transition-all active:scale-95"
               title="Exporter en PDF"
             >
@@ -824,10 +798,10 @@ export default function DesignationsPage() {
         {/* KPI Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           {[
-            { label: 'En attente', value: tabCounts['en attente'], color: 'text-amber-700',   bg: 'bg-amber-50',   icon: Clock,         dot: 'bg-amber-500',   border: 'border-amber-100' },
-            { label: 'Assignés',   value: tabCounts['assigné'],    color: 'text-blue-700',    bg: 'bg-blue-50',    icon: UserPlus,      dot: 'bg-blue-500',    border: 'border-blue-100' },
-            { label: 'Confirmés',  value: tabCounts['confirmé'],   color: 'text-emerald-700', bg: 'bg-emerald-50', icon: CheckCircle2,  dot: 'bg-emerald-500', border: 'border-emerald-100' },
-            { label: 'Absents',    value: tabCounts['absent'],     color: 'text-red-700',     bg: 'bg-red-50',     icon: AlertCircle,   dot: 'bg-red-500',     border: 'border-red-100' },
+            { label: 'En attente', value: loadError ? '—' : tabCounts['en attente'], color: 'text-amber-700',   bg: 'bg-amber-50',   icon: Clock,         dot: 'bg-amber-500',   border: 'border-amber-100' },
+            { label: 'Assignés',   value: loadError ? '—' : tabCounts['assigné'],    color: 'text-blue-700',    bg: 'bg-blue-50',    icon: UserPlus,      dot: 'bg-blue-500',    border: 'border-blue-100' },
+            { label: 'Confirmés',  value: loadError ? '—' : tabCounts['confirmé'],   color: 'text-emerald-700', bg: 'bg-emerald-50', icon: CheckCircle2,  dot: 'bg-emerald-500', border: 'border-emerald-100' },
+            { label: 'Absents',    value: loadError ? '—' : tabCounts['absent'],     color: 'text-red-700',     bg: 'bg-red-50',     icon: AlertCircle,   dot: 'bg-red-500',     border: 'border-red-100' },
           ].map(s => (
             <div key={s.label} className={`${s.bg} rounded-2xl border ${s.border} p-4 flex items-center gap-3`}>
               <div className={`w-9 h-9 rounded-xl ${s.bg} flex items-center justify-center`}>

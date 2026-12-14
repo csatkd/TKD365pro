@@ -50,10 +50,6 @@ interface Formation {
   certificationLevel?: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const mockFormations: Formation[] = [];
-
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const STATUS_CONFIG: Record<FormationStatus, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
@@ -971,9 +967,10 @@ export default function FormationsPage() {
   const [editFormation, setEditFormation] = useState<Formation | null>(null);
   const [registerFormation, setRegisterFormation] = useState<Formation | null>(null);
   const [deleteFormation, setDeleteFormation] = useState<Formation | null>(null);
-  const [formations, setFormations] = useState<Formation[]>(mockFormations);
+  const [formations, setFormations] = useState<Formation[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
 
   const perms = isSuperAdmin
@@ -986,8 +983,9 @@ export default function FormationsPage() {
       .from('formations')
       .select('*')
       .order('created_at', { ascending: false });
-    if (!error && data && data.length > 0) {
-      const mapped: Formation[] = data.map((r: any) => ({
+    if (!error) {
+      setLoadError(false);
+      const mapped: Formation[] = (data ?? []).map((r: any) => ({
         id: r.id,
         title: r.title,
         type: r.formation_type as FormationType,
@@ -1007,7 +1005,8 @@ export default function FormationsPage() {
       }));
       setFormations(mapped);
     } else {
-      setFormations(mockFormations);
+      setLoadError(true);
+      setFormations([]);
     }
     setLoading(false);
   }, []);
@@ -1031,11 +1030,11 @@ export default function FormationsPage() {
   }
 
   // Tab counts (excluding annulée from main tabs)
-  const tabCounts: Record<StatusTab, number> = {
-    tous: formations.filter(f => f.status !== 'annulée').length,
-    planifiée: formations.filter(f => f.status === 'planifiée').length,
-    'en cours': formations.filter(f => f.status === 'en cours').length,
-    terminée: formations.filter(f => f.status === 'terminée').length,
+  const tabCounts: Record<StatusTab, number | string> = {
+    tous: loadError ? '—' : formations.filter(f => f.status !== 'annulée').length,
+    planifiée: loadError ? '—' : formations.filter(f => f.status === 'planifiée').length,
+    'en cours': loadError ? '—' : formations.filter(f => f.status === 'en cours').length,
+    terminée: loadError ? '—' : formations.filter(f => f.status === 'terminée').length,
   };
 
   const filtered = formations.filter(f => {
@@ -1048,10 +1047,10 @@ export default function FormationsPage() {
   });
 
   const kpis = [
-    { label: 'Total formations', value: formations.length, color: 'text-navy-700', bg: 'bg-navy-50', icon: <BookOpen size={18} className="text-navy-500" /> },
-    { label: 'Planifiées', value: formations.filter(f => f.status === 'planifiée').length, color: 'text-blue-700', bg: 'bg-blue-50', icon: <Clock size={18} className="text-blue-500" /> },
-    { label: 'En cours', value: formations.filter(f => f.status === 'en cours').length, color: 'text-emerald-700', bg: 'bg-emerald-50', icon: <RefreshCw size={18} className="text-emerald-500" /> },
-    { label: 'Participants total', value: formations.reduce((acc, f) => acc + f.attendees.length, 0), color: 'text-primary-700', bg: 'bg-primary-50', icon: <Users size={18} className="text-primary-500" /> },
+    { label: 'Total formations', value: loadError ? '—' : formations.length, color: 'text-navy-700', bg: 'bg-navy-50', icon: <BookOpen size={18} className="text-navy-500" /> },
+    { label: 'Planifiées', value: loadError ? '—' : formations.filter(f => f.status === 'planifiée').length, color: 'text-blue-700', bg: 'bg-blue-50', icon: <Clock size={18} className="text-blue-500" /> },
+    { label: 'En cours', value: loadError ? '—' : formations.filter(f => f.status === 'en cours').length, color: 'text-emerald-700', bg: 'bg-emerald-50', icon: <RefreshCw size={18} className="text-emerald-500" /> },
+    { label: 'Participants total', value: loadError ? '—' : formations.reduce((acc, f) => acc + f.attendees.length, 0), color: 'text-primary-700', bg: 'bg-primary-50', icon: <Users size={18} className="text-primary-500" /> },
   ];
 
   if (guardLoading) {
@@ -1186,7 +1185,7 @@ export default function FormationsPage() {
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 text-navy-400">
             <BookOpen size={40} className="mx-auto mb-3 opacity-30" />
-            <p className="font-500">Aucune formation trouvée</p>
+            <p className="font-500">{loadError ? 'Impossible de charger les formations.' : 'Aucune formation trouvée'}</p>
           </div>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">

@@ -2,6 +2,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
+import { ToastContainer, useToast } from '@/components/ui/Toast';
 import {
   Search, Filter, ChevronDown, X, Eye, Clock, User, Tag, Database,
   Shield, Trophy, GraduationCap, Users, Settings, Bell, FileText,
@@ -28,115 +29,6 @@ interface ActivityEntry {
 
 type ActionType = 'create' | 'update' | 'delete' | 'approve' | 'reject' | 'login' | 'export' | 'assign' | 'archive';
 type EntityType = 'athlete' | 'competition' | 'grade' | 'member' | 'club' | 'formation' | 'designation' | 'user' | 'setting';
-
-// ─── Mock Data (fallback) ─────────────────────────────────────────────────────
-const MOCK_LOGS: ActivityEntry[] = [
-  {
-    id: 'log-001', timestamp: '2026-04-06T10:42:15Z',
-    user: 'Karim Mansouri', userRole: 'Fédération', userAvatar: 'KM',
-    actionType: 'approve', entity: 'grade', entityName: 'Passage Ceinture Noire 1er Dan', entityId: 'GRD-2026-0412',
-    description: 'Approbation du passage de grade pour 12 athlètes du Club Étoile de Tunis.',
-    status: 'success', ipAddress: '196.203.12.44',
-    details: { 'Athlètes concernés': 12, 'Club': 'Étoile de Tunis', 'Discipline': 'Kyorugi', 'Saison': '2025–2026' },
-    changes: [{ field: 'Statut', from: 'En attente', to: 'Approuvé' }]
-  },
-  {
-    id: 'log-002', timestamp: '2026-04-06T09:18:03Z',
-    user: 'Sonia Trabelsi', userRole: 'Ligue', userAvatar: 'ST',
-    actionType: 'create', entity: 'competition', entityName: 'Championnat Régional Kyorugi U18', entityId: 'COMP-2026-0089',
-    description: 'Création d\'une nouvelle compétition régionale Kyorugi pour la catégorie U18.',
-    status: 'success', ipAddress: '41.228.55.17',
-    details: { 'Catégorie': 'U18', 'Discipline': 'Kyorugi', 'Lieu': 'Salle Omnisports Sfax', 'Date': '2026-05-14' },
-    changes: []
-  },
-  {
-    id: 'log-003', timestamp: '2026-04-06T08:55:47Z',
-    user: 'Ahmed Belhaj', userRole: 'Club', userAvatar: 'AB',
-    actionType: 'update', entity: 'athlete', entityName: 'Yassine Khelifi', entityId: 'ATH-2024-1103',
-    description: 'Mise à jour du profil athlète — modification du poids de compétition.',
-    status: 'info', ipAddress: '197.15.88.201',
-    details: { 'Club': 'Club Avenir Sousse', 'Licence': 'LIC-2024-1103' },
-    changes: [{ field: 'Poids', from: '68 kg', to: '74 kg' }, { field: 'Catégorie', from: '-68 kg', to: '-74 kg' }]
-  },
-  {
-    id: 'log-004', timestamp: '2026-04-05T17:30:22Z',
-    user: 'Nadia Hamdi', userRole: 'Fédération', userAvatar: 'NH',
-    actionType: 'export', entity: 'athlete', entityName: 'Liste Athlètes Actifs', entityId: 'EXP-2026-0041',
-    description: 'Export CSV de la liste complète des athlètes actifs (saison 2025–2026).',
-    status: 'success', ipAddress: '196.203.12.44',
-    details: { 'Format': 'CSV', 'Enregistrements': 1247, 'Filtres': 'Statut: Actif, Saison: 2025–2026' },
-  },
-  {
-    id: 'log-005', timestamp: '2026-04-05T15:12:09Z',
-    user: 'Mehdi Chaabane', userRole: 'Arbitre', userAvatar: 'MC',
-    actionType: 'login', entity: 'user', entityName: 'Mehdi Chaabane', entityId: 'USR-0088',
-    description: 'Connexion réussie à la plateforme depuis un nouvel appareil.',
-    status: 'warning', ipAddress: '41.229.100.5',
-    details: { 'Navigateur': 'Chrome 124', 'OS': 'Windows 11', 'Appareil': 'Nouveau' },
-  },
-  {
-    id: 'log-006', timestamp: '2026-04-05T14:05:33Z',
-    user: 'Karim Mansouri', userRole: 'Fédération', userAvatar: 'KM',
-    actionType: 'assign', entity: 'designation', entityName: 'Désignation Arbitre — Finale Poomsae', entityId: 'DES-2026-0217',
-    description: 'Désignation de 3 arbitres pour la finale nationale Poomsae.',
-    status: 'success', ipAddress: '196.203.12.44',
-    details: { 'Arbitres désignés': 3, 'Compétition': 'Finale Nationale Poomsae', 'Date': '2026-04-20' },
-    changes: [{ field: 'Statut désignation', from: 'Ouverte', to: 'Confirmée' }]
-  },
-  {
-    id: 'log-007', timestamp: '2026-04-05T11:48:55Z',
-    user: 'Rim Bouazizi', userRole: 'Ligue', userAvatar: 'RB',
-    actionType: 'reject', entity: 'formation', entityName: 'Formation Coach Niveau 2 — Ligue Sud', entityId: 'FORM-2026-0034',
-    description: 'Rejet de la demande d\'inscription à la formation — quota atteint.',
-    status: 'error', ipAddress: '197.28.44.12',
-    details: { 'Motif': 'Quota atteint (20/20)', 'Formation': 'Coach Niveau 2', 'Ligue': 'Ligue Sud' },
-    changes: [{ field: 'Statut inscription', from: 'En attente', to: 'Rejeté' }]
-  },
-  {
-    id: 'log-008', timestamp: '2026-04-05T10:22:18Z',
-    user: 'Sonia Trabelsi', userRole: 'Ligue', userAvatar: 'ST',
-    actionType: 'update', entity: 'club', entityName: 'Club Avenir Sousse', entityId: 'CLB-0044',
-    description: 'Mise à jour des informations de contact du club.',
-    status: 'info', ipAddress: '41.228.55.17',
-    details: { 'Ligue': 'Ligue Centre', 'Membres': 87 },
-    changes: [{ field: 'Email', from: 'ancien@club.tn', to: 'contact@avenirsousse.tn' }, { field: 'Téléphone', from: '+216 73 000 000', to: '+216 73 112 233' }]
-  },
-  {
-    id: 'log-009', timestamp: '2026-04-04T16:40:01Z',
-    user: 'Nadia Hamdi', userRole: 'Fédération', userAvatar: 'NH',
-    actionType: 'create', entity: 'member', entityName: 'Invitations Membres — Ligue Nord', entityId: 'MBR-INV-0019',
-    description: 'Envoi de 5 invitations pour de nouveaux membres de la Ligue Nord.',
-    status: 'success', ipAddress: '196.203.12.44',
-    details: { 'Invitations envoyées': 5, 'Ligue': 'Ligue Nord', 'Rôle cible': 'Coach' },
-  },
-  {
-    id: 'log-010', timestamp: '2026-04-04T14:15:44Z',
-    user: 'Ahmed Belhaj', userRole: 'Club', userAvatar: 'AB',
-    actionType: 'archive', entity: 'athlete', entityName: 'Fatma Jebali', entityId: 'ATH-2021-0567',
-    description: 'Archivage du profil athlète — fin de licence non renouvelée.',
-    status: 'warning', ipAddress: '197.15.88.201',
-    details: { 'Motif': 'Licence expirée', 'Dernière compétition': '2025-11-08', 'Club': 'Club Avenir Sousse' },
-    changes: [{ field: 'Statut', from: 'Actif', to: 'Archivé' }]
-  },
-  {
-    id: 'log-011', timestamp: '2026-04-04T09:05:30Z',
-    user: 'Karim Mansouri', userRole: 'Fédération', userAvatar: 'KM',
-    actionType: 'update', entity: 'setting', entityName: 'Configuration Saison 2025–2026', entityId: 'SET-SEASON-2026',
-    description: 'Modification des dates de la saison active.',
-    status: 'info', ipAddress: '196.203.12.44',
-    details: { 'Saison': '2025–2026' },
-    changes: [{ field: 'Date fin', from: '2026-06-30', to: '2026-07-15' }]
-  },
-  {
-    id: 'log-012', timestamp: '2026-04-03T18:22:10Z',
-    user: 'Mehdi Chaabane', userRole: 'Arbitre', userAvatar: 'MC',
-    actionType: 'update', entity: 'designation', entityName: 'Désignation Arbitre — Kyorugi U21', entityId: 'DES-2026-0198',
-    description: 'Confirmation de disponibilité pour la désignation.',
-    status: 'success', ipAddress: '41.229.100.5',
-    details: { 'Compétition': 'Kyorugi U21 Régional', 'Date': '2026-04-18' },
-    changes: [{ field: 'Disponibilité', from: 'En attente', to: 'Confirmé' }]
-  },
-];
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 const ACTION_LABELS: Record<ActionType, string> = {
@@ -334,8 +226,10 @@ function DetailModal({ entry, onClose }: { entry: ActivityEntry; onClose: () => 
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ActivityLogPage() {
+  const { toasts, addToast, removeToast } = useToast();
   const [logs, setLogs] = useState<ActivityEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [filterUser, setFilterUser] = useState('');
   const [filterEntity, setFilterEntity] = useState('');
@@ -354,13 +248,16 @@ export default function ActivityLogPage() {
         .order('created_at', { ascending: false })
         .limit(200);
 
-      if (error || !data || data.length === 0) {
-        setLogs(MOCK_LOGS);
+      if (error) {
+        setLoadError(true);
+        setLogs([]);
       } else {
-        setLogs(data.map(mapRow));
+        setLoadError(false);
+        setLogs((data ?? []).map(mapRow));
       }
     } catch {
-      setLogs(MOCK_LOGS);
+      setLoadError(true);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
@@ -391,6 +288,32 @@ export default function ActivityLogPage() {
 
   const clearFilters = () => {
     setFilterUser(''); setFilterEntity(''); setFilterAction(''); setFilterStatus('');
+  };
+
+  const handleExport = () => {
+    if (loadError) {
+      addToast('Export impossible : le journal d’activité n’a pas pu être chargé.', 'error');
+      return;
+    }
+    if (filtered.length === 0) {
+      addToast('Aucune action à exporter. Aucun fichier généré.', 'warning');
+      return;
+    }
+    const headers = ['Date', 'Utilisateur', 'Rôle', 'Action', 'Entité', 'Nom', 'Identifiant', 'Description', 'Statut'];
+    const values = filtered.map((entry) => [
+      entry.timestamp, entry.user, entry.userRole, entry.actionType, entry.entity,
+      entry.entityName, entry.entityId, entry.description, entry.status,
+    ]);
+    const csv = [headers, ...values]
+      .map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','))
+      .join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `journal-activite-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    addToast(`Export CSV téléchargé (${filtered.length} actions).`, 'success');
   };
 
   // KPI counts
@@ -425,7 +348,7 @@ export default function ActivityLogPage() {
               <p className="mt-1 text-navy-300 text-sm">Traçabilité complète des opérations fédérales</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <button className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-600 hover:bg-white/20 transition-all">
+              <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-600 hover:bg-white/20 transition-all">
                 <Download size={15} />
                 Exporter
               </button>
@@ -457,7 +380,7 @@ export default function ActivityLogPage() {
                 <p className="text-xs sm:text-sm text-navy-500 font-500 leading-tight">{k.label}</p>
                 <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center ${k.color}`}>{k.icon}</div>
               </div>
-              <p className="text-2xl sm:text-3xl font-800 text-navy-900">{loading ? '—' : k.value}</p>
+              <p className="text-2xl sm:text-3xl font-800 text-navy-900">{loading || loadError ? '—' : k.value}</p>
             </div>
           ))}
         </div>
@@ -546,7 +469,7 @@ export default function ActivityLogPage() {
             {loading ? (
               <span className="inline-flex items-center gap-2"><RefreshCw size={13} className="animate-spin text-navy-400" /> Chargement...</span>
             ) : (
-              <><span className="font-700 text-navy-800">{filtered.length}</span> action{filtered.length !== 1 ? 's' : ''} trouvée{filtered.length !== 1 ? 's' : ''}</>
+              loadError ? <span className="text-red-600">Impossible de charger le journal d’activité.</span> : <><span className="font-700 text-navy-800">{filtered.length}</span> action{filtered.length !== 1 ? 's' : ''} trouvée{filtered.length !== 1 ? 's' : ''}</>
             )}
           </p>
         </div>
@@ -709,6 +632,7 @@ export default function ActivityLogPage() {
       {selectedEntry && (
         <DetailModal entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
       )}
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
     </div>
   );
 }

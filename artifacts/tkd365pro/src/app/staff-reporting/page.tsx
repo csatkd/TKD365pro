@@ -90,15 +90,6 @@ function formatDateRange(from: string, to: string): string {
   return `Jusqu'au ${to}`;
 }
 
-// ─── Mock Fallback Data (removed — data comes from Supabase) ─────────────────
-
-const MOCK_DATA: Record<ReportSection, Record<string, unknown>[]> = {
-  competitions: [],
-  athletes: [],
-  judges: [],
-  registrations: [],
-};
-
 // ─── Section Config ───────────────────────────────────────────────────────────
 
 const SECTIONS: { key: ReportSection; label: string; icon: React.ReactNode; color: string; accent: string; badge: string; description: string }[] = [
@@ -118,7 +109,8 @@ const HEADERS: Record<ReportSection, string[]> = {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function StaffReportingPage() {
-  const { showToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
+  const showToast = useCallback((msg: string, type: 'success' | 'error' | 'warning') => addToast(type, msg), [addToast]);
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const supabase = createClient();
 
@@ -129,8 +121,11 @@ export default function StaffReportingPage() {
     competitions: 'idle', athletes: 'idle', judges: 'idle', registrations: 'idle',
   });
   const [previewData, setPreviewData] = useState<Record<string, unknown>[]>([]);
+  const [previewError, setPreviewError] = useState(false);
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
-  const [kpiStats, setKpiStats] = useState({ competitions: 0, athletes: 0, judges: 0, registrations: 0 });
+  const [kpiStats, setKpiStats] = useState<{ competitions: number | null; athletes: number | null; judges: number | null; registrations: number | null }>({
+    competitions: null, athletes: null, judges: null, registrations: null,
+  });
 
   // Load KPI counts on mount
   useEffect(() => {
@@ -142,10 +137,10 @@ export default function StaffReportingPage() {
         supabase.from('event_registrations').select('id', { count: 'exact', head: true }),
       ]);
       setKpiStats({
-        competitions: compRes.count ?? 0,
-        athletes: athRes.count ?? 0,
-        judges: judgeRes.count ?? 0,
-        registrations: regRes.count ?? 0,
+        competitions: compRes.error ? null : (compRes.count ?? 0),
+        athletes: athRes.error ? null : (athRes.count ?? 0),
+        judges: judgeRes.error ? null : (judgeRes.count ?? 0),
+        registrations: regRes.error ? null : (regRes.count ?? 0),
       });
     };
     loadKpis();
@@ -187,56 +182,57 @@ export default function StaffReportingPage() {
 
   const loadPreview = useCallback(async (section: ReportSection) => {
     setIsLoadingPreview(true);
+    setPreviewError(false);
     try {
       let rows: Record<string, unknown>[] = [];
 
       if (section === 'competitions') {
-        const { data } = await supabase.from('competitions').select('name,competition_type:comp_type,start_date:date_start,end_date:date_end,venue,status,max_participants:capacity').order('date_start', { ascending: false }).limit(50);
-        if (data && data.length > 0) {
-          rows = data.map((d) => ({
-            'Nom': d.name, 'Type': d.competition_type ?? '—', 'Date début': d.start_date ?? '—',
-            'Date fin': d.end_date ?? '—', 'Lieu': d.venue ?? '—', 'Participants': d.max_participants ?? 0,
-            'Catégories': '—', 'Statut': d.status ?? '—', 'Organisateur': '—',
-          }));
-        }
+        const { data, error } = await supabase.from('competitions').select('name,competition_type:comp_type,start_date:date_start,end_date:date_end,venue,status,max_participants:capacity').order('date_start', { ascending: false }).limit(50);
+        if (error) throw error;
+        rows = (data ?? []).map((d) => ({
+          'Nom': d.name, 'Type': d.competition_type ?? '—', 'Date début': d.start_date ?? '—',
+          'Date fin': d.end_date ?? '—', 'Lieu': d.venue ?? '—', 'Participants': d.max_participants ?? 0,
+          'Catégories': '—', 'Statut': d.status ?? '—', 'Organisateur': '—',
+        }));
       } else if (section === 'athletes') {
-        const { data } = await supabase.from('athletes').select('license_number:license_no,full_name:name,club,belt_rank:belt,weight_category:category,status').limit(50);
-        if (data && data.length > 0) {
-          rows = data.map((d) => ({
-            'Licence': d.license_number ?? '—', 'Nom complet': d.full_name ?? '—', 'Club': d.club ?? '—',
-            'Ligue': '—', 'Ceinture': d.belt_rank ?? '—', 'Catégorie': d.weight_category ?? '—',
-            'Genre': '—', 'Statut': d.status ?? 'Actif', 'Date naissance': '—', 'Inscriptions': 0,
-          }));
-        }
+        const { data, error } = await supabase.from('athletes').select('license_number:license_no,full_name:name,club,belt_rank:belt,weight_category:category,status').limit(50);
+        if (error) throw error;
+        rows = (data ?? []).map((d) => ({
+          'Licence': d.license_number ?? '—', 'Nom complet': d.full_name ?? '—', 'Club': d.club ?? '—',
+          'Ligue': '—', 'Ceinture': d.belt_rank ?? '—', 'Catégorie': d.weight_category ?? '—',
+          'Genre': '—', 'Statut': d.status ?? 'Actif', 'Date naissance': '—', 'Inscriptions': 0,
+        }));
       } else if (section === 'judges') {
-        const { data } = await supabase.from('judge_profiles').select('full_name,judge_grade,specialization,license_number,club_name:club_affiliation,is_active').limit(50);
-        if (data && data.length > 0) {
-          rows = data.map((d) => ({
-            'Nom': d.full_name ?? '—', 'Grade': d.judge_grade ?? '—', 'Spécialité': d.specialization ?? '—',
-            'Licence': d.license_number ?? '—', 'Club': d.club_name ?? '—', 'Certifications': 0,
-            'Affectations': 0, 'Conflits actifs': 0, 'Statut': d.is_active ? 'Actif' : 'Inactif', 'Expiration cert.': '—',
-          }));
-        }
+        const { data, error } = await supabase.from('judge_profiles').select('full_name,judge_grade,specialization,license_number,club_name:club_affiliation,is_active').limit(50);
+        if (error) throw error;
+        rows = (data ?? []).map((d) => ({
+          'Nom': d.full_name ?? '—', 'Grade': d.judge_grade ?? '—', 'Spécialité': d.specialization ?? '—',
+          'Licence': d.license_number ?? '—', 'Club': d.club_name ?? '—', 'Certifications': 0,
+          'Affectations': 0, 'Conflits actifs': 0, 'Statut': d.is_active ? 'Actif' : 'Inactif', 'Expiration cert.': '—',
+        }));
       } else if (section === 'registrations') {
-        const { data } = await supabase.from('event_registrations').select('athlete_name:full_name,license_number,club_name,category:weight_category,registration_status,created_at').limit(50);
-        if (data && data.length > 0) {
-          rows = data.map((d) => ({
-            'Compétition': '—', 'Athlète': d.athlete_name ?? '—', 'Licence': d.license_number ?? '—',
-            'Club': d.club_name ?? '—', 'Catégorie': d.category ?? '—', 'Type': '—',
-            'Statut': d.registration_status ?? '—', 'Paiement': d.payment_status ?? '—',
-            'Date inscription': d.created_at ? d.created_at.substring(0, 10) : '—', 'Montant': '—',
-          }));
-        }
+        const { data, error } = await supabase.from('event_registrations').select('athlete_name:full_name,license_number,club_name,category:weight_category,registration_status,created_at').limit(50);
+        if (error) throw error;
+        rows = (data ?? []).map((d: any) => ({
+          'Compétition': '—', 'Athlète': d.athlete_name ?? '—', 'Licence': d.license_number ?? '—',
+          'Club': d.club_name ?? '—', 'Catégorie': d.category ?? '—', 'Type': '—',
+          'Statut': d.registration_status ?? '—', 'Paiement': '—',
+          'Date inscription': d.created_at ? d.created_at.substring(0, 10) : '—', 'Montant': '—',
+        }));
       }
 
-      if (rows.length === 0) rows = MOCK_DATA[section];
-      setPreviewData(applyFilters(rows, section));
+      setPreviewData(rows);
     } catch {
-      setPreviewData(applyFilters(MOCK_DATA[section], section));
+      setPreviewError(true);
+      setPreviewData([]);
     } finally {
       setIsLoadingPreview(false);
     }
-  }, [supabase, applyFilters]);
+  }, [supabase]);
+
+  useEffect(() => {
+    loadPreview('competitions');
+  }, [loadPreview]);
 
   // ── Section change ──────────────────────────────────────────────────────────
 
@@ -248,20 +244,28 @@ export default function StaffReportingPage() {
   // ── Export ──────────────────────────────────────────────────────────────────
 
   const handleExport = useCallback(async (format: ExportFormat) => {
+    const sectionLabel = SECTIONS.find((s) => s.key === activeSection)?.label ?? activeSection;
+    if (previewError) {
+      showToast(`Export impossible (${sectionLabel}) : source de données indisponible.`, 'error');
+      return;
+    }
+    const rows = applyFilters(previewData, activeSection);
+    if (rows.length === 0) {
+      showToast(`Aucune donnée à exporter — ${sectionLabel}. Aucun fichier généré.`, 'warning');
+      return;
+    }
     setExportStatus((prev) => ({ ...prev, [activeSection]: 'loading' }));
     try {
-      let rows = applyFilters(MOCK_DATA[activeSection], activeSection);
       const headers = HEADERS[activeSection];
-      const sectionLabel = SECTIONS.find((s) => s.key === activeSection)?.label ?? activeSection;
       const dateRange = formatDateRange(filters.dateFrom, filters.dateTo);
       const filename = `rapport_${activeSection}_${new Date().toISOString().substring(0, 10)}`;
 
       if (format === 'csv') {
         downloadCSV(`${filename}.csv`, rowsToCSV(headers, rows));
-        showToast(`Export CSV "${sectionLabel}" téléchargé`, 'success');
+        showToast(`Export CSV "${sectionLabel}" téléchargé (${rows.length} lignes)`, 'success');
       } else {
         downloadPDF(`Rapport — ${sectionLabel}`, headers, rows, dateRange || undefined);
-        showToast(`Rapport PDF "${sectionLabel}" ouvert pour impression`, 'success');
+        showToast(`Rapport PDF "${sectionLabel}" ouvert pour impression (${rows.length} lignes)`, 'success');
       }
       setExportStatus((prev) => ({ ...prev, [activeSection]: 'done' }));
       setTimeout(() => setExportStatus((prev) => ({ ...prev, [activeSection]: 'idle' })), 3000);
@@ -269,7 +273,7 @@ export default function StaffReportingPage() {
       setExportStatus((prev) => ({ ...prev, [activeSection]: 'error' }));
       showToast('Erreur lors de l\'export', 'error');
     }
-  }, [activeSection, filters, applyFilters, showToast]);
+  }, [activeSection, previewData, previewError, filters, applyFilters, showToast]);
 
   const handleRefresh = () => loadPreview(activeSection);
 
@@ -298,7 +302,7 @@ export default function StaffReportingPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-8">
 
@@ -328,7 +332,7 @@ export default function StaffReportingPage() {
                 {kpi.icon}
               </div>
               <div>
-                <p className="text-xl font-700 text-navy-900">{kpi.value > 0 ? kpi.value : '—'}</p>
+                <p className="text-xl font-700 text-navy-900">{kpi.value === null ? '—' : kpi.value}</p>
                 <p className="text-xs font-600 text-navy-700 leading-tight">{kpi.label}</p>
               </div>
             </div>
@@ -510,6 +514,11 @@ export default function StaffReportingPage() {
                 <Loader2 size={20} className="animate-spin" />
                 <span className="text-sm font-500">Chargement des données…</span>
               </div>
+            ) : previewError ? (
+              <div className="flex flex-col items-center justify-center py-16 text-red-500">
+                <AlertCircle size={32} className="mb-3 opacity-70" />
+                <p className="text-sm font-500">Impossible de charger les données de cette section.</p>
+              </div>
             ) : filteredPreview.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-navy-400">
                 <Download size={32} className="mb-3 opacity-40" />
@@ -586,71 +595,6 @@ export default function StaffReportingPage() {
               </div>
             </div>
           )}
-        </div>
-
-        {/* ── All Sections Quick Export ── */}
-        <div className="mt-8">
-          <h2 className="text-base font-700 text-navy-800 mb-4">Export rapide — Toutes les sections</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {SECTIONS.map((s) => {
-              const st = exportStatus[s.key];
-              return (
-                <div key={s.key} className="bg-white rounded-2xl border border-navy-100 overflow-hidden card-shadow">
-                  <div className={`h-1 w-full ${s.accent}`} />
-                  <div className="p-5">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="w-9 h-9 rounded-xl bg-navy-50 flex items-center justify-center">{s.icon}</div>
-                      <div>
-                        <p className={`font-700 text-sm ${s.color}`}>{s.label}</p>
-                        <span className={`text-xs font-600 px-2 py-0.5 rounded-full ${s.badge}`}>
-                          {MOCK_DATA[s.key].length} entrées
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() => {
-                          setExportStatus((prev) => ({ ...prev, [s.key]: 'loading' }));
-                          let rows = MOCK_DATA[s.key];
-                          const headers = HEADERS[s.key];
-                          downloadCSV(`rapport_${s.key}_${new Date().toISOString().substring(0, 10)}.csv`, rowsToCSV(headers, rows));
-                          showToast(`CSV "${s.label}" téléchargé`, 'success');
-                          setExportStatus((prev) => ({ ...prev, [s.key]: 'done' }));
-                          setTimeout(() => setExportStatus((prev) => ({ ...prev, [s.key]: 'idle' })), 3000);
-                        }}
-                        disabled={st === 'loading'}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-600 bg-green-50 text-green-700 border border-green-200 rounded-xl hover:bg-green-100 disabled:opacity-60 transition-all"
-                      >
-                        {st === 'loading' ? <Loader2 size={12} className="animate-spin" /> : <FileSpreadsheet size={12} />}
-                        CSV
-                      </button>
-                      <button
-                        onClick={() => {
-                          setExportStatus((prev) => ({ ...prev, [s.key]: 'loading' }));
-                          let rows = MOCK_DATA[s.key];
-                          const headers = HEADERS[s.key];
-                          downloadPDF(`Rapport — ${s.label}`, headers, rows);
-                          showToast(`PDF "${s.label}" ouvert`, 'success');
-                          setExportStatus((prev) => ({ ...prev, [s.key]: 'done' }));
-                          setTimeout(() => setExportStatus((prev) => ({ ...prev, [s.key]: 'idle' })), 3000);
-                        }}
-                        disabled={st === 'loading'}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-600 bg-red-50 text-red-700 border border-red-200 rounded-xl hover:bg-red-100 disabled:opacity-60 transition-all"
-                      >
-                        {st === 'loading' ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12} />}
-                        PDF
-                      </button>
-                    </div>
-                    {st === 'done' && (
-                      <p className="mt-2 text-xs text-green-600 font-600 flex items-center gap-1">
-                        <CheckCircle2 size={11} /> Exporté
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
         </div>
 
       </div>

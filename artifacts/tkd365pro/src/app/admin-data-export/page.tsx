@@ -3,6 +3,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { createClient } from '@/lib/supabase/client';
 
 import { Download, FileText, FileSpreadsheet, Filter, Search, Trophy, Users, ClipboardList, Loader2, CheckCircle2, AlertCircle, Eye, RefreshCw, Calendar, SlidersHorizontal, Table2, FileDown, Shield,  } from 'lucide-react';
 
@@ -69,47 +70,6 @@ interface Filters {
   status: string;
 }
 
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_COMPETITION_RESULTS: CompetitionResultRow[] = [
-  { athlete: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', category: 'U18 -58kg', discipline: 'Kyorugi', competition: 'Championnat National U18', date: '14/04/2026', rank: '1', score: '12-8', medal: '🥇 Or' },
-  { athlete: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', ligue: 'Ligue Centre', category: 'U18 -58kg', discipline: 'Kyorugi', competition: 'Championnat National U18', date: '14/04/2026', rank: '2', score: '8-12', medal: '🥈 Argent' },
-  { athlete: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', category: 'U18 -58kg', discipline: 'Kyorugi', competition: 'Championnat National U18', date: '14/04/2026', rank: '3', score: '7-9', medal: '🥉 Bronze' },
-  { athlete: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', ligue: 'Ligue Sousse', category: 'Senior Homme Dan', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '04/05/2026', rank: '1', score: '8.45', medal: '🥇 Or' },
-  { athlete: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', category: 'U18 Femme Dan', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '04/05/2026', rank: '2', score: '8.12', medal: '🥈 Argent' },
-  { athlete: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', category: 'U15 Couleur', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '04/05/2026', rank: '1', score: '7.92', medal: '🥇 Or' },
-  { athlete: 'Fatma Trabelsi', license: 'TKD-2024-002', club: 'Club Sfax TKD', ligue: 'Ligue Sfax', category: 'Senior -67kg', discipline: 'Kyorugi', competition: 'Open Ligue Sfax', date: '22/03/2026', rank: '2', score: '9-11', medal: '🥈 Argent' },
-  { athlete: 'Ines Belhaj', license: 'TKD-2024-008', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', category: 'U21 -57kg', discipline: 'Kyorugi', competition: 'Open Ligue Sfax', date: '22/03/2026', rank: '3', score: '6-8', medal: '🥉 Bronze' },
-  { athlete: 'Mohamed Gharbi', license: 'TKD-2024-009', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', category: 'U21 -80kg', discipline: 'Kyorugi', competition: 'Coupe Interclubs', date: '10/05/2026', rank: '1', score: '15-6', medal: '🥇 Or' },
-  { athlete: 'Leila Hamdi', license: 'TKD-2024-010', club: 'Club Kairouan TKD', ligue: 'Ligue Centre', category: 'Senior Femme Dan', discipline: 'Poomsae', competition: 'Championnat National Poomsae', date: '04/05/2026', rank: '3', score: '7.65', medal: '🥉 Bronze' },
-];
-
-const MOCK_ATHLETE_RECORDS: AthleteRecordRow[] = [
-  { full_name: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis', belt: 'Noire 1er Dan', category: 'U18 -58kg', gender: 'H', birth_year: '2008', competitions: 8, wins: 6, losses: 2, medals: 4, points: 1240, status: 'Actif' },
-  { full_name: 'Fatma Trabelsi', license: 'TKD-2024-002', club: 'Club Sfax TKD', ligue: 'Ligue Sfax', belt: 'Noire 1er Dan', category: 'Senior -67kg', gender: 'F', birth_year: '2001', competitions: 7, wins: 5, losses: 2, medals: 3, points: 1080, status: 'Actif' },
-  { full_name: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', ligue: 'Ligue Sousse', belt: 'Noire 2e Dan', category: 'Senior Homme Dan', gender: 'H', birth_year: '1999', competitions: 9, wins: 7, losses: 2, medals: 5, points: 1420, status: 'Actif' },
-  { full_name: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', ligue: 'Ligue Nord', belt: 'Verte', category: 'U15 Couleur', gender: 'F', birth_year: '2011', competitions: 5, wins: 4, losses: 1, medals: 3, points: 980, status: 'Actif' },
-  { full_name: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', ligue: 'Ligue Cap Bon', belt: 'Noire 1er Dan', category: 'U21 -68kg', gender: 'H', birth_year: '2005', competitions: 6, wins: 3, losses: 3, medals: 2, points: 720, status: 'Actif' },
-  { full_name: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', ligue: 'Ligue Tunis', belt: 'Noire 1er Dan', category: 'U18 Femme Dan', gender: 'F', birth_year: '2008', competitions: 6, wins: 4, losses: 2, medals: 2, points: 690, status: 'Actif' },
-  { full_name: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', ligue: 'Ligue Centre', belt: 'Noire 2e Dan', category: 'Senior -74kg', gender: 'H', birth_year: '1998', competitions: 7, wins: 3, losses: 4, medals: 2, points: 480, status: 'Actif' },
-  { full_name: 'Ines Belhaj', license: 'TKD-2024-008', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', belt: 'Rouge', category: 'U21 -57kg', gender: 'F', birth_year: '2005', competitions: 5, wins: 2, losses: 3, medals: 1, points: 310, status: 'Actif' },
-  { full_name: 'Mohamed Gharbi', license: 'TKD-2024-009', club: 'Club Gafsa TKD', ligue: 'Ligue Sud', belt: 'Rouge', category: 'U21 -80kg', gender: 'H', birth_year: '2005', competitions: 5, wins: 2, losses: 3, medals: 1, points: 380, status: 'Actif' },
-  { full_name: 'Leila Hamdi', license: 'TKD-2024-010', club: 'Club Kairouan TKD', ligue: 'Ligue Centre', belt: 'Bleue', category: 'Senior Femme Dan', gender: 'F', birth_year: '2002', competitions: 4, wins: 3, losses: 1, medals: 2, points: 540, status: 'Suspendu' },
-];
-
-const MOCK_ENROLLMENT_DATA: EnrollmentRow[] = [
-  { athlete: 'Ahmed Ben Ali', license: 'TKD-2024-001', club: 'Club Étoile Tunis', competition: 'Championnat National U18', discipline: 'Kyorugi', category: 'U18 -58kg', enrollment_date: '01/04/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: '-58kg' },
-  { athlete: 'Fatma Trabelsi', license: 'TKD-2024-002', club: 'Club Sfax TKD', competition: 'Open Ligue Sfax', discipline: 'Kyorugi', category: 'Senior -67kg', enrollment_date: '10/03/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: '-67kg' },
-  { athlete: 'Youssef Mansouri', license: 'TKD-2024-003', club: 'Club Sousse Elite', competition: 'Championnat National Poomsae', discipline: 'Poomsae', category: 'Senior Homme Dan', enrollment_date: '20/04/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: 'N/A' },
-  { athlete: 'Sarra Khelifi', license: 'TKD-2024-004', club: 'Club Bizerte TKD', competition: 'Championnat National Poomsae', discipline: 'Poomsae', category: 'U15 Couleur', enrollment_date: '20/04/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: 'N/A' },
-  { athlete: 'Karim Bouazizi', license: 'TKD-2024-005', club: 'Club Nabeul TKD', competition: 'Championnat National U18', discipline: 'Kyorugi', category: 'U18 -58kg', enrollment_date: '02/04/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: '-58kg' },
-  { athlete: 'Nour Hamdi', license: 'TKD-2024-006', club: 'Club Ariana TKD', competition: 'Championnat National Poomsae', discipline: 'Poomsae', category: 'U18 Femme Dan', enrollment_date: '21/04/2026', payment_status: 'En attente', approval_status: 'En attente', weight_class: 'N/A' },
-  { athlete: 'Bilel Chaabane', license: 'TKD-2024-007', club: 'Club Monastir TKD', competition: 'Championnat National U18', discipline: 'Kyorugi', category: 'U18 -58kg', enrollment_date: '03/04/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: '-58kg' },
-  { athlete: 'Ines Belhaj', license: 'TKD-2024-008', club: 'Club Gafsa TKD', competition: 'Open Ligue Sfax', discipline: 'Kyorugi', category: 'U21 -57kg', enrollment_date: '11/03/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: '-57kg' },
-  { athlete: 'Mohamed Gharbi', license: 'TKD-2024-009', club: 'Club Gafsa TKD', competition: 'Coupe Interclubs', discipline: 'Kyorugi', category: 'U21 -80kg', enrollment_date: '28/04/2026', payment_status: 'Payé', approval_status: 'Approuvé', weight_class: '-80kg' },
-  { athlete: 'Leila Hamdi', license: 'TKD-2024-010', club: 'Club Kairouan TKD', competition: 'Championnat National Poomsae', discipline: 'Poomsae', category: 'Senior Femme Dan', enrollment_date: '22/04/2026', payment_status: 'Refusé', approval_status: 'Refusé', weight_class: 'N/A' },
-];
-
 // ─── CSV Helpers ──────────────────────────────────────────────────────────────
 
 function toCSV(rows: Record<string, unknown>[]): string {
@@ -154,7 +114,7 @@ function downloadPDF(title: string, headers: string[], rows: string[][], filenam
 
 export default function AdminDataExportPage() {
   const { isAuthorized, isLoading } = useStaffGuard(['federation']);
-  const { addToast } = useToast();
+  const { addToast, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('competition_results');
   const [filters, setFilters] = useState<Filters>({ search: '', competition: '', discipline: '', category: '', club: '', dateFrom: '', dateTo: '', status: '' });
@@ -162,9 +122,119 @@ export default function AdminDataExportPage() {
   const [exportStatus, setExportStatus] = useState<ExportStatus>('idle');
   const [previewRows, setPreviewRows] = useState(10);
 
+  const [competitionResults, setCompetitionResults] = useState<CompetitionResultRow[] | null>(null);
+  const [athleteRecords, setAthleteRecords] = useState<AthleteRecordRow[] | null>(null);
+  const [enrollmentData, setEnrollmentData] = useState<EnrollmentRow[] | null>(null);
+  const [tabErrors, setTabErrors] = useState<Partial<Record<ActiveTab, boolean>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    const medalMap: Record<number, string> = { 1: '🥇 Or', 2: '🥈 Argent', 3: '🥉 Bronze' };
+
+    Promise.all([
+      supabase
+        .from('competition_final_results')
+        .select('athlete_name, athlete_club, category_name, event_type, final_rank, total_score, created_at, competitions(name, date_start)')
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase
+        .from('athletes')
+        .select('name, license_no, club, belt, category, gender, status')
+        .order('name')
+        .limit(300),
+      supabase
+        .from('athlete_competition_entries')
+        .select('athlete_id, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, license_no, club), discipline, category_name, weight_category, created_at, payment_status, admin_approval_status, competitions(name)')
+        .order('created_at', { ascending: false })
+        .limit(300),
+    ]).then(([resResults, resAthletes, resEnrollments]) => {
+      if (cancelled) return;
+      const errors: Partial<Record<ActiveTab, boolean>> = {};
+
+      if (resResults.error) {
+        errors.competition_results = true;
+        setCompetitionResults(null);
+      } else {
+        setCompetitionResults(
+          (resResults.data ?? []).map((r: any) => {
+            const comp = Array.isArray(r.competitions) ? r.competitions[0] : r.competitions;
+            const rank = r.final_rank as number | null;
+            return {
+              athlete: r.athlete_name ?? '',
+              license: '',
+              club: r.athlete_club ?? '',
+              ligue: '',
+              category: r.category_name ?? '',
+              discipline: r.event_type ?? '',
+              competition: comp?.name ?? '',
+              date: comp?.date_start ? new Date(comp.date_start).toLocaleDateString('fr-FR') : '',
+              rank: rank != null ? String(rank) : '',
+              score: r.total_score != null ? String(r.total_score) : '',
+              medal: rank != null ? (medalMap[rank] ?? '—') : '—',
+            };
+          }),
+        );
+      }
+
+      if (resAthletes.error) {
+        errors.athlete_records = true;
+        setAthleteRecords(null);
+      } else {
+        setAthleteRecords(
+          (resAthletes.data ?? []).map((a: any) => ({
+            full_name: a.name ?? '',
+            license: a.license_no ?? '',
+            club: a.club ?? '',
+            ligue: '',
+            belt: a.belt ?? '',
+            category: a.category ?? '',
+            gender: a.gender ?? '',
+            birth_year: '',
+            competitions: 0,
+            wins: 0,
+            losses: 0,
+            medals: 0,
+            points: 0,
+            status: a.status === 'actif' ? 'Actif' : (a.status ?? ''),
+          })),
+        );
+      }
+
+      if (resEnrollments.error) {
+        errors.enrollment_data = true;
+        setEnrollmentData(null);
+      } else {
+        const payLabel: Record<string, string> = { paid: 'Payé', verified: 'Payé', pending: 'En attente', failed: 'Refusé', rejected: 'Refusé' };
+        const appLabel: Record<string, string> = { approved: 'Approuvé', pending: 'En attente', rejected: 'Refusé' };
+        setEnrollmentData(
+          (resEnrollments.data ?? []).map((e: any) => {
+            const comp = Array.isArray(e.competitions) ? e.competitions[0] : e.competitions;
+            return {
+              athlete: (Array.isArray(e.athlete) ? e.athlete[0] : e.athlete)?.name ?? '',
+              license: (Array.isArray(e.athlete) ? e.athlete[0] : e.athlete)?.license_no ?? '',
+              club: (Array.isArray(e.athlete) ? e.athlete[0] : e.athlete)?.club ?? '',
+              competition: comp?.name ?? '',
+              discipline: e.discipline ?? '',
+              category: e.category_name ?? '',
+              enrollment_date: e.created_at ? new Date(e.created_at).toLocaleDateString('fr-FR') : '',
+              payment_status: payLabel[e.payment_status] ?? (e.payment_status ?? 'En attente'),
+              approval_status: appLabel[e.admin_approval_status] ?? (e.admin_approval_status ?? 'En attente'),
+              weight_class: e.weight_category ?? 'N/A',
+            };
+          }),
+        );
+      }
+
+      setTabErrors(errors);
+    });
+
+    return () => { cancelled = true; };
+  }, []);
+
   // ─── Derived filtered data ────────────────────────────────────────────────
 
-  const filteredCompetitionResults = MOCK_COMPETITION_RESULTS.filter((r) => {
+  const filteredCompetitionResults = (competitionResults ?? []).filter((r) => {
     const q = filters.search.toLowerCase();
     return (
       (!q || r.athlete.toLowerCase().includes(q) || r.license.toLowerCase().includes(q) || r.club.toLowerCase().includes(q)) &&
@@ -177,7 +247,7 @@ export default function AdminDataExportPage() {
     );
   });
 
-  const filteredAthleteRecords = MOCK_ATHLETE_RECORDS.filter((r) => {
+  const filteredAthleteRecords = (athleteRecords ?? []).filter((r) => {
     const q = filters.search.toLowerCase();
     return (
       (!q || r.full_name.toLowerCase().includes(q) || r.license.toLowerCase().includes(q) || r.club.toLowerCase().includes(q)) &&
@@ -188,7 +258,7 @@ export default function AdminDataExportPage() {
     );
   });
 
-  const filteredEnrollmentData = MOCK_ENROLLMENT_DATA.filter((r) => {
+  const filteredEnrollmentData = (enrollmentData ?? []).filter((r) => {
     const q = filters.search.toLowerCase();
     return (
       (!q || r.athlete.toLowerCase().includes(q) || r.license.toLowerCase().includes(q) || r.club.toLowerCase().includes(q)) &&
@@ -201,12 +271,24 @@ export default function AdminDataExportPage() {
   });
 
   const activeRows = activeTab === 'competition_results' ? filteredCompetitionResults : activeTab === 'athlete_records' ? filteredAthleteRecords : filteredEnrollmentData;
+  const activeFailed = !!tabErrors[activeTab];
+  const activeLoading =
+    (activeTab === 'competition_results' && competitionResults === null && !tabErrors.competition_results) ||
+    (activeTab === 'athlete_records' && athleteRecords === null && !tabErrors.athlete_records) ||
+    (activeTab === 'enrollment_data' && enrollmentData === null && !tabErrors.enrollment_data);
 
   // ─── Export handlers ──────────────────────────────────────────────────────
 
   const handleExport = useCallback(async (format: ExportFormat) => {
+    if (activeFailed) {
+      addToast('error', 'Export impossible : les données n\'ont pas pu être chargées.');
+      return;
+    }
+    if (activeRows.length === 0) {
+      addToast('warning', 'Aucune donnée à exporter. Aucun fichier généré.');
+      return;
+    }
     setExportStatus('loading');
-    await new Promise((r) => setTimeout(r, 600));
     try {
       if (activeTab === 'competition_results') {
         const rows = filteredCompetitionResults.map((r) => ({
@@ -247,14 +329,14 @@ export default function AdminDataExportPage() {
         }
       }
       setExportStatus('done');
-      addToast({ type: 'success', message: `Export ${format.toUpperCase()} généré avec succès (${activeRows.length} lignes)` });
+      addToast('success', `Export ${format.toUpperCase()} généré avec succès (${activeRows.length} lignes)`);
     } catch {
       setExportStatus('error');
-      addToast({ type: 'error', message: 'Erreur lors de la génération de l\'export' });
+      addToast('error', 'Erreur lors de la génération de l\'export');
     } finally {
       setTimeout(() => setExportStatus('idle'), 2000);
     }
-  }, [activeTab, filteredCompetitionResults, filteredAthleteRecords, filteredEnrollmentData, activeRows.length, addToast]);
+  }, [activeTab, activeFailed, filteredCompetitionResults, filteredAthleteRecords, filteredEnrollmentData, activeRows.length, addToast]);
 
   const resetFilters = () => setFilters({ search: '', competition: '', discipline: '', category: '', club: '', dateFrom: '', dateTo: '', status: '' });
 
@@ -270,24 +352,24 @@ export default function AdminDataExportPage() {
 
   // ─── Tab config ───────────────────────────────────────────────────────────
 
-  const tabs: { key: ActiveTab; label: string; icon: React.ReactNode; count: number; color: string }[] = [
-    { key: 'competition_results', label: 'Résultats Compétitions', icon: <Trophy className="w-4 h-4" />, count: filteredCompetitionResults.length, color: 'text-orange-600' },
-    { key: 'athlete_records', label: 'Dossiers Athlètes', icon: <Users className="w-4 h-4" />, count: filteredAthleteRecords.length, color: 'text-teal-600' },
-    { key: 'enrollment_data', label: 'Données d\'Inscription', icon: <ClipboardList className="w-4 h-4" />, count: filteredEnrollmentData.length, color: 'text-violet-600' },
+  const tabs: { key: ActiveTab; label: string; icon: React.ReactNode; count: string; color: string }[] = [
+    { key: 'competition_results', label: 'Résultats Compétitions', icon: <Trophy className="w-4 h-4" />, count: tabErrors.competition_results || competitionResults === null ? '—' : String(filteredCompetitionResults.length), color: 'text-orange-600' },
+    { key: 'athlete_records', label: 'Dossiers Athlètes', icon: <Users className="w-4 h-4" />, count: tabErrors.athlete_records || athleteRecords === null ? '—' : String(filteredAthleteRecords.length), color: 'text-teal-600' },
+    { key: 'enrollment_data', label: 'Données d\'Inscription', icon: <ClipboardList className="w-4 h-4" />, count: tabErrors.enrollment_data || enrollmentData === null ? '—' : String(filteredEnrollmentData.length), color: 'text-violet-600' },
   ];
 
   // ─── Unique filter options ────────────────────────────────────────────────
 
-  const competitions = [...new Set(MOCK_COMPETITION_RESULTS.map((r) => r.competition))];
+  const competitions = [...new Set([...(competitionResults ?? []).map((r) => r.competition), ...(enrollmentData ?? []).map((r) => r.competition)].filter(Boolean))];
   const disciplines = ['Kyorugi', 'Poomsae'];
-  const categories = [...new Set([...MOCK_COMPETITION_RESULTS.map((r) => r.category), ...MOCK_ATHLETE_RECORDS.map((r) => r.category)])];
-  const clubs = [...new Set([...MOCK_COMPETITION_RESULTS.map((r) => r.club)])];
+  const categories = [...new Set([...(competitionResults ?? []).map((r) => r.category), ...(athleteRecords ?? []).map((r) => r.category), ...(enrollmentData ?? []).map((r) => r.category)].filter(Boolean))];
+  const clubs = [...new Set([...(competitionResults ?? []).map((r) => r.club), ...(athleteRecords ?? []).map((r) => r.club), ...(enrollmentData ?? []).map((r) => r.club)].filter(Boolean))];
   const statuses = activeTab === 'athlete_records' ? ['Actif', 'Suspendu'] : ['Approuvé', 'En attente', 'Refusé'];
 
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      <ToastContainer />
+      <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
@@ -458,7 +540,7 @@ export default function AdminDataExportPage() {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2 text-sm text-slate-600">
               <Table2 className="w-4 h-4 text-slate-400" />
-              <span><span className="font-semibold text-slate-900">{activeRows.length}</span> enregistrement(s) trouvé(s)</span>
+              <span><span className="font-semibold text-slate-900">{activeFailed || activeLoading ? '—' : activeRows.length}</span> enregistrement(s) trouvé(s)</span>
             </div>
             {activeRows.length > 0 && (
               <div className="flex items-center gap-1 text-xs text-slate-500">
@@ -470,7 +552,7 @@ export default function AdminDataExportPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => handleExport('csv')}
-              disabled={exportStatus === 'loading' || activeRows.length === 0}
+              disabled={exportStatus === 'loading'}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
             >
               {exportStatus === 'loading' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileSpreadsheet className="w-4 h-4" />}
@@ -478,7 +560,7 @@ export default function AdminDataExportPage() {
             </button>
             <button
               onClick={() => handleExport('pdf')}
-              disabled={exportStatus === 'loading' || activeRows.length === 0}
+              disabled={exportStatus === 'loading'}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#1e3a5f] hover:bg-[#162d4a] disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
             >
               {exportStatus === 'loading' ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
@@ -499,11 +581,23 @@ export default function AdminDataExportPage() {
 
         {/* ── Data Table ── */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          {activeRows.length === 0 ? (
+          {activeLoading ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+              <Loader2 className="w-8 h-8 mb-3 animate-spin" />
+              <p className="text-sm font-medium">Chargement des données…</p>
+            </div>
+          ) : activeFailed ? (
+            <div className="flex flex-col items-center justify-center py-16 text-red-500">
+              <AlertCircle className="w-10 h-10 mb-3 opacity-70" />
+              <p className="text-sm font-medium">Impossible de charger les données de cet onglet.</p>
+            </div>
+          ) : activeRows.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400">
               <Search className="w-10 h-10 mb-3 opacity-40" />
-              <p className="text-sm font-medium">Aucun résultat pour ces filtres</p>
-              <button onClick={resetFilters} className="mt-3 text-xs text-[#1e3a5f] hover:underline font-medium">Réinitialiser les filtres</button>
+              <p className="text-sm font-medium">Aucune donnée disponible</p>
+              {Object.values(filters).some(Boolean) && (
+                <button onClick={resetFilters} className="mt-3 text-xs text-[#1e3a5f] hover:underline font-medium">Réinitialiser les filtres</button>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">

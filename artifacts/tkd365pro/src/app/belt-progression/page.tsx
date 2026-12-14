@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { createClient } from '@/lib/supabase/client';
 import { Award, Users, ChevronDown, ChevronUp, Search, Download, CheckCircle2, XCircle, Clock, Star, Plus, Edit2, Trash2, AlertCircle, BarChart2, FileText, X, Check, RefreshCw, Lock, BookOpen, Target, ArrowRight, ChevronRight, Save, Upload } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
@@ -89,51 +90,6 @@ const BELTS: BeltLevel[] = [
 ];
 
 const getBelt = (id: BeltId): BeltLevel => BELTS.find(b => b.id === id) ?? BELTS[0];
-
-// ─── Mock Data ────────────────────────────────────────────────────────────────
-
-const MOCK_RULES: ProgressionRule[] = [
-  { id: 'r1', fromBelt: 'blanche', toBelt: 'jaune',  minMonths: 3,  requiresCoachApproval: true,  requiresFederationApproval: false, notes: 'Examen de base — technique fondamentale', active: true },
-  { id: 'r2', fromBelt: 'jaune',   toBelt: 'orange', minMonths: 3,  requiresCoachApproval: true,  requiresFederationApproval: false, notes: 'Taeguek 1 et 2 requis', active: true },
-  { id: 'r3', fromBelt: 'orange',  toBelt: 'verte',  minMonths: 4,  requiresCoachApproval: true,  requiresFederationApproval: false, notes: 'Taeguek 3 requis', active: true },
-  { id: 'r4', fromBelt: 'verte',   toBelt: 'bleue',  minMonths: 4,  requiresCoachApproval: true,  requiresFederationApproval: false, notes: 'Taeguek 4 requis', active: true },
-  { id: 'r5', fromBelt: 'bleue',   toBelt: 'rouge',  minMonths: 5,  requiresCoachApproval: true,  requiresFederationApproval: false, notes: 'Taeguek 5 et 6 requis', active: true },
-  { id: 'r6', fromBelt: 'rouge',   toBelt: '1dan',   minMonths: 6,  minAge: 15, requiresCoachApproval: true,  requiresFederationApproval: true,  minCompetitions: 2, notes: 'Passage Dan — validation fédérale obligatoire', active: true },
-  { id: 'r7', fromBelt: '1dan',    toBelt: '2dan',   minMonths: 24, minAge: 16, requiresCoachApproval: true,  requiresFederationApproval: true,  minCompetitions: 3, notes: 'Minimum 2 ans en 1er Dan', active: true },
-  { id: 'r8', fromBelt: '2dan',    toBelt: '3dan',   minMonths: 36, minAge: 18, requiresCoachApproval: true,  requiresFederationApproval: true,  minCompetitions: 4, notes: 'Minimum 3 ans en 2e Dan', active: true },
-  { id: 'r9', fromBelt: '3dan',    toBelt: '4dan',   minMonths: 48, minAge: 22, requiresCoachApproval: true,  requiresFederationApproval: true,  minCompetitions: 5, notes: 'Minimum 4 ans en 3e Dan', active: true },
-];
-
-const MOCK_CRITERIA: TestingCriteria[] = [
-  { id: 'c1',  beltId: 'jaune',  category: 'Technique', description: 'Taeguek Il Jang — exécution complète', weight: 30, passMark: 60, mandatory: true },
-  { id: 'c2',  beltId: 'jaune',  category: 'Technique', description: 'Coups de pied de base (ap chagi, dollyo chagi)', weight: 25, passMark: 60, mandatory: true },
-  { id: 'c3',  beltId: 'jaune',  category: 'Théorie',   description: 'Terminologie coréenne de base', weight: 20, passMark: 50, mandatory: false },
-  { id: 'c4',  beltId: 'jaune',  category: 'Condition', description: 'Condition physique générale', weight: 15, passMark: 50, mandatory: false },
-  { id: 'c5',  beltId: 'jaune',  category: 'Attitude',  description: 'Respect, discipline, tenue', weight: 10, passMark: 70, mandatory: true },
-  { id: 'c6',  beltId: '1dan',   category: 'Poomsae',   description: 'Koryo — exécution complète et précise', weight: 35, passMark: 70, mandatory: true },
-  { id: 'c7',  beltId: '1dan',   category: 'Kyorugi',   description: 'Combat libre — 2 rounds de 2 min', weight: 30, passMark: 65, mandatory: true },
-  { id: 'c8',  beltId: '1dan',   category: 'Cassé',     description: 'Brise-planche technique imposée', weight: 20, passMark: 70, mandatory: true },
-  { id: 'c9',  beltId: '1dan',   category: 'Théorie',   description: 'Histoire et philosophie du Taekwondo', weight: 15, passMark: 60, mandatory: false },
-  { id: 'c10', beltId: '2dan',   category: 'Poomsae',   description: 'Keumgang — exécution complète', weight: 35, passMark: 72, mandatory: true },
-  { id: 'c11', beltId: '2dan',   category: 'Kyorugi',   description: 'Combat libre — 3 rounds de 2 min', weight: 30, passMark: 68, mandatory: true },
-  { id: 'c12', beltId: '2dan',   category: 'Cassé',     description: 'Brise-planche double technique', weight: 20, passMark: 72, mandatory: true },
-  { id: 'c13', beltId: '2dan',   category: 'Théorie',   description: 'Règlement compétition WT', weight: 15, passMark: 65, mandatory: false },
-];
-
-const MOCK_HISTORY: AthleteGradeRecord[] = [
-  { id: 'h1',  athleteId: 'a1',  athleteName: 'Amir Ben Salah',    licenseNo: 'TKD-2024-0412', club: 'Club Étoile Tunis',   ligue: 'Ligue Tunis',    fromBelt: 'rouge',  toBelt: '1dan',  examDate: '2026-04-15', examiner: 'Maître Karim Jlassi',  scores: [{criteria:'Poomsae',score:78,max:100},{criteria:'Kyorugi',score:82,max:100},{criteria:'Cassé',score:75,max:100},{criteria:'Théorie',score:68,max:100}], totalScore: 77, passMark: 70, status: 'pending',  certIssued: false },
-  { id: 'h2',  athleteId: 'a2',  athleteName: 'Sarra Meddeb',      licenseNo: 'TKD-2023-0887', club: 'Club Sfax Sport',     ligue: 'Ligue Sud',      fromBelt: 'bleue',  toBelt: 'rouge', examDate: '2026-04-15', examiner: 'Coach Nadia Trabelsi', scores: [{criteria:'Technique',score:85,max:100},{criteria:'Théorie',score:72,max:100},{criteria:'Condition',score:80,max:100},{criteria:'Attitude',score:90,max:100}], totalScore: 82, passMark: 65, status: 'passed',   certIssued: true,  certNumber: 'CERT-2026-0042' },
-  { id: 'h3',  athleteId: 'a3',  athleteName: 'Youssef Gharbi',    licenseNo: 'TKD-2021-0156', club: 'Club Bizerte TKD',   ligue: 'Ligue Nord',     fromBelt: '1dan',   toBelt: '2dan',  examDate: '2026-04-20', examiner: 'Maître Slim Bouaziz',  scores: [{criteria:'Poomsae',score:71,max:100},{criteria:'Kyorugi',score:68,max:100},{criteria:'Cassé',score:74,max:100},{criteria:'Théorie',score:62,max:100}], totalScore: 69, passMark: 70, status: 'deferred', certIssued: false, notes: 'Dossier incomplet — attestation médicale manquante' },
-  { id: 'h4',  athleteId: 'a4',  athleteName: 'Lina Chaabane',     licenseNo: 'TKD-2025-0034', club: 'Club Sousse Elite',  ligue: 'Ligue Centre',   fromBelt: 'verte',  toBelt: 'bleue', examDate: '2026-04-10', examiner: 'Coach Amine Saidi',    scores: [{criteria:'Technique',score:88,max:100},{criteria:'Théorie',score:76,max:100},{criteria:'Condition',score:84,max:100},{criteria:'Attitude',score:92,max:100}], totalScore: 85, passMark: 65, status: 'passed',   certIssued: true,  certNumber: 'CERT-2026-0038' },
-  { id: 'h5',  athleteId: 'a5',  athleteName: 'Mehdi Oueslati',    licenseNo: 'TKD-2025-0201', club: 'Club Nabeul TKD',   ligue: 'Ligue Cap Bon',  fromBelt: 'orange', toBelt: 'verte', examDate: '2026-04-10', examiner: 'Coach Fatma Belhaj',   scores: [{criteria:'Technique',score:55,max:100},{criteria:'Théorie',score:60,max:100},{criteria:'Condition',score:58,max:100},{criteria:'Attitude',score:65,max:100}], totalScore: 59, passMark: 60, status: 'failed',   certIssued: false, notes: 'Technique insuffisante — à représenter dans 3 mois' },
-  { id: 'h6',  athleteId: 'a6',  athleteName: 'Rim Khelifi',       licenseNo: 'TKD-2019-0078', club: 'Club Monastir Sport',ligue: 'Ligue Centre',   fromBelt: '2dan',   toBelt: '3dan',  examDate: '2026-04-25', examiner: 'Maître Hedi Mansour',  scores: [{criteria:'Poomsae',score:80,max:100},{criteria:'Kyorugi',score:77,max:100},{criteria:'Cassé',score:83,max:100},{criteria:'Théorie',score:74,max:100}], totalScore: 79, passMark: 72, status: 'pending',  certIssued: false },
-  { id: 'h7',  athleteId: 'a7',  athleteName: 'Tarek Bouzid',      licenseNo: 'TKD-2025-0312', club: 'Club Gabès TKD',    ligue: 'Ligue Sud-Est',  fromBelt: 'jaune',  toBelt: 'orange',examDate: '2026-04-12', examiner: 'Coach Rania Hamdi',    scores: [{criteria:'Technique',score:82,max:100},{criteria:'Théorie',score:70,max:100},{criteria:'Condition',score:78,max:100},{criteria:'Attitude',score:88,max:100}], totalScore: 80, passMark: 60, status: 'passed',   certIssued: true,  certNumber: 'CERT-2026-0039' },
-  { id: 'h8',  athleteId: 'a8',  athleteName: 'Nour Hamrouni',     licenseNo: 'TKD-2016-0023', club: 'Club Étoile Tunis', ligue: 'Ligue Tunis',    fromBelt: '3dan',   toBelt: '4dan',  examDate: '2026-04-25', examiner: 'Maître Karim Jlassi',  scores: [{criteria:'Poomsae',score:84,max:100},{criteria:'Kyorugi',score:79,max:100},{criteria:'Cassé',score:86,max:100},{criteria:'Théorie',score:77,max:100}], totalScore: 82, passMark: 75, status: 'pending',  certIssued: false },
-  { id: 'h9',  athleteId: 'a9',  athleteName: 'Khalil Dridi',      licenseNo: 'TKD-2026-0001', club: 'Club Sfax Sport',   ligue: 'Ligue Sud',      fromBelt: 'blanche',toBelt: 'jaune', examDate: '2026-04-08', examiner: 'Coach Nadia Trabelsi', scores: [{criteria:'Technique',score:76,max:100},{criteria:'Théorie',score:65,max:100},{criteria:'Condition',score:72,max:100},{criteria:'Attitude',score:85,max:100}], totalScore: 74, passMark: 60, status: 'passed',   certIssued: true,  certNumber: 'CERT-2026-0035' },
-  { id: 'h10', athleteId: 'a10', athleteName: 'Ines Ferchichi',    licenseNo: 'TKD-2022-0445', club: 'Club Bizerte TKD', ligue: 'Ligue Nord',     fromBelt: 'rouge',  toBelt: '1dan',  examDate: '2026-04-15', examiner: 'Maître Slim Bouaziz',  scores: [{criteria:'Poomsae',score:62,max:100},{criteria:'Kyorugi',score:58,max:100},{criteria:'Cassé',score:65,max:100},{criteria:'Théorie',score:55,max:100}], totalScore: 60, passMark: 70, status: 'failed',   certIssued: false, notes: 'Poomsae non validé — nouvelle tentative autorisée' },
-  { id: 'h11', athleteId: 'a11', athleteName: 'Salma Trabelsi',    licenseNo: 'TKD-2023-0512', club: 'Club Sousse Elite', ligue: 'Ligue Centre',   fromBelt: 'verte',  toBelt: 'bleue', examDate: '2026-03-20', examiner: 'Coach Amine Saidi',    scores: [{criteria:'Technique',score:90,max:100},{criteria:'Théorie',score:82,max:100},{criteria:'Condition',score:87,max:100},{criteria:'Attitude',score:94,max:100}], totalScore: 88, passMark: 65, status: 'passed',   certIssued: true,  certNumber: 'CERT-2026-0028' },
-  { id: 'h12', athleteId: 'a12', athleteName: 'Omar Mansouri',     licenseNo: 'TKD-2020-0334', club: 'Club Nabeul TKD',  ligue: 'Ligue Cap Bon',  fromBelt: '1dan',   toBelt: '2dan',  examDate: '2026-03-15', examiner: 'Maître Hedi Mansour',  scores: [{criteria:'Poomsae',score:76,max:100},{criteria:'Kyorugi',score:73,max:100},{criteria:'Cassé',score:78,max:100},{criteria:'Théorie',score:70,max:100}], totalScore: 74, passMark: 70, status: 'passed',   certIssued: true,  certNumber: 'CERT-2026-0025' },
-];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -307,9 +263,10 @@ export default function BeltProgressionPage() {
   const { user, profile, role, isSuperAdmin } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'maitre']);
   const [activeTab, setActiveTab] = useState<TabKey>('history');
-  const [rules, setRules] = useState<ProgressionRule[]>(MOCK_RULES);
-  const [criteria, setCriteria] = useState<TestingCriteria[]>(MOCK_CRITERIA);
-  const [history, setHistory] = useState<AthleteGradeRecord[]>(MOCK_HISTORY);
+  const [rules, setRules] = useState<ProgressionRule[]>([]);
+  const [criteria, setCriteria] = useState<TestingCriteria[]>([]);
+  const [history, setHistory] = useState<AthleteGradeRecord[]>([]);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<PassStatus | 'all'>('all');
   const [beltFilter, setBeltFilter] = useState<BeltId | 'all'>('all');
@@ -318,7 +275,69 @@ export default function BeltProgressionPage() {
   const [expandedRule, setExpandedRule] = useState<string | null>(null);
   const [expandedCritBelt, setExpandedCritBelt] = useState<BeltId | null>('1dan');
   const [bulkLoading, setBulkLoading] = useState(false);
-  const [toast, setToast] = useState<{ msg: string; type: 'success\' | \'error' } | null>(null);
+  const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const supabase = createClient();
+    const toBeltId = (val: string | null | undefined): BeltId => {
+      const low = (val ?? '').toLowerCase();
+      if (low.includes('jaune')) return 'jaune';
+      if (low.includes('orange')) return 'orange';
+      if (low.includes('vert')) return 'verte';
+      if (low.includes('bleu')) return 'bleue';
+      if (low.includes('rouge')) return 'rouge';
+      if (low.includes('1') && low.includes('dan')) return '1dan';
+      if (low.includes('2') && low.includes('dan')) return '2dan';
+      if (low.includes('3') && low.includes('dan')) return '3dan';
+      if (low.includes('4') && low.includes('dan')) return '4dan';
+      if (low.includes('5') && low.includes('dan')) return '5dan';
+      if (low.includes('6') && low.includes('dan')) return '6dan';
+      return 'blanche';
+    };
+    const toStatus = (val: string | null | undefined): PassStatus => {
+      const low = (val ?? '').toLowerCase();
+      if (low === 'reçu' || low === 'passed') return 'passed';
+      if (low === 'ajourné' || low === 'deferred') return 'deferred';
+      if (low === 'échoué' || low === 'failed') return 'failed';
+      return 'pending';
+    };
+    supabase
+      .from('grade_passages')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) {
+          setLoadError(true);
+          setHistory([]);
+          return;
+        }
+        setLoadError(false);
+        setHistory(
+          (data ?? []).map((r: any) => ({
+            id: String(r.id),
+            athleteId: String(r.athlete_id ?? r.id),
+            athleteName: r.candidate_name ?? '',
+            licenseNo: r.license_no ?? '—',
+            club: r.club ?? '—',
+            ligue: r.ligue ?? '—',
+            fromBelt: toBeltId(r.current_belt),
+            toBelt: toBeltId(r.target_belt),
+            examDate: r.exam_date ?? '—',
+            examiner: r.examiner ?? '—',
+            scores: [],
+            totalScore: Number(r.score ?? 0),
+            passMark: 60,
+            status: toStatus(r.exam_result),
+            certIssued: !!r.certificate_no,
+            certNumber: r.certificate_no ?? undefined,
+            notes: r.notes ?? undefined,
+          })),
+        );
+      });
+    return () => { cancelled = true; };
+  }, []);
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
@@ -469,11 +488,17 @@ export default function BeltProgressionPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button onClick={() => exportCSV(history, 'historique_grades.csv')}
+            <button onClick={() => {
+                if (history.length === 0) { showToast('Aucune donnée à exporter. Aucun fichier généré.', 'error'); return; }
+                exportCSV(history, 'historique_grades.csv');
+              }}
               className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-600 bg-white border border-navy-200 text-navy-700 hover:bg-navy-50 transition-colors">
               <Download size={14} /> Export CSV
             </button>
-            <button onClick={() => exportCertCSV(history)}
+            <button onClick={() => {
+                if (history.filter(r => r.certIssued).length === 0) { showToast('Aucune certification à exporter. Aucun fichier généré.', 'error'); return; }
+                exportCertCSV(history);
+              }}
               className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-600 bg-white border border-navy-200 text-navy-700 hover:bg-navy-50 transition-colors">
               <FileText size={14} /> Certifications
             </button>
@@ -483,10 +508,10 @@ export default function BeltProgressionPage() {
         {/* KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: 'Total examens', value: history.length, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
-            { label: 'Reçus', value: history.filter(r => r.status === 'passed').length, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
-            { label: 'Certifiés', value: history.filter(r => r.certIssued).length, icon: Award, color: 'text-primary-600', bg: 'bg-primary-50' },
-            { label: 'En attente', value: history.filter(r => r.status === 'pending').length, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Total examens', value: loadError ? '—' : history.length, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
+            { label: 'Reçus', value: loadError ? '—' : history.filter(r => r.status === 'passed').length, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
+            { label: 'Certifiés', value: loadError ? '—' : history.filter(r => r.certIssued).length, icon: Award, color: 'text-primary-600', bg: 'bg-primary-50' },
+            { label: 'En attente', value: loadError ? '—' : history.filter(r => r.status === 'pending').length, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
           ].map(kpi => (
             <div key={kpi.label} className="bg-white rounded-2xl border border-navy-100 p-4 flex items-center gap-3">
               <div className={`p-2 rounded-xl ${kpi.bg}`}>
@@ -760,7 +785,10 @@ export default function BeltProgressionPage() {
             <div className="p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-navy-500">Taux de réussite par niveau de ceinture</p>
-                <button onClick={() => exportCSV(history, 'taux_reussite.csv')}
+                <button onClick={() => {
+                  if (history.length === 0) { showToast('Aucune donnée à exporter. Aucun fichier généré.', 'error'); return; }
+                  exportCSV(history, 'taux_reussite.csv');
+                }}
                   className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-600 bg-white border border-navy-200 text-navy-700 hover:bg-navy-50 transition-colors">
                   <Download size={13} /> Exporter
                 </button>

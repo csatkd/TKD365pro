@@ -76,14 +76,6 @@ const WORKFLOW_CONFIG: Record<WorkflowStatus, {label: string;color: string;icon:
   rejected: { label: 'Rejeté', color: 'bg-rose-100 text-rose-700 border-rose-200', icon: <X size={11} />, description: 'Rejeté par le réviseur' }
 };
 
-const MOCK_MEDIA: MediaAsset[] = [
-{ id: 'm1', name: 'logo-federation.png', type: 'image', url: 'https://images.unsplash.com/photo-1555597673-b21d5c935865?w=200', size: '245 KB', uploaded_at: '2026-04-01', used_in: ['Présentation Fédération'] },
-{ id: 'm2', name: 'championnat-2025-banner.jpg', type: 'image', url: "https://img.rocket.new/generatedImages/rocket_gen_img_148f3efb7-1766824256869.png", size: '1.2 MB', uploaded_at: '2026-04-05', used_in: ['Championnat National 2026'] },
-{ id: 'm3', name: 'stage-poomsae-affiche.jpg', type: 'image', url: "https://images.unsplash.com/photo-1656213497787-6f502a6a9109", size: '890 KB', uploaded_at: '2026-04-08', used_in: [] },
-{ id: 'm4', name: 'reglement-competition-2026.pdf', type: 'document', url: '#', size: '2.1 MB', uploaded_at: '2026-04-10', used_in: [] },
-{ id: 'm5', name: 'highlight-reel-2025.mp4', type: 'video', url: '#', size: '45 MB', uploaded_at: '2026-03-20', used_in: [] }];
-
-
 // ─── Live Preview ─────────────────────────────────────────────────────────────
 
 function LivePreview({ content, device }: {content: ContentItem;device: PreviewDevice;}) {
@@ -477,6 +469,9 @@ function MediaLibrary({ assets }: {assets: MediaAsset[];}) {
           </div>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+          {filtered.length === 0 && (
+            <p className="col-span-full py-8 text-center text-sm text-gray-500">Aucun média disponible.</p>
+          )}
           {filtered.map((asset) =>
           <div key={asset.id} className="group relative bg-gray-50 rounded-xl border border-gray-200 overflow-hidden hover:border-purple-300 hover:shadow-md transition-all cursor-pointer">
               {asset.type === 'image' ?
@@ -941,7 +936,7 @@ export default function AdminContentPage() {
           </div>
         }
 
-        {activeTab === 'media' && <MediaLibrary assets={MOCK_MEDIA} />}
+        {activeTab === 'media' && <MediaLibrary assets={[]} />}
       </main>
 
       {editingContent !== undefined &&
