@@ -29,3 +29,8 @@ description: The ported pages were written against columns/tables/enums that the
 - No-mock-fallback rule (2026-12-13): pages must show real counts (0 included), "—" when a source failed to load, and an empty state; exports must refuse to generate a file when there are no rows. Never substitute demo rows or hardcoded KPI numbers.
   **Why:** fake fallbacks hid empty/broken tables from federation staff.
 - As of 2026-12-13 the user_profiles RLS recursion fix appears applied (42P17 errors vanished), which unmasks the next error in those queries (e.g. clubs.status enum is French: `actif`).
+
+## Fix files are not proof of deployment
+A SQL file in supabase/fixes/ may never have been run on the live project (seen with weigh-in triggers). Trigger functions that catch errors and only RAISE NOTICE fail silently.
+**Why:** the app only has the anon key; fixes are applied by hand or with explicit approval.
+**How to apply:** check live definitions via pg_get_functiondef before assuming a fix is live; transaction-plus-rollback checks in scripts/ surface trigger NOTICE failures.
