@@ -528,6 +528,129 @@ function EditRoleModal({ user, clubs, onClose, onSuccess }: EditRoleModalProps) 
   );
 }
 
+interface AssignClubModalProps {
+  user: UserAccount;
+  clubs: ClubOption[];
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+function AssignClubModal({ user, clubs, onClose, onSuccess }: AssignClubModalProps) {
+  const [clubId, setClubId] = useState(user.clubId || '');
+  const [loading, setLoading] = useState(false);
+  const { success, error, toasts, removeToast } = useToast();
+
+  const handleSave = async () => {
+    if (clubId && !clubs.some((club) => club.id === clubId)) {
+      error('Veuillez sélectionner un club valide.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error: dbErr } = await supabase
+        .from('user_profiles')
+        .update({ club_id: clubId || null })
+        .eq('id', user.id)
+        .eq('role', 'club')
+        .select('id, club_id')
+        .maybeSingle();
+
+      if (dbErr) throw dbErr;
+      if (!data) {
+        throw new Error('Le compte a changé ou vous ne pouvez pas modifier son club.');
+      }
+
+      const selectedClub = clubs.find((club) => club.id === data.club_id);
+      success(
+        data.club_id
+          ? `${user.fullName} associé(e) à ${selectedClub?.name || 'ce club'}`
+          : `Club retiré pour ${user.fullName}; son accès reste bloqué`,
+      );
+      onSuccess();
+      setTimeout(onClose, 900);
+    } catch (err: any) {
+      error(err?.message || 'Erreur lors de la mise à jour du club.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const selectedClub = clubs.find((club) => club.id === clubId);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-navy-100">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl gradient-orange flex items-center justify-center">
+              <Building2 size={16} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-sm font-700 text-navy-900">Associer ce compte à un club</h2>
+              <p className="text-xs text-navy-400">{user.fullName} · {user.email}</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 transition-colors" aria-label="Fermer">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <p className="text-xs text-navy-500">
+            Choisissez explicitement le club de ce compte. Le nom et l’adresse e-mail ne servent pas à déterminer son rattachement.
+          </p>
+          <div>
+            <label htmlFor="club-assignment" className="block text-xs font-700 text-navy-600 uppercase tracking-wide mb-1.5">
+              Club
+            </label>
+            <div className="relative">
+              <Building2 size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400" />
+              <select
+                id="club-assignment"
+                value={clubId}
+                onChange={(event) => setClubId(event.target.value)}
+                className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white appearance-none"
+              >
+                <option value="">Aucun club — accès bloqué</option>
+                {clubs.map((club) => (
+                  <option key={club.id} value={club.id}>
+                    {club.name}{club.city ? ` — ${club.city}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className={`flex items-start gap-2 p-3 rounded-xl border ${selectedClub ? 'bg-green-50 border-green-200' : 'bg-amber-50 border-amber-200'}`}>
+            <AlertCircle size={13} className={`mt-0.5 shrink-0 ${selectedClub ? 'text-green-700' : 'text-amber-700'}`} />
+            <p className={`text-xs ${selectedClub ? 'text-green-800' : 'text-amber-800'}`}>
+              {selectedClub
+                ? `Le compte sera limité aux données de ${selectedClub.name}.`
+                : 'Sans club associé, ce compte ne pourra pas accéder aux données des clubs.'}
+            </p>
+          </div>
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl border border-navy-200 text-sm font-600 text-navy-600 hover:bg-navy-50 transition-colors">
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={loading || clubId === (user.clubId || '')}
+              className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all disabled:opacity-60"
+            >
+              {loading ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
+              {loading ? 'Sauvegarde...' : 'Enregistrer le club'}
+            </button>
+          </div>
+        </div>
+      </div>
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
+    </div>
+  );
+}
+
 // ─── Permissions Modal ────────────────────────────────────────────────────────
 
 interface PermissionsModalProps {
@@ -692,6 +815,7 @@ export default function FederationUserAdminPage() {
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editUser, setEditUser] = useState<UserAccount | null>(null);
+  const [clubAssignmentUser, setClubAssignmentUser] = useState<UserAccount | null>(null);
   const [permUser, setPermUser] = useState<UserAccount | null>(null);
   const [actionMenuId, setActionMenuId] = useState<string | null>(null);
   const [expandedClub, setExpandedClub] = useState<string | null>(null);
@@ -1034,6 +1158,15 @@ export default function FederationUserAdminPage() {
                                       <Edit3 size={13} />
                                       Modifier le rôle
                                     </button>
+                                    {user.role === 'club' && (
+                                      <button
+                                        onClick={() => { setClubAssignmentUser(user); setActionMenuId(null); }}
+                                        className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-secondary-700 hover:bg-secondary-50 transition-colors"
+                                      >
+                                        <Building2 size={13} />
+                                        Associer / corriger le club
+                                      </button>
+                                    )}
                                     <button
                                       onClick={() => { setPermUser(user); setActionMenuId(null); }}
                                       className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-blue-600 hover:bg-blue-50 transition-colors"
@@ -1138,9 +1271,19 @@ export default function FederationUserAdminPage() {
                                   <button
                                     onClick={() => setEditUser(user)}
                                     className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 transition-colors"
+                                    title="Modifier le rôle"
                                   >
                                     <Edit3 size={13} />
                                   </button>
+                                  {user.role === 'club' && (
+                                    <button
+                                      onClick={() => setClubAssignmentUser(user)}
+                                      className="p-1.5 rounded-lg hover:bg-secondary-50 text-secondary-600 transition-colors"
+                                      title={user.clubId ? 'Corriger le club' : 'Associer un club'}
+                                    >
+                                      <Building2 size={13} />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             );
@@ -1194,9 +1337,19 @@ export default function FederationUserAdminPage() {
                                   <button
                                     onClick={() => setEditUser(user)}
                                     className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 transition-colors"
+                                    title="Modifier le rôle"
                                   >
                                     <Edit3 size={13} />
                                   </button>
+                                  {user.role === 'club' && (
+                                    <button
+                                      onClick={() => setClubAssignmentUser(user)}
+                                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-secondary-200 text-xs font-600 text-secondary-700 hover:bg-secondary-50 transition-colors"
+                                    >
+                                      <Building2 size={12} />
+                                      Associer un club
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             );
@@ -1296,6 +1449,14 @@ export default function FederationUserAdminPage() {
           user={editUser}
           clubs={clubs}
           onClose={() => setEditUser(null)}
+          onSuccess={loadData}
+        />
+      )}
+      {clubAssignmentUser && (
+        <AssignClubModal
+          user={clubAssignmentUser}
+          clubs={clubs}
+          onClose={() => setClubAssignmentUser(null)}
           onSuccess={loadData}
         />
       )}

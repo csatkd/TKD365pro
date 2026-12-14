@@ -51,7 +51,7 @@ SELECT id AS club_user_b FROM public.user_profiles WHERE role = 'club' ORDER BY 
 SELECT id AS coach_test_user FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 3 LIMIT 1 \gset
 SELECT id AS unlinked_club_user FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 4 LIMIT 1 \gset
 SELECT id AS athlete_user FROM public.user_profiles WHERE role = 'athlete' ORDER BY id LIMIT 1 \gset
-SELECT id AS federation_user FROM public.user_profiles WHERE role = 'federation' ORDER BY id LIMIT 1 \gset
+SELECT id AS federation_user FROM public.user_profiles WHERE role = 'federation' AND is_active = true ORDER BY id LIMIT 1 \gset
 SELECT id AS event_id FROM public.tkd_events ORDER BY id LIMIT 1 \gset
 
 UPDATE public.user_profiles SET club_id = :'club_a_id' WHERE id IN (:'club_user_a1', :'club_user_a2');
@@ -247,6 +247,25 @@ SELECT 'PASS|club cannot promote its own profile';
 DO $$
 DECLARE
   blocked boolean := false;
+  changed_rows integer := 0;
+  other_club_id uuid;
+BEGIN
+  SELECT id INTO other_club_id FROM public.clubs
+  WHERE id <> public.ap_current_club_id() ORDER BY id LIMIT 1;
+  BEGIN
+    UPDATE public.user_profiles SET club_id = other_club_id WHERE id = auth.uid();
+    GET DIAGNOSTICS changed_rows = ROW_COUNT;
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked OR changed_rows <> 0 THEN
+    RAISE EXCEPTION 'Expected club accounts to be unable to choose their own club';
+  END IF;
+END $$;
+SELECT 'PASS|club cannot assign itself to another club';
+DO $$
+DECLARE
+  blocked boolean := false;
   other_club_id uuid;
   other_athlete_id uuid;
 BEGIN
@@ -346,6 +365,8 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'unlinked_club_user', true) AS claim \gset
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read registrations' ELSE 'FAIL|unlinked club cannot read registrations' END
 FROM public.event_registrations WHERE id IN (:'registration_a_id', :'registration_b_id');
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read athlete records' ELSE 'FAIL|unlinked club cannot read athlete records' END
+FROM public.athletes WHERE id IN (:'athlete_a_id', :'athlete_b_id');
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read competition entries' ELSE 'FAIL|unlinked club cannot read competition entries' END
 FROM public.athlete_competition_entries WHERE id IN (:'entry_a_id', :'entry_b_id');
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|unlinked club cannot read payments' ELSE 'FAIL|unlinked club cannot read payments' END
@@ -381,8 +402,32 @@ FROM public.user_profiles WHERE id = :'coach_test_user';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|coach cannot read another profile' ELSE 'FAIL|coach cannot read another profile' END
 FROM public.user_profiles WHERE id = :'club_user_b';
 
+-- Inactive federation profiles must not be able to perform the assignment.
+RESET ROLE;
+SELECT is_active AS coach_was_active FROM public.user_profiles WHERE id = :'coach_test_user' \gset
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+UPDATE public.user_profiles SET role = 'federation', is_active = false WHERE id = :'coach_test_user';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'coach_test_user', true) AS claim \gset
+SELECT CASE WHEN public.is_staff_user() = false
+  THEN 'PASS|inactive federation account is not staff'
+  ELSE 'FAIL|inactive federation account is not staff'
+END;
+WITH changed AS (
+  UPDATE public.user_profiles SET club_id = :'club_b_id'
+  WHERE id = :'unlinked_club_user' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0
+  THEN 'PASS|inactive federation cannot assign a club account'
+  ELSE 'FAIL|inactive federation cannot assign a club account'
+END FROM changed;
+
 -- Federal staff can read profiles and dossiers across clubs.
 RESET ROLE;
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+UPDATE public.user_profiles
+SET role = 'coach', is_active = :'coach_was_active'::boolean
+WHERE id = :'coach_test_user';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another profile' ELSE 'FAIL|federation reads another profile' END
@@ -397,6 +442,26 @@ SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads competition entries ac
 FROM public.athlete_competition_entries WHERE id IN (:'entry_a_id', :'entry_b_id');
 SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads payments across clubs' ELSE 'FAIL|federation reads payments across clubs' END
 FROM public.participation_fees WHERE id IN (:'fee_a_id', :'fee_b_id');
+WITH assigned AS (
+  UPDATE public.user_profiles
+  SET club_id = :'club_a_id'
+  WHERE id = :'unlinked_club_user' AND role = 'club'
+  RETURNING id, club_id
+)
+SELECT CASE WHEN count(*) = 1 AND bool_and(club_id = :'club_a_id')
+  THEN 'PASS|active federation can assign an unlinked club account'
+  ELSE 'FAIL|active federation can assign an unlinked club account'
+END FROM assigned;
+WITH corrected AS (
+  UPDATE public.user_profiles
+  SET club_id = :'club_b_id'
+  WHERE id = :'unlinked_club_user' AND role = 'club'
+  RETURNING id, club_id
+)
+SELECT CASE WHEN count(*) = 1 AND bool_and(club_id = :'club_b_id')
+  THEN 'PASS|active federation can correct the club account assignment'
+  ELSE 'FAIL|active federation can correct the club account assignment'
+END FROM corrected;
 WITH changed AS (
   UPDATE public.user_profiles SET role = 'coach' WHERE id = :'club_user_b' RETURNING id
 )
@@ -412,6 +477,26 @@ WITH changed AS (
 )
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can update another club' ELSE 'FAIL|federation can update another club' END
 FROM changed;
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'unlinked_club_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|newly assigned club account reads its club athletes' ELSE 'FAIL|newly assigned club account reads its club athletes' END
+FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|newly assigned club account cannot read another club athletes' ELSE 'FAIL|newly assigned club account cannot read another club athletes' END
+FROM public.athletes WHERE id = :'athlete_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|newly assigned club account reads its club registrations' ELSE 'FAIL|newly assigned club account reads its club registrations' END
+FROM public.event_registrations WHERE id = :'registration_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|newly assigned club account cannot read another club registrations' ELSE 'FAIL|newly assigned club account cannot read another club registrations' END
+FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|newly assigned club account reads its club competition entries' ELSE 'FAIL|newly assigned club account reads its club competition entries' END
+FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|newly assigned club account cannot read another club competition entries' ELSE 'FAIL|newly assigned club account cannot read another club competition entries' END
+FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|newly assigned club account reads its club payments' ELSE 'FAIL|newly assigned club account reads its club payments' END
+FROM public.participation_fees WHERE id = :'fee_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|newly assigned club account cannot read another club payments' ELSE 'FAIL|newly assigned club account cannot read another club payments' END
+FROM public.participation_fees WHERE id = :'fee_a_id';
 
 RESET ROLE;
 SET LOCAL session_replication_role = replica;
