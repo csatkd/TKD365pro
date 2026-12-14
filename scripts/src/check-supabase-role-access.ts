@@ -93,21 +93,33 @@ INSERT INTO public.athlete_competition_entries (
 )
 VALUES (:'athlete_b_id', 'RLS test competition B', 'private-medical-b', 'private-payment-b')
 RETURNING id AS entry_b_id \gset
+INSERT INTO public.athletes (name, license_no, club, ligue, status)
+VALUES ('RLS test unlinked athlete', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), 'RLS unlinked', 'RLS', 'actif')
+RETURNING id AS unlinked_athlete_id \gset
+INSERT INTO public.athlete_competition_entries (athlete_id, competition_name)
+VALUES (:'unlinked_athlete_id', 'RLS unlinked competition')
+RETURNING id AS unlinked_entry_id \gset
 
 INSERT INTO public.event_registrations (
-  event_id, registrant_type, user_id, full_name, email, club_name
+  event_id, registrant_type, user_id, full_name, email, club_name,
+  club_link_verified_at, club_link_verified_by
 )
 SELECT :'event_id', 'athlete', :'athlete_user', 'RLS test registrant A',
-       'rls-a@example.invalid', c.name
+       'rls-a@example.invalid', c.name, now(), :'federation_user'
 FROM public.clubs c WHERE c.id = :'club_a_id'
 RETURNING id AS registration_a_id \gset
 INSERT INTO public.event_registrations (
-  event_id, registrant_type, user_id, full_name, email, club_name
+  event_id, registrant_type, user_id, full_name, email, club_name,
+  club_link_verified_at, club_link_verified_by
 )
 SELECT :'event_id', 'athlete', :'club_user_b', 'RLS test registrant B',
-       'rls-b@example.invalid', c.name
+       'rls-b@example.invalid', c.name, now(), :'federation_user'
 FROM public.clubs c WHERE c.id = :'club_b_id'
 RETURNING id AS registration_b_id \gset
+INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email, club_name)
+SELECT :'event_id', 'athlete', 'RLS unlinked registrant', 'rls-unlinked@example.invalid', c.name
+FROM public.clubs c WHERE c.id = :'club_a_id'
+RETURNING id AS unlinked_registration_id \gset
 
 INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
 VALUES (:'event_id', :'athlete_a_id', :'athlete_user', :'club_a_id', 'RLS test fee A')
@@ -115,6 +127,12 @@ RETURNING id AS fee_a_id \gset
 INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
 VALUES (:'event_id', :'athlete_b_id', :'club_user_b', :'club_b_id', 'RLS test fee B')
 RETURNING id AS fee_b_id \gset
+INSERT INTO public.participation_fees (event_id, label)
+VALUES (:'event_id', 'RLS unlinked fee')
+RETURNING id AS unlinked_fee_id \gset
+INSERT INTO public.public_registrations (role, full_name, email, user_id, club_id)
+VALUES ('athlete', 'RLS unlinked public request', 'rls-public-unlinked@example.invalid', :'athlete_user', :'club_a_id')
+RETURNING id AS unlinked_public_registration_id \gset
 
 INSERT INTO public.club_competition_dossiers (club_id, submitted_by, club_name)
 VALUES (:'club_a_id', :'club_user_a1', 'RLS temporary test')
@@ -147,6 +165,25 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own participation fee' EL
 FROM public.participation_fees WHERE id = :'fee_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another user''s participation fee' ELSE 'FAIL|athlete cannot read another user''s participation fee' END
 FROM public.participation_fees WHERE id = :'fee_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own public registration' ELSE 'FAIL|athlete reads own public registration' END
+FROM public.public_registrations WHERE id = :'unlinked_public_registration_id';
+DO $$
+DECLARE
+  registration_id uuid;
+  blocked boolean := false;
+BEGIN
+  SELECT id INTO registration_id FROM public.public_registrations
+  WHERE email = 'rls-public-unlinked@example.invalid';
+  BEGIN
+    UPDATE public.public_registrations
+    SET club_link_verified_at = now(), club_link_verified_by = auth.uid()
+    WHERE id = registration_id;
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Athlete marked a public club link as verified'; END IF;
+END $$;
+SELECT 'PASS|athlete cannot verify a public club link';
 INSERT INTO public.athlete_competition_entries (athlete_id, competition_name, submitted_by_user_id, submitted_by_role)
 VALUES (:'athlete_a_id', 'RLS athlete submission', :'athlete_user', 'athlete');
 INSERT INTO public.event_registrations (event_id, user_id, full_name, email)
@@ -175,20 +212,51 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own event registration' ELSE
 FROM public.event_registrations WHERE id = :'registration_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club registration' ELSE 'FAIL|club cannot read another club registration' END
 FROM public.event_registrations WHERE id = :'registration_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an unverified exact club-name registration' ELSE 'FAIL|club cannot read an unverified exact club-name registration' END
+FROM public.event_registrations WHERE id = :'unlinked_registration_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own competition entry' ELSE 'FAIL|club reads own competition entry' END
 FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club entry' ELSE 'FAIL|club cannot read another club entry' END
 FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an entry for an unlinked athlete' ELSE 'FAIL|club cannot read an entry for an unlinked athlete' END
+FROM public.athlete_competition_entries WHERE id = :'unlinked_entry_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own participation fee' ELSE 'FAIL|club reads own participation fee' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club fee' ELSE 'FAIL|club cannot read another club fee' END
 FROM public.participation_fees WHERE id = :'fee_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an unlinked fee' ELSE 'FAIL|club cannot read an unlinked fee' END
+FROM public.participation_fees WHERE id = :'unlinked_fee_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an unverified claimed public-registration club' ELSE 'FAIL|club cannot read an unverified claimed public-registration club' END
+FROM public.public_registrations WHERE id = :'unlinked_public_registration_id';
+WITH changed AS (
+  UPDATE public.public_registrations SET club_id = :'club_a_id'
+  WHERE id = :'unlinked_public_registration_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot assign a public registration to itself' ELSE 'FAIL|club cannot assign a public registration to itself' END
+FROM changed;
 INSERT INTO public.athlete_competition_entries (athlete_id, competition_name, submitted_by_user_id, submitted_by_role)
 VALUES (:'athlete_a_id', 'RLS club submission', :'club_user_a1', 'club');
 INSERT INTO public.event_registrations (event_id, registrant_type, user_id, full_name, email, club_name)
-SELECT :'event_id', 'athlete', :'athlete_user', 'RLS club submission',
+SELECT :'event_id', 'athlete', :'club_user_a1', 'RLS club submission',
        'rls-club@example.invalid', c.name
 FROM public.clubs c WHERE c.id = :'club_a_id';
+DO $$
+DECLARE
+  registration_id uuid;
+  blocked boolean := false;
+BEGIN
+  SELECT id INTO registration_id FROM public.event_registrations
+  WHERE email = 'rls-club@example.invalid';
+  BEGIN
+    UPDATE public.event_registrations
+    SET club_link_verified_at = now(), club_link_verified_by = auth.uid()
+    WHERE id = registration_id;
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club marked an event registration link as verified'; END IF;
+END $$;
+SELECT 'PASS|club cannot verify an event registration club link';
 INSERT INTO public.participation_fees (event_id, athlete_id, club_id, label)
 VALUES (:'event_id', :'athlete_a_id', :'club_a_id', 'RLS club fee submission');
 SELECT 'PASS|club can submit own registrations and fee';
@@ -442,6 +510,31 @@ SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads competition entries ac
 FROM public.athlete_competition_entries WHERE id IN (:'entry_a_id', :'entry_b_id');
 SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads payments across clubs' ELSE 'FAIL|federation reads payments across clubs' END
 FROM public.participation_fees WHERE id IN (:'fee_a_id', :'fee_b_id');
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads an unlinked public registration' ELSE 'FAIL|federation reads an unlinked public registration' END
+FROM public.public_registrations WHERE id = :'unlinked_public_registration_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads an unlinked event registration' ELSE 'FAIL|federation reads an unlinked event registration' END
+FROM public.event_registrations WHERE id = :'unlinked_registration_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads an entry for an unlinked athlete' ELSE 'FAIL|federation reads an entry for an unlinked athlete' END
+FROM public.athlete_competition_entries WHERE id = :'unlinked_entry_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads an unlinked fee' ELSE 'FAIL|federation reads an unlinked fee' END
+FROM public.participation_fees WHERE id = :'unlinked_fee_id';
+
+UPDATE public.event_registrations
+SET user_id = :'athlete_user',
+    club_name = (SELECT name FROM public.clubs WHERE id = :'club_a_id'),
+    club_link_verified_at = now(),
+    club_link_verified_by = :'federation_user'
+WHERE id = :'unlinked_registration_id';
+UPDATE public.athletes SET club_id = :'club_a_id' WHERE id = :'unlinked_athlete_id';
+UPDATE public.participation_fees
+SET athlete_id = :'athlete_a_id', club_id = :'club_a_id'
+WHERE id = :'unlinked_fee_id';
+UPDATE public.public_registrations
+SET club_id = :'club_a_id',
+    club_link_verified_at = now(),
+    club_link_verified_by = :'federation_user'
+WHERE id = :'unlinked_public_registration_id';
+
 WITH assigned AS (
   UPDATE public.user_profiles
   SET club_id = :'club_a_id'
@@ -497,6 +590,26 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|newly assigned club account reads its c
 FROM public.participation_fees WHERE id = :'fee_b_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|newly assigned club account cannot read another club payments' ELSE 'FAIL|newly assigned club account cannot read another club payments' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read the newly linked event registration' ELSE 'FAIL|other club cannot read the newly linked event registration' END
+FROM public.event_registrations WHERE id = :'unlinked_registration_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read the newly linked competition entry' ELSE 'FAIL|other club cannot read the newly linked competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'unlinked_entry_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read the newly linked fee' ELSE 'FAIL|other club cannot read the newly linked fee' END
+FROM public.participation_fees WHERE id = :'unlinked_fee_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read the newly linked public registration' ELSE 'FAIL|other club cannot read the newly linked public registration' END
+FROM public.public_registrations WHERE id = :'unlinked_public_registration_id';
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|assigned club reads the newly linked event registration' ELSE 'FAIL|assigned club reads the newly linked event registration' END
+FROM public.event_registrations WHERE id = :'unlinked_registration_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|assigned club reads the newly linked competition entry' ELSE 'FAIL|assigned club reads the newly linked competition entry' END
+FROM public.athlete_competition_entries WHERE id = :'unlinked_entry_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|assigned club reads the newly linked fee' ELSE 'FAIL|assigned club reads the newly linked fee' END
+FROM public.participation_fees WHERE id = :'unlinked_fee_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|assigned club reads the newly linked public registration' ELSE 'FAIL|assigned club reads the newly linked public registration' END
+FROM public.public_registrations WHERE id = :'unlinked_public_registration_id';
 
 RESET ROLE;
 SET LOCAL session_replication_role = replica;

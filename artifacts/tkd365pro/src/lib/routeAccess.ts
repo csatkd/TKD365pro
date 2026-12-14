@@ -89,6 +89,7 @@ export const PROTECTED_ROUTES = [
   '/federation-admin-dashboard',
   '/federation-ops-admin',
   '/federation-dossier-review',
+  '/federation-record-linking',
   '/federation-staff-settings',
   '/federation-audit',
   '/federation-staff',

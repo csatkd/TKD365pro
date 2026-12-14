@@ -7,10 +7,17 @@ BEGIN;
 ALTER TABLE public.event_registrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.athlete_competition_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.participation_fees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.public_registrations ENABLE ROW LEVEL SECURITY;
 
 -- event_registrations stores a club name rather than a club_id. Grant a club
--- access only when its active profile has a linked club and the name resolves
--- to exactly one club. Missing or ambiguous links fail closed.
+-- access only after federal staff has verified an exact, unique club match.
+ALTER TABLE public.event_registrations
+  ADD COLUMN IF NOT EXISTS club_link_verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS club_link_verified_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.public_registrations
+  ADD COLUMN IF NOT EXISTS club_link_verified_at timestamptz,
+  ADD COLUMN IF NOT EXISTS club_link_verified_by uuid REFERENCES auth.users(id) ON DELETE SET NULL;
+
 CREATE OR REPLACE FUNCTION public.ap_is_club_event_registration(p_club_name text)
 RETURNS boolean
 LANGUAGE sql
@@ -33,6 +40,37 @@ AS $$
         WHERE lower(btrim(name_match.name)) = lower(btrim(p_club_name))
       ) = 1
   );
+$$;
+
+CREATE OR REPLACE FUNCTION public.ap_is_club_event_registration(
+  p_club_name text,
+  p_verified_at timestamptz,
+  p_verified_by uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT p_verified_at IS NOT NULL
+    AND p_verified_by IS NOT NULL
+    AND p_club_name IS NOT NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.user_profiles p
+      JOIN public.clubs own_club
+        ON own_club.id = NULLIF(p.club_id, '')::uuid
+      WHERE p.id = auth.uid()
+        AND p.is_active = true
+        AND p.role = 'club'
+        AND own_club.name = p_club_name
+        AND (
+          SELECT count(*)
+          FROM public.clubs name_match
+          WHERE lower(btrim(name_match.name)) = lower(btrim(p_club_name))
+        ) = 1
+    );
 $$;
 
 CREATE OR REPLACE FUNCTION public.ap_is_self_event_registration(
@@ -98,14 +136,111 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.ap_is_club_event_registration(text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.ap_is_club_event_registration(text, timestamptz, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.ap_is_self_event_registration(uuid, text) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.ap_is_club_fee_accessible(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.ap_is_club_event_registration(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.ap_is_club_event_registration(text, timestamptz, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ap_is_self_event_registration(uuid, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.ap_is_club_fee_accessible(uuid, uuid) TO authenticated;
 
--- Event registrations: staff have cross-club access, athletes see their own,
--- and club accounts see only uniquely matched club-name records.
+-- Public registration requests may contain contact and application details.
+-- Keep unlinked requests visible only to their owner and federal staff; clubs
+-- see a request only after its official club_id has been confirmed.
+CREATE OR REPLACE FUNCTION public.ap_is_club_public_registration(
+  p_club_id uuid,
+  p_verified_at timestamptz,
+  p_verified_by uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT p_club_id IS NOT NULL
+    AND p_verified_at IS NOT NULL
+    AND p_verified_by IS NOT NULL
+    AND EXISTS (
+    SELECT 1 FROM public.user_profiles p
+    WHERE p.id = auth.uid()
+      AND p.is_active = true
+      AND p.role = 'club'
+      AND NULLIF(p.club_id, '') IS NOT NULL
+      AND p_club_id = NULLIF(p.club_id, '')::uuid
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.ap_is_club_public_registration(uuid, timestamptz, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.ap_is_club_public_registration(uuid, timestamptz, uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.ap_guard_registration_link_fields()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF public.is_staff_user() THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.club_link_verified_at IS NOT NULL OR NEW.club_link_verified_by IS NOT NULL THEN
+      RAISE EXCEPTION 'La validation du club est réservée au personnel fédéral'
+        USING ERRCODE = '42501';
+    END IF;
+  ELSE
+    IF NEW.club_link_verified_at IS DISTINCT FROM OLD.club_link_verified_at
+       OR NEW.club_link_verified_by IS DISTINCT FROM OLD.club_link_verified_by THEN
+      RAISE EXCEPTION 'La validation du club est réservée au personnel fédéral'
+        USING ERRCODE = '42501';
+    END IF;
+    IF TG_TABLE_NAME = 'public_registrations' THEN
+      IF NEW.club_id IS DISTINCT FROM OLD.club_id THEN
+        RAISE EXCEPTION 'Le rattachement officiel du club est réservé au personnel fédéral'
+          USING ERRCODE = '42501';
+      END IF;
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ap_guard_registration_link_fields() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_guard_event_registration_club_link ON public.event_registrations;
+CREATE TRIGGER trg_guard_event_registration_club_link
+  BEFORE INSERT OR UPDATE ON public.event_registrations
+  FOR EACH ROW EXECUTE FUNCTION public.ap_guard_registration_link_fields();
+DROP TRIGGER IF EXISTS trg_guard_public_registration_club_link ON public.public_registrations;
+CREATE TRIGGER trg_guard_public_registration_club_link
+  BEFORE INSERT OR UPDATE ON public.public_registrations
+  FOR EACH ROW EXECUTE FUNCTION public.ap_guard_registration_link_fields();
+
+DROP POLICY IF EXISTS public_registrations_select_own ON public.public_registrations;
+DROP POLICY IF EXISTS public_registrations_select_staff ON public.public_registrations;
+DROP POLICY IF EXISTS staff_can_read_all_public_registrations ON public.public_registrations;
+DROP POLICY IF EXISTS public_registrations_select_scoped ON public.public_registrations;
+DROP POLICY IF EXISTS public_registrations_update_staff ON public.public_registrations;
+DROP POLICY IF EXISTS staff_can_update_public_registrations ON public.public_registrations;
+DROP POLICY IF EXISTS public_registrations_update_scoped ON public.public_registrations;
+
+CREATE POLICY public_registrations_select_scoped
+  ON public.public_registrations FOR SELECT TO authenticated
+  USING (
+    public.is_staff_user()
+    OR user_id = auth.uid()
+    OR public.ap_is_club_public_registration(club_id, club_link_verified_at, club_link_verified_by)
+  );
+
+CREATE POLICY public_registrations_update_scoped
+  ON public.public_registrations FOR UPDATE TO authenticated
+  USING (public.is_staff_user() OR user_id = auth.uid())
+  WITH CHECK (public.is_staff_user() OR user_id = auth.uid());
+
+-- Event registrations: clubs see only explicitly verified links. Owners can
+-- still submit and read their own rows before staff confirms the club.
 DROP POLICY IF EXISTS admins_view_all_registrations ON public.event_registrations;
 DROP POLICY IF EXISTS public_can_submit_registrations ON public.event_registrations;
 DROP POLICY IF EXISTS event_registrations_select_scoped ON public.event_registrations;
@@ -118,7 +253,7 @@ CREATE POLICY event_registrations_select_scoped
   USING (
     public.is_staff_user()
     OR user_id = auth.uid()
-    OR public.ap_is_club_event_registration(club_name)
+    OR public.ap_is_club_event_registration(club_name, club_link_verified_at, club_link_verified_by)
   );
 
 CREATE POLICY event_registrations_insert_scoped
@@ -134,12 +269,12 @@ CREATE POLICY event_registrations_update_scoped
   USING (
     public.is_staff_user()
     OR user_id = auth.uid()
-    OR public.ap_is_club_event_registration(club_name)
+    OR public.ap_is_club_event_registration(club_name, club_link_verified_at, club_link_verified_by)
   )
   WITH CHECK (
     public.is_staff_user()
     OR public.ap_is_self_event_registration(user_id, club_name)
-    OR public.ap_is_club_event_registration(club_name)
+    OR public.ap_is_club_event_registration(club_name, club_link_verified_at, club_link_verified_by)
   );
 
 CREATE POLICY event_registrations_delete_scoped
@@ -147,7 +282,7 @@ CREATE POLICY event_registrations_delete_scoped
   USING (
     public.is_staff_user()
     OR user_id = auth.uid()
-    OR public.ap_is_club_event_registration(club_name)
+    OR public.ap_is_club_event_registration(club_name, club_link_verified_at, club_link_verified_by)
   );
 
 -- Preserve public form submissions without letting anonymous visitors read
