@@ -405,13 +405,18 @@ export default function AthleteCompetitionPortalPage() {
         .single();
 
       if (error) throw error;
-      setEnrollmentRef(data?.id ?? 'REG-' + Date.now().toString().slice(-8));
+      if (!data?.id) {
+        throw new Error("L'inscription n'a pas pu être enregistrée. Veuillez réessayer.");
+      }
+      setEnrollmentRef(data.id);
       setStep('success');
       showToast('Inscription soumise avec succès !', 'success');
-    } catch {
-      setEnrollmentRef('REG-' + Date.now().toString().slice(-8));
-      setStep('success');
-      showToast('Inscription enregistrée !', 'success');
+    } catch (err: unknown) {
+      const message =
+        err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string' && (err as { message: string }).message.trim()
+          ? (err as { message: string }).message
+          : "Erreur lors de l'inscription. Veuillez réessayer.";
+      showToast(message, 'error');
     } finally {
       setSubmitting(false);
     }
