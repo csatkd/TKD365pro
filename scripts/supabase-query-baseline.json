@@ -1,16 +1,1 @@
-[
-  {
-    "file": "artifacts/tkd365pro/src/app/federation-record-linking/page.tsx",
-    "table": "event_registrations",
-    "code": "42703",
-    "message": "column event_registrations.club_link_verified_at does not exist",
-    "count": 2
-  },
-  {
-    "file": "artifacts/tkd365pro/src/app/federation-record-linking/page.tsx",
-    "table": "public_registrations",
-    "code": "42703",
-    "message": "column public_registrations.club_link_verified_at does not exist",
-    "count": 2
-  }
-]
+[]

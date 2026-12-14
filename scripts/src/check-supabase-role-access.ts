@@ -140,6 +140,84 @@ RETURNING id AS dossier_a_id \gset
 
 INSERT INTO public.club_registration_participants (dossier_id)
 VALUES (:'dossier_a_id');
+-- Fixtures for the sensitive tables closed by 20261214_close_open_table_access.sql.
+SELECT email AS athlete_email FROM public.user_profiles WHERE id = :'athlete_user' \gset
+SELECT id AS stage_fixture_id FROM public.technical_stages ORDER BY id LIMIT 1 \gset
+INSERT INTO public.federation_staff (full_name, email, role)
+VALUES ('RLS staff fixture', 'rls-staff@example.invalid', 'club')
+RETURNING id AS staff_fixture_id \gset
+INSERT INTO public.staff_email_verifications (staff_id, email, token, expires_at)
+VALUES (:'staff_fixture_id', 'rls-staff@example.invalid', 'RLS-424242', now() + interval '1 hour')
+RETURNING id AS staff_verification_id \gset
+
+INSERT INTO public.competition_public_entries (athlete_full_name, submitter_email)
+VALUES ('RLS fresh public entry', 'rls-entry@example.invalid')
+RETURNING id AS fresh_entry_id \gset
+INSERT INTO public.competition_public_entries (athlete_full_name, submitter_email, created_at)
+VALUES ('RLS old public entry', 'rls-entry-old@example.invalid', now() - interval '3 days')
+RETURNING id AS old_entry_id \gset
+INSERT INTO public.competition_entry_payments (entry_id, amount, payment_ref)
+VALUES (:'old_entry_id', 1000, 'RLS-PAY-OLD')
+RETURNING id AS entry_payment_id \gset
+
+INSERT INTO public.stage_certificates (stage_id, participant_name, participant_email, certificate_number, created_by)
+VALUES (:'stage_fixture_id', 'RLS own certificate', :'athlete_email', 'RLS-CERT-' || gen_random_uuid(), :'federation_user')
+RETURNING id AS own_certificate_id \gset
+INSERT INTO public.stage_certificates (stage_id, participant_name, participant_email, certificate_number, created_by)
+VALUES (:'stage_fixture_id', 'RLS other certificate', 'rls-other-cert@example.invalid', 'RLS-CERT-' || gen_random_uuid(), :'federation_user')
+RETURNING id AS other_certificate_id \gset
+
+INSERT INTO public.protest_resolution_timeline (protest_id, action, notes)
+VALUES (gen_random_uuid(), 'RLS action', 'RLS protest timeline')
+RETURNING id AS protest_timeline_id \gset
+INSERT INTO public.bracket_advancement_log (winner_name, loser_name)
+VALUES ('RLS winner', 'RLS loser')
+RETURNING id AS advancement_log_id \gset
+
+INSERT INTO public.club_budgets (club_id, year, month, label, created_by)
+VALUES (:'club_a_id', 2026, 1, 'RLS budget A', :'club_user_a1') RETURNING id AS budget_a_id \gset
+INSERT INTO public.club_budgets (club_id, year, month, label)
+VALUES (:'club_b_id', 2026, 1, 'RLS budget B') RETURNING id AS budget_b_id \gset
+INSERT INTO public.club_budgets (year, month, label, created_by)
+VALUES (2026, 1, 'RLS legacy budget', :'club_user_a2') RETURNING id AS legacy_budget_id \gset
+INSERT INTO public.club_transactions (club_id, year, month, transaction_date, type, label, amount)
+VALUES (:'club_a_id', 2026, 1, current_date, 'revenu', 'RLS tx A', 10) RETURNING id AS transaction_a_id \gset
+INSERT INTO public.club_transactions (club_id, year, month, transaction_date, type, label, amount)
+VALUES (:'club_b_id', 2026, 1, current_date, 'revenu', 'RLS tx B', 10) RETURNING id AS transaction_b_id \gset
+INSERT INTO public.club_subscription_plans (club_id, name) VALUES (:'club_a_id', 'RLS plan A') RETURNING id AS plan_a_id \gset
+INSERT INTO public.club_subscription_plans (club_id, name) VALUES (:'club_b_id', 'RLS plan B') RETURNING id AS plan_b_id \gset
+INSERT INTO public.club_members (club_id, full_name, user_id)
+VALUES (:'club_a_id', 'RLS member A', :'athlete_user') RETURNING id AS member_a_id \gset
+INSERT INTO public.club_members (club_id, full_name) VALUES (:'club_b_id', 'RLS member B') RETURNING id AS member_b_id \gset
+INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
+VALUES (:'club_a_id', :'plan_a_id', :'member_a_id', 'RLS-INV-A-' || gen_random_uuid(), current_date) RETURNING id AS invoice_a_id \gset
+INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
+VALUES (:'club_b_id', :'plan_b_id', :'member_b_id', 'RLS-INV-B-' || gen_random_uuid(), current_date) RETURNING id AS invoice_b_id \gset
+INSERT INTO public.club_affiliations (club_id, affiliation_year) VALUES (:'club_a_id', 2026) RETURNING id AS affiliation_a_id \gset
+INSERT INTO public.club_affiliations (club_id, affiliation_year) VALUES (:'club_b_id', 2026) RETURNING id AS affiliation_b_id \gset
+INSERT INTO public.club_documents (club_id, title) VALUES (:'club_a_id', 'RLS doc A') RETURNING id AS club_doc_a_id \gset
+INSERT INTO public.club_documents (club_id, title) VALUES (:'club_b_id', 'RLS doc B') RETURNING id AS club_doc_b_id \gset
+INSERT INTO public.club_registration_documents (dossier_id, document_type, document_name)
+VALUES (:'dossier_a_id', 'licence', 'RLS dossier document') RETURNING id AS reg_doc_a_id \gset
+INSERT INTO public.club_registration_documents (dossier_id, document_type, document_name, file_url, is_validated, is_latest)
+VALUES (:'dossier_a_id', 'certificat', 'RLS validated document', 'validated-file', true, true) RETURNING id AS reg_doc_validated_id \gset
+
+INSERT INTO public.medical_incidents (tatami_number, incident_type, affected_athlete_name, description)
+VALUES (1, 'injury', 'RLS athlete', 'RLS incident') RETURNING id AS medical_incident_id \gset
+INSERT INTO public.payment_validation_decisions (source_table, payment_id, operator, phone_number, transaction_code, amount, decision)
+VALUES ('participation_fees', :'fee_a_id', 'wave', '0000', 'RLS-TX', 1, 'approved') RETURNING id AS payment_decision_id \gset
+INSERT INTO public.mobile_money_audit_trail (payment_type, payment_id, operator, phone_number, transaction_code, amount, created_by)
+VALUES ('participation_fee', :'fee_a_id', 'wave', '0000', 'RLS-TX', 1, :'athlete_user') RETURNING id AS momo_audit_id \gset
+INSERT INTO public.admin_audit_events (action_type, actor_id, description)
+VALUES ('settings_changed', :'athlete_user', 'RLS admin audit') RETURNING id AS admin_audit_id \gset
+INSERT INTO public.audit_logs (user_id, action_type, entity_type, description)
+VALUES (:'athlete_user', 'update', 'athlete', 'RLS own audit') RETURNING id AS own_audit_log_id \gset
+INSERT INTO public.audit_logs (user_id, action_type, entity_type, description)
+VALUES (:'club_user_a1', 'update', 'club', 'RLS other audit') RETURNING id AS other_audit_log_id \gset
+INSERT INTO public.audit_timeline_events (event_type, description)
+VALUES ('rls', 'RLS timeline') RETURNING id AS audit_timeline_id \gset
+INSERT INTO public.competition_workflow_audit_log (competition_id, to_step)
+VALUES (gen_random_uuid(), 'rls') RETURNING id AS workflow_audit_id \gset
 SET LOCAL session_replication_role = origin;
 
 -- Athlete: own profile and own private athlete record only.
@@ -642,6 +720,338 @@ FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
 INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email)
 VALUES (:'event_id', 'athlete', 'RLS public submission', 'rls-public@example.invalid');
 SELECT 'PASS|public registration form can still submit';
+
+-- Sensitive tables closed by 20261214_close_open_table_access.sql.
+RESET ROLE;
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read staff email verifications' ELSE 'FAIL|anonymous cannot read staff email verifications' END
+FROM public.staff_email_verifications;
+WITH changed AS (UPDATE public.staff_email_verifications SET verified_at = now() RETURNING id)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot modify staff email verifications' ELSE 'FAIL|anonymous cannot modify staff email verifications' END FROM changed;
+SELECT CASE WHEN public.confirm_staff_email_verification(:'staff_fixture_id', 'wrong-code') = 'invalid'
+  THEN 'PASS|staff email confirmation rejects a wrong code' ELSE 'FAIL|staff email confirmation rejects a wrong code' END;
+SELECT CASE WHEN public.confirm_staff_email_verification(:'staff_fixture_id', 'RLS-424242') = 'verified'
+  THEN 'PASS|staff email confirmation accepts the right code' ELSE 'FAIL|staff email confirmation accepts the right code' END;
+SELECT CASE WHEN public.confirm_staff_email_verification(:'staff_fixture_id', 'RLS-424242') = 'invalid'
+  THEN 'PASS|staff email confirmation code cannot be reused' ELSE 'FAIL|staff email confirmation code cannot be reused' END;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read registration payments' ELSE 'FAIL|anonymous cannot read registration payments' END
+FROM public.competition_entry_payments;
+WITH changed AS (UPDATE public.competition_entry_payments SET notes = 'x' RETURNING id)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot modify registration payments' ELSE 'FAIL|anonymous cannot modify registration payments' END FROM changed;
+INSERT INTO public.competition_entry_payments (entry_id, amount, payment_method, payment_ref)
+VALUES (:'fresh_entry_id', 1000, 'Mobile Money', 'RLS-PAY-NEW');
+SELECT 'PASS|public form can attach a payment to a new entry';
+DO $$
+DECLARE blocked boolean := false; old_entry uuid;
+BEGIN
+  SELECT id INTO old_entry FROM public.competition_public_entries WHERE submitter_email = 'rls-entry-old@example.invalid';
+  BEGIN
+    INSERT INTO public.competition_entry_payments (entry_id, amount) VALUES (old_entry, 1);
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous attached a payment to an old entry'; END IF;
+END $$;
+SELECT 'PASS|anonymous cannot attach a payment to an old entry';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read stage certificates' ELSE 'FAIL|anonymous cannot read stage certificates' END
+FROM public.stage_certificates;
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.stage_certificates (stage_id, participant_name, certificate_number)
+    VALUES (gen_random_uuid(), 'RLS forged', 'RLS-FORGED-' || gen_random_uuid());
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous created a stage certificate'; END IF;
+END $$;
+SELECT 'PASS|anonymous cannot create stage certificates';
+WITH changed AS (DELETE FROM public.stage_certificates RETURNING id)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot delete stage certificates' ELSE 'FAIL|anonymous cannot delete stage certificates' END FROM changed;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read the protest timeline' ELSE 'FAIL|anonymous cannot read the protest timeline' END
+FROM public.protest_resolution_timeline;
+WITH changed AS (DELETE FROM public.protest_resolution_timeline RETURNING id)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot delete the protest timeline' ELSE 'FAIL|anonymous cannot delete the protest timeline' END FROM changed;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read the bracket advancement log' ELSE 'FAIL|anonymous cannot read the bracket advancement log' END
+FROM public.bracket_advancement_log;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read the workflow audit log' ELSE 'FAIL|anonymous cannot read the workflow audit log' END
+FROM public.competition_workflow_audit_log;
+WITH changed AS (DELETE FROM public.competition_workflow_audit_log RETURNING id)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot delete the workflow audit log' ELSE 'FAIL|anonymous cannot delete the workflow audit log' END FROM changed;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read club finances' ELSE 'FAIL|anonymous cannot read club finances' END
+FROM (
+  SELECT id FROM public.club_budgets UNION ALL SELECT id FROM public.club_transactions
+  UNION ALL SELECT id FROM public.club_subscription_invoices UNION ALL SELECT id FROM public.club_members
+) rows;
+
+-- Athlete: own certificate, member row and audit rows only; no club internals.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'athlete_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own stage certificate' ELSE 'FAIL|athlete reads own stage certificate' END
+FROM public.stage_certificates WHERE id = :'own_certificate_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another stage certificate' ELSE 'FAIL|athlete cannot read another stage certificate' END
+FROM public.stage_certificates WHERE id = :'other_certificate_id';
+WITH changed AS (UPDATE public.stage_certificates SET status = status WHERE id = :'own_certificate_id' RETURNING id)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot edit own stage certificate' ELSE 'FAIL|athlete cannot edit own stage certificate' END FROM changed;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own club member row' ELSE 'FAIL|athlete reads own club member row' END
+FROM public.club_members WHERE id = :'member_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read club internals' ELSE 'FAIL|athlete cannot read club internals' END
+FROM (
+  SELECT id FROM public.club_budgets WHERE id IN (:'budget_a_id', :'budget_b_id')
+  UNION ALL SELECT id FROM public.club_transactions WHERE id IN (:'transaction_a_id', :'transaction_b_id')
+  UNION ALL SELECT id FROM public.club_subscription_invoices WHERE id IN (:'invoice_a_id', :'invoice_b_id')
+  UNION ALL SELECT id FROM public.club_subscription_plans WHERE id IN (:'plan_a_id', :'plan_b_id')
+  UNION ALL SELECT id FROM public.club_affiliations WHERE id IN (:'affiliation_a_id', :'affiliation_b_id')
+  UNION ALL SELECT id FROM public.club_documents WHERE id IN (:'club_doc_a_id', :'club_doc_b_id')
+  UNION ALL SELECT id FROM public.club_members WHERE id = :'member_b_id'
+  UNION ALL SELECT id FROM public.club_registration_documents WHERE id = :'reg_doc_a_id'
+) rows;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read medical, payment-decision or Mobile Money records' ELSE 'FAIL|athlete cannot read medical, payment-decision or Mobile Money records' END
+FROM (
+  SELECT id FROM public.medical_incidents WHERE id = :'medical_incident_id'
+  UNION ALL SELECT id FROM public.payment_validation_decisions WHERE id = :'payment_decision_id'
+  UNION ALL SELECT id FROM public.mobile_money_audit_trail WHERE id = :'momo_audit_id'
+) rows;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read admin audit journals' ELSE 'FAIL|athlete cannot read admin audit journals' END
+FROM (
+  SELECT id FROM public.admin_audit_events WHERE id = :'admin_audit_id'
+  UNION ALL SELECT id FROM public.audit_timeline_events WHERE id = :'audit_timeline_id'
+  UNION ALL SELECT id FROM public.competition_workflow_audit_log WHERE id = :'workflow_audit_id'
+  UNION ALL SELECT id FROM public.audit_logs WHERE id = :'other_audit_log_id'
+  UNION ALL SELECT id FROM public.protest_resolution_timeline WHERE id = :'protest_timeline_id'
+  UNION ALL SELECT id FROM public.bracket_advancement_log WHERE id = :'advancement_log_id'
+  UNION ALL SELECT id FROM public.staff_email_verifications WHERE id = :'staff_verification_id'
+  UNION ALL SELECT id FROM public.competition_entry_payments WHERE id = :'entry_payment_id'
+) rows;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own activity log rows' ELSE 'FAIL|athlete reads own activity log rows' END
+FROM public.audit_logs WHERE id = :'own_audit_log_id';
+INSERT INTO public.mobile_money_audit_trail (payment_type, payment_id, operator, phone_number, transaction_code, amount, created_by)
+VALUES ('athlete_renewal', gen_random_uuid(), 'wave', '0000', 'RLS-ATHLETE-TX', 1, :'athlete_user');
+INSERT INTO public.admin_audit_events (action_type, actor_id, description)
+VALUES ('settings_changed', :'athlete_user', 'RLS own admin audit');
+INSERT INTO public.audit_logs (user_id, action_type, entity_type, description)
+VALUES (:'athlete_user', 'update', 'athlete', 'RLS own audit insert');
+SELECT 'PASS|athlete can record own pending Mobile Money payment and own audit events';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.mobile_money_audit_trail (payment_type, payment_id, operator, phone_number, transaction_code, amount, created_by, validation_status, validated_by, validated_at)
+    VALUES ('athlete_renewal', gen_random_uuid(), 'wave', '0000', 'RLS-SELF-VALID', 1, auth.uid(), 'validated', auth.uid(), now());
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Athlete self-validated a Mobile Money payment'; END IF;
+END $$;
+SELECT 'PASS|athlete cannot self-validate a Mobile Money payment';
+DO $$
+DECLARE blocked boolean := false; other_user uuid;
+BEGIN
+  SELECT id INTO other_user FROM public.user_profiles WHERE id <> auth.uid() ORDER BY id LIMIT 1;
+  BEGIN
+    INSERT INTO public.admin_audit_events (action_type, actor_id, description)
+    VALUES ('settings_changed', other_user, 'RLS forged admin audit');
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Athlete wrote an audit event for another account'; END IF;
+END $$;
+SELECT 'PASS|athlete cannot write audit events for another account';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.medical_incidents (tatami_number, incident_type, affected_athlete_name, description)
+    VALUES (1, 'injury', 'RLS forged', 'RLS forged incident');
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Athlete created a medical incident'; END IF;
+END $$;
+SELECT 'PASS|athlete cannot create medical incidents';
+
+-- Club A: own club internals only.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT CASE WHEN count(*) = 7 THEN 'PASS|club reads its own budgets, transactions, invoices, plans, members, affiliations and documents' ELSE 'FAIL|club reads its own budgets, transactions, invoices, plans, members, affiliations and documents' END
+FROM (
+  SELECT id FROM public.club_budgets WHERE id = :'budget_a_id'
+  UNION ALL SELECT id FROM public.club_transactions WHERE id = :'transaction_a_id'
+  UNION ALL SELECT id FROM public.club_subscription_invoices WHERE id = :'invoice_a_id'
+  UNION ALL SELECT id FROM public.club_subscription_plans WHERE id = :'plan_a_id'
+  UNION ALL SELECT id FROM public.club_members WHERE id = :'member_a_id'
+  UNION ALL SELECT id FROM public.club_affiliations WHERE id = :'affiliation_a_id'
+  UNION ALL SELECT id FROM public.club_documents WHERE id = :'club_doc_a_id'
+) rows;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club internals' ELSE 'FAIL|club cannot read another club internals' END
+FROM (
+  SELECT id FROM public.club_budgets WHERE id IN (:'budget_b_id', :'legacy_budget_id')
+  UNION ALL SELECT id FROM public.club_transactions WHERE id = :'transaction_b_id'
+  UNION ALL SELECT id FROM public.club_subscription_invoices WHERE id = :'invoice_b_id'
+  UNION ALL SELECT id FROM public.club_subscription_plans WHERE id = :'plan_b_id'
+  UNION ALL SELECT id FROM public.club_members WHERE id = :'member_b_id'
+  UNION ALL SELECT id FROM public.club_affiliations WHERE id = :'affiliation_b_id'
+  UNION ALL SELECT id FROM public.club_documents WHERE id = :'club_doc_b_id'
+) rows;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads its own dossier documents' ELSE 'FAIL|club reads its own dossier documents' END
+FROM public.club_registration_documents WHERE id = :'reg_doc_a_id';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.club_registration_documents SET is_validated = true
+    WHERE document_name = 'RLS dossier document';
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club self-validated a dossier document'; END IF;
+END $$;
+SELECT 'PASS|club cannot validate its own dossier documents';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.club_registration_documents SET file_url = 'tampered-file'
+    WHERE document_name = 'RLS validated document';
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club replaced the file of a validated dossier document'; END IF;
+END $$;
+SELECT 'PASS|club cannot change a validated dossier document';
+WITH removed AS (
+  DELETE FROM public.club_registration_documents WHERE id = :'reg_doc_validated_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot delete a validated dossier document' ELSE 'FAIL|club cannot delete a validated dossier document' END FROM removed;
+WITH changed AS (
+  UPDATE public.club_registration_documents SET notes = 'RLS club note' WHERE id = :'reg_doc_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can still edit notes on a pending dossier document' ELSE 'FAIL|club can still edit notes on a pending dossier document' END FROM changed;
+INSERT INTO public.club_registration_documents (dossier_id, document_type, document_name, file_url, uploaded_by, parent_doc_id, version, is_latest)
+VALUES (:'dossier_a_id', 'certificat', 'RLS new version', 'new-version-file', :'club_user_a1', :'reg_doc_validated_id', 2, true);
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can upload a new version of a validated dossier document' ELSE 'FAIL|club can upload a new version of a validated dossier document' END
+FROM public.club_registration_documents
+WHERE id = :'reg_doc_validated_id' AND is_latest = false AND is_validated = true AND file_url = 'validated-file';
+WITH upd AS (
+  UPDATE public.club_transactions SET notes = notes WHERE id IN (:'transaction_a_id', :'transaction_b_id') RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 AND bool_and(id = :'transaction_a_id') THEN 'PASS|club can update only its own transactions' ELSE 'FAIL|club can update only its own transactions' END FROM upd;
+WITH removed AS (
+  DELETE FROM public.club_members WHERE id = :'member_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot delete another club member' ELSE 'FAIL|club cannot delete another club member' END FROM removed;
+WITH changed AS (
+  UPDATE public.club_affiliations SET fee_paid = true WHERE id = :'affiliation_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot edit its own affiliation' ELSE 'FAIL|club cannot edit its own affiliation' END FROM changed;
+INSERT INTO public.club_transactions (year, month, transaction_date, type, label, amount, created_by)
+VALUES (2026, 1, current_date, 'depense', 'RLS club insert without club', 5, :'club_user_a1');
+INSERT INTO public.club_members (full_name) VALUES ('RLS member without club');
+INSERT INTO public.club_documents (title, uploaded_by) VALUES ('RLS doc without club', :'club_user_a1');
+SELECT CASE WHEN count(*) = 3 THEN 'PASS|club inserts without club_id are attached to the club' ELSE 'FAIL|club inserts without club_id are attached to the club' END
+FROM (
+  SELECT club_id FROM public.club_transactions WHERE label = 'RLS club insert without club'
+  UNION ALL SELECT club_id FROM public.club_members WHERE full_name = 'RLS member without club'
+  UNION ALL SELECT club_id FROM public.club_documents WHERE title = 'RLS doc without club'
+) rows WHERE club_id = :'club_a_id';
+DO $$
+DECLARE blocked boolean := false; other_club uuid;
+BEGIN
+  SELECT id INTO other_club FROM public.clubs WHERE id <> public.ap_current_club_id() ORDER BY id LIMIT 1;
+  BEGIN
+    INSERT INTO public.club_budgets (club_id, year, month, label) VALUES (other_club, 2026, 1, 'RLS forged budget');
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club created a budget for another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot create a budget for another club';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read medical, Mobile Money or admin audit records' ELSE 'FAIL|club cannot read medical, Mobile Money or admin audit records' END
+FROM (
+  SELECT id FROM public.medical_incidents WHERE id = :'medical_incident_id'
+  UNION ALL SELECT id FROM public.payment_validation_decisions WHERE id = :'payment_decision_id'
+  UNION ALL SELECT id FROM public.mobile_money_audit_trail WHERE id = :'momo_audit_id'
+  UNION ALL SELECT id FROM public.admin_audit_events WHERE id = :'admin_audit_id'
+  UNION ALL SELECT id FROM public.audit_timeline_events WHERE id = :'audit_timeline_id'
+  UNION ALL SELECT id FROM public.stage_certificates WHERE id IN (:'own_certificate_id', :'other_certificate_id')
+  UNION ALL SELECT id FROM public.competition_entry_payments WHERE id = :'entry_payment_id'
+) rows;
+
+-- Club B account (reassigned to club B earlier in this transaction).
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'unlinked_club_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 4 THEN 'PASS|other club reads its own internals' ELSE 'FAIL|other club reads its own internals' END
+FROM (
+  SELECT id FROM public.club_budgets WHERE id = :'budget_b_id'
+  UNION ALL SELECT id FROM public.club_transactions WHERE id = :'transaction_b_id'
+  UNION ALL SELECT id FROM public.club_subscription_invoices WHERE id = :'invoice_b_id'
+  UNION ALL SELECT id FROM public.club_members WHERE id = :'member_b_id'
+) rows;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read first club internals or dossier documents' ELSE 'FAIL|other club cannot read first club internals or dossier documents' END
+FROM (
+  SELECT id FROM public.club_budgets WHERE id = :'budget_a_id'
+  UNION ALL SELECT id FROM public.club_transactions WHERE id = :'transaction_a_id'
+  UNION ALL SELECT id FROM public.club_subscription_invoices WHERE id = :'invoice_a_id'
+  UNION ALL SELECT id FROM public.club_documents WHERE id = :'club_doc_a_id'
+  UNION ALL SELECT id FROM public.club_registration_documents WHERE id = :'reg_doc_a_id'
+) rows;
+
+-- Legacy rows without a club stay visible to the club account that created them.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club creator keeps access to its legacy rows without club' ELSE 'FAIL|club creator keeps access to its legacy rows without club' END
+FROM public.club_budgets WHERE id = :'legacy_budget_id';
+
+-- Federation staff keeps cross-club access.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 16 THEN 'PASS|federation reads club internals across clubs' ELSE 'FAIL|federation reads club internals across clubs' END
+FROM (
+  SELECT id FROM public.club_budgets WHERE id IN (:'budget_a_id', :'budget_b_id', :'legacy_budget_id')
+  UNION ALL SELECT id FROM public.club_transactions WHERE id IN (:'transaction_a_id', :'transaction_b_id')
+  UNION ALL SELECT id FROM public.club_subscription_invoices WHERE id IN (:'invoice_a_id', :'invoice_b_id')
+  UNION ALL SELECT id FROM public.club_subscription_plans WHERE id IN (:'plan_a_id', :'plan_b_id')
+  UNION ALL SELECT id FROM public.club_members WHERE id IN (:'member_a_id', :'member_b_id')
+  UNION ALL SELECT id FROM public.club_affiliations WHERE id IN (:'affiliation_a_id', :'affiliation_b_id')
+  UNION ALL SELECT id FROM public.club_documents WHERE id IN (:'club_doc_a_id', :'club_doc_b_id')
+  UNION ALL SELECT id FROM public.club_registration_documents WHERE id = :'reg_doc_a_id'
+) rows;
+SELECT CASE WHEN count(*) = 13 THEN 'PASS|federation reads sensitive journals and records' ELSE 'FAIL|federation reads sensitive journals and records' END
+FROM (
+  SELECT id FROM public.staff_email_verifications WHERE id = :'staff_verification_id'
+  UNION ALL SELECT id FROM public.competition_entry_payments WHERE id = :'entry_payment_id'
+  UNION ALL SELECT id FROM public.stage_certificates WHERE id IN (:'own_certificate_id', :'other_certificate_id')
+  UNION ALL SELECT id FROM public.protest_resolution_timeline WHERE id = :'protest_timeline_id'
+  UNION ALL SELECT id FROM public.bracket_advancement_log WHERE id = :'advancement_log_id'
+  UNION ALL SELECT id FROM public.medical_incidents WHERE id = :'medical_incident_id'
+  UNION ALL SELECT id FROM public.payment_validation_decisions WHERE id = :'payment_decision_id'
+  UNION ALL SELECT id FROM public.mobile_money_audit_trail WHERE id = :'momo_audit_id'
+  UNION ALL SELECT id FROM public.admin_audit_events WHERE id = :'admin_audit_id'
+  UNION ALL SELECT id FROM public.audit_logs WHERE id = :'other_audit_log_id'
+  UNION ALL SELECT id FROM public.audit_timeline_events WHERE id = :'audit_timeline_id'
+  UNION ALL SELECT id FROM public.competition_workflow_audit_log WHERE id = :'workflow_audit_id'
+) rows;
+WITH changed AS (
+  UPDATE public.medical_incidents SET medical_notes = medical_notes WHERE id = :'medical_incident_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can update medical incidents' ELSE 'FAIL|federation can update medical incidents' END FROM changed;
+WITH changed AS (
+  UPDATE public.club_affiliations SET fee_paid = fee_paid WHERE id = :'affiliation_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can manage club affiliations' ELSE 'FAIL|federation can manage club affiliations' END FROM changed;
+INSERT INTO public.stage_certificates (stage_id, participant_name, certificate_number, created_by)
+VALUES (:'stage_fixture_id', 'RLS staff certificate', 'RLS-CERT-' || gen_random_uuid(), :'federation_user');
+INSERT INTO public.payment_validation_decisions (source_table, payment_id, operator, phone_number, transaction_code, amount, decision, decided_by)
+VALUES ('participation_fees', gen_random_uuid(), 'wave', '0000', 'RLS-STAFF-TX', 1, 'rejected', :'federation_user');
+SELECT 'PASS|federation can create certificates and payment decisions';
+WITH changed AS (
+  UPDATE public.club_registration_documents SET is_validated = true WHERE id = :'reg_doc_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can validate dossier documents' ELSE 'FAIL|federation can validate dossier documents' END FROM changed;
+
+RESET ROLE;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|legacy audit log insert rule for inactive staff is removed' ELSE 'FAIL|legacy audit log insert rule for inactive staff is removed' END
+FROM pg_policies WHERE schemaname = 'public' AND tablename = 'audit_logs' AND policyname = 'audit_logs_staff_insert';
 
 RESET ROLE;
 ROLLBACK;

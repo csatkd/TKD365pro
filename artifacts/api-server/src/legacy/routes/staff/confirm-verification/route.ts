@@ -12,41 +12,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'staffId and token are required' }, { status: 400 });
     }
 
-    const supabase = await createClient();
-
-    // Fetch the verification record
-    const { data: record, error: fetchError } = await supabase
-      .from('staff_email_verifications')
-      .select('*')
-      .eq('staff_id', staffId)
-      .eq('token', token)
-      .is('verified_at', null)
-      .single();
-
-    if (fetchError || !record) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(staffId))) {
       return NextResponse.json({ success: false, error: 'Code invalide ou introuvable.' }, { status: 400 });
     }
 
-    // Check expiry
-    if (new Date(record.expires_at) < new Date()) {
+    const supabase = await createClient();
+
+    // The verification table is staff-only under RLS; this public confirmation
+    // step goes through a database function that checks the code, marks it as
+    // used and flags the staff e-mail as verified in one transaction.
+    const { data: outcome, error: rpcError } = await supabase.rpc('confirm_staff_email_verification', {
+      p_staff_id: staffId,
+      p_token: String(token),
+    });
+
+    if (rpcError) throw rpcError;
+
+    if (outcome === 'expired') {
       return NextResponse.json({ success: false, error: 'Ce code a expiré. Veuillez en demander un nouveau.' }, { status: 400 });
     }
-
-    // Mark as verified
-    const { error: updateVerifError } = await supabase
-      .from('staff_email_verifications')
-      .update({ verified_at: new Date().toISOString() })
-      .eq('id', record.id);
-
-    if (updateVerifError) throw updateVerifError;
-
-    // Update federation_staff email_verified flag
-    const { error: updateStaffError } = await supabase
-      .from('federation_staff')
-      .update({ email_verified: true, updated_at: new Date().toISOString() })
-      .eq('id', staffId);
-
-    if (updateStaffError) throw updateStaffError;
+    if (outcome !== 'verified') {
+      return NextResponse.json({ success: false, error: 'Code invalide ou introuvable.' }, { status: 400 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (err: unknown) {
