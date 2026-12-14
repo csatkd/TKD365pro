@@ -233,6 +233,35 @@ async function checkPrerequisites(
     });
   }
 
+  if (targetPhase === 'archived') {
+    const { count: publishedResultsCount } = await supabase
+      .from('competition_final_results')
+      .select('id', { count: 'exact', head: true })
+      .eq('competition_id', competitionId)
+      .eq('publish_status', 'published');
+
+    checks.push({
+      key: 'has_published_results',
+      label: 'Résultats finaux officiellement publiés',
+      passed: (publishedResultsCount ?? 0) > 0,
+      detail: `${publishedResultsCount ?? 0} résultat(s) publié(s)`,
+    });
+
+    const { count: winnersCount } = await supabase
+      .from('competition_final_results')
+      .select('id', { count: 'exact', head: true })
+      .eq('competition_id', competitionId)
+      .eq('publish_status', 'published')
+      .eq('final_rank', 1);
+
+    checks.push({
+      key: 'has_category_winner',
+      label: 'Au moins une catégorie avec vainqueur publié',
+      passed: (winnersCount ?? 0) > 0,
+      detail: `${winnersCount ?? 0} vainqueur(s) enregistré(s)`,
+    });
+  }
+
   const passed = checks.length === 0 || checks.every(c => c.passed);
   return { passed, checks };
 }
@@ -393,8 +422,9 @@ export async function POST(req: NextRequest) {
     const phaseConfig = PHASE_CONFIG[currentPhase];
     const isAllowedForward = phaseConfig.allowedNext.includes(target_phase);
     const isAllowedBack = phaseConfig.allowedPrev.includes(target_phase);
+    const allowForce = Boolean(force) && target_phase !== 'published' && target_phase !== 'archived';
 
-    if (!isAllowedForward && !isAllowedBack && !force) {
+    if (!isAllowedForward && !isAllowedBack && !allowForce) {
       const allowed = [...phaseConfig.allowedNext, ...phaseConfig.allowedPrev]
         .map(p => PHASE_LABELS[p])
         .join(', ') || 'aucune';
@@ -413,7 +443,7 @@ export async function POST(req: NextRequest) {
       const { passed, checks } = await checkPrerequisites(supabase, competition_id, target_phase);
       prerequisiteChecks = checks;
 
-      if (!passed && !force) {
+      if (!passed && !allowForce) {
         const failedChecks = checks.filter(c => !c.passed);
         return NextResponse.json(
           {
