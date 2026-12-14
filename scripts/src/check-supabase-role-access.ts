@@ -79,15 +79,63 @@ VALUES (:'coach_test_user', :'athlete_a_id', true);
 INSERT INTO public.coach_athlete_roster (coach_id, athlete_id, is_active)
 VALUES (:'club_user_b', :'athlete_b_id', true);
 
+INSERT INTO public.competitions (name)
+VALUES ('RLS published competition')
+RETURNING id AS published_comp_id \gset
+INSERT INTO public.competition_workflow_states (competition_id, phase)
+VALUES (:'published_comp_id', 'published');
+INSERT INTO public.competitions (name)
+VALUES ('RLS unpublished competition')
+RETURNING id AS unpublished_comp_id \gset
+INSERT INTO public.competition_workflow_states (competition_id)
+VALUES (:'unpublished_comp_id');
+
 INSERT INTO public.athlete_competition_entries (
-  athlete_id, competition_name, medical_cert_url, payment_proof_url,
+  athlete_id, competition_id, competition_name, medical_cert_url, payment_proof_url,
   submitted_by_user_id, submitted_by_role
 )
 VALUES (
-  :'athlete_a_id', 'RLS test competition A', 'private-medical-a', 'private-payment-a',
+  :'athlete_a_id', :'published_comp_id', 'RLS test competition A', 'private-medical-a', 'private-payment-a',
   :'athlete_user', 'athlete'
 )
 RETURNING id AS entry_a_id \gset
+INSERT INTO public.athlete_competition_entries (
+  athlete_id, competition_id, competition_name
+)
+VALUES (:'athlete_a_id', :'unpublished_comp_id', 'RLS unpublished competition A')
+RETURNING id AS unpublished_entry_a_id \gset
+INSERT INTO public.competition_final_results (
+  competition_id, category_name, athlete_name, final_rank, publish_status
+)
+VALUES (:'published_comp_id', 'RLS Cat', 'RLS Published Athlete', 1, 'published')
+RETURNING id AS published_final_result_id \gset
+INSERT INTO public.competition_final_results (
+  competition_id, category_name, athlete_name, final_rank, publish_status
+)
+VALUES (:'unpublished_comp_id', 'RLS Cat', 'RLS Draft Athlete', 1, 'draft')
+RETURNING id AS unpublished_final_result_id \gset
+INSERT INTO public.kyorugi_final_results (
+  competition_id, registration_id, category_name, athlete_name, final_rank
+)
+VALUES (:'published_comp_id', gen_random_uuid(), 'RLS Cat', 'RLS Published Kyorugi', 1);
+INSERT INTO public.kyorugi_final_results (
+  competition_id, registration_id, category_name, athlete_name, final_rank
+)
+VALUES (:'unpublished_comp_id', gen_random_uuid(), 'RLS Cat', 'RLS Unpublished Kyorugi', 1);
+INSERT INTO public.club_medal_leaderboard (competition_id, club_name, gold_medals)
+VALUES (:'published_comp_id', 'RLS Published Club', 1)
+RETURNING id AS published_club_medal_id \gset
+INSERT INTO public.club_medal_leaderboard (competition_id, club_name, gold_medals)
+VALUES (:'unpublished_comp_id', 'RLS Unpublished Club', 1)
+RETURNING id AS unpublished_club_medal_id \gset
+INSERT INTO public.post_competition_rankings (
+  competition_id, discipline, category, athlete_name, final_rank, ranking_points, season
+)
+VALUES (:'published_comp_id', 'Kyorugi', 'RLS-Published-Cat', 'RLS Published Ranked', 1, 100, '2026');
+INSERT INTO public.post_competition_rankings (
+  competition_id, discipline, category, athlete_name, final_rank, ranking_points, season
+)
+VALUES (:'unpublished_comp_id', 'Kyorugi', 'RLS-Unpublished-Cat', 'RLS Unpublished Ranked', 1, 100, '2026');
 INSERT INTO public.athlete_competition_entries (
   athlete_id, competition_name, medical_cert_url, payment_proof_url
 )
@@ -710,6 +758,24 @@ SELECT CASE WHEN count(*) = 0 THEN 'PASS|private athlete profiles are absent fro
 FROM public.public_athlete_profiles WHERE id = :'athlete_b_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|public view returns public competition result' ELSE 'FAIL|public view returns public competition result' END
 FROM public.public_athlete_competition_results WHERE id = :'entry_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|public view hides unpublished competition result' ELSE 'FAIL|public view hides unpublished competition result' END
+FROM public.public_athlete_competition_results WHERE id = :'unpublished_entry_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|anonymous reads published competition final result' ELSE 'FAIL|anonymous reads published competition final result' END
+FROM public.competition_final_results WHERE id = :'published_final_result_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read unpublished competition final result' ELSE 'FAIL|anonymous cannot read unpublished competition final result' END
+FROM public.competition_final_results WHERE id = :'unpublished_final_result_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|official standings view returns published discipline result' ELSE 'FAIL|official standings view returns published discipline result' END
+FROM public.official_final_standings WHERE competition_id = :'published_comp_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|official standings view hides unpublished discipline result' ELSE 'FAIL|official standings view hides unpublished discipline result' END
+FROM public.official_final_standings WHERE competition_id = :'unpublished_comp_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|anonymous reads published club medal leaderboard' ELSE 'FAIL|anonymous reads published club medal leaderboard' END
+FROM public.club_medal_leaderboard WHERE id = :'published_club_medal_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read unpublished club medal leaderboard' ELSE 'FAIL|anonymous cannot read unpublished club medal leaderboard' END
+FROM public.club_medal_leaderboard WHERE id = :'unpublished_club_medal_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|national rankings view returns published ranking' ELSE 'FAIL|national rankings view returns published ranking' END
+FROM public.national_rankings WHERE category = 'RLS-Published-Cat';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|national rankings view hides unpublished ranking' ELSE 'FAIL|national rankings view hides unpublished ranking' END
+FROM public.national_rankings WHERE category = 'RLS-Unpublished-Cat';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|public view omits medical and payment proofs' ELSE 'FAIL|public view omits medical and payment proofs' END
 FROM public.public_athlete_competition_results
 WHERE id = :'entry_a_id'
