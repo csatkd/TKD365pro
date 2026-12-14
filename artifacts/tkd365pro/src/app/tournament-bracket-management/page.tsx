@@ -98,6 +98,12 @@ interface AthleteForm {
   age_category: string;
 }
 
+interface WeighedInCategory {
+  key: string;
+  label: string;
+  athletes: AthleteForm[];
+}
+
 type ActiveTab = 'brackets' | 'tracker' | 'tatamis' | 'overview';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -262,6 +268,11 @@ export default function TournamentBracketManagementPage() {
   const [directory, setDirectory] = useState<DirectoryAthlete[]>([]);
   const [pickerRow, setPickerRow] = useState<number | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
+  const [weighedInCategories, setWeighedInCategories] = useState<WeighedInCategory[]>([]);
+  const [selectedWeighedInCategory, setSelectedWeighedInCategory] = useState('');
+  const [weighedInLoading, setWeighedInLoading] = useState(false);
+  const [weighedInError, setWeighedInError] = useState('');
+  const [weighedInSkippedCount, setWeighedInSkippedCount] = useState(0);
 
   // Seed editing (existing brackets)
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
@@ -434,6 +445,104 @@ export default function TournamentBracketManagementPage() {
     init();
   }, [loadCompetitions, loadDirectory]);
 
+  // Kyorugi brackets should start from approved registrations whose weigh-in
+  // confirmed a category, not the athlete directory's stale profile weight.
+  useEffect(() => {
+    if (!showNewBracket || newBracket.discipline !== 'kyorugi' || !newBracket.competition_id) {
+      setWeighedInCategories([]);
+      setSelectedWeighedInCategory('');
+      setWeighedInError('');
+      setWeighedInSkippedCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const loadWeighedInEntries = async () => {
+      setWeighedInLoading(true);
+      setWeighedInError('');
+      setWeighedInSkippedCount(0);
+      try {
+        const { data, error } = await supabase
+          .from('athlete_competition_entries')
+          .select(`
+            id,
+            athlete_id,
+            entry_status,
+            admin_approval_status,
+            discipline,
+            weigh_in_status,
+            weigh_in_category_confirmed,
+            category:competition_categories!athlete_competition_entries_category_id_fkey (
+              age_group,
+              gender
+            ),
+            athlete:athletes!athlete_competition_entries_athlete_id_fkey (
+              name,
+              club,
+              belt,
+              status,
+              gender
+            )
+          `)
+          .eq('competition_id', newBracket.competition_id)
+          .eq('weigh_in_status', 'passed')
+          .ilike('discipline', 'kyorugi')
+          .limit(1000);
+
+        if (error) throw error;
+
+        const groups = new Map<string, WeighedInCategory>();
+        let skipped = 0;
+        for (const row of (data ?? []) as any[]) {
+          const athlete = Array.isArray(row.athlete) ? row.athlete[0] : row.athlete;
+          const category = Array.isArray(row.category) ? row.category[0] : row.category;
+          const statuses = [row.entry_status, row.admin_approval_status]
+            .map((status) => String(status ?? '').toLowerCase());
+          const isApproved = statuses.some((status) => status === 'approved' || status === 'confirmed');
+          const isRejected = statuses.includes('rejected');
+          const weightCategory = String(row.weigh_in_category_confirmed ?? '').trim();
+          const ageCategory = String(category?.age_group ?? '').trim();
+          const gender = String(category?.gender ?? athlete?.gender ?? '').trim().toUpperCase();
+
+          if (!athlete || athlete.status !== 'actif' || !isApproved || isRejected || !weightCategory || !ageCategory || !gender) {
+            skipped += 1;
+            continue;
+          }
+
+          const genderLabel = gender === 'H' ? 'Hommes' : gender === 'F' ? 'Femmes' : gender;
+          const label = `${ageCategory} · ${genderLabel} · ${weightCategory}`;
+          const key = JSON.stringify([ageCategory, gender, weightCategory]);
+          const group = groups.get(key) ?? { key, label, athletes: [] };
+          const athleteId = String(row.athlete_id);
+          if (!group.athletes.some((candidate) => candidate.athlete_id === athleteId)) {
+            group.athletes.push({
+              athlete_id: athleteId,
+              athlete_name: String(athlete.name ?? ''),
+              athlete_club: String(athlete.club ?? ''),
+              belt_rank: BELT_ID_TO_RANK[String(athlete.belt ?? '').toLowerCase()] ?? 'Ceinture Blanche',
+              weight_category: weightCategory,
+              age_category: ageCategory,
+            });
+          }
+          groups.set(key, group);
+        }
+
+        if (!cancelled) {
+          setWeighedInCategories([...groups.values()].sort((a, b) => a.label.localeCompare(b.label, 'fr')));
+          setWeighedInSkippedCount(skipped);
+          setSelectedWeighedInCategory('');
+        }
+      } catch (e: any) {
+        if (!cancelled) setWeighedInError(e?.message || 'Impossible de charger les pesées confirmées.');
+      } finally {
+        if (!cancelled) setWeighedInLoading(false);
+      }
+    };
+
+    loadWeighedInEntries();
+    return () => { cancelled = true; };
+  }, [showNewBracket, newBracket.discipline, newBracket.competition_id, supabase]);
+
   useEffect(() => {
     if (!selectedCompId) return;
     loadSessions(selectedCompId);
@@ -463,7 +572,7 @@ export default function TournamentBracketManagementPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tatami_sessions', filter: `competition_id=eq.${selectedCompId}` }, () => {
         loadTatamis(selectedCompId);
       })
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         setRealtimeStatus(status === 'SUBSCRIBED' ? 'connected' : 'disconnected');
       });
     return () => { supabase.removeChannel(channel); };
@@ -474,11 +583,36 @@ export default function TournamentBracketManagementPage() {
   const handleCreateBracket = async () => {
     if (!newBracket.category_name.trim()) { showToast('Nom de catégorie requis', 'error'); return; }
     if (!newBracket.competition_id) { showToast('Sélectionnez une compétition', 'error'); return; }
-    const validAthletes = athleteForms.filter(a => a.athlete_name.trim());
+    if (newBracket.discipline === 'kyorugi' && weighedInLoading) {
+      showToast('Attendez la fin du chargement des inscriptions pesées.', 'error');
+      return;
+    }
+    let validAthletes = athleteForms.filter(a => a.athlete_name.trim());
     if (validAthletes.length < 2) { showToast('Minimum 2 athlètes requis', 'error'); return; }
     if (validAthletes.some(a => !a.athlete_id)) { showToast('Chaque athlète doit être lié à un enregistrement de l\'annuaire', 'error'); return; }
     const linkedIds = validAthletes.map(a => a.athlete_id as string);
     if (new Set(linkedIds).size !== linkedIds.length) { showToast('Un athlète apparaît plusieurs fois dans la liste', 'error'); return; }
+
+    if (newBracket.discipline === 'kyorugi' && weighedInCategories.length > 0) {
+      const category = weighedInCategories.find(item => item.key === selectedWeighedInCategory);
+      if (!category) {
+        showToast('Choisissez une catégorie issue des pesées confirmées.', 'error');
+        return;
+      }
+      const officialEntries = new Map(category.athletes.map(athlete => [athlete.athlete_id, athlete]));
+      if (validAthletes.some(athlete => !athlete.athlete_id || !officialEntries.has(athlete.athlete_id))) {
+        showToast('Chaque athlète Kyorugi doit avoir une inscription approuvée et une pesée validée dans cette catégorie.', 'error');
+        return;
+      }
+      validAthletes = validAthletes.map(athlete => {
+        const officialEntry = officialEntries.get(athlete.athlete_id as string)!;
+        return {
+          ...athlete,
+          weight_category: officialEntry.weight_category,
+          age_category: officialEntry.age_category,
+        };
+      });
+    }
 
     const seeds = autoSeedAthletes(validAthletes, newBracket.seeding_method);
     const matchupCount = Math.ceil(seeds.length / 2);
@@ -535,6 +669,7 @@ export default function TournamentBracketManagementPage() {
         'success'
       );
       setShowNewBracket(false);
+      setSelectedWeighedInCategory('');
       setAthleteForms([{ ...EMPTY_ATHLETE }]);
       setNewBracket(p => ({ ...p, category_name: '', generation_notes: '' }));
       await loadSessions(newBracket.competition_id);
@@ -828,8 +963,17 @@ export default function TournamentBracketManagementPage() {
 
   const handleCompChange = (compId: string) => {
     setSelectedCompId(compId);
-    setNewBracket(p => ({ ...p, competition_id: compId }));
+    setNewBracket(p => ({ ...p, competition_id: compId, category_name: '' }));
     setNewTatami(p => ({ ...p, competition_id: compId }));
+    setSelectedWeighedInCategory('');
+    setAthleteForms([{ ...EMPTY_ATHLETE }]);
+  };
+
+  const closeNewBracketForm = () => {
+    setShowNewBracket(false);
+    setSelectedWeighedInCategory('');
+    setAthleteForms([{ ...EMPTY_ATHLETE }]);
+    setNewBracket(p => ({ ...p, category_name: '', generation_notes: '' }));
   };
 
   const toggleExpand = (idx: number) => {
@@ -973,7 +1117,7 @@ export default function TournamentBracketManagementPage() {
                       <Shuffle size={16} className="text-primary-600" />
                       <span className="font-700 text-navy-900 text-sm">Nouveau Bracket — Auto-Seeding</span>
                     </div>
-                    <button onClick={() => setShowNewBracket(false)} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors">
+                    <button onClick={closeNewBracketForm} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors">
                       <X size={16} />
                     </button>
                   </div>
@@ -986,7 +1130,13 @@ export default function TournamentBracketManagementPage() {
                           {DISCIPLINES.map(d => (
                             <button
                               key={d.value}
-                              onClick={() => setNewBracket(p => ({ ...p, discipline: d.value }))}
+                              onClick={() => {
+                                if (newBracket.discipline !== d.value) {
+                                  setSelectedWeighedInCategory('');
+                                  setAthleteForms([{ ...EMPTY_ATHLETE }]);
+                                }
+                                setNewBracket(p => ({ ...p, discipline: d.value, category_name: '' }));
+                              }}
                               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-600 transition-all ${newBracket.discipline === d.value ? `${d.bg} ${d.color} ${d.border}` : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'}`}
                             >
                               {d.icon}{d.label}
@@ -996,13 +1146,54 @@ export default function TournamentBracketManagementPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-600 text-slate-600 mb-1.5">Catégorie *</label>
-                        <input
-                          type="text"
-                          value={newBracket.category_name}
-                          onChange={e => setNewBracket(p => ({ ...p, category_name: e.target.value }))}
-                          placeholder="ex: -68kg Seniors H"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300"
-                        />
+                        {newBracket.discipline === 'kyorugi' && weighedInCategories.length > 0 ? (
+                          <>
+                            <select
+                              value={selectedWeighedInCategory}
+                              onChange={e => {
+                                const group = weighedInCategories.find(category => category.key === e.target.value);
+                                setSelectedWeighedInCategory(e.target.value);
+                                setNewBracket(p => ({ ...p, category_name: group?.label ?? '' }));
+                                setAthleteForms(group?.athletes.map(athlete => ({ ...athlete })) ?? [{ ...EMPTY_ATHLETE }]);
+                              }}
+                              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300"
+                            >
+                              <option value="">Choisir une catégorie pesée…</option>
+                              {weighedInCategories.map(category => (
+                                <option key={category.key} value={category.key}>
+                                  {category.label} ({category.athletes.length})
+                                </option>
+                              ))}
+                            </select>
+                            <p className="text-xs text-emerald-700 mt-1.5">
+                              Catégories issues des inscriptions approuvées avec pesée validée.
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <input
+                              type="text"
+                              value={newBracket.category_name}
+                              onChange={e => setNewBracket(p => ({ ...p, category_name: e.target.value }))}
+                              placeholder="ex: -68kg Seniors H"
+                              className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300"
+                            />
+                            {newBracket.discipline === 'kyorugi' && (
+                              <p className={`text-xs mt-1.5 ${weighedInError ? 'text-red-600' : 'text-amber-700'}`}>
+                                {weighedInLoading
+                                  ? 'Chargement des inscriptions pesées…'
+                                  : weighedInError
+                                    ? `Chargement des pesées impossible : ${weighedInError}`
+                                    : 'Aucune inscription approuvée avec catégorie de pesée confirmée. Saisie manuelle disponible.'}
+                              </p>
+                            )}
+                          </>
+                        )}
+                        {newBracket.discipline === 'kyorugi' && weighedInSkippedCount > 0 && (
+                          <p className="text-xs text-amber-700 mt-1">
+                            {weighedInSkippedCount} inscription(s) ignorée(s) : approbation, profil actif ou catégorie complète manquants.
+                          </p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-xs font-600 text-slate-600 mb-1.5">Méthode de seeding</label>
@@ -1032,9 +1223,11 @@ export default function TournamentBracketManagementPage() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-xs font-600 text-slate-600">Athlètes ({athleteForms.filter(a => a.athlete_name.trim()).length} sélectionnés · {athleteForms.filter(a => a.athlete_id).length} liés)</label>
-                        <button onClick={addAthleteRow} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-600 hover:bg-slate-200 transition-colors">
-                          <Plus size={12} />Ajouter
-                        </button>
+                        {!(newBracket.discipline === 'kyorugi' && selectedWeighedInCategory) && (
+                          <button onClick={addAthleteRow} className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-600 hover:bg-slate-200 transition-colors">
+                            <Plus size={12} />Ajouter
+                          </button>
+                        )}
                       </div>
                       <div className="rounded-xl border border-slate-200 overflow-hidden">
                         <div className="overflow-x-auto">
@@ -1053,8 +1246,10 @@ export default function TournamentBracketManagementPage() {
                                     <div className="relative">
                                       <button
                                         type="button"
+                                        disabled={newBracket.discipline === 'kyorugi' && Boolean(selectedWeighedInCategory)}
                                         onClick={() => { setPickerRow(pickerRow === idx ? null : idx); setPickerQuery(''); }}
-                                        className={`w-full flex items-center gap-1.5 px-2 py-1 rounded border text-xs text-left focus:outline-none focus:ring-1 focus:ring-primary-300 ${a.athlete_id ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-400'}`}
+                                        className={`w-full flex items-center gap-1.5 px-2 py-1 rounded border text-xs text-left focus:outline-none focus:ring-1 focus:ring-primary-300 disabled:cursor-not-allowed ${a.athlete_id ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 text-slate-400'}`}
+                                        title={selectedWeighedInCategory ? 'Athlète lié à une inscription pesée confirmée' : undefined}
                                       >
                                         {a.athlete_id ? <Link2 size={11} className="shrink-0" /> : <Search size={11} className="shrink-0" />}
                                         <span className="truncate">{a.athlete_name || 'Choisir un athlète…'}</span>
@@ -1118,10 +1313,10 @@ export default function TournamentBracketManagementPage() {
                                     </select>
                                   </td>
                                   <td className="px-3 py-2">
-                                    <input type="text" value={a.weight_category} onChange={e => updateAthleteRow(idx, 'weight_category', e.target.value)} placeholder="-68kg" className="w-full px-2 py-1 rounded border border-slate-200 text-xs text-navy-800 focus:outline-none focus:ring-1 focus:ring-primary-300" />
+                                    <input type="text" value={a.weight_category} onChange={e => updateAthleteRow(idx, 'weight_category', e.target.value)} placeholder="-68kg" disabled={newBracket.discipline === 'kyorugi' && Boolean(selectedWeighedInCategory)} className="w-full px-2 py-1 rounded border border-slate-200 text-xs text-navy-800 focus:outline-none focus:ring-1 focus:ring-primary-300 disabled:bg-slate-100 disabled:text-slate-500" />
                                   </td>
                                   <td className="px-3 py-2">
-                                    <input type="text" value={a.age_category} onChange={e => updateAthleteRow(idx, 'age_category', e.target.value)} placeholder="Senior" className="w-full px-2 py-1 rounded border border-slate-200 text-xs text-navy-800 focus:outline-none focus:ring-1 focus:ring-primary-300" />
+                                    <input type="text" value={a.age_category} onChange={e => updateAthleteRow(idx, 'age_category', e.target.value)} placeholder="Senior" disabled={newBracket.discipline === 'kyorugi' && Boolean(selectedWeighedInCategory)} className="w-full px-2 py-1 rounded border border-slate-200 text-xs text-navy-800 focus:outline-none focus:ring-1 focus:ring-primary-300 disabled:bg-slate-100 disabled:text-slate-500" />
                                   </td>
                                   <td className="px-3 py-2">
                                     {athleteForms.length > 1 && (
@@ -1182,8 +1377,8 @@ export default function TournamentBracketManagementPage() {
                     )}
 
                     <div className="flex justify-end gap-2">
-                      <button onClick={() => setShowNewBracket(false)} className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-600 text-slate-600 hover:bg-slate-50 transition-colors">Annuler</button>
-                      <button onClick={handleCreateBracket} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-colors">
+                      <button onClick={closeNewBracketForm} className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-600 text-slate-600 hover:bg-slate-50 transition-colors">Annuler</button>
+                      <button onClick={handleCreateBracket} disabled={newBracket.discipline === 'kyorugi' && weighedInLoading} className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                         <Shuffle size={14} />Générer le bracket
                       </button>
                     </div>
