@@ -513,7 +513,7 @@ export default function StaffMobileMoneyValidationPage() {
       const { error: updateErr } = await supabase
         .from('participation_fees')
         .update({
-          payment_status: 'paid',
+          payment_status: 'payé',
           validated_by: user.id,
           validated_at: new Date().toISOString(),
           rejection_reason: null,
@@ -577,7 +577,7 @@ export default function StaffMobileMoneyValidationPage() {
       const { error: updateErr } = await supabase
         .from('participation_fees')
         .update({
-          payment_status: 'pending_verification',
+          payment_status: 'annulé',
           validated_by: user.id,
           validated_at: new Date().toISOString(),
           rejection_reason: reason,

@@ -4,10 +4,11 @@
  *
  * Pour chaque chaîne `supabase.from('<table>')...` trouvée dans
  * artifacts/tkd365pro/src, le script reconstruit une requête REST GET
- * (`limit=0`) avec : le `select`, les colonnes écrites par insert/update/upsert,
- * les filtres (eq, in, ilike, or, …) et les tris. PostgREST renvoie une erreur
- * si une table, une colonne, une relation ou une valeur d'enum n'existe pas.
- * Aucune ligne n'est lue ni modifiée.
+ * (`limit=0`) avec : le `select`, les colonnes et valeurs littérales statiques
+ * écrites par insert/update/upsert (sondées en `eq.<val>`), les filtres
+ * (eq, in, ilike, or, …) et les tris. PostgREST renvoie une erreur si une
+ * table, une colonne, une relation, une valeur d'enum ou un type (UUID, entier…)
+ * ne correspond pas au schéma. Aucune ligne n'est lue ni modifiée.
  *
  * Usage : pnpm --filter @workspace/scripts run check:supabase-queries
  * Env    : SUPABASE_URL (ou VITE_SUPABASE_URL), SUPABASE_ANON_KEY (ou VITE_SUPABASE_ANON_KEY)
@@ -52,6 +53,19 @@ function walkFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+function unwrap(node: ts.Expression): ts.Expression {
+  let cur = node;
+  while (true) {
+    if (ts.isParenthesizedExpression(cur)) cur = cur.expression;
+    else if (ts.isAsExpression(cur)) cur = cur.expression;
+    else if (ts.isSatisfiesExpression(cur)) cur = cur.expression;
+    else if (ts.isNonNullExpression(cur)) cur = cur.expression;
+    else if (ts.isTypeAssertionExpression(cur)) cur = cur.expression;
+    else break;
+  }
+  return cur;
+}
+
 function str(node: ts.Expression | undefined): string | undefined {
   if (!node) return undefined;
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
@@ -61,16 +75,45 @@ function str(node: ts.Expression | undefined): string | undefined {
 /** Literal scalar value usable in a PostgREST filter, or undefined if dynamic. */
 function literal(node: ts.Expression | undefined): string | undefined {
   if (!node) return undefined;
-  const s = str(node);
+  const n = unwrap(node);
+  const s = str(n);
   if (s !== undefined) return s;
-  if (ts.isNumericLiteral(node)) return node.text;
-  if (node.kind === ts.SyntaxKind.TrueKeyword) return "true";
-  if (node.kind === ts.SyntaxKind.FalseKeyword) return "false";
-  if (node.kind === ts.SyntaxKind.NullKeyword) return "null";
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(node.operand)) {
-    return `-${node.operand.text}`;
+  if (ts.isNumericLiteral(n)) return n.text;
+  if (n.kind === ts.SyntaxKind.TrueKeyword) return "true";
+  if (n.kind === ts.SyntaxKind.FalseKeyword) return "false";
+  if (n.kind === ts.SyntaxKind.NullKeyword) return "null";
+  if (ts.isPrefixUnaryExpression(n) && n.operator === ts.SyntaxKind.MinusToken && ts.isNumericLiteral(n.operand)) {
+    return `-${n.operand.text}`;
   }
   return undefined;
+}
+
+/**
+ * Extract all static non-null scalar literals from a write-payload expression,
+ * including branches of ternaries (`c ? 'a' : 'b'`) and fallbacks (`x || 'a'`, `x ?? 'a'`).
+ * Null is skipped because PostgREST `eq.null` parses "null" as a string rather than SQL NULL.
+ */
+function extractStaticLiterals(node: ts.Expression | undefined, out: string[] = []): string[] {
+  if (!node) return out;
+  const n = unwrap(node);
+  if (n.kind === ts.SyntaxKind.NullKeyword) return out;
+  const lit = literal(n);
+  if (lit !== undefined) {
+    out.push(lit);
+    return out;
+  }
+  if (ts.isConditionalExpression(n)) {
+    extractStaticLiterals(n.whenTrue, out);
+    extractStaticLiterals(n.whenFalse, out);
+  } else if (
+    ts.isBinaryExpression(n) &&
+    (n.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+      n.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+  ) {
+    extractStaticLiterals(n.left, out);
+    extractStaticLiterals(n.right, out);
+  }
+  return out;
 }
 
 /** Same whitespace stripping supabase-js applies to select strings. */
@@ -92,15 +135,45 @@ function quoteListValue(v: string): string {
 
 function objectKeys(node: ts.Expression | undefined): string[] {
   if (!node) return [];
-  if (ts.isArrayLiteralExpression(node)) return objectKeys(node.elements[0] as ts.Expression | undefined);
-  if (!ts.isObjectLiteralExpression(node)) return [];
+  const n = unwrap(node);
+  if (ts.isArrayLiteralExpression(n)) return objectKeys(n.elements[0] as ts.Expression | undefined);
+  if (!ts.isObjectLiteralExpression(n)) return [];
   const keys: string[] = [];
-  for (const p of node.properties) {
+  for (const p of n.properties) {
     if ((ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name) {
       if (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) keys.push(p.name.text);
     }
   }
   return keys;
+}
+
+function extractWritePayload(
+  node: ts.Expression | undefined,
+  cols: string[] = [],
+  literalValues: [string, string][] = [],
+): { cols: string[]; literalValues: [string, string][] } {
+  if (!node) return { cols, literalValues };
+  const n = unwrap(node);
+  if (ts.isArrayLiteralExpression(n)) {
+    for (const el of n.elements) {
+      if (ts.isSpreadElement(el)) continue;
+      extractWritePayload(el as ts.Expression, cols, literalValues);
+    }
+    return { cols, literalValues };
+  }
+  if (!ts.isObjectLiteralExpression(n)) return { cols, literalValues };
+  for (const p of n.properties) {
+    if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+      const key = p.name.text;
+      cols.push(key);
+      for (const val of extractStaticLiterals(p.initializer)) {
+        literalValues.push([key, val]);
+      }
+    } else if (ts.isShorthandPropertyAssignment(p)) {
+      cols.push(p.name.text);
+    }
+  }
+  return { cols, literalValues };
 }
 
 const SIMPLE_OPS = new Set(["eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is"]);
@@ -131,7 +204,11 @@ function buildProbe(table: string, fromCall: ts.CallExpression): Probe {
       const s = str(a0);
       select = s !== undefined ? cleanSelect(s) : "*";
     } else if (method === "insert" || method === "update" || method === "upsert") {
-      writtenCols.push(...objectKeys(a0));
+      const { cols, literalValues } = extractWritePayload(a0);
+      writtenCols.push(...cols);
+      for (const [c, v] of literalValues) {
+        filters.push([c, `eq.${v}`]);
+      }
     } else if (SIMPLE_OPS.has(method) && col) {
       const v = literal(a1);
       if (v !== undefined) filters.push([col, `${method}.${v}`]);
@@ -177,7 +254,17 @@ function buildProbe(table: string, fromCall: ts.CallExpression): Probe {
   let finalSelect = select ?? "*";
   if (writtenCols.length > 0) finalSelect = [finalSelect, ...new Set(writtenCols)].join(",");
 
-  const params: [string, string][] = [["select", finalSelect], ...filters];
+  const seenFilters = new Set<string>();
+  const dedupedFilters: [string, string][] = [];
+  for (const pair of filters) {
+    const k = `${pair[0]}\u0000${pair[1]}`;
+    if (!seenFilters.has(k)) {
+      seenFilters.add(k);
+      dedupedFilters.push(pair);
+    }
+  }
+
+  const params: [string, string][] = [["select", finalSelect], ...dedupedFilters];
   if (orders.length > 0) params.push(["order", orders.join(",")]);
   params.push(["limit", "0"]);
   return { table, params };

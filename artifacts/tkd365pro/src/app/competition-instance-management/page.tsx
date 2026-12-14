@@ -269,7 +269,7 @@ export default function CompetitionInstanceManagement() {
         date_start: form.date_start || null, date_end: form.date_end || null,
         location: form.location || null, city: form.city || null,
         venue: form.venue || null, organizer: form.organizer || null,
-        capacity: form.capacity, status: 'brouillon',
+        capacity: form.capacity, status: 'à venir',
         registration_open_at: form.registration_open_at || null,
         registration_close_at: form.registration_close_at || null,
         registration_deadline: form.registration_deadline || null,
@@ -305,7 +305,7 @@ export default function CompetitionInstanceManagement() {
         venue: selectedTemplate.venue || null,
         organizer: selectedTemplate.organizer || null,
         capacity: selectedTemplate.capacity,
-        status: 'brouillon',
+        status: 'à venir',
         registration_open_at: form.registration_open_at || null,
         registration_close_at: form.registration_close_at || null,
         registration_deadline: form.registration_deadline || null,
@@ -353,7 +353,7 @@ export default function CompetitionInstanceManagement() {
     setSaving(true);
     try {
       const { error } = await supabase.from('competitions').update({
-        is_archived: true, archived_at: new Date().toISOString(), status: 'archivé',
+        is_archived: true, archived_at: new Date().toISOString(), status: 'terminée',
       }).eq('id', id);
       if (error) throw error;
       showToast('Compétition archivée', 'success');
@@ -369,7 +369,7 @@ export default function CompetitionInstanceManagement() {
   const handleUnarchive = async (id: string) => {
     try {
       const { error } = await supabase.from('competitions').update({
-        is_archived: false, archived_at: null, status: 'brouillon',
+        is_archived: false, archived_at: null, status: 'à venir',
       }).eq('id', id);
       if (error) throw error;
       showToast('Compétition restaurée', 'success');

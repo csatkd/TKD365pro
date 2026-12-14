@@ -236,7 +236,7 @@ export default function StaffMedicalIncidentPage() {
       // Insert notification if medical team should be notified
       if (form.notify_medical_team) {
         await supabase.from('notifications').insert({
-          type: 'medical_alert',
+          type: 'competition',
           title: `🚨 Incident médical — Tatami ${form.tatami_number}`,
           message: `${incidentTypeConfig[form.incident_type].label} : ${form.affected_athlete_name} — ${form.description}`,
           is_read: false,

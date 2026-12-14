@@ -415,7 +415,7 @@ export default function DirectorMatchDisputeReviewPage() {
             : linkedBracketMatch.blue_athlete;
           await supabase
             .from('bracket_matches')
-            .update({ winner: newWinnerName, status: 'rollback', updated_at: new Date().toISOString() } as Record<string, unknown>)
+            .update({ winner_name: newWinnerName, status: 'rollback', updated_at: new Date().toISOString() } as Record<string, unknown>)
             .eq('id', linkedBracketMatch.id);
         }
 
@@ -455,7 +455,7 @@ export default function DirectorMatchDisputeReviewPage() {
 
       // Notification to coaches
       await supabase.from('notifications').insert({
-        type: 'director_dispute_decision',
+        type: 'score_dispute',
         title: form.decision === 'uphold' ?'Litige — Résultat maintenu par le directeur'
           : form.decision === 'reverse' ?'Litige — Résultat annulé par le directeur' :'Litige — Enquête ouverte par le directeur',
         message: `Décision du directeur fédéral sur le litige de ${selectedDispute.athlete_name || 'l\'athlète'} (${selectedDispute.category_name || 'catégorie N/A'}) : ${decisionConfig[form.decision as DirectorDecision].label}.`,

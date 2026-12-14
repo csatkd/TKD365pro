@@ -334,7 +334,7 @@ export default function AthleteRegistrationPortalPage() {
         .from('competition_public_entries')
         .insert({
           competition_id: form.competition_id,
-          entry_type: 'individual',
+          entry_type: 'athlete',
           athlete_full_name: form.full_name.trim(),
           athlete_license_no: form.license_no.trim() || null,
           athlete_birth_date: form.date_of_birth || null,

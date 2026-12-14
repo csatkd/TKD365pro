@@ -263,7 +263,7 @@ function PaymentSubmitForm({
           label,
           amount_due: amount,
           amount_paid: amount,
-          payment_status: 'pending',
+          payment_status: 'en_attente',
           payment_method: 'mobile_money',
           mobile_money_operator: form.operator,
           mobile_money_phone: form.phone,

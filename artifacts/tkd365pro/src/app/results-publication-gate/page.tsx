@@ -545,10 +545,10 @@ export default function ResultsPublicationGatePage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Transition échouée');
 
-      // 3. Update competition status to 'published' in competitions table
+      // 3. Update competition status to 'terminée' in competitions table
       await supabase
         .from('competitions')
-        .update({ status: 'published' })
+        .update({ status: 'terminée' })
         .eq('id', selectedComp);
 
       addToast('Résultats publiés officiellement — compétition terminée', 'success');

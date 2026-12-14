@@ -369,7 +369,7 @@ export default function BracketVisualEditorPage() {
           .upsert({
             tatami_number: match.ring_number,
             tatami_name: `Tatami ${match.ring_number}`,
-            tatami_status: 'scheduled',
+            tatami_status: 'idle',
             red_athlete: match.red_athlete,
             red_club: match.red_club,
             red_score: 0,

@@ -271,7 +271,7 @@ export default function StaffForfeitManagement() {
             user_id: user?.id,
             title: `Forfait enregistré — ${form.athlete_name}`,
             message: `L'athlète ${form.athlete_name} (${form.athlete_club || 'club inconnu'}) a été enregistré en forfait pour la raison : ${reasonConfig[form.forfeit_reason].label}.`,
-            type: 'forfeit_alert',
+            type: 'match_result',
             is_read: false,
           });
           coachNotified = true;

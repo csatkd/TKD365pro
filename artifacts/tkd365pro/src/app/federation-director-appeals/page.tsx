@@ -598,7 +598,7 @@ export default function FederationDirectorAppealsPage() {
       const notifMessage = `Décision finale sur votre appel (${protestTypeLabels[dispute.protest_type]}) concernant ${dispute.athlete_name || 'un athlète'} : ${decisionLabel}.${bindingNote} ${dispute.director_rationale || ''}`;
 
       await supabase.from('notifications').insert({
-        type: 'dispute_final_decision',
+        type: 'score_dispute',
         title: `Décision Finale — Appel Formel`,
         message: notifMessage,
         role_target: 'coach',
@@ -608,7 +608,7 @@ export default function FederationDirectorAppealsPage() {
       });
 
       await supabase.from('notifications').insert({
-        type: 'dispute_final_decision',
+        type: 'score_dispute',
         title: `Décision Finale — Appel Résolu par Directeur`,
         message: notifMessage,
         role_target: 'federation',

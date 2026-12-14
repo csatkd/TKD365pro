@@ -232,7 +232,7 @@ export default function FederationDisputeReviewPage() {
 
       // Insert notification for escalation target
       await supabase.from('notifications').insert({
-        type: 'dispute_escalated',
+        type: 'score_dispute',
         title: 'Litige escaladé pour décision finale',
         message: `Un litige (${protestTypeLabels[selectedDispute.protest_type]}) concernant ${selectedDispute.athlete_name || 'un athlète'} a été escaladé vers ${escalationTargetLabels[reviewForm.escalation_target as EscalationTarget]} pour appel final.`,
         role_target: 'federation',

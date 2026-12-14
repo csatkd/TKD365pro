@@ -353,14 +353,14 @@ export default function CompetitionArchiveGatePage() {
         // If workflow transition fails (e.g. phase not yet in state machine), still mark as archived in competitions table
         await supabase
           .from('competitions')
-          .update({ status: 'archived' })
+          .update({ status: 'terminée', is_archived: true })
           .eq('id', selectedCompId);
       }
 
       // 3. Update competition status to archived
       await supabase
         .from('competitions')
-        .update({ status: 'archived' })
+        .update({ status: 'terminée', is_archived: true })
         .eq('id', selectedCompId);
 
       setArchived(true);
