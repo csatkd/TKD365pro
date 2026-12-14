@@ -102,9 +102,9 @@ SELECT :'event_id', 'athlete', :'athlete_user', 'RLS test registrant A',
 FROM public.clubs c WHERE c.id = :'club_a_id'
 RETURNING id AS registration_a_id \gset
 INSERT INTO public.event_registrations (
-  event_id, registrant_type, full_name, email, club_name
+  event_id, registrant_type, user_id, full_name, email, club_name
 )
-SELECT :'event_id', 'athlete', 'RLS test registrant B',
+SELECT :'event_id', 'athlete', :'club_user_b', 'RLS test registrant B',
        'rls-b@example.invalid', c.name
 FROM public.clubs c WHERE c.id = :'club_b_id'
 RETURNING id AS registration_b_id \gset
@@ -112,8 +112,8 @@ RETURNING id AS registration_b_id \gset
 INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
 VALUES (:'event_id', :'athlete_a_id', :'athlete_user', :'club_a_id', 'RLS test fee A')
 RETURNING id AS fee_a_id \gset
-INSERT INTO public.participation_fees (event_id, athlete_id, club_id, label)
-VALUES (:'event_id', :'athlete_b_id', :'club_b_id', 'RLS test fee B')
+INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
+VALUES (:'event_id', :'athlete_b_id', :'club_user_b', :'club_b_id', 'RLS test fee B')
 RETURNING id AS fee_b_id \gset
 
 INSERT INTO public.club_competition_dossiers (club_id, submitted_by, club_name)
@@ -141,8 +141,12 @@ SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another competition
 FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own event registration' ELSE 'FAIL|athlete reads own event registration' END
 FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another user''s event registration' ELSE 'FAIL|athlete cannot read another user''s event registration' END
+FROM public.event_registrations WHERE id = :'registration_b_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own participation fee' ELSE 'FAIL|athlete reads own participation fee' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another user''s participation fee' ELSE 'FAIL|athlete cannot read another user''s participation fee' END
+FROM public.participation_fees WHERE id = :'fee_b_id';
 INSERT INTO public.athlete_competition_entries (athlete_id, competition_name, submitted_by_user_id, submitted_by_role)
 VALUES (:'athlete_a_id', 'RLS athlete submission', :'athlete_user', 'athlete');
 INSERT INTO public.event_registrations (event_id, user_id, full_name, email)
