@@ -61,6 +61,19 @@ interface BracketMatch {
   category: string;
 }
 
+interface ScheduledMatchSlot {
+  id: string;
+  category_name: string;
+  match_id: string;
+  red_athlete: string;
+  blue_athlete: string;
+  round_name: string;
+  tatami_number: number;
+  scheduled_time: string;
+  duration_minutes: number;
+  slot_status: MatchStatus;
+}
+
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const checkinStatusConfig: Record<CheckinStatus, { label: string; color: string; icon: React.ReactNode; dot: string }> = {
@@ -439,7 +452,7 @@ function CheckinTab({
 
 // ─── Bracket Tab ──────────────────────────────────────────────────────────────
 
-function BracketTab({ matches, loading }: { matches: BracketMatch[]; loading: boolean }) {
+function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatch[]; scheduledSlots: ScheduledMatchSlot[]; loading: boolean }) {
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | Discipline>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
@@ -497,6 +510,41 @@ function BracketTab({ matches, loading }: { matches: BracketMatch[]; loading: bo
         </select>
       </div>
 
+      {scheduledSlots.length > 0 && (
+        <section className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
+          <div className="px-4 py-3 border-b border-navy-100 flex items-center justify-between">
+            <h3 className="text-sm font-800 text-navy-700">Planification des tatamis</h3>
+            <span className="text-xs font-700 text-primary-700 bg-primary-50 rounded-full px-2.5 py-1">
+              {scheduledSlots.length} créneau{scheduledSlots.length !== 1 ? 'x' : ''}
+            </span>
+          </div>
+          <div className="divide-y divide-navy-50 max-h-96 overflow-y-auto">
+            {scheduledSlots.map(slot => {
+              const status = matchStatusConfig[slot.slot_status];
+              return (
+                <div key={slot.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                  <div className="sm:w-32 shrink-0">
+                    <p className="text-sm font-800 text-navy-800">
+                      {new Date(slot.scheduled_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                      <span className="ml-2 text-xs font-700 text-primary-700">Tatami {slot.tatami_number}</span>
+                    </p>
+                    <p className="text-xs text-navy-400">{slot.duration_minutes} min · {slot.round_name}</p>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-700 text-navy-500">{slot.category_name}</p>
+                    <p className="text-sm text-navy-700 truncate">{slot.red_athlete} <span className="text-navy-300">vs</span> {slot.blue_athlete}</p>
+                  </div>
+                  <span className={`inline-flex items-center gap-1 self-start sm:self-center px-2 py-0.5 rounded-full text-xs font-700 ${status.color}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${status.dot}`} />
+                    {status.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center py-16">
           <Loader2 size={24} className="animate-spin text-primary-500" />
@@ -505,7 +553,7 @@ function BracketTab({ matches, loading }: { matches: BracketMatch[]; loading: bo
         <div className="text-center py-16 text-navy-400">
           <Trophy size={32} className="mx-auto mb-3 opacity-40" />
           <p className="text-sm font-600">Aucun match trouvé</p>
-          {matches.length === 0 && <p className="text-xs mt-1 opacity-60">Les matchs apparaîtront ici après la génération du tableau</p>}
+          {matches.length === 0 && scheduledSlots.length === 0 && <p className="text-xs mt-1 opacity-60">Les matchs apparaîtront ici après la génération du tableau</p>}
         </div>
       ) : (
         <div className="space-y-6">
@@ -618,6 +666,7 @@ export default function CompetitionDayExecutionPage() {
   const [compsLoading, setCompsLoading] = useState(true);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [matches, setMatches] = useState<BracketMatch[]>([]);
+  const [scheduledSlots, setScheduledSlots] = useState<ScheduledMatchSlot[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
 
@@ -632,7 +681,7 @@ export default function CompetitionDayExecutionPage() {
           .order('date_start', { ascending: false })
           .limit(20);
         if (!error && data && data.length > 0) {
-          const mapped: Competition[] = data.map(c => ({
+          const mapped: Competition[] = data.map((c: any) => ({
             id: c.id,
             name: c.name,
             status: c.status || 'à venir',
@@ -666,7 +715,7 @@ export default function CompetitionDayExecutionPage() {
           .eq('competition_id', selectedComp.id);
 
         if (!regsError && regs) {
-          const mapped: Participant[] = regs.map(r => ({
+          const mapped: Participant[] = regs.map((r: any) => ({
             id: r.id,
             name: r.athlete_name || 'Inconnu',
             club: r.club_name || '',
@@ -691,7 +740,7 @@ export default function CompetitionDayExecutionPage() {
           .order('match_number', { ascending: true });
 
         if (!matchError && matchData) {
-          const mappedMatches: BracketMatch[] = matchData.map(m => ({
+          const mappedMatches: BracketMatch[] = matchData.map((m: any) => ({
             id: m.id,
             round_name: m.round_name || '',
             match_number: m.match_number || 0,
@@ -714,16 +763,34 @@ export default function CompetitionDayExecutionPage() {
         } else {
           setMatches([]);
         }
+
+        const { data: slotData, error: slotError } = await supabase
+          .from('tatami_match_slots')
+          .select('id, category_name, match_id, round_name, tatami_number, scheduled_time, duration_minutes, slot_status')
+          .eq('competition_id', selectedComp.id)
+          .neq('slot_status', 'cancelled')
+          .order('scheduled_time', { ascending: true });
+        if (slotError) {
+          console.error('Failed to load tatami schedule:', slotError);
+          toastError(`Impossible de charger la planification des tatamis : ${slotError.message}`);
+          setScheduledSlots([]);
+        } else {
+          setScheduledSlots((slotData || []).map((slot: any) => ({
+            ...slot,
+            slot_status: (slot.slot_status || 'scheduled') as MatchStatus,
+          })));
+        }
       } catch (err) {
         console.error('Failed to load competition data:', err);
         setParticipants([]);
         setMatches([]);
+        setScheduledSlots([]);
       } finally {
         setDataLoading(false);
       }
     };
     loadData();
-  }, [selectedComp]);
+  }, [selectedComp, supabase, toastError]);
 
   const handleRefresh = useCallback(async () => {
     setLastRefresh(new Date());
@@ -735,7 +802,7 @@ export default function CompetitionDayExecutionPage() {
         .select('id, athlete_name, club_name, belt_grade, athlete_gender, age_category, weight_category, athlete_license, registration_status')
         .eq('competition_id', selectedComp.id);
       if (regs) {
-        setParticipants(regs.map(r => ({
+        setParticipants(regs.map((r: any) => ({
           id: r.id,
           name: r.athlete_name || 'Inconnu',
           club: r.club_name || '',
@@ -754,7 +821,7 @@ export default function CompetitionDayExecutionPage() {
         .eq('competition_id', selectedComp.id)
         .order('match_number', { ascending: true });
       if (matchData) {
-        setMatches(matchData.map(m => ({
+        setMatches(matchData.map((m: any) => ({
           id: m.id,
           round_name: m.round_name || '',
           match_number: m.match_number || 0,
@@ -774,13 +841,27 @@ export default function CompetitionDayExecutionPage() {
           category: '',
         })));
       }
+      const { data: slotData, error: slotError } = await supabase
+        .from('tatami_match_slots')
+        .select('id, category_name, match_id, round_name, tatami_number, scheduled_time, duration_minutes, slot_status')
+        .eq('competition_id', selectedComp.id)
+        .neq('slot_status', 'cancelled')
+        .order('scheduled_time', { ascending: true });
+      if (slotError) {
+        toastError(`Impossible de charger la planification des tatamis : ${slotError.message}`);
+      } else {
+        setScheduledSlots((slotData || []).map((slot: any) => ({
+          ...slot,
+          slot_status: (slot.slot_status || 'scheduled') as MatchStatus,
+        })));
+      }
     } catch (err) {
       console.error('Refresh failed:', err);
     } finally {
       setDataLoading(false);
     }
     toastSuccess('Données actualisées');
-  }, [selectedComp, supabase, toastSuccess]);
+  }, [selectedComp, supabase, toastSuccess, toastError]);
 
   const handleUpdateCheckin = useCallback(async (id: string, status: CheckinStatus) => {
     const p = participants.find(x => x.id === id);
@@ -920,7 +1001,7 @@ export default function CompetitionDayExecutionPage() {
           <CheckinTab participants={participants} loading={dataLoading} onUpdateStatus={handleUpdateCheckin} />
         )}
         {activeTab === 'bracket' && (
-          <BracketTab matches={matches} loading={dataLoading} />
+          <BracketTab matches={matches} scheduledSlots={scheduledSlots} loading={dataLoading} />
         )}
       </div>
     </div>

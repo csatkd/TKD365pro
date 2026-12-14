@@ -2,3 +2,4 @@
 - [Supabase schema drift](supabase-schema-drift.md) — pages queried wrong columns/enums/tables; live schema wins; how to audit; DB fixes go in supabase/fixes/.
 - [QR access at weigh-ins](weigh-in-qr-access.md) — only federation and league roles may identify athletes by QR during weigh-ins.
 - [pnpm audit fix side effects](pnpm-audit-fix.md) — review workspace YAML after audit fixes because pnpm may normalize keys and remove comments.
+- [Tatami scheduling bridge](tatami-scheduling-bridge.md) — published bracket sessions use nullable legacy bracket links and session-scoped match IDs.

@@ -50,12 +50,31 @@ interface CompetitionBracket {
   bracket_data: BracketData | null;
   participants_count: number;
   is_generated: boolean;
+  source?: 'published_session';
+}
+
+interface PublishedBracketSession {
+  id: string;
+  competition_id: string;
+  category_name: string;
+  total_athletes: number | null;
+}
+
+interface BracketSeedRecord {
+  id: string;
+  session_id: string | null;
+  athlete_id: string | null;
+  athlete_name: string;
+  athlete_club: string | null;
+  seed_number: number;
+  matchup_slot: number | null;
+  is_bye: boolean;
 }
 
 interface MatchSlot {
   id: string;
   competition_id: string;
-  bracket_id: string;
+  bracket_id: string | null;
   category_name: string;
   match_id: string;
   red_athlete: string;
@@ -166,14 +185,102 @@ export default function TatamiSchedulingPage() {
   const fetchBrackets = useCallback(async (compId: string) => {
     if (!compId) return;
     setLoadingBrackets(true);
-    const { data, error } = await supabase
+    const { data: legacyData, error: legacyError } = await supabase
       .from('competition_brackets')
       .select('id, competition_id, category_name, bracket_type, bracket_data, participants_count, is_generated')
       .eq('competition_id', compId)
       .eq('is_generated', true)
       .order('category_name');
-    if (error) addToast({ type: 'error', message: error.message });
-    else setBrackets((data as CompetitionBracket[]) || []);
+    if (legacyError) {
+      addToast({ type: 'error', message: `Erreur chargement des tableaux : ${legacyError.message}` });
+      setLoadingBrackets(false);
+      return;
+    }
+
+    const { data: sessions, error: sessionsError } = await supabase
+      .from('bracket_generation_sessions')
+      .select('id, competition_id, category_name, discipline, total_athletes')
+      .eq('competition_id', compId)
+      .eq('discipline', 'kyorugi')
+      .eq('status', 'published');
+    if (sessionsError) {
+      addToast({ type: 'error', message: `Erreur chargement des tableaux publiés : ${sessionsError.message}` });
+      setBrackets((legacyData as CompetitionBracket[]) || []);
+      setLoadingBrackets(false);
+      return;
+    }
+
+    const publishedSessions = (sessions || []) as PublishedBracketSession[];
+    let sessionBrackets: CompetitionBracket[] = [];
+    if (publishedSessions.length > 0) {
+      const { data: seeds, error: seedsError } = await supabase
+        .from('bracket_athlete_seeds')
+        .select('id, session_id, athlete_id, athlete_name, athlete_club, seed_number, matchup_slot, is_bye')
+        .in('session_id', publishedSessions.map(session => session.id))
+        .order('matchup_slot', { ascending: true })
+        .order('seed_number', { ascending: true });
+
+      if (seedsError) {
+        addToast({ type: 'error', message: `Erreur chargement des athlètes des tableaux : ${seedsError.message}` });
+        setBrackets((legacyData as CompetitionBracket[]) || []);
+        setLoadingBrackets(false);
+        return;
+      }
+
+      const seedsBySession = new Map<string, BracketSeedRecord[]>();
+      for (const seed of (seeds || []) as BracketSeedRecord[]) {
+        if (!seed.session_id) continue;
+        const sessionSeeds = seedsBySession.get(seed.session_id) || [];
+        sessionSeeds.push(seed);
+        seedsBySession.set(seed.session_id, sessionSeeds);
+      }
+
+      sessionBrackets = publishedSessions.map(session => {
+        const sessionSeeds = seedsBySession.get(session.id) || [];
+        const matchupGroups = new Map<number, BracketSeedRecord[]>();
+        for (const seed of sessionSeeds) {
+          if (seed.matchup_slot == null || seed.is_bye || !seed.athlete_name?.trim()) continue;
+          const group = matchupGroups.get(seed.matchup_slot) || [];
+          group.push(seed);
+          matchupGroups.set(seed.matchup_slot, group);
+        }
+
+        const matches = [...matchupGroups.entries()]
+          .sort(([slotA], [slotB]) => slotA - slotB)
+          .flatMap(([slot, athletes]) => athletes.length === 2 ? [{
+            match_id: `session:${session.id}:match:${slot}:${athletes[0].athlete_id || encodeURIComponent(athletes[0].athlete_name.trim().toLocaleLowerCase())}:${athletes[1].athlete_id || encodeURIComponent(athletes[1].athlete_name.trim().toLocaleLowerCase())}`,
+            position: slot,
+            red: athletes[0].athlete_name,
+            blue: athletes[1].athlete_name,
+          }] : []);
+        const participants = sessionSeeds
+          .filter(seed => !seed.is_bye && seed.athlete_name?.trim())
+          .map(seed => ({
+            id: seed.athlete_id || seed.id,
+            name: seed.athlete_name,
+            club: seed.athlete_club || '',
+          }));
+
+        return {
+          id: `session:${session.id}`,
+          competition_id: session.competition_id,
+          category_name: session.category_name,
+          bracket_type: 'single_elimination',
+          bracket_data: {
+            rounds: matches.length > 0 ? [{ round_number: 1, round_name: 'Premier tour', matches }] : [],
+            participants,
+          },
+          participants_count: session.total_athletes || participants.length,
+          is_generated: true,
+          source: 'published_session',
+        };
+      });
+    }
+
+    const sessionCategories = new Set(sessionBrackets.map(bracket => bracket.category_name.trim().toLocaleLowerCase()));
+    const legacyBrackets = ((legacyData as CompetitionBracket[]) || [])
+      .filter(bracket => !sessionCategories.has(bracket.category_name.trim().toLocaleLowerCase()));
+    setBrackets([...legacyBrackets, ...sessionBrackets]);
     setLoadingBrackets(false);
   }, []);
 
@@ -206,9 +313,17 @@ export default function TatamiSchedulingPage() {
       }, () => {
         fetchMatchSlots(compId);
       })
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'bracket_generation_sessions',
+        filter: `competition_id=eq.${compId}`,
+      }, () => {
+        fetchBrackets(compId);
+      })
       .subscribe();
     channelRef.current = channel;
-  }, [fetchMatchSlots]);
+  }, [fetchBrackets, fetchMatchSlots]);
 
   useEffect(() => {
     fetchCompetitions();
@@ -263,7 +378,7 @@ export default function TatamiSchedulingPage() {
   const openAssignModal = (bracket?: CompetitionBracket, match?: BracketMatch, roundName?: string) => {
     setEditingSlot(null);
     setAssignForm({
-      bracketId: bracket?.id || '',
+      bracketId: bracket?.source === 'published_session' ? '' : bracket?.id || '',
       categoryName: bracket?.category_name || '',
       matchId: match?.match_id || '',
       redAthlete: match?.red || '',
@@ -282,7 +397,7 @@ export default function TatamiSchedulingPage() {
     setEditingSlot(slot);
     const timeStr = new Date(slot.scheduled_time).toTimeString().slice(0, 5);
     setAssignForm({
-      bracketId: slot.bracket_id,
+      bracketId: slot.bracket_id || '',
       categoryName: slot.category_name,
       matchId: slot.match_id,
       redAthlete: slot.red_athlete,
@@ -333,7 +448,7 @@ export default function TatamiSchedulingPage() {
         .from('tatami_match_slots')
         .insert({
           competition_id: selectedCompId,
-          bracket_id: assignForm.bracketId,
+          bracket_id: assignForm.bracketId || null,
           category_name: assignForm.categoryName,
           match_id: assignForm.matchId,
           red_athlete: assignForm.redAthlete,
@@ -414,9 +529,28 @@ export default function TatamiSchedulingPage() {
     return [...fromRounds, ...fromPools];
   });
 
-  const scheduledMatchIds = new Set(matchSlots.map(s => `${s.bracket_id}_${s.match_id}`));
+  const publishedSessionMatchIds = new Set(
+    allBracketMatches
+      .filter(({ bracket }) => bracket.source === 'published_session')
+      .map(({ match }) => match.match_id)
+  );
+  const staleSessionSlotIds = new Set(matchSlots
+    .filter(slot =>
+      !slot.bracket_id &&
+      slot.match_id.startsWith('session:') &&
+      slot.slot_status !== 'completed' &&
+      slot.slot_status !== 'cancelled' &&
+      !publishedSessionMatchIds.has(slot.match_id)
+    )
+    .map(slot => slot.id));
+
+  const scheduledMatchIds = new Set(matchSlots.map(s =>
+    s.bracket_id ? `${s.bracket_id}_${s.match_id}` : `session_${s.match_id}`
+  ));
   const unscheduledMatches = allBracketMatches.filter(
-    ({ bracket, match }) => !scheduledMatchIds.has(`${bracket.id}_${match.match_id}`)
+    ({ bracket, match }) => !scheduledMatchIds.has(
+      bracket.source === 'published_session' ? `session_${match.match_id}` : `${bracket.id}_${match.match_id}`
+    )
   );
 
   // ── Stats ──
@@ -555,6 +689,15 @@ export default function TatamiSchedulingPage() {
 
         {selectedCompId && !workflowGuard.loading && workflowGuard.isUnlocked && (
           <>
+            {staleSessionSlotIds.size > 0 && (
+              <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+                <span>
+                  {staleSessionSlotIds.size} créneau{staleSessionSlotIds.size !== 1 ? 'x' : ''} actif{staleSessionSlotIds.size !== 1 ? 's' : ''} correspond{staleSessionSlotIds.size !== 1 ? 'ent' : ''} à un tableau modifié ou non publié. Vérifiez-les avant le jour J.
+                </span>
+              </div>
+            )}
+
             {/* ── Stats ── */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
               {[
@@ -729,6 +872,7 @@ export default function TatamiSchedulingPage() {
                                         </div>
                                         <div className="text-xs font-medium text-blue-600 truncate">{slot.category_name}</div>
                                         <div className="text-xs text-gray-400">{slot.round_name}</div>
+                                        {staleSessionSlotIds.has(slot.id) && <div className="mt-1 text-xs font-semibold text-amber-700">Tableau modifié ou non publié — à vérifier</div>}
                                         <div className="mt-1 space-y-0.5">
                                           <div className="flex items-center gap-1.5">
                                             <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" />
@@ -810,6 +954,7 @@ export default function TatamiSchedulingPage() {
                                   <td className="px-4 py-3">
                                     <div className="text-xs font-medium text-blue-600">{slot.category_name}</div>
                                     <div className="text-xs text-gray-400">{slot.round_name}</div>
+                                    {staleSessionSlotIds.has(slot.id) && <div className="mt-1 text-xs font-semibold text-amber-700">Tableau modifié ou non publié — à vérifier</div>}
                                   </td>
                                   <td className="px-4 py-3">
                                     <div className="flex items-center gap-1.5">
