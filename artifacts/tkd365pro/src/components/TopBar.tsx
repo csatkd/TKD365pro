@@ -213,6 +213,7 @@ const navLinks = [
   { label: 'Pointage Événement', href: '/event-checkin', key: 'nav-event-checkin' },
   { label: 'Pointage & Pesées — Scan QR', href: '/event-pointage', key: 'nav-event-pointage' },
   { label: 'Check-in Unifié Jour J — QR, Pesée & Offline', href: '/unified-checkin', key: 'nav-unified-checkin' },
+  { label: 'Accréditations — Scan QR & Contrôle d’accès', href: '/accreditation-scan', key: 'nav-accreditation-scan' },
   { label: 'Matchs en Direct — Public (Scores, Athlètes & Tatami)', href: '/live-matches', key: 'nav-live-matches' },
   { label: 'Résultats Compétition en Direct — Classements, Podiums & Médailles par Catégorie', href: '/live-competition-results', key: 'nav-live-competition-results' },
   { label: 'Résultats Matchs', href: '/match-results', key: 'nav-match-results' },
@@ -425,7 +426,7 @@ const navGroups = [
     color: 'text-violet-600',
     bg: 'bg-violet-50',
     links: navLinks.filter((l) =>
-      ['nav-events', 'nav-federation-events-management', 'nav-federation-event-scheduler', 'nav-events-publics', 'nav-event-checkin', 'nav-event-pointage', 'nav-unified-checkin', 'nav-documents-repository', 'nav-exports', 'nav-reports', 'nav-federation-kpis', 'nav-officials-management', 'nav-admin-reporting-dashboard', 'nav-public-calendar', 'nav-federal-calendar', 'nav-federation-reporting', 'nav-federation-documents', 'nav-federation-repository', 'nav-federation-exports', 'nav-federation-competition-exports', 'nav-competition-exports-enhanced', 'nav-federation-reports', 'nav-report-builder'].includes(l.key)
+      ['nav-events', 'nav-federation-events-management', 'nav-federation-event-scheduler', 'nav-events-publics', 'nav-event-checkin', 'nav-event-pointage', 'nav-unified-checkin', 'nav-accreditation-scan', 'nav-documents-repository', 'nav-exports', 'nav-reports', 'nav-federation-kpis', 'nav-officials-management', 'nav-admin-reporting-dashboard', 'nav-public-calendar', 'nav-federal-calendar', 'nav-federation-reporting', 'nav-federation-documents', 'nav-federation-repository', 'nav-federation-exports', 'nav-federation-competition-exports', 'nav-competition-exports-enhanced', 'nav-federation-reports', 'nav-report-builder'].includes(l.key)
     ),
   },
   {

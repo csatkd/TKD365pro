@@ -1,5 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -53,6 +55,7 @@ interface RecipientRecord {
   date: string;
   event: string;
   license_number: string;
+  qr_token?: string;
 }
 
 interface GenerationJob {
@@ -158,6 +161,9 @@ interface ExportQueueItem {
 function generateCredentialHTML(template: CredentialTemplate, recipient: RecipientRecord): string {
   const isA4 = template.format === 'A4';
   const isCert = template.template_type === 'certificate';
+  const qrMarkup = template.show_qr_code && !isCert && recipient.qr_token
+    ? renderToStaticMarkup(React.createElement(QRCodeSVG, { value: recipient.qr_token, size: 72, level: 'M' }))
+    : '';
   const width = isA4 ? '210mm' : '105mm';
   const height = isA4 ? '297mm' : '148mm';
 
@@ -183,7 +189,8 @@ function generateCredentialHTML(template: CredentialTemplate, recipient: Recipie
   .details td:first-child { color: #9ca3af; text-transform: uppercase; letter-spacing: 1px; width: 40%; }
   .details td:last-child { font-weight: 600; color: #374151; text-align: right; }
   .cert-text { font-size: ${isA4 ? '11px' : '9px'}; color: #6b7280; font-style: italic; text-align: center; line-height: 1.6; padding: 0 20px; margin-top: 8px; }
-  .qr-box { width: ${isA4 ? '60px' : '40px'}; height: ${isA4 ? '60px' : '40px'}; border: 1px solid #e5e7eb; background: #f9fafb; display: flex; align-items: center; justify-content: center; font-size: 8px; color: #9ca3af; border-radius: 4px; }
+  .qr-box { width: 76px; height: 76px; background: #fff; display: flex; align-items: center; justify-content: center; }
+  .qr-box svg { width: 72px; height: 72px; }
   .footer { position: absolute; bottom: 0; left: 0; right: 0; }
   .sig-row { display: flex; justify-content: space-around; padding: ${isA4 ? '0 30px 12px' : '0 16px 8px'}; }
   .sig-item { text-align: center; }
@@ -213,7 +220,7 @@ function generateCredentialHTML(template: CredentialTemplate, recipient: Recipie
       <tr><td>N° Licence</td><td>${recipient.license_number}</td></tr>
     </table>
     ${isCert ? '<div class="cert-text">Certifie que la personne susmentionnée a participé avec distinction à l\'événement officiel de la Fédération Tunisienne de Taekwondo.</div>' : ''}
-    ${template.show_qr_code ? '<div class="qr-box">QR</div>' : ''}
+    ${qrMarkup ? `<div class="qr-box" aria-label="QR d’accréditation">${qrMarkup}</div>` : ''}
   </div>
   <div class="footer">
     ${isCert ? '<div class="sig-row"><div class="sig-item"><div class="sig-line"></div><div class="sig-label">Président</div></div><div class="sig-item"><div class="sig-line"></div><div class="sig-label">Secrétaire Général</div></div></div>' : ''}
@@ -232,6 +239,11 @@ function downloadCredentialPDF(template: CredentialTemplate, recipient: Recipien
   const win = window.open(url, '_blank');
   if (win) {
     win.onload = () => { win.print(); };
+  } else {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${recipient.full_name.replace(/\s+/g, '_')}_${template.template_type}.html`;
+    link.click();
   }
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
@@ -307,13 +319,9 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
             </p>
           </div>
         )}
-        {template.show_qr_code && (
-          <div className="w-12 h-12 bg-gray-100 rounded border border-gray-200 flex items-center justify-center mt-1">
-            <div className="grid grid-cols-3 gap-0.5">
-              {Array.from({ length: 9 }).map((_, i) => (
-                <div key={i} className={`w-2 h-2 rounded-sm ${i % 2 === 0 ? 'bg-gray-800' : 'bg-white'}`} />
-              ))}
-            </div>
+        {template.show_qr_code && !isCert && (
+          <div className="mt-1 rounded border border-gray-200 bg-white p-1">
+            <QRCodeSVG value="TKD365-APERÇU" size={48} level="M" />
           </div>
         )}
       </div>
@@ -340,34 +348,54 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
 // ─── PDF Generation Engine Panel ─────────────────────────────────────────────
 
 function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] }) {
+  const { user } = useAuth();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [recipients, setRecipients] = useState<RecipientRecord[]>([]);
   const [selectedRecipients, setSelectedRecipients] = useState<Set<string>>(new Set());
+  const [competitions, setCompetitions] = useState<{ id: string; name: string }[]>([]);
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState('');
+  const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [validUntil, setValidUntil] = useState('');
+  const [zoneAccessInput, setZoneAccessInput] = useState('');
+  const { error: toastError } = useToast();
 
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
-    supabase
-      .from('athletes')
-      .select('id, name, club, category, email, license_no, created_at')
-      .order('name')
-      .limit(200)
-      .then(({ data, error }) => {
-        if (cancelled || error) return;
-        setRecipients(
-          (data ?? []).map((a: any) => ({
-            id: String(a.id),
-            full_name: a.name ?? '',
-            role: 'Athlète',
-            club: a.club ?? '—',
-            category: a.category ?? '—',
-            email: a.email ?? '',
-            date: new Date().toLocaleDateString('fr-FR'),
-            event: 'Événement fédéral',
-            license_number: a.license_no ?? '—',
-          })),
-        );
-      });
+    void (async () => {
+      const { data, error } = await supabase
+        .from('athletes')
+        .select('id, name, club, category, email, license_no, created_at')
+        .order('name')
+        .limit(200);
+      if (cancelled || error) return;
+      setRecipients(
+        (data ?? []).map((a: any) => ({
+          id: String(a.id),
+          full_name: a.name ?? '',
+          role: 'Athlète',
+          club: a.club ?? '—',
+          category: a.category ?? '—',
+          email: a.email ?? '',
+          date: new Date().toLocaleDateString('fr-FR'),
+          event: 'Événement fédéral',
+          license_number: a.license_no ?? '—',
+        })),
+      );
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data } = await createClient()
+        .from('competitions')
+        .select('id, name')
+        .order('date_start', { ascending: false })
+        .limit(100);
+      if (!cancelled && data) setCompetitions(data);
+    })();
     return () => { cancelled = true; };
   }, []);
   const [mode, setMode] = useState<'download' | 'email'>('download');
@@ -403,6 +431,17 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
     const targets = recipients.filter((r) => selectedRecipients.has(r.id));
     if (targets.length === 0) return;
 
+    const shouldIssueQr = selectedTemplate.show_qr_code
+      && (selectedTemplate.template_type === 'accreditation' || selectedTemplate.template_type === 'badge');
+    if (shouldIssueQr && !validFrom) {
+      toastError('La date de début de validité est obligatoire.');
+      return;
+    }
+    if (shouldIssueQr && validUntil && validUntil < validFrom) {
+      toastError('La date de fin doit être postérieure à la date de début.');
+      return;
+    }
+
     setGenerating(true);
     const jobId = `job-${Date.now()}`;
     const newJob: GenerationJob = {
@@ -419,14 +458,52 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
 
     await new Promise((res) => setTimeout(res, 800));
 
+    let documents = targets;
+    if (shouldIssueQr) {
+      try {
+        if (!globalThis.crypto?.randomUUID) throw new Error('Ce navigateur ne peut pas créer de jetons QR sécurisés.');
+        const selectedCompetition = competitions.find((competition) => competition.id === selectedCompetitionId);
+        const now = new Date().toISOString();
+        const zones = zoneAccessInput.split(',').map((zone) => zone.trim()).filter(Boolean);
+        const badges = targets.map((recipient) => ({
+          holder_name: recipient.full_name,
+          holder_email: recipient.email || null,
+          access_level: 'athlete',
+          competition_id: selectedCompetitionId || null,
+          competition_name: selectedCompetition?.name ?? recipient.event ?? null,
+          qr_token: globalThis.crypto.randomUUID(),
+          is_active: true,
+          valid_from: new Date(`${validFrom}T00:00:00`).toISOString(),
+          valid_until: validUntil ? new Date(`${validUntil}T23:59:59.999`).toISOString() : null,
+          zone_access: zones,
+          scan_count: 0,
+          athlete_license: recipient.license_number || null,
+          club_name: recipient.club || null,
+          category_name: recipient.category || null,
+          created_by: user?.id ?? null,
+          created_at: now,
+          updated_at: now,
+        }));
+        const { error } = await createClient().from('accreditation_badges').insert(badges);
+        if (error) throw error;
+        documents = targets.map((recipient, index) => ({ ...recipient, qr_token: badges[index].qr_token }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Erreur inconnue';
+        setJobs((prev) => prev.map((job) => job.id === jobId ? { ...job, status: 'error' } : job));
+        setGenerating(false);
+        toastError(`Impossible d’émettre les accréditations QR : ${message}`);
+        return;
+      }
+    }
+
     if (mode === 'download') {
-      if (targets.length === 1) {
-        downloadCredentialPDF(selectedTemplate, targets[0]);
+      if (documents.length === 1) {
+        downloadCredentialPDF(selectedTemplate, documents[0]);
       } else {
-        downloadBatchHTML(selectedTemplate, targets);
+        downloadBatchHTML(selectedTemplate, documents);
       }
     } else {
-      targets.forEach((r) => {
+      documents.forEach((r) => {
         const html = generateCredentialHTML(selectedTemplate, r);
         const blob = new Blob([html], { type: 'text/html' });
         const url = URL.createObjectURL(blob);
@@ -438,7 +515,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
       });
     }
 
-    setJobs((prev) => prev.map((j) => j.id === jobId ? { ...j, status: 'done', files_ready: targets.length } : j));
+    setJobs((prev) => prev.map((j) => j.id === jobId ? { ...j, status: 'done', files_ready: documents.length } : j));
     setGenerating(false);
   }
 
@@ -508,6 +585,57 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
                   <p className="text-[10px] text-primary-600">{selectedTemplate.format} · {selectedTemplate.target_roles.length} rôles cibles</p>
                 </div>
                 <CheckCircle2 size={14} className="text-primary-600 flex-shrink-0" />
+              </div>
+            )}
+            {selectedTemplate?.show_qr_code && selectedTemplate.template_type !== 'certificate' && (
+              <div className="mt-3 space-y-3 rounded-xl border border-primary-100 bg-primary-50/60 p-3">
+                <p className="text-xs font-semibold text-primary-800">
+                  Chaque document émettra un QR individuel vérifiable au scan.
+                </p>
+                <label className="block text-[11px] font-medium text-gray-700">
+                  Compétition associée
+                  <select
+                    value={selectedCompetitionId}
+                    onChange={(e) => setSelectedCompetitionId(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs"
+                  >
+                    <option value="">Sans compétition spécifique</option>
+                    {competitions.map((competition) => (
+                      <option key={competition.id} value={competition.id}>{competition.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-[11px] font-medium text-gray-700">
+                    Valide à partir du
+                    <input
+                      type="date"
+                      value={validFrom}
+                      onChange={(e) => setValidFrom(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs"
+                    />
+                  </label>
+                  <label className="block text-[11px] font-medium text-gray-700">
+                    Valide jusqu’au
+                    <input
+                      type="date"
+                      value={validUntil}
+                      onChange={(e) => setValidUntil(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs"
+                    />
+                  </label>
+                </div>
+                <label className="block text-[11px] font-medium text-gray-700">
+                  Zones autorisées
+                  <input
+                    type="text"
+                    value={zoneAccessInput}
+                    onChange={(e) => setZoneAccessInput(e.target.value)}
+                    placeholder="Ex. Entrée principale, Tatami 1"
+                    className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs"
+                  />
+                  <span className="mt-1 block font-normal text-gray-500">Laisser vide pour autoriser toutes les zones.</span>
+                </label>
               </div>
             )}
           </div>
@@ -1180,6 +1308,7 @@ export default function AdminTemplatesPage() {
     category: '-68kg Senior',
     date: '15 Mai 2026',
     event: 'Championnat National 2026',
+    license_number: 'TKD-2026-001',
   };
 
   const loadTemplates = useCallback(async () => {
@@ -1641,6 +1770,7 @@ export default function AdminTemplatesPage() {
                     date: sampleData.date || new Date().toLocaleDateString('fr-FR'),
                     event: sampleData.event || '—',
                     license_number: sampleData.license_number || '—',
+                    qr_token: 'TKD365-APERÇU',
                   })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 transition-all"
                 >

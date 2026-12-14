@@ -81,6 +81,7 @@ export const PROTECTED_ROUTES = [
   '/documents-repository',
   '/messaging',
   '/event-checkin',
+  '/accreditation-scan',
   '/event-checkout',
   '/event-reports',
   '/events',
