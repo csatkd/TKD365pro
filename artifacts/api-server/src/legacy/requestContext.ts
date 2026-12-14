@@ -5,6 +5,8 @@ export interface LegacyRequestContext {
   cookies: { name: string; value: string }[];
   /** Supabase session token forwarded by the browser client in the x-sb-token header. */
   sbToken: string | null;
+  /** Optional Bearer JWT from the Authorization header for non-cookie API callers. */
+  bearerToken: string | null;
   /** Public origin of the incoming request, e.g. https://example.replit.app */
   origin: string;
 }

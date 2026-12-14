@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       : [7, 3];
 
     const siteUrl =
-      getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+      getSiteUrl();
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 

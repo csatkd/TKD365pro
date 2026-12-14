@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
       ? [Number(body.windowDays)]
       : [7, 15, 30];
 
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 

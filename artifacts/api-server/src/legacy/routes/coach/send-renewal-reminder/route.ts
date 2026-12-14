@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Missing required fields' }, { status: 400 });
     }
 
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
 
     // Fetch athlete email if not provided
     let recipientEmail = athleteEmail;

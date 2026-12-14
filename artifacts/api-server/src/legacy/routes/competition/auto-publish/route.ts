@@ -65,10 +65,10 @@ export async function POST(req: NextRequest) {
       // Non-blocking — continue with notifications
     }
 
-    // ── 4. Update competition status to completed ─────────────────────────────
+    // ── 4. Update competition status to terminée ─────────────────────────────
     await supabase
       .from('competitions')
-      .update({ status: 'completed' })
+      .update({ status: 'terminée' })
       .eq('id', competition_id);
 
     // ── 5. Build in-app notifications for athletes ────────────────────────────

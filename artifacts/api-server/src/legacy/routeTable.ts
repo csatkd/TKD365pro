@@ -1,5 +1,6 @@
 // Route handlers ported from the original Next.js app/api directory.
-// Each entry maps the path under /api to the module exporting GET/POST/... handlers.
+// Each entry maps the path under /api to its module and required access policy.
+import type { RoutePolicy } from './routeAuth';
 import * as r0 from './routes/ai/chat-completion/route';
 import * as r1 from './routes/bracket/validate-result/route';
 import * as r2 from './routes/coach/send-renewal-reminder/route';
@@ -41,45 +42,51 @@ import * as r37 from './routes/pss/webhook/route';
 import * as r38 from './routes/staff/confirm-verification/route';
 import * as r39 from './routes/staff/send-verification/route';
 
-export const legacyRoutes: [string, Record<string, unknown>][] = [
-  ['/ai/chat-completion', r0],
-  ['/bracket/validate-result', r1],
-  ['/coach/send-renewal-reminder', r2],
-  ['/competition/auto-advance-bracket', r3],
-  ['/competition/auto-advance-status', r4],
-  ['/competition/auto-close-registrations', r5],
-  ['/competition/auto-distribute-tatami', r6],
-  ['/competition/auto-publish', r7],
-  ['/competition/auto-seed-brackets', r8],
-  ['/competition/compute-club-rankings', r9],
-  ['/competition/compute-federal-rankings', r10],
-  ['/competition/workflow-step-notify', r11],
-  ['/competition/workflow-transition', r12],
-  ['/email/athlete-approval', r13],
-  ['/email/belt-exam-invitation', r14],
-  ['/email/belt-exam-results', r15],
-  ['/email/competition-certificates', r16],
-  ['/email/competition-notification', r17],
-  ['/email/competition-phase-transition', r18],
-  ['/email/competition-registration-reminders', r19],
-  ['/email/competition-reminders-cron', r20],
-  ['/email/competition-update', r21],
-  ['/email/enrollment-confirmed', r22],
-  ['/email/event-assignment', r23],
-  ['/email/exam-approval-certificates', r24],
-  ['/email/expiry-notifications', r25],
-  ['/email/invoice-notification', r26],
-  ['/email/kyorugi-registration-review', r27],
-  ['/email/license-expiry-cron', r28],
-  ['/email/license-generated', r29],
-  ['/email/match-result', r30],
-  ['/email/payment-approved', r31],
-  ['/email/registration-welcome', r32],
-  ['/email/signup-welcome', r33],
-  ['/email/stage-certificate', r34],
-  ['/email/tatami-assignment', r35],
-  ['/email/test', r36],
-  ['/pss/webhook', r37],
-  ['/staff/confirm-verification', r38],
-  ['/staff/send-verification', r39],
+export interface LegacyRouteEntry {
+  path: string;
+  mod: Record<string, unknown>;
+  policy: RoutePolicy;
+}
+
+export const legacyRoutes: LegacyRouteEntry[] = [
+  { path: '/ai/chat-completion', mod: r0, policy: 'authenticated' },
+  { path: '/bracket/validate-result', mod: r1, policy: 'staff_or_referee' },
+  { path: '/coach/send-renewal-reminder', mod: r2, policy: 'staff_or_coach' },
+  { path: '/competition/auto-advance-bracket', mod: r3, policy: 'staff_or_referee' },
+  { path: '/competition/auto-advance-status', mod: r4, policy: 'staff' },
+  { path: '/competition/auto-close-registrations', mod: r5, policy: 'staff_or_cron' },
+  { path: '/competition/auto-distribute-tatami', mod: r6, policy: 'staff' },
+  { path: '/competition/auto-publish', mod: r7, policy: 'staff' },
+  { path: '/competition/auto-seed-brackets', mod: r8, policy: 'staff' },
+  { path: '/competition/compute-club-rankings', mod: r9, policy: { GET: 'authenticated', POST: 'staff' } },
+  { path: '/competition/compute-federal-rankings', mod: r10, policy: { GET: 'authenticated', POST: 'staff' } },
+  { path: '/competition/workflow-step-notify', mod: r11, policy: 'staff' },
+  { path: '/competition/workflow-transition', mod: r12, policy: 'staff' },
+  { path: '/email/athlete-approval', mod: r13, policy: 'staff' },
+  { path: '/email/belt-exam-invitation', mod: r14, policy: 'staff_or_coach' },
+  { path: '/email/belt-exam-results', mod: r15, policy: 'staff_or_coach' },
+  { path: '/email/competition-certificates', mod: r16, policy: 'staff' },
+  { path: '/email/competition-notification', mod: r17, policy: 'staff' },
+  { path: '/email/competition-phase-transition', mod: r18, policy: 'staff' },
+  { path: '/email/competition-registration-reminders', mod: r19, policy: 'staff_or_cron' },
+  { path: '/email/competition-reminders-cron', mod: r20, policy: 'staff_or_cron' },
+  { path: '/email/competition-update', mod: r21, policy: 'staff' },
+  { path: '/email/enrollment-confirmed', mod: r22, policy: 'staff_or_club' },
+  { path: '/email/event-assignment', mod: r23, policy: 'staff' },
+  { path: '/email/exam-approval-certificates', mod: r24, policy: 'staff' },
+  { path: '/email/expiry-notifications', mod: r25, policy: 'staff_or_cron' },
+  { path: '/email/invoice-notification', mod: r26, policy: 'staff_or_club' },
+  { path: '/email/kyorugi-registration-review', mod: r27, policy: 'staff' },
+  { path: '/email/license-expiry-cron', mod: r28, policy: 'staff_or_cron' },
+  { path: '/email/license-generated', mod: r29, policy: 'staff' },
+  { path: '/email/match-result', mod: r30, policy: 'staff_or_referee' },
+  { path: '/email/payment-approved', mod: r31, policy: 'staff' },
+  { path: '/email/registration-welcome', mod: r32, policy: 'authenticated' },
+  { path: '/email/signup-welcome', mod: r33, policy: 'authenticated' },
+  { path: '/email/stage-certificate', mod: r34, policy: 'staff_or_coach' },
+  { path: '/email/tatami-assignment', mod: r35, policy: 'staff' },
+  { path: '/email/test', mod: r36, policy: 'staff' },
+  { path: '/pss/webhook', mod: r37, policy: { GET: 'public', POST: 'pss_webhook' } },
+  { path: '/staff/confirm-verification', mod: r38, policy: 'public_token' },
+  { path: '/staff/send-verification', mod: r39, policy: 'staff' },
 ];

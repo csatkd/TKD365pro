@@ -11,16 +11,15 @@ import { NextRequest, NextResponse } from '../../../next-server';
  * Header: Authorization: Bearer <CRON_SECRET>
  */
 export async function GET(req: NextRequest) {
-  const authHeader = req.headers.get('authorization');
-  const cronSecret = process.env.CRON_SECRET;
-
-  // Allow unauthenticated calls only if CRON_SECRET is not set (dev mode)
-  if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
-  }
-
   try {
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
+    const forwardHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+    const authHeader = req.headers.get('authorization');
+    const cookieHeader = req.headers.get('cookie');
+    const sbToken = req.headers.get('x-sb-token');
+    if (authHeader) forwardHeaders['authorization'] = authHeader;
+    if (cookieHeader) forwardHeaders['cookie'] = cookieHeader;
+    if (sbToken) forwardHeaders['x-sb-token'] = sbToken;
 
     // Trigger all three windows sequentially
     const windows = [7, 15, 30];
@@ -29,7 +28,7 @@ export async function GET(req: NextRequest) {
     for (const days of windows) {
       const res = await fetch(`${siteUrl}/api/email/expiry-notifications`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: forwardHeaders,
         body: JSON.stringify({ windowDays: days }),
       });
       const data = await res.json();

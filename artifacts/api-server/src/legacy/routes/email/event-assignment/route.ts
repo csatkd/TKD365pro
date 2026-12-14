@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = await createClient();
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
 
     const isAssigned = mode !== 'removed';
 

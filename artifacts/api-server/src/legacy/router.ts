@@ -1,6 +1,7 @@
 import { Router, type Request as ExpressRequest, type Response as ExpressResponse } from 'express';
 import { Readable } from 'node:stream';
 import { legacyRoutes } from './routeTable';
+import { enforceRoutePolicy, resolvePolicy } from './routeAuth';
 import { NextRequest } from './next-server';
 import { requestContext } from './requestContext';
 import { logger } from '../lib/logger';
@@ -61,19 +62,28 @@ async function sendWebResponse(webRes: Response, res: ExpressResponse) {
 /** Express router that serves the ported Next.js route handlers under /api. */
 export function createLegacyRouter(): Router {
   const router = Router();
-  for (const [path, mod] of legacyRoutes) {
+  for (const { path, mod, policy } of legacyRoutes) {
     for (const method of METHODS) {
       const handler = mod[method] as Handler | undefined;
       if (typeof handler !== 'function') continue;
+      const effectivePolicy = resolvePolicy(policy, method);
       router[method.toLowerCase() as 'get'](path, async (req, res) => {
         const origin = originOf(req);
+        const rawAuth = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+        const bearerMatch = rawAuth.match(/^Bearer\s+(.+)$/i);
         const ctx = {
           cookies: parseCookies(req.headers.cookie),
           sbToken: (req.headers['x-sb-token'] as string | undefined) ?? null,
+          bearerToken: bearerMatch ? bearerMatch[1].trim() : null,
           origin,
         };
         try {
-          const webRes = await requestContext.run(ctx, () => handler(toWebRequest(req, origin)));
+          const webRes = await requestContext.run(ctx, async () => {
+            const webReq = toWebRequest(req, origin);
+            const denied = await enforceRoutePolicy(webReq, effectivePolicy);
+            if (denied) return denied;
+            return handler(webReq);
+          });
           await sendWebResponse(webRes, res);
         } catch (err) {
           logger.error({ err, path }, 'Legacy API route failed');

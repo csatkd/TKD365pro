@@ -25,19 +25,9 @@ import { createClient } from '../../../supabaseServer';
  * }
  */
 
-const PSS_API_KEY = process.env.PSS_WEBHOOK_API_KEY || '';
-
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-
-    // Optional API key validation (if PSS_WEBHOOK_API_KEY is set)
-    if (PSS_API_KEY && body.api_key !== PSS_API_KEY) {
-      const authHeader = req.headers.get('x-api-key') || req.headers.get('authorization')?.replace('Bearer ', '');
-      if (authHeader !== PSS_API_KEY) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-      }
-    }
 
     const {
       competition_id,

@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     if (dbError) throw dbError;
 
     // Send verification email via the existing send-email-alert edge function
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
     const verifyUrl = `${siteUrl}/email-verification?email=${encodeURIComponent(email)}&mode=staff&staffId=${staffId}`;
 
     const emailPayload = {

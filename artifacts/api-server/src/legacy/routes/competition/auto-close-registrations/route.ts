@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       error?: string;
     }> = [];
 
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
 
     // ── 2. Traiter chaque compétition ─────────────────────────────────────────
     for (const state of toClose) {

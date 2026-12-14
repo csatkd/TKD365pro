@@ -175,7 +175,7 @@ export async function POST(req: NextRequest) {
     }
 
     const competitionName = nameOverride ?? competition.name ?? 'Compétition';
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
 
     // ── Build email details block ─────────────────────────────────────────────
     const details: Record<string, string> = {

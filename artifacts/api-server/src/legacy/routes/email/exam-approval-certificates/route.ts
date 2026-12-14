@@ -272,7 +272,7 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = await createClient();
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
     const resendApiKey = process.env.RESEND_API_KEY;
     const fromEmail = process.env.FROM_EMAIL ?? 'onboarding@resend.dev';
 

@@ -5,7 +5,6 @@ import { createClient } from '../../../supabaseServer';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY ?? '';
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'onboarding@resend.dev';
-const SITE_URL = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
 
 /**
  * POST /api/email/competition-certificates
@@ -150,7 +149,7 @@ function buildCertificateHtml(params: {
         <!-- CTA -->
         <tr>
           <td style="padding:24px 32px;text-align:center">
-            <a href="${SITE_URL}/athlete-competition-hub"
+            <a href="${getSiteUrl()}/athlete-competition-hub"
                style="display:inline-block;background:linear-gradient(135deg,#1e3a5f,#2d5a8e);color:#ffffff;padding:13px 32px;border-radius:10px;font-size:14px;font-weight:700;text-decoration:none">
               🏠 Accéder à mon espace compétition
             </a>
@@ -161,7 +160,7 @@ function buildCertificateHtml(params: {
         <tr>
           <td style="padding:16px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© ${year} Fédération Tunisienne de Taekwondo — <a href="${SITE_URL}" style="color:#3b82f6;text-decoration:none">tkd365.pro</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© ${year} Fédération Tunisienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">tkd365.pro</a></p>
           </td>
         </tr>
       </table>

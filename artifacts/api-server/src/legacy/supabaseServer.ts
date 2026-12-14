@@ -5,11 +5,18 @@ function projectRef(url: string): string {
   return url.match(/https:\/\/([^.]+)\./)?.[1] ?? '';
 }
 
+function isSupabaseJwt(token: string | null | undefined): token is string {
+  if (!token) return false;
+  if (process.env.CRON_SECRET && token === process.env.CRON_SECRET.trim()) return false;
+  if (process.env.PSS_WEBHOOK_API_KEY && token === process.env.PSS_WEBHOOK_API_KEY.trim()) return false;
+  return token.split('.').length === 3;
+}
+
 /**
  * Server-side Supabase client acting as the signed-in user of the current request.
- * Reads the auth cookies (or the x-sb-token header sent by the browser client).
+ * Reads the auth cookies (or the x-sb-token / Bearer JWT headers).
  */
-export async function createClient() {
+export async function createClient(explicitBearerToken?: string | null) {
   const url = process.env.SUPABASE_URL;
   const anonKey = process.env.SUPABASE_ANON_KEY;
   if (!url || !anonKey) {
@@ -22,7 +29,20 @@ export async function createClient() {
     cookies.push({ name: `sb-${projectRef(url)}-auth-token`, value: ctx.sbToken });
   }
 
+  const hasAuthCookie = cookies.some((c) => c.name.includes('auth-token'));
+  const candidateBearer = explicitBearerToken ?? (!hasAuthCookie ? ctx?.bearerToken ?? null : null);
+  const bearerToken = isSupabaseJwt(candidateBearer) ? candidateBearer : null;
+
   return createServerClient(url, anonKey, {
+    ...(bearerToken
+      ? {
+          global: {
+            headers: {
+              Authorization: `Bearer ${bearerToken}`,
+            },
+          },
+        }
+      : {}),
     cookies: {
       getAll() {
         return cookies;

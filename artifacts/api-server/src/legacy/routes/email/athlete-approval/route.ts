@@ -4,7 +4,6 @@ import { NextRequest, NextResponse } from '../../../next-server';
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY ?? '';
 const FROM_EMAIL = process.env.FROM_EMAIL ?? 'onboarding@resend.dev';
-const SITE_URL = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
 
 // POST /api/email/athlete-approval
 // Body: {
@@ -183,7 +182,7 @@ function buildApprovedEmail(opts: {
         <!-- CTA -->
         <tr>
           <td style="padding:0 32px 28px;text-align:center">
-            <a href="${SITE_URL}/athlete-competition-hub"
+            <a href="${getSiteUrl()}/athlete-competition-hub"
                style="display:inline-block;background:linear-gradient(135deg,#16a34a,#15803d);color:#ffffff;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none;box-shadow:0 4px 12px rgba(22,163,74,0.35)">
               Accéder à mon espace compétition
             </a>
@@ -194,7 +193,7 @@ function buildApprovedEmail(opts: {
         <tr>
           <td style="padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo — <a href="${SITE_URL}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
           </td>
         </tr>
       </table>
@@ -328,7 +327,7 @@ function buildRejectedEmail(opts: {
         <!-- CTA -->
         <tr>
           <td style="padding:0 32px 28px;text-align:center">
-            <a href="${SITE_URL}/athlete-competition-registration-form"
+            <a href="${getSiteUrl()}/athlete-competition-registration-form"
                style="display:inline-block;background:linear-gradient(135deg,#f97316,#ea580c);color:#ffffff;padding:14px 36px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none;box-shadow:0 4px 12px rgba(249,115,22,0.35)">
               Soumettre une nouvelle demande
             </a>
@@ -350,7 +349,7 @@ function buildRejectedEmail(opts: {
         <tr>
           <td style="padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo — <a href="${SITE_URL}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
           </td>
         </tr>
       </table>

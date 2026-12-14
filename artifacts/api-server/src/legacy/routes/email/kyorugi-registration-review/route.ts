@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
 
     const supabase = await createClient();
     const isApproved = status === 'approved';
-    const siteUrl = getSiteUrl() ?? 'https://tkdplatfor6426.builtwithrocket.new';
+    const siteUrl = getSiteUrl();
 
     const emailPayload = {
       alertType: isApproved ? 'dossier_approved' : 'dossier_rejected',
