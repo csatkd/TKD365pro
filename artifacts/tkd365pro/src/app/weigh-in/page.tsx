@@ -13,6 +13,7 @@ type AutoAssignmentStatus = 'none' | 'assigned' | 'no_match' | 'skipped';
 interface WeighIn {
   id: string;
   competition_id: string;
+  athlete_id?: string | null;
   athlete_name: string;
   license_no: string;
   club: string;
@@ -111,12 +112,23 @@ export default function WeighInPage() {
     if (!compId) return;
     const { data } = await supabase
       .from('athlete_competition_entries')
-      .select('id, athlete_id, competition_name, discipline, category_name, weight_category, admin_approval_status, weigh_in_status')
+      .select(`
+        id,
+        athlete_id,
+        competition_name,
+        discipline,
+        category_name,
+        weight_category,
+        admin_approval_status,
+        weigh_in_status,
+        athletes!athlete_competition_entries_athlete_id_fkey ( license_no )
+      `)
       .eq('competition_id', compId);
     if (data) {
       const map: Record<string, LinkedEntry> = {};
       (data as any[]).forEach(e => {
-        if (e.athlete_license) map[e.athlete_license] = e;
+        const athlete = Array.isArray(e.athletes) ? e.athletes[0] : e.athletes;
+        if (athlete?.license_no) map[athlete.license_no] = e;
         if (e.athlete_id) map[e.athlete_id] = e;
       });
       setLinkedEntries(map);
@@ -157,6 +169,7 @@ export default function WeighInPage() {
 
   // Get linked registration for a weigh-in record
   const getLinkedEntry = (wi: WeighIn): LinkedEntry | null => {
+    if (wi.athlete_id && linkedEntries[wi.athlete_id]) return linkedEntries[wi.athlete_id];
     if (wi.license_no && linkedEntries[wi.license_no]) return linkedEntries[wi.license_no];
     return null;
   };
@@ -167,6 +180,7 @@ export default function WeighInPage() {
     setLastAutoAssign(null);
     const payload = {
       competition_id: editingWI.competition_id || selectedComp || null,
+      athlete_id: editingWI.athlete_id,
       athlete_name: editingWI.athlete_name || '',
       license_no: editingWI.license_no || '',
       club: editingWI.club || '',
@@ -199,87 +213,66 @@ export default function WeighInPage() {
       if (savedId && payload.weigh_in_status === 'passed' && payload.measured_weight) {
         const { data: saved } = await supabase
           .from('athlete_weigh_ins')
-          .select('auto_assignment_status, auto_assigned_category_name, license_no')
+          .select('auto_assignment_status, auto_assigned_category_name, license_no, athlete_id')
           .eq('id', savedId)
           .single();
         if (saved) {
           const assignStatus = saved.auto_assignment_status as AutoAssignmentStatus;
+          let registrationSyncError = '';
 
-          // ── Mise à jour de la catégorie de poids dans l'inscription Kyorugi ──
-          // Synchronise weight_category dans athlete_competition_entries après pesée validée
+          if (assignStatus === 'assigned' && (!saved.auto_assigned_category_name || !payload.competition_id)) {
+            registrationSyncError = 'Compétition ou catégorie assignée manquante.';
+          }
+
           if (assignStatus === 'assigned' && saved.auto_assigned_category_name && payload.competition_id) {
+            let athleteId = saved.athlete_id || editingWI.athlete_id || null;
             const licenseNo = saved.license_no || payload.license_no;
-            if (licenseNo) {
-              await supabase
-                .from('athlete_competition_entries')
-                .update({
-                  weight_category: saved.auto_assigned_category_name,
-                  weigh_in_status: 'passed',
-                  weigh_in_measured_weight: payload.measured_weight,
-                  weigh_in_category_confirmed: saved.auto_assigned_category_name,
-                  weigh_in_at: new Date().toISOString(),
-                })
-                .eq('competition_id', payload.competition_id)
-                .ilike('discipline', 'kyorugi')
-                .or(`athlete_license.eq.${licenseNo}`);
+            if (!athleteId && licenseNo) {
+              const { data: athlete, error: athleteLookupError } = await supabase
+                .from('athletes')
+                .select('id')
+                .eq('license_no', licenseNo)
+                .maybeSingle();
+              if (athleteLookupError) registrationSyncError = athleteLookupError.message;
+              else athleteId = athlete?.id || null;
             }
-          } else if (payload.competition_id) {
-            // Pesée passée sans bracket assigné — mettre à jour uniquement le statut de pesée
-            const licenseNo = saved.license_no || payload.license_no;
-            if (licenseNo) {
-              await supabase
+
+            if (!registrationSyncError && !athleteId) {
+              registrationSyncError = 'Aucun dossier athlète lié à cette pesée.';
+            } else if (!registrationSyncError && athleteId) {
+              const { data: updatedEntries, error: entrySyncError } = await supabase
                 .from('athlete_competition_entries')
-                .update({
-                  weigh_in_status: 'passed',
-                  weigh_in_measured_weight: payload.measured_weight,
-                  weigh_in_at: new Date().toISOString(),
-                })
+                .update({ weight_category: saved.auto_assigned_category_name })
                 .eq('competition_id', payload.competition_id)
+                .eq('athlete_id', athleteId)
                 .ilike('discipline', 'kyorugi')
-                .or(`athlete_license.eq.${licenseNo}`);
+                .select('id');
+              if (entrySyncError) registrationSyncError = entrySyncError.message;
+              else if (!updatedEntries?.length) {
+                registrationSyncError = 'Aucune inscription Kyorugi accessible n’a été mise à jour.';
+              }
             }
           }
 
           setLastAutoAssign({ name: saved.auto_assigned_category_name || '', status: assignStatus });
           if (assignStatus === 'assigned') {
-            addToast({ type: 'success', message: `✅ Pesée validée — Bracket assigné : ${saved.auto_assigned_category_name}. L'inscription est mise à jour.` });
+            if (registrationSyncError) {
+              addToast({ type: 'error', message: `Pesée enregistrée et bracket assigné, mais la catégorie d’inscription n’a pas été synchronisée : ${registrationSyncError}` });
+            } else {
+              addToast({ type: 'success', message: `Pesée validée — bracket assigné : ${saved.auto_assigned_category_name}. Catégorie d’inscription synchronisée.` });
+            }
           } else if (assignStatus === 'no_match') {
             addToast({ type: 'error', message: '⚠️ Pesée validée — Aucun bracket correspondant trouvé pour ce poids/genre/catégorie d\'âge' });
           } else {
-            addToast({ type: 'success', message: 'Pesée validée — inscription mise à jour' });
+            addToast({ type: 'success', message: 'Pesée enregistrée' });
           }
         } else {
           addToast({ type: 'success', message: 'Pesée enregistrée' });
         }
       } else if (payload.weigh_in_status === 'failed') {
-        // ── Mise à jour du statut de pesée dans l'inscription (hors catégorie) ──
-        if (payload.competition_id && payload.license_no) {
-          await supabase
-            .from('athlete_competition_entries')
-            .update({
-              weigh_in_status: 'failed',
-              weigh_in_measured_weight: payload.measured_weight,
-              weigh_in_at: new Date().toISOString(),
-            })
-            .eq('competition_id', payload.competition_id)
-            .ilike('discipline', 'kyorugi')
-            .or(`athlete_license.eq.${payload.license_no}`);
-        }
-        addToast({ type: 'error', message: '⚠️ Pesée hors catégorie — l\'inscription a été automatiquement rejetée.' });
+        addToast({ type: 'error', message: 'Pesée hors catégorie enregistrée. Le statut de l’inscription est synchronisé automatiquement.' });
       } else if (payload.weigh_in_status === 'absent') {
-        // ── Mise à jour du statut de pesée dans l'inscription (absent) ──
-        if (payload.competition_id && payload.license_no) {
-          await supabase
-            .from('athlete_competition_entries')
-            .update({
-              weigh_in_status: 'absent',
-              weigh_in_at: new Date().toISOString(),
-            })
-            .eq('competition_id', payload.competition_id)
-            .ilike('discipline', 'kyorugi')
-            .or(`athlete_license.eq.${payload.license_no}`);
-        }
-        addToast({ type: 'error', message: '⚠️ Athlète absent — l\'inscription a été automatiquement rejetée.' });
+        addToast({ type: 'error', message: 'Absence enregistrée. Le statut de l’inscription est synchronisé automatiquement.' });
       } else {
         addToast({ type: 'success', message: 'Pesée enregistrée' });
       }
@@ -388,6 +381,7 @@ export default function WeighInPage() {
       setEditingWI({
         ...(existingWeighIn as Partial<WeighIn> | null),
         competition_id: selectedComp,
+        athlete_id: athlete.id,
         athlete_name: athlete.name,
         license_no: athlete.license_no,
         club: athlete.club || '',

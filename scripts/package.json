@@ -7,6 +7,7 @@
     "hello": "tsx ./src/hello.ts",
     "check:supabase-queries": "tsx ./src/check-supabase-queries.ts",
     "check:supabase-role-access": "tsx ./src/check-supabase-role-access.ts",
+    "check:supabase-weigh-in-sync": "tsx ./src/check-supabase-weigh-in-sync.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
