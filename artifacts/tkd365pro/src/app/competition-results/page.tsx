@@ -4,10 +4,9 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import CompetitionWorkflowBanner from '@/components/CompetitionWorkflowBanner';
 import Link from '@/lib/next-compat/link';
-import { useRouter } from '@/lib/next-compat/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { Trophy, Medal, Star, RefreshCw, Download, Bell, BellRing, ChevronDown, Search, Minus, CheckCircle2, AlertCircle, Users, Swords, X, Send, Crown, ArrowUp, ArrowDown, Loader2, Globe } from 'lucide-react';
+import { Trophy, Medal, Star, RefreshCw, Download, Bell, BellRing, ChevronDown, Search, Minus, CheckCircle2, AlertCircle, Users, Swords, X, Send, Crown, ArrowUp, ArrowDown, Globe } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Competition {
@@ -49,7 +48,7 @@ interface CategoryStanding {
 interface NotificationPayload {
   athlete_name: string;
   athlete_id: string | null;
-  medal: string | null;
+  medal: 'gold' | 'silver' | 'bronze' | null;
   final_rank: number;
   category_name: string;
   competition_name: string;
@@ -196,9 +195,6 @@ export default function CompetitionResultsPage() {
   const [showNotifyModal, setShowNotifyModal] = useState(false);
   const [pendingNotifications, setPendingNotifications] = useState<NotificationPayload[]>([]);
   const [activeComp, setActiveComp] = useState<Competition | null>(null);
-  const [publishing, setPublishing] = useState(false);
-  const [publishSuccess, setPublishSuccess] = useState(false);
-  const router = useRouter();
 
   // ── Fetch competitions ──────────────────────────────────────────────────────
   const fetchCompetitions = useCallback(async () => {
@@ -381,44 +377,6 @@ export default function CompetitionResultsPage() {
     addToast('Export PDF généré avec succès', 'success');
   };
 
-  // ─── Auto-publish results to federation + notify athletes & clubs ────────────
-  const publishToFederation = async () => {
-    if (!activeComp || standings.length === 0) return;
-    setPublishing(true);
-    try {
-      const res = await fetch('/api/competition/auto-publish', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          competition_id: activeComp.id,
-          published_by: user?.id,
-        }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.error ?? 'Erreur lors de la publication');
-      }
-
-      setPublishSuccess(true);
-      addToast(
-        `✅ Résultats publiés — ${data.athletes_notified} athlète(s) et ${data.clubs_notified} club(s) notifié(s)`,
-        'success'
-      );
-
-      // Redirect to federation-results-publisher after short delay
-      setTimeout(() => {
-        router.push('/federation-results-publisher');
-      }, 1800);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Erreur inconnue';
-      addToast(`Erreur : ${message}`, 'error');
-    } finally {
-      setPublishing(false);
-    }
-  };
-
   // ─── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-slate-50 font-[DM_Sans,sans-serif]">
@@ -446,19 +404,13 @@ export default function CompetitionResultsPage() {
             <div className="flex items-center gap-2 flex-wrap">
               {activeComp && standings.length > 0 && (
                 <>
-                  <button
-                    onClick={publishToFederation}
-                    disabled={publishing || publishSuccess}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors disabled:opacity-60"
+                  <Link
+                    href={`/results-publication-gate?competition_id=${encodeURIComponent(activeComp.id)}`}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium transition-colors"
                   >
-                    {publishing ? (
-                      <><Loader2 className="w-4 h-4 animate-spin" />Publication…</>
-                    ) : publishSuccess ? (
-                      <><CheckCircle2 className="w-4 h-4" />Publié ✓</>
-                    ) : (
-                      <><Globe className="w-4 h-4" />Publier à la Fédération</>
-                    )}
-                  </button>
+                    <Globe className="w-4 h-4" />
+                    Porte officielle de publication
+                  </Link>
                   <button
                     onClick={prepareNotifications}
                     className="flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors"

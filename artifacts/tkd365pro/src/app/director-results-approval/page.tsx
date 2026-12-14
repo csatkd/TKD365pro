@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, ChevronDown, ChevronUp, Search, Swords, Star, Zap, Eye, FileText, Medal, PenLine, Lock, CheckCheck, Building2, Users, BarChart2, Hash, BadgeCheck, Stamp, TrendingUp, Globe, Info,  } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, ChevronDown, ChevronUp, Search, Swords, Star, Zap, Eye, FileText, Medal, PenLine, Lock, CheckCheck, Building2, Users, BarChart2, Hash, BadgeCheck, Stamp, TrendingUp, Globe, Info, ArrowRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -197,11 +197,13 @@ export default function DirectorResultsApprovalPage() {
   const [activeTab, setActiveTab] = useState<'scores' | 'clubs' | 'signature' | 'publish'>('scores');
   const [directorNotes, setDirectorNotes] = useState('');
   const [signatureConfirm, setSignatureConfirm] = useState('');
-  const [publishConfirm, setPublishConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingResults, setLoadingResults] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserName, setCurrentUserName] = useState<string>('Directeur');
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
+  const [workflowPublishedAt, setWorkflowPublishedAt] = useState<string | null>(null);
+  const [requestedSelectionApplied, setRequestedSelectionApplied] = useState(false);
 
   // Load competitions and current user
   useEffect(() => {
@@ -231,6 +233,8 @@ export default function DirectorResultsApprovalPage() {
     setClubStandings([]);
     setApproval(null);
     setDirectorNotes('');
+    setWorkflowPhase(null);
+    setWorkflowPublishedAt(null);
 
     try {
       // Load final results
@@ -246,6 +250,14 @@ export default function DirectorResultsApprovalPage() {
       setResults(res);
       setCategoryGroups(groupByCategory(res));
       setClubStandings(computeClubStandings(res));
+
+      const { data: workflowState } = await supabase
+        .from('competition_workflow_states')
+        .select('phase, last_transition_at')
+        .eq('competition_id', comp.id)
+        .maybeSingle();
+      setWorkflowPhase(workflowState?.phase ?? null);
+      setWorkflowPublishedAt(workflowState?.phase === 'published' ? workflowState.last_transition_at : null);
 
       // Load existing approval
       const { data: existingApproval } = await supabase
@@ -273,9 +285,21 @@ export default function DirectorResultsApprovalPage() {
     setSelectedComp(comp);
     setActiveTab('scores');
     setSignatureConfirm('');
-    setPublishConfirm(false);
     loadCompetitionData(comp);
   };
+
+  useEffect(() => {
+    if (requestedSelectionApplied || competitions.length === 0) return;
+    const requestedId = new URLSearchParams(window.location.search).get('competition_id');
+    const requestedCompetition = competitions.find((competition) => competition.id === requestedId);
+    if (requestedCompetition) {
+      setSelectedComp(requestedCompetition);
+      setActiveTab('scores');
+      setSignatureConfirm('');
+      loadCompetitionData(requestedCompetition);
+    }
+    setRequestedSelectionApplied(true);
+  }, [competitions, requestedSelectionApplied, loadCompetitionData]);
 
   // Start review
   const handleStartReview = async () => {
@@ -335,150 +359,9 @@ export default function DirectorResultsApprovalPage() {
     }
   };
 
-  // Publish to athletes and leaderboards
-  const handlePublish = async () => {
-    if (!selectedComp || !currentUserId || !approval) return;
-    if (!publishConfirm) {
-      showToast('Veuillez confirmer la publication en cochant la case', 'error');
-      return;
-    }
-    setLoading(true);
-    try {
-      const publishedAt = new Date().toISOString();
-
-      // 1. Update approval status
-      const payload = {
-        approval_status: 'published' as ApprovalStatus,
-        published_at: publishedAt,
-        published_by: currentUserId,
-        director_notes: directorNotes,
-      };
-      const { data, error } = approval.id
-        ? await supabase.from('director_results_approvals').update(payload).eq('id', approval.id).select().single()
-        : await supabase.from('director_results_approvals').insert({ ...payload, competition_id: selectedComp.id }).select().single();
-      if (error) throw error;
-      setApproval(data);
-
-      // 2. Compute and upsert federal rankings via DB function
-      const { data: rankCount, error: rankErr } = await supabase
-        .rpc('compute_federal_rankings_on_publish', { p_competition_id: selectedComp.id });
-      if (rankErr) {
-        console.warn('compute_federal_rankings_on_publish error:', rankErr.message);
-      }
-
-      // 3. Send per-athlete push notifications via DB function
-      const { data: notifCount, error: notifErr } = await supabase
-        .rpc('notify_athletes_on_publish', {
-          p_competition_id: selectedComp.id,
-          p_competition_name: selectedComp.name,
-          p_published_by_name: currentUserName,
-        });
-      if (notifErr) {
-        console.warn('notify_athletes_on_publish error:', notifErr.message);
-        // Fallback: insert generic notifications for all result entries
-        const notifPayload = results.slice(0, 50).map(r => ({
-          type: 'leaderboard_rank_update',
-          title: 'Nouveau classement fédéral disponible',
-          message: `Les résultats officiels de "${selectedComp.name}" ont été publiés. Rang #${r.final_rank} en ${r.category_name}.`,
-          metadata: {
-            competition_id: selectedComp.id,
-            competition_name: selectedComp.name,
-            category: r.category_name,
-            rank: r.final_rank,
-            medal: r.medal,
-          },
-          is_read: false,
-          created_at: publishedAt,
-        }));
-        if (notifPayload.length > 0) {
-          await supabase.from('notifications').insert(notifPayload);
-        }
-      }
-
-      const athletesNotified = typeof notifCount === 'number' ? notifCount : results.length;
-
-      // 4. Log to leaderboard publish log (triggers realtime update on dashboard)
-      await supabase.from('leaderboard_publish_log').insert({
-        competition_id: selectedComp.id,
-        published_by: currentUserId,
-        publish_status: 'published',
-        published_at: publishedAt,
-        athletes_notified: athletesNotified,
-        leaderboard_updated_at: publishedAt,
-        notification_status: 'sent',
-        created_at: publishedAt,
-      });
-
-      // 5. Auto-generate and send personalized PDF certificates via Resend
-      try {
-        // Fetch athlete emails from user_profiles by matching athlete names
-        const athleteNames = [...new Set(results.map(r => r.athlete_name).filter(Boolean))];
-        let emailMap: Record<string, string> = {};
-
-        if (athleteNames.length > 0) {
-          const { data: profiles } = await supabase
-            .from('user_profiles')
-            .select('full_name, email')
-            .in('full_name', athleteNames);
-
-          if (profiles) {
-            profiles.forEach((p: { full_name: string; email: string }) => {
-              if (p.full_name && p.email) emailMap[p.full_name] = p.email;
-            });
-          }
-        }
-
-        const athletePayload = results.map(r => ({
-          athleteName: r.athlete_name,
-          athleteEmail: emailMap[r.athlete_name] ?? undefined,
-          athleteClub: r.athlete_club ?? undefined,
-          categoryName: r.category_name,
-          eventType: r.event_type,
-          medal: r.medal ?? null,
-          finalRank: r.final_rank,
-          totalScore: r.total_score ?? null,
-        }));
-
-        const certRes = await fetch('/api/email/competition-certificates', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            competitionId: selectedComp.id,
-            competitionName: selectedComp.name,
-            competitionDate: selectedComp.date_start,
-            competitionCity: selectedComp.city ?? '',
-            approvedBy: currentUserName,
-            athletes: athletePayload,
-          }),
-        });
-
-        const certData = await certRes.json();
-        if (certData.success) {
-          showToast(
-            `Résultats publiés ! ${athletesNotified} athlète(s) notifié(s) · ${certData.sent} certificat(s) PDF envoyé(s) par email.`,
-            'success'
-          );
-        } else {
-          showToast(
-            `Résultats publiés ! ${athletesNotified} athlète(s) notifié(s). Certificats : ${certData.error ?? 'erreur envoi email'}`,
-            'success'
-          );
-        }
-      } catch (certErr) {
-        console.warn('Certificate email error:', certErr);
-        showToast(
-          `Résultats publiés ! ${athletesNotified} athlète(s) notifié(s), classement fédéral mis à jour en temps réel.`,
-          'success'
-        );
-      }
-
-      setPublishConfirm(false);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Erreur lors de la publication';
-      showToast(msg, 'error');
-    } finally {
-      setLoading(false);
-    }
+  const openPublicationGate = () => {
+    if (!selectedComp || !approval || approval.approval_status !== 'signed') return;
+    window.location.assign(`/results-publication-gate?competition_id=${encodeURIComponent(selectedComp.id)}`);
   };
 
   // Reject
@@ -518,7 +401,7 @@ export default function DirectorResultsApprovalPage() {
   const canStartReview = currentStatus === 'pending_review' || currentStatus === 'rejected';
   const canSign = currentStatus === 'under_review';
   const canPublish = currentStatus === 'signed';
-  const isPublished = currentStatus === 'published';
+  const isPublished = currentStatus === 'published' || workflowPhase === 'published';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -580,7 +463,7 @@ export default function DirectorResultsApprovalPage() {
                   <div className="text-xs text-gray-400 mb-1">Compétition sélectionnée</div>
                   <div className="font-bold text-gray-800">{selectedComp.name}</div>
                 </div>
-                <StepIndicator currentStatus={currentStatus} />
+                <StepIndicator currentStatus={isPublished ? 'published' : currentStatus} />
               </div>
             </div>
 
@@ -803,7 +686,9 @@ export default function DirectorResultsApprovalPage() {
                       <Globe size={20} className="text-emerald-600 shrink-0" />
                       <div>
                         <div className="font-semibold text-emerald-800">Résultats publiés officiellement</div>
-                        <div className="text-xs text-emerald-600 mt-0.5">Publiés le {approval?.published_at?.slice(0, 10)} — Signature : {approval?.signature_hash}</div>
+                        <div className="text-xs text-emerald-600 mt-0.5">
+                          Publiés le {(approval?.published_at ?? workflowPublishedAt)?.slice(0, 10) ?? '—'} — Signature : {approval?.signature_hash}
+                        </div>
                       </div>
                     </div>
                   ) : currentStatus === 'signed' ? (
@@ -892,13 +777,13 @@ export default function DirectorResultsApprovalPage() {
                         <div>
                           <div className="font-bold text-emerald-800 text-lg">Publication officielle confirmée</div>
                           <div className="text-sm text-emerald-600 mt-1">
-                            Les résultats ont été publiés le <strong>{approval?.published_at?.slice(0, 10)}</strong> et sont désormais visibles par les athlètes et dans les classements.
+                            Les résultats ont été publiés le <strong>{(approval?.published_at ?? workflowPublishedAt)?.slice(0, 10) ?? '—'}</strong> et sont désormais visibles par les athlètes et dans les classements.
                           </div>
                         </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         {[
-                          { label: 'Athlètes notifiés', value: results.length, icon: <Users size={18} className="text-blue-500" /> },
+                          { label: 'Athlètes classés', value: results.length, icon: <Users size={18} className="text-blue-500" /> },
                           { label: 'Médailles publiées', value: totalMedals, icon: <Medal size={18} className="text-amber-500" /> },
                           { label: 'Clubs au classement', value: clubStandings.length, icon: <TrendingUp size={18} className="text-emerald-500" /> },
                         ].map(item => (
@@ -923,43 +808,22 @@ export default function DirectorResultsApprovalPage() {
                       </div>
 
                       <div className="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50">
-                        <div className="text-sm font-semibold text-gray-700">La publication va :</div>
-                        <ul className="space-y-2 text-sm text-gray-600">
-                          {[
-                            `Notifier ${results.length} athlète(s) de la publication des résultats officiels`,
-                            `Mettre à jour les classements de ${clubStandings.length} club(s) dans les leaderboards`,
-                            'Rendre les résultats visibles publiquement sur les portails athlètes',
-                            'Enregistrer la publication dans le journal officiel de la compétition',
-                            `Générer et envoyer automatiquement un certificat PDF personnalisé par email à chaque athlète via Resend`,
-                          ].map((item, i) => (
-                            <li key={i} className="flex items-start gap-2">
-                              <CheckCircle2 size={14} className="text-emerald-500 mt-0.5 shrink-0" />
-                              {item}
-                            </li>
-                          ))}
-                        </ul>
+                        <p className="text-sm text-gray-600">
+                          La signature est enregistrée. La porte du cycle vérifiera les prérequis, effectuera la transition officielle et déclenchera les traitements associés.
+                        </p>
+                        <a
+                          href={`/results-publication-gate?competition_id=${encodeURIComponent(selectedComp.id)}`}
+                          onClick={(event) => {
+                            event.preventDefault();
+                            openPublicationGate();
+                          }}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-colors shadow-sm"
+                        >
+                          <Globe size={16} />
+                          Continuer vers la porte de publication
+                          <ArrowRight size={15} />
+                        </a>
                       </div>
-
-                      <label className="flex items-start gap-3 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={publishConfirm}
-                          onChange={e => setPublishConfirm(e.target.checked)}
-                          className="mt-0.5 w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-400"
-                        />
-                        <span className="text-sm text-gray-700">
-                          Je confirme avoir vérifié l'intégralité des scores finaux et je valide la publication officielle de ces résultats au nom de la fédération.
-                        </span>
-                      </label>
-
-                      <button
-                        onClick={handlePublish}
-                        disabled={loading || !publishConfirm}
-                        className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 shadow-sm"
-                      >
-                        {loading ? <Loader2 size={16} className="animate-spin" /> : <Globe size={16} />}
-                        Publier officiellement les résultats
-                      </button>
                     </div>
                   ) : (
                     <div className="flex items-center gap-3 p-5 bg-gray-50 border border-gray-200 rounded-xl text-gray-500">

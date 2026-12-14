@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, ChevronDown, ChevronUp, Search, Swords, Star, Zap, Building2, Globe, Send, CheckCheck, AlertCircle, FileText, BarChart2, Medal, Eye, ClipboardCheck, Hash, ArrowRight, BadgeCheck, Stamp, BookOpen, TrendingUp, Award, Mail, MailCheck, MailX, RefreshCw } from 'lucide-react';
+import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, ChevronDown, ChevronUp, Search, Swords, Star, Zap, Building2, Globe, Send, CheckCheck, AlertCircle, FileText, BarChart2, Medal, Eye, ClipboardCheck, Hash, ArrowRight, BadgeCheck, Stamp, BookOpen, TrendingUp, Award, Mail, MailCheck, MailX, RefreshCw, PenLine } from 'lucide-react';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 
@@ -66,6 +66,7 @@ interface DirectorDecision {
   director_notes: string;
   decided_at: string;
   decided_by: string;
+  signature_hash: string | null;
 }
 
 interface CertificateDeliveryEntry {
@@ -252,7 +253,8 @@ export default function ResultsPublicationGatePage() {
   const [activeComp, setActiveComp] = useState<Competition | null>(null);
   const [results, setResults] = useState<FinalResult[]>([]);
   const [loading, setLoading] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
+  const [requestedSelectionApplied, setRequestedSelectionApplied] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline>('all');
   const [activeTab, setActiveTab] = useState<'categories' | 'rankings' | 'decision' | 'certificates'>('categories');
@@ -279,21 +281,56 @@ export default function ResultsPublicationGatePage() {
   const [logLoading, setLogLoading] = useState(false);
   const workflowGuard = useWorkflowGuard(selectedComp, ['enrollment', 'validation', 'draws', 'tatami', 'scoring']);
 
-  // ── Fetch competitions in 'results' phase ─────────────────────────────────
+  // ── Fetch competitions awaiting publication or already published ─────────
   const fetchCompetitions = useCallback(async () => {
-    const { data } = await supabase
+    const { data: completedCompetitions, error: competitionError } = await supabase
       .from('competitions')
       .select('id, name, date_start, city, venue, status, comp_type')
       .eq('status', 'terminée')
       .order('date_start', { ascending: false });
-    if (data) setCompetitions(data);
-  }, [supabase]);
+    if (competitionError) {
+      setCompetitions([]);
+      addToast(`Impossible de charger les compétitions : ${competitionError.message}`, 'error');
+      return;
+    }
+    if (!completedCompetitions?.length) {
+      setCompetitions([]);
+      return;
+    }
+
+    const { data: workflowStates, error: workflowError } = await supabase
+      .from('competition_workflow_states')
+      .select('competition_id, phase')
+      .in('competition_id', completedCompetitions.map((competition: Competition) => competition.id));
+    if (workflowError) {
+      setCompetitions([]);
+      addToast(`Impossible de charger les phases du cycle : ${workflowError.message}`, 'error');
+      return;
+    }
+
+    const publicationPhaseIds = new Set<string>(
+      (workflowStates ?? [])
+        .filter((state: { phase: string; competition_id: string }) => state.phase === 'results' || state.phase === 'published')
+        .map((state: { phase: string; competition_id: string }) => state.competition_id)
+    );
+    setCompetitions(completedCompetitions.filter((competition: Competition) => publicationPhaseIds.has(competition.id)));
+  }, [supabase, addToast]);
 
   useEffect(() => { fetchCompetitions(); }, [fetchCompetitions]);
+
+  useEffect(() => {
+    if (requestedSelectionApplied) return;
+    const requestedCompetitionId = new URLSearchParams(window.location.search).get('competition_id');
+    if (requestedCompetitionId && competitions.some((competition) => competition.id === requestedCompetitionId)) {
+      setSelectedComp(requestedCompetitionId);
+      setRequestedSelectionApplied(true);
+    }
+  }, [competitions, requestedSelectionApplied]);
 
   // ── Fetch results for selected competition ────────────────────────────────
   const fetchResults = useCallback(async (compId: string) => {
     setLoading(true);
+    setWorkflowPhase(null);
     try {
       const [resultsRes, compRes] = await Promise.all([
         supabase
@@ -309,26 +346,50 @@ export default function ResultsPublicationGatePage() {
       ]);
       if (resultsRes.data) setResults(resultsRes.data);
       if (compRes.data) setActiveComp(compRes.data);
+      const { data: workflowState, error: workflowError } = await supabase
+        .from('competition_workflow_states')
+        .select('phase')
+        .eq('competition_id', compId)
+        .maybeSingle();
+      if (workflowError) {
+        setWorkflowPhase(null);
+        addToast(`Impossible de vérifier la phase du cycle : ${workflowError.message}`, 'error');
+      } else {
+        setWorkflowPhase(workflowState?.phase ?? null);
+      }
 
-      // Check for existing director decision in leaderboard_publish_log
-      const { data: logData } = await supabase
-        .from('leaderboard_publish_log')
+      // The director's signature is the approval gate for the final workflow transition.
+      const { data: approvalData, error: approvalError } = await supabase
+        .from('director_results_approvals')
         .select('*')
         .eq('competition_id', compId)
-        .order('published_at', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (logData) {
+      if (approvalError) {
+        setExistingDecision(null);
+        setDecision('pending');
+        setDirectorNotes('');
+        addToast(`Impossible de vérifier la signature du directeur : ${approvalError.message}`, 'error');
+      } else if (approvalData) {
+        const status = approvalData.approval_status === 'signed' || approvalData.approval_status === 'published'
+          ? 'approved'
+          : approvalData.approval_status === 'rejected'
+            ? 'rejected'
+            : approvalData.approval_status === 'under_review'
+              ? 'under_review'
+              : 'pending';
         setExistingDecision({
           competition_id: compId,
-          status: logData.status ?? 'pending',
-          director_notes: logData.notes ?? '',
-          decided_at: logData.published_at,
-          decided_by: logData.published_by ?? 'Directeur',
+          status,
+          director_notes: approvalData.director_notes ?? '',
+          decided_at: approvalData.signed_at ?? approvalData.review_started_at ?? approvalData.created_at ?? '',
+          decided_by: approvalData.signed_by ?? approvalData.published_by ?? 'Directeur',
+          signature_hash: approvalData.signature_hash ?? null,
         });
-        setDecision(logData.status ?? 'pending');
-        setDirectorNotes(logData.notes ?? '');
+        setDecision(status);
+        setDirectorNotes(approvalData.director_notes ?? '');
       } else {
         setExistingDecision(null);
         setDecision('pending');
@@ -337,11 +398,19 @@ export default function ResultsPublicationGatePage() {
     } finally {
       setLoading(false);
     }
-  }, [supabase]);
+  }, [supabase, addToast]);
 
   useEffect(() => {
     if (selectedComp) fetchResults(selectedComp);
-    else { setResults([]); setActiveComp(null); setExistingDecision(null); }
+    else {
+      setResults([]);
+      setActiveComp(null);
+      setExistingDecision(null);
+      setWorkflowPhase(null);
+      setDecision('pending');
+      setDirectorNotes('');
+      setCertResult(null);
+    }
   }, [selectedComp, fetchResults]);
 
   // ── Fetch delivery log for selected competition ───────────────────────────
@@ -402,8 +471,12 @@ export default function ResultsPublicationGatePage() {
   };
 
   // ── Trigger certificate generation & email delivery ───────────────────────
-  const handleGenerateCertificates = useCallback(async () => {
+  const handleGenerateCertificates = useCallback(async (afterPublication = false) => {
     if (!selectedComp || !activeComp) return;
+    if (workflowPhase !== 'published' && !afterPublication) {
+      addToast('Les certificats ne peuvent être envoyés qu’après la publication officielle.', 'error');
+      return;
+    }
     setCertLoading(true);
     setCertResult(null);
     try {
@@ -479,81 +552,60 @@ export default function ResultsPublicationGatePage() {
     } finally {
       setCertLoading(false);
     }
-  }, [selectedComp, activeComp, results, supabase, fetchDeliveryLog, addToast]);
-
-  // ── Submit director decision ──────────────────────────────────────────────
-  const handleSubmitDecision = async (newStatus: ApprovalStatus) => {
-    if (!selectedComp) return;
-    setSubmitting(true);
-    try {
-      const { error } = await supabase
-        .from('leaderboard_publish_log')
-        .upsert({
-          competition_id: selectedComp,
-          publish_status: newStatus,
-          published_at: new Date().toISOString(),
-          published_by: null,
-        }, { onConflict: 'competition_id' });
-
-      if (error) throw error;
-      setDecision(newStatus);
-      setExistingDecision({
-        competition_id: selectedComp,
-        status: newStatus,
-        director_notes: directorNotes,
-        decided_at: new Date().toISOString(),
-        decided_by: 'Directeur',
-      });
-
-      // Auto-trigger certificate generation on approval
-      if (newStatus === 'approved') {
-        addToast('Résultats approuvés — génération des certificats en cours...', 'success');
-        // Slight delay to let state settle
-        setTimeout(() => {
-          handleGenerateCertificates();
-        }, 500);
-      } else {
-        addToast(
-          newStatus === 'rejected' ? 'Résultats rejetés — révision requise' : 'Décision enregistrée',
-          newStatus === 'rejected' ? 'error' : 'info'
-        );
-      }
-    } catch {
-      addToast('Erreur lors de l\'enregistrement de la décision', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  }, [selectedComp, activeComp, results, supabase, fetchDeliveryLog, addToast, workflowPhase]);
 
   // ── Trigger workflow transition to published ──────────────────────────────
   const handlePublish = async () => {
-    if (!selectedComp || decision !== 'approved') return;
+    if (!selectedComp || decision !== 'approved' || !existingDecision?.signature_hash) {
+      addToast('La signature du directeur est requise avant la publication.', 'error');
+      return;
+    }
+    if (workflowPhase !== 'results') {
+      addToast('Cette compétition n’est pas en phase Résultats.', 'error');
+      return;
+    }
+    if (!canApprove || (!workflowGuard.isUnlocked && !workflowGuard.noWorkflowState)) {
+      addToast('Les résultats ne sont pas complets ou les étapes précédentes du cycle restent bloquées.', 'error');
+      return;
+    }
+
     setPublishLoading(true);
     try {
-      // 1. Trigger certificate generation if not already done (delivery log empty)
-      if (deliveryLog.length === 0 && results.length > 0) {
-        addToast('Génération des certificats avant publication...', 'info');
-        await handleGenerateCertificates();
-      }
-
-      // 2. Transition workflow to 'published'
+      // The workflow API is the source of truth for official publication.
       const res = await fetch('/api/competition/workflow-transition', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ competitionId: selectedComp, from: 'results', to: 'published' }),
+        body: JSON.stringify({
+          competition_id: selectedComp,
+          target_phase: 'published',
+          notes: directorNotes || undefined,
+        }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Transition échouée');
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.success !== true || data?.to_phase !== 'published') {
+        throw new Error(data?.error ?? data?.message ?? 'La transition officielle vers « Publié » a échoué.');
+      }
 
-      // 3. Update competition status to 'terminée' in competitions table
-      await supabase
-        .from('competitions')
-        .update({ status: 'terminée' })
-        .eq('id', selectedComp);
+      // These competitions are already in status "terminée"; the workflow phase
+      // is the canonical publication state, so do not write that status again.
+      setWorkflowPhase('published');
+      if (deliveryLog.length === 0 && results.length > 0) {
+        await handleGenerateCertificates(true);
+      }
 
-      addToast('Résultats publiés officiellement — compétition terminée', 'success');
+      const warnings = [
+        data?.federal_rankings?.error ? 'classement fédéral non mis à jour' : null,
+        data?.club_rankings?.error ? 'classement des clubs non mis à jour' : null,
+        data?.workflow_notify?.error ? 'notifications de transition non envoyées' : null,
+        data?.email_dispatch?.error || data?.email_dispatch?.failed > 0 ? 'e-mails de transition à vérifier' : null,
+      ].filter(Boolean);
+      addToast(
+        warnings.length
+          ? `Publication officielle effectuée; vérifiez aussi : ${warnings.join(', ')}.`
+          : 'Résultats publiés officiellement — phase du cycle mise à jour.',
+        warnings.length ? 'warning' : 'success'
+      );
       await fetchCompetitions();
-      setSelectedComp('');
     } catch (err: unknown) {
       addToast(err instanceof Error ? err.message : 'Erreur de publication', 'error');
     } finally {
@@ -579,11 +631,11 @@ export default function ResultsPublicationGatePage() {
               <div className="flex items-center gap-2 mb-1">
                 <h1 className="text-2xl font-bold text-gray-900">Porte de Publication Officielle</h1>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                  <Shield size={11} /> Directeur de Compétition
+                  <Shield size={11} /> Porte fédérale · ligue
                 </span>
               </div>
               <p className="text-sm text-gray-500 max-w-2xl">
-                Validation formelle des résultats finaux, révision des classements agrégés et approbation officielle avant transition vers l'état <strong>Publié</strong>. L'approbation génère automatiquement les certificats athlètes et les envoie par email.
+                Vérification des résultats finalisés et transition officielle vers l'état <strong>Publié</strong> après la signature du directeur. Les certificats sont générés après la transition.
               </p>
             </div>
           </div>
@@ -594,12 +646,14 @@ export default function ResultsPublicationGatePage() {
           <div className="flex items-center gap-3 mb-4">
             <Trophy className="w-5 h-5 text-amber-600" />
             <h2 className="font-semibold text-gray-800">Sélectionner une compétition</h2>
-            <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Phase: Résultats</span>
+            <span className="text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">
+              Phase: {workflowPhase === 'published' ? 'Publié' : 'Résultats'}
+            </span>
           </div>
           {competitions.length === 0 ? (
             <div className="flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
               <AlertCircle className="w-5 h-5 text-slate-400 shrink-0" />
-              <p className="text-sm text-slate-600">Aucune compétition en phase <strong>Résultats</strong> disponible pour validation.</p>
+              <p className="text-sm text-slate-600">Aucune compétition en phase <strong>Résultats</strong> ou déjà <strong>Publiée</strong> n’est disponible.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -635,7 +689,7 @@ export default function ResultsPublicationGatePage() {
         </div>
 
         {/* ── Workflow guard — results publication requires scoring phase completed ── */}
-        {selectedComp && !workflowGuard.loading && !workflowGuard.isUnlocked && (
+        {selectedComp && workflowPhase !== 'published' && !workflowGuard.loading && !workflowGuard.isUnlocked && (
           <WorkflowBlockedBanner
             missingSteps={workflowGuard.missingSteps}
             missingStepLabels={workflowGuard.missingStepLabels}
@@ -645,7 +699,7 @@ export default function ResultsPublicationGatePage() {
         )}
 
         {/* ── Main content ── */}
-        {selectedComp && (workflowGuard.isUnlocked || workflowGuard.noWorkflowState) && (
+        {selectedComp && (workflowPhase === 'published' || workflowGuard.isUnlocked || workflowGuard.noWorkflowState) && (
           <>
             {loading ? (
               <div className="flex items-center justify-center py-20">
@@ -852,8 +906,7 @@ export default function ResultsPublicationGatePage() {
                       <div>
                         <p className="font-semibold text-slate-800 text-sm mb-1">Autorité du Directeur de Compétition</p>
                         <p className="text-xs text-slate-600 leading-relaxed">
-                          Cette décision est formelle et officielle. L'approbation déclenche la transition vers l'état <strong>Publié</strong>, rend les résultats visibles publiquement, et <strong>génère automatiquement les certificats athlètes</strong> envoyés par email via Resend.
-                          Le rejet bloque la publication et requiert une révision des scores avant nouvelle soumission.
+                          Le directeur vérifie les résultats et les signe dans son parcours dédié. Cette porte n'effectue la transition vers <strong>Publié</strong> qu'après cette signature et la vérification des catégories.
                         </p>
                       </div>
                     </div>
@@ -869,8 +922,11 @@ export default function ResultsPublicationGatePage() {
                             Décision enregistrée : {APPROVAL_CONFIG[existingDecision.status].label}
                           </p>
                           <p className="text-xs text-gray-500 mt-0.5">
-                            {new Date(existingDecision.decided_at).toLocaleString('fr-FR')} · {existingDecision.decided_by}
+                            {existingDecision.decided_at ? new Date(existingDecision.decided_at).toLocaleString('fr-FR') : 'Date de signature inconnue'} · {existingDecision.decided_by}
                           </p>
+                          {existingDecision.signature_hash && (
+                            <p className="text-xs text-gray-600 mt-1">Signature : <code className="font-mono">{existingDecision.signature_hash}</code></p>
+                          )}
                           {existingDecision.director_notes && (
                             <p className="text-xs text-gray-600 mt-1 italic">"{existingDecision.director_notes}"</p>
                           )}
@@ -882,7 +938,7 @@ export default function ResultsPublicationGatePage() {
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
                       <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
                         <ClipboardCheck className="w-5 h-5 text-slate-600" />
-                        Liste de vérification avant approbation
+                        Liste de vérification avant publication
                       </h3>
                       <div className="space-y-3">
                         {[
@@ -914,69 +970,33 @@ export default function ResultsPublicationGatePage() {
                       </div>
                     </div>
 
-                    {/* Director notes */}
-                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-                      <label className="block text-sm font-semibold text-gray-800 mb-2 flex items-center gap-2">
-                        <FileText className="w-4 h-4 text-slate-600" />
-                        Notes officielles du directeur
-                        <span className="text-xs font-normal text-gray-400">(optionnel)</span>
-                      </label>
-                      <textarea
-                        value={directorNotes}
-                        onChange={e => setDirectorNotes(e.target.value)}
-                        rows={4}
-                        placeholder="Observations, réserves, conditions particulières ou notes pour le procès-verbal officiel..."
-                        className="w-full px-4 py-3 text-sm border border-gray-200 rounded-xl bg-gray-50 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:bg-white transition-colors resize-none"
-                      />
-                    </div>
-
-                    {/* Decision buttons */}
+                    {/* Director approval source */}
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
                       <h3 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
                         <BadgeCheck className="w-5 h-5 text-slate-600" />
-                        Décision officielle
+                        Signature et décision du directeur
                       </h3>
-                      <div className="flex flex-wrap gap-3">
-                        <button
-                          onClick={() => handleSubmitDecision('under_review')}
-                          disabled={submitting}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors disabled:opacity-50"
-                        >
-                          <Eye size={15} /> Marquer en révision
-                        </button>
-                        <button
-                          onClick={() => handleSubmitDecision('rejected')}
-                          disabled={submitting}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors disabled:opacity-50"
-                        >
-                          <XCircle size={15} /> Rejeter les résultats
-                        </button>
-                        <button
-                          onClick={() => handleSubmitDecision('approved')}
-                          disabled={submitting || !canApprove}
-                          title={!canApprove ? 'Des catégories sont incomplètes — impossible d\'approuver' : undefined}
-                          className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
-                        >
-                          {submitting ? <Loader2 size={15} className="animate-spin" /> : <CheckCheck size={15} />}
-                          Approuver & Générer les certificats
-                        </button>
-                      </div>
-                      {!canApprove && stats.totalCategories > 0 && (
-                        <p className="mt-3 text-xs text-amber-700 flex items-center gap-1.5">
-                          <AlertTriangle size={12} />
-                          {stats.incompleteCategories} catégorie(s) incomplète(s) bloquent l'approbation.
-                        </p>
+                      <p className="text-sm text-gray-600 mb-4">
+                        {decision === 'approved' && existingDecision?.signature_hash
+                          ? workflowPhase === 'published'
+                            ? 'La signature est enregistrée et la phase officielle est déjà publiée.'
+                            : 'La signature est enregistrée. La porte du cycle peut maintenant finaliser la publication.'
+                          : 'La publication reste verrouillée jusqu’à la révision et à la signature du directeur.'}
+                      </p>
+                      {directorNotes && (
+                        <p className="text-sm text-gray-600 italic border-l-2 border-slate-300 pl-3 mb-4">{directorNotes}</p>
                       )}
-                      {canApprove && (
-                        <p className="mt-3 text-xs text-emerald-700 flex items-center gap-1.5">
-                          <Mail size={12} />
-                          L'approbation génère automatiquement les certificats et les envoie aux athlètes par email.
-                        </p>
-                      )}
+                      <a
+                        href={`/director-results-approval?competition_id=${encodeURIComponent(selectedComp)}`}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-700 text-white hover:bg-slate-800 transition-colors"
+                      >
+                        <PenLine size={15} />
+                        Ouvrir l’approbation et la signature
+                      </a>
                     </div>
 
                     {/* Publish trigger */}
-                    {decision === 'approved' && (
+                    {decision === 'approved' && existingDecision?.signature_hash && workflowPhase === 'results' && (
                       <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-300 rounded-2xl p-6">
                         <div className="flex items-start gap-4">
                           <div className="w-12 h-12 rounded-2xl bg-emerald-600 flex items-center justify-center shrink-0 shadow-md">
@@ -985,11 +1005,11 @@ export default function ResultsPublicationGatePage() {
                           <div className="flex-1">
                             <h3 className="font-bold text-emerald-800 text-base mb-1">Résultats approuvés — Publication officielle disponible</h3>
                             <p className="text-sm text-emerald-700 mb-4">
-                              La décision d'approbation a été enregistrée et les certificats ont été mis en file d'attente. Déclenchez la transition vers l'état <strong>Publié</strong> pour rendre les résultats officiellement visibles.
+                              La signature a été vérifiée. La publication met à jour la phase officielle du cycle; les certificats sont générés après la transition.
                             </p>
                             <button
                               onClick={handlePublish}
-                              disabled={publishLoading}
+                              disabled={publishLoading || !canApprove || (!workflowGuard.isUnlocked && !workflowGuard.noWorkflowState)}
                               className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-md disabled:opacity-50"
                             >
                               {publishLoading ? (
@@ -1002,6 +1022,12 @@ export default function ResultsPublicationGatePage() {
                             </button>
                           </div>
                         </div>
+                      </div>
+                    )}
+                    {workflowPhase === 'published' && (
+                      <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <p className="text-sm text-emerald-800">La compétition est déjà passée à la phase « Publié ».</p>
                       </div>
                     )}
                   </div>
@@ -1020,7 +1046,7 @@ export default function ResultsPublicationGatePage() {
                           <div>
                             <h3 className="font-semibold text-gray-800">Certificats athlètes & Livraison email</h3>
                             <p className="text-xs text-gray-500 mt-0.5">
-                              Générés automatiquement à l'approbation. Chaque athlète reçoit son certificat officiel par email.
+                              Générés après la transition officielle. Chaque athlète reçoit son certificat officiel par email.
                             </p>
                           </div>
                         </div>
@@ -1033,9 +1059,9 @@ export default function ResultsPublicationGatePage() {
                             <RefreshCw size={13} className={logLoading ? 'animate-spin' : ''} />
                             Actualiser
                           </button>
-                          {decision === 'approved' && (
+                          {workflowPhase === 'published' && (
                             <button
-                              onClick={handleGenerateCertificates}
+                              onClick={() => handleGenerateCertificates()}
                               disabled={certLoading}
                               className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-700 text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
                             >
@@ -1065,11 +1091,11 @@ export default function ResultsPublicationGatePage() {
                         </div>
                       )}
 
-                      {decision !== 'approved' && deliveryLog.length === 0 && (
+                      {workflowPhase !== 'published' && deliveryLog.length === 0 && (
                         <div className="mt-4 flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl">
                           <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
                           <p className="text-sm text-amber-800">
-                            Les certificats sont générés automatiquement lors de l'approbation des résultats dans l'onglet <strong>Décision directeur</strong>.
+                            Les certificats sont générés après la transition officielle vers « Publié ». Signez d’abord les résultats puis finalisez la publication.
                           </p>
                         </div>
                       )}
@@ -1176,7 +1202,7 @@ export default function ResultsPublicationGatePage() {
           <div className="text-center py-20 text-gray-400">
             <Trophy className="w-14 h-14 mx-auto mb-4 opacity-30" />
             <p className="text-base font-medium text-gray-500">Sélectionnez une compétition pour commencer la validation</p>
-            <p className="text-sm mt-1">Seules les compétitions en phase <strong>Résultats</strong> sont disponibles</p>
+            <p className="text-sm mt-1">Les phases <strong>Résultats</strong> et <strong>Publié</strong> restent consultables</p>
           </div>
         )}
       </div>

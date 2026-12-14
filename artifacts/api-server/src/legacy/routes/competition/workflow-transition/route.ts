@@ -311,6 +311,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (target_phase === 'published') {
+      const { data: signedApproval, error: approvalError } = await supabase
+        .from('director_results_approvals')
+        .select('id, approval_status, signature_hash')
+        .eq('competition_id', competition_id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (approvalError) {
+        return NextResponse.json(
+          { success: false, error: 'Impossible de vérifier la signature du directeur' },
+          { status: 500 }
+        );
+      }
+      if (signedApproval?.approval_status !== 'signed' || !signedApproval.signature_hash) {
+        return NextResponse.json(
+          { success: false, error: 'La signature du directeur est requise avant la publication officielle' },
+          { status: 422 }
+        );
+      }
+    }
+
     // ── Récupérer l'état actuel du workflow ───────────────────────────────────
     const { data: workflowState, error: stateError } = await supabase
       .from('competition_workflow_states')

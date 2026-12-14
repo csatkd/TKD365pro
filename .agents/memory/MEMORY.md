@@ -3,3 +3,4 @@
 - [QR access at weigh-ins](weigh-in-qr-access.md) — only federation and league roles may identify athletes by QR during weigh-ins.
 - [pnpm audit fix side effects](pnpm-audit-fix.md) — review workspace YAML after audit fixes because pnpm may normalize keys and remove comments.
 - [Tatami scheduling bridge](tatami-scheduling-bridge.md) — generated brackets use nullable legacy links; slot UUIDs keep score retries idempotent.
+- [Competition publication flow](competition-publication-flow.md) — the director signs; the official gate alone transitions the workflow to published.
