@@ -104,6 +104,15 @@ function formatTime(secs: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+function getSlotMatchNumber(matchId: string): number {
+  const generatedSessionMatch = matchId.match(/:match:(\d+):/);
+  if (generatedSessionMatch) return Number(generatedSessionMatch[1]) || 1;
+  const labeledMatch = matchId.match(/(?:match|bout|m)[\s:_-]*(\d+)/i);
+  if (labeledMatch) return Number(labeledMatch[1]) || 1;
+  const numericMatch = matchId.match(/^\d+$/);
+  return numericMatch ? Number(matchId) || 1 : 1;
+}
+
 function defaultKyorugi(): KyorugiState {
   return {
     red_score: 0, blue_score: 0,
@@ -814,36 +823,122 @@ export default function ArbiterScoreSubmissionPage() {
 
   // Submit Kyorugi
   const handleKyorugiSubmit = async (state: KyorugiState) => {
+    if (!selectedComp || !selectedSlot) {
+      addToast({ type: 'error', message: 'Sélectionnez un match planifié avant de soumettre le score.' });
+      return;
+    }
+
     setSaving(true);
-    const payload = {
-      competition_id: selectedComp || null,
-      bout_type: 'kyorugi',
-      bout_status: 'completed',
-      tatami_number: selectedSlot?.tatami_number ?? 1,
-      tatami_name: selectedSlot ? `Tatami ${selectedSlot.tatami_number}` : null,
-      category_name: selectedSlot?.category_name ?? null,
-      round_name: selectedSlot?.round_name ?? `Round ${state.round}`,
-      red_athlete_name: selectedSlot?.red_athlete ?? null,
-      blue_athlete_name: selectedSlot?.blue_athlete ?? null,
-      red_score: state.red_score,
-      blue_score: state.blue_score,
-      red_gam_jeom: state.red_gam_jeom,
-      blue_gam_jeom: state.blue_gam_jeom,
-      winner: state.winner,
-      decision_type: state.decision,
-      notes: state.notes || null,
-      referee_name: profile?.fullName ?? user?.email ?? null,
-      submitted_at: new Date().toISOString(),
-    };
-    const { error } = await supabase.from('referee_bouts').insert(payload);
-    setSaving(false);
-    if (error) { addToast({ type: 'error', message: error.message }); return; }
-    setSubmittedCount(c => c + 1);
-    addToast({ type: 'success', message: '✅ Score Kyorugi soumis avec succès' });
-    // Update slot status if linked
-    if (selectedSlot?.id) {
-      await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
-      fetchSlots();
+    try {
+      const { data: existingValidation, error: validationLookupError } = await supabase
+        .from('match_result_validations')
+        .select('id, validation_status')
+        .eq('match_score_id', selectedSlot.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (validationLookupError) throw validationLookupError;
+
+      if (existingValidation) {
+        const { data: updatedSlot, error: slotError } = await supabase
+          .from('tatami_match_slots')
+          .update({ slot_status: 'completed' })
+          .eq('id', selectedSlot.id)
+          .eq('competition_id', selectedComp)
+          .select('id')
+          .maybeSingle();
+        if (slotError || !updatedSlot) {
+          addToast({ type: 'error', message: `Ce match est déjà en validation, mais le créneau n'a pas pu être clôturé${slotError ? ` : ${slotError.message}` : '.'}` });
+        } else {
+          addToast({ type: 'info', message: 'Ce match a déjà été transmis à la validation; aucun doublon n’a été créé.' });
+          await fetchSlots();
+        }
+        return;
+      }
+
+      const submittedAt = new Date().toISOString();
+      const roundName = selectedSlot.round_name || `Round ${state.round}`;
+      // Reuse the stable slot UUID so retries update this bout and its score instead of duplicating them.
+      const boutPayload = {
+        id: selectedSlot.id,
+        competition_id: selectedComp,
+        bout_type: 'kyorugi',
+        bout_status: 'completed',
+        tatami_number: selectedSlot.tatami_number,
+        tatami_name: `Tatami ${selectedSlot.tatami_number}`,
+        category_name: selectedSlot.category_name,
+        round_name: roundName,
+        red_athlete_name: selectedSlot.red_athlete,
+        blue_athlete_name: selectedSlot.blue_athlete,
+        red_score: state.red_score,
+        blue_score: state.blue_score,
+        red_gam_jeom: state.red_gam_jeom,
+        blue_gam_jeom: state.blue_gam_jeom,
+        winner: state.winner,
+        decision_type: state.decision,
+        time_remaining_secs: state.time_remaining,
+        referee_id: user?.id ?? null,
+        referee_name: profile?.fullName ?? user?.email ?? null,
+        notes: state.notes || null,
+        submitted_at: submittedAt,
+      };
+      const { error: boutError } = await supabase
+        .from('referee_bouts')
+        .upsert(boutPayload, { onConflict: 'id' });
+      if (boutError) throw boutError;
+
+      const matchScorePayload = {
+        id: selectedSlot.id,
+        round_id: null,
+        match_number: getSlotMatchNumber(selectedSlot.match_id),
+        athlete_red_name: selectedSlot.red_athlete,
+        athlete_blue_name: selectedSlot.blue_athlete,
+        athlete_red_club: null,
+        athlete_blue_club: null,
+        score_red: state.red_score,
+        score_blue: state.blue_score,
+        penalties_red: state.red_gam_jeom,
+        penalties_blue: state.blue_gam_jeom,
+        winner_side: state.winner === 'none' ? null : state.winner,
+        winner_athlete_id: null,
+        duration_seconds: Math.max(0, 120 - state.time_remaining),
+        notes: state.notes || null,
+        recorded_by: user?.id ?? null,
+        competition_id: selectedComp,
+        bout_id: selectedSlot.id,
+        category_name: selectedSlot.category_name,
+        round_name: roundName,
+        tatami_number: selectedSlot.tatami_number,
+      };
+      const { error: scoreError } = await supabase
+        .from('match_scores')
+        .upsert(matchScorePayload, { onConflict: 'id' });
+      if (scoreError) {
+        throw new Error(`Le combat est enregistré côté arbitrage, mais le score n’apparaît pas dans le tableau de révision : ${scoreError.message}`);
+      }
+
+      const { data: updatedSlot, error: slotError } = await supabase
+        .from('tatami_match_slots')
+        .update({ slot_status: 'completed' })
+        .eq('id', selectedSlot.id)
+        .eq('competition_id', selectedComp)
+        .select('id')
+        .maybeSingle();
+
+      setSubmittedCount(c => c + 1);
+      if (slotError || !updatedSlot) {
+        addToast({
+          type: 'error',
+          message: `Score enregistré et prêt pour révision, mais le créneau n’a pas été clôturé${slotError ? ` : ${slotError.message}` : '.'}`,
+        });
+      } else {
+        addToast({ type: 'success', message: 'Score enregistré; il est disponible pour soumission à la révision.' });
+      }
+      await fetchSlots();
+    } catch (err: unknown) {
+      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement du score.' });
+    } finally {
+      setSaving(false);
     }
   };
 

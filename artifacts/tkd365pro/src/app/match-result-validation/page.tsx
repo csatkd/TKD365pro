@@ -18,6 +18,7 @@ type AuditAction =
 
 interface MatchResult {
   id: string;
+  competition_id: string | null;
   match_number: number;
   athlete_red_name: string;
   athlete_blue_name: string;
@@ -134,6 +135,14 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 function stageLabel(s: string) { return STAGE_LABELS[s] ?? s; }
+function stageFromRoundName(roundName?: string | null) {
+  const normalized = (roundName ?? '').trim().toLocaleLowerCase();
+  if (normalized.includes('petite')) return 'petite_finale';
+  if (normalized.includes('demi')) return 'demis';
+  if (normalized.includes('quart')) return 'quarts';
+  if (normalized.includes('final')) return 'finale';
+  return 'poules';
+}
 function timeSince(iso: string) {
   const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
   if (diff < 60) return `il y a ${diff}s`;
@@ -559,8 +568,12 @@ export default function MatchResultValidationPage() {
       const [valsResult, auditResult, matchesResult] = await Promise.all([
         supabase.from('match_result_validations').select('*').order('created_at', { ascending: false }),
         supabase.from('match_result_audit_trail').select('*').order('created_at', { ascending: false }).limit(200),
-        supabase.from('match_scores').select('*, match_rounds(competition_id, competitions(name), category, stage, event_type)').order('updated_at', { ascending: false }).limit(100),
+        supabase.from('match_scores').select('*, match_rounds(competition_id, competitions(name), category, stage, event_type), competition:competitions!match_scores_competition_id_fkey(name)').order('updated_at', { ascending: false }).limit(100),
       ]);
+
+      if (valsResult.error) throw valsResult.error;
+      if (auditResult.error) throw auditResult.error;
+      if (matchesResult.error) throw matchesResult.error;
 
       const vals = valsResult.data;
       const audit = auditResult.data;
@@ -575,6 +588,7 @@ export default function MatchResultValidationPage() {
           .filter((m: any) => !validatedIds.has(m.id))
           .map((m: any) => ({
             id: m.id,
+            competition_id: m.competition_id ?? m.match_rounds?.competition_id ?? null,
             match_number: m.match_number,
             athlete_red_name: m.athlete_red_name,
             athlete_blue_name: m.athlete_blue_name,
@@ -585,10 +599,10 @@ export default function MatchResultValidationPage() {
             penalties_red: m.penalties_red,
             penalties_blue: m.penalties_blue,
             winner_side: m.winner_side,
-            category: m.match_rounds?.category ?? '—',
-            stage: m.match_rounds?.stage ?? '—',
-            event_type: m.match_rounds?.event_type ?? '—',
-            competition_name: m.match_rounds?.competitions?.name ?? null,
+            category: m.match_rounds?.category ?? m.category_name ?? '—',
+            stage: m.match_rounds?.stage ?? stageFromRoundName(m.round_name),
+            event_type: m.match_rounds?.event_type ?? (m.bout_id ? 'Kyorugi' : '—'),
+            competition_name: m.match_rounds?.competitions?.name ?? m.competition?.name ?? null,
             created_at: m.created_at,
             updated_at: m.updated_at,
           }));
@@ -610,6 +624,7 @@ export default function MatchResultValidationPage() {
     try {
       const { data: val, error } = await supabase.from('match_result_validations').insert({
         match_score_id: match.id,
+        competition_id: match.competition_id,
         snapshot_red_name: match.athlete_red_name,
         snapshot_blue_name: match.athlete_blue_name,
         snapshot_red_club: match.athlete_red_club,
@@ -628,89 +643,99 @@ export default function MatchResultValidationPage() {
 
       if (error) throw error;
 
-      if (val) {
-        await supabase.from('match_result_audit_trail').insert({
+      if (!val) throw new Error('La demande de validation n’a pas été créée.');
+
+      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
           validation_id: val.id,
           match_score_id: match.id,
           action: 'submitted_for_review',
           performed_by: profile?.id ?? null,
-          performer_name: profile?.full_name ?? null,
+          performer_name: profile?.fullName ?? null,
           performer_role: profile?.role ?? null,
           new_status: 'pending_review',
           notes: 'Résultat soumis pour révision depuis le tableau de bord live',
         });
+      if (auditError) {
+        const { error: cleanupError } = await supabase.from('match_result_validations').delete().eq('id', val.id);
+        if (cleanupError) {
+          throw new Error(`La demande existe, mais son journal de suivi a échoué. Identifiant : ${val.id}`);
+        }
+        throw auditError;
       }
 
       showToast('Résultat soumis pour révision', 'success');
       await fetchData();
-    } catch {
-      showToast('Erreur lors de la soumission', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Erreur lors de la soumission', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const persistReview = async (v: Validation, form: ReviewForm) => {
+    const hasCorrections =
+      Number(form.corrected_score_red) !== v.snapshot_score_red ||
+      Number(form.corrected_score_blue) !== v.snapshot_score_blue ||
+      Number(form.corrected_penalties_red) !== v.snapshot_penalties_red ||
+      Number(form.corrected_penalties_blue) !== v.snapshot_penalties_blue ||
+      form.corrected_winner_side !== (v.snapshot_winner_side ?? '');
+
+    const { error } = await supabase.from('match_result_validations').update({
+      corrected_score_red: hasCorrections ? Number(form.corrected_score_red) : null,
+      corrected_score_blue: hasCorrections ? Number(form.corrected_score_blue) : null,
+      corrected_penalties_red: hasCorrections ? Number(form.corrected_penalties_red) : null,
+      corrected_penalties_blue: hasCorrections ? Number(form.corrected_penalties_blue) : null,
+      corrected_winner_side: hasCorrections && form.corrected_winner_side ? form.corrected_winner_side : null,
+      correction_reason: hasCorrections ? form.correction_reason : null,
+      review_notes: form.review_notes || null,
+      protest_flag: form.protest_flag,
+      protest_notes: form.protest_flag ? form.protest_notes : null,
+      validation_status: 'under_review',
+      reviewed_by: profile?.id ?? null,
+      reviewed_at: new Date().toISOString(),
+    }).eq('id', v.id);
+    if (error) throw error;
+
+    const auditEntries: any[] = [];
+    if (v.validation_status !== 'under_review') {
+      auditEntries.push({
+        validation_id: v.id, match_score_id: v.match_score_id,
+        action: 'review_started', performed_by: profile?.id ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
+        old_status: v.validation_status, new_status: 'under_review',
+      });
+    }
+    if (hasCorrections) {
+      auditEntries.push({
+        validation_id: v.id, match_score_id: v.match_score_id,
+        action: 'score_corrected', performed_by: profile?.id ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
+        notes: form.correction_reason,
+      });
+    }
+    if (form.protest_flag && !v.protest_flag) {
+      auditEntries.push({
+        validation_id: v.id, match_score_id: v.match_score_id,
+        action: 'protest_noted', performed_by: profile?.id ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
+        notes: form.protest_notes,
+      });
+    }
+    if (auditEntries.length > 0) {
+      const { error: auditError } = await supabase.from('match_result_audit_trail').insert(auditEntries);
+      if (auditError) throw auditError;
     }
   };
 
   const saveReview = async (v: Validation, form: ReviewForm) => {
     setSaving(true);
     try {
-      const hasCorrections =
-        Number(form.corrected_score_red) !== v.snapshot_score_red ||
-        Number(form.corrected_score_blue) !== v.snapshot_score_blue ||
-        Number(form.corrected_penalties_red) !== v.snapshot_penalties_red ||
-        Number(form.corrected_penalties_blue) !== v.snapshot_penalties_blue ||
-        form.corrected_winner_side !== (v.snapshot_winner_side ?? '');
-
-      const { error } = await supabase.from('match_result_validations').update({
-        corrected_score_red: hasCorrections ? Number(form.corrected_score_red) : null,
-        corrected_score_blue: hasCorrections ? Number(form.corrected_score_blue) : null,
-        corrected_penalties_red: hasCorrections ? Number(form.corrected_penalties_red) : null,
-        corrected_penalties_blue: hasCorrections ? Number(form.corrected_penalties_blue) : null,
-        corrected_winner_side: hasCorrections && form.corrected_winner_side ? form.corrected_winner_side : null,
-        correction_reason: hasCorrections ? form.correction_reason : null,
-        review_notes: form.review_notes || null,
-        protest_flag: form.protest_flag,
-        protest_notes: form.protest_flag ? form.protest_notes : null,
-        validation_status: 'under_review',
-        reviewed_by: profile?.id ?? null,
-        reviewed_at: new Date().toISOString(),
-      }).eq('id', v.id);
-
-      if (error) throw error;
-
-      const auditEntries: any[] = [];
-      if (v.validation_status !== 'under_review') {
-        auditEntries.push({
-          validation_id: v.id, match_score_id: v.match_score_id,
-          action: 'review_started', performed_by: profile?.id ?? null,
-          performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
-          old_status: v.validation_status, new_status: 'under_review',
-        });
-      }
-      if (hasCorrections) {
-        auditEntries.push({
-          validation_id: v.id, match_score_id: v.match_score_id,
-          action: 'score_corrected', performed_by: profile?.id ?? null,
-          performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
-          notes: form.correction_reason,
-        });
-      }
-      if (form.protest_flag && !v.protest_flag) {
-        auditEntries.push({
-          validation_id: v.id, match_score_id: v.match_score_id,
-          action: 'protest_noted', performed_by: profile?.id ?? null,
-          performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
-          notes: form.protest_notes,
-        });
-      }
-      if (auditEntries.length > 0) {
-        await supabase.from('match_result_audit_trail').insert(auditEntries);
-      }
-
+      await persistReview(v, form);
       showToast('Révision enregistrée', 'success');
       await fetchData();
       setSelectedValidation(null);
-    } catch {
-      showToast('Erreur lors de l\'enregistrement', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement', 'error');
     } finally {
       setSaving(false);
     }
@@ -719,7 +744,7 @@ export default function MatchResultValidationPage() {
   const validateResult = async (v: Validation, form: ReviewForm) => {
     setSaving(true);
     try {
-      await saveReview(v, form);
+      await persistReview(v, form);
       const { error } = await supabase.from('match_result_validations').update({
         validation_status: 'validated',
         reviewed_by: profile?.id ?? null,
@@ -727,19 +752,21 @@ export default function MatchResultValidationPage() {
       }).eq('id', v.id);
       if (error) throw error;
 
-      await supabase.from('match_result_audit_trail').insert({
+      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'validated', performed_by: profile?.id ?? null,
-        performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         old_status: v.validation_status, new_status: 'validated',
         notes: form.review_notes || null,
       });
+      if (auditError) throw new Error(`Résultat validé, mais le journal de suivi n’a pas été enregistré : ${auditError.message}`);
 
       showToast('Résultat validé avec succès', 'success');
       await fetchData();
       setSelectedValidation(null);
-    } catch {
-      showToast('Erreur lors de la validation', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Erreur lors de la validation', 'error');
+      await fetchData();
     } finally {
       setSaving(false);
     }
@@ -763,7 +790,7 @@ export default function MatchResultValidationPage() {
       await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'rejected', performed_by: profile?.id ?? null,
-        performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         old_status: v.validation_status, new_status: 'rejected',
         notes: form.review_notes,
       });
@@ -792,7 +819,7 @@ export default function MatchResultValidationPage() {
         signed_by: profile?.id ?? null,
         signed_at: ts,
         signature_hash: sigHash,
-        signer_name: profile?.full_name ?? null,
+        signer_name: profile?.fullName ?? null,
         signer_role: profile?.role ?? null,
       }).eq('id', v.id);
       if (error) throw error;
@@ -800,7 +827,7 @@ export default function MatchResultValidationPage() {
       await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'signature_applied', performed_by: profile?.id ?? null,
-        performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         notes: `Signature: ${sigHash}`,
       });
 
@@ -938,7 +965,7 @@ export default function MatchResultValidationPage() {
       await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'published', performed_by: profile?.id ?? null,
-        performer_name: profile?.full_name ?? null, performer_role: profile?.role ?? null,
+        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         old_status: 'validated', new_status: 'published',
         notes: notes || null,
       });
