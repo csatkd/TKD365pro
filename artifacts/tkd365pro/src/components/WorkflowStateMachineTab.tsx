@@ -279,7 +279,7 @@ function AutoSeedBanner({ result, onDismiss }: { result: AutoSeedResult; onDismi
   const hasGenerated = (result.generated?.length ?? 0) > 0;
   const hasErrors = (result.errors?.length ?? 0) > 0;
   const hasSkipped = (result.skipped?.length ?? 0) > 0;
-  const isError = !!result.error;
+  const isError = !!result.error || hasErrors;
 
   return (
     <div className={`rounded-2xl border p-4 ${
@@ -305,9 +305,13 @@ function AutoSeedBanner({ result, onDismiss }: { result: AutoSeedResult; onDismi
             <p className={`text-sm font-semibold ${
               isError ? 'text-red-700' : hasGenerated ? 'text-emerald-700' : 'text-amber-700'
             }`}>
-              {isError
+              {result.error
                 ? `Erreur auto-génération : ${result.error}`
-                : result.message ?? 'Génération automatique des brackets'}
+                : hasErrors && hasGenerated
+                  ? 'Génération partielle : certaines catégories nécessitent une correction'
+                  : hasErrors
+                    ? 'Aucun tableau valide n’a été généré'
+                    : result.message ?? 'Génération automatique des brackets'}
             </p>
 
             {/* Generated categories */}

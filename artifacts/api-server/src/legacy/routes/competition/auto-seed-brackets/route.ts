@@ -1,394 +1,272 @@
-// @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
+// @ts-nocheck -- ported API route; input validation is performed before writes.
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { logger } from '../../../../lib/logger';
+import {
+  generateBracketData,
+  groupEntriesByCategory,
+  type BracketType,
+  type CompetitionCategory,
+  type Participant,
+} from './bracketGeneration';
 
 /**
  * POST /api/competition/auto-seed-brackets
  *
- * Automatically seeds and generates brackets from approved registrations
- * grouped by competition category when the phase transitions to 'draws'.
- *
- * Body: { competition_id: string }
- *
- * Logic:
- *  1. Fetch all approved entries for the competition
- *  2. Group by category (text field)
- *  3. For each category, fetch the competition_categories record for bracket_type
- *  4. Seed participants (by rank/license if available, else alphabetical)
- *  5. Generate bracket_data (rounds + matches) using single_elimination by default
- *  6. Upsert into competition_brackets (skip if already generated)
- *
- * Returns: { success, generated: [{category, participants_count, bracket_type}], skipped: string[] }
+ * Generates brackets from approved entries, resolving the linked active
+ * competition category before grouping participants.
  */
-
-interface Participant {
-  id: string;
-  name: string;
-  club: string;
-  seed?: number;
-  athlete_id?: string;
-}
-
-interface BracketMatch {
-  match_id: string;
-  position: number;
-  red: string;
-  blue: string;
-  red_id?: string;
-  blue_id?: string;
-  winner?: string | null;
-}
-
-interface Round {
-  round_number: number;
-  round_name: string;
-  matches: BracketMatch[];
-}
-
-interface BracketData {
-  rounds: Round[];
-  participants: Participant[];
-}
-
-type BracketType = 'single_elimination' | 'double_elimination' | 'repechage' | 'round_robin' | 'pool_play';
-
-// ─── Round name helper ────────────────────────────────────────────────────────
-
-function getRoundName(roundNum: number, totalRounds: number): string {
-  const remaining = totalRounds - roundNum + 1;
-  if (remaining === 1) return 'Finale';
-  if (remaining === 2) return 'Demi-finales';
-  if (remaining === 3) return 'Quarts de finale';
-  return `Tour ${roundNum}`;
-}
-
-// ─── Bracket generator ────────────────────────────────────────────────────────
-
-function generateBracketData(participants: Participant[], bracketType: BracketType): BracketData {
-  // Seed participants: already sorted by seed (ascending), BYEs fill gaps to next power of 2
-  const seeded = [...participants];
-
-  if (bracketType === 'round_robin') {
-    const matches: BracketMatch[] = [];
-    let pos = 1;
-    for (let i = 0; i < seeded.length; i++) {
-      for (let j = i + 1; j < seeded.length; j++) {
-        matches.push({
-          match_id: `rr_m${pos}`,
-          position: pos,
-          red: seeded[i].name,
-          blue: seeded[j].name,
-          red_id: seeded[i].athlete_id,
-          blue_id: seeded[j].athlete_id,
-          winner: null,
-        });
-        pos++;
-      }
-    }
-    return {
-      rounds: [{ round_number: 1, round_name: 'Round Robin', matches }],
-      participants: seeded,
-    };
-  }
-
-  // Single / double elimination / repechage — build single-elim bracket with BYEs
-  const nextPow2 = Math.pow(2, Math.ceil(Math.log2(Math.max(seeded.length, 2))));
-  const totalRounds = Math.log2(nextPow2);
-
-  // Pad with BYEs
-  const padded: (Participant | null)[] = [...seeded];
-  while (padded.length < nextPow2) padded.push(null);
-
-  const rounds: Round[] = [];
-  let currentSlots = padded;
-  let roundNum = 1;
-
-  while (currentSlots.length > 1) {
-    const matches: BracketMatch[] = [];
-    const nextSlots: (Participant | null)[] = [];
-
-    for (let i = 0; i < currentSlots.length; i += 2) {
-      const red = currentSlots[i];
-      const blue = currentSlots[i + 1];
-      const matchId = `r${roundNum}_m${Math.floor(i / 2) + 1}`;
-
-      if (!red && !blue) {
-        nextSlots.push(null);
-        continue;
-      }
-
-      // Auto-advance if one side is BYE
-      if (!blue) {
-        nextSlots.push(red);
-        // Still record the match as a walkover
-        matches.push({
-          match_id: matchId,
-          position: Math.floor(i / 2) + 1,
-          red: red!.name,
-          blue: 'BYE',
-          red_id: red?.athlete_id,
-          blue_id: undefined,
-          winner: red!.name,
-        });
-        continue;
-      }
-      if (!red) {
-        nextSlots.push(blue);
-        matches.push({
-          match_id: matchId,
-          position: Math.floor(i / 2) + 1,
-          red: 'BYE',
-          blue: blue.name,
-          red_id: undefined,
-          blue_id: blue?.athlete_id,
-          winner: blue.name,
-        });
-        continue;
-      }
-
-      matches.push({
-        match_id: matchId,
-        position: Math.floor(i / 2) + 1,
-        red: red.name,
-        blue: blue.name,
-        red_id: red.athlete_id,
-        blue_id: blue.athlete_id,
-        winner: null,
-      });
-      nextSlots.push(null); // TBD winner
-    }
-
-    if (matches.length > 0) {
-      rounds.push({
-        round_number: roundNum,
-        round_name: getRoundName(roundNum, totalRounds),
-        matches,
-      });
-    }
-
-    currentSlots = nextSlots;
-    roundNum++;
-  }
-
-  // For repechage: add a consolation bracket (simplified — losers of semis)
-  if (bracketType === 'repechage' && rounds.length >= 2) {
-    const semiRound = rounds[rounds.length - 2];
-    if (semiRound && semiRound.matches.length >= 2) {
-      rounds.push({
-        round_number: roundNum,
-        round_name: 'Repêchage (Bronze)',
-        matches: [
-          {
-            match_id: `repechage_bronze`,
-            position: 1,
-            red: `Perdant ${semiRound.matches[0].match_id}`,
-            blue: `Perdant ${semiRound.matches[1].match_id}`,
-            winner: null,
-          },
-        ],
-      });
-    }
-  }
-
-  return { rounds, participants: seeded };
-}
-
-// ─── Seeding logic ────────────────────────────────────────────────────────────
-
-function seedParticipants(participants: Participant[]): Participant[] {
-  // Participants with explicit seed come first (ascending), then unseeded alphabetically
-  const withSeed = participants.filter(p => p.seed != null).sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99));
-  const withoutSeed = participants.filter(p => p.seed == null).sort((a, b) => a.name.localeCompare(b.name));
-  return [...withSeed, ...withoutSeed].map((p, idx) => ({ ...p, seed: idx + 1 }));
-}
-
-// ─── Handler ──────────────────────────────────────────────────────────────────
-
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { competition_id } = body as { competition_id: string };
+    const competition_id = body?.competition_id;
 
-    if (!competition_id) {
-      return NextResponse.json({ success: false, error: 'competition_id est requis' }, { status: 400 });
+    if (typeof competition_id !== 'string' || !competition_id.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'competition_id est requis' },
+        { status: 400 },
+      );
     }
 
     const supabase = await createClient();
-
-    // Auth check
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) {
       return NextResponse.json({ success: false, error: 'Non authentifié' }, { status: 401 });
     }
 
-    // 1. Fetch all approved entries for this competition
     const { data: entries, error: entriesError } = await supabase
       .from('athlete_competition_entries')
-      .select('id, athlete_id, category, competition_name')
+      .select('id, athlete_id, category, category_id, category_name, competition_type, discipline')
       .eq('competition_id', competition_id)
       .eq('admin_approval_status', 'approved');
 
     if (entriesError) {
-      return NextResponse.json({ success: false, error: 'Erreur lors de la récupération des inscriptions' }, { status: 500 });
+      return NextResponse.json(
+        { success: false, error: `Impossible de lire les inscriptions approuvées : ${entriesError.message}` },
+        { status: 500 },
+      );
+    }
+    if (!entries?.length) {
+      return NextResponse.json(
+        { success: false, error: 'Aucune inscription approuvée trouvée pour cette compétition' },
+        { status: 422 },
+      );
     }
 
-    if (!entries || entries.length === 0) {
-      return NextResponse.json({
-        success: false,
-        error: 'Aucune inscription approuvée trouvée pour cette compétition',
-      }, { status: 422 });
-    }
-
-    // 2. Fetch athlete profiles for names/clubs
-    const athleteIds = [...new Set(entries.map(e => e.athlete_id).filter(Boolean))];
-    const { data: athleteProfiles } = await supabase
-      .from('athletes')
-      .select('id, full_name, club_id')
-      .in('id', athleteIds);
-
-    // Fetch club names
-    const clubIds = [...new Set((athleteProfiles ?? []).map(a => a.club_id).filter(Boolean))];
-    let clubMap: Record<string, string> = {};
-    if (clubIds.length > 0) {
-      const { data: clubs } = await supabase
-        .from('clubs')
-        .select('id, name')
-        .in('id', clubIds);
-      clubMap = Object.fromEntries((clubs ?? []).map(c => [c.id, c.name]));
-    }
-
-    const athleteMap: Record<string, { name: string; club: string }> = {};
-    for (const a of athleteProfiles ?? []) {
-      athleteMap[a.id] = {
-        name: a.full_name ?? 'Athlète inconnu',
-        club: clubMap[a.club_id] ?? '',
-      };
-    }
-
-    // 3. Fetch competition categories for bracket_type lookup
-    const { data: categories } = await supabase
+    const { data: categories, error: categoriesError } = await supabase
       .from('competition_categories')
-      .select('id, name, bracket_type, is_active')
+      .select('id, name, comp_type, bracket_type, is_active, max_participants')
       .eq('competition_id', competition_id)
       .eq('is_active', true);
 
-    const categoryMap: Record<string, { bracket_type: BracketType; id: string }> = {};
-    for (const cat of categories ?? []) {
-      categoryMap[cat.name] = {
-        bracket_type: (cat.bracket_type as BracketType) ?? 'single_elimination',
-        id: cat.id,
-      };
+    if (categoriesError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible de lire les catégories : ${categoriesError.message}` },
+        { status: 500 },
+      );
     }
 
-    // 4. Group entries by category
-    const grouped: Record<string, typeof entries> = {};
-    for (const entry of entries) {
-      const cat = entry.category ?? 'Sans catégorie';
-      if (!grouped[cat]) grouped[cat] = [];
-      grouped[cat].push(entry);
+    const {
+      groups: resolvedGroups,
+      errors: resolutionErrors,
+    } = groupEntriesByCategory(entries, (categories ?? []) as CompetitionCategory[]);
+    const errors: Array<{ category: string; error: string }> = [...resolutionErrors];
+
+    // competition_brackets has a unique key on competition_id + category_name.
+    // Do not let same-named categories from different disciplines overwrite each other.
+    const groupCountsByName = new Map<string, number>();
+    for (const group of resolvedGroups) {
+      groupCountsByName.set(
+        group.category.name,
+        (groupCountsByName.get(group.category.name) ?? 0) + 1,
+      );
+    }
+    const duplicateNames = new Set(
+      [...groupCountsByName].filter(([, count]) => count > 1).map(([name]) => name),
+    );
+    for (const name of duplicateNames) {
+      errors.push({
+        category: name,
+        error: 'Plusieurs catégories portent ce nom; renommez-les avant de créer les tableaux',
+      });
+    }
+    const groups = resolvedGroups.filter(group => !duplicateNames.has(group.category.name));
+
+    const athleteIds = [...new Set(
+      groups.flatMap(group => group.entries.map(entry => entry.athlete_id).filter(Boolean)),
+    )];
+    const { data: athleteProfiles, error: athletesError } = athleteIds.length
+      ? await supabase
+          .from('athletes')
+          .select('id, name, club_id')
+          .in('id', athleteIds)
+      : { data: [], error: null };
+
+    if (athletesError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible de lire les profils des athlètes : ${athletesError.message}` },
+        { status: 500 },
+      );
     }
 
-    // 5. Check existing brackets (skip already generated ones)
-    const { data: existingBrackets } = await supabase
+    const clubIds = [...new Set((athleteProfiles ?? []).map(athlete => athlete.club_id).filter(Boolean))];
+    const { data: clubs, error: clubsError } = clubIds.length
+      ? await supabase.from('clubs').select('id, name').in('id', clubIds)
+      : { data: [], error: null };
+    if (clubsError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible de lire les clubs des athlètes : ${clubsError.message}` },
+        { status: 500 },
+      );
+    }
+
+    const clubMap = new Map((clubs ?? []).map(club => [club.id, club.name ?? '']));
+    const athleteMap = new Map(
+      (athleteProfiles ?? []).map(athlete => [
+        athlete.id,
+        { name: athlete.name?.trim() ?? '', club: clubMap.get(athlete.club_id) ?? '' },
+      ]),
+    );
+
+    const { data: existingBrackets, error: existingError } = await supabase
       .from('competition_brackets')
-      .select('category_name, is_generated')
-      .eq('competition_id', competition_id)
-      .eq('is_generated', true);
+      .select('id, category_name, bracket_data, publication_status, red_score, blue_score, winner_side')
+      .eq('competition_id', competition_id);
 
-    const alreadyGenerated = new Set((existingBrackets ?? []).map(b => b.category_name));
+    if (existingError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible de vérifier les tableaux existants : ${existingError.message}` },
+        { status: 500 },
+      );
+    }
 
+    const existingByCategory = new Map(
+      (existingBrackets ?? []).map(bracket => [bracket.category_name, bracket]),
+    );
     const generated: Array<{ category: string; participants_count: number; bracket_type: string }> = [];
     const skipped: string[] = [];
-    const errors: Array<{ category: string; error: string }> = [];
 
-    // 6. Generate and upsert brackets per category
-    for (const [categoryName, categoryEntries] of Object.entries(grouped)) {
-      if (alreadyGenerated.has(categoryName)) {
+    for (const { category, entries: categoryEntries } of groups) {
+      const categoryName = category.name;
+      const existing = existingByCategory.get(categoryName);
+
+      if (
+        existing?.bracket_data ||
+        ['submitted', 'approved', 'published'].includes(existing?.publication_status ?? '') ||
+        existing?.red_score != null ||
+        existing?.blue_score != null ||
+        existing?.winner_side != null
+      ) {
         skipped.push(categoryName);
         continue;
       }
 
-      if (categoryEntries.length < 2) {
-        // Need at least 2 participants for a bracket
-        errors.push({ category: categoryName, error: 'Moins de 2 participants approuvés' });
-        continue;
-      }
-
-      const bracketType = categoryMap[categoryName]?.bracket_type ?? 'single_elimination';
-
-      // Build participants list
-      const participants: Participant[] = categoryEntries.map((entry, idx) => {
-        const profile = athleteMap[entry.athlete_id] ?? { name: `Athlète #${idx + 1}`, club: '' };
-        return {
+      const participants: Participant[] = [];
+      let missingAthlete = false;
+      for (const entry of categoryEntries) {
+        const profile = athleteMap.get(entry.athlete_id);
+        if (!profile?.name) {
+          missingAthlete = true;
+          break;
+        }
+        participants.push({
           id: entry.id,
           athlete_id: entry.athlete_id,
           name: profile.name,
           club: profile.club,
-          seed: undefined, // Will be assigned by seedParticipants
-        };
-      });
+        });
+      }
 
-      const seededParticipants = seedParticipants(participants);
-      const bracketData = generateBracketData(seededParticipants, bracketType);
+      if (missingAthlete) {
+        errors.push({
+          category: categoryName,
+          error: 'Au moins un athlète approuvé n’a pas de profil nominatif lisible',
+        });
+        continue;
+      }
+      if (participants.length < 2) {
+        errors.push({ category: categoryName, error: 'Moins de 2 athlètes approuvés' });
+        continue;
+      }
+      if (category.max_participants && participants.length > category.max_participants) {
+        errors.push({
+          category: categoryName,
+          error: `${participants.length} athlètes approuvés dépassent le maximum de ${category.max_participants}`,
+        });
+        continue;
+      }
 
-      // Upsert into competition_brackets
-      const { error: upsertError } = await supabase
-        .from('competition_brackets')
-        .upsert(
-          {
-            competition_id,
-            category_name: categoryName,
-            bracket_type: bracketType,
-            bracket_data: bracketData,
-            participants_count: seededParticipants.length,
-            is_generated: true,
-            generated_at: new Date().toISOString(),
-            notes: `Auto-généré depuis ${seededParticipants.length} inscriptions approuvées lors de la transition vers la phase Tirages`,
-          },
-          { onConflict: 'competition_id,category_name', ignoreDuplicates: false }
-        );
+      const bracketType = (category.bracket_type || 'single_elimination') as BracketType;
+      let bracketData;
+      try {
+        bracketData = generateBracketData(participants, bracketType);
+      } catch (error) {
+        errors.push({
+          category: categoryName,
+          error: error instanceof Error ? error.message : 'Format de tableau non pris en charge',
+        });
+        continue;
+      }
 
-      if (upsertError) {
-        errors.push({ category: categoryName, error: upsertError.message });
+      const payload = {
+        competition_id,
+        category_name: categoryName,
+        bracket_type: bracketType,
+        bracket_data: bracketData,
+        participants_count: participants.length,
+        is_generated: true,
+        generated_at: new Date().toISOString(),
+        generated_by: user.id,
+        auto_seeded: true,
+        seeded_from_phase: 'closed',
+        publication_status: 'draft',
+        notes: `Généré automatiquement depuis ${participants.length} inscriptions approuvées`,
+      };
+
+      const write = existing
+        ? await supabase.from('competition_brackets').update(payload).eq('id', existing.id)
+        : await supabase.from('competition_brackets').insert(payload);
+      if (write.error) {
+        errors.push({ category: categoryName, error: write.error.message });
         continue;
       }
 
       generated.push({
         category: categoryName,
-        participants_count: seededParticipants.length,
+        participants_count: participants.length,
         bracket_type: bracketType,
       });
     }
 
-    // 7. Log the auto-generation in audit
+    // Audit logging remains best-effort, matching the existing workflow contract.
     await supabase.from('competition_workflow_audit_log').insert({
       competition_id,
       from_step: 'closed',
       to_step: 'draws',
       transitioned_by: user.id,
       transitioned_at: new Date().toISOString(),
-      notes: `Auto-génération brackets: ${generated.length} catégorie(s) générée(s), ${skipped.length} ignorée(s)`,
+      notes: `Auto-génération : ${generated.length} catégorie(s), ${skipped.length} déjà existante(s), ${errors.length} erreur(s)`,
       prerequisites_checked: {},
       metadata: {
         auto_seeded: true,
-        generated_categories: generated.map(g => g.category),
+        generated_categories: generated.map(item => item.category),
         skipped_categories: skipped,
-        error_categories: errors.map(e => e.category),
+        error_categories: errors.map(item => item.category),
         user_email: user.email ?? '',
       },
-    }).then(() => {}); // non-blocking
+    });
 
     return NextResponse.json({
       success: true,
       generated,
       skipped,
       errors,
-      message: `${generated.length} bracket(s) auto-généré(s) depuis les inscriptions approuvées`,
+      message: `${generated.length} tableau(x) généré(s) depuis les inscriptions approuvées`,
     });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Erreur interne du serveur';
-    console.error('[auto-seed-brackets] Error:', message);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Erreur interne du serveur';
+    logger.error({ error: message }, 'Automatic bracket generation failed');
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
