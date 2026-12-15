@@ -3,6 +3,7 @@ import { getSiteUrl } from '../../../requestContext';
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { allPrerequisiteChecksPassed, evaluateCategoryWinners } from './lifecycle-guards';
 import { CompetitionPhase, PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 
 /**
@@ -315,21 +316,16 @@ async function checkPrerequisites(
         finalResultsError,
       ));
     } else {
-      const categories = new Map<string, boolean>();
-      for (const result of finalResults ?? []) {
-        const key = `${result.event_type ?? ''}__${result.category_name ?? ''}`;
-        categories.set(key, categories.get(key) === true || (result.final_rank === 1 && result.medal === 'gold'));
-      }
-      const incompleteCategories = [...categories.values()].filter((hasWinner) => !hasWinner).length;
+      const categoryWinners = evaluateCategoryWinners(finalResults ?? []);
       checks.push({
         key: 'final_results_ready',
         label: 'Résultats finaux complets par catégorie',
-        passed: categories.size > 0 && incompleteCategories === 0,
-        detail: categories.size === 0
+        passed: categoryWinners.passed,
+        detail: categoryWinners.categoryCount === 0
           ? 'Aucun résultat final enregistré'
-          : incompleteCategories === 0
-            ? `${categories.size} catégorie(s) avec vainqueur officiel`
-            : `${incompleteCategories} catégorie(s) sans vainqueur officiel`,
+          : categoryWinners.incompleteCategoryCount === 0
+            ? `${categoryWinners.categoryCount} catégorie(s) avec vainqueur officiel`
+            : `${categoryWinners.incompleteCategoryCount} catégorie(s) sans vainqueur officiel`,
       });
     }
 
@@ -405,21 +401,16 @@ async function checkPrerequisites(
     if (categoryResults.error) {
       checks.push(failedRead('all_categories_have_winners', 'Chaque catégorie publiée a un vainqueur', 'les catégories publiées', categoryResults.error));
     } else {
-      const categories = new Map<string, boolean>();
-      for (const result of categoryResults.data ?? []) {
-        const key = `${result.event_type ?? ''}__${result.category_name ?? ''}`;
-        categories.set(key, categories.get(key) === true || (result.final_rank === 1 && result.medal === 'gold'));
-      }
-      const incompleteCategories = [...categories.values()].filter((hasWinner) => !hasWinner).length;
+      const categoryWinners = evaluateCategoryWinners(categoryResults.data ?? []);
       checks.push({
         key: 'all_categories_have_winners',
         label: 'Chaque catégorie publiée a un vainqueur',
-        passed: categories.size > 0 && incompleteCategories === 0,
-        detail: categories.size === 0
+        passed: categoryWinners.passed,
+        detail: categoryWinners.categoryCount === 0
           ? 'Aucune catégorie publiée'
-          : incompleteCategories === 0
-            ? `${categories.size} catégorie(s) avec vainqueur`
-            : `${incompleteCategories} catégorie(s) sans vainqueur`,
+          : categoryWinners.incompleteCategoryCount === 0
+            ? `${categoryWinners.categoryCount} catégorie(s) avec vainqueur`
+            : `${categoryWinners.incompleteCategoryCount} catégorie(s) sans vainqueur`,
       });
     }
 
@@ -457,7 +448,7 @@ async function checkPrerequisites(
         });
   }
 
-  const passed = checks.length === 0 || checks.every(c => c.passed);
+  const passed = allPrerequisiteChecksPassed(checks);
   return { passed, checks };
 }
 
