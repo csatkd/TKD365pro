@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Mail, Eye, Edit2, Save, RefreshCw, ChevronDown, Copy, Plus, Trash2, Tag, AlertCircle } from 'lucide-react';
 
@@ -44,16 +45,16 @@ const PLACEHOLDERS: Placeholder[] = [
   { key: '{{recipientEmail}}', label: 'Email du destinataire', example: 'ahmed@club.tn' },
   { key: '{{eventName}}', label: 'Nom de l\'événement', example: 'Championnat National 2026' },
   { key: '{{eventDate}}', label: 'Date de l\'événement', example: '15 mai 2026' },
-  { key: '{{eventLocation}}', label: 'Lieu de l\'événement', example: 'Salle Omnisports, Tunis' },
+  { key: '{{eventLocation}}', label: 'Lieu de l\'événement', example: 'Commune à confirmer' },
   { key: '{{competitionName}}', label: 'Nom de la compétition', example: 'Open National Kyorugi' },
   { key: '{{athleteName}}', label: 'Nom de l\'athlète', example: 'Sami Trabelsi' },
-  { key: '{{clubName}}', label: 'Nom du club', example: 'Club TKD Tunis' },
+  { key: '{{clubName}}', label: 'Nom du club', example: '[Nom du club affilié]' },
   { key: '{{category}}', label: 'Catégorie', example: '-68kg Senior' },
   { key: '{{grade}}', label: 'Grade / Ceinture', example: 'Ceinture Noire 1er Dan' },
   { key: '{{assignedRole}}', label: 'Rôle assigné', example: 'Arbitre Central' },
   { key: '{{loginUrl}}', label: 'Lien de connexion', example: 'https://tkdplatfor6426.builtwithrocket.new' },
   { key: '{{tempPassword}}', label: 'Mot de passe temporaire', example: 'TKD@2026!' },
-  { key: '{{federationName}}', label: 'Nom de la fédération', example: 'Fédération Tunisienne de Taekwondo' },
+  { key: '{{federationName}}', label: 'Nom de la fédération', example: COUNTRY_PROFILE.federation.name },
   { key: '{{currentYear}}', label: 'Année courante', example: '2026' },
 ];
 
@@ -127,7 +128,7 @@ function buildPreviewHtml(template: EmailTemplate, sampleValues: Record<string, 
         <tr>
           <td style="background:#1e3a5f;padding:20px 28px;text-align:center">
             <p style="margin:0;font-size:20px;font-weight:800;color:#ffffff;letter-spacing:-0.5px">🥋 TKD365 pro</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">Fédération Tunisienne de Taekwondo</p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">${COUNTRY_PROFILE.federation.name}</p>
           </td>
         </tr>
         <tr>
@@ -145,7 +146,7 @@ function buildPreviewHtml(template: EmailTemplate, sampleValues: Record<string, 
         <tr>
           <td style="padding:16px 28px;border-top:1px solid #e2e8f0;text-align:center">
             <p style="margin:0;font-size:10px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 pro.</p>
-            <p style="margin:4px 0 0;font-size:10px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo</p>
+            <p style="margin:4px 0 0;font-size:10px;color:#94a3b8">© ${new Date().getFullYear()} ${COUNTRY_PROFILE.federation.name}</p>
           </td>
         </tr>
       </table>

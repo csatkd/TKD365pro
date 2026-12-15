@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from '@/lib/next-compat/link';
 import Script from '@/lib/next-compat/script';
 import { createClient } from '@/lib/supabase/client';
+import { COUNTRY_PROFILE, formatDateCI, formatNumberCI } from '@/lib/countryProfile';
 import { Calendar, MapPin, ChevronRight, Swords, Star, Layers, Trophy, Users, Shield, Archive, BarChart2, FileText, Bell, ArrowRight, Activity, Award } from 'lucide-react';
 
 
@@ -44,7 +45,7 @@ interface PlatformStats {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatDate(d: string) {
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDateCI(d, { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 const eventTypeConfig: Record<string, { icon: React.ElementType; color: string; bg: string; border: string }> = {
@@ -80,7 +81,7 @@ const quickLinks = [
   { label: 'Notifications', href: '/notification-feed', icon: Bell, color: 'bg-pink-600', desc: 'Fil d\'actualité' },
 ];
 
-const siteUrl = import.meta.env.VITE_SITE_URL || 'https://tkdplatfor6426.builtwithrocket.new';
+const siteUrl = import.meta.env.VITE_SITE_URL || COUNTRY_PROFILE.federation.website;
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
@@ -148,7 +149,7 @@ export default function HomePageClient() {
     eventStatus: ev.event_status === 'en cours' ? 'https://schema.org/EventScheduled' : 'https://schema.org/EventScheduled',
     organizer: {
       '@type': 'Organization',
-      name: 'Fédération Nationale de Taekwondo',
+      name: COUNTRY_PROFILE.federation.name,
       url: siteUrl,
     },
     url: `${siteUrl}/events-publics`,
@@ -157,7 +158,7 @@ export default function HomePageClient() {
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'SportsOrganization',
-    name: 'Fédération Nationale de Taekwondo',
+    name: COUNTRY_PROFILE.federation.name,
     url: siteUrl,
     logo: `${siteUrl}/assets/images/app_logo.png`,
     description: 'Plateforme officielle de gestion des compétitions, grades et formations de taekwondo pour fédérations, ligues et clubs.',
@@ -243,7 +244,7 @@ export default function HomePageClient() {
                 Plateforme Officielle de Gestion
               </div>
               <h1 className="text-4xl lg:text-5xl xl:text-6xl font-800 text-white mb-4 leading-tight">
-                {heroContent?.title || 'Fédération Nationale'}
+                {heroContent?.title || COUNTRY_PROFILE.federation.acronym}
                 <span className="block text-gradient-orange">{heroContent?.subtitle || 'de Taekwondo'}</span>
               </h1>
               <p className="text-navy-300 text-lg max-w-2xl mb-8">
@@ -282,7 +283,7 @@ export default function HomePageClient() {
                     {React.createElement(IconComponent, { size: 18, className: "text-primary-300" })}
                   </div>
                   <div>
-                    <div className="text-2xl font-800 text-white">{loading ? '—' : value.toLocaleString('fr-FR')}</div>
+                    <div className="text-2xl font-800 text-white">{loading ? '—' : formatNumberCI(value)}</div>
                     <div className="text-xs text-navy-400 font-500">{label}</div>
                   </div>
                 </div>

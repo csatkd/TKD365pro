@@ -307,7 +307,7 @@ function ConfirmationStep({
             type="tel"
             value={registrationData.contactPhone}
             onChange={(e) => onDataChange({ contactPhone: e.target.value })}
-            placeholder="+213 XXX XXX XXX"
+            placeholder="+225 XX XX XX XX XX"
             className={inputClass}
           />
         </div>

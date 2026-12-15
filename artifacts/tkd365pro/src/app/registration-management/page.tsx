@@ -216,7 +216,7 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1">Téléphone</label>
-              <input value={form.phone} onChange={e => set('phone', e.target.value)} className={inputCls('phone')} placeholder="+216 71 234 567" />
+              <input value={form.phone} onChange={e => set('phone', e.target.value)} className={inputCls('phone')} placeholder="+225 XX XX XX XX XX" />
               {formErrors.phone && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.phone}</p>}
             </div>
             <div>
@@ -337,7 +337,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: { club: Club | null; ligu
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1">Téléphone</label>
-              <input value={form.phone} onChange={e => set('phone', e.target.value)} className={inputCls('phone')} placeholder="+216 71 234 567" />
+              <input value={form.phone} onChange={e => set('phone', e.target.value)} className={inputCls('phone')} placeholder="+225 XX XX XX XX XX" />
               {formErrors.phone && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.phone}</p>}
             </div>
             <div>

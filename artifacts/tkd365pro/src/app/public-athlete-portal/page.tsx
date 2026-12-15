@@ -771,7 +771,7 @@ export default function PublicAthletePortalPage() {
                             type="tel"
                             value={form.athlete_phone}
                             onChange={e => handleFormChange('athlete_phone', e.target.value)}
-                            placeholder="+216 XX XXX XXX"
+                            placeholder="+225 XX XX XX XX XX"
                             className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-400"
                           />
                         </div>

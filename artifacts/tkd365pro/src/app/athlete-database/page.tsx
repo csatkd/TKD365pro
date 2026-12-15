@@ -426,7 +426,7 @@ export default function AthleteDatabasePage() {
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>
-                <input value={editingAthlete.phone || ''} onChange={e => setEditingAthlete(p => ({ ...p, phone: e.target.value }))} className={inputClass} placeholder="+216 XX XXX XXX" />
+                <input value={editingAthlete.phone || ''} onChange={e => setEditingAthlete(p => ({ ...p, phone: e.target.value }))} className={inputClass} placeholder="+225 XX XX XX XX XX" />
               </div>
             </div>
             <div className="flex justify-end gap-3 p-6 border-t border-navy-100">

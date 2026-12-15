@@ -476,7 +476,7 @@ export default function PersonalAccountPage() {
                         type="tel"
                         value={profileForm.phone}
                         onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
-                        placeholder="+212 6XX XXX XXX"
+                        placeholder="+225 XX XX XX XX XX"
                         className={inputCls()}
                       />
                     </Field>

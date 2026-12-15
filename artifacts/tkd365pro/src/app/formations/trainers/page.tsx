@@ -437,7 +437,7 @@ export default function TrainersPage() {
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Téléphone</label>
                   <input value={trainerForm.phone} onChange={e => setTrainerForm(f => ({ ...f, phone: e.target.value }))}
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" placeholder="+213 ..." />
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" placeholder="+225 XX XX XX XX XX" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Grade</label>

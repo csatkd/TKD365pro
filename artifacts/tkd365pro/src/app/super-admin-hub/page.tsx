@@ -267,7 +267,7 @@ function AthleteModal({ athlete, onClose, onSaved }: AthleteModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Téléphone</label>
               <input value={form.phone} onChange={(e) => setField('phone', e.target.value)}
-                placeholder="+216 XX XXX XXX" className={inputClass('phone')} />
+                placeholder="+225 XX XX XX XX XX" className={inputClass('phone')} />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Grade</label>
@@ -430,7 +430,7 @@ function CoachModal({ coach, onClose, onSaved }: CoachModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Téléphone</label>
               <input value={form.phone} onChange={(e) => setField('phone', e.target.value)}
-                placeholder="+216 XX XXX XXX" className={inputClass('phone')} />
+                placeholder="+225 XX XX XX XX XX" className={inputClass('phone')} />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Grade</label>
@@ -551,7 +551,7 @@ function ProfileModal({ user, onClose, onSaved }: ProfileModalProps) {
           <div>
             <label className="block text-xs font-600 text-navy-700 mb-1.5">Téléphone</label>
             <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              placeholder="+216 XX XXX XXX" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+              placeholder="+225 XX XX XX XX XX" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
           </div>
           <div className="flex items-center justify-between p-3 bg-navy-50 rounded-xl">
             <div>

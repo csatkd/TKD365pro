@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useRef, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { Award, Medal, Users, Eye, RefreshCw, Palette, Type, CheckCircle2, Loader2, AlignCenter, AlignLeft, AlignRight, Star, Shield, Trophy, FileDown } from 'lucide-react';
@@ -68,13 +69,13 @@ const RANKS = ['1ère place', '2ème place', '3ème place', '4ème place', '5èm
 const DISCIPLINES = ['Kyorugi', 'Poomsae', 'Cassé', 'Démonstration'];
 
 const DEFAULT_BRANDING: BrandingConfig = {
-  federationName: 'Fédération Française de Taekwondo',
+  federationName: COUNTRY_PROFILE.federation.name,
   primaryColor: '#1e3a5f',
   accentColor: '#f97316',
   logoText: 'TKD365',
   footerText: 'Ce certificat est délivré en reconnaissance des accomplissements exceptionnels dans la pratique du Taekwondo.',
   signatureTitle: 'Président de la Fédération',
-  signatureName: 'Maître Jean Dupont',
+  signatureName: '',
   textAlign: 'center',
 };
 

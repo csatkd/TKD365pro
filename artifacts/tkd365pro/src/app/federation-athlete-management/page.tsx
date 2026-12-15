@@ -535,7 +535,7 @@ function AthleteFormModal({ mode, athlete, onClose, onSaved }: AthleteFormModalP
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1.5">Téléphone</label>
-                    <input type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+213 XX XX XX XX" className={inputCls('phone')} />
+                    <input type="tel" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+225 XX XX XX XX XX" className={inputCls('phone')} />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 mb-1.5">Poids (kg)</label>

@@ -688,7 +688,7 @@ export default function CompetitionCreationPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
                   <input type="tel" value={form.contactPhone} onChange={e => updateForm('contactPhone', e.target.value)}
-                    placeholder="+213 ..." className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    placeholder="+225 XX XX XX XX XX" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">

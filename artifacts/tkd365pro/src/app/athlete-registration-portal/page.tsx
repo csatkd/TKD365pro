@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { alertEventRegistrationConfirmation } from '@/lib/emailAlerts';
+import { COUNTRY_PROFILE, formatCurrencyXOF, formatDateCI } from '@/lib/countryProfile';
 import {
   User, Mail, Phone, Calendar, Award, ChevronDown, CheckCircle2, AlertCircle,
   Loader2, Swords, Star, Layers, Shield, ArrowRight, Building2, Search,
@@ -373,7 +374,7 @@ export default function AthleteRegistrationPortalPage() {
         eventName: selectedComp?.name || 'Compétition TKD365',
         eventType: disciplineLabel,
         eventDate: selectedComp?.date_start || 'À confirmer',
-        eventLocation: selectedComp ? `${selectedComp.venue}, ${selectedComp.city}` : 'Tunisie',
+        eventLocation: selectedComp ? `${selectedComp.venue}, ${selectedComp.city}` : COUNTRY_PROFILE.name,
         registrantType: 'athlete',
         licenseNumber: form.license_no.trim() || undefined,
         clubName: selectedClub?.name || form.club_name_manual.trim() || undefined,
@@ -490,7 +491,7 @@ export default function AthleteRegistrationPortalPage() {
                                   <span className="flex items-center gap-1"><Calendar size={11} />{comp.date_start}{comp.date_end && comp.date_end !== comp.date_start ? ` → ${comp.date_end}` : ''}</span>
                                   {comp.venue && <span className="flex items-center gap-1"><MapPin size={11} />{comp.venue}{comp.city ? `, ${comp.city}` : ''}</span>}
                                   {comp.entry_fee != null && comp.entry_fee > 0 && (
-                                    <span className="flex items-center gap-1 font-semibold text-green-700"><Tag size={11} />{comp.entry_fee.toLocaleString('fr-FR')} FCFA</span>
+                                    <span className="flex items-center gap-1 font-semibold text-green-700"><Tag size={11} />{formatCurrencyXOF(comp.entry_fee)}</span>
                                   )}
                                   {comp.registration_deadline && (
                                     <span className="flex items-center gap-1 text-amber-600"><Clock size={11} />Clôture : {comp.registration_deadline}</span>
@@ -553,7 +554,7 @@ export default function AthleteRegistrationPortalPage() {
                     <div className="relative">
                       <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                       <input value={form.phone} onChange={e => set('phone', e.target.value)}
-                        className={`${inp('phone')} pl-10`} placeholder="+216 XX XXX XXX" />
+                        className={`${inp('phone')} pl-10`} placeholder="+225 XX XX XX XX XX" />
                     </div>
                   </div>
 
@@ -789,7 +790,7 @@ export default function AthleteRegistrationPortalPage() {
                       <Tag size={18} className="text-green-600 flex-shrink-0" />
                       <div>
                         <div className="text-sm font-bold text-green-800">Frais d&apos;inscription</div>
-                        <div className="text-xl font-bold text-green-700">{selectedComp.entry_fee.toLocaleString('fr-FR')} FCFA</div>
+                        <div className="text-xl font-bold text-green-700">{formatCurrencyXOF(selectedComp.entry_fee)}</div>
                       </div>
                     </div>
                   )}
@@ -891,7 +892,7 @@ export default function AthleteRegistrationPortalPage() {
                     <ReviewRow label="Nom complet" value={form.full_name} />
                     <ReviewRow label="Email" value={form.email} />
                     {form.phone && <ReviewRow label="Téléphone" value={form.phone} />}
-                    <ReviewRow label="Date de naissance" value={form.date_of_birth ? new Date(form.date_of_birth).toLocaleDateString('fr-FR') : '—'} />
+                    <ReviewRow label="Date de naissance" value={form.date_of_birth ? formatDateCI(form.date_of_birth) : '—'} />
                     <ReviewRow label="Genre" value={form.gender === 'H' ? 'Homme' : form.gender === 'F' ? 'Femme' : '—'} />
                     <ReviewRow label="Grade" value={form.belt_grade || '—'} />
                     <ReviewRow label="Club" value={selectedClubObj?.name || form.club_name_manual || 'Non spécifié'} />
@@ -911,7 +912,7 @@ export default function AthleteRegistrationPortalPage() {
                     <ReviewRow label="Mode" value={selectedPaymentMode?.label || form.payment_mode || '—'} />
                     {form.payment_ref && <ReviewRow label="Référence" value={form.payment_ref} />}
                     {selectedComp?.entry_fee != null && selectedComp.entry_fee > 0 && (
-                      <ReviewRow label="Montant" value={`${selectedComp.entry_fee.toLocaleString('fr-FR')} FCFA`} />
+                      <ReviewRow label="Montant" value={formatCurrencyXOF(selectedComp.entry_fee)} />
                     )}
                   </div>
 

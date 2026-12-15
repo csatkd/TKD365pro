@@ -187,7 +187,7 @@ function EditModal({ user, onClose, onSuccess }: EditModalProps) {
                 value={form.phone}
                 onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 transition-all"
-                placeholder="+216 XX XXX XXX"
+                placeholder="+225 XX XX XX XX XX"
               />
             </div>
           </div>

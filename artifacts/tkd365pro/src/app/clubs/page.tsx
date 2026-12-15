@@ -6,6 +6,7 @@ import { useAuth, FederationRole } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -174,8 +175,8 @@ export default function ClubsPage() {
         code: r.code,
         ligue: r.ligue_name || '',
         ligueId: r.ligue_id || null,
-        federation: r.federation || 'Fédération Tunisienne de Taekwondo',
-        pays: r.pays || 'Tunisie',
+        federation: r.federation || COUNTRY_PROFILE.federation.name,
+        pays: r.pays || COUNTRY_PROFILE.name,
         status: (r.status || 'actif') as ClubStatus,
         members: r.members_count || 0,
         athletes: r.athletes_count || 0,
@@ -197,8 +198,8 @@ export default function ClubsPage() {
         id: r.id,
         name: r.name,
         code: r.code,
-        federation: r.federation || 'Fédération Tunisienne de Taekwondo',
-        pays: r.pays || 'Tunisie',
+        federation: r.federation || COUNTRY_PROFILE.federation.name,
+        pays: r.pays || COUNTRY_PROFILE.name,
         status: (r.status || 'actif') as ClubStatus,
         clubs: r.clubs_count || 0,
         members: r.members_count || 0,
@@ -288,9 +289,9 @@ export default function ClubsPage() {
           <div>
             <div className="flex items-center gap-2 text-sm text-navy-400 mb-1">
               <Globe size={14} />
-              <span>Tunisie</span>
+              <span>{COUNTRY_PROFILE.name}</span>
               <ChevronRight size={12} />
-              <span className="text-navy-600 font-500">Fédération Tunisienne de Taekwondo</span>
+              <span className="text-navy-600 font-500">{COUNTRY_PROFILE.federation.name}</span>
             </div>
             <h1 className="text-2xl font-800 text-navy-900 tracking-tight">Clubs & Ligues</h1>
             <p className="text-sm text-navy-500 mt-0.5">Gestion de la hiérarchie d'affiliation</p>
@@ -439,9 +440,9 @@ export default function ClubsPage() {
               <>
                 <div className="flex items-center gap-2 text-xs text-navy-400 mb-4 px-1">
                   <Globe size={12} />
-                  <span>Tunisie</span>
+                  <span>{COUNTRY_PROFILE.name}</span>
                   <ChevronRight size={10} />
-                  <span>Fédération Tunisienne de Taekwondo</span>
+                  <span>{COUNTRY_PROFILE.federation.name}</span>
                   <ChevronRight size={10} />
                   {ligueFilter !== 'tous' ? <span className="text-navy-600 font-600">{ligueFilter}</span> : <span>Toutes Ligues</span>}
                   <ChevronRight size={10} />
@@ -524,9 +525,9 @@ export default function ClubsPage() {
               <div className="space-y-3">
                 <div className="flex items-center gap-2 text-xs text-navy-400 mb-4 px-1">
                   <Globe size={12} />
-                  <span>Tunisie</span>
+                  <span>{COUNTRY_PROFILE.name}</span>
                   <ChevronRight size={10} />
-                  <span>Fédération Tunisienne de Taekwondo</span>
+                  <span>{COUNTRY_PROFILE.federation.name}</span>
                   <ChevronRight size={10} />
                   <span className="text-blue-600 font-600">Ligues</span>
                 </div>
@@ -1162,7 +1163,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
         <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
           <div>
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom {isClub ? 'du club' : 'de la ligue'} *</label>
-            <input type="text" value={form.name} onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFieldErrors(fe => ({ ...fe, name: '' })); }} placeholder={isClub ? 'Ex: Club Olympique Tunis' : 'Ex: Ligue de Tunis'} className={inputClass('name')} />
+            <input type="text" value={form.name} onChange={e => { setForm(f => ({ ...f, name: e.target.value })); setFieldErrors(fe => ({ ...fe, name: '' })); }} placeholder={isClub ? 'Nom du club' : 'Nom de la ligue'} className={inputClass('name')} />
             {fieldErrors.name && <p className="text-xs text-red-600 mt-1">{fieldErrors.name}</p>}
           </div>
           <div>
@@ -1189,7 +1190,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
           {!isClub && (
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Région</label>
-              <input type="text" value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} placeholder="Ex: Grand Tunis" className={inputClass('region')} />
+              <input type="text" list="ci-regions" value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} placeholder="Région" className={inputClass('region')} />
             </div>
           )}
           <div>
@@ -1199,7 +1200,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>
-              <input type="text" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+216 XX XXX XXX" className={inputClass('phone')} />
+              <input type="text" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} placeholder="+225 XX XX XX XX XX" className={inputClass('phone')} />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Email</label>

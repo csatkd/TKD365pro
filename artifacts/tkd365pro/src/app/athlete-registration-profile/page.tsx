@@ -518,7 +518,7 @@ export default function AthleteRegistrationProfile() {
                     type="tel"
                     value={profile.phone}
                     onChange={e => setProfile(p => ({ ...p, phone: e.target.value }))}
-                    placeholder="+212 6XX XXX XXX"
+                    placeholder="+225 XX XX XX XX XX"
                     className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-sm focus:outline-none focus:ring-2 focus:ring-gray-900/20"
                   />
                 </div>

@@ -323,7 +323,7 @@ function AccountFormModal({ onClose, onCreated, superAdminId }: AccountFormModal
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>
               <input
                 type="tel"
-                placeholder="+216 XX XXX XXX"
+                placeholder="+225 XX XX XX XX XX"
                 value={form.phone}
                 onChange={(e) => set('phone', e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-700 placeholder-navy-400 focus:outline-none focus:ring-2 focus:ring-primary-300"

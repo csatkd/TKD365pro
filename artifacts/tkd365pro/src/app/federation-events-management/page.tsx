@@ -867,7 +867,7 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
                 </div>
                 <div>
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>
-                  <input type="tel" value={form.contact_phone ?? ''} onChange={e => set('contact_phone', e.target.value)} placeholder="+216 XX XXX XXX"
+                  <input type="tel" value={form.contact_phone ?? ''} onChange={e => set('contact_phone', e.target.value)} placeholder="+225 XX XX XX XX XX"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
                 </div>
               </div>

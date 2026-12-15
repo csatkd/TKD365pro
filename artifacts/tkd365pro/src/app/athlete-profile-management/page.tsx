@@ -350,7 +350,7 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Contact</h3>
             <div className="grid grid-cols-2 gap-3">
               {field('email', 'Email', 'email', { placeholder: 'athlete@email.com' })}
-              {field('phone', 'Téléphone', 'tel', { placeholder: '+212600000000' })}
+              {field('phone', 'Téléphone', 'tel', { placeholder: '+225 XX XX XX XX XX' })}
             </div>
           </section>
 

@@ -560,7 +560,7 @@ export default function UserManagementPage() {
                       type="tel"
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      placeholder="+212 6XX XXX XXX"
+                      placeholder="+225 XX XX XX XX XX"
                       className="w-full pl-9 pr-3 py-2.5 border border-navy-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-300"
                     />
                   </div>

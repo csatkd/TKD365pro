@@ -1033,7 +1033,7 @@ function AthleteEditModal({ athlete, mode, onClose, onSaved }: EditModalProps) {
                 value={form.phone}
                 onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
                 className={inputClass('phone')}
-                placeholder="+216 XX XXX XXX"
+                placeholder="+225 XX XX XX XX XX"
               />
             </div>
           </div>

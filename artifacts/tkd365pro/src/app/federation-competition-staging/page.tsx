@@ -1005,7 +1005,7 @@ export default function FederationCompetitionStagingPage() {
                     </div>
                     <div>
                       <label className={labelCls}>Téléphone de contact</label>
-                      <input type="tel" value={form.contactPhone} onChange={e => setForm(p => ({ ...p, contactPhone: e.target.value }))} placeholder="+212 6XX XXX XXX" className={inputCls} />
+                      <input type="tel" value={form.contactPhone} onChange={e => setForm(p => ({ ...p, contactPhone: e.target.value }))} placeholder="+225 XX XX XX XX XX" className={inputCls} />
                     </div>
                     <div className="sm:col-span-2">
                       <label className={labelCls}>Description</label>

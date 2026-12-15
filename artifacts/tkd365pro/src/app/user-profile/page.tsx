@@ -528,7 +528,7 @@ export default function UserProfilePage() {
                           type="tel"
                           value={profileForm.phone}
                           onChange={(e) => { setProfileForm((p) => ({ ...p, phone: e.target.value })); setProfileFormErrors(fe => ({ ...fe, phone: '' })); }}
-                          placeholder="+216 71 234 567"
+                          placeholder="+225 XX XX XX XX XX"
                           className={`w-full pl-9 pr-4 py-2.5 rounded-xl border bg-background text-sm text-navy-800 placeholder-navy-400 focus:outline-none focus:ring-2 transition ${profileFormErrors.phone ? 'border-red-400 focus:ring-red-300' : 'border-border focus:ring-primary-300 focus:border-primary-400'}`}
                         />
                       </div>

@@ -804,7 +804,7 @@ export default function ClubDashboardPage() {
                     value={memberForm.phone}
                     onChange={e => setMemberForm(p => ({ ...p, phone: e.target.value }))}
                     className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300"
-                    placeholder="+216 XX XXX XXX"
+                    placeholder="+225 XX XX XX XX XX"
                   />
                 </div>
                 <div>

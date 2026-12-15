@@ -711,7 +711,7 @@ export default function CompetitionWizardPage() {
                 <div>
                   <label className={labelCls}>Téléphone</label>
                   <input type="tel" value={form.contactPhone} onChange={e => updateForm('contactPhone', e.target.value)}
-                    placeholder="+213 ..." className={inputCls} />
+                    placeholder="+225 XX XX XX XX XX" className={inputCls} />
                 </div>
               </div>
               <div className="mt-4 flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">

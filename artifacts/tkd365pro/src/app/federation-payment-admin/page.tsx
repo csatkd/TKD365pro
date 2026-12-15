@@ -1354,7 +1354,7 @@ export default function FederationPaymentAdminPage() {
                     value={newVerifForm.payer_phone}
                     onChange={e => setNewVerifForm(f => ({ ...f, payer_phone: e.target.value }))}
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    placeholder="+216 XX XXX XXX"
+                    placeholder="+225 XX XX XX XX XX"
                   />
                 </div>
               </div>

@@ -693,7 +693,7 @@ export default function AthleteProfileSelfPage() {
                         value={editForm.phone ?? ''}
                         onChange={e => setEditForm(p => ({ ...p, phone: e.target.value }))}
                         className="w-full pl-9 pr-3 py-2.5 border border-navy-200 rounded-lg text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400"
-                        placeholder="+213 …"
+                        placeholder="+225 XX XX XX XX XX"
                       />
                     </div>
                   </div>

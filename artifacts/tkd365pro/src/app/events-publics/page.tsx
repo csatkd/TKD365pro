@@ -321,7 +321,7 @@ async function alertEventRegistrationConfirmation(_params: {
                   type="tel"
                   value={form.phone}
                   onChange={(e) => set('phone', e.target.value)}
-                  placeholder="+216 XX XXX XXX"
+                  placeholder="+225 XX XX XX XX XX"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-400 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all" />
 
               </div>

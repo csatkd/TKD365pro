@@ -1548,7 +1548,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>
                   <input
                     type="tel"
-                    placeholder="+216..."
+                    placeholder="+225 XX XX XX XX XX"
                     value={dossierForm.contact_phone}
                     onChange={e => setDossierForm(f => ({ ...f, contact_phone: e.target.value }))}
                     className={inputClass()}

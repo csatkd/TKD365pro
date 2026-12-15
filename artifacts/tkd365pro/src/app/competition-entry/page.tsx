@@ -679,7 +679,7 @@ export default function CompetitionEntryPage() {
                         type="tel"
                         value={form.club_contact_phone}
                         onChange={(e) => setField('club_contact_phone', e.target.value)}
-                        placeholder="+216 XX XXX XXX"
+                        placeholder="+225 XX XX XX XX XX"
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-300"
                       />
                     </div>

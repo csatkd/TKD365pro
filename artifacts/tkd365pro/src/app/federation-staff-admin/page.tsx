@@ -240,7 +240,7 @@ function StaffFormModal({ account, onClose, onSaved }: { account: StaffAccount |
                 type="tel"
                 value={form.phone}
                 onChange={e => set('phone', e.target.value)}
-                placeholder="+212 6XX XXX XXX"
+                placeholder="+225 XX XX XX XX XX"
                 className="w-full px-3 py-2 rounded-xl border border-navy-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-primary-300"
               />
             </div>

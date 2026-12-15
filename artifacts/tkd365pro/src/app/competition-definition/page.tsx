@@ -665,7 +665,7 @@ export default function CompetitionDefinitionPage() {
                   type="tel"
                   value={form.contactPhone}
                   onChange={e => setField('contactPhone', e.target.value)}
-                  placeholder="+216 XX XXX XXX"
+                  placeholder="+225 XX XX XX XX XX"
                   className={inputCls}
                 />
               </Field>

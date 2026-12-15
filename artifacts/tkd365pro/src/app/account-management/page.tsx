@@ -481,7 +481,7 @@ export default function AccountManagementPage() {
                         value={profileForm.phone}
                         onChange={(e) => setProfileForm((p) => ({ ...p, phone: e.target.value }))}
                         className="w-full border border-navy-200 rounded-xl pl-10 pr-4 py-3 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 min-h-[48px]"
-                        placeholder="+216 XX XXX XXX"
+                        placeholder="+225 XX XX XX XX XX"
                       />
                     </div>
                   </div>

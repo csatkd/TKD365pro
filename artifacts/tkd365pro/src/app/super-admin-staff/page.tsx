@@ -281,7 +281,7 @@ function StaffFormModal({ account, onClose, onSaved }: StaffFormModalProps) {
                   <input
                     value={form.phone}
                     onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                    placeholder="+216 XX XXX XXX"
+                    placeholder="+225 XX XX XX XX XX"
                     className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300"
                   />
                 </div>

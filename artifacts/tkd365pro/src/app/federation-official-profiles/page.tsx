@@ -793,7 +793,7 @@ function OfficialEditForm({ form, onChange }: { form: EditForm; onChange: (f: Ed
       </div>
       <div>
         <label className="block text-xs text-white/40 mb-1">Téléphone</label>
-        <input value={form.phone} onChange={e => set('phone', e.target.value)} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500/50" placeholder="+213 ..." />
+        <input value={form.phone} onChange={e => set('phone', e.target.value)} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500/50" placeholder="+225 XX XX XX XX XX" />
       </div>
       <div>
         <label className="block text-xs text-white/40 mb-1">Ville</label>
@@ -851,7 +851,7 @@ function OfficialEditForm({ form, onChange }: { form: EditForm; onChange: (f: Ed
       </div>
       <div>
         <label className="block text-xs text-white/40 mb-1">Contact urgence — Téléphone</label>
-        <input value={form.emergency_contact_phone} onChange={e => set('emergency_contact_phone', e.target.value)} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500/50" placeholder="+213 ..." />
+        <input value={form.emergency_contact_phone} onChange={e => set('emergency_contact_phone', e.target.value)} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500/50" placeholder="+225 XX XX XX XX XX" />
       </div>
       <div className="sm:col-span-2">
         <label className="block text-xs text-white/40 mb-1">Notes de disponibilité</label>

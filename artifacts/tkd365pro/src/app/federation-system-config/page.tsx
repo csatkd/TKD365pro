@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { Palette, Bell, ShieldCheck, Settings2, Save, RefreshCw, Plus, Trash2, Edit3, Check, Globe, Mail, Smartphone, Lock, ChevronDown, ChevronUp, AlertCircle, Info, Upload,  } from 'lucide-react';
@@ -59,17 +60,17 @@ interface SystemPreference {
 // ─── Mock Data ────────────────────────────────────────────────────────────────
 
 const DEFAULT_BRANDING: BrandingConfig = {
-  federationName: 'Fédération Française de Taekwondo',
-  shortName: 'FFTDA',
+  federationName: COUNTRY_PROFILE.federation.name,
+  shortName: COUNTRY_PROFILE.federation.acronym,
   tagline: 'Excellence, Discipline, Respect',
   primaryColor: '#1e3a5f',
   secondaryColor: '#0f2340',
   accentColor: '#f97316',
   logoUrl: '/assets/images/app_logo.png',
   faviconUrl: '/favicon.ico',
-  websiteUrl: 'https://tkd365.pro',
-  contactEmail: 'contact@fftda.fr',
-  footerText: 'Fédération Française de Taekwondo — Tous droits réservés',
+  websiteUrl: COUNTRY_PROFILE.federation.website,
+  contactEmail: COUNTRY_PROFILE.federation.email,
+  footerText: `${COUNTRY_PROFILE.federation.name} — Tous droits réservés`,
 };
 
 const NOTIFICATION_TEMPLATES: NotificationTemplate[] = [

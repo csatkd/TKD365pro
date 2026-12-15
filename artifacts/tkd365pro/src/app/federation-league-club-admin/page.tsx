@@ -208,7 +208,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Téléphone</label>
               <input value={form.phone} onChange={e => set('phone', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                placeholder="+216 XX XXX XXX" />
+                placeholder="+225 XX XX XX XX XX" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Email</label>
@@ -387,7 +387,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Téléphone</label>
               <input value={form.phone} onChange={e => set('phone', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400"
-                placeholder="+216 XX XXX XXX" />
+                placeholder="+225 XX XX XX XX XX" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Email</label>

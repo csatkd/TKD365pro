@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { CreditCard, Award, Plus, Edit2, Trash2, Eye, Save, X, RefreshCw, Printer, Check, AlertCircle, Users, Tag, ToggleLeft, ToggleRight, Star, Layers, Download, Mail, FileText, Zap, ChevronDown, ChevronUp, Settings2, Database, Play, CheckCircle2, Calendar, Clock, Repeat, Bell, BarChart2, Pause, StopCircle, AlarmClock, Send } from 'lucide-react';
@@ -103,7 +104,7 @@ const EMPTY_FORM: TemplateFormData = {
   target_roles: [],
   background_color: '#FFFFFF',
   accent_color: '#1e3a5f',
-  header_text: 'Fédération Tunisienne de Taekwondo',
+  header_text: COUNTRY_PROFILE.federation.name,
   footer_text: '',
   show_photo: true,
   show_qr_code: false,
@@ -114,7 +115,7 @@ const EMPTY_FORM: TemplateFormData = {
 const DATA_FIELDS = [
   { key: 'full_name', label: 'Nom complet', example: 'Ahmed Ben Ali' },
   { key: 'role', label: 'Rôle', example: 'Athlète' },
-  { key: 'club', label: 'Club', example: 'Club TKD Tunis' },
+  { key: 'club', label: 'Club', example: '[Nom du club affilié]' },
   { key: 'category', label: 'Catégorie', example: '-68kg Senior' },
   { key: 'email', label: 'Email', example: 'ahmed@example.com' },
   { key: 'date', label: 'Date', example: '15 Mai 2026' },
@@ -204,7 +205,7 @@ function generateCredentialHTML(template: CredentialTemplate, recipient: Recipie
   <div class="accent-bar"></div>
   <div class="header">
     <div class="org-badge">TKD</div>
-    <div class="org-name">${template.header_text || 'Fédération Tunisienne de Taekwondo'}</div>
+    <div class="org-name">${template.header_text || COUNTRY_PROFILE.federation.name}</div>
     <div class="doc-type">${isCert ? 'CERTIFICAT OFFICIEL' : template.template_type === 'accreditation' ? 'ACCRÉDITATION OFFICIELLE' : 'BADGE OFFICIEL'}</div>
   </div>
   <div class="body">
@@ -219,7 +220,7 @@ function generateCredentialHTML(template: CredentialTemplate, recipient: Recipie
       ${isCert ? '<tr><td>Date</td><td>' + recipient.date + '</td></tr>' : ''}
       <tr><td>N° Licence</td><td>${recipient.license_number}</td></tr>
     </table>
-    ${isCert ? '<div class="cert-text">Certifie que la personne susmentionnée a participé avec distinction à l\'événement officiel de la Fédération Tunisienne de Taekwondo.</div>' : ''}
+    ${isCert ? `<div class="cert-text">Certifie que la personne susmentionnée a participé à un événement officiel de ${COUNTRY_PROFILE.federation.name}.</div>` : ''}
     ${qrMarkup ? `<div class="qr-box" aria-label="QR d’accréditation">${qrMarkup}</div>` : ''}
   </div>
   <div class="footer">
@@ -281,7 +282,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
             TKD
           </div>
           <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: template.accent_color }}>
-            {template.header_text || 'Fédération Tunisienne de Taekwondo'}
+            {template.header_text || COUNTRY_PROFILE.federation.name}
           </p>
         </div>
         <p className="text-[8px] text-gray-500 uppercase tracking-wider">
@@ -302,7 +303,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
         </div>
         <div className="w-full space-y-1.5">
           {[
-            { label: 'Club', value: sampleData.club || 'Club TKD Tunis' },
+            { label: 'Club', value: sampleData.club || '[Nom du club affilié]' },
             { label: isCert ? 'Événement' : 'Catégorie', value: sampleData.category || '-68kg Senior' },
             ...(isCert ? [{ label: 'Date', value: sampleData.date || '15 Mai 2026' }] : []),
           ].map((item) => (
@@ -403,8 +404,8 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
   const [jobs, setJobs] = useState<GenerationJob[]>([]);
   const [showDataFields, setShowDataFields] = useState(false);
   const [filterRole, setFilterRole] = useState('');
-  const [emailSubject, setEmailSubject] = useState('Votre document officiel — Fédération Tunisienne de Taekwondo');
-  const [emailBody, setEmailBody] = useState('Veuillez trouver ci-joint votre document officiel.\n\nCordialement,\nFédération Tunisienne de Taekwondo');
+  const [emailSubject, setEmailSubject] = useState(`Votre document officiel — ${COUNTRY_PROFILE.federation.name}`);
+  const [emailBody, setEmailBody] = useState(`Veuillez trouver ci-joint votre document officiel.\n\nCordialement,\n${COUNTRY_PROFILE.federation.name}`);
 
   const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
   const filteredRecipients = filterRole ? recipients.filter((r) => r.role.toLowerCase().includes(filterRole.toLowerCase())) : recipients;
@@ -796,7 +797,7 @@ function BatchSchedulingPanel({ templates }: { templates: CredentialTemplate[] }
     recipient_count: 10,
     mode: 'email' as 'download' | 'email',
     auto_email: true,
-    email_subject: 'Votre document officiel — Fédération Tunisienne de Taekwondo',
+    email_subject: `Votre document officiel — ${COUNTRY_PROFILE.federation.name}`,
   });
 
   const freqOptions: { value: ScheduleFrequency; label: string }[] = [
@@ -842,7 +843,7 @@ function BatchSchedulingPanel({ templates }: { templates: CredentialTemplate[] }
     };
     setJobs((prev) => [job, ...prev]);
     setShowNewJobForm(false);
-    setNewJob({ name: '', template_id: '', frequency: 'weekly', next_run: '', recipient_count: 10, mode: 'email', auto_email: true, email_subject: 'Votre document officiel — Fédération Tunisienne de Taekwondo' });
+    setNewJob({ name: '', template_id: '', frequency: 'weekly', next_run: '', recipient_count: 10, mode: 'email', auto_email: true, email_subject: `Votre document officiel — ${COUNTRY_PROFILE.federation.name}` });
   }
 
   function addToQueue() {
@@ -1304,7 +1305,7 @@ export default function AdminTemplatesPage() {
   const sampleData = {
     full_name: 'Ahmed Ben Ali',
     role: 'Athlète',
-    club: 'Club TKD Tunis',
+    club: '[Nom du club affilié]',
     category: '-68kg Senior',
     date: '15 Mai 2026',
     event: 'Championnat National 2026',
@@ -1701,7 +1702,7 @@ export default function AdminTemplatesPage() {
               <div className="grid grid-cols-1 gap-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Texte d&apos;en-tête</label>
-                  <input type="text" value={form.header_text} onChange={(e) => setForm((p) => ({ ...p, header_text: e.target.value }))} placeholder="Fédération Tunisienne de Taekwondo" className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
+                  <input type="text" value={form.header_text} onChange={(e) => setForm((p) => ({ ...p, header_text: e.target.value }))} placeholder={COUNTRY_PROFILE.federation.name} className="w-full px-3 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Texte de pied de page</label>

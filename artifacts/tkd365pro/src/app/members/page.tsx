@@ -697,7 +697,7 @@ export default function MembersPage() {
                 { label: 'Nom complet', placeholder: 'Ex: Ahmed Ben Ali', type: 'text' },
                 { label: 'Titre / Fonction', placeholder: 'Ex: Entraîneur Principal', type: 'text' },
                 { label: 'Email', placeholder: 'membre@ftt.tn', type: 'email' },
-                { label: 'Téléphone', placeholder: '+216 XX XXX XXX', type: 'tel' },
+                { label: 'Téléphone', placeholder: '+225 XX XX XX XX XX', type: 'tel' },
               ].map((field, fi) => (
                 <div key={`field-${fi}`}>
                   <label className="block text-xs font-700 text-navy-600 mb-1.5">{field.label}</label>

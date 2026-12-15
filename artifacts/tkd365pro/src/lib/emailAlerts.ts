@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 
 export type AlertType =
   | 'federation_event' |'formation_registration' |'designation_assignment' |'schedule_change'
@@ -447,7 +448,7 @@ export function alertDossierApproved(params: {
     'Vérifiez votre espace club pour consulter le détail de la validation.',
     'Assurez-vous que tous les paiements restants sont réglés avant la date limite.',
     'Préparez vos athlètes et encadrants pour la compétition.',
-    'Contactez l\'organisation en cas de question : federation@tkd.tn',
+    `Contactez la fédération en cas de question : ${COUNTRY_PROFILE.federation.email}`,
   ];
 
   return sendEmailAlert({
@@ -489,7 +490,7 @@ export function alertDossierRejected(params: {
     'Consultez attentivement les motifs de rejet indiqués dans cet email.',
     'Corrigez les points de non-conformité identifiés (documents manquants, participants, frais).',
     'Soumettez un dossier corrigé depuis votre espace club avant la date limite.',
-    'Pour toute question, contactez la fédération : federation@tkd.tn',
+    `Pour toute question, contactez la fédération : ${COUNTRY_PROFILE.federation.email}`,
   ];
 
   return sendEmailAlert({

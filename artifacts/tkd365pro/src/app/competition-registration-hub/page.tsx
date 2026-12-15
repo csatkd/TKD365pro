@@ -350,7 +350,7 @@ function CompetitionModal({ comp, onClose, onSaved }: {
             </div>
             <div>
               <InputField label="Téléphone contact">
-                <input value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} className={fieldCls('contact_phone')} placeholder="+216 71 234 567" />
+                <input value={form.contact_phone} onChange={e => set('contact_phone', e.target.value)} className={fieldCls('contact_phone')} placeholder="+225 XX XX XX XX XX" />
               </InputField>
               {formErrors.contact_phone && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-full bg-red-500 text-white text-center leading-3 text-[9px] font-bold">!</span>{formErrors.contact_phone}</p>}
             </div>
@@ -595,7 +595,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
             </InputField>
             <div>
               <InputField label="Téléphone">
-                <input value={form.phone} onChange={e => set('phone', e.target.value)} className={fieldCls('phone')} placeholder="+216 71 234 567" />
+                <input value={form.phone} onChange={e => set('phone', e.target.value)} className={fieldCls('phone')} placeholder="+225 XX XX XX XX XX" />
               </InputField>
               {formErrors.phone && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-full bg-red-500 text-white text-center leading-3 text-[9px] font-bold">!</span>{formErrors.phone}</p>}
             </div>
