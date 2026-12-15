@@ -2,6 +2,7 @@
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { dispatchClubMedalDeliveries, ensureClubMedalDeliveryJournal } from '../club-medal-deliveries';
 
 /**
  * POST /api/competition/workflow-step-notify
@@ -179,6 +180,12 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
+      try {
+        await ensureClubMedalDeliveryJournal(supabase, competition_id);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Le journal des notifications de médailles est indisponible';
+        return NextResponse.json({ success: false, error: message }, { status: 503 });
+      }
     }
 
     // ── Fetch enrolled athletes with emails for this competition ──────────────
@@ -279,26 +286,10 @@ export async function POST(req: NextRequest) {
     }>();
     const managerClubNameById = new Map<string, string>();
     let clubMedalNotificationAlreadySent = false;
+    let clubDeliveryResult: Awaited<ReturnType<typeof dispatchClubMedalDeliveries>> | null = null;
 
     if (step === 'results') {
-      const { data: previousMedalNotification, error: previousNotificationError } = await supabase
-        .from('competition_workflow_notifications')
-        .select('id')
-        .eq('competition_id', competition_id)
-        .eq('step', 'results')
-        .eq('notification_type', 'club_medal_summary')
-        .limit(1);
-
-      if (previousNotificationError) {
-        return NextResponse.json(
-          { success: false, error: 'Impossible de vérifier si le bilan des médailles a déjà été envoyé.' },
-          { status: 500 }
-        );
-      }
-      clubMedalNotificationAlreadySent = (previousMedalNotification ?? []).length > 0;
-
-      if (!clubMedalNotificationAlreadySent) {
-        const { data: medalResults, error: medalResultsError } = await supabase
+      const { data: medalResults, error: medalResultsError } = await supabase
           .from('competition_final_results')
           .select('athlete_id, athlete_name, athlete_club, category_name, medal')
           .eq('competition_id', competition_id)
@@ -390,7 +381,6 @@ export async function POST(req: NextRequest) {
             );
           }
           clubManagers = managers ?? [];
-        }
       }
     } else {
       const { data: managers, error: managersError } = await supabase
@@ -423,7 +413,70 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (clubManagers.length > 0) {
+    if (step === 'results') {
+      const clubDeliveries = clubManagers.map((manager) => {
+        const summary = manager.club_id ? medalSummaryByClub.get(manager.club_id) : undefined;
+        const clubName = summary?.clubName ??
+          (manager.club_id ? managerClubNameById.get(manager.club_id) : undefined) ??
+          'Votre club';
+        const medalCount = summary ? summary.gold + summary.silver + summary.bronze : 0;
+        const medalistList = summary?.medalists
+          .slice(0, 8)
+          .map((medalist) => `${medalist.athleteName} — ${MEDAL_LABELS[medalist.medal]} (${medalist.categoryName})`)
+          .join('; ');
+        const message = summary
+          ? `${summary.clubName} a remporté ${medalCount} médaille(s) lors de "${competition_name}". Bilan : 🥇 ${summary.gold} or, 🥈 ${summary.silver} argent, 🥉 ${summary.bronze} bronze.${medalistList ? ` Médaillés : ${medalistList}.` : ''}`
+          : `[${clubName}] ${stepConfig.message(competition_name)}`;
+        const emailBody = summary
+          ? `${summary.clubName} a remporté ${medalCount} médaille(s) lors de "${competition_name}". Bilan : Or ${summary.gold}, Argent ${summary.silver}, Bronze ${summary.bronze}.${medalistList ? ` Médaillés : ${medalistList}.` : ''}`
+          : `[${clubName}] ${stepConfig.emailBody(competition_name)}`;
+        const details = {
+          ...stepConfig.details(competition_name),
+          'Club': clubName,
+          ...(summary ? {
+            'Or': String(summary.gold),
+            'Argent': String(summary.silver),
+            'Bronze': String(summary.bronze),
+            ...(medalistList ? { 'Médaillés': medalistList } : {}),
+          } : {}),
+        };
+
+        return {
+          recipientUserId: manager.id,
+          recipientEmail: manager.email,
+          inAppPayload: {
+            title: `🏅 Médailles officielles — ${competition_name}`,
+            message,
+            type: stepConfig.type,
+            is_read: false,
+            created_at: new Date().toISOString(),
+          },
+          emailPayload: manager.email ? {
+            alertType: 'federation_event',
+            subject: `[TKD365] 🏅 Médailles officielles — ${competition_name}`,
+            title: `🏅 Médailles officielles — ${competition_name}`,
+            body: emailBody,
+            details,
+            recipientEmail: manager.email,
+            recipientName: manager.full_name ?? clubName,
+            ctaLabel: stepConfig.ctaLabel,
+            ctaUrl: stepConfig.ctaUrl,
+          } : null,
+        };
+      });
+
+      try {
+        clubDeliveryResult = await dispatchClubMedalDeliveries(supabase, competition_id, clubDeliveries);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Impossible de livrer les notifications des clubs';
+        return NextResponse.json({ success: false, error: message }, { status: 500 });
+      }
+      clubMedalNotificationAlreadySent = clubDeliveryResult.alreadySent;
+      emailsSentCount += clubDeliveryResult.emailsSent;
+      emailsFailedCount += clubDeliveryResult.emailsFailed;
+    }
+
+    if (step !== 'results' && clubManagers.length > 0) {
       const clubNotifRows = clubManagers.map((manager) => {
         const summary = manager.club_id ? medalSummaryByClub.get(manager.club_id) : undefined;
         const clubName = summary?.clubName ??
@@ -514,7 +567,8 @@ export async function POST(req: NextRequest) {
     await Promise.allSettled(emailPromises);
 
     // ── Log workflow step notification ────────────────────────────────────────
-    if (!clubMedalNotificationAlreadySent) {
+    const shouldLogStepNotification = step !== 'results' || Boolean(clubDeliveryResult?.didWork);
+    if (shouldLogStepNotification) {
       const { error: notificationLogError } = await supabase.from('competition_workflow_notifications').insert({
         competition_id,
         step,
@@ -560,6 +614,8 @@ export async function POST(req: NextRequest) {
         : clubManagers.length,
       club_accounts_notified: clubManagers.length,
       club_medal_summary_already_sent: clubMedalNotificationAlreadySent,
+      club_emails_retried: clubDeliveryResult?.emailsRetried ?? 0,
+      club_emails_failed: clubDeliveryResult?.emailsFailed ?? 0,
       emails_sent: emailsSentCount,
       emails_failed: emailsFailedCount,
     });
