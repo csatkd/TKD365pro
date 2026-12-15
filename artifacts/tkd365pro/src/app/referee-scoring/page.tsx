@@ -580,6 +580,8 @@ export default function RefereeScoringPage() {
   const completedBouts = bouts.filter(b => b.bout_status === 'completed').length;
   const pendingBouts = bouts.filter(b => b.bout_status === 'pending').length;
 
+  if (guardLoading || !isAuthorized) return null;
+
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />

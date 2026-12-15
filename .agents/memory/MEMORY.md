@@ -6,3 +6,4 @@
 - [Competition publication flow](competition-publication-flow.md) — the director signs; the official gate alone transitions the workflow to published.
 - [Competition registration sources](competition-registration-sources.md) — workflow gates and bracket generation use competition entries, not generic event registrations.
 - [Pre-competition go/no-go](precompetition-go-no-go.md) — gates and checklist share live tables; failed reads block; weigh-in only for approved Kyorugi.
+- [Score entry role policy](score-entry-role-policy.md) — only active referees and super-admins may write match scores; staff manages only unscored pairings and tatami schedules.
