@@ -57,7 +57,7 @@ export default function LoginForm() {
   const [showSignUpPassword, setShowSignUpPassword] = useState(false);
 
   // Password reset state
-  const [resetEmail, setResetEmail] = useState('');
+  const [resetIdentifier, setResetIdentifier] = useState('');
   const [resetError, setResetError] = useState('');
   const [resetSent, setResetSent] = useState(false);
 
@@ -322,24 +322,41 @@ export default function LoginForm() {
     e.preventDefault();
     setResetError('');
 
-    if (!resetEmail.trim() || !resetEmail.includes('@')) {
-      setResetError('Veuillez saisir une adresse e-mail valide.');
+    const identifierToReset = resetIdentifier.trim();
+    const isResetEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifierToReset);
+    const isResetTkdCode = /^TKD-\d{4}$/i.test(identifierToReset);
+    if (!isResetEmail && !isResetTkdCode) {
+      setResetError('Saisissez une adresse e-mail valide ou un code TKD au format TKD-1234.');
       return;
     }
 
     setIsLoading(true);
     try {
       const supabase = createClient();
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        resetEmail.trim().toLowerCase(),
-        {
-          redirectTo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/auth/callback?next=/account-settings`,
+      let accountEmail = isResetEmail ? identifierToReset.toLowerCase() : null;
+
+      if (isResetTkdCode) {
+        const { data, error: lookupError } = await supabase
+          .from('user_profiles')
+          .select('email')
+          .ilike('tkd_code', identifierToReset)
+          .maybeSingle();
+        if (lookupError) {
+          throw new Error('Impossible de vérifier le code TKD pour le moment. Réessayez plus tard.');
         }
-      );
-      if (error) throw error;
+        accountEmail = data?.email?.trim().toLowerCase() || null;
+      }
+
+      if (accountEmail) {
+        const { error } = await supabase.auth.resetPasswordForEmail(accountEmail, {
+          redirectTo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/auth/callback?next=/account-settings`,
+        });
+        if (error) throw error;
+      }
+
       setResetSent(true);
-      toast.success('E-mail envoyé !', {
-        description: 'Vérifiez votre boîte mail pour réinitialiser votre mot de passe.',
+      toast.success('Demande traitée', {
+        description: 'Si un compte correspond, un lien a été envoyé à son adresse e-mail enregistrée.',
       });
     } catch (err: any) {
       const msg = err?.message || '';
@@ -364,7 +381,7 @@ export default function LoginForm() {
           </h2>
           <p className="text-sm text-navy-600 mt-1.5">
             {formMode === 'login' ?'Saisissez votre code TKD ou e-mail et votre mot de passe / PIN pour accéder à votre espace.'
-              : formMode === 'signup' ?'Inscrivez-vous pour accéder à la plateforme.' :'Saisissez votre e-mail pour recevoir un lien de réinitialisation.'}
+              : formMode === 'signup' ?'Inscrivez-vous pour accéder à la plateforme.' :'Saisissez votre e-mail ou votre code TKD pour recevoir un lien de réinitialisation.'}
           </p>
         </div>
 
@@ -402,7 +419,7 @@ export default function LoginForm() {
                 </div>
                 <h3 className="text-base font-700 text-navy-900 mb-2">E-mail envoyé !</h3>
                 <p className="text-sm text-navy-600 mb-6">
-                  Un lien de réinitialisation a été envoyé à <span className="font-600 text-navy-800">{resetEmail}</span>. Vérifiez votre boîte mail (et les spams).
+                  Si un compte correspond, un lien de réinitialisation a été envoyé à son adresse e-mail enregistrée. Vérifiez votre boîte mail et les spams.
                 </p>
                 <button
                   type="button"
@@ -423,15 +440,15 @@ export default function LoginForm() {
                 <form onSubmit={onResetPassword} className="space-y-4" noValidate>
                   <div>
                     <label htmlFor="reset-email" className="block text-sm font-600 text-navy-700 mb-1.5">
-                      Adresse e-mail
+                      Adresse e-mail ou code TKD
                     </label>
                     <input
                       id="reset-email"
-                      type="email"
-                      placeholder="email@exemple.com"
-                      autoComplete="email"
-                      value={resetEmail}
-                      onChange={(e) => { setResetEmail(e.target.value); setResetError(''); }}
+                      type="text"
+                      placeholder="email@exemple.com ou TKD-1234"
+                      autoComplete="username"
+                      value={resetIdentifier}
+                      onChange={(e) => { setResetIdentifier(e.target.value); setResetError(''); }}
                       className="w-full px-4 py-3 rounded-xl border border-navy-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 focus-visible:outline-none text-sm text-navy-800 bg-white transition-all duration-150"
                       aria-required="true"
                     />
@@ -711,7 +728,7 @@ export default function LoginForm() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (isEmail) setResetEmail(identifier);
+                      if (identifier.trim()) setResetIdentifier(identifier.trim());
                       switchMode('reset');
                     }}
                     className="text-xs text-primary-700 hover:text-primary-800 font-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded"
