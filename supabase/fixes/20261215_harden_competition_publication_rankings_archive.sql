@@ -1,5 +1,4 @@
--- NOT APPLIED.
--- Prepared for explicit review before changing the connected Supabase project.
+-- Applied on 2026-12-15 after explicit user authorization.
 -- Closes broad authenticated write policies around workflow, rankings, category
 -- publications, and archive snapshots. Ranking RPCs remain callable only by
 -- active staff and only in their expected workflow phases.
