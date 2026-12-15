@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Trophy, Flag, X, ChevronDown, Target, Crown, RotateCcw, Play, Pause, Send } from 'lucide-react';
@@ -741,6 +742,7 @@ function CassePanel({ slot, onSubmit, saving }: {
 export default function ArbiterScoreSubmissionPage() {
   const supabase = createClient();
   const { user, profile } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
 
@@ -1042,6 +1044,8 @@ export default function ArbiterScoreSubmissionPage() {
     { type: 'poomsae', label: 'Poomsae', icon: <Star size={16} />, color: 'text-purple-600', activeColor: 'bg-purple-600 text-white' },
     { type: 'casse', label: 'Cassé', icon: <Zap size={16} />, color: 'text-orange-600', activeColor: 'bg-orange-600 text-white' },
   ];
+
+  if (guardLoading || !isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-50">

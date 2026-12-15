@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRefereeGuard } from '@/hooks/useRefereeGuard';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Flag, X, Crown, RotateCcw, Play, Pause, Send, Layers, Activity, CloudOff, UploadCloud } from 'lucide-react';
@@ -657,7 +657,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function ArbitreLiveScoringPage() {
-  const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { user, profile } = useAuth();
   const { activeCompetition } = useActiveCompetition();
   const { showToast, toasts, removeToast } = useToast();

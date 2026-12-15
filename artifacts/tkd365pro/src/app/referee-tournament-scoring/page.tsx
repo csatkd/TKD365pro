@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Shield, Play, Pause, RotateCcw, Plus, Minus, X, Loader2, Wifi, WifiOff, RefreshCw, Trophy, CheckCircle2, Flag, Crown, Timer, Swords, ChevronRight, Search, Zap, Save, AlertCircle, Ban, Star, Clock, ListOrdered,  } from 'lucide-react';
 import BoutJournalTimeline from '@/components/BoutJournalTimeline';
@@ -910,6 +911,7 @@ function NewBoutModal({
 export default function RefereeTournamentScoringPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { addToast, toasts, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -1029,6 +1031,8 @@ export default function RefereeTournamentScoringPage() {
   });
 
   const activeBout = activeBoutId ? bouts.find(b => b.id === activeBoutId) : null;
+
+  if (guardLoading || !isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-950">

@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRefereeGuard } from '@/hooks/useRefereeGuard';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import {
   Trophy, Swords, Save, Play, Loader2, Wifi, WifiOff, RefreshCw, Crown, Lock, UserCheck, CheckCircle2, Clock,
 } from 'lucide-react';
@@ -226,7 +226,7 @@ function ResultForm({ pairing, canEdit, onSaved, onError, onSuccess }: ResultFor
 }
 
 export default function MatchResultEntryPage() {
-  const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { user, profile, isSuperAdmin } = useAuth();
   const supabase = useMemo(() => createClient(), []);
   const { toasts, addToast, removeToast } = useToast();

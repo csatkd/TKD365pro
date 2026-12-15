@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Swords, Star, Zap, Trophy, Save, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Search, Crown, ChevronDown, ChevronRight,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import BoutJournalTimeline from '@/components/BoutJournalTimeline';
 import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventInput } from '@/lib/boutJournal';
@@ -665,6 +666,7 @@ function CasseAthleteCard({
 export default function StaffLiveMatchResultsPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
 
   const [activeDiscipline, setActiveDiscipline] = useState<Discipline>('Kyorugi');
@@ -923,6 +925,8 @@ export default function StaffLiveMatchResultsPage() {
   };
 
   const cfg = DISCIPLINE_CONFIG[activeDiscipline];
+
+  if (guardLoading || !isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-50">

@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRefereeGuard } from '@/hooks/useRefereeGuard';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { Swords, Star, Zap, Play, Pause, RotateCcw, Plus, X, Save, ChevronUp, ChevronDown, RefreshCw, Wifi, WifiOff, CheckCircle, Trophy, Clock, Shield, Filter, Download } from 'lucide-react';
 import BoutJournalTimeline from '@/components/BoutJournalTimeline';
 import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventType } from '@/lib/boutJournal';
@@ -232,7 +232,7 @@ export default function RefereeScoringPage() {
   const supabase = createClient();
   const { user } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
-  const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
 
   const [bouts, setBouts] = useState<RefereeBout[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);

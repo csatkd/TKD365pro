@@ -20,7 +20,8 @@ export function useRefereeGuard(allowedRoles: FederationRole[] = REFEREE_ROLES) 
   const isAuthorized =
     !loading &&
     !!user &&
-    (isSuperAdmin || (!!profile && allowedRoles.includes(profile.role)));
+    profile?.isActive === true &&
+    (isSuperAdmin || allowedRoles.includes(profile.role));
 
   useEffect(() => {
     if (loading) return;
@@ -30,10 +31,20 @@ export function useRefereeGuard(allowedRoles: FederationRole[] = REFEREE_ROLES) 
       return;
     }
 
-    if (!isSuperAdmin && profile && !allowedRoles.includes(profile.role)) {
+    if (
+      profile?.isActive !== true ||
+      (!isSuperAdmin && !allowedRoles.includes(profile.role))
+    ) {
       router.replace('/home-dashboard');
     }
   }, [loading, user, profile, isSuperAdmin, allowedRoles, router]);
 
   return { isAuthorized, isLoading: loading };
+}
+
+const SCORE_ENTRY_ROLES: FederationRole[] = ['arbitre'];
+
+/** Score entry is reserved for active referees and super-admins. */
+export function useScoreEntryGuard() {
+  return useRefereeGuard(SCORE_ENTRY_ROLES);
 }

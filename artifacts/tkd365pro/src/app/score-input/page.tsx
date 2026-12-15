@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { Swords, Star, Flame, Trophy, RefreshCw, Wifi, WifiOff, Save, Zap, CheckCircle2, Clock, Play, Pause, GitBranch, ChevronDown, ChevronRight, Edit2, Target, TrendingUp, Users, Filter,  } from 'lucide-react';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
@@ -363,6 +364,7 @@ function ScoreRow({
 export default function ScoreInputPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
 
@@ -555,6 +557,8 @@ export default function ScoreInputPage() {
   }, {});
 
   const cfg = DISCIPLINE_CONFIG[discipline];
+
+  if (guardLoading || !isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-50">

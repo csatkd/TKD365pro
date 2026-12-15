@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -387,6 +388,7 @@ function MatchScoreCard({
 export default function StaffKyorugiScoringPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -565,6 +567,8 @@ export default function StaffKyorugiScoringPage() {
     inProgress: matches.filter(m => m.status === 'in_progress').length,
     completed: matches.filter(m => m.status === 'completed').length,
   };
+
+  if (guardLoading || !isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-50">

@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { Swords, Star, Play, Pause, RotateCcw, Plus, Minus, ChevronLeft, Wifi, WifiOff, RefreshCw, Trophy, AlertTriangle, Clock, Shield, Flag, X, Save, Zap, CheckCircle2 } from 'lucide-react';
 import CompetitionSelectorModal from '@/components/CompetitionSelectorModal';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
@@ -254,6 +255,7 @@ function PoomsaeScoreModal({
 export default function MatchScoringInputPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
   const { activeCompetition, showSelectorModal } = useActiveCompetition();
 
@@ -560,6 +562,8 @@ export default function MatchScoringInputPage() {
   const inputCls = 'w-full px-3 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white';
 
   // ─── Render ───────────────────────────────────────────────────────────────────
+  if (guardLoading || !isAuthorized) return null;
+
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />

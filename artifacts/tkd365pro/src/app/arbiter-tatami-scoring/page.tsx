@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRefereeGuard } from '@/hooks/useRefereeGuard';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Play, Pause, RotateCcw, Plus, Minus, Trophy, AlertTriangle, Clock, Flag, X, Save, RefreshCw, Wifi, WifiOff, ChevronLeft, CheckCircle2, Monitor, Zap, Lock, Unlock, Crown, Timer, Target } from 'lucide-react';
@@ -239,7 +239,7 @@ function ConfirmDecisionModal({
 export default function ArbiterTatamiScoringPage() {
   const supabase = createClient();
   const { user, profile } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
 

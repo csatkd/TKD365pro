@@ -52,7 +52,7 @@ export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/ai/chat-completion', mod: r0, policy: 'authenticated' },
   { path: '/bracket/validate-result', mod: r1, policy: 'staff_or_referee' },
   { path: '/coach/send-renewal-reminder', mod: r2, policy: 'staff_or_coach' },
-  { path: '/competition/auto-advance-bracket', mod: r3, policy: 'staff_or_referee' },
+  { path: '/competition/auto-advance-bracket', mod: r3, policy: 'score_entry' },
   { path: '/competition/auto-advance-status', mod: r4, policy: 'staff' },
   { path: '/competition/auto-close-registrations', mod: r5, policy: 'staff_or_cron' },
   { path: '/competition/auto-distribute-tatami', mod: r6, policy: 'staff' },
