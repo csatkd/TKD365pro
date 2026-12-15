@@ -61,46 +61,54 @@ async function checkPrerequisites(
   }
 
   if (targetPhase === 'closed') {
-    // Prérequis : au moins une inscription
-    const { count } = await supabase
-      .from('event_registrations')
+    // Competition enrollment forms, bracket generation, and the workflow UI all
+    // use athlete_competition_entries. event_registrations belongs to tkd_events.
+    const { count, error } = await supabase
+      .from('athlete_competition_entries')
       .select('id', { count: 'exact', head: true })
       .eq('competition_id', competitionId);
 
     checks.push({
       key: 'has_enrollments',
-      label: 'Au moins une inscription enregistrée',
-      passed: (count ?? 0) > 0,
-      detail: `${count ?? 0} inscription(s) trouvée(s)`,
+      label: 'Au moins une inscription à la compétition',
+      passed: !error && (count ?? 0) > 0,
+      detail: error
+        ? `Impossible de vérifier les inscriptions : ${error.message}`
+        : `${count ?? 0} inscription(s) trouvée(s)`,
     });
   }
 
   if (targetPhase === 'draws') {
-    // Prérequis : toutes les inscriptions sont validées (aucune en attente)
-    const { count: pendingCount } = await supabase
-      .from('event_registrations')
+    // Block until every ACE registration is reviewed; use the same approval
+    // field as auto-seed-brackets and the workflow screen.
+    const { count: pendingCount, error: pendingError } = await supabase
+      .from('athlete_competition_entries')
       .select('id', { count: 'exact', head: true })
       .eq('competition_id', competitionId)
-      .in('payment_status', ['pending', 'awaiting_validation']);
+      .in('admin_approval_status', ['pending', 'changes_requested']);
 
     checks.push({
-      key: 'no_pending_payments',
-      label: 'Aucun paiement en attente de validation',
-      passed: (pendingCount ?? 0) === 0,
-      detail: `${pendingCount ?? 0} paiement(s) en attente`,
+      key: 'no_pending_approvals',
+      label: 'Aucune inscription en attente de validation',
+      passed: !pendingError && (pendingCount ?? 0) === 0,
+      detail: pendingError
+        ? `Impossible de vérifier les validations : ${pendingError.message}`
+        : `${pendingCount ?? 0} inscription(s) en attente`,
     });
 
-    const { count: validatedCount } = await supabase
-      .from('event_registrations')
+    const { count: approvedCount, error: approvedError } = await supabase
+      .from('athlete_competition_entries')
       .select('id', { count: 'exact', head: true })
       .eq('competition_id', competitionId)
-      .eq('payment_status', 'validated');
+      .eq('admin_approval_status', 'approved');
 
     checks.push({
-      key: 'has_validated_registrations',
-      label: 'Au moins une inscription validée',
-      passed: (validatedCount ?? 0) > 0,
-      detail: `${validatedCount ?? 0} inscription(s) validée(s)`,
+      key: 'has_approved_registrations',
+      label: 'Au moins deux inscriptions approuvées',
+      passed: !approvedError && (approvedCount ?? 0) >= 2,
+      detail: approvedError
+        ? `Impossible de vérifier les approbations : ${approvedError.message}`
+        : `${approvedCount ?? 0} inscription(s) approuvée(s)`,
     });
 
     // ── Guard pesée Kyorugi ───────────────────────────────────────────────────

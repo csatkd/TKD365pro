@@ -4,3 +4,4 @@
 - [pnpm audit fix side effects](pnpm-audit-fix.md) — review workspace YAML after audit fixes because pnpm may normalize keys and remove comments.
 - [Tatami scheduling bridge](tatami-scheduling-bridge.md) — generated brackets use nullable legacy links; slot UUIDs keep score retries idempotent.
 - [Competition publication flow](competition-publication-flow.md) — the director signs; the official gate alone transitions the workflow to published.
+- [Competition registration sources](competition-registration-sources.md) — workflow gates and bracket generation use competition entries, not generic event registrations.
