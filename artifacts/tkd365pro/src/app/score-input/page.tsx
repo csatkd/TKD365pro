@@ -510,21 +510,30 @@ export default function ScoreInputPage() {
     // Auto-advance bracket
     if (winner && match.competition_id) {
       try {
-        await fetch('/api/competition/auto-advance-bracket', {
+        const advanceResponse = await fetch('/api/competition/auto-advance-bracket', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             competition_id: match.competition_id,
             bout_id: matchId,
-            winner: winner === match.athlete1_name ? 'athlete1' : 'athlete2',
-            athlete1_name: match.athlete1_name,
-            athlete2_name: match.athlete2_name,
+            winner: winner === match.athlete1_name ? 'red' : 'blue',
+            red_athlete_name: match.athlete1_name,
+            blue_athlete_name: match.athlete2_name,
             category_name: getMatchCategory(match, discipline),
             round_number: match.round_number,
             discipline,
           }),
         });
-      } catch { /* best-effort */ }
+        const advanceResult = await advanceResponse.json().catch(() => null);
+        if (!advanceResponse.ok || !advanceResult?.success || !advanceResult?.advanced) {
+          addToast({
+            type: 'error',
+            message: advanceResult?.message || advanceResult?.error || 'Score enregistré, mais le tableau n’a pas avancé.',
+          });
+        }
+      } catch {
+        addToast({ type: 'error', message: 'Score enregistré, mais le tableau n’a pas pu être actualisé.' });
+      }
     }
 
     fetchMatches();

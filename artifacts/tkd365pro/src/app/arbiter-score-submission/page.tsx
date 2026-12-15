@@ -857,6 +857,10 @@ export default function ArbiterScoreSubmissionPage() {
       }
 
       const submittedAt = new Date().toISOString();
+      const resultNotes = [
+        `Décision: ${state.decision}`,
+        state.notes?.trim(),
+      ].filter(Boolean).join(' — ') || null;
       const roundName = selectedSlot.round_name || `Round ${state.round}`;
       // Reuse the stable slot UUID so retries update this bout and its score instead of duplicating them.
       const boutPayload = {
@@ -875,12 +879,11 @@ export default function ArbiterScoreSubmissionPage() {
         red_gam_jeom: state.red_gam_jeom,
         blue_gam_jeom: state.blue_gam_jeom,
         winner: state.winner,
-        decision_type: state.decision,
         time_remaining_secs: state.time_remaining,
         referee_id: user?.id ?? null,
         referee_name: profile?.fullName ?? user?.email ?? null,
-        notes: state.notes || null,
-        submitted_at: submittedAt,
+        notes: resultNotes,
+        ended_at: submittedAt,
       };
       const { error: boutError } = await supabase
         .from('referee_bouts')
@@ -902,7 +905,7 @@ export default function ArbiterScoreSubmissionPage() {
         winner_side: state.winner === 'none' ? null : state.winner,
         winner_athlete_id: null,
         duration_seconds: Math.max(0, 120 - state.time_remaining),
-        notes: state.notes || null,
+        notes: resultNotes,
         recorded_by: user?.id ?? null,
         competition_id: selectedComp,
         bout_id: selectedSlot.id,
@@ -960,7 +963,7 @@ export default function ArbiterScoreSubmissionPage() {
       red_gam_jeom: 0, blue_gam_jeom: 0,
       winner: 'none' as BoutWinner,
       referee_name: profile?.fullName ?? user?.email ?? null,
-      submitted_at: new Date().toISOString(),
+      ended_at: new Date().toISOString(),
     };
     const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
     if (boutError) { setSaving(false); addToast({ type: 'error', message: boutError.message }); return; }
@@ -1007,7 +1010,7 @@ export default function ArbiterScoreSubmissionPage() {
       red_gam_jeom: 0, blue_gam_jeom: 0,
       winner: 'none' as BoutWinner,
       referee_name: profile?.fullName ?? user?.email ?? null,
-      submitted_at: new Date().toISOString(),
+      ended_at: new Date().toISOString(),
     };
     const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
     if (boutError) { setSaving(false); addToast({ type: 'error', message: boutError.message }); return; }

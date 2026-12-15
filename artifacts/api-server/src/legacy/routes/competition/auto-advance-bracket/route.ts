@@ -21,7 +21,7 @@ import { createClient } from '../../../supabaseServer';
  *   red_athlete_name: string | null,
  *   blue_athlete_name: string | null,
  *   category_name: string | null,
- *   round_name: string | null,
+ *   round_number?: number | null,
  * }
  */
 
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       red_athlete_name,
       blue_athlete_name,
       category_name,
-      round_name,
+      round_number,
     } = body as {
       competition_id: string;
       bout_id: string;
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
       red_athlete_name: string | null;
       blue_athlete_name: string | null;
       category_name: string | null;
-      round_name: string | null;
+      round_number?: number | null;
     };
 
     if (!competition_id || !bout_id || !winner) {
@@ -85,13 +85,13 @@ export async function POST(req: NextRequest) {
       athlete1_name: string | null;
       athlete2_name: string | null;
       status: string;
-      round_name: string | null;
+      round_number: number | null;
     } | null = null;
 
     // Try matching by bout_id column first (if column exists)
     const { data: byBoutId } = await supabase
       .from('bracket_matches')
-      .select('id, next_match_id, athlete1_name, athlete2_name, status, round_name')
+      .select('id, next_match_id, athlete1_name, athlete2_name, status, round_number')
       .eq('competition_id', competition_id)
       .eq('bout_id', bout_id)
       .maybeSingle();
@@ -102,12 +102,12 @@ export async function POST(req: NextRequest) {
       // Fallback: match by category + round + athlete names
       let query = supabase
         .from('bracket_matches')
-        .select('id, next_match_id, athlete1_name, athlete2_name, status, round_name')
+        .select('id, next_match_id, athlete1_name, athlete2_name, status, round_number')
         .eq('competition_id', competition_id)
         .neq('status', 'completed');
 
       if (category_name) query = query.eq('category_name', category_name);
-      if (round_name) query = query.eq('round_name', round_name);
+      if (Number.isInteger(round_number)) query = query.eq('round_number', round_number);
 
       const { data: candidates } = await query.limit(20);
 
@@ -206,7 +206,7 @@ export async function POST(req: NextRequest) {
       to_step: 'scoring',
       transitioned_by: user.id,
       transitioned_at: new Date().toISOString(),
-      notes: `Avancement automatique bracket: ${winnerName} avancé depuis ${bracketMatch.round_name ?? 'tour inconnu'}`,
+      notes: `Avancement automatique bracket: ${winnerName} avancé depuis le tour ${bracketMatch.round_number ?? 'inconnu'}`,
       prerequisites_checked: {},
       metadata: {
         bout_id,
