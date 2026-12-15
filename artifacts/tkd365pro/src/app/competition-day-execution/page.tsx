@@ -1,18 +1,28 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { Users, CheckCircle2, XCircle, Clock, Search, Trophy, Swords, Star, Zap, RefreshCw, UserCheck, UserX, LayoutGrid, List, CalendarDays, Loader2, Shield, X } from 'lucide-react';
+import {
+  mapCompetitionDayParticipants,
+  mapCompetitionDaySlots,
+  mapKyorugiMatches,
+  mapScoringBouts,
+  normalizeCompetitionDiscipline,
+  type CompetitionDayCheckinStatus as CheckinStatus,
+  type CompetitionDayDiscipline as Discipline,
+  type CompetitionDayMatch as BracketMatch,
+  type CompetitionDayMatchStatus as MatchStatus,
+  type CompetitionDayParticipant as Participant,
+  type CompetitionDayScheduledSlot as ScheduledMatchSlot,
+} from '@/lib/competitionDayExecution';
 
 export const dynamic = 'force-dynamic';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Discipline = 'kyorugi' | 'poomsae' | 'casse';
-type CheckinStatus = 'checked_in' | 'absent' | 'pending' | 'withdrawn';
-type MatchStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 type ActiveTab = 'roster' | 'checkin' | 'bracket';
 
 interface Competition {
@@ -23,55 +33,6 @@ interface Competition {
   comp_type?: string;
   venue?: string;
   city?: string;
-}
-
-interface Participant {
-  id: string;
-  name: string;
-  club: string;
-  belt_grade: string;
-  gender: 'H' | 'F';
-  age_category: string;
-  category: string;
-  discipline: Discipline;
-  weight?: number;
-  license_no?: string;
-  checkin_status: CheckinStatus;
-  checkin_time?: string;
-  seed?: number;
-}
-
-interface BracketMatch {
-  id: string;
-  round_name: string;
-  match_number: number;
-  tatami?: number;
-  red_name: string;
-  red_club: string;
-  red_score: number;
-  red_penalties: number;
-  blue_name: string;
-  blue_club: string;
-  blue_score: number;
-  blue_penalties: number;
-  winner_side: 'red' | 'blue' | null;
-  win_method: string;
-  match_status: MatchStatus;
-  discipline: Discipline;
-  category: string;
-}
-
-interface ScheduledMatchSlot {
-  id: string;
-  category_name: string;
-  match_id: string;
-  red_athlete: string;
-  blue_athlete: string;
-  round_name: string;
-  tatami_number: number;
-  scheduled_time: string;
-  duration_minutes: number;
-  slot_status: MatchStatus;
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -456,11 +417,19 @@ function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatc
   const [disciplineFilter, setDisciplineFilter] = useState<'all' | Discipline>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
-  const categories = Array.from(new Set(matches.map(m => m.category)));
+  const categories = Array.from(new Set([
+    ...matches.map(m => m.category),
+    ...scheduledSlots.map(slot => slot.category_name),
+  ].filter(Boolean)));
 
   const filtered = matches.filter(m => {
     const matchDisc = disciplineFilter === 'all' || m.discipline === disciplineFilter;
     const matchCat = categoryFilter === 'all' || m.category === categoryFilter;
+    return matchDisc && matchCat;
+  });
+  const filteredSlots = scheduledSlots.filter(slot => {
+    const matchDisc = disciplineFilter === 'all' || slot.discipline === disciplineFilter;
+    const matchCat = categoryFilter === 'all' || slot.category_name === categoryFilter;
     return matchDisc && matchCat;
   });
 
@@ -510,17 +479,18 @@ function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatc
         </select>
       </div>
 
-      {scheduledSlots.length > 0 && (
+      {filteredSlots.length > 0 && (
         <section className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
           <div className="px-4 py-3 border-b border-navy-100 flex items-center justify-between">
             <h3 className="text-sm font-800 text-navy-700">Planification des tatamis</h3>
             <span className="text-xs font-700 text-primary-700 bg-primary-50 rounded-full px-2.5 py-1">
-              {scheduledSlots.length} créneau{scheduledSlots.length !== 1 ? 'x' : ''}
+              {filteredSlots.length} créneau{filteredSlots.length !== 1 ? 'x' : ''}
             </span>
           </div>
           <div className="divide-y divide-navy-50 max-h-96 overflow-y-auto">
-            {scheduledSlots.map(slot => {
+            {filteredSlots.map(slot => {
               const status = matchStatusConfig[slot.slot_status];
+              const disc = slot.discipline ? disciplineConfig[slot.discipline] : null;
               return (
                 <div key={slot.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
                   <div className="sm:w-32 shrink-0">
@@ -531,7 +501,14 @@ function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatc
                     <p className="text-xs text-navy-400">{slot.duration_minutes} min · {slot.round_name}</p>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-700 text-navy-500">{slot.category_name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {disc && (
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-700 ${disc.bg} ${disc.color} border ${disc.border}`}>
+                          {disc.icon} {disc.label}
+                        </span>
+                      )}
+                      <p className="text-xs font-700 text-navy-500">{slot.category_name}</p>
+                    </div>
                     <p className="text-sm text-navy-700 truncate">{slot.red_athlete} <span className="text-navy-300">vs</span> {slot.blue_athlete}</p>
                   </div>
                   <span className={`inline-flex items-center gap-1 self-start sm:self-center px-2 py-0.5 rounded-full text-xs font-700 ${status.color}`}>
@@ -606,13 +583,13 @@ function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatc
                               {(isDone || isLive) && (
                                 <div className="text-center">
                                   <div className={`text-3xl font-800 ${match.winner_side === 'red' ? 'text-red-700' : 'text-red-400'}`}>{match.red_score}</div>
-                                  {match.red_penalties > 0 && <div className="text-xs text-red-500 font-600">-{match.red_penalties} Gam</div>}
+                                  {match.discipline === 'kyorugi' && match.red_penalties > 0 && <div className="text-xs text-red-500 font-600">-{match.red_penalties} Gam</div>}
                                 </div>
                               )}
                             </div>
 
                             <div className="flex flex-col items-center gap-1">
-                              <span className="text-xs font-800 text-navy-400">VS</span>
+                              <span className="text-xs font-800 text-navy-400">{match.discipline === 'kyorugi' ? 'VS' : 'SCORES'}</span>
                               {match.match_number && <span className="text-xs text-navy-300 font-600">#{match.match_number}</span>}
                             </div>
 
@@ -626,7 +603,7 @@ function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatc
                               {(isDone || isLive) && (
                                 <div className="text-center">
                                   <div className={`text-3xl font-800 ${match.winner_side === 'blue' ? 'text-blue-700' : 'text-blue-400'}`}>{match.blue_score}</div>
-                                  {match.blue_penalties > 0 && <div className="text-xs text-blue-500 font-600">-{match.blue_penalties} Gam</div>}
+                                  {match.discipline === 'kyorugi' && match.blue_penalties > 0 && <div className="text-xs text-blue-500 font-600">-{match.blue_penalties} Gam</div>}
                                 </div>
                               )}
                             </div>
@@ -669,6 +646,7 @@ export default function CompetitionDayExecutionPage() {
   const [scheduledSlots, setScheduledSlots] = useState<ScheduledMatchSlot[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const dataRequestId = useRef(0);
 
   // Load competitions from `competitions` table
   useEffect(() => {
@@ -702,198 +680,211 @@ export default function CompetitionDayExecutionPage() {
     loadCompetitions();
   }, []);
 
-  // Load participants and matches when competition changes
-  useEffect(() => {
-    if (!selectedComp) return;
-    const loadData = async () => {
-      setDataLoading(true);
-      try {
-        // Load kyorugi registrations as participants
-        const { data: regs, error: regsError } = await supabase
-          .from('kyorugi_registrations')
-          .select('id, athlete_name, club_name, belt_grade, athlete_gender, age_category, weight_category, athlete_license, registration_status')
-          .eq('competition_id', selectedComp.id);
+  const loadCompetitionData = useCallback(async () => {
+    if (!selectedComp) {
+      dataRequestId.current += 1;
+      setParticipants([]);
+      setMatches([]);
+      setScheduledSlots([]);
+      setDataLoading(false);
+      return false;
+    }
 
-        if (!regsError && regs) {
-          const mapped: Participant[] = regs.map((r: any) => ({
-            id: r.id,
-            name: r.athlete_name || 'Inconnu',
-            club: r.club_name || '',
-            belt_grade: r.belt_grade || '',
-            gender: (r.athlete_gender === 'F' ? 'F' : 'H') as 'H' | 'F',
-            age_category: r.age_category || '',
-            category: r.weight_category || '',
-            discipline: 'kyorugi' as Discipline,
-            license_no: r.athlete_license || '',
-            checkin_status: r.registration_status === 'withdrawn' ? 'withdrawn' : 'pending',
-          }));
-          setParticipants(mapped);
-        } else {
-          setParticipants([]);
-        }
-
-        // Load kyorugi matches
-        const { data: matchData, error: matchError } = await supabase
-          .from('kyorugi_matches')
-          .select('id, round_name, match_number, tatami, red_name, red_club, red_score, red_penalties, blue_name, blue_club, blue_score, blue_penalties, winner_side, win_method, match_status')
-          .eq('competition_id', selectedComp.id)
-          .order('match_number', { ascending: true });
-
-        if (!matchError && matchData) {
-          const mappedMatches: BracketMatch[] = matchData.map((m: any) => ({
-            id: m.id,
-            round_name: m.round_name || '',
-            match_number: m.match_number || 0,
-            tatami: m.tatami,
-            red_name: m.red_name || '',
-            red_club: m.red_club || '',
-            red_score: m.red_score ?? 0,
-            red_penalties: m.red_penalties ?? 0,
-            blue_name: m.blue_name || '',
-            blue_club: m.blue_club || '',
-            blue_score: m.blue_score ?? 0,
-            blue_penalties: m.blue_penalties ?? 0,
-            winner_side: m.winner_side as 'red' | 'blue' | null,
-            win_method: m.win_method || '',
-            match_status: (m.match_status || 'scheduled') as MatchStatus,
-            discipline: 'kyorugi' as Discipline,
-            category: '',
-          }));
-          setMatches(mappedMatches);
-        } else {
-          setMatches([]);
-        }
-
-        const { data: slotData, error: slotError } = await supabase
-          .from('tatami_match_slots')
-          .select('id, category_name, match_id, round_name, tatami_number, scheduled_time, duration_minutes, slot_status')
-          .eq('competition_id', selectedComp.id)
-          .neq('slot_status', 'cancelled')
-          .order('scheduled_time', { ascending: true });
-        if (slotError) {
-          console.error('Failed to load tatami schedule:', slotError);
-          toastError(`Impossible de charger la planification des tatamis : ${slotError.message}`);
-          setScheduledSlots([]);
-        } else {
-          setScheduledSlots((slotData || []).map((slot: any) => ({
-            ...slot,
-            slot_status: (slot.slot_status || 'scheduled') as MatchStatus,
-          })));
-        }
-      } catch (err) {
-        console.error('Failed to load competition data:', err);
-        setParticipants([]);
-        setMatches([]);
-        setScheduledSlots([]);
-      } finally {
-        setDataLoading(false);
-      }
-    };
-    loadData();
-  }, [selectedComp, supabase, toastError]);
-
-  const handleRefresh = useCallback(async () => {
-    setLastRefresh(new Date());
-    if (!selectedComp) return;
+    const requestId = ++dataRequestId.current;
     setDataLoading(true);
     try {
-      const { data: regs } = await supabase
-        .from('kyorugi_registrations')
-        .select('id, athlete_name, club_name, belt_grade, athlete_gender, age_category, weight_category, athlete_license, registration_status')
-        .eq('competition_id', selectedComp.id);
-      if (regs) {
-        setParticipants(regs.map((r: any) => ({
-          id: r.id,
-          name: r.athlete_name || 'Inconnu',
-          club: r.club_name || '',
-          belt_grade: r.belt_grade || '',
-          gender: (r.athlete_gender === 'F' ? 'F' : 'H') as 'H' | 'F',
-          age_category: r.age_category || '',
-          category: r.weight_category || '',
-          discipline: 'kyorugi' as Discipline,
-          license_no: r.athlete_license || '',
-          checkin_status: r.registration_status === 'withdrawn' ? 'withdrawn' : 'pending',
-        })));
+      const [
+        entriesResult,
+        kyorugiRegistrationsResult,
+        categoriesResult,
+        kyorugiMatchesResult,
+        scoringBoutsResult,
+        slotsResult,
+        checkinsResult,
+      ] = await Promise.all([
+        supabase
+          .from('athlete_competition_entries')
+          .select('id, athlete_id, category_id, entry_status, admin_approval_status, competition_type, category, category_name, weight_category, discipline, belt_category, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, club, belt, gender, age, weight, license_no)')
+          .eq('competition_id', selectedComp.id),
+        supabase
+          .from('kyorugi_registrations')
+          .select('id, athlete_id, athlete_name, club_name, belt_grade, athlete_gender, age_category, weight_category, athlete_license, registration_status')
+          .eq('competition_id', selectedComp.id),
+        supabase
+          .from('competition_categories')
+          .select('id, name, comp_type, gender, age_group, weight_label, weight_class')
+          .eq('competition_id', selectedComp.id),
+        supabase
+          .from('kyorugi_matches')
+          .select('id, category_id, round_name, match_number, tatami, red_name, red_club, red_score, red_penalties, blue_name, blue_club, blue_score, blue_penalties, winner_side, win_method, match_status')
+          .eq('competition_id', selectedComp.id)
+          .order('match_number', { ascending: true }),
+        supabase
+          .from('referee_bouts')
+          .select('id, bout_type, bout_status, category_name, round_name, tatami_number, red_athlete_name, red_athlete_id, red_club, red_score, red_gam_jeom, blue_athlete_name, blue_athlete_id, blue_club, blue_score, blue_gam_jeom, winner, created_at')
+          .eq('competition_id', selectedComp.id)
+          .in('bout_type', ['poomsae', 'casse'])
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('tatami_match_slots')
+          .select('id, category_name, match_id, red_athlete, blue_athlete, round_name, tatami_number, scheduled_time, duration_minutes, slot_status')
+          .eq('competition_id', selectedComp.id)
+          .neq('slot_status', 'cancelled')
+          .order('scheduled_time', { ascending: true }),
+        supabase
+          .from('event_checkins')
+          .select('id, athlete_id, license_no, checkin_at, checkout_at, session_label')
+          .eq('session_label', selectedComp.name)
+          .order('checkin_at', { ascending: false }),
+      ]);
+
+      if (requestId !== dataRequestId.current) return false;
+
+      const categories = categoriesResult.data ?? [];
+      const bouts = scoringBoutsResult.data ?? [];
+      const boutIds = bouts.map((bout: any) => bout.id);
+      let poomsaeScores: Record<string, any>[] = [];
+      let casseScores: Record<string, any>[] = [];
+      let scoreLoadErrors: string[] = [];
+      if (boutIds.length > 0) {
+        const [poomsaeResult, casseResult] = await Promise.all([
+          supabase
+            .from('referee_poomsae_scores')
+            .select('bout_id, athlete_id, athlete_name, final_score')
+            .in('bout_id', boutIds),
+          supabase
+            .from('referee_casse_scores')
+            .select('bout_id, athlete_id, athlete_name, final_score')
+            .in('bout_id', boutIds),
+        ]);
+        if (requestId !== dataRequestId.current) return false;
+        poomsaeScores = poomsaeResult.data ?? [];
+        casseScores = casseResult.data ?? [];
+        scoreLoadErrors = [poomsaeResult.error?.message, casseResult.error?.message].filter(Boolean) as string[];
       }
-      const { data: matchData } = await supabase
-        .from('kyorugi_matches')
-        .select('id, round_name, match_number, tatami, red_name, red_club, red_score, red_penalties, blue_name, blue_club, blue_score, blue_penalties, winner_side, win_method, match_status')
-        .eq('competition_id', selectedComp.id)
-        .order('match_number', { ascending: true });
-      if (matchData) {
-        setMatches(matchData.map((m: any) => ({
-          id: m.id,
-          round_name: m.round_name || '',
-          match_number: m.match_number || 0,
-          tatami: m.tatami,
-          red_name: m.red_name || '',
-          red_club: m.red_club || '',
-          red_score: m.red_score ?? 0,
-          red_penalties: m.red_penalties ?? 0,
-          blue_name: m.blue_name || '',
-          blue_club: m.blue_club || '',
-          blue_score: m.blue_score ?? 0,
-          blue_penalties: m.blue_penalties ?? 0,
-          winner_side: m.winner_side as 'red' | 'blue' | null,
-          win_method: m.win_method || '',
-          match_status: (m.match_status || 'scheduled') as MatchStatus,
-          discipline: 'kyorugi' as Discipline,
-          category: '',
-        })));
+
+      const participants = mapCompetitionDayParticipants({
+        entries: entriesResult.data ?? [],
+        kyorugiRegistrations: kyorugiRegistrationsResult.data ?? [],
+        categories,
+        checkins: checkinsResult.data ?? [],
+        defaultDiscipline: normalizeCompetitionDiscipline(selectedComp.comp_type),
+      });
+      const kyorugiMatches = mapKyorugiMatches(kyorugiMatchesResult.data ?? [], categories);
+      const scoringMatches = mapScoringBouts(bouts, poomsaeScores, casseScores);
+
+      setParticipants(participants);
+      setMatches([...kyorugiMatches, ...scoringMatches]);
+      setScheduledSlots(mapCompetitionDaySlots(slotsResult.data ?? [], categories));
+
+      const loadIssues = [
+        entriesResult.error && `inscriptions compétition (${entriesResult.error.message})`,
+        kyorugiRegistrationsResult.error && `inscriptions Kyorugi (${kyorugiRegistrationsResult.error.message})`,
+        categoriesResult.error && `catégories (${categoriesResult.error.message})`,
+        kyorugiMatchesResult.error && `combats Kyorugi (${kyorugiMatchesResult.error.message})`,
+        scoringBoutsResult.error && `scores Poomsae/Cassé (${scoringBoutsResult.error.message})`,
+        slotsResult.error && `planification des tatamis (${slotsResult.error.message})`,
+        checkinsResult.error && `pointages (${checkinsResult.error.message})`,
+        ...scoreLoadErrors.map((message) => `détails des scores (${message})`),
+      ].filter(Boolean);
+      if (loadIssues.length > 0) {
+        toastError(`Chargement partiel : ${loadIssues.join(' ; ')}`);
       }
-      const { data: slotData, error: slotError } = await supabase
-        .from('tatami_match_slots')
-        .select('id, category_name, match_id, round_name, tatami_number, scheduled_time, duration_minutes, slot_status')
-        .eq('competition_id', selectedComp.id)
-        .neq('slot_status', 'cancelled')
-        .order('scheduled_time', { ascending: true });
-      if (slotError) {
-        toastError(`Impossible de charger la planification des tatamis : ${slotError.message}`);
-      } else {
-        setScheduledSlots((slotData || []).map((slot: any) => ({
-          ...slot,
-          slot_status: (slot.slot_status || 'scheduled') as MatchStatus,
-        })));
-      }
+      setLastRefresh(new Date());
+      return loadIssues.length === 0;
     } catch (err) {
-      console.error('Refresh failed:', err);
+      if (requestId !== dataRequestId.current) return false;
+      console.error('Failed to load competition day data:', err);
+      setParticipants([]);
+      setMatches([]);
+      setScheduledSlots([]);
+      toastError('Impossible de charger les données du jour J.');
+      return false;
     } finally {
-      setDataLoading(false);
+      if (requestId === dataRequestId.current) setDataLoading(false);
     }
-    toastSuccess('Données actualisées');
-  }, [selectedComp, supabase, toastSuccess, toastError]);
+  }, [selectedComp, supabase, toastError]);
+
+  useEffect(() => {
+    void loadCompetitionData();
+  }, [loadCompetitionData]);
+
+  const handleRefresh = useCallback(async () => {
+    if (await loadCompetitionData()) toastSuccess('Données actualisées');
+  }, [loadCompetitionData, toastSuccess]);
 
   const handleUpdateCheckin = useCallback(async (id: string, status: CheckinStatus) => {
     const p = participants.find(x => x.id === id);
     if (!p) return;
 
-    // Optimistic update
     const now = new Date();
     const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    if (status === 'checked_in' || (status === 'pending' && p.checkin_status === 'checked_in')) {
+      if (!selectedComp || !user || (!p.athlete_id && !p.license_no)) {
+        if (status === 'checked_in') {
+          toastError('Impossible d’enregistrer ce pointage : identité du participant incomplète.');
+          return;
+        }
+      } else {
+        try {
+          const findCheckin = async (byAthleteId: boolean, activeOnly: boolean) => {
+            let query = supabase
+              .from('event_checkins')
+              .select('id')
+              .eq('session_label', selectedComp.name);
+            query = byAthleteId
+              ? query.eq('athlete_id', p.athlete_id || '')
+              : query.eq('license_no', p.license_no || '');
+            if (activeOnly) query = query.is('checkout_at', null);
+            return query.order('created_at', { ascending: false }).limit(1).maybeSingle();
+          };
+
+          let lookup = await findCheckin(Boolean(p.athlete_id), status === 'pending');
+          if (lookup.error) throw lookup.error;
+          if (!lookup.data && p.athlete_id && p.license_no) {
+            lookup = await findCheckin(false, status === 'pending');
+            if (lookup.error) throw lookup.error;
+          }
+
+          if (status === 'checked_in') {
+            const checkinPayload = {
+              athlete_id: p.athlete_id || null,
+              athlete_name: p.name,
+              club: p.club || null,
+              belt: p.belt_grade || null,
+              license_no: p.license_no || '',
+              checkin_method: 'manual',
+              checkin_at: now.toISOString(),
+              checkout_at: null,
+              verified_by: user.id,
+              session_label: selectedComp.name,
+              checkin_source: 'competition-day',
+              notes: `Pointage jour J — ${selectedComp.name}`,
+            };
+            const { error: saveError } = lookup.data
+              ? await supabase.from('event_checkins').update(checkinPayload).eq('id', lookup.data.id)
+              : await supabase.from('event_checkins').insert(checkinPayload);
+            if (saveError) throw saveError;
+          } else if (lookup.data) {
+            const { error: checkoutError } = await supabase
+              .from('event_checkins')
+              .update({ checkout_at: now.toISOString() })
+              .eq('id', lookup.data.id);
+            if (checkoutError) throw checkoutError;
+          }
+        } catch (err: any) {
+          console.error('Failed to update check-in:', err);
+          toastError(`Impossible d’enregistrer le pointage : ${err?.message || 'erreur inconnue'}`);
+          return;
+        }
+      }
+    }
+
     setParticipants(prev => prev.map(x =>
       x.id === id
         ? { ...x, checkin_status: status, checkin_time: status === 'checked_in' ? timeStr : undefined }
         : x
     ));
-
-    // Write check-in to event_checkins table
-    if (status === 'checked_in' && selectedComp && user) {
-      try {
-        await supabase.from('event_checkins').upsert({
-          athlete_name: p.name,
-          club: p.club,
-          belt: p.belt_grade,
-          license_no: p.license_no || '',
-          checkin_method: 'manual',
-          checkin_at: now.toISOString(),
-          verified_by: user.id,
-          session_label: selectedComp.name,
-          notes: `Pointage jour J — ${selectedComp.name}`,
-        }, { onConflict: 'license_no' });
-      } catch (err) {
-        console.error('Failed to write check-in:', err);
-      }
-    }
 
     if (status === 'checked_in') toastSuccess(`${p.name} pointé avec succès`);
     else if (status === 'absent') toastError(`${p.name} marqué absent`);
