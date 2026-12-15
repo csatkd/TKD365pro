@@ -44,6 +44,7 @@ interface FeeRule {
   label: string;
   fee_type: string;
   amount_due: number;
+  amount_paid: number;
   payment_status: string;
   due_date: string | null;
 }

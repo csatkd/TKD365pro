@@ -394,6 +394,9 @@ function MatchControlCard({
 
 function RingPanel({
   group,
+  onStart,
+  onPause,
+  onEnd,
   onStartRound,
   onPauseRound,
   onEndRound,
@@ -403,6 +406,9 @@ function RingPanel({
   roundLoading,
 }: {
   group: RingGroup;
+  onStart: (id: string) => void;
+  onPause: (id: string) => void;
+  onEnd: (id: string) => void;
   onStartRound: (ring: string) => void;
   onPauseRound: (ring: string) => void;
   onEndRound: (ring: string) => void;
@@ -978,6 +984,9 @@ export default function TournamentControlPanelPage() {
                   <RingPanel
                     key={group.ring}
                     group={group}
+                    onStart={handleStart}
+                    onPause={handlePause}
+                    onEnd={handleEnd}
                     onStartRound={handleStartRound}
                     onPauseRound={handlePauseRound}
                     onEndRound={handleEndRound}

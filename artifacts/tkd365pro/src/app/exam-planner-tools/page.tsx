@@ -641,7 +641,7 @@ function ConflictsPanel({ session, conflicts, onResolve, onRefresh, refreshing }
 type ActiveTab = 'templates' | 'sessions' | 'calendar';
 
 export default function ExamPlannerToolsPage() {
-  const { loading: authLoading } = useStaffGuard();
+  const { isLoading: authLoading } = useStaffGuard();
   const { user } = useAuth();
   const supabase = createClient();
 

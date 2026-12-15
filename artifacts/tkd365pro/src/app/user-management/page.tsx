@@ -303,7 +303,6 @@ export default function UserManagementPage() {
       // Attempt to upsert into role_permissions table if it exists
       for (const perm of permissions) {
         await supabase.from('role_permissions').upsert({
-          role: perm.role,
           ...perm,
         }).eq('role', perm.role);
       }

@@ -1811,7 +1811,7 @@ const TABS: { key: ActiveTab; label: string; icon: React.ElementType }[] = [
 ];
 
 export default function AdminEventPanel() {
-  const { loading: authLoading } = useStaffGuard();
+  const { isLoading: authLoading } = useStaffGuard();
   const { profile, isSuperAdmin } = useAuth();
   const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
 const visibleTabs = TABS.filter(

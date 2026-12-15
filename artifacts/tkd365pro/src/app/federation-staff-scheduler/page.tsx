@@ -171,7 +171,7 @@ function CertBadge({ level }: { level: string | null }) {
 
 export default function FederationStaffSchedulerPage() {
   const { user } = useAuth();
-  const { guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
   const supabase = createClient();
   const { toasts, addToast, removeToast } = useToast();
 

@@ -94,6 +94,16 @@ function downloadCSV(filename: string, headers: string[], rows: (string | number
   URL.revokeObjectURL(url);
 }
 
+function escapeHtml(value: string | number | null | undefined): string {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[character] ?? character);
+}
+
 function exportResultsCSV(outcomes: CompetitionOutcome[]) {
   const headers = ['Compétition', 'Type', 'Catégorie', 'Phase', 'Athlète Rouge', 'Club Rouge', 'Score Rouge', 'Score Bleu', 'Athlète Bleu', 'Club Bleu', 'Vainqueur', 'Club Vainqueur', 'Finale', 'Date'];
   const rows = outcomes.map((o) => [
@@ -124,14 +134,14 @@ function exportMedalsCSV(standings: MedalStanding[]) {
 function exportResultsPDF(outcomes: CompetitionOutcome[]) {
   const rows = outcomes.map((o) => `
     <tr>
-      <td>${o.competitionName}</td>
-      <td>${o.category}</td>
-      <td>${stageLabels[o.stage] || o.stage}</td>
-      <td>${o.athleteRedName} (${o.athleteRedClub})</td>
+      <td>${escapeHtml(o.competitionName)}</td>
+      <td>${escapeHtml(o.category)}</td>
+      <td>${escapeHtml(stageLabels[o.stage] || o.stage)}</td>
+      <td>${escapeHtml(o.athleteRedName)} (${escapeHtml(o.athleteRedClub)})</td>
       <td style="text-align:center">${o.scoreRed} — ${o.scoreBlue}</td>
-      <td>${o.athleteBlueName} (${o.athleteBlueClub})</td>
-      <td><strong>${o.winnerName || '—'}</strong></td>
-      <td>${formatDate(o.createdAt)}</td>
+      <td>${escapeHtml(o.athleteBlueName)} (${escapeHtml(o.athleteBlueClub)})</td>
+      <td><strong>${escapeHtml(o.winnerName || '—')}</strong></td>
+      <td>${escapeHtml(formatDate(o.createdAt))}</td>
     </tr>`).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Résultats TKD</title>
     <style>body{font-family:Arial,sans-serif;font-size:11px;color:#1e3a5f}h1{color:#1e3a5f;font-size:16px}
@@ -151,11 +161,11 @@ function exportResultsPDF(outcomes: CompetitionOutcome[]) {
 
 function exportRankingsPDF(rankings: AthleteRanking[]) {
   const medalIcon = (n: number, icon: string) => n > 0 ? `${icon}×${n}` : '';
-  const rows = rankings.map((o) => `
+  const rows = rankings.map((o, index) => `
     <tr>
-      <td style="text-align:center;font-weight:700;color:${o.rank === 1 ? '#ca8a04' : o.rank === 2 ? '#6b7280' : o.rank === 3 ? '#ea580c' : '#1e3a5f'}">${o.rank}</td>
-      <td><strong>${o.athlete}</strong><br><span style="color:#64748b">${o.club}</span></td>
-      <td>${o.category}</td>
+      <td style="text-align:center;font-weight:700;color:${index === 0 ? '#ca8a04' : index === 1 ? '#6b7280' : index === 2 ? '#ea580c' : '#1e3a5f'}">${index + 1}</td>
+      <td><strong>${escapeHtml(o.athleteName)}</strong><br><span style="color:#64748b">${escapeHtml(o.club)}</span></td>
+      <td>${escapeHtml(o.category)}</td>
       <td style="text-align:center"><span style="color:#16a34a">${o.wins}V</span> · <span style="color:#dc2626">${o.losses}D</span></td>
       <td style="text-align:center">${[medalIcon(o.gold,'🥇'),medalIcon(o.silver,'🥈'),medalIcon(o.bronze,'🥉')].filter(Boolean).join(' ') || '—'}</td>
       <td style="text-align:center;font-weight:700;color:#f97316">${o.points}</td>
@@ -175,10 +185,10 @@ function exportRankingsPDF(rankings: AthleteRanking[]) {
 }
 
 function exportMedalsPDF(standings: MedalStanding[]) {
-  const rows = standings.map((m) => `
+  const rows = standings.map((m, index) => `
     <tr>
-      <td style="text-align:center;font-weight:700;color:${m.rank === 1 ? '#ca8a04' : m.rank === 2 ? '#6b7280' : m.rank === 3 ? '#ea580c' : '#1e3a5f'}">${m.rank}</td>
-      <td><strong>${m.club}</strong></td>
+      <td style="text-align:center;font-weight:700;color:${index === 0 ? '#ca8a04' : index === 1 ? '#6b7280' : index === 2 ? '#ea580c' : '#1e3a5f'}">${index + 1}</td>
+      <td><strong>${escapeHtml(m.club)}</strong></td>
       <td style="text-align:center;color:#ca8a04;font-weight:700">${m.gold}</td>
       <td style="text-align:center;color:#6b7280;font-weight:700">${m.silver}</td>
       <td style="text-align:center;color:#ea580c;font-weight:700">${m.bronze}</td>

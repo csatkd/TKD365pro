@@ -80,7 +80,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function StaffCompetitionMetrics() {
-  const { loading: authLoading } = useStaffGuard();
+  const { isLoading: authLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
 
   const [loading, setLoading] = useState(true);

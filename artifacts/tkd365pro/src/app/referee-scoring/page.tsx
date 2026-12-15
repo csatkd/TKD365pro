@@ -94,39 +94,57 @@ interface MatchExportRow {
   notes: string;
 }
 
-const exportMatchResultsPDF = async (rows: MatchExportRow[], options: Record<string, unknown>): Promise<void> => {
-  const headers = ['Rouge', 'Club Rouge', 'Score Rouge', 'Bleu', 'Club Bleu', 'Score Bleu', 'Vainqueur', 'Tour', 'Catégorie', 'Tatami', 'Statut', 'Date', 'Notes'];
-  const csvContent = [
-    `# ${options.title}`,
-    `# ${options.subtitle}`,
-    `# Compétition: ${options.competition}`,
-    `# Exporté le: ${options.exportedAt}`,
-    '',
-    headers.join(';'),
-    ...rows.map(r => [r.redAthlete, r.redClub, r.redScore, r.blueAthlete, r.blueClub, r.blueScore, r.winner, r.bracketStage, r.category, r.tatami, r.status, r.timestamp, r.notes].join(';')),
-  ].join('\n');
-  const blob = new Blob([csvContent], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'resultats-combats.pdf';
-  a.click();
-  URL.revokeObjectURL(url);
+interface MatchExportOptions {
+  title: string;
+  subtitle: string;
+  competition: string;
+  exportedAt: string;
+}
+
+const MATCH_EXPORT_HEADERS = ['Rouge', 'Club Rouge', 'Score Rouge', 'Bleu', 'Club Bleu', 'Score Bleu', 'Vainqueur', 'Tour', 'Catégorie', 'Tatami', 'Statut', 'Date', 'Notes'];
+
+function matchExportCells(row: MatchExportRow) {
+  return [
+    row.redAthlete, row.redClub, row.redScore, row.blueAthlete, row.blueClub,
+    row.blueScore, row.winner, row.bracketStage, row.category, row.tatami,
+    row.status, row.timestamp, row.notes,
+  ];
+}
+
+const exportMatchResultsPDF = async (rows: MatchExportRow[], options: MatchExportOptions): Promise<void> => {
+  const { jsPDF } = await import('jspdf');
+  const autoTable = (await import('jspdf-autotable')).default;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text(options.title, 14, 14);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text(options.subtitle, 14, 21);
+  doc.text(`Compétition : ${options.competition}`, 14, 27);
+  doc.text(`Exporté le : ${options.exportedAt}`, 14, 33);
+
+  autoTable(doc, {
+    startY: 39,
+    head: [MATCH_EXPORT_HEADERS],
+    body: rows.map(matchExportCells),
+    styles: { fontSize: 7, cellPadding: 1.5 },
+    headStyles: { fillColor: [30, 58, 95] },
+    margin: { left: 10, right: 10 },
+  });
+  doc.save('resultats-combats.pdf');
 };
 
-const exportMatchResultsExcel = async (rows: MatchExportRow[], options: Record<string, unknown>): Promise<void> => {
-  const headers = ['Rouge', 'Club Rouge', 'Score Rouge', 'Bleu', 'Club Bleu', 'Score Bleu', 'Vainqueur', 'Tour', 'Catégorie', 'Tatami', 'Statut', 'Date', 'Notes'];
-  const csvContent = [
-    headers.join(';'),
-    ...rows.map(r => [r.redAthlete, r.redClub, r.redScore, r.blueAthlete, r.blueClub, r.blueScore, r.winner, r.bracketStage, r.category, r.tatami, r.status, r.timestamp, r.notes].join(';')),
-  ].join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'resultats-combats.csv';
-  a.click();
-  URL.revokeObjectURL(url);
+const exportMatchResultsExcel = async (rows: MatchExportRow[]): Promise<void> => {
+  const XLSX = await import('xlsx');
+  const worksheet = XLSX.utils.aoa_to_sheet([
+    MATCH_EXPORT_HEADERS,
+    ...rows.map(matchExportCells),
+  ]);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Résultats');
+  XLSX.writeFile(workbook, 'resultats-combats.xlsx');
 };
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -174,7 +192,7 @@ function formatTime(secs: number): string {
 }
 
 // ─── Export handler ─────────────────────────────────────────────────────────
-const buildBoutExportRows = (): MatchExportRow[] => {
+const buildBoutExportRows = (bouts: RefereeBout[]): MatchExportRow[] => {
   return bouts.map(b => ({
     redAthlete: b.red_athlete_name || '—',
     redClub: b.red_club || '',
@@ -196,37 +214,6 @@ const buildBoutExportRows = (): MatchExportRow[] => {
   }));
 };
 
-const handleExport = async (format: 'pdf' | 'excel') => {
-  setExporting(true);
-  try {
-    const rows = buildBoutExportRows();
-    if (rows.length === 0) {
-      addToast({ type: 'warning', message: 'Aucun combat à exporter' });
-      return;
-    }
-    const compName = selectedComp
-      ? competitions.find(c => c.id === selectedComp)?.name
-      : 'Toutes compétitions';
-    const options = {
-      title: 'Résultats des Combats — Interface Arbitre',
-      subtitle: `${rows.length} combat(s) exporté(s)`,
-      competition: compName,
-      exportedAt: new Date().toLocaleString('fr-FR'),
-    };
-    if (format === 'pdf') {
-      await exportMatchResultsPDF(rows, options);
-      addToast({ type: 'success', message: 'Export PDF généré' });
-    } else {
-      await exportMatchResultsExcel(rows, options);
-      addToast({ type: 'success', message: 'Export Excel généré' });
-    }
-  } catch (err) {
-    addToast({ type: 'error', message: 'Erreur lors de l\'export' });
-  } finally {
-    setExporting(false);
-  }
-};
-
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function RefereeScoringPage() {
   const supabase = createClient();
@@ -242,6 +229,39 @@ export default function RefereeScoringPage() {
   const [loading, setLoading] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
   const [exporting, setExporting] = useState(false);
+
+  const handleExport = async (format: 'pdf' | 'excel') => {
+    setExporting(true);
+    try {
+      const rows = buildBoutExportRows(bouts);
+      if (rows.length === 0) {
+        addToast({ type: 'warning', message: 'Aucun combat à exporter' });
+        return;
+      }
+      const options: MatchExportOptions = {
+        title: 'Résultats des Combats — Interface Arbitre',
+        subtitle: `${rows.length} combat(s) exporté(s)`,
+        competition: selectedComp
+          ? competitions.find(c => c.id === selectedComp)?.name ?? 'Compétition sélectionnée'
+          : 'Toutes compétitions',
+        exportedAt: new Date().toLocaleString('fr-FR'),
+      };
+      if (format === 'pdf') {
+        await exportMatchResultsPDF(rows, options);
+        addToast({ type: 'success', message: 'Export PDF généré' });
+      } else {
+        await exportMatchResultsExcel(rows);
+        addToast({ type: 'success', message: 'Export Excel généré' });
+      }
+    } catch (err) {
+      addToast({
+        type: 'error',
+        message: err instanceof Error ? `Erreur lors de l’export : ${err.message}` : 'Erreur lors de l’export',
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Active bout for focused scoring view
   const [activeBout, setActiveBout] = useState<RefereeBout | null>(null);

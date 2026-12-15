@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useAuth } from '@/contexts/AuthContext';
 import { Award, CheckCircle2, XCircle, Clock, Save, RefreshCw, Plus, Trash2, AlertTriangle, Users, ClipboardList, History, Trophy, Minus, Check, X, EyeOff, Zap,  } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -179,7 +180,8 @@ function DecisionBadge({ decision }: { decision: 'réussi' | 'échoué' | 'absen
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function ExamGradeScoringPage() {
-  const { user } = useStaffGuard();
+  useStaffGuard();
+  const { user } = useAuth();
   const supabase = createClient();
 
   const [sessions, setSessions] = useState<ExamSession[]>([]);

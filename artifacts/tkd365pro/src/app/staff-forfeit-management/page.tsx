@@ -124,7 +124,7 @@ const defaultForm: FormData = {
 
 export default function StaffForfeitManagement() {
   const { user } = useAuth();
-  const { loading: guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 

@@ -522,7 +522,7 @@ function HistoryPanel({ entries, loading }: HistoryPanelProps) {
 
 export default function StaffCompetitionPaymentReviewPage() {
   const { user } = useAuth();
-  const { loading: guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
   const { showToast, toasts, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
   const supabase = createClient();

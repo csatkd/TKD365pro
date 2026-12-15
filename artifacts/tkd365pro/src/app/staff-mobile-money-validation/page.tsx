@@ -430,7 +430,7 @@ function AuditTrail({ entries, loading }: AuditTrailProps) {
 
 export default function StaffMobileMoneyValidationPage() {
   const { user } = useAuth();
-  const { loading: guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
   const { showToast, toasts, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
   const supabase = createClient();

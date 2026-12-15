@@ -739,7 +739,6 @@ export default function CompetitionSetupPage() {
           .from('competitions').insert(payload).select('id').single();
         if (compErr) throw compErr;
         if (comp?.id) {
-          resolvedCompId = comp.id;
           setSavedCompId(comp.id);
           if (form.categories.length > 0) {
             const catPayload = form.categories.map(c => ({

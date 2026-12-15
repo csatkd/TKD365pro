@@ -804,7 +804,7 @@ function RefereeingTab({ params, setParams }: {
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function FederationConfigCenterPage() {
-  const { loading: authLoading } = useStaffGuard();
+  const { isLoading: authLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
   const [activeTab, setActiveTab] = useState<Tab>('competition-rules');
   const [rules, setRules] = useState<CompetitionRule[]>(INITIAL_RULES);

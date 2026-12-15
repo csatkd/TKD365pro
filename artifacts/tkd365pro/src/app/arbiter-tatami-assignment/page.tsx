@@ -153,7 +153,7 @@ function conflictTypeBadge(type: ConflictType) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function ArbiterTatamiAssignmentPage() {
   const { user } = useAuth();
-  const { guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
   const supabase = createClient();
   const { toasts, addToast, removeToast } = useToast();
 

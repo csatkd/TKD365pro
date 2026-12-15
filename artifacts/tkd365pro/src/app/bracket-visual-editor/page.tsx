@@ -128,7 +128,7 @@ export default function BracketVisualEditorPage() {
   const supabase = createClient();
   const { user } = useAuth();
   const { addToast, toasts, removeToast } = useToast();
-  const { loading: guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [competitions, setCompetitions] = useState<Competition[]>([]);

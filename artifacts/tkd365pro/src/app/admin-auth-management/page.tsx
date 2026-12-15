@@ -52,7 +52,7 @@ function formatDate(d: string) {
 
 export default function AdminAuthManagementPage() {
   const { user } = useAuth();
-  const { isAllowed, isChecking } = useSuperAdminGuard();
+  const { isAuthorized: isAllowed, isLoading: isChecking } = useSuperAdminGuard();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<'users' | 'audit'>('users');
