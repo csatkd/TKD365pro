@@ -3,6 +3,7 @@ import React, { useState, useCallback, useId } from 'react';
 import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
+import { syncCompetitionCategoriesNonDestructive } from '@/lib/competitionCategoriesSync';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Trophy, Calendar, MapPin, Shield, Plus, Trash2, Save, Send, ArrowLeft, CheckCircle2, AlertCircle, Swords, Star, Layers, Radio, Tag, Globe, ChevronDown, ChevronUp, Zap, Users, Hash, Info, Wifi, WifiOff, Loader2, BookOpen } from 'lucide-react';
@@ -269,8 +270,6 @@ export default function FederationCompetitionSetupPage() {
       if (savedId) {
         const { error } = await supabase.from('competitions').update(payload).eq('id', savedId);
         if (error) throw error;
-        // Delete and re-insert categories
-        await supabase.from('competition_categories').delete().eq('competition_id', savedId);
       } else {
         const { data, error } = await supabase.from('competitions').insert(payload).select('id').single();
         if (error) throw error;
@@ -278,35 +277,47 @@ export default function FederationCompetitionSetupPage() {
         setSavedId(data.id);
       }
 
-      // Insert categories
+      // Sync categories non-destructively (update in place, insert new, delete removed last)
       if (form.categories.length > 0 && competitionId) {
-        const catPayload = form.categories.map((c, idx) => ({
-          competition_id: competitionId,
-          name: c.name,
-          comp_type: form.discipline,
-          gender: c.gender,
-          age_group: c.ageGroup,
-          max_participants: c.maxParticipants,
-          is_active: true,
-          sort_order: idx,
-          created_by: user?.id ?? null,
+        const { persistedIdByLocalId } = await syncCompetitionCategoriesNonDestructive(
+          supabase,
+          competitionId,
+          form.categories.map((c, idx) => ({
+            localId: c.id,
+            row: {
+              competition_id: competitionId,
+              name: c.name,
+              comp_type: form.discipline,
+              gender: c.gender,
+              age_group: c.ageGroup,
+              max_participants: c.maxParticipants,
+              is_active: true,
+              sort_order: idx,
+              created_by: user?.id ?? null,
+            },
+          })),
+        );
+
+        setForm(prev => ({
+          ...prev,
+          categories: prev.categories.map(c => ({
+            ...c,
+            id: persistedIdByLocalId.get(c.id) ?? c.id,
+          })),
         }));
-        const { error: catError } = await supabase.from('competition_categories').insert(catPayload);
-        if (catError) throw catError;
       }
 
       // Insert/upsert competition_workflow_states
-      if (competitionId) {
+      if (competitionId && !savedId) {
         const { error: wfError } = await supabase
           .from('competition_workflow_states')
           .upsert({
             competition_id: competitionId,
-            phase: 'setup',
+            phase: 'draft',
             last_transition_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           }, { onConflict: 'competition_id' });
-        // Non-blocking: ignore workflow state errors
-        if (wfError) console.warn('Workflow state upsert:', wfError.message);
+        if (wfError) throw new Error(`Impossible d'initialiser le workflow : ${wfError.message}`);
       }
 
       // Initialize realtime channels for live results

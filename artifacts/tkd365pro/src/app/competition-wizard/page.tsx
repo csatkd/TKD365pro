@@ -3,6 +3,7 @@ import React, { useState, useCallback, useId } from 'react';
 import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
+import { syncCompetitionCategoriesNonDestructive } from '@/lib/competitionCategoriesSync';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import {
@@ -408,35 +409,46 @@ export default function CompetitionWizardPage() {
         setSavedId(data.id);
       }
 
-      // Insert / replace categories
+      // Sync categories non-destructively (update in place, insert new, delete removed last)
       if (form.categories.length > 0 && competitionId) {
-        if (savedId) {
-          await supabase.from('competition_categories').delete().eq('competition_id', competitionId);
-        }
-        const catPayload = form.categories.map((c, idx) => ({
-          competition_id: competitionId,
-          name: c.name || `${c.ageGroup} ${c.gender} ${c.weightClass}`,
-          comp_type: form.discipline,
-          gender: c.gender,
-          age_group: c.ageGroup,
-          weight_class: c.weightClass,
-          bracket_type: c.bracketType,
-          max_participants: c.maxParticipants,
-          is_active: true,
-          sort_order: idx,
-          created_by: user?.id ?? null,
+        const { persistedIdByLocalId } = await syncCompetitionCategoriesNonDestructive(
+          supabase,
+          competitionId,
+          form.categories.map((c, idx) => ({
+            localId: c.id,
+            row: {
+              competition_id: competitionId,
+              name: c.name || `${c.ageGroup} ${c.gender} ${c.weightClass}`,
+              comp_type: form.discipline,
+              gender: c.gender,
+              age_group: c.ageGroup,
+              weight_class: c.weightClass,
+              bracket_type: c.bracketType,
+              max_participants: c.maxParticipants,
+              is_active: true,
+              sort_order: idx,
+              created_by: user?.id ?? null,
+            },
+          })),
+        );
+
+        setForm(prev => ({
+          ...prev,
+          categories: prev.categories.map(c => ({
+            ...c,
+            id: persistedIdByLocalId.get(c.id) ?? c.id,
+          })),
         }));
-        const { error: catError } = await supabase.from('competition_categories').insert(catPayload);
-        if (catError) throw catError;
       }
 
       // Init workflow state
       if (competitionId && !savedId) {
-        await supabase.from('competition_workflow_states').upsert({
+        const { error: wfError } = await supabase.from('competition_workflow_states').upsert({
           competition_id: competitionId,
           phase: 'draft',
           updated_at: new Date().toISOString(),
         }, { onConflict: 'competition_id' });
+        if (wfError) throw new Error(`Impossible d'initialiser le workflow : ${wfError.message}`);
       }
 
       addToast(
