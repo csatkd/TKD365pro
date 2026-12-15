@@ -127,10 +127,17 @@ VALUES (
   :'archive_comp_id', 'Kyorugi', 'RLS Archived Category', 'RLS Archived Athlete', 1, 100, '2026'
 )
 RETURNING id AS archived_post_ranking_id \gset
+INSERT INTO public.club_medal_leaderboard (competition_id, club_name, gold_medals)
+VALUES (:'archive_comp_id', 'RLS Archived Club', 1);
 
 -- Check callable privileges on public wrappers and the renamed internal RPCs.
 SELECT CASE
   WHEN NOT has_function_privilege('anon', 'public.refresh_club_medal_leaderboard(uuid)', 'EXECUTE')
+   AND NOT has_function_privilege('anon', 'public.snapshot_federation_ranking_points(uuid)', 'EXECUTE')
+   AND NOT has_function_privilege('anon', 'public.refresh_athlete_federal_rankings()', 'EXECUTE')
+   AND NOT has_function_privilege('anon', 'public.refresh_club_medal_leaderboard_unchecked(uuid)', 'EXECUTE')
+   AND NOT has_function_privilege('anon', 'public.snapshot_federation_ranking_points_unchecked(uuid)', 'EXECUTE')
+   AND NOT has_function_privilege('anon', 'public.refresh_athlete_federal_rankings_unchecked()', 'EXECUTE')
    AND NOT has_function_privilege('authenticated', 'public.refresh_club_medal_leaderboard_unchecked(uuid)', 'EXECUTE')
    AND NOT has_function_privilege('authenticated', 'public.snapshot_federation_ranking_points_unchecked(uuid)', 'EXECUTE')
    AND NOT has_function_privilege('authenticated', 'public.refresh_athlete_federal_rankings_unchecked()', 'EXECUTE')
@@ -149,10 +156,6 @@ SELECT CASE WHEN count(*) = 0
   THEN 'PASS|public cannot read draft category standings before publication'
   ELSE 'FAIL|public cannot read draft category standings before publication'
 END FROM public.competition_standings_publications WHERE id = :'draft_category_id';
-SELECT CASE WHEN count(*) = 0
-  THEN 'PASS|public cannot read private archive snapshots'
-  ELSE 'FAIL|public cannot read private archive snapshots'
-END FROM public.competition_archive_snapshots WHERE competition_id = :'archive_comp_id';
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
@@ -239,16 +242,9 @@ BEGIN
     blocked := true;
   END;
   IF NOT blocked THEN RAISE EXCEPTION 'Federal snapshot RPC accepted a pre-publication phase'; END IF;
-  blocked := false;
-  BEGIN
-    PERFORM public.refresh_club_medal_leaderboard(current_setting('tkd365.archive_comp_id')::uuid);
-  EXCEPTION WHEN invalid_parameter_value THEN
-    blocked := true;
-  END;
-  IF NOT blocked THEN RAISE EXCEPTION 'Club ranking RPC accepted an archived competition'; END IF;
 END
 $staff_wrong_phase_denied$;
-SELECT 'PASS|staff ranking RPCs reject incorrect and archived phases';
+SELECT 'PASS|staff ranking RPCs reject incorrect phases';
 
 -- Retry the club calculation and federal snapshot inside the transaction.
 SELECT public.refresh_club_medal_leaderboard(:'results_comp_id'::uuid);
@@ -314,10 +310,27 @@ SELECT set_config('tkd365.archive_comp_id', :'archive_comp_id', true) AS test_id
 RESET ROLE;
 UPDATE public.competition_workflow_states
 SET phase = 'archived'
-WHERE competition_id = :'archive_comp_id';
+WHERE competition_id = :'archive_comp_id' AND phase = 'published'
+RETURNING id AS archived_state_id \gset
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+DO $archived$
+DECLARE comp uuid := current_setting('tkd365.archive_comp_id')::uuid;
+BEGIN
+  BEGIN
+    PERFORM public.refresh_club_medal_leaderboard(comp);
+    RAISE EXCEPTION 'Unexpected club calculation after archive';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.snapshot_federation_ranking_points(comp);
+    RAISE EXCEPTION 'Unexpected federal snapshot after archive';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+END
+$archived$;
+SELECT 'PASS|archived competition rejects both competition-specific calculations';
 WITH changed AS (
   UPDATE public.competition_archive_snapshots
   SET director_notes = 'should not persist'
@@ -377,6 +390,13 @@ SELECT CASE WHEN count(*) = 0
   THEN 'PASS|post-competition rankings cannot be changed after archival'
   ELSE 'FAIL|post-competition rankings cannot be changed after archival'
 END FROM changed;
+RESET ROLE;
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0
+  THEN 'PASS|public cannot read private archive snapshots'
+  ELSE 'FAIL|public cannot read private archive snapshots'
+END FROM public.competition_archive_snapshots WHERE competition_id = :'archive_comp_id';
 SELECT CASE WHEN count(*) = 1
   THEN 'PASS|published category standings remain publicly readable after archival'
   ELSE 'FAIL|published category standings remain publicly readable after archival'

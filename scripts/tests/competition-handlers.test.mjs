@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import { mock, test } from "node:test";
+
+let client;
+mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
+  namedExports: { createClient: async () => client },
+});
+const { POST: federal } = await import("../../artifacts/api-server/src/legacy/routes/competition/compute-federal-rankings/route.ts");
+const { POST: transition } = await import("../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/route.ts");
+
+function fixture(phase) {
+  const state = { phase, federal_ranking_snapshotted: false };
+  const tables = {
+    competition_workflow_states: state,
+    user_profiles: { role: "federation" },
+    competitions: { name: "Test" },
+    director_results_approvals: { approval_status: "signed", signature_hash: "test" },
+    competition_final_results: [{ category_name: "A", event_type: "Kyorugi", final_rank: 1, medal: "gold" }],
+    athlete_federal_rankings: [],
+  };
+  const calls = [];
+  client = {
+    auth: { getUser: async () => ({ data: { user: { id: "staff" } } }) },
+    failure: null,
+    async rpc(name) {
+      calls.push(name);
+      return name === client.failure ? { error: { message: "simulation" } } : { data: 1 };
+    },
+    from(table) {
+      let operation = "read", payload;
+      return {
+        select() { return this; }, eq() { return this; }, order() { return this; },
+        contains() { return this; }, limit() { return this; }, maybeSingle() { return this; },
+        insert(value) { operation = "insert"; payload = value; return this; },
+        update(value) { operation = "update"; payload = value; return this; },
+        then(resolve) {
+          const key = `${operation}:${table}`;
+          calls.push(key);
+          if (client.failure === key) return resolve({ error: { message: "simulation" } });
+          if (operation === "update" && table === "competition_workflow_states") Object.assign(state, payload);
+          resolve({ data: tables[table], count: table === "competition_archive_snapshots" ? 0 : 1 });
+        },
+      };
+    },
+  };
+  return { state, calls, tables };
+}
+
+const request = (body = {}) => ({ json: async () => ({ competition_id: "fixture", ...body }) });
+
+for (const failure of ["refresh_athlete_federal_rankings", "read:athlete_federal_rankings",
+  "insert:competition_workflow_audit_log", "update:competition_workflow_states"]) {
+  test(`federal calculation recovers after ${failure} and skips a completed retry`, async () => {
+    const { state, calls } = fixture("published");
+    client.failure = failure;
+    assert.equal((await federal(request())).status, 500);
+    assert.ok(calls.includes(failure));
+    assert.equal(state.federal_ranking_snapshotted, false);
+    client.failure = null;
+    assert.equal((await federal(request())).status, 200);
+    assert.equal(state.federal_ranking_snapshotted, true);
+    calls.length = 0;
+    assert.equal((await (await federal(request())).json()).skipped, true);
+    assert.deepEqual(calls, ["read:competition_workflow_states"]);
+  });
+}
+
+for (const [phase, target, forced, status] of [
+  ["results", "published", true, 400], ["published", "archived", true, 400],
+  ["scoring", "published", false, 400], ["results", "archived", false, 400],
+  ["results", "published", false, 422], ["published", "archived", false, 422],
+]) {
+  test(`${phase} → ${target}: reject ${forced ? "force" : status === 400 ? "phase skip" : "missing prerequisite"}`, async () => {
+    const { state, calls, tables } = fixture(phase);
+    state.federal_ranking_snapshotted = true;
+    if (status === 422 && target === "published") tables.director_results_approvals.signature_hash = "";
+    const response = await transition(request({ target_phase: target, force: forced, notes: "test" }));
+    assert.equal(response.status, status);
+    if (status === 422 && target === "archived") {
+      const { prerequisite_checks } = await response.json();
+      assert.deepEqual(prerequisite_checks.filter(c => !c.passed).map(c => c.key), ["archive_snapshot_ready"]);
+    }
+    assert.equal(state.phase, phase);
+    assert.ok(calls.every(key => key.startsWith("read:")));
+  });
+}
