@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { createClient } from '@/lib/supabase/client';
 import { GitBranch, Shuffle, Trophy, Users, Zap, Star, Swords, Plus, Trash2, CheckCircle2, Eye, Edit2, Shield, ChevronDown, ChevronUp, Activity, MapPin, Hash, ArrowRight, BarChart2, Loader2, X, Save, Play, RotateCcw, AlertTriangle, AlertCircle, ShieldCheck, Link2, Link2Off, Search, ListChecks, Clock } from 'lucide-react';
 
@@ -181,8 +182,6 @@ const ISSUE_LABELS: Record<string, string> = {
   MEDICAL_INVALID: 'Certificat médical',
 };
 
-const ALLOWED_ROLES = ['coach', 'federation', 'maitre', 'club', 'ligue', 'admin', 'staff'];
-
 // ─── Auto-seeding logic ───────────────────────────────────────────────────────
 
 function autoSeedAthletes(athletes: AthleteForm[], method: SeedingMethod): AthleteSeed[] {
@@ -241,11 +240,14 @@ function groupMatchups(seeds: AthleteSeed[]): { slot: number; a: AthleteSeed; b:
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function TournamentBracketManagementPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, isSuperAdmin } = useAuth();
   const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('brackets');
+  const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
+  const visibleTab: ActiveTab =
+    !canWriteBrackets && ['brackets', 'tracker'].includes(activeTab) ? 'tatamis' : activeTab;
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>('');
   const [loading, setLoading] = useState(true);
@@ -303,9 +305,10 @@ export default function TournamentBracketManagementPage() {
   const [trackerSearch, setTrackerSearch] = useState('');
 
   // ─── Auth guard ───────────────────────────────────────────────────────────
-
-  const userRole = profile?.role ?? '';
-  const isAllowed = ALLOWED_ROLES.includes(userRole);
+  const isAllowed =
+    profile?.isActive === true &&
+    (isSuperAdmin ||
+      ['coach', 'federation', 'maitre', 'club', 'ligue', 'admin', 'staff'].includes(profile.role));
 
   // ─── Load competitions ────────────────────────────────────────────────────
 
@@ -1078,11 +1081,13 @@ export default function TournamentBracketManagementPage() {
               { key: 'tracker',  label: 'Suivi statuts', icon: <ListChecks size={14} /> },
               { key: 'tatamis',  label: 'Tatamis',  icon: <MapPin size={14} /> },
               { key: 'overview', label: 'Vue d\'ensemble', icon: <BarChart2 size={14} /> },
-            ] as { key: ActiveTab; label: string; icon: React.ReactNode }[]).map(tab => (
+            ] as { key: ActiveTab; label: string; icon: React.ReactNode }[])
+              .filter((tab) => canWriteBrackets || !['brackets', 'tracker'].includes(tab.key))
+              .map(tab => (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-600 transition-all ${activeTab === tab.key ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-700'}`}
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-600 transition-all ${visibleTab === tab.key ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-700'}`}
               >
                 {tab.icon}{tab.label}
               </button>
@@ -1095,7 +1100,7 @@ export default function TournamentBracketManagementPage() {
           {/* ══════════════════════════════════════════════════════════════
               TAB: BRACKETS
           ══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'brackets' && (
+          {visibleTab === 'brackets' && canWriteBrackets && (
             <div className="space-y-4">
               {/* Action bar */}
               <div className="flex items-center justify-between">
@@ -1632,7 +1637,7 @@ export default function TournamentBracketManagementPage() {
           {/* ══════════════════════════════════════════════════════════════
               TAB: TRACKER (status, validation state, publication timeline)
           ══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'tracker' && (() => {
+          {visibleTab === 'tracker' && canWriteBrackets && (() => {
             const trackedStatuses: BracketStatus[] = ['draft', 'preview', 'published'];
             const q = trackerSearch.trim().toLowerCase();
             const visible = sessions.filter(s =>
@@ -1828,7 +1833,7 @@ export default function TournamentBracketManagementPage() {
           {/* ══════════════════════════════════════════════════════════════
               TAB: TATAMIS
           ══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'tatamis' && (
+          {visibleTab === 'tatamis' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-slate-500">{tatamis.length} tatami{tatamis.length !== 1 ? 's' : ''} configuré{tatamis.length !== 1 ? 's' : ''}</p>
@@ -1971,7 +1976,7 @@ export default function TournamentBracketManagementPage() {
           {/* ══════════════════════════════════════════════════════════════
               TAB: OVERVIEW
           ══════════════════════════════════════════════════════════════ */}
-          {activeTab === 'overview' && (
+          {visibleTab === 'overview' && (
             <div className="space-y-4">
               {/* Competition info */}
               {selectedComp && (

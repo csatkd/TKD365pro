@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
-import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { Swords, Star, Zap, RefreshCw, Loader2, Plus, Trash2, Eye, Send, ChevronDown, ChevronUp, Users, Trophy, Shuffle, CheckCircle2, ArrowRight, Shield, BarChart2, X, Edit2, ArrowLeftRight, RotateCcw, Save, AlertCircle } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -430,7 +430,7 @@ function ManualAdjustPanel({ session, onSave, onClose, onReset }: ManualAdjustPa
 
 export default function StaffBracketGeneratorPage() {
   const { user } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'staff', 'club'] as any);
+  const { isAuthorized, isLoading: guardLoading } = useBracketWriteGuard();
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 

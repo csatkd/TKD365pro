@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { GitBranch, X, Users, Shuffle, CheckCircle2, Clock, Zap, ChevronDown, ChevronUp, WifiOff, Wifi, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { validateBracketForm } from '@/lib/validation';
 import AIMatchingPanel from '@/components/AIMatchingPanel';
@@ -120,7 +120,7 @@ function generateBracket(participants: Participant[], type: BracketType): Bracke
 export default function BracketGeneratorPage() {
   const supabase = createClient();
   const { user } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
+  const { isAuthorized, isLoading: guardLoading } = useBracketWriteGuard();
   const { toasts, addToast, removeToast } = useToast();
 
   const [brackets, setBrackets] = useState<Bracket[]>(() => getCachedTable<Bracket>(BRACKETS_CACHE_KEY) ?? []);

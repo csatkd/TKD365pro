@@ -5,7 +5,7 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import CompetitionWorkflowBanner from '@/components/CompetitionWorkflowBanner';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
-import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { Shuffle, Trophy, Users, ChevronDown, ChevronUp, Loader2, CheckCircle2, Clock, AlertTriangle, RotateCcw, Eye, GitBranch, Hash, Shield, Zap, Filter, Search, ChevronRight, Circle, Award, Send, Globe, CreditCard, XCircle } from 'lucide-react';
@@ -217,7 +217,7 @@ function generateBracketData(participants: Participant[], type: BracketType): Br
 export default function TiragesAuSortPage() {
   const supabase = createClient();
   const { user } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
+  const { isAuthorized, isLoading: guardLoading } = useBracketWriteGuard();
   const { toasts, addToast, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);

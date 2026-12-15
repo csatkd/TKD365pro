@@ -4,6 +4,8 @@ import TopBar from '@/components/TopBar';
 import { Trophy, Plus, Edit2, Trash2, EyeOff, Save, X, Search, Calendar, MapPin, Users, GitBranch, Tag, Swords, Star, Layers, CheckCircle2, AlertCircle, Clock, Globe, RefreshCw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useAuth } from '@/contexts/AuthContext';
+import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import AIMatchingPanel from '@/components/AIMatchingPanel';
 
@@ -566,6 +568,8 @@ function DeleteConfirm({ label, onConfirm, onCancel }: { label: string; onConfir
 
 export default function CompetitionAdminPage() {
   const supabase = createClient();
+  const { profile, isSuperAdmin } = useAuth();
+  const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
 
@@ -641,7 +645,7 @@ export default function CompetitionAdminPage() {
     { key: 'competitions', label: 'Compétitions', icon: <Trophy className="w-4 h-4" />, count: competitions.length },
     { key: 'categories', label: 'Catégories', icon: <Tag className="w-4 h-4" />, count: categories.length },
     { key: 'brackets', label: 'Tableaux', icon: <GitBranch className="w-4 h-4" />, count: brackets.length },
-  ];
+  ].filter((tab) => tab.key !== 'brackets' || canWriteBrackets);
 
   if (guardLoading) {
     return (
@@ -873,7 +877,7 @@ export default function CompetitionAdminPage() {
             )}
 
             {/* ── Brackets Tab ── */}
-            {activeTab === 'brackets' && (
+            {activeTab === 'brackets' && canWriteBrackets && (
               <div className="bg-white rounded-2xl border border-[hsl(var(--border))] overflow-hidden">
                 {filteredBrackets.length === 0 ? (
                   <div className="text-center py-16">

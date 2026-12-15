@@ -5,6 +5,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import {
   Eye, EyeOff, Globe, GitBranch, CalendarClock, Trophy, ListChecks, Loader2, RefreshCw,
@@ -115,7 +116,8 @@ const isPublished = (b: BracketSession): boolean => b.status === 'published' || 
 
 export default function ResultsVisibilityAdminPage() {
   const supabase = useMemo(() => createClient(), []);
-  const { user } = useAuth();
+  const { user, profile, isSuperAdmin } = useAuth();
+  const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
   const { toasts, addToast, removeToast } = useToast();
   const showToast = (message: string, type: 'success' | 'error' | 'warning') => addToast(type, message);
@@ -125,6 +127,7 @@ export default function ResultsVisibilityAdminPage() {
   const [loadingComps, setLoadingComps] = useState(true);
   const [loadingData, setLoadingData] = useState(false);
   const [tab, setTab] = useState<TabKey>('brackets');
+  const visibleTab: TabKey = !canWriteBrackets && tab === 'brackets' ? 'schedule' : tab;
 
   const [brackets, setBrackets] = useState<BracketSession[]>([]);
   const [matches, setMatches] = useState<ScheduleMatch[]>([]);
@@ -386,7 +389,7 @@ export default function ResultsVisibilityAdminPage() {
     { key: 'brackets', label: 'Brackets', icon: <GitBranch size={15} />, count: brackets.length },
     { key: 'schedule', label: 'Programme des combats', icon: <CalendarClock size={15} />, count: matches.length },
     { key: 'visibility', label: 'Visibilité publique', icon: <Eye size={15} /> },
-  ];
+  ].filter((item) => item.key !== 'brackets' || canWriteBrackets);
 
   if (guardLoading || !isAuthorized) {
     return (
@@ -469,10 +472,10 @@ export default function ResultsVisibilityAdminPage() {
               key={t.key}
               type="button"
               role="tab"
-              aria-selected={tab === t.key}
+              aria-selected={visibleTab === t.key}
               onClick={() => setTab(t.key)}
               className={`inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
-                tab === t.key
+                visibleTab === t.key
                   ? 'border-primary-600 text-primary-700' :'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
@@ -492,7 +495,7 @@ export default function ResultsVisibilityAdminPage() {
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
             Aucune compétition disponible.
           </div>
-        ) : tab === 'brackets' ? (
+        ) : visibleTab === 'brackets' ? (
           brackets.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
               <GitBranch className="mx-auto text-slate-300 mb-3" size={36} />
@@ -548,7 +551,7 @@ export default function ResultsVisibilityAdminPage() {
               })}
             </div>
           )
-        ) : tab === 'schedule' ? (
+        ) : visibleTab === 'schedule' ? (
           <div>
             <div className="flex flex-col sm:flex-row gap-3 mb-4">
               <div className="relative flex-1">

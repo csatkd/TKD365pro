@@ -3,6 +3,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useAuth } from '@/contexts/AuthContext';
+import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Trophy, Calendar, Users, GitBranch, Tag, Plus, Edit2, Trash2, X, Save, Search, Clock, CheckCircle2, Globe, Layers, Swords, Star, RefreshCw, ClipboardList, Settings, Lock, UserCheck, AlertTriangle, MessageSquare, ThumbsUp, ThumbsDown, RotateCcw, Shield, CreditCard, ChevronDown } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
@@ -1810,6 +1812,11 @@ const TABS: { key: ActiveTab; label: string; icon: React.ElementType }[] = [
 
 export default function AdminEventPanel() {
   const { loading: authLoading } = useStaffGuard();
+  const { profile, isSuperAdmin } = useAuth();
+  const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
+const visibleTabs = TABS.filter(
+  (tab) => !['brackets', 'workflow'].includes(tab.key) || canWriteBrackets,
+);
   const { toasts, removeToast } = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>('events');
   const [realtimeIndicator, triggerRealtime] = useRealtimeIndicator();
@@ -1883,7 +1890,7 @@ export default function AdminEventPanel() {
 
         {/* Tabs */}
         <div className="flex gap-1 p-1 bg-[hsl(var(--muted))] rounded-2xl mb-6 overflow-x-auto scrollbar-hide">
-          {TABS.map(tab => {
+          {visibleTabs.map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.key;
             return (
@@ -1908,7 +1915,7 @@ export default function AdminEventPanel() {
           {activeTab === 'events' && <EventsTab />}
           {activeTab === 'competitions' && <CompetitionsTab />}
           {activeTab === 'categories' && <CategoriesTab />}
-          {activeTab === 'brackets' && <BracketsTab />}
+          {activeTab === 'brackets' && canWriteBrackets && <BracketsTab />}
           {activeTab === 'registrations' && <RegistrationsTab />}
           {activeTab === 'review' && <RegistrationReviewTab />}
           {activeTab === 'workflow' && <WorkflowStateMachineTab competitions={competitions} />}

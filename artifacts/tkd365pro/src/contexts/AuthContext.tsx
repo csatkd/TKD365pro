@@ -17,6 +17,7 @@ export interface UserProfile {
   clubId: string | null;
   avatarUrl: string | null;
   isActive: boolean;
+  isAdmin: boolean;
   isSuperAdmin: boolean;
   createdAt: string;
   updatedAt: string;
@@ -182,6 +183,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         clubId: data.club_id,
         avatarUrl: data.avatar_url,
         isActive: data.is_active,
+        isAdmin: data.is_admin ?? false,
         isSuperAdmin: data.is_super_admin ?? false,
         createdAt: data.created_at,
         updatedAt: data.updated_at,

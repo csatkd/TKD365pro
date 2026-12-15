@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Trophy, Plus, Save, X, RefreshCw, Pencil, Trash2, Search, ChevronDown, ChevronUp, Swords, Star, Layers, Scale, BookOpen, UserCheck, GitBranch, Settings2, CheckCircle2, AlertCircle, Clock, Globe, FileText, Shield, Flag, Hash, ToggleLeft, ToggleRight, CalendarDays, MapPin, Building2, Timer, Calendar } from 'lucide-react';
 
@@ -177,7 +178,8 @@ const emptyCompForm = () => ({
 
 export default function CompetitionDesignPage() {
   useStaffGuard();
-  const { user } = useAuth();
+  const { user, profile, isSuperAdmin } = useAuth();
+  const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
   const supabase = createClient();
   const { showToast, toasts, removeToast } = useToast();
 
@@ -440,7 +442,7 @@ export default function CompetitionDesignPage() {
   // ─── Bracket Generation ────────────────────────────────────────────────────
 
   const generateBracket = async (cat: CompetitionCategory) => {
-    if (!selectedComp) return;
+    if (!selectedComp || !canWriteBrackets) return;
     setSaving(true);
     try {
       const existing = brackets.find(b => b.category_name === cat.name);
@@ -563,7 +565,7 @@ export default function CompetitionDesignPage() {
     { key: 'judges',      label: 'Juges',            icon: UserCheck, count: assignments.length },
     { key: 'rules',       label: 'Règles',           icon: BookOpen,  count: rules.length },
     { key: 'timeline',    label: 'Calendrier',       icon: CalendarDays, count: timeline.length },
-  ];
+  ].filter((tab) => tab.key !== 'brackets' || canWriteBrackets);
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
@@ -898,7 +900,7 @@ export default function CompetitionDesignPage() {
                 )}
 
                 {/* ── Brackets Tab ── */}
-                {activeTab === 'brackets' && (
+                {activeTab === 'brackets' && canWriteBrackets && (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-semibold text-gray-700">Génération des Tableaux</h3>

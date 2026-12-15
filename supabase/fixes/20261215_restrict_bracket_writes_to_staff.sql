@@ -1,4 +1,4 @@
--- PROPOSED: do not run until the user explicitly approves applying this fix.
+-- Applied to the connected Supabase database on 2026-12-15 with explicit approval.
 -- Limit authenticated writes to bracket storage to the existing staff predicate.
 -- Restrictive write policies intersect the existing broad permissive policies;
 -- SELECT access and public read policies remain unchanged.

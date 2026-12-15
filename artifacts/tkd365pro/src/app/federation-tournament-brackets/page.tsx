@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { createClient } from '@/lib/supabase/client';
 import { GitBranch, Trophy, Users, Plus, Trash2, CheckCircle2, Edit2, Shield, ChevronDown, ChevronUp, Activity, Hash, Loader2, X, Save, Play, RotateCcw, Swords, Star, Zap, Shuffle, Scale, ChevronRight, AlertCircle, Award, Search, BarChart2, Layers, Target, ArrowUpDown, TrendingUp } from 'lucide-react';
 
@@ -570,8 +571,7 @@ export default function FederationTournamentBracketsPage() {
 
   // ─── Render ───────────────────────────────────────────────────────────────
 
-  const userRole = profile?.role ?? '';
-  const isAllowed = ['federation', 'admin', 'staff', 'maitre'].includes(userRole);
+  const { isAuthorized: isAllowed } = useBracketWriteGuard();
 
   if (!isAllowed && !loading) {
     return (
