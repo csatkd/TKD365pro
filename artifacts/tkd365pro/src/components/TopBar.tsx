@@ -910,7 +910,7 @@ export default function TopBar() {
                   <Link
                     key={href}
                     href={href}
-                    className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 ${
+                    className={`hidden 2xl:flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 ${
                       active
                         ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
                     }`}
