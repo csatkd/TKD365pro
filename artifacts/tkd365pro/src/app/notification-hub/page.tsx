@@ -94,7 +94,7 @@ const priorityConfig: Record<NotifPriority, { label: string; color: string; dot:
 const roleRelevantTypes: Record<FederationRole, NotifType[]> = {
   federation: ['match_result', 'event_update', 'certification', 'role_action', 'designation', 'formation', 'competition', 'grade', 'payment', 'score', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'system_event', 'score_change', 'competition_update', 'bracket_update', 'admin_alert'],
   ligue:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'payment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'bracket_update', 'admin_alert'],
-  club:       ['match_result', 'event_update', 'competition', 'formation', 'payment', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'score_change', 'club_alert', 'bracket_update'],
+  club:       ['match_result', 'event_update', 'role_action', 'competition', 'formation', 'payment', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'score_change', 'club_alert', 'bracket_update'],
   coach:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'score_change', 'competition_update', 'coach_alert', 'bracket_update'],
   arbitre:    ['match_result', 'competition', 'designation', 'score', 'check_in_reminder', 'score_change', 'bracket_update'],
   maitre:     ['grade', 'certification', 'formation', 'event_update', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'system_event'],

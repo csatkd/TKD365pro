@@ -549,27 +549,76 @@ function AssignClubModal({ user, clubs, onClose, onSuccess }: AssignClubModalPro
     setLoading(true);
     try {
       const supabase = createClient();
-      const { data, error: dbErr } = await supabase
+      const targetClubId = clubId || null;
+      const { data: currentProfile, error: currentProfileError } = await supabase
         .from('user_profiles')
-        .update({ club_id: clubId || null })
+        .select('id, club_id')
         .eq('id', user.id)
         .eq('role', 'club')
+        .maybeSingle();
+
+      if (currentProfileError) throw currentProfileError;
+      if (!currentProfile) {
+        throw new Error('Le compte a changé ou vous ne pouvez pas modifier son club.');
+      }
+
+      const previousClubId = currentProfile.club_id ?? null;
+      if (previousClubId === targetClubId) {
+        success('Aucun changement : ce compte est déjà dans cet état.');
+        onSuccess();
+        setTimeout(onClose, 900);
+        return;
+      }
+
+      let updateQuery = supabase
+        .from('user_profiles')
+        .update({ club_id: targetClubId })
+        .eq('id', user.id)
+        .eq('role', 'club');
+
+      updateQuery = previousClubId
+        ? updateQuery.eq('club_id', previousClubId)
+        : updateQuery.is('club_id', null);
+
+      const { data, error: dbErr } = await updateQuery
         .select('id, club_id')
         .maybeSingle();
 
       if (dbErr) throw dbErr;
       if (!data) {
-        throw new Error('Le compte a changé ou vous ne pouvez pas modifier son club.');
+        throw new Error('Le rattachement a changé pendant la sauvegarde. Rechargez la fiche avant de réessayer.');
       }
 
       const selectedClub = clubs.find((club) => club.id === data.club_id);
+      const isAssigned = Boolean(data.club_id);
+      const { error: notificationError } = await supabase.from('notifications').insert({
+        user_id: user.id,
+        type: 'role_action',
+        priority: 'medium',
+        title: isAssigned
+          ? 'Changement de rattachement à un club'
+          : 'Accès aux données des clubs suspendu',
+        message: isAssigned
+          ? `La Fédération a associé votre compte au club « ${selectedClub?.name || 'club indiqué'} ». Votre accès est maintenant limité aux données de ce club.`
+          : 'La Fédération a retiré le rattachement de votre compte à un club. L’accès aux données des clubs est bloqué jusqu’à une nouvelle affectation.',
+        action_url: '/notification-hub',
+        action_label: 'Voir la notification',
+        is_read: false,
+      });
+
+      onSuccess();
+
+      if (notificationError) {
+        error('Le rattachement a été modifié, mais la notification n’a pas pu être enregistrée. Informez directement le compte concerné.');
+        return;
+      }
+
+      setTimeout(onClose, 900);
       success(
-        data.club_id
+        isAssigned
           ? `${user.fullName} associé(e) à ${selectedClub?.name || 'ce club'}`
           : `Club retiré pour ${user.fullName}; son accès reste bloqué`,
       );
-      onSuccess();
-      setTimeout(onClose, 900);
     } catch (err: any) {
       error(err?.message || 'Erreur lors de la mise à jour du club.');
     } finally {
