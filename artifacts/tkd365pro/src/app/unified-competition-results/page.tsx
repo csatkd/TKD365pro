@@ -408,7 +408,7 @@ export default function UnifiedCompetitionResultsPage() {
                   <div>
                     <h2 className="text-lg font-bold">{activeComp.name}</h2>
                     <p className="text-slate-300 text-sm mt-0.5">
-                      {new Date(activeComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                      {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(activeComp.date_start))}
                       {activeComp.city && ` — ${activeComp.city}`}
                       {activeComp.comp_type && ` · ${activeComp.comp_type}`}
                     </p>

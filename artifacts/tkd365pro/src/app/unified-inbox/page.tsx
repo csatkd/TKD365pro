@@ -120,7 +120,7 @@ function timeAgo(iso: string): string {
   const days = Math.floor(hrs / 24);
   if (days === 1) return 'hier';
   if (days < 7)   return `il y a ${days}j`;
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
 }
 
 function formatFullDate(iso: string): string {

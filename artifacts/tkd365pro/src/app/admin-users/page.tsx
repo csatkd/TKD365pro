@@ -422,7 +422,7 @@ export default function AdminUsersPage() {
   const pendingInvites = invitations.filter((i) => i.status === 'pending').length;
 
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+    new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-navy-50 via-white to-primary-50/20">

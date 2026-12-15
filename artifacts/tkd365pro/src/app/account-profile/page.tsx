@@ -178,7 +178,7 @@ export default function AccountProfilePage() {
   }
 
   function formatDate(iso: string) {
-    return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+    return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
   }
 
   function getDeviceIcon(ua?: string) {

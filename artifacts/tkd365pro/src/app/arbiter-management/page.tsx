@@ -1431,7 +1431,7 @@ export default function ArbiterManagementPage() {
                                 <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
                                   <div className="flex items-center gap-1.5">
                                     <Clock size={13} className="text-slate-400" />
-                                    {new Date(asgn.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                    {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(asgn.competition_date))}
                                   </div>
                                 </td>
                                 <td className="py-3 px-3 text-slate-500 text-xs">{asgn.location ?? '—'}</td>
@@ -1481,7 +1481,7 @@ export default function ArbiterManagementPage() {
                                 </div>
                                 <p className="text-sm text-slate-600">{ev.competition_name}</p>
                                 <p className="text-xs text-slate-400 mt-0.5">
-                                  {new Date(ev.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                                  {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(ev.competition_date))}
                                   {ev.evaluator_name && ` · Évalué par ${ev.evaluator_name}`}
                                 </p>
                               </div>

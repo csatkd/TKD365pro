@@ -470,7 +470,7 @@ export default function AthleteComprehensiveProfilePage() {
                                 {entry.exam_date && (
                                   <span className="text-xs text-slate-500 flex items-center gap-1">
                                     <Calendar size={10} />
-                                    {new Date(entry.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                    {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(entry.exam_date))}
                                   </span>
                                 )}
                               </div>
@@ -526,7 +526,7 @@ export default function AthleteComprehensiveProfilePage() {
                                   {sessionData?.exam_date && (
                                     <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                                       <Calendar size={10} />
-                                      {new Date(sessionData.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                      {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(sessionData.exam_date))}
                                     </p>
                                   )}
                                   {sessionData?.location && (
@@ -733,7 +733,7 @@ export default function AthleteComprehensiveProfilePage() {
                               {r.last_competition_date && (
                                 <div className="flex items-center gap-1 text-[10px] text-slate-400 ml-auto">
                                   <Calendar size={9} />
-                                  {new Date(r.last_competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                                  {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(r.last_competition_date))}
                                 </div>
                               )}
                             </div>

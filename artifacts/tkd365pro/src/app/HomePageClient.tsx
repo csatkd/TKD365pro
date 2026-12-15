@@ -45,7 +45,7 @@ interface PlatformStats {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatDate(d: string) {
-  return formatDateCI(d, { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDateCI(d);
 }
 
 const eventTypeConfig: Record<string, { icon: React.ElementType; color: string; bg: string; border: string }> = {

@@ -1349,9 +1349,7 @@ export default function TournamentMatchCalendarPage() {
                     <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center gap-2">
                       <Calendar size={15} className="text-blue-500" />
                       <span className="font-semibold text-slate-700 text-sm">
-                        {new Date(date + 'T00:00:00').toLocaleDateString('fr-FR', {
-                          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-                        })}
+                        {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(date + 'T00:00:00'))}
                       </span>
                       <span className="ml-auto text-xs text-slate-400">{byDate[date].length} match(s)</span>
                     </div>

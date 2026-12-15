@@ -860,8 +860,6 @@ export default function PersonalSettingsPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       {[
                         { value: 'DD/MM/YYYY', label: 'JJ/MM/AAAA', example: '16/04/2026' },
-                        { value: 'MM/DD/YYYY', label: 'MM/JJ/AAAA', example: '04/16/2026' },
-                        { value: 'YYYY-MM-DD', label: 'ISO 8601', example: '2026-04-16' },
                       ].map((df) => (
                         <button
                           key={df.value}

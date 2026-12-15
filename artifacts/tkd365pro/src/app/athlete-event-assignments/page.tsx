@@ -49,7 +49,7 @@ type FilterStatus = 'all' | 'upcoming' | 'ongoing' | 'completed';
 function fmtDate(d: string | null | undefined): string {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+    return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
   } catch {
     return d;
   }

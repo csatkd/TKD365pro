@@ -77,7 +77,7 @@ const STATUS_CONFIG = {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function formatDate(iso: string) {
   const d = new Date(iso);
-  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
 }
 function formatTime(iso: string) {
   const d = new Date(iso);

@@ -213,7 +213,7 @@ const SYSTEM_PREFERENCES: SystemPreference[] = [
   { key: 'audit_log_retention', label: 'Rétention Journal d\'Audit', description: 'Durée de conservation des journaux d\'audit', type: 'select', value: '12_months', options: ['3_months', '6_months', '12_months', '24_months', 'indefinite'], category: 'Sécurité' },
   { key: 'default_language', label: 'Langue par Défaut', description: 'Langue d\'interface par défaut', type: 'select', value: 'fr', options: ['fr', 'en', 'ar', 'es'], category: 'Général' },
   { key: 'timezone', label: 'Fuseau Horaire', description: 'Fuseau horaire de la fédération', type: 'select', value: 'Europe/Paris', options: ['Europe/Paris', 'UTC', 'America/New_York', 'Asia/Seoul'], category: 'Général' },
-  { key: 'date_format', label: 'Format de Date', description: 'Format d\'affichage des dates', type: 'select', value: 'DD/MM/YYYY', options: ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'], category: 'Général' },
+  { key: 'date_format', label: 'Format de Date', description: 'Format d\'affichage des dates', type: 'select', value: 'DD/MM/YYYY', options: ['DD/MM/YYYY'], category: 'Général' },
   { key: 'notifications_enabled', label: 'Notifications Activées', description: 'Activer le système de notifications global', type: 'toggle', value: true, category: 'Notifications' },
   { key: 'email_notifications', label: 'Notifications Email', description: 'Envoyer des notifications par email', type: 'toggle', value: true, category: 'Notifications' },
   { key: 'sms_notifications', label: 'Notifications SMS', description: 'Envoyer des notifications par SMS', type: 'toggle', value: false, category: 'Notifications' },

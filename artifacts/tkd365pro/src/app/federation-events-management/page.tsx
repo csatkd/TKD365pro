@@ -101,7 +101,7 @@ const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
 
 function formatDate(d?: string) {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
 }
 
 function formatDateRange(start: string, end?: string) {

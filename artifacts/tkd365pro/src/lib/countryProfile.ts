@@ -32,6 +32,9 @@ export function formatDateCI(
 
   return new Intl.DateTimeFormat(COUNTRY_PROFILE.locale, {
     timeZone: COUNTRY_PROFILE.timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
     ...options,
   }).format(date);
 }

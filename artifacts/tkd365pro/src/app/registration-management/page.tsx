@@ -120,7 +120,7 @@ const EMPTY_ATHLETE: AthleteForm = { full_name: '', email: '', tkd_code: '', rol
 
 function formatDate(d?: string | null) {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
 }
 
 function StatusBadge({ status }: { status: EntityStatus }) {
