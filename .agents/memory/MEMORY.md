@@ -8,3 +8,4 @@
 - [Pre-competition go/no-go](precompetition-go-no-go.md) — gates and checklist share live tables; failed reads block; weigh-in only for approved Kyorugi.
 - [Score entry role policy](score-entry-role-policy.md) — only active referees and super-admins may write match scores; staff manages only unscored pairings and tatami schedules.
 - [Federal ranking RPC schema](federal-ranking-rpc-schema.md) — test database-owned ranking functions against live result-table columns; frontend query audits cannot catch stored SQL drift.
+- [SheetJS vulnerability status](xlsx-security.md) — the official CDN release 0.20.3 is beyond both affected ranges; this app uses it for exports.
