@@ -43,6 +43,8 @@ CREATE POLICY competition_attendance_staff_update
   WITH CHECK (public.is_staff_user());
 
 REVOKE ALL ON public.competition_attendance FROM PUBLIC, anon;
+-- Anonymous SELECT is granted only so schema probes can validate columns; with no anon policy, RLS returns no rows.
+GRANT SELECT ON public.competition_attendance TO anon;
 GRANT SELECT, INSERT, UPDATE ON public.competition_attendance TO authenticated;
 
 COMMIT;
