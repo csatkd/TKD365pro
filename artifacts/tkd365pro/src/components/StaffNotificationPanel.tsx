@@ -210,17 +210,17 @@ export default function StaffNotificationPanel() {
       {/* Trigger button */}
       <button
         onClick={() => setOpen(!open)}
-        className={`relative flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-500 transition-all duration-150 border ${
+        className={`relative flex h-10 items-center gap-2 px-2.5 rounded-xl text-sm font-500 transition-all duration-150 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
           open
-            ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :'text-navy-600 hover:text-indigo-600 hover:bg-indigo-50 border-transparent hover:border-indigo-200'
+            ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-700 hover:bg-primary-50 border-transparent hover:border-primary-200'
         }`}
         aria-label="Panneau de notifications staff"
         aria-expanded={open}
       >
-        <ClipboardList size={15} className={pulse ? 'text-indigo-600 animate-pulse' : ''} />
+        <ClipboardList size={15} className={pulse ? 'text-primary-600 animate-pulse' : ''} />
         <span className="hidden sm:inline text-xs font-600">Revue</span>
         {totalBadge > 0 && (
-          <span className="min-w-[18px] h-[18px] px-1 bg-indigo-600 rounded-full text-white text-[10px] font-700 flex items-center justify-center leading-none">
+          <span className="min-w-[18px] h-[18px] px-1 bg-primary-600 rounded-full text-white text-[10px] font-700 flex items-center justify-center leading-none">
             {totalBadge > 99 ? '99+' : totalBadge}
           </span>
         )}
@@ -233,9 +233,9 @@ export default function StaffNotificationPanel() {
       {open && (
         <div className="absolute right-0 top-full mt-2 w-[340px] max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl border border-navy-200 shadow-xl z-50 overflow-hidden animate-fade-in">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-navy-100 bg-gradient-to-r from-indigo-50 to-white flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-navy-100 bg-gradient-to-r from-primary-50 to-white flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Bell size={14} className="text-indigo-600" />
+              <Bell size={14} className="text-primary-600" />
               <p className="text-sm font-700 text-navy-800">Notifications Staff</p>
               {pulse && (
                 <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-600 border border-green-200">

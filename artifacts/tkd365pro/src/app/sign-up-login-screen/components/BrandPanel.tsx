@@ -29,10 +29,10 @@ export default function BrandPanel() {
         <div className="relative z-10">
           {/* Logo row */}
           <div className="flex items-center gap-3 mb-5">
-            <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={40} />
+            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={36} />
             <div>
-              <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
-              <p className="text-xs text-navy-200 mt-0.5">Précision & Contrôle</p>
+              <span className="font-display font-800 text-xl text-white tracking-tight">TKD365 pro</span>
+              <p className="text-xs text-navy-200 mt-0.5 tracking-wide">Compétitions · Grades · Clubs</p>
             </div>
           </div>
 
@@ -82,10 +82,10 @@ export default function BrandPanel() {
         <div className="relative z-10 p-10 xl:p-14">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-12">
-            <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={44} />
+            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={36} />
             <div>
-              <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
-              <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie</p>
+              <span className="font-display font-800 text-xl text-white tracking-tight">TKD365 pro</span>
+              <p className="text-xs text-navy-200 mt-0.5 tracking-wide">Compétitions · Grades · Clubs</p>
             </div>
           </div>
 

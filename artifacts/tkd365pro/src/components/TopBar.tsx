@@ -882,7 +882,7 @@ export default function TopBar() {
       >
         Aller au contenu principal
       </a>
-      <header className="sticky top-0 z-50 w-full border-b border-navy-200/70 bg-white/96 backdrop-blur-md shadow-sm" suppressHydrationWarning>
+      <header className="sticky top-0 z-50 w-full border-b border-navy-200/70 bg-white/95 backdrop-blur-md shadow-sm" suppressHydrationWarning>
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-10" suppressHydrationWarning>
           <div className="flex items-center h-16 gap-2 lg:gap-4" suppressHydrationWarning>
 
@@ -910,7 +910,7 @@ export default function TopBar() {
                   <Link
                     key={href}
                     href={href}
-                    className={`hidden 2xl:flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 ${
+                    className={`hidden 2xl:flex h-10 shrink-0 items-center gap-1.5 px-3 rounded-xl text-sm font-500 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
                       active
                         ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
                     }`}
@@ -927,7 +927,7 @@ export default function TopBar() {
               <div className="relative shrink-0 ml-1">
                 <button
                   onClick={() => setNavOpen(!navOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border ${
+                  className={`flex h-10 items-center gap-1.5 px-3 rounded-xl text-sm font-500 transition-all duration-150 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
                     navOpen
                       ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50 border-transparent hover:border-navy-200'
                   }`}
@@ -946,7 +946,7 @@ export default function TopBar() {
                       <p className="text-xs font-700 uppercase tracking-widest text-navy-500">Navigation complète</p>
                       <button
                         onClick={() => setNavOpen(false)}
-                        className="p-1 rounded-lg hover:bg-navy-200 text-navy-400 transition-colors"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-navy-100 text-navy-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                         aria-label="Fermer"
                       >
                         <X size={14} />
@@ -996,7 +996,7 @@ export default function TopBar() {
               {/* Search — desktop */}
               <button
                 onClick={() => setSearchOpen(true)}
-                className="hidden md:flex items-center gap-2 px-3 py-2 rounded-lg bg-navy-50 border border-navy-200/60 text-navy-500 text-sm hover:bg-navy-100 hover:border-navy-300 transition-all duration-150"
+                className="hidden md:flex h-10 items-center gap-2 px-3 rounded-xl bg-navy-50 border border-navy-200/70 text-navy-600 text-sm hover:bg-navy-100 hover:border-navy-300 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                 aria-label="Rechercher"
               >
                 <Search size={14} />
@@ -1007,7 +1007,7 @@ export default function TopBar() {
               {/* Search — mobile */}
               <button
                 onClick={() => setSearchOpen(true)}
-                className="flex md:hidden items-center justify-center w-9 h-9 rounded-lg hover:bg-navy-50 text-navy-500 transition-all duration-150"
+                className="flex md:hidden h-10 w-10 items-center justify-center rounded-xl hover:bg-navy-50 text-navy-600 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Rechercher"
               >
                 <Search size={17} />
@@ -1032,7 +1032,7 @@ export default function TopBar() {
               <div className="relative" ref={notifRef}>
                 <button
                   onClick={() => setNotifOpen(!notifOpen)}
-                  className={`relative w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-150 ${
+                  className={`relative h-10 w-10 flex items-center justify-center rounded-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                     notifOpen ? 'bg-primary-50 text-primary-600' : 'hover:bg-navy-50 text-navy-500'
                   }`}
                   aria-label={`Notifications${mounted && unreadCount > 0 ? ` (${unreadCount} non lues)` : ''}`}
@@ -1108,12 +1108,12 @@ export default function TopBar() {
               {/* User menu / Login CTA — stable placeholder until mounted */}
               <div className="hidden sm:block" suppressHydrationWarning>
                 {!mounted ? (
-                  <div className="w-[88px] h-[34px]" aria-hidden="true" />
+              <div className="w-[88px] h-10" aria-hidden="true" />
                 ) : !loading && user ? (
                   <div className="relative" ref={userMenuRef}>
                     <button
                       onClick={() => setUserMenuOpen(!userMenuOpen)}
-                      className={`hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl border transition-all duration-150 ${
+                      className={`hidden sm:flex h-10 items-center gap-2 px-2.5 rounded-xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 ${
                         userMenuOpen
                           ? 'bg-navy-50 border-navy-300' :'border-navy-200 hover:bg-navy-50 hover:border-navy-300'
                       }`}
@@ -1202,20 +1202,20 @@ export default function TopBar() {
                 ) : !loading ? (
                   <Link
                     href="/sign-up-login-screen"
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all duration-150 active:scale-95 shadow-sm"
+                    className="flex h-10 items-center gap-1.5 px-4 rounded-xl gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all duration-150 active:scale-[0.98] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                   >
                     <Shield size={14} />
                     Connexion
                   </Link>
                 ) : (
-                  <div className="w-[88px] h-[34px]" aria-hidden="true" />
+                  <div className="w-[88px] h-10" aria-hidden="true" />
                 )}
               </div>
 
               {/* Mobile hamburger */}
               <button
                 onClick={() => setMobileOpen(!mobileOpen)}
-                className={`lg:hidden w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-150 ${
+                className={`lg:hidden h-10 w-10 flex items-center justify-center rounded-xl transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                   mobileOpen ? 'bg-navy-100 text-navy-700' : 'hover:bg-navy-50 text-navy-500'
                 }`}
                 aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
@@ -1244,14 +1244,14 @@ export default function TopBar() {
             aria-label="Menu de navigation"
           >
             {/* Drawer header */}
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-navy-100 bg-white shrink-0">
+            <div className="flex min-h-16 items-center justify-between px-4 py-3 border-b border-navy-100 bg-white shrink-0">
               <Link href="/home-dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
-                <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={30} />
-                <span className="font-display font-800 text-lg tracking-tight text-gradient-og">TKD365 pro</span>
+                <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={34} />
+                <span className="font-display font-800 text-xl tracking-tight text-gradient-og">TKD365 pro</span>
               </Link>
               <button
                 onClick={() => setMobileOpen(false)}
-                className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-navy-100 text-navy-500 transition-colors"
+                className="h-10 w-10 flex items-center justify-center rounded-xl hover:bg-navy-100 text-navy-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 aria-label="Fermer le menu"
               >
                 <X size={18} />
