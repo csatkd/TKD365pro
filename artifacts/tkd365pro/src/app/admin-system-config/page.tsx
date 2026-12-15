@@ -6,6 +6,7 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { Palette, Settings2, Plug, Save, RefreshCw, Upload, Eye, EyeOff, ToggleLeft, ToggleRight, Mail, BarChart2, Bot, AlertCircle, Globe, Shield, Zap, Image, Type, Droplets, ChevronDown, ChevronUp, CheckCircle, XCircle, Info, ExternalLink,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import LoginBackgroundEditor from './components/LoginBackgroundEditor';
 
 
 export const dynamic = 'force-dynamic';
@@ -314,6 +315,8 @@ function BrandingTab({ config, setConfig }: {
           </div>
         </div>
       </SectionCard>
+
+      <LoginBackgroundEditor />
 
       {/* Colors */}
       <SectionCard title="Palette de Couleurs" icon={Droplets} accent="violet">

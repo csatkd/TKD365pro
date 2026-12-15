@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import AppLogo from '@/components/ui/AppLogo';
 import { Trophy, Award, BookOpen, Users } from 'lucide-react';
+import { getLoginBackgroundUrl } from '@/lib/loginBackground';
 
 
 const features = [
@@ -18,11 +19,28 @@ const stats = [
 
 
 export default function BrandPanel() {
+  const [loginBackground, setLoginBackground] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getLoginBackgroundUrl()
+      .then(url => { if (active) setLoginBackground(url); })
+      .catch(() => { if (active) setLoginBackground(null); });
+    return () => { active = false; };
+  }, []);
+
   return (
     <>
       {/* Mobile / Tablet top banner */}
       <div className="lg:hidden relative overflow-hidden gradient-navy py-8 px-6 sm:px-10">
         <div className="absolute inset-0" aria-hidden="true">
+          {loginBackground && (
+            <div
+              className="absolute inset-0 opacity-20"
+              style={{ backgroundImage: `url("${loginBackground}")`, backgroundPosition: 'center', backgroundSize: 'cover' }}
+            />
+          )}
+          {loginBackground && <div className="absolute inset-0 bg-navy-950/45" />}
           <div className="absolute top-0 left-0 w-64 h-64 bg-primary-500/20 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
           <div className="absolute bottom-0 right-0 w-48 h-48 bg-secondary-600/15 rounded-full blur-3xl translate-x-1/4 translate-y-1/4" />
         </div>
@@ -60,6 +78,13 @@ export default function BrandPanel() {
         {/* Background gradient */}
         <div className="absolute inset-0 gradient-navy" aria-hidden="true" />
         <div className="absolute inset-0" aria-hidden="true">
+          {loginBackground && (
+            <div
+              className="absolute inset-0 opacity-20"
+              style={{ backgroundImage: `url("${loginBackground}")`, backgroundPosition: 'center', backgroundSize: 'cover' }}
+            />
+          )}
+          {loginBackground && <div className="absolute inset-0 bg-navy-950/45" />}
           <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-primary-500/20 rounded-full blur-3xl -translate-x-1/3 -translate-y-1/3" />
           <div className="absolute bottom-0 right-0 w-[400px] h-[400px] bg-secondary-600/15 rounded-full blur-3xl translate-x-1/4 translate-y-1/4" />
           <div className="absolute top-1/2 left-1/2 w-72 h-72 bg-primary-400/10 rounded-full blur-2xl -translate-x-1/2 -translate-y-1/2" />
