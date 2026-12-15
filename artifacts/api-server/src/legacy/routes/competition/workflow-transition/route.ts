@@ -392,7 +392,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ── Vérification du rôle — seuls federation, ligue, super_admin peuvent déclencher une transition ──
+    // ── Rôle requis pour déclencher une transition ───────────────────────────
     const { data: userProfile } = await supabase
       .from('user_profiles')
       .select('role, is_super_admin')
@@ -410,6 +410,40 @@ export async function POST(req: NextRequest) {
           error: `Accès refusé — seuls les rôles fédération, ligue et super_admin peuvent déclencher une transition de workflow. Votre rôle : ${userRole ?? 'inconnu'}`,
         },
         { status: 403 }
+      );
+    }
+
+    const canForceTransition =
+      isSuperAdmin || userRole === 'super_admin' || userRole === 'federation';
+    const forceRequested = force === true;
+
+    if (forceRequested && !canForceTransition) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Accès refusé — le forçage est réservé aux rôles fédération et super_admin.',
+        },
+        { status: 403 }
+      );
+    }
+
+    if (forceRequested && (!notes || !notes.trim())) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Une justification est obligatoire pour forcer une transition.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (forceRequested && (target_phase === 'published' || target_phase === 'archived')) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Le forçage est interdit pour la publication et l’archivage.',
+        },
+        { status: 400 }
       );
     }
 
@@ -495,7 +529,7 @@ export async function POST(req: NextRequest) {
     const phaseConfig = PHASE_CONFIG[currentPhase];
     const isAllowedForward = phaseConfig.allowedNext.includes(target_phase);
     const isAllowedBack = phaseConfig.allowedPrev.includes(target_phase);
-    const allowForce = Boolean(force) && target_phase !== 'published' && target_phase !== 'archived';
+    const allowForce = forceRequested && canForceTransition;
 
     if (!isAllowedForward && !isAllowedBack && !allowForce) {
       const allowed = [...phaseConfig.allowedNext, ...phaseConfig.allowedPrev]
@@ -568,6 +602,11 @@ export async function POST(req: NextRequest) {
       metadata: {
         user_email: user.email ?? '',
         completed_steps_after: newCompletedSteps,
+        ...(forceRequested ? {
+          forced: true,
+          forced_by_role: isSuperAdmin ? 'super_admin' : userRole,
+          force_reason: notes!.trim(),
+        } : {}),
       },
     });
 

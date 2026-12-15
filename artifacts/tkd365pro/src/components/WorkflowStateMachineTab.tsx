@@ -82,12 +82,13 @@ interface TransitionModalProps {
   from: CompetitionPhase;
   to: CompetitionPhase;
   stats: CompetitionWorkflowStats;
+  canForce: boolean;
   onConfirm: (notes: string, force: boolean) => void;
   onCancel: () => void;
   loading: boolean;
 }
 
-function TransitionModal({ from, to, stats, onConfirm, onCancel, loading }: TransitionModalProps) {
+function TransitionModal({ from, to, stats, canForce, onConfirm, onCancel, loading }: TransitionModalProps) {
   const [notes, setNotes] = useState('');
   const [force, setForce] = useState(false);
   const guardResult = evaluateGuards(from, to, stats);
@@ -141,28 +142,36 @@ function TransitionModal({ from, to, stats, onConfirm, onCancel, loading }: Tran
               <p className="text-xs text-red-600">
                 {guardResult.blockingFailures.map(f => f.label).join(' · ')}
               </p>
-              <label className="flex items-center gap-2 mt-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={force}
-                  onChange={e => setForce(e.target.checked)}
-                  className="w-4 h-4 rounded border-red-300 text-red-600 focus:ring-red-500"
-                />
-                <span className="text-xs text-red-700 font-medium">
-                  Forcer la transition (admin uniquement — contourne les guards bloquants)
-                </span>
-              </label>
+              {canForce ? (
+                <label className="flex items-center gap-2 mt-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={force}
+                    onChange={e => setForce(e.target.checked)}
+                    className="w-4 h-4 rounded border-red-300 text-red-600 focus:ring-red-500"
+                  />
+                  <span className="text-xs text-red-700 font-medium">
+                    Forcer la transition (Fédération ou super admin)
+                  </span>
+                </label>
+              ) : (
+                <p className="mt-3 text-xs text-red-700 font-medium">
+                  Le forçage est réservé aux rôles Fédération et super admin.
+                </p>
+              )}
             </div>
           )}
 
           {/* Notes */}
           <div>
             <label className="text-xs font-semibold text-slate-500 uppercase tracking-wide block mb-1.5">
-              Notes de transition <span className="text-slate-400 font-normal">(optionnel)</span>
+              {force ? 'Justification obligatoire du forçage' : 'Notes de transition'}
+              {!force && <span className="text-slate-400 font-normal"> (optionnel)</span>}
             </label>
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
+              required={force}
               rows={2}
               placeholder="Raison de la transition, observations..."
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 resize-none"
@@ -181,7 +190,7 @@ function TransitionModal({ from, to, stats, onConfirm, onCancel, loading }: Tran
           </button>
           <button
             onClick={() => onConfirm(notes, force)}
-            disabled={loading || (!guardResult.canTransition && !force)}
+            disabled={loading || (!guardResult.canTransition && !force) || (force && !notes.trim())}
             className={`inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               isForward
                 ? 'bg-blue-600 hover:bg-blue-700' :'bg-amber-500 hover:bg-amber-600'
@@ -854,6 +863,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
   const supabase = createClient();
 
   const [selectedCompId, setSelectedCompId] = useState<string>('');
+  const [canForceTransition, setCanForceTransition] = useState(false);
   const [currentPhase, setCurrentPhase] = useState<CompetitionPhase>('draft');
   const [stats, setStats] = useState<CompetitionWorkflowStats>({});
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
@@ -865,6 +875,40 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
   const [autoSeedResult, setAutoSeedResult] = useState<AutoSeedResult | null>(null);
   const [autoTatamiResult, setAutoTatamiResult] = useState<AutoTatamiResult | null>(null);
   const [showAutoAdvance, setShowAutoAdvance] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let permissionRequest = 0;
+    const loadForcePermission = async (userId: string | null) => {
+      const request = ++permissionRequest;
+      setCanForceTransition(false);
+      if (!userId) return;
+      const { data: profile, error } = await supabase
+        .from('user_profiles')
+        .select('role, is_super_admin')
+        .eq('id', userId)
+        .maybeSingle();
+      if (!active || request !== permissionRequest || error) return;
+      setCanForceTransition(
+        profile?.role === 'federation' ||
+        profile?.role === 'super_admin' ||
+        profile?.is_super_admin === true,
+      );
+    };
+    void supabase.auth.getUser().then(({ data: { user } }) => {
+      if (active) void loadForcePermission(user?.id ?? null);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCanForceTransition(false);
+      setTimeout(() => {
+        void loadForcePermission(session?.user.id ?? null);
+      }, 0);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
 
   // ── Load workflow state ───────────────────────────────────────────────────
   const loadWorkflowState = useCallback(async (compId: string) => {
@@ -1335,6 +1379,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
           from={modal.from}
           to={modal.to}
           stats={stats}
+          canForce={canForceTransition}
           onConfirm={handleTransition}
           onCancel={() => setModal(null)}
           loading={transitioning}

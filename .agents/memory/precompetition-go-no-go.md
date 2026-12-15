@@ -10,3 +10,9 @@ Weigh-in applies only to approved Kyorugi entries (`athlete_competition_entries.
 **Why:** the old gates queried non-existent tables and swallowed errors, so failed reads became 0 and some guards passed silently.
 
 **How to apply:** when adding or changing a gate, update the server route, the shared state machine copy (web and api-server copies are identical), and the checklist together.
+
+Only federation and super_admin accounts may request a forced phase transition. The API must enforce this regardless of the UI, and every forced transition must include a written reason saved in the workflow audit log. Publication and archiving cannot be forced.
+
+**Why:** the product owner chose a narrow override policy so a league-level account cannot bypass lifecycle checks, and the reason remains attributable for review.
+
+**How to apply:** keep the UI role affordance in sync, but treat the API's role check and required reason as the security boundary.
