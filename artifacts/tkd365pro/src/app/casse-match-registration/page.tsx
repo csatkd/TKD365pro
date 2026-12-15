@@ -569,7 +569,7 @@ export default function CasseMatchRegistrationPage() {
       const { error } = await supabase.from('casse_registrations').insert(rows);
       if (error) throw error;
 
-      showToast(`${rows.length} inscription(s) Cassé soumise(s) avec succès !`, 'success');
+      showToast(`${rows.length} inscription(s) Casse soumise(s) avec succès !`, 'success');
       setEntries([emptyEntry()]);
       await loadSubmittedRegs();
       setActiveTab('history');
@@ -596,7 +596,7 @@ export default function CasseMatchRegistrationPage() {
               <Zap size={20} className="text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-extrabold text-navy-900">Inscription Cassé</h1>
+              <h1 className="text-2xl font-extrabold text-navy-900">Inscription Casse</h1>
               <p className="text-sm text-navy-500">Formulaire d'inscription — catégorie de poids, grade de ceinture, niveau de difficulté, coach & paiement</p>
             </div>
           </div>

@@ -469,7 +469,7 @@ export default function StaffCasseScoringPage() {
                 <div className="p-2 rounded-xl bg-orange-500/20 border border-orange-500/30">
                   <Zap size={20} className="text-orange-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Saisie Scores Cassé — Staff</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Saisie Scores Casse — Staff</h1>
                 <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-600 ${realtimeConnected ? 'bg-green-500/20 text-green-300' : 'bg-red-500/20 text-red-300'}`}>
                   {realtimeConnected ? <Wifi size={11} /> : <WifiOff size={11} />}
                   {realtimeConnected ? 'Temps réel' : 'Hors ligne'}
@@ -512,7 +512,7 @@ export default function StaffCasseScoringPage() {
         {!selectedCompId ? (
           <div className="bg-white rounded-2xl border border-navy-100 p-12 text-center">
             <Zap size={40} className="text-navy-200 mx-auto mb-3" />
-            <p className="text-navy-500 font-600">Sélectionnez une compétition Cassé pour commencer</p>
+            <p className="text-navy-500 font-600">Sélectionnez une compétition Casse pour commencer</p>
           </div>
         ) : loading ? (
           <div className="flex items-center justify-center py-20">

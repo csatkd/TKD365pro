@@ -153,7 +153,7 @@ const DISCIPLINE_CONFIG = {
     description: 'Formes — Matchs par grade ceinture',
   },
   casse: {
-    label: 'Cassé',
+    label: 'Casse',
     icon: <Zap size={16} />,
     color: 'purple',
     gradient: 'from-purple-600 to-pink-600',
@@ -161,7 +161,7 @@ const DISCIPLINE_CONFIG = {
     border: 'border-purple-200',
     badge: 'bg-purple-100 text-purple-700',
     activeBg: 'bg-purple-600',
-    description: 'Cassé — Matchs par difficulté',
+    description: 'Casse — Matchs par difficulté',
   },
 };
 
@@ -1219,7 +1219,7 @@ export default function SpectatorBracketViewPage() {
             </div>
             <div>
               <h1 className="text-base font-extrabold text-slate-800 leading-tight">Vue Spectateur</h1>
-              <p className="text-xs text-slate-400">Brackets en temps réel — Kyorugi · Poomsae · Cassé</p>
+              <p className="text-xs text-slate-400">Brackets en temps réel — Kyorugi · Poomsae · Casse</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1509,7 +1509,7 @@ export default function SpectatorBracketViewPage() {
           <div className="flex items-center gap-4 text-xs text-slate-400">
             <Link href="/kyorugi-spectator-view" className="hover:text-slate-600 transition-colors">Kyorugi Live</Link>
             <Link href="/poomsae-spectator-view" className="hover:text-slate-600 transition-colors">Poomsae Live</Link>
-            <Link href="/casse-spectator-view" className="hover:text-slate-600 transition-colors">Cassé Live</Link>
+            <Link href="/casse-spectator-view" className="hover:text-slate-600 transition-colors">Casse Live</Link>
           </div>
         </div>
       </footer>

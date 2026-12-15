@@ -222,7 +222,7 @@ const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
 const COMP_TYPE_CONFIG: Record<CompType, { label: string; color: string; bg: string; border: string; icon: React.ElementType; accent: string }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', icon: Swords, accent: 'bg-red-600' },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: Star, accent: 'bg-violet-600' },
-  Casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap, accent: 'bg-amber-500' },
+  Casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap, accent: 'bg-amber-500' },
 };
 
 const COMP_STATUS_CONFIG: Record<CompStatus, { label: string; color: string }> = {
@@ -934,7 +934,7 @@ export default function StaffPanelPage() {
                     <option value="all">Toutes disciplines</option>
                     <option value="Kyorugi">Kyorugi</option>
                     <option value="Poomsae">Poomsae</option>
-                    <option value="Casse">Cassé</option>
+                    <option value="Casse">Casse</option>
                   </select>
                   <select value={regCompFilter} onChange={e => setRegCompFilter(e.target.value)} className="border border-navy-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
                     <option value="all">Toutes compétitions</option>

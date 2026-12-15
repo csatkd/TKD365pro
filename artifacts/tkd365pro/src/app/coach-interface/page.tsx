@@ -96,7 +96,7 @@ const beltColors: Record<string, string> = {
 const disciplineConfig: Record<string, { icon: React.ElementType; color: string; bg: string; label: string }> = {
   Kyorugi: { icon: Swords, color: 'text-red-600', bg: 'bg-red-50', label: 'Kyorugi' },
   Poomsae: { icon: Star, color: 'text-purple-600', bg: 'bg-purple-50', label: 'Poomsae' },
-  Cassé: { icon: Target, color: 'text-orange-600', bg: 'bg-orange-50', label: 'Cassé' },
+  Cassé: { icon: Target, color: 'text-orange-600', bg: 'bg-orange-50', label: 'Casse' },
   Mixte: { icon: Activity, color: 'text-indigo-600', bg: 'bg-indigo-50', label: 'Mixte' },
 };
 
@@ -619,7 +619,7 @@ export default function CoachInterfacePage() {
                           className="px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                         >
                           <option value="all">Toutes disciplines</option>
-                          {['Kyorugi', 'Poomsae', 'Cassé'].map(d => <option key={d} value={d}>{d}</option>)}
+                          {['Kyorugi', 'Poomsae', 'Cassé'].map(d => <option key={d} value={d}>{d === 'Cassé' ? 'Casse' : d}</option>)}
                         </select>
                         <select
                           value={rosterBelt}
@@ -727,7 +727,7 @@ export default function CoachInterfacePage() {
                           className="px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                         >
                           <option value="all">Toutes disciplines</option>
-                          {['Kyorugi', 'Poomsae', 'Cassé'].map(d => <option key={d} value={d}>{d}</option>)}
+                          {['Kyorugi', 'Poomsae', 'Cassé'].map(d => <option key={d} value={d}>{d === 'Cassé' ? 'Casse' : d}</option>)}
                         </select>
                       </div>
                       <p className="text-sm text-gray-500">{filteredSchedule.length} compétition(s)</p>
@@ -893,7 +893,7 @@ export default function CoachInterfacePage() {
                           className="px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
                         >
                           <option value="all">Toutes disciplines</option>
-                          {['Kyorugi', 'Poomsae', 'Cassé'].map(d => <option key={d} value={d}>{d}</option>)}
+                          {['Kyorugi', 'Poomsae', 'Cassé'].map(d => <option key={d} value={d}>{d === 'Cassé' ? 'Casse' : d}</option>)}
                         </select>
                       </div>
                       <p className="text-sm text-gray-500">{filteredMetrics.length} athlète(s) · triés par taux de victoire</p>

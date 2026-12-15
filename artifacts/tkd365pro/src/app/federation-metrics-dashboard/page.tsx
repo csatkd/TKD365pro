@@ -340,7 +340,7 @@ export default function FederationMetricsDashboard() {
                 {disciplinePieData.map((d, i) => (
                   <span key={i} className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: DISCIPLINE_COLORS[d.name] || '#94a3b8' }} />
-                    <span className="text-gray-600">{d.name}: <strong>{d.value}</strong></span>
+                    <span className="text-gray-600">{d.name === 'Cassé' ? 'Casse' : d.name}: <strong>{d.value}</strong></span>
                   </span>
                 ))}
               </div>

@@ -81,7 +81,7 @@ interface ArbiterWithStatus extends Arbiter {
 const DISCIPLINES: { id: Discipline; label: string; color: string; bg: string; border: string }[] = [
   { id: 'kyorugi', label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
   { id: 'poomsae', label: 'Poomsae', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
-  { id: 'casse', label: 'Cassé', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
+  { id: 'casse', label: 'Casse', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
   { id: 'mixte', label: 'Mixte', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
 ];
 

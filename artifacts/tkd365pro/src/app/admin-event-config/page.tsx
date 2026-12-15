@@ -108,7 +108,7 @@ const BRACKET_TYPES = [
   { value: 'double_elimination', label: 'Double élimination', desc: 'Deux défaites pour être éliminé' },
   { value: 'round_robin', label: 'Round Robin', desc: 'Chaque participant affronte tous les autres' },
   { value: 'pools_elimination', label: 'Poules + Élimination', desc: 'Phase de poules puis élimination directe' },
-  { value: 'ranked_individual', label: 'Individuel classé', desc: 'Classement par scores cumulés (Poomsae/Cassé)' },
+  { value: 'ranked_individual', label: 'Individuel classé', desc: 'Classement par scores cumulés (Poomsae/Casse)' },
 ];
 
 const AGE_GROUPS = ['Pupille', 'Benjamin', 'Minime', 'Cadet', 'Junior', 'Senior', 'Vétéran', 'Mixte'];

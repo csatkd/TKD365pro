@@ -101,10 +101,10 @@ const regStatusConfig: Record<string, { label: string; color: string; bg: string
 const disciplineConfig: Record<string, { label: string; color: string; bg: string; icon: React.ComponentType<React.SVGProps<SVGSVGElement>> }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', icon: Swords },
   poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', icon: Star },
-  casse: { label: 'Cassé', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target },
+  casse: { label: 'Casse', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target },
   Kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', icon: Swords },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', icon: Star },
-  Casse: { label: 'Cassé', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target },
+  Casse: { label: 'Casse', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target },
 };
 
 const compStatusConfig: Record<string, { label: string; color: string; bg: string }> = {

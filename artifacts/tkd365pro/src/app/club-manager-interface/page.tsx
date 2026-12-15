@@ -567,7 +567,7 @@ export default function ClubManagerInterfacePage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="kyorugi">Kyorugi</option>
                   <option value="poomsae">Poomsae</option>
-                  <option value="casse">Cassé</option>
+                  <option value="casse">Casse</option>
                 </select>
               )}
               {(activeTab === 'athletes' || activeTab === 'revenue') && (
@@ -969,7 +969,7 @@ function DisciplineBadge({ discipline }: { discipline: string | null }) {
   const map: Record<string, { label: string; color: string; bg: string }> = {
     kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-100' },
     poomsae: { label: 'Poomsae', color: 'text-blue-700',   bg: 'bg-blue-100' },
-    casse:   { label: 'Cassé',   color: 'text-purple-700', bg: 'bg-purple-100' },
+    casse:   { label: 'Casse',   color: 'text-purple-700', bg: 'bg-purple-100' },
   };
   const cfg = map[discipline.toLowerCase()] || { label: discipline, color: 'text-navy-700', bg: 'bg-navy-100' };
   return (

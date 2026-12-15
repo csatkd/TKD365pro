@@ -539,7 +539,7 @@ export default function MemberDashboardPage() {
                   {[
                     { label: 'Kyorugi', points: federalRanking.kyorugi_points, color: 'border-primary-200 bg-primary-50', text: 'text-primary-700' },
                     { label: 'Poomsae', points: federalRanking.poomsae_points, color: 'border-amber-200 bg-amber-50', text: 'text-amber-700' },
-                    { label: 'Cassé',   points: federalRanking.casse_points,   color: 'border-purple-200 bg-purple-50', text: 'text-purple-700' },
+                    { label: 'Casse',   points: federalRanking.casse_points,   color: 'border-purple-200 bg-purple-50', text: 'text-purple-700' },
                   ].map(d => (
                     <div key={d.label} className={`rounded-xl border p-4 ${d.color}`}>
                       <div className="text-xs font-medium text-gray-500 mb-1">{d.label}</div>

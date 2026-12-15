@@ -67,7 +67,7 @@ const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
 const COMP_TYPE_CONFIG: Record<CompType, { label: string; color: string; bg: string; icon: React.ElementType }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50 border-red-200', icon: Swords },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50 border-violet-200', icon: Star },
-  Casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200',  icon: Zap },
+  Casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200',  icon: Zap },
 };
 
 const STATUS_CONFIG: Record<CompStatus, { label: string; color: string }> = {
@@ -720,7 +720,7 @@ export default function FederationCompetitionsPage() {
               { label: 'Publiées', value: stats.published, color: 'text-emerald-700', bg: 'bg-emerald-50' },
               { label: 'Kyorugi', value: stats.kyorugi, color: 'text-red-700', bg: 'bg-red-50' },
               { label: 'Poomsae', value: stats.poomsae, color: 'text-violet-700', bg: 'bg-violet-50' },
-              { label: 'Cassé', value: stats.casse, color: 'text-amber-700', bg: 'bg-amber-50' },
+              { label: 'Casse', value: stats.casse, color: 'text-amber-700', bg: 'bg-amber-50' },
             ].map(s => (
               <div key={s.label} className={`${s.bg} rounded-xl border border-slate-200 p-3 sm:p-4 text-center`}>
                 <p className={`text-xl sm:text-2xl font-bold ${s.color}`}>{s.value}</p>

@@ -68,7 +68,7 @@ interface MatchPairing {
   notes: string;
   // Poomsae-specific
   registrant_type?: string;
-  // Cassé-specific
+  // Casse-specific
   weight_category?: string;
   board_difficulty?: string;
 }
@@ -303,7 +303,7 @@ export default function PoomsaeCasseMatchPairingsPage() {
   const [poomsaeGroups, setPoomsaeGroups] = useState<PoomsaeCategoryGroup[]>([]);
   const [poomsaePairings, setPoomsaePairings] = useState<MatchPairing[]>([]);
 
-  // Cassé
+  // Casse
   const [casseAthletes, setCasseAthletes] = useState<CasseAthlete[]>([]);
   const [casseGroups, setCasseGroups] = useState<CasseCategoryGroup[]>([]);
   const [cassePairings, setCassePairings] = useState<MatchPairing[]>([]);
@@ -587,7 +587,7 @@ export default function PoomsaeCasseMatchPairingsPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
               <Swords className="text-indigo-600" size={26} />
-              Appariements Poomsae &amp; Cassé
+              Appariements Poomsae &amp; Casse
             </h1>
             <p className="text-sm text-gray-500 mt-1">
               Génération Round-Robin &amp; Élimination Directe par ceinture, poids et difficulté
@@ -615,7 +615,7 @@ export default function PoomsaeCasseMatchPairingsPage() {
                   : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
               }`}
             >
-              {d === 'poomsae' ? '🥋 Poomsae' : '🪵 Cassé'}
+              {d === 'poomsae' ? '🥋 Poomsae' : '🪵 Casse'}
             </button>
           ))}
         </div>

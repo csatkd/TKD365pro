@@ -79,7 +79,7 @@ const COMP_TYPE_CONFIG: Record<CompType, {
     totalRounds: 2,
   },
   Casse: {
-    label: 'Cassé',
+    label: 'Casse',
     color: 'text-amber-700',
     bg: 'bg-amber-50',
     border: 'border-amber-200',
@@ -538,10 +538,10 @@ export default function CompetitionInteractiveCalendarPage() {
     return [
       { id: '1', name: 'Championnat Régional Kyorugi', comp_type: 'Kyorugi', status: 'en cours', date_start: `${y}-${m}-${d}`, date_end: `${y}-${m}-${d}`, location: 'Salle Omnisports', city: 'Dakar', capacity: 200, athlete_limit: 150, registration_deadline: `${y}-${m}-05`, organizer: 'Fédération Nationale', organizer_level: 'Fédération', level: 'Régional', published: true, participants_count: 87, entry_fee: 5000, current_round: 2, total_rounds: 3, current_phase: 'Demi-finales' },
       { id: '2', name: 'Open Poomsae National', comp_type: 'Poomsae', status: 'à venir', date_start: `${y}-${m}-18`, date_end: `${y}-${m}-19`, location: 'Palais des Sports', city: 'Abidjan', capacity: 300, athlete_limit: 200, registration_deadline: `${y}-${m}-10`, organizer: 'Ligue Nationale', organizer_level: 'Ligue', level: 'National', published: true, participants_count: 143, entry_fee: 7500, current_round: 0, total_rounds: 2 },
-      { id: '3', name: 'Tournoi Cassé Interclubs', comp_type: 'Casse', status: 'à venir', date_start: `${y}-${m}-22`, date_end: `${y}-${m}-22`, location: 'Gymnase Municipal', city: 'Lomé', capacity: 100, athlete_limit: 80, registration_deadline: `${y}-${m}-15`, organizer: 'Club TKD Lomé', organizer_level: 'Club', level: 'Régional', published: true, participants_count: 72, entry_fee: 3000, current_round: 0, total_rounds: 2 },
+      { id: '3', name: 'Tournoi Casse Interclubs', comp_type: 'Casse', status: 'à venir', date_start: `${y}-${m}-22`, date_end: `${y}-${m}-22`, location: 'Gymnase Municipal', city: 'Lomé', capacity: 100, athlete_limit: 80, registration_deadline: `${y}-${m}-15`, organizer: 'Club TKD Lomé', organizer_level: 'Club', level: 'Régional', published: true, participants_count: 72, entry_fee: 3000, current_round: 0, total_rounds: 2 },
       { id: '4', name: 'Championnat National Kyorugi', comp_type: 'Kyorugi', status: 'à venir', date_start: `${y}-${m2}-08`, date_end: `${y}-${m2}-10`, location: 'Stade National', city: 'Bamako', capacity: 500, athlete_limit: 400, registration_deadline: `${y}-${m2}-01`, organizer: 'Fédération Nationale', organizer_level: 'Fédération', level: 'National', published: true, participants_count: 210, entry_fee: 10000, current_round: 0, total_rounds: 3 },
       { id: '5', name: 'Coupe Poomsae Jeunes', comp_type: 'Poomsae', status: 'terminée', date_start: `${y}-${m}-05`, date_end: `${y}-${m}-05`, location: 'Salle des Fêtes', city: 'Cotonou', capacity: 150, athlete_limit: 120, registration_deadline: `${y}-${m}-01`, organizer: 'Ligue Régionale', organizer_level: 'Ligue', level: 'Régional', published: true, participants_count: 98, entry_fee: 4000, current_round: 2, total_rounds: 2 },
-      { id: '6', name: 'Open Cassé Senior', comp_type: 'Casse', status: 'à venir', date_start: `${y}-${m2}-15`, date_end: `${y}-${m2}-15`, location: 'Complexe Sportif', city: 'Ouagadougou', capacity: 120, athlete_limit: 100, registration_deadline: `${y}-${m2}-08`, organizer: 'Fédération Nationale', organizer_level: 'Fédération', level: 'National', published: true, participants_count: 45, entry_fee: 6000, current_round: 0, total_rounds: 2 },
+      { id: '6', name: 'Open Casse Senior', comp_type: 'Casse', status: 'à venir', date_start: `${y}-${m2}-15`, date_end: `${y}-${m2}-15`, location: 'Complexe Sportif', city: 'Ouagadougou', capacity: 120, athlete_limit: 100, registration_deadline: `${y}-${m2}-08`, organizer: 'Fédération Nationale', organizer_level: 'Fédération', level: 'National', published: true, participants_count: 45, entry_fee: 6000, current_round: 0, total_rounds: 2 },
     ];
   }
 
@@ -634,7 +634,7 @@ export default function CompetitionInteractiveCalendarPage() {
               Calendrier Interactif des Compétitions
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Kyorugi · Poomsae · Cassé — Dates, rounds, statuts & accès direct live
+              Kyorugi · Poomsae · Casse — Dates, rounds, statuts & accès direct live
             </p>
           </div>
           <button
@@ -670,7 +670,7 @@ export default function CompetitionInteractiveCalendarPage() {
                       : 'bg-amber-500 text-white border-amber-500' :'bg-white text-gray-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                {f === 'all' ? 'Toutes' : f === 'Casse' ? 'Cassé' : f}
+                {f === 'all' ? 'Toutes' : f === 'Casse' ? 'Casse' : f}
               </button>
             ))}
           </div>

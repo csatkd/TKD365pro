@@ -805,7 +805,7 @@ export default function PublicSpectatorViewPage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="kyorugi">Kyorugi</option>
                   <option value="poomsae">Poomsae</option>
-                  <option value="casse">Cassé</option>
+                  <option value="casse">Casse</option>
                 </select>
               </div>
             )}
@@ -957,7 +957,7 @@ export default function PublicSpectatorViewPage() {
               Vue Poomsae
             </Link>
             <Link href="/casse-spectator-view" className="text-xs text-slate-400 hover:text-amber-600 transition-colors font-medium">
-              Vue Cassé
+              Vue Casse
             </Link>
           </div>
         </div>

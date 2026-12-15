@@ -59,7 +59,7 @@ interface PoomsaeAthleteScore {
   deduction: number;
 }
 
-// Cassé (breaking) attempt
+// Casse (breaking) attempt
 interface CasseAttempt {
   athlete_name: string;
   club: string;
@@ -576,7 +576,7 @@ function PoomsaePanel({ slot, onSubmit, saving }: {
   );
 }
 
-// ─── Cassé Panel ──────────────────────────────────────────────────────────────
+// ─── Casse Panel ──────────────────────────────────────────────────────────────
 function CassePanel({ slot, onSubmit, saving }: {
   slot: TatamiSlot | null;
   onSubmit: (attempts: CasseAttempt[]) => void;
@@ -732,7 +732,7 @@ function CassePanel({ slot, onSubmit, saving }: {
       <button onClick={handleSubmit} disabled={saving}
         className="w-full py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
-        Soumettre les scores Cassé
+        Soumettre les scores Casse
       </button>
     </div>
   );
@@ -993,7 +993,7 @@ export default function ArbiterScoreSubmissionPage() {
     }
   };
 
-  // Submit Cassé
+  // Submit Casse
   const handleCasseSubmit = async (attempts: CasseAttempt[]) => {
     setSaving(true);
     // Same flow as Poomsae: one referee_bouts row, then one referee_casse_scores row per attempt
@@ -1032,7 +1032,7 @@ export default function ArbiterScoreSubmissionPage() {
     setSaving(false);
     if (error) { addToast({ type: 'error', message: error.message }); return; }
     setSubmittedCount(c => c + attempts.length);
-    addToast({ type: 'success', message: `✅ ${attempts.length} tentative(s) Cassé soumise(s)` });
+    addToast({ type: 'success', message: `✅ ${attempts.length} tentative(s) Casse soumise(s)` });
     if (selectedSlot?.id) {
       await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
       fetchSlots();
@@ -1042,7 +1042,7 @@ export default function ArbiterScoreSubmissionPage() {
   const tabConfig: { type: MatchType; label: string; icon: React.ReactNode; color: string; activeColor: string }[] = [
     { type: 'kyorugi', label: 'Kyorugi', icon: <Swords size={16} />, color: 'text-red-600', activeColor: 'bg-red-600 text-white' },
     { type: 'poomsae', label: 'Poomsae', icon: <Star size={16} />, color: 'text-purple-600', activeColor: 'bg-purple-600 text-white' },
-    { type: 'casse', label: 'Cassé', icon: <Zap size={16} />, color: 'text-orange-600', activeColor: 'bg-orange-600 text-white' },
+    { type: 'casse', label: 'Casse', icon: <Zap size={16} />, color: 'text-orange-600', activeColor: 'bg-orange-600 text-white' },
   ];
 
   if (guardLoading || !isAuthorized) return null;
@@ -1062,7 +1062,7 @@ export default function ArbiterScoreSubmissionPage() {
               </div>
               <h1 className="text-xl font-black text-slate-800">Saisie Scores Arbitre</h1>
             </div>
-            <p className="text-sm text-slate-500">Formulaire temps réel — Kyorugi · Poomsae · Cassé</p>
+            <p className="text-sm text-slate-500">Formulaire temps réel — Kyorugi · Poomsae · Casse</p>
           </div>
           <div className="flex items-center gap-2">
             {submittedCount > 0 && (

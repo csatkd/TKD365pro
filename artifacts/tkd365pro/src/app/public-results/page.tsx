@@ -90,7 +90,7 @@ interface RegisteredAthlete {
 const DISCIPLINES: Record<DisciplineKey, { label: string; badge: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', badge: 'bg-red-50 text-red-700 border-red-200', icon: <Swords size={13} /> },
   poomsae: { label: 'Poomsae', badge: 'bg-purple-50 text-purple-700 border-purple-200', icon: <Star size={13} /> },
-  casse: { label: 'Cassé', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: <Zap size={13} /> },
+  casse: { label: 'Casse', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: <Zap size={13} /> },
 };
 
 const MEDAL_STYLE: Record<string, string> = {
@@ -719,7 +719,7 @@ export default function PublicResultsPage() {
                   <option value="all">Toutes</option>
                   <option value="kyorugi">Kyorugi</option>
                   <option value="poomsae">Poomsae</option>
-                  <option value="casse">Cassé</option>
+                  <option value="casse">Casse</option>
                 </select>
               </div>
               <div className="lg:w-64">

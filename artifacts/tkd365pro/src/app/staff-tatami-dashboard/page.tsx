@@ -59,7 +59,7 @@ interface AssignmentForm {
 const DISCIPLINES: { value: Discipline; label: string; color: string; icon: React.ReactNode }[] = [
   { value: 'kyorugi', label: 'Kyorugi', color: 'red', icon: <Swords size={14} /> },
   { value: 'poomsae', label: 'Poomsae', color: 'violet', icon: <Star size={14} /> },
-  { value: 'casse', label: 'Cassé', color: 'amber', icon: <Zap size={14} /> },
+  { value: 'casse', label: 'Casse', color: 'amber', icon: <Zap size={14} /> },
 ];
 
 const STATUS_CONFIG: Record<AssignmentStatus, { label: string; bg: string; text: string; dot: string }> = {

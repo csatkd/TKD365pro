@@ -736,7 +736,7 @@ export default function AthletesDirectoryPage() {
                     <option value="">Toutes</option>
                     <option value="Kyorugi">Kyorugi</option>
                     <option value="Poomsae">Poomsae</option>
-                    <option value="Casse">Cassé</option>
+                    <option value="Casse">Casse</option>
                   </select>
                 </div>
 

@@ -63,7 +63,7 @@ function fmtTime(t: string | null | undefined): string {
 const EVENT_TYPE_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   Kyorugi:          { label: 'Kyorugi',          color: 'text-red-700',    bg: 'bg-red-50 border-red-200',    icon: <Swords size={13} /> },
   Poomsae:          { label: 'Poomsae',           color: 'text-violet-700', bg: 'bg-violet-50 border-violet-200', icon: <Star size={13} /> },
-  Casse:            { label: 'Cassé',             color: 'text-orange-700', bg: 'bg-orange-50 border-orange-200', icon: <Shield size={13} /> },
+  Casse:            { label: 'Casse',             color: 'text-orange-700', bg: 'bg-orange-50 border-orange-200', icon: <Shield size={13} /> },
   Formation:        { label: 'Formation',         color: 'text-blue-700',   bg: 'bg-blue-50 border-blue-200',  icon: <Activity size={13} /> },
   Démonstration:    { label: 'Démonstration',     color: 'text-teal-700',   bg: 'bg-teal-50 border-teal-200',  icon: <Flag size={13} /> },
   'Passage de Grade': { label: 'Passage de Grade', color: 'text-amber-700', bg: 'bg-amber-50 border-amber-200', icon: <Trophy size={13} /> },

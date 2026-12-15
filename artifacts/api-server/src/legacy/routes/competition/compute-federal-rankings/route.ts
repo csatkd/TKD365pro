@@ -7,7 +7,7 @@ import { createClient } from '../../../supabaseServer';
  * POST /api/competition/compute-federal-rankings
  *
  * Met à jour le classement fédéral après la publication d'une compétition :
- * 1. Appelle snapshot_federation_ranking_points (Kyorugi + Poomsae + Cassé)
+ * 1. Appelle snapshot_federation_ranking_points (Kyorugi + Poomsae + Casse)
  * 2. Appelle refresh_athlete_federal_rankings pour recalculer les rangs globaux
  * 3. Marque la compétition comme snapshotée dans competition_workflow_states
  * 4. Journalise dans competition_workflow_audit_log

@@ -98,7 +98,7 @@ const DEFAULT_BRANDING: BrandingConfig = {
 const INITIAL_DISCIPLINES: DisciplineToggle[] = [
   { key: 'kyorugi', label: 'Kyorugi', description: 'Combat — Matchs en direct, brackets, scoring PSS', color: '#f97316', enabled: true },
   { key: 'poomsae', label: 'Poomsae', description: 'Formes — Notation multi-juges, présentation & précision', color: '#7c3aed', enabled: true },
-  { key: 'casse', label: 'Cassé', description: 'Bris de planches — Difficulté, puissance & technique', color: '#0d9488', enabled: true },
+  { key: 'casse', label: 'Casse', description: 'Bris de planches — Difficulté, puissance & technique', color: '#0d9488', enabled: true },
 ];
 
 const INITIAL_RULES: FederationRule[] = [

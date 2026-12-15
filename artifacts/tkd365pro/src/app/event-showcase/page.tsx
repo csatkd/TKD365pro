@@ -131,7 +131,7 @@ function getCompStatus(comp: Competition): CompStatus {
 const typeConfig: Record<string, { icon: React.ElementType; color: string; bg: string; border: string; accent: string; label: string }> = {
   Kyorugi: { icon: Swords,  color: 'text-orange-700', bg: 'bg-orange-50',  border: 'border-orange-200', accent: 'bg-orange-500', label: 'Kyorugi' },
   Poomsae: { icon: Star,    color: 'text-purple-700', bg: 'bg-purple-50',  border: 'border-purple-200', accent: 'bg-purple-500', label: 'Poomsae' },
-  Casse:   { icon: Layers,  color: 'text-secondary-700', bg: 'bg-secondary-50', border: 'border-secondary-200', accent: 'bg-secondary-600', label: 'Cassé' },
+  Casse:   { icon: Layers,  color: 'text-secondary-700', bg: 'bg-secondary-50', border: 'border-secondary-200', accent: 'bg-secondary-600', label: 'Casse' },
   Mixte:   { icon: Trophy,  color: 'text-blue-700',   bg: 'bg-blue-50',    border: 'border-blue-200',   accent: 'bg-blue-500',   label: 'Mixte' },
 };
 
@@ -802,7 +802,7 @@ export default function EventShowcasePage() {
             Calendrier des Compétitions
           </h1>
           <p className="text-navy-300 text-base sm:text-lg max-w-2xl mb-8">
-            Découvrez les prochaines compétitions de Taekwondo et inscrivez-vous directement en ligne. Kyorugi, Poomsae, Cassé — toutes les disciplines.
+            Découvrez les prochaines compétitions de Taekwondo et inscrivez-vous directement en ligne. Kyorugi, Poomsae, Casse — toutes les disciplines.
           </p>
           {/* Stats row */}
           <div className="flex flex-wrap gap-4">

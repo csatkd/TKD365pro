@@ -70,7 +70,7 @@ interface KPIs {
 const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', icon: <Swords size={14} /> },
   poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={14} /> },
-  casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: <Target size={14} /> },
+  casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: <Target size={14} /> },
 };
 
 const BELT_STYLE: Record<string, string> = {
@@ -464,7 +464,7 @@ export default function CoachAthletePoolPage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="kyorugi">Kyorugi</option>
                   <option value="poomsae">Poomsae</option>
-                  <option value="casse">Cassé</option>
+                  <option value="casse">Casse</option>
                 </select>
               </div>
             )}

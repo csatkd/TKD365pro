@@ -608,7 +608,7 @@ export default function CompetitionCommandCenter() {
     const disciplines = [
       { key: 'kyorugi', label: 'Kyorugi', icon: '🥊', color: 'bg-red-500' },
       { key: 'poomsae', label: 'Poomsae', icon: '🌀', color: 'bg-blue-500' },
-      { key: 'casse', label: 'Cassé', icon: '🧱', color: 'bg-amber-500' },
+      { key: 'casse', label: 'Casse', icon: '🧱', color: 'bg-amber-500' },
     ];
     return disciplines.map(d => {
       const all = matchSlots.filter(s =>

@@ -151,7 +151,7 @@ const exportMatchResultsExcel = async (rows: MatchExportRow[]): Promise<void> =>
 const BOUT_TYPE_LABELS: Record<BoutType, string> = {
   kyorugi: 'Kyorugi',
   poomsae: 'Poomsae',
-  casse: 'Cassé',
+  casse: 'Casse',
 };
 
 const BOUT_TYPE_ICONS: Record<BoutType, React.ReactNode> = {
@@ -274,7 +274,7 @@ export default function RefereeScoringPage() {
   const [newBout, setNewBout] = useState<Partial<RefereeBout>>({ bout_type: 'kyorugi', duration_secs: 120, time_remaining_secs: 120 });
   const [saving, setSaving] = useState(false);
 
-  // Poomsae / Cassé score entry
+  // Poomsae / Casse score entry
   const [showScoreEntryModal, setShowScoreEntryModal] = useState(false);
   const [scoreEntry, setScoreEntry] = useState<Partial<PoomsaeScore & CasseScore>>({});
 
@@ -408,7 +408,7 @@ export default function RefereeScoringPage() {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [activeBout?.is_running]);
 
-  // ─── Score update (Kyorugi / Cassé red-blue) ────────────────────────────────
+  // ─── Score update (Kyorugi / Casse red-blue) ────────────────────────────────
   const updateBoutField = async (field: keyof RefereeBout, delta: number) => {
     if (!activeBout) return;
     const current = (activeBout[field] as number) || 0;
@@ -587,7 +587,7 @@ export default function RefereeScoringPage() {
     setSaving(false);
     if (error) addToast({ type: 'error', message: error.message });
     else {
-      addToast({ type: 'success', message: 'Score Cassé enregistré' });
+      addToast({ type: 'success', message: 'Score Casse enregistré' });
       setShowScoreEntryModal(false);
       setScoreEntry({});
       fetchCasseScores(activeBout.id);
@@ -622,7 +622,7 @@ export default function RefereeScoringPage() {
                 </div>
                 <h1 className="text-2xl lg:text-3xl font-800 text-white">Interface Arbitre — Scoring en Direct</h1>
               </div>
-              <p className="text-navy-300 text-sm">Kyorugi · Poomsae · Cassé — Synchronisation Supabase instantanée</p>
+              <p className="text-navy-300 text-sm">Kyorugi · Poomsae · Casse — Synchronisation Supabase instantanée</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-600 ${isOnline ? 'bg-green-500/20 text-green-300 border border-green-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'}`}>
@@ -1018,7 +1018,7 @@ export default function RefereeScoringPage() {
                     {/* Scores table */}
                     <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
                       <div className="flex items-center justify-between px-5 py-4 border-b border-navy-100">
-                        <h3 className="font-700 text-navy-800 flex items-center gap-2"><Zap size={16} className="text-amber-500" />Scores Cassé</h3>
+                        <h3 className="font-700 text-navy-800 flex items-center gap-2"><Zap size={16} className="text-amber-500" />Scores Casse</h3>
                         <button onClick={() => { setScoreEntry({}); setShowScoreEntryModal(true); }}
                           className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 text-white text-sm font-600 hover:bg-amber-600">
                           <Plus size={14} />Ajouter score
@@ -1158,13 +1158,13 @@ export default function RefereeScoringPage() {
         </div>
       )}
 
-      {/* ── Score Entry Modal (Poomsae / Cassé) ───────────────────────────── */}
+      {/* ── Score Entry Modal (Poomsae / Casse) ───────────────────────────── */}
       {showScoreEntryModal && activeBout && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between p-6 border-b border-navy-100">
               <h2 className="text-lg font-700 text-navy-800">
-                {activeBout.bout_type === 'poomsae' ? 'Score Poomsae' : 'Score Cassé'}
+                {activeBout.bout_type === 'poomsae' ? 'Score Poomsae' : 'Score Casse'}
               </h2>
               <button onClick={() => { setShowScoreEntryModal(false); setScoreEntry({}); }} className="p-2 rounded-xl hover:bg-navy-50">
                 <X size={18} className="text-navy-500" />

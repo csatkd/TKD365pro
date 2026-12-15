@@ -755,7 +755,7 @@ export default function CoachManagementDashboard() {
                           <option value="all">Toutes disciplines</option>
                           <option value="Kyorugi">Kyorugi</option>
                           <option value="Poomsae">Poomsae</option>
-                          <option value="Cassé">Cassé</option>
+                          <option value="Cassé">Casse</option>
                           <option value="Physique">Physique</option>
                           <option value="Tactique">Tactique</option>
                         </select>

@@ -53,7 +53,7 @@ const disciplineConfig: Record<Discipline, {
   all:      { label: 'Toutes disciplines', color: 'text-navy-600',    dot: 'bg-navy-400',    activeBg: 'bg-navy-800 text-white' },
   kyorugi:  { label: 'Kyorugi',           color: 'text-red-600',     dot: 'bg-red-500',     activeBg: 'bg-red-600 text-white' },
   poomsae:  { label: 'Poomsae',           color: 'text-violet-600',  dot: 'bg-violet-500',  activeBg: 'bg-violet-600 text-white' },
-  casse:    { label: 'Cassé',             color: 'text-amber-600',   dot: 'bg-amber-500',   activeBg: 'bg-amber-600 text-white' },
+  casse:    { label: 'Casse',             color: 'text-amber-600',   dot: 'bg-amber-500',   activeBg: 'bg-amber-600 text-white' },
 };
 
 const priorityConfig: Record<NotifPriority, { label: string; dot: string; badge: string }> = {

@@ -542,7 +542,7 @@ export default function FederationExecutiveDashboardPage() {
                     <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11 }} />
                     <Area type="monotone" dataKey="kyorugi" name="Kyorugi" stroke="#ef4444" strokeWidth={2} fill="url(#gKyorugi)" dot={false} />
                     <Area type="monotone" dataKey="poomsae" name="Poomsae" stroke="#3b82f6" strokeWidth={2} fill="url(#gPoomsae)" dot={false} />
-                    <Area type="monotone" dataKey="casse" name="Cassé" stroke="#8b5cf6" strokeWidth={2} fill="url(#gCasse)" dot={false} />
+                    <Area type="monotone" dataKey="casse" name="Casse" stroke="#8b5cf6" strokeWidth={2} fill="url(#gCasse)" dot={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>

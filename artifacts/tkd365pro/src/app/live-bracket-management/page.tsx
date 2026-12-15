@@ -100,7 +100,7 @@ const regStatusConfig = {
 const disciplineConfig: Record<Discipline, { label: string; icon: React.ReactNode; color: string; bg: string; border: string }> = {
   kyorugi: { label: 'Kyorugi', icon: <Swords size={16} />, color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200' },
   poomsae: { label: 'Poomsae', icon: <Star size={16} />, color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
-  casse:   { label: 'Cassé', icon: <Zap size={16} />, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
+  casse:   { label: 'Casse', icon: <Zap size={16} />, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
 };
 
 const ROUND_ORDER = ['Poules', 'Quarts de finale', 'Demi-finales', 'Petite finale', 'Finale'];
@@ -665,11 +665,11 @@ export default function LiveBracketManagementPage() {
     });
     setEditingCasse(null);
 
-    // Push Cassé score notification
+    // Push Casse score notification
     setTimeout(() => {
       if (savedEntry) {
         pushMatchNotification(
-          `Score Cassé — ${savedEntry.name}`,
+          `Score Casse — ${savedEntry.name}`,
           `⚡ ${savedEntry.name} (${savedEntry.club}) · Score : ${s.score.toFixed(1)}${s.technique ? ` · ${s.technique}` : ''} · Rang #${savedEntry.rank ?? '?'}`,
           JSON.stringify({ entry_id: id, category: savedEntry.category, discipline: 'casse', score: s.score }),
         );
@@ -1129,7 +1129,7 @@ export default function LiveBracketManagementPage() {
               {activeTab === 'entries' && (
                 <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
                   <div className="px-5 py-3 border-b border-navy-100 flex items-center justify-between">
-                    <h2 className="text-sm font-800 text-navy-800">Liste d'entrée Cassé</h2>
+                    <h2 className="text-sm font-800 text-navy-800">Liste d'entrée Casse</h2>
                     <span className="text-xs text-navy-400">{casseEntries.length} participants</span>
                   </div>
                   <div className="overflow-x-auto">
@@ -1167,7 +1167,7 @@ export default function LiveBracketManagementPage() {
               {activeTab === 'seeding' && (
                 <div className="bg-white rounded-2xl border border-navy-100 p-6 text-center">
                   <Zap size={36} className="text-amber-300 mx-auto mb-3" />
-                  <p className="text-navy-600 font-600">Le seeding Cassé est basé sur les scores de performance</p>
+                  <p className="text-navy-600 font-600">Le seeding Casse est basé sur les scores de performance</p>
                   <p className="text-navy-400 text-sm mt-1">Saisissez les scores dans l'onglet Résultats pour générer le classement automatiquement</p>
                 </div>
               )}
@@ -1175,7 +1175,7 @@ export default function LiveBracketManagementPage() {
               {activeTab === 'bracket' && (
                 <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
                   <div className="px-5 py-3 border-b border-navy-100">
-                    <h2 className="text-sm font-800 text-navy-800">Tableau Cassé — Classement</h2>
+                    <h2 className="text-sm font-800 text-navy-800">Tableau Casse — Classement</h2>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
@@ -1212,7 +1212,7 @@ export default function LiveBracketManagementPage() {
               {activeTab === 'results' && (
                 <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
                   <div className="px-5 py-3 border-b border-navy-100 flex items-center justify-between">
-                    <h2 className="text-sm font-800 text-navy-800">Saisie des scores Cassé</h2>
+                    <h2 className="text-sm font-800 text-navy-800">Saisie des scores Casse</h2>
                     <div className="flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
                       <span className="text-xs text-green-600 font-600">Live</span>

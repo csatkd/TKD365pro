@@ -115,7 +115,7 @@ const MEDAL_CONFIG = {
 const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50 border-red-200',    icon: <Swords size={13} /> },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50 border-violet-200', icon: <Star size={13} /> },
-  'Cassé': { label: 'Cassé',   color: 'text-orange-700', bg: 'bg-orange-50 border-orange-200', icon: <Shield size={13} /> },
+  'Cassé': { label: 'Casse',   color: 'text-orange-700', bg: 'bg-orange-50 border-orange-200', icon: <Shield size={13} /> },
 };
 
 function fmtDate(d: string | null | undefined): string {
@@ -583,7 +583,7 @@ export default function AthleteMatchResultsPage() {
                   disciplineTab === tab ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'
                 }`}
               >
-                {tab === 'all' ? 'Toutes' : tab}
+                {tab === 'all' ? 'Toutes' : tab === 'Cassé' ? 'Casse' : tab}
               </button>
             ))}
           </div>

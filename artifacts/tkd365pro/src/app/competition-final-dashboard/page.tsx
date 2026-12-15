@@ -80,7 +80,7 @@ const DISCIPLINE_CONFIG: Record<Discipline, {
     gradient: 'from-purple-600 to-purple-800', table: 'poomsae_match_pairings',
   },
   casse: {
-    label: 'Cassé', icon: <Flame size={16} />,
+    label: 'Casse', icon: <Flame size={16} />,
     color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200',
     gradient: 'from-orange-600 to-orange-800', table: 'casse_match_pairings',
   },
@@ -399,7 +399,7 @@ function ReportCustomizerPanel({
     reader.readAsDataURL(file);
   }
 
-  const disciplineLabels: Record<Discipline, string> = { kyorugi: 'Kyorugi', poomsae: 'Poomsae', casse: 'Cassé' };
+  const disciplineLabels: Record<Discipline, string> = { kyorugi: 'Kyorugi', poomsae: 'Poomsae', casse: 'Casse' };
 
   return (
     <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">

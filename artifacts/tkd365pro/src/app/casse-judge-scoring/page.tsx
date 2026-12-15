@@ -73,7 +73,7 @@ const ROUNDS = [
   { number: 3, label: 'Finale' },
 ];
 
-// Board difficulty levels for Cassé
+// Board difficulty levels for Casse
 const BOARD_DIFFICULTY_LEVELS = [
   { value: 0, label: 'Aucune', desc: 'Pas de difficulté planche' },
   { value: 1, label: 'Niveau 1', desc: 'Planche simple' },

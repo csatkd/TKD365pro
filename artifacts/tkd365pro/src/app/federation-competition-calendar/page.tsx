@@ -63,11 +63,11 @@ const COMP_TYPE_CONFIG: Record<CompType, {
     ],
   },
   Casse: {
-    label: 'Cassé', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', dot: 'bg-amber-500',
+    label: 'Casse', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', dot: 'bg-amber-500',
     icon: <Zap className="w-3.5 h-3.5" />,
     staffLinks: [
-      { label: 'Inscriptions Cassé', href: '/casse-registration-management', icon: <ClipboardList className="w-3.5 h-3.5" /> },
-      { label: 'Appariements Cassé', href: '/poomsae-casse-match-pairings', icon: <BarChart2 className="w-3.5 h-3.5" /> },
+      { label: 'Inscriptions Casse', href: '/casse-registration-management', icon: <ClipboardList className="w-3.5 h-3.5" /> },
+      { label: 'Appariements Casse', href: '/poomsae-casse-match-pairings', icon: <BarChart2 className="w-3.5 h-3.5" /> },
       { label: 'Planification Tatamis', href: '/tatami-scheduling', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
       { label: 'Planificateur Staff', href: '/federation-staff-scheduler', icon: <Settings className="w-3.5 h-3.5" /> },
     ],
@@ -318,7 +318,7 @@ export default function FederationCompetitionCalendarPage() {
       setCompetitions([
         { id: '1', name: 'Championnat Régional Kyorugi', comp_type: 'Kyorugi', status: 'à venir', date_start: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-12`, date_end: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-13`, location: 'Salle Omnisports', city: 'Dakar', capacity: 200, athlete_limit: 150, registration_deadline: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-05`, organizer: 'Fédération Nationale', organizer_level: 'Fédération', level: 'Régional', published: true, participants_count: 87, entry_fee: 5000 },
         { id: '2', name: 'Open Poomsae National', comp_type: 'Poomsae', status: 'à venir', date_start: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-18`, date_end: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-19`, location: 'Palais des Sports', city: 'Abidjan', capacity: 300, athlete_limit: 200, registration_deadline: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-10`, organizer: 'Ligue Nationale', organizer_level: 'Ligue', level: 'National', published: true, participants_count: 143, entry_fee: 7500 },
-        { id: '3', name: 'Tournoi Cassé Interclubs', comp_type: 'Casse', status: 'en cours', date_start: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`, date_end: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`, location: 'Gymnase Municipal', city: 'Lomé', capacity: 100, athlete_limit: 80, registration_deadline: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-01`, organizer: 'Club TKD Lomé', organizer_level: 'Club', level: 'Régional', published: true, participants_count: 72, entry_fee: 3000 },
+        { id: '3', name: 'Tournoi Casse Interclubs', comp_type: 'Casse', status: 'en cours', date_start: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`, date_end: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`, location: 'Gymnase Municipal', city: 'Lomé', capacity: 100, athlete_limit: 80, registration_deadline: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-01`, organizer: 'Club TKD Lomé', organizer_level: 'Club', level: 'Régional', published: true, participants_count: 72, entry_fee: 3000 },
         { id: '4', name: 'Championnat National Kyorugi', comp_type: 'Kyorugi', status: 'à venir', date_start: `${today.getFullYear()}-${String(today.getMonth()+2 > 11 ? today.getMonth()-10 : today.getMonth()+2).padStart(2,'0')}-08`, date_end: `${today.getFullYear()}-${String(today.getMonth()+2 > 11 ? today.getMonth()-10 : today.getMonth()+2).padStart(2,'0')}-10`, location: 'Stade National', city: 'Bamako', capacity: 500, athlete_limit: 400, registration_deadline: `${today.getFullYear()}-${String(today.getMonth()+2 > 11 ? today.getMonth()-10 : today.getMonth()+2).padStart(2,'0')}-01`, organizer: 'Fédération Nationale', organizer_level: 'Fédération', level: 'National', published: true, participants_count: 210, entry_fee: 10000 },
         { id: '5', name: 'Coupe Poomsae Jeunes', comp_type: 'Poomsae', status: 'terminée', date_start: `${today.getFullYear()}-${String(today.getMonth()).padStart(2,'0')}-15`, date_end: `${today.getFullYear()}-${String(today.getMonth()).padStart(2,'0')}-15`, location: 'Salle des Fêtes', city: 'Cotonou', capacity: 150, athlete_limit: 120, registration_deadline: `${today.getFullYear()}-${String(today.getMonth()).padStart(2,'0')}-08`, organizer: 'Ligue Régionale', organizer_level: 'Ligue', level: 'Régional', published: true, participants_count: 98, entry_fee: 4000 },
       ]);
@@ -420,7 +420,7 @@ export default function FederationCompetitionCalendarPage() {
               Calendrier Fédéral des Compétitions
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Vue mensuelle — Kyorugi, Poomsae & Cassé · Badges statut · Compteurs participants · Liens Staff
+              Vue mensuelle — Kyorugi, Poomsae & Casse · Badges statut · Compteurs participants · Liens Staff
             </p>
           </div>
           <button
@@ -474,7 +474,7 @@ export default function FederationCompetitionCalendarPage() {
                     : 'bg-white text-gray-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                {t === 'all' ? 'Toutes' : t === 'Casse' ? 'Cassé' : t}
+                {t === 'all' ? 'Toutes' : t === 'Casse' ? 'Casse' : t}
               </button>
             ))}
           </div>

@@ -451,7 +451,7 @@ export default function CasseSpectatorViewPage() {
                 <div className="p-2 rounded-xl bg-yellow-400/20 border border-yellow-400/30">
                   <Eye size={20} className="text-yellow-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Vue Spectateurs — Cassé</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Vue Spectateurs — Casse</h1>
                 <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-600 ${realtimeConnected ? 'bg-green-500/20 text-green-300' : 'bg-slate-500/20 text-slate-300'}`}>
                   {realtimeConnected ? <Wifi size={11} /> : <WifiOff size={11} />}
                   {realtimeConnected ? 'Temps réel' : 'Hors ligne'}
@@ -511,7 +511,7 @@ export default function CasseSpectatorViewPage() {
       {!selectedCompId ? (
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-16 text-center">
           <Layers size={48} className="text-navy-200 mx-auto mb-4" />
-          <p className="text-navy-500 font-600 text-lg">Sélectionnez une compétition Cassé pour afficher les résultats en direct</p>
+          <p className="text-navy-500 font-600 text-lg">Sélectionnez une compétition Casse pour afficher les résultats en direct</p>
         </div>
       ) : (
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-6 space-y-6">

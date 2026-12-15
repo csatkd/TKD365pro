@@ -66,7 +66,7 @@ const registrationStatusConfig: Record<RegistrationStatus, { label: string; colo
 const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={13} /> },
-  casse:   { label: 'Cassé',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={13} /> },
+  casse:   { label: 'Casse',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={13} /> },
 };
 
 // ─── Bulk Action Modal ────────────────────────────────────────────────────────
@@ -181,7 +181,7 @@ function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
                 {poomsaeCategories.map(c => (
                   <button key={c} onClick={() => setCategory(c)}
                     className={`w-full text-left px-3 py-2 rounded-lg text-sm font-medium border transition-all ${category === c ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-gray-700 border-gray-200 hover:border-purple-300 hover:bg-purple-50'}`}>
-                    {c}
+                    {c.replace('Cassé', 'Casse')}
                   </button>
                 ))}
               </div>
@@ -190,7 +190,7 @@ function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
 
           {registration.discipline === 'casse' && (
             <div>
-              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Catégorie Cassé</label>
+              <label className="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1.5">Catégorie Casse</label>
               <div className="space-y-1.5">
                 {casseCategories.map(c => (
                   <button key={c} onClick={() => setCategory(c)}
@@ -562,7 +562,7 @@ export default function FederationCompetitionRegistrationsPage() {
                 <option value="all">Toutes disciplines</option>
                 <option value="kyorugi">Kyorugi</option>
                 <option value="poomsae">Poomsae</option>
-                <option value="casse">Cassé</option>
+                <option value="casse">Casse</option>
               </select>
 
               <select value={paymentFilter} onChange={e => setPaymentFilter(e.target.value as any)}

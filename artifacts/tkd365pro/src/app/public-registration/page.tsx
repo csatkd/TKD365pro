@@ -85,7 +85,7 @@ const BELT_GRADES = [
 const COMP_TYPE_CONFIG: Record<CompType, { icon: React.ElementType; color: string; bg: string; label: string }> = {
   Kyorugi: { icon: Swords, color: 'text-primary-700', bg: 'bg-primary-50 border-primary-200', label: 'Kyorugi' },
   Poomsae: { icon: Star, color: 'text-purple-700', bg: 'bg-purple-50 border-purple-200', label: 'Poomsae' },
-  Casse: { icon: Layers, color: 'text-secondary-700', bg: 'bg-secondary-50 border-secondary-200', label: 'Cassé' },
+  Casse: { icon: Layers, color: 'text-secondary-700', bg: 'bg-secondary-50 border-secondary-200', label: 'Casse' },
 };
 
 const STATUS_CONFIG: Record<CompStatus, { color: string; bg: string; label: string }> = {
@@ -544,7 +544,7 @@ function CompetitionsSection() {
           <option value="">Tous les types</option>
           <option value="Kyorugi">Kyorugi</option>
           <option value="Poomsae">Poomsae</option>
-          <option value="Casse">Cassé</option>
+          <option value="Casse">Casse</option>
         </select>
         <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as CompStatus | '')}
           className="px-3 py-2.5 border border-navy-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white text-navy-700">

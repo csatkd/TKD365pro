@@ -78,7 +78,7 @@ const ALLOWED_ROLES = ['coach', 'federation', 'maitre', 'club', 'ligue'];
 const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', icon: <Swords size={14} /> },
   poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={14} /> },
-  casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: <Target size={14} /> },
+  casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: <Target size={14} /> },
 };
 
 const BELT_STYLE: Record<string, string> = {
@@ -638,7 +638,7 @@ export default function CoachAthleteDashboardPage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="kyorugi">Kyorugi</option>
                   <option value="poomsae">Poomsae</option>
-                  <option value="casse">Cassé</option>
+                  <option value="casse">Casse</option>
                 </select>
                 <select
                   value={regStatusFilter}
@@ -742,7 +742,7 @@ export default function CoachAthleteDashboardPage() {
                 <option value="all">Toutes disciplines</option>
                 <option value="kyorugi">Kyorugi</option>
                 <option value="poomsae">Poomsae</option>
-                <option value="casse">Cassé</option>
+                <option value="casse">Casse</option>
               </select>
             </div>
 
@@ -894,7 +894,7 @@ export default function CoachAthleteDashboardPage() {
                         <th className="text-left px-4 py-3 font-semibold text-gray-600 text-xs uppercase tracking-wide">Athlète</th>
                         <th className="text-center px-4 py-3 font-semibold text-gray-600 text-xs uppercase tracking-wide">Kyorugi</th>
                         <th className="text-center px-4 py-3 font-semibold text-gray-600 text-xs uppercase tracking-wide">Poomsae</th>
-                        <th className="text-center px-4 py-3 font-semibold text-gray-600 text-xs uppercase tracking-wide">Cassé</th>
+                        <th className="text-center px-4 py-3 font-semibold text-gray-600 text-xs uppercase tracking-wide">Casse</th>
                         <th className="text-center px-4 py-3 font-semibold text-gray-600 text-xs uppercase tracking-wide">Total Médailles</th>
                       </tr>
                     </thead>

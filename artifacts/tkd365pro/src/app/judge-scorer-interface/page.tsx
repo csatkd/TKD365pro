@@ -299,7 +299,7 @@ function PoomsaePanel({
   );
 }
 
-// ─── Cassé Panel ─────────────────────────────────────────────────────────────
+// ─── Casse Panel ─────────────────────────────────────────────────────────────
 
 function CassePanel({
   score, onChange, disabled, onBroadcast, broadcasting,

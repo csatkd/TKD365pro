@@ -412,7 +412,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
                       form.disciplines.includes(d)
                         ? 'bg-green-600 text-white border-green-600' :'bg-white text-slate-600 border-slate-200 hover:border-green-400'
                     }`}>
-                    {d}
+                    {d === 'Cassé' ? 'Casse' : d}
                   </button>
                 ))}
               </div>

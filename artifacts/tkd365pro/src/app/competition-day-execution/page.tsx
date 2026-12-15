@@ -54,7 +54,7 @@ const matchStatusConfig: Record<MatchStatus, { label: string; color: string; dot
 const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', icon: <Swords size={14} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={14} /> },
-  casse:   { label: 'Cassé', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: <Zap size={14} /> },
+  casse:   { label: 'Casse', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: <Zap size={14} /> },
 };
 
 const ROUND_ORDER = ['Poules', 'Quarts de finale', 'Demi-finales', 'Petite finale', 'Finale', 'Ronde 1'];
@@ -131,7 +131,7 @@ function RosterTab({ participants, loading }: { participants: Participant[]; loa
           <option value="all">Toutes disciplines</option>
           <option value="kyorugi">Kyorugi</option>
           <option value="poomsae">Poomsae</option>
-          <option value="casse">Cassé</option>
+          <option value="casse">Casse</option>
         </select>
         <select
           value={categoryFilter}
@@ -327,7 +327,7 @@ function CheckinTab({
           <option value="all">Toutes disciplines</option>
           <option value="kyorugi">Kyorugi</option>
           <option value="poomsae">Poomsae</option>
-          <option value="casse">Cassé</option>
+          <option value="casse">Casse</option>
         </select>
       </div>
 
@@ -467,7 +467,7 @@ function BracketTab({ matches, scheduledSlots, loading }: { matches: BracketMatc
           <option value="all">Toutes disciplines</option>
           <option value="kyorugi">Kyorugi</option>
           <option value="poomsae">Poomsae</option>
-          <option value="casse">Cassé</option>
+          <option value="casse">Casse</option>
         </select>
         <select
           value={categoryFilter}
@@ -781,7 +781,7 @@ export default function CompetitionDayExecutionPage() {
         kyorugiRegistrationsResult.error && `inscriptions Kyorugi (${kyorugiRegistrationsResult.error.message})`,
         categoriesResult.error && `catégories (${categoriesResult.error.message})`,
         kyorugiMatchesResult.error && `combats Kyorugi (${kyorugiMatchesResult.error.message})`,
-        scoringBoutsResult.error && `scores Poomsae/Cassé (${scoringBoutsResult.error.message})`,
+        scoringBoutsResult.error && `scores Poomsae/Casse (${scoringBoutsResult.error.message})`,
         slotsResult.error && `planification des tatamis (${slotsResult.error.message})`,
         attendanceResult.error && `pointages (${attendanceResult.error.code === 'PGRST205' || attendanceResult.error.code === '42P01' ? 'script Supabase à appliquer' : attendanceResult.error.message})`,
         ...scoreLoadErrors.map((message) => `détails des scores (${message})`),

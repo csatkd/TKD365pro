@@ -93,7 +93,7 @@ const disputeTypeLabels: Record<DisputeType, string> = {
 const disciplineConfig: Record<Discipline, { label: string; icon: React.ReactNode; color: string; bg: string; border: string }> = {
   kyorugi: { label: 'Kyorugi', icon: <Swords size={14} />, color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200' },
   poomsae: { label: 'Poomsae', icon: <Star size={14} />,   color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
-  casse:   { label: 'Cassé',   icon: <Zap size={14} />,    color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200' },
+  casse:   { label: 'Casse',   icon: <Zap size={14} />,    color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200' },
 };
 
 const voteConfig: Record<VoteDecision, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
@@ -752,7 +752,7 @@ export default function BracketApprovalGatePage() {
         const disciplineLabels: Record<string, string> = {
           kyorugi: 'Kyorugi',
           poomsae: 'Poomsae',
-          casse: 'Cassé',
+          casse: 'Casse',
         };
         const disciplineLabel = disciplineLabels[req.discipline] || req.discipline;
         if (status === 'approved') {
@@ -875,7 +875,7 @@ export default function BracketApprovalGatePage() {
             <option value="all">Toutes disciplines</option>
             <option value="kyorugi">Kyorugi</option>
             <option value="poomsae">Poomsae</option>
-            <option value="casse">Cassé</option>
+            <option value="casse">Casse</option>
           </select>
           <button
             onClick={loadData}

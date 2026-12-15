@@ -99,7 +99,7 @@ interface LiveBout {
 const DISC_CONFIG: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode; dot: string }> = {
   kyorugi: { label: 'Kyorugi',  color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} />,  dot: 'bg-red-500' },
   poomsae: { label: 'Poomsae',  color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={13} />,    dot: 'bg-violet-500' },
-  casse:   { label: 'Cassé',    color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} />,     dot: 'bg-orange-500' },
+  casse:   { label: 'Casse',    color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} />,     dot: 'bg-orange-500' },
 };
 
 const MATCH_STATUS_CONFIG: Record<MatchStatus, { label: string; color: string; bg: string; border: string; dot: string }> = {

@@ -854,7 +854,7 @@ export default function FederationCompetitionSetupPage() {
               <p className="text-sm font-semibold text-orange-800">Canaux temps réel automatiques</p>
               <p className="text-xs text-orange-700 mt-0.5">
                 À la création, 6 canaux Supabase Realtime sont ouverts automatiquement pour diffuser
-                les résultats en direct : podiums Kyorugi, Poomsae, Cassé, palmarès clubs, scores arbitres
+                les résultats en direct : podiums Kyorugi, Poomsae, Casse, palmarès clubs, scores arbitres
                 et état du workflow — vers tous les tableaux de bord connectés.
               </p>
             </div>

@@ -165,7 +165,7 @@ function exportCSV(
   rows.push(['Arbitre de Coin 2', '', '___________________________', exportDate]);
   rows.push(['Arbitre de Coin 3', '', '___________________________', exportDate]);
   rows.push(['Juge Principal (Poomsae)', '', '___________________________', exportDate]);
-  rows.push(['Juge Technique (Cassé)', '', '___________________________', exportDate]);
+  rows.push(['Juge Technique (Casse)', '', '___________________________', exportDate]);
   rows.push(['Directeur de Compétition', '', '___________________________', exportDate]);
   rows.push(['Délégué Technique Fédéral', '', '___________________________', exportDate]);
 
@@ -334,7 +334,7 @@ function exportPDF(
       <div class="sig-line"><span>Signature</span><span>${exportDate}</span></div>
     </div>
     <div class="sig-box">
-      <div class="sig-role">Juge Principal (Poomsae / Cassé)</div>
+      <div class="sig-role">Juge Principal (Poomsae / Casse)</div>
       <div class="sig-name">&nbsp;</div>
       <div class="sig-line"><span>Signature</span><span>${exportDate}</span></div>
     </div>
@@ -573,7 +573,7 @@ export default function LiveCompetitionResultsPage() {
     final_results:     '📋 Résultats mis à jour',
     kyorugi_results:   '🥊 Podium Kyorugi mis à jour',
     poomsae_results:   '🎽 Podium Poomsae mis à jour',
-    casse_results:     '🪵 Podium Cassé mis à jour',
+    casse_results:     '🪵 Podium Casse mis à jour',
     medal_leaderboard: '🏅 Palmarès clubs mis à jour',
     ring_sync:         '🔴 Score ring mis à jour',
     workflow:          '⚙️ Statut compétition mis à jour',

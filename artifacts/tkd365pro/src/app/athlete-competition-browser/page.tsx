@@ -76,7 +76,7 @@ interface RegistrationForm {
 const COMP_TYPE_CONFIG: Record<CompType, { label: string; color: string; bg: string; border: string; icon: React.ElementType; accent: string; gradient: string }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', icon: Swords, accent: 'bg-red-600', gradient: 'from-red-600 to-red-700' },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: Star, accent: 'bg-violet-600', gradient: 'from-violet-600 to-violet-700' },
-  Casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap, accent: 'bg-amber-500', gradient: 'from-amber-500 to-amber-600' },
+  Casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap, accent: 'bg-amber-500', gradient: 'from-amber-500 to-amber-600' },
 };
 
 const STATUS_CONFIG: Record<CompStatus, { label: string; color: string; dot: string }> = {
@@ -396,7 +396,7 @@ export default function AthleteCompetitionBrowserPage() {
                 <option value="all">Tous types</option>
                 <option value="Kyorugi">Kyorugi</option>
                 <option value="Poomsae">Poomsae</option>
-                <option value="Casse">Cassé</option>
+                <option value="Casse">Casse</option>
               </select>
               <select
                 value={filterStatus}

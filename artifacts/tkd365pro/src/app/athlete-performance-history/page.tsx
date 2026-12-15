@@ -100,7 +100,7 @@ const BELT_STYLES: Record<string, { bg: string; text: string; border: string; ba
 const DISCIPLINE_COLORS = {
   Kyorugi: { pill: 'bg-red-50 text-red-700 border border-red-200',   dot: 'bg-red-500',    chart: '#ef4444' },
   Poomsae: { pill: 'bg-amber-50 text-amber-700 border border-amber-200', dot: 'bg-amber-500', chart: '#f59e0b' },
-  Cassé:   { pill: 'bg-purple-50 text-purple-700 border border-purple-200', dot: 'bg-purple-500', chart: '#8b5cf6' },
+  Casse:   { pill: 'bg-purple-50 text-purple-700 border border-purple-200', dot: 'bg-purple-500', chart: '#8b5cf6' },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; icon: React.ReactNode; cls: string }> = {
@@ -246,7 +246,7 @@ export default function AthletePerformanceHistoryPage() {
         }))
       );
 
-      // Cassé final results
+      // Casse final results
       const { data: casData } = await supabase
         .from('casse_final_results')
         .select('id,competition_id,category:category_name,rank_position:final_rank,total_score,competitions(name,start_date:date_start)')
@@ -323,7 +323,7 @@ export default function AthletePerformanceHistoryPage() {
 
   // Progression chart data (score over time per discipline)
   const progressionData = (() => {
-    const map: Record<string, { date: string; Kyorugi?: number; Poomsae?: number; Cassé?: number }> = {};
+    const map: Record<string, { date: string; Kyorugi?: number; Poomsae?: number; Casse?: number }> = {};
     kyorugiResults.forEach(r => {
       if (!r.competition_date) return;
       const key = r.competition_date.slice(0, 7);
@@ -340,7 +340,7 @@ export default function AthletePerformanceHistoryPage() {
       if (!r.competition_date) return;
       const key = r.competition_date.slice(0, 7);
       if (!map[key]) map[key] = { date: key };
-      map[key].Cassé = r.total_score ?? 0;
+      map[key].Casse = r.total_score ?? 0;
     });
     return Object.values(map).sort((a, b) => a.date.localeCompare(b.date));
   })();
@@ -349,7 +349,7 @@ export default function AthletePerformanceHistoryPage() {
   const medalsChartData = [
     { discipline: 'Kyorugi', Or: kyorugiResults.filter(r => r.rank_position === 1).length, Argent: kyorugiResults.filter(r => r.rank_position === 2).length, Bronze: kyorugiResults.filter(r => r.rank_position === 3).length },
     { discipline: 'Poomsae', Or: poomsaeResults.filter(r => r.rank_position === 1).length, Argent: poomsaeResults.filter(r => r.rank_position === 2).length, Bronze: poomsaeResults.filter(r => r.rank_position === 3).length },
-    { discipline: 'Cassé',   Or: casseResults.filter(r => r.rank_position === 1).length,   Argent: casseResults.filter(r => r.rank_position === 2).length,   Bronze: casseResults.filter(r => r.rank_position === 3).length },
+    { discipline: 'Casse',   Or: casseResults.filter(r => r.rank_position === 1).length,   Argent: casseResults.filter(r => r.rank_position === 2).length,   Bronze: casseResults.filter(r => r.rank_position === 3).length },
   ];
 
   // Filtered registrations
@@ -363,7 +363,7 @@ export default function AthletePerformanceHistoryPage() {
     { key: 'overview',       label: 'Vue d\'ensemble', icon: <BarChart2 size={15} /> },
     { key: 'kyorugi',        label: 'Kyorugi',         icon: <Trophy size={15} /> },
     { key: 'poomsae',        label: 'Poomsae',         icon: <Star size={15} /> },
-    { key: 'casse',          label: 'Cassé',           icon: <Target size={15} /> },
+    { key: 'casse',          label: 'Casse',           icon: <Target size={15} /> },
     { key: 'registrations',  label: 'Inscriptions',    icon: <Calendar size={15} /> },
     { key: 'belt',           label: 'Progression Ceinture', icon: <Shield size={15} /> },
   ] as const;
@@ -484,7 +484,7 @@ export default function AthletePerformanceHistoryPage() {
               {[
                 { label: 'Kyorugi', results: kyorugiResults, color: DISCIPLINE_COLORS.Kyorugi },
                 { label: 'Poomsae', results: poomsaeResults, color: DISCIPLINE_COLORS.Poomsae },
-                { label: 'Cassé',   results: casseResults,   color: DISCIPLINE_COLORS.Cassé },
+                { label: 'Casse',   results: casseResults,   color: DISCIPLINE_COLORS.Casse },
               ].map(disc => {
                 const best = disc.results.reduce((b, r) => (!b || (r.rank_position ?? 99) < (b.rank_position ?? 99)) ? r : b, null as any);
                 const podiums = disc.results.filter(r => r.rank_position && r.rank_position <= 3).length;
@@ -530,7 +530,7 @@ export default function AthletePerformanceHistoryPage() {
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <Line type="monotone" dataKey="Kyorugi" stroke={DISCIPLINE_COLORS.Kyorugi.chart} strokeWidth={2} dot={{ r: 3 }} />
                     <Line type="monotone" dataKey="Poomsae" stroke={DISCIPLINE_COLORS.Poomsae.chart} strokeWidth={2} dot={{ r: 3 }} />
-                    <Line type="monotone" dataKey="Cassé"   stroke={DISCIPLINE_COLORS.Cassé.chart}   strokeWidth={2} dot={{ r: 3 }} />
+                    <Line type="monotone" dataKey="Casse"   stroke={DISCIPLINE_COLORS.Casse.chart}   strokeWidth={2} dot={{ r: 3 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -576,10 +576,10 @@ export default function AthletePerformanceHistoryPage() {
           />
         )}
 
-        {/* ── Cassé Results ── */}
+        {/* ── Casse Results ── */}
         {activeTab === 'casse' && (
           <ResultsTable
-            title="Résultats Cassé"
+            title="Résultats Casse"
             results={casseResults}
             discipline="Cassé"
           />
@@ -613,7 +613,7 @@ export default function AthletePerformanceHistoryPage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="Kyorugi">Kyorugi</option>
                   <option value="Poomsae">Poomsae</option>
-                  <option value="Cassé">Cassé</option>
+                  <option value="Cassé">Casse</option>
                 </select>
               </div>
             </div>
@@ -634,7 +634,7 @@ export default function AthletePerformanceHistoryPage() {
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium text-slate-800 truncate">{reg.competition_name}</div>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${discStyle.pill}`}>{reg.discipline}</span>
+                          <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${discStyle.pill}`}>{reg.discipline === 'Cassé' ? 'Casse' : reg.discipline}</span>
                           {reg.competition_date && <span className="text-xs text-slate-400">{fmt(reg.competition_date)}</span>}
                         </div>
                       </div>

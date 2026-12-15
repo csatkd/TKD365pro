@@ -68,7 +68,7 @@ const VOTE_CFG: Record<VoteDecision, { label: string; color: string; bg: string;
 const DISC_CFG: Record<Discipline, { label: string; icon: React.ReactNode; color: string; bg: string; border: string }> = {
   kyorugi: { label: 'Kyorugi', icon: <Swords size={13} />,  color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200' },
   poomsae: { label: 'Poomsae', icon: <Star size={13} />,    color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
-  casse:   { label: 'Cassé',   icon: <Zap size={13} />,     color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200' },
+  casse:   { label: 'Casse',   icon: <Zap size={13} />,     color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200' },
 };
 
 // ─── VotePanel ────────────────────────────────────────────────────────────────

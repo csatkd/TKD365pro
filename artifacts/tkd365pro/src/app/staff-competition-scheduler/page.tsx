@@ -64,7 +64,7 @@ const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
 const COMP_TYPE_CONFIG: Record<CompType, { label: string; color: string; bg: string; border: string; icon: React.ElementType; accent: string }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', icon: Swords, accent: 'bg-red-600' },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: Star, accent: 'bg-violet-600' },
-  Casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap, accent: 'bg-amber-500' },
+  Casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap, accent: 'bg-amber-500' },
 };
 
 const STATUS_CONFIG: Record<CompStatus, { label: string; color: string }> = {
@@ -681,7 +681,7 @@ export default function StaffCompetitionSchedulerPage() {
               </div>
               <h1 className="text-2xl font-bold text-slate-900">Planificateur de Compétitions</h1>
             </div>
-            <p className="text-sm text-slate-500 ml-13">Créez, modifiez et planifiez les compétitions Kyorugi, Poomsae et Cassé</p>
+            <p className="text-sm text-slate-500 ml-13">Créez, modifiez et planifiez les compétitions Kyorugi, Poomsae et Casse</p>
           </div>
           {tab === 'list' && (
             <button

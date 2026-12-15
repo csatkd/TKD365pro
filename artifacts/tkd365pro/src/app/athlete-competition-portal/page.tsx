@@ -88,7 +88,7 @@ const DISCIPLINES: { id: Discipline; label: string; desc: string; icon: React.Re
   },
   {
     id: 'Casse',
-    label: 'Cassé',
+    label: 'Casse',
     desc: 'Techniques de bris — niveaux de ceinture',
     icon: <Layers className="w-6 h-6" />,
     color: 'text-amber-600',
@@ -546,7 +546,7 @@ export default function AthleteCompetitionPortalPage() {
                         <span>Le Poomsae est la discipline des formes techniques. Vous serez classé par <strong>âge et niveau de ceinture</strong>. La forme imposée dépend de votre catégorie.</span>
                       )}
                       {selectedDiscipline === 'Casse' && (
-                        <span>Le Cassé est la discipline des techniques de bris. Vous serez classé par <strong>niveau de ceinture noire</strong>. Choisissez votre catégorie selon votre Dan.</span>
+                        <span>La Casse est la discipline des techniques de bris. Vous serez classé par <strong>niveau de ceinture noire</strong>. Choisissez votre catégorie selon votre Dan.</span>
                       )}
                     </div>
                   </div>

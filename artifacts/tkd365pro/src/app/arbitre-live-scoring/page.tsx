@@ -512,7 +512,7 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
   );
 }
 
-// ─── Cassé Panel ──────────────────────────────────────────────────────────────
+// ─── Casse Panel ──────────────────────────────────────────────────────────────
 function CassePanel({ pairing, onSubmit, saving }: {
   pairing: MatchPairing | null; onSubmit: (attempts: CasseAttempt[]) => void; saving: boolean;
 }) {
@@ -649,7 +649,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
       <button onClick={handleSubmit} disabled={saving}
         className="w-full min-h-[60px] py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
-        Soumettre les scores Cassé
+        Soumettre les scores Casse
       </button>
     </div>
   );
@@ -1019,7 +1019,7 @@ export default function ArbitreLiveScoringPage() {
     submitOrQueue('poomsae', scores, scores.length, `${scores.length} score(s) Poomsae soumis`);
 
   const handleCasseSubmit = (attempts: CasseAttempt[]) =>
-    submitOrQueue('casse', attempts, attempts.length, `${attempts.length} tentative(s) Cassé soumise(s)`);
+    submitOrQueue('casse', attempts, attempts.length, `${attempts.length} tentative(s) Casse soumise(s)`);
 
   if (guardLoading) {
     return (
@@ -1037,7 +1037,7 @@ export default function ArbitreLiveScoringPage() {
   const disciplineTabs: { key: Discipline; label: string; icon: React.ReactNode; color: string; activeColor: string }[] = [
     { key: 'kyorugi', label: 'Kyorugi', icon: <Swords size={16} />, color: 'text-blue-600', activeColor: 'bg-blue-600 text-white' },
     { key: 'poomsae', label: 'Poomsae', icon: <Star size={16} />, color: 'text-purple-600', activeColor: 'bg-purple-600 text-white' },
-    { key: 'casse', label: 'Cassé', icon: <Zap size={16} />, color: 'text-orange-600', activeColor: 'bg-orange-600 text-white' },
+    { key: 'casse', label: 'Casse', icon: <Zap size={16} />, color: 'text-orange-600', activeColor: 'bg-orange-600 text-white' },
   ];
 
   return (
@@ -1055,7 +1055,7 @@ export default function ArbitreLiveScoringPage() {
               </div>
               <div>
                 <h1 className="text-xl font-black text-slate-900 leading-tight">Saisie Scores — Arbitres & Juges</h1>
-                <p className="text-xs text-slate-500">Kyorugi · Poomsae · Cassé en temps réel</p>
+                <p className="text-xs text-slate-500">Kyorugi · Poomsae · Casse en temps réel</p>
               </div>
             </div>
           </div>
@@ -1182,7 +1182,7 @@ export default function ArbitreLiveScoringPage() {
           <div className="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
             {discipline === 'kyorugi' && <><Swords size={18} className="text-blue-600" /><h2 className="text-base font-black text-slate-800">Saisie Kyorugi</h2></>}
             {discipline === 'poomsae' && <><Star size={18} className="text-purple-600" /><h2 className="text-base font-black text-slate-800">Saisie Poomsae</h2></>}
-            {discipline === 'casse' && <><Zap size={18} className="text-orange-600" /><h2 className="text-base font-black text-slate-800">Saisie Cassé</h2></>}
+            {discipline === 'casse' && <><Zap size={18} className="text-orange-600" /><h2 className="text-base font-black text-slate-800">Saisie Casse</h2></>}
             {selectedPairing && (
               <span className="ml-auto text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded-lg truncate max-w-[140px]">
                 {selectedPairing.category_name || selectedPairing.round_name || 'Match sélectionné'}

@@ -328,7 +328,7 @@ export default function CasseFinalResultsPage() {
           }
         }
       }
-      addToast({ type: 'success', message: 'Résultats Cassé publiés avec succès !' });
+      addToast({ type: 'success', message: 'Résultats Casse publiés avec succès !' });
       fetchData(selectedComp);
     } catch (err: any) {
       addToast({ type: 'error', message: err.message });
@@ -380,7 +380,7 @@ export default function CasseFinalResultsPage() {
                 <div className="p-2 rounded-xl bg-primary-500/20 border border-primary-500/30">
                   <Layers size={20} className="text-primary-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Résultats Finaux — Cassé</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Résultats Finaux — Casse</h1>
               </div>
               <p className="text-navy-300 text-sm">Classements par catégorie & score total, cartes podium, palmarès clubs & publication officielle</p>
             </div>
@@ -475,7 +475,7 @@ export default function CasseFinalResultsPage() {
         ) : !selectedComp ? (
           <div className="bg-white rounded-2xl border border-navy-100 p-12 text-center">
             <Layers size={40} className="text-navy-200 mx-auto mb-3" />
-            <p className="text-navy-500 font-600">Sélectionnez une compétition Cassé</p>
+            <p className="text-navy-500 font-600">Sélectionnez une compétition Casse</p>
           </div>
         ) : activeTab === 'categories' ? (
           /* ── Categories Tab ── */
@@ -650,7 +650,7 @@ export default function CasseFinalResultsPage() {
           /* ── Publish Tab ── */
           <div className="bg-white rounded-2xl border border-navy-100 shadow-sm p-6 space-y-6">
             <div>
-              <h2 className="text-base font-700 text-navy-800 mb-1">Publication des résultats officiels Cassé</h2>
+              <h2 className="text-base font-700 text-navy-800 mb-1">Publication des résultats officiels Casse</h2>
               <p className="text-sm text-navy-500">Publiez les résultats finaux dans la base de données. Cette action enregistre les classements, médailles et points de classement pour chaque athlète.</p>
             </div>
 
@@ -676,7 +676,7 @@ export default function CasseFinalResultsPage() {
                   <p className="text-sm font-600 text-yellow-800">Avant de publier</p>
                   <ul className="text-xs text-yellow-700 mt-1 space-y-0.5 list-disc list-inside">
                     <li>Vérifiez que tous les scores juges sont saisis et verrouillés par tentative</li>
-                    <li>Confirmez le niveau de difficulté de la compétition Cassé</li>
+                    <li>Confirmez le niveau de difficulté de la compétition Casse</li>
                     <li>Le meilleur score de tentative est utilisé comme score total</li>
                     <li>Les résultats existants seront mis à jour (upsert)</li>
                   </ul>

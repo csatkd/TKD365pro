@@ -84,7 +84,7 @@ const DISCIPLINES: {
     activeBg: 'bg-violet-600', activeBorder: 'border-violet-600',
   },
   {
-    id: 'Casse', label: 'Cassé', desc: 'Techniques de bris — niveaux de ceinture',
+    id: 'Casse', label: 'Casse', desc: 'Techniques de bris — niveaux de ceinture',
     icon: <Layers className="w-6 h-6" />,
     color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200',
     activeBg: 'bg-amber-600', activeBorder: 'border-amber-600',

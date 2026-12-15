@@ -541,7 +541,7 @@ export default function CasseRegistrationManagementPage() {
               <div className="text-center py-16">
                 <Zap size={36} className="text-navy-200 mx-auto mb-3" />
                 <p className="text-navy-500 font-600">Aucune inscription trouvée</p>
-                <p className="text-navy-400 text-sm mt-1">Créez la première inscription Cassé</p>
+                <p className="text-navy-400 text-sm mt-1">Créez la première inscription Casse</p>
               </div>
             ) : (
               <div className="overflow-x-auto">

@@ -116,7 +116,7 @@ const ATHLETES_PER_PAGE = 4;
 const BOUT_TYPE_LABELS: Record<string, string> = {
   kyorugi: 'Kyorugi',
   poomsae: 'Poomsae',
-  casse: 'Cassé',
+  casse: 'Casse',
 };
 
 const WINNER_LABELS: Record<string, string> = {

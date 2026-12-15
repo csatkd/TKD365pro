@@ -93,10 +93,10 @@ const regStatusConfig: Record<string, { label: string; color: string; bg: string
 const disciplineConfig: Record<string, { label: string; color: string; bg: string; icon: React.ComponentType<React.SVGProps<SVGSVGElement>>; accent: string }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', icon: Swords, accent: 'border-l-blue-500' },
   poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', icon: Star, accent: 'border-l-violet-500' },
-  casse: { label: 'Cassé', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target, accent: 'border-l-orange-500' },
+  casse: { label: 'Casse', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target, accent: 'border-l-orange-500' },
   Kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', icon: Swords, accent: 'border-l-blue-500' },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', icon: Star, accent: 'border-l-violet-500' },
-  Casse: { label: 'Cassé', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target, accent: 'border-l-orange-500' },
+  Casse: { label: 'Casse', color: 'text-orange-700', bg: 'bg-orange-50', icon: Target, accent: 'border-l-orange-500' },
 };
 
 const medalConfig: Record<string, { label: string; color: string; bg: string; border: string }> = {
@@ -745,7 +745,7 @@ export default function AthleteCompetitionEnrollmentsPage() {
                       <option value="all">Toutes disciplines</option>
                       <option value="kyorugi">Kyorugi</option>
                       <option value="poomsae">Poomsae</option>
-                      <option value="casse">Cassé</option>
+                      <option value="casse">Casse</option>
                     </select>
                   </div>
                 </div>

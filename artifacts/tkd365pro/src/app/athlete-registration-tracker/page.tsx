@@ -45,7 +45,7 @@ interface RegistrationEntry {
 const DISCIPLINE_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
   poomsae: { label: 'Poomsae', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
-  casse:   { label: 'Cassé',   color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
+  casse:   { label: 'Casse',   color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
 };
 
 const STATUS_META: Record<string, {

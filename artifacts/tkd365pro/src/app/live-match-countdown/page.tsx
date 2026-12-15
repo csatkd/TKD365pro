@@ -37,7 +37,7 @@ interface MatchPairing {
   // Poomsae specific
   belt_grade?: string;
   performance_type?: string;
-  // Cassé specific
+  // Casse specific
   board_difficulty?: string;
 }
 
@@ -90,7 +90,7 @@ const DISCIPLINE_CONFIG: Record<Discipline, {
     breakDurationSecs: 30,
   },
   casse: {
-    label: 'Cassé',
+    label: 'Casse',
     icon: <Flame size={18} />,
     color: 'text-orange-700',
     bg: 'bg-orange-50',
@@ -396,7 +396,7 @@ export default function LiveMatchCountdownPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight">Compte à Rebours Live</h1>
-              <p className="text-xs text-slate-400">Kyorugi · Poomsae · Cassé — Progression Rounds & Brackets</p>
+              <p className="text-xs text-slate-400">Kyorugi · Poomsae · Casse — Progression Rounds & Brackets</p>
             </div>
           </div>
           <div className="flex items-center gap-3">

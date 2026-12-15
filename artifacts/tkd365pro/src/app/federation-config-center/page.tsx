@@ -78,7 +78,7 @@ const INITIAL_RULES: CompetitionRule[] = [
   { id: 'r-5', category: 'Conduite', title: 'Respect du code de conduite', description: 'Tout comportement antisportif entraîne une disqualification immédiate.', discipline: 'Général', is_mandatory: true, applies_to: ['Tous'], order_index: 5 },
   { id: 'r-6', category: 'Technique', title: 'Tenue Dobok réglementaire', description: 'Le Dobok doit être blanc, propre et aux couleurs de la fédération ou du club affilié.', discipline: 'Poomsae', is_mandatory: true, applies_to: ['Tous'], order_index: 6 },
   { id: 'r-7', category: 'Inscription', title: 'Délai d\'inscription respecté', description: 'Toute inscription doit être soumise avant la date limite fixée par l\'organisateur.', discipline: 'Général', is_mandatory: true, applies_to: ['Tous'], order_index: 7 },
-  { id: 'r-8', category: 'Équipement', title: 'Planches homologuées pour le Cassé', description: 'Les planches utilisées doivent être homologuées par la fédération (épaisseur et matière conformes).', discipline: 'Casse', is_mandatory: true, applies_to: ['Tous'], order_index: 8 },
+  { id: 'r-8', category: 'Équipement', title: 'Planches homologuées pour la Casse', description: 'Les planches utilisées doivent être homologuées par la fédération (épaisseur et matière conformes).', discipline: 'Casse', is_mandatory: true, applies_to: ['Tous'], order_index: 8 },
 ];
 
 const INITIAL_BELTS: BeltGrade[] = [
@@ -90,9 +90,9 @@ const INITIAL_BELTS: BeltGrade[] = [
   { id: 'b-6', code: '5e', label: '5e Kup — Ceinture Bleue Foncée', color: 'Bleue Foncée', hex: '#3b82f6', order: 6, min_age: 9, min_months_since_last: 5, required_techniques: ['Taegeuk 5 Jang', 'Twio Chagi'], exam_required: true, competition_eligible: true, description: 'Progression vers les grades avancés.' },
   { id: 'b-7', code: '4e', label: '4e Kup — Ceinture Rouge', color: 'Rouge', hex: '#f87171', order: 7, min_age: 10, min_months_since_last: 5, required_techniques: ['Taegeuk 6 Jang', 'Huryeo Chagi'], exam_required: true, competition_eligible: true, description: 'Techniques avancées et combinaisons.' },
   { id: 'b-8', code: '3e', label: '3e Kup — Ceinture Rouge Foncée', color: 'Rouge Foncée', hex: '#dc2626', order: 8, min_age: 11, min_months_since_last: 6, required_techniques: ['Taegeuk 7 Jang', 'Momdollyo Chagi'], exam_required: true, competition_eligible: true, description: 'Préparation à la ceinture noire.' },
-  { id: 'b-9', code: '2e', label: '2e Kup — Ceinture Noire & Rouge', color: 'Noire & Rouge', hex: '#7c3aed', order: 9, min_age: 12, min_months_since_last: 6, required_techniques: ['Taegeuk 8 Jang', 'Cassé 1 planche'], exam_required: true, competition_eligible: true, description: 'Avant-dernier grade avant la ceinture noire.' },
-  { id: 'b-10', code: '1er Dan', label: '1er Dan — Ceinture Noire', color: 'Noire', hex: '#1e293b', order: 10, min_age: 14, min_months_since_last: 12, required_techniques: ['Koryo', 'Cassé 2 planches', 'Combat libre'], exam_required: true, competition_eligible: true, description: 'Premier Dan, grade de référence national.' },
-  { id: 'b-11', code: '2e Dan', label: '2e Dan — Ceinture Noire', color: 'Noire 2 Dan', hex: '#0f172a', order: 11, min_age: 16, min_months_since_last: 24, required_techniques: ['Keumgang', 'Cassé 3 planches', 'Poomsae imposé'], exam_required: true, competition_eligible: true, description: 'Deuxième Dan, accès aux compétitions seniors.' },
+  { id: 'b-9', code: '2e', label: '2e Kup — Ceinture Noire & Rouge', color: 'Noire & Rouge', hex: '#7c3aed', order: 9, min_age: 12, min_months_since_last: 6, required_techniques: ['Taegeuk 8 Jang', 'Casse 1 planche'], exam_required: true, competition_eligible: true, description: 'Avant-dernier grade avant la ceinture noire.' },
+  { id: 'b-10', code: '1er Dan', label: '1er Dan — Ceinture Noire', color: 'Noire', hex: '#1e293b', order: 10, min_age: 14, min_months_since_last: 12, required_techniques: ['Koryo', 'Casse 2 planches', 'Combat libre'], exam_required: true, competition_eligible: true, description: 'Premier Dan, grade de référence national.' },
+  { id: 'b-11', code: '2e Dan', label: '2e Dan — Ceinture Noire', color: 'Noire 2 Dan', hex: '#0f172a', order: 11, min_age: 16, min_months_since_last: 24, required_techniques: ['Keumgang', 'Casse 3 planches', 'Poomsae imposé'], exam_required: true, competition_eligible: true, description: 'Deuxième Dan, accès aux compétitions seniors.' },
 ];
 
 const INITIAL_CATEGORIES: DisciplineCategory[] = [
@@ -101,7 +101,7 @@ const INITIAL_CATEGORIES: DisciplineCategory[] = [
   { id: 'dc-3', discipline: 'Kyorugi', name: 'Senior Féminin -49kg', gender: 'Féminin', age_group: 'Senior', weight_min: null, weight_max: 49, belt_min: '1er Dan', belt_max: '9e Dan', bracket_type: 'Élimination directe', max_participants: 32, is_active: true },
   { id: 'dc-4', discipline: 'Poomsae', name: 'Individuel Junior Masculin', gender: 'Masculin', age_group: 'Junior', weight_min: null, weight_max: null, belt_min: '4e', belt_max: '9e Dan', bracket_type: 'Round Robin + Finale', max_participants: 24, is_active: true },
   { id: 'dc-5', discipline: 'Poomsae', name: 'Paire Mixte Senior', gender: 'Mixte', age_group: 'Senior', weight_min: null, weight_max: null, belt_min: '1er Dan', belt_max: '9e Dan', bracket_type: 'Round Robin + Finale', max_participants: 16, is_active: true },
-  { id: 'dc-6', discipline: 'Casse', name: 'Cassé Masculin Senior', gender: 'Masculin', age_group: 'Senior', weight_min: null, weight_max: null, belt_min: '1er Dan', belt_max: '9e Dan', bracket_type: 'Élimination directe', max_participants: 20, is_active: true },
+  { id: 'dc-6', discipline: 'Casse', name: 'Casse Masculin Senior', gender: 'Masculin', age_group: 'Senior', weight_min: null, weight_max: null, belt_min: '1er Dan', belt_max: '9e Dan', bracket_type: 'Élimination directe', max_participants: 20, is_active: true },
 ];
 
 const INITIAL_REFEREEING: RefereeingParam[] = [

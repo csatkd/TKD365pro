@@ -67,7 +67,7 @@ interface PoomsaeMatch {
   bracket_side?: BracketSide;
 }
 
-// Cassé match (from casse_match_pairings)
+// Casse match (from casse_match_pairings)
 interface CasseMatch {
   id: string;
   competition_id: string;
@@ -124,7 +124,7 @@ const DISCIPLINE_CONFIG: Record<Discipline, {
     scoreLabel: 'Score',
   },
   casse: {
-    label: 'Cassé', icon: <Flame size={16} />,
+    label: 'Casse', icon: <Flame size={16} />,
     color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200',
     gradient: 'from-orange-600 to-orange-800', table: 'casse_match_pairings',
     scoreLabel: 'Score',
@@ -585,7 +585,7 @@ export default function ScoreInputPage() {
                   </span>
                 )}
               </div>
-              <p className="text-navy-300 text-sm">Kyorugi · Poomsae · Cassé — Calcul automatique & progression brackets</p>
+              <p className="text-navy-300 text-sm">Kyorugi · Poomsae · Casse — Calcul automatique & progression brackets</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-600 border ${isOnline ? 'bg-green-500/20 text-green-300 border-green-500/30' : 'bg-red-500/20 text-red-300 border-red-500/30'}`}>

@@ -162,7 +162,7 @@ const DISCIPLINES = [
   },
   {
     key: 'Casse',
-    label: 'Cassé',
+    label: 'Casse',
     icon: <Layers className="w-4 h-4" />,
     color: 'text-purple-600',
     bg: 'bg-purple-50',

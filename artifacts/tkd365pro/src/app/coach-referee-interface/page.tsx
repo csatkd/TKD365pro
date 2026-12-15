@@ -99,7 +99,7 @@ interface ScoreEntry {
 const DISCIPLINE_LABELS: Record<Discipline, string> = {
   kyorugi: 'Kyorugi',
   poomsae: 'Poomsae',
-  casse: 'Cassé',
+  casse: 'Casse',
 };
 
 const DISCIPLINE_COLORS: Record<Discipline, string> = {

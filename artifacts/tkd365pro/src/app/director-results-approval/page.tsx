@@ -75,8 +75,8 @@ const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: stri
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={12} /> },
   Poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={12} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={12} /> },
-  Cassé:   { label: 'Cassé',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
-  casse:   { label: 'Cassé',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
+  Cassé:   { label: 'Casse',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
+  casse:   { label: 'Casse',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
 };
 
 const STATUS_CONFIG: Record<ApprovalStatus, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
@@ -545,7 +545,7 @@ export default function DirectorResultsApprovalPage() {
                                   ? 'bg-blue-600 text-white border-blue-600' :'bg-white text-gray-600 border-gray-200 hover:border-blue-300'
                               }`}
                             >
-                              {d === 'all' ? 'Toutes' : d}
+                              {d === 'all' ? 'Toutes' : d === 'Cassé' ? 'Casse' : d}
                             </button>
                           ))}
                         </div>

@@ -95,7 +95,7 @@ const statusConfig: Record<ForfeitStatus, { label: string; color: string; bg: st
 const disciplineConfig: Record<ForfeitDiscipline, { label: string; color: string; bg: string }> = {
   kyorugi: { label: 'Kyorugi',  color: 'text-red-700',    bg: 'bg-red-100' },
   poomsae: { label: 'Poomsae',  color: 'text-blue-700',   bg: 'bg-blue-100' },
-  casse:   { label: 'Cassé',    color: 'text-amber-700',  bg: 'bg-amber-100' },
+  casse:   { label: 'Casse',    color: 'text-amber-700',  bg: 'bg-amber-100' },
 };
 
 const ROUNDS = ['Poules', 'Huitièmes', 'Quarts de finale', 'Demi-finale', 'Finale', 'Petite finale'];
@@ -472,7 +472,7 @@ export default function StaffForfeitManagement() {
                       >
                         <option value="kyorugi">Kyorugi</option>
                         <option value="poomsae">Poomsae</option>
-                        <option value="casse">Cassé</option>
+                        <option value="casse">Casse</option>
                       </select>
                       <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
                     </div>

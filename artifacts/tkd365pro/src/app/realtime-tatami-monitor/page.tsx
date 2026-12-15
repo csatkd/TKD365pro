@@ -94,7 +94,7 @@ const SLOT_STATUS_CFG = {
 const DISC_CFG: Record<string, { label: string; icon: React.ReactNode; badge: string; border: string }> = {
   kyorugi: { label: 'Kyorugi', icon: <Swords size={13} />, badge: 'bg-red-100 text-red-700',       border: 'border-red-200' },
   poomsae: { label: 'Poomsae', icon: <Star size={13} />,   badge: 'bg-violet-100 text-violet-700', border: 'border-violet-200' },
-  casse:   { label: 'Cassé',   icon: <Zap size={13} />,    badge: 'bg-amber-100 text-amber-700',   border: 'border-amber-200' },
+  casse:   { label: 'Casse',   icon: <Zap size={13} />,    badge: 'bg-amber-100 text-amber-700',   border: 'border-amber-200' },
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -475,7 +475,7 @@ export default function RealtimeTatamiMonitor() {
               )}
             </div>
             <p className="text-sm text-slate-500">
-              Assignations tatamis &amp; progression des matchs — Kyorugi, Poomsae, Cassé
+              Assignations tatamis &amp; progression des matchs — Kyorugi, Poomsae, Casse
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -581,7 +581,7 @@ export default function RealtimeTatamiMonitor() {
                       ? 'bg-slate-900 text-white border-slate-900' :'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {d === 'all' ? 'Toutes' : d === 'casse' ? 'Cassé' : d.charAt(0).toUpperCase() + d.slice(1)}
+                  {d === 'all' ? 'Toutes' : d === 'casse' ? 'Casse' : d.charAt(0).toUpperCase() + d.slice(1)}
                 </button>
               ))}
             </div>

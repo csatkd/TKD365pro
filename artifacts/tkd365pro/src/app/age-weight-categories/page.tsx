@@ -272,7 +272,7 @@ export default function AgeWeightCategoriesPage() {
   const TABS: { key: Discipline; label: string; icon: React.ElementType; color: string; badge: string }[] = [
     { key: 'kyorugi', label: 'Kyorugi', icon: Swords, color: 'text-red-600', badge: 'bg-red-100 text-red-700' },
     { key: 'poomsae', label: 'Poomsae', icon: Star, color: 'text-amber-600', badge: 'bg-amber-100 text-amber-700' },
-    { key: 'casse', label: 'Cassé', icon: Zap, color: 'text-purple-600', badge: 'bg-purple-100 text-purple-700' },
+    { key: 'casse', label: 'Casse', icon: Zap, color: 'text-purple-600', badge: 'bg-purple-100 text-purple-700' },
   ];
 
   // ── Guard ──────────────────────────────────────────────────────────────────
@@ -314,7 +314,7 @@ export default function AgeWeightCategoriesPage() {
                 </h1>
               </div>
               <p className="text-navy-300 text-sm">
-                Référentiel officiel des catégories — Kyorugi · Poomsae · Cassé
+                Référentiel officiel des catégories — Kyorugi · Poomsae · Casse
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -680,7 +680,7 @@ export default function AgeWeightCategoriesPage() {
                         <div className="col-span-1 text-center">Genre</div>
                         {discipline === 'kyorugi' && <><div className="col-span-2 text-center">Poids</div><div className="col-span-2 text-center">Âge</div></>}
                         {discipline === 'poomsae' && <><div className="col-span-2 text-center">Type</div><div className="col-span-2 text-center">Âge</div></>}
-                        {discipline === 'casse' && <><div className="col-span-2 text-center">Cassé</div><div className="col-span-2 text-center">Âge</div></>}
+                        {discipline === 'casse' && <><div className="col-span-2 text-center">Casse</div><div className="col-span-2 text-center">Âge</div></>}
                         <div className="col-span-1 text-center">Statut</div>
                         <div className="col-span-2 text-right">Actions</div>
                       </div>

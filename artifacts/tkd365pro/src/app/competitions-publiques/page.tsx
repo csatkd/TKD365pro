@@ -88,7 +88,7 @@ const liveStreams: LiveStream[] = [
 const typeConfig: Record<CompType, { icon: React.ElementType; color: string; bg: string; border: string; accent: string; label: string }> = {
   Kyorugi: { icon: Swords,  color: 'text-orange-700', bg: 'bg-orange-50',  border: 'border-orange-200', accent: 'bg-orange-500', label: 'Kyorugi' },
   Poomsae: { icon: Star,    color: 'text-purple-700', bg: 'bg-purple-50',  border: 'border-purple-200', accent: 'bg-purple-500', label: 'Poomsae' },
-  Casse:   { icon: Layers,  color: 'text-green-700',  bg: 'bg-green-50',   border: 'border-green-200',  accent: 'bg-green-600',  label: 'Cassé' },
+  Casse:   { icon: Layers,  color: 'text-green-700',  bg: 'bg-green-50',   border: 'border-green-200',  accent: 'bg-green-600',  label: 'Casse' },
 };
 
 const statusConfig: Record<CompStatus, { icon: React.ElementType; color: string; bg: string; label: string }> = {
@@ -636,7 +636,7 @@ export default function CompetitionsPubliquesPage() {
                 <span className="block text-gradient-orange">Taekwondo 2026</span>
               </h1>
               <p className="mt-2 text-slate-400 text-sm lg:text-base max-w-xl">
-                Découvrez toutes les compétitions Kyorugi, Poomsae et Cassé — inscrivez-vous et suivez les résultats en direct.
+                Découvrez toutes les compétitions Kyorugi, Poomsae et Casse — inscrivez-vous et suivez les résultats en direct.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">

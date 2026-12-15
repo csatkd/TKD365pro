@@ -108,7 +108,7 @@ const PAYMENT_MODE_LABELS: Record<string, { label: string; icon: React.ElementTy
 };
 
 const COMP_TYPE_LABELS: Record<string, string> = {
-  kyorugi: 'Kyorugi', poomsae: 'Poomsae', casse: 'Cassé', mixed: 'Mixte',
+  kyorugi: 'Kyorugi', poomsae: 'Poomsae', casse: 'Casse', mixed: 'Mixte',
 };
 
 function formatDate(d: string | null) {

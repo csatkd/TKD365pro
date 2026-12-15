@@ -173,7 +173,7 @@ const FALLBACK_COMPETITIONS: CompetitionRow[] = [];
 const FALLBACK_TEMPLATES: EventTemplate[] = [
   { id: '1', name: 'Championnat National Standard', discipline: 'kyorugi', category_count: 12, tatami_count: 6, is_default: true, created_at: '2026-01-01', description: 'Modèle officiel pour les championnats nationaux Kyorugi' },
   { id: '2', name: 'Open Régional Poomsae', discipline: 'poomsae', category_count: 8, tatami_count: 4, is_default: true, created_at: '2026-01-01', description: 'Modèle standard pour les compétitions régionales Poomsae' },
-  { id: '3', name: 'Tournoi Cassé Junior', discipline: 'casse', category_count: 6, tatami_count: 3, is_default: false, created_at: '2026-02-15', description: 'Modèle adapté pour les compétitions juniors Cassé' },
+  { id: '3', name: 'Tournoi Casse Junior', discipline: 'casse', category_count: 6, tatami_count: 3, is_default: false, created_at: '2026-02-15', description: 'Modèle adapté pour les compétitions juniors Casse' },
   { id: '4', name: 'Coupe Nationale Multi-Disciplines', discipline: 'multi', category_count: 24, tatami_count: 10, is_default: false, created_at: '2026-03-01', description: 'Modèle complet pour événements multi-disciplines' },
 ];
 
@@ -982,7 +982,7 @@ function TemplateFormModal({
               {[
                 { key: 'kyorugi', label: 'Kyorugi', color: 'bg-red-50 text-red-700 border-red-200' },
                 { key: 'poomsae', label: 'Poomsae', color: 'bg-blue-50 text-blue-700 border-blue-200' },
-                { key: 'casse',   label: 'Cassé',   color: 'bg-amber-50 text-amber-700 border-amber-200' },
+                { key: 'casse',   label: 'Casse',   color: 'bg-amber-50 text-amber-700 border-amber-200' },
                 { key: 'multi',   label: 'Multi',   color: 'bg-purple-50 text-purple-700 border-purple-200' },
               ].map(d => (
                 <button
@@ -2099,7 +2099,7 @@ export default function FederationManagementPanel() {
                     <option value="all">Toutes disciplines</option>
                     <option value="kyorugi">Kyorugi</option>
                     <option value="poomsae">Poomsae</option>
-                    <option value="casse">Cassé</option>
+                    <option value="casse">Casse</option>
                   </select>
                   <select value={compStatusFilter} onChange={e => setCompStatusFilter(e.target.value)} className="px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white text-navy-700">
                     <option value="all">Tous les statuts</option>
@@ -2114,7 +2114,7 @@ export default function FederationManagementPanel() {
                     <option value="all">Toutes disciplines</option>
                     <option value="kyorugi">Kyorugi</option>
                     <option value="poomsae">Poomsae</option>
-                    <option value="casse">Cassé</option>
+                    <option value="casse">Casse</option>
                     <option value="multi">Multi</option>
                   </select>
                   <button

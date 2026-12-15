@@ -95,7 +95,7 @@ function daysUntil(d: string): number {
 const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: string; icon: React.ReactNode }> = {
   kyorugi:  { label: 'Kyorugi',  color: 'text-red-700',    bg: 'bg-red-50 border-red-200',    icon: <Swords size={13} /> },
   poomsae:  { label: 'Poomsae',  color: 'text-violet-700', bg: 'bg-violet-50 border-violet-200', icon: <Layers size={13} /> },
-  casse:    { label: 'Cassé',    color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200', icon: <Target size={13} /> },
+  casse:    { label: 'Casse',    color: 'text-amber-700',  bg: 'bg-amber-50 border-amber-200', icon: <Target size={13} /> },
   default:  { label: 'Général',  color: 'text-navy-600',   bg: 'bg-navy-50 border-navy-200',   icon: <Trophy size={13} /> },
 };
 
@@ -213,7 +213,7 @@ export default function AthleteCentralHubPage() {
         discipline: 'poomsae',
       }));
 
-      // Fetch Cassé registrations
+      // Fetch Casse registrations
       const { data: casseRegs } = await supabase
         .from('casse_registrations')
         .select('id,competition_id,athlete_name,athlete_license,weight_category,age_category,belt_grade,registration_status,payment_status,created_at,competitions(name,date_start,date_end,location,city,status,registration_deadline)')

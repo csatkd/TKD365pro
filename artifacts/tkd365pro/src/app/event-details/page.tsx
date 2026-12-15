@@ -87,7 +87,7 @@ interface AthleteRegistration {
 const COMP_TYPE_CONFIG: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ElementType }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', icon: Swords },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: Star },
-  Casse:   { label: 'Cassé',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap },
+  Casse:   { label: 'Casse',   color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', icon: Zap },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; color: string; dot: string }> = {
@@ -116,7 +116,7 @@ const REG_STATUS_CONFIG: Record<RegStatus, { label: string; color: string }> = {
 const DISCIPLINE_LABELS: Record<Discipline, string> = {
   kyorugi: 'Kyorugi',
   poomsae: 'Poomsae',
-  casse:   'Cassé',
+  casse:   'Casse',
 };
 
 type ActiveTab = 'overview' | 'rules' | 'schedule' | 'teams';
@@ -682,7 +682,7 @@ export default function EventDetailsPage() {
                               <option value="all">Toutes disciplines</option>
                               <option value="kyorugi">Kyorugi</option>
                               <option value="poomsae">Poomsae</option>
-                              <option value="casse">Cassé</option>
+                              <option value="casse">Casse</option>
                             </select>
                           </div>
 

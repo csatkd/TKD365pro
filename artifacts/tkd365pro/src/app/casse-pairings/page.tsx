@@ -504,7 +504,7 @@ export default function CassePairingsPage() {
       const { error } = await supabase.from('casse_match_pairings').insert(insertData);
       if (error) throw error;
 
-      showToast(`${allNew.length} appariements Cassé générés avec succès`, 'success');
+      showToast(`${allNew.length} appariements Casse générés avec succès`, 'success');
       await loadPairings();
     } catch (e: any) {
       showToast(e.message || 'Erreur lors de la génération', 'error');
@@ -540,7 +540,7 @@ export default function CassePairingsPage() {
   // ── Delete all ─────────────────────────────────────────────────────────────
   const deleteAll = async () => {
     if (!selectedComp) return;
-    if (!confirm('Supprimer tous les appariements Cassé de cette compétition ?')) return;
+    if (!confirm('Supprimer tous les appariements Casse de cette compétition ?')) return;
     await supabase.from('casse_match_pairings').delete().eq('competition_id', selectedComp);
     showToast('Appariements supprimés', 'success');
     await loadPairings();
@@ -585,7 +585,7 @@ export default function CassePairingsPage() {
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold leading-tight">
-                Appariements Cassé
+                Appariements Casse
               </h1>
               <p className="text-white/60 text-sm mt-0.5">
                 Round-Robin · Élimination Directe · Double Élimination — Classements par ceinture, poids & difficulté
@@ -783,7 +783,7 @@ export default function CassePairingsPage() {
           <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center">
             <Flame size={36} className="mx-auto text-gray-300 mb-3" />
             <p className="text-gray-500 font-medium">Sélectionnez une compétition pour commencer</p>
-            <p className="text-gray-400 text-sm mt-1">Les appariements Cassé seront générés par catégorie</p>
+            <p className="text-gray-400 text-sm mt-1">Les appariements Casse seront générés par catégorie</p>
           </div>
         )}
 
@@ -1023,7 +1023,7 @@ export default function CassePairingsPage() {
           <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-12 text-center">
             <Users size={36} className="mx-auto text-gray-300 mb-3" />
             <p className="text-gray-500 font-medium">Aucun athlète approuvé trouvé</p>
-            <p className="text-gray-400 text-sm mt-1">Approuvez des inscriptions Cassé pour cette compétition</p>
+            <p className="text-gray-400 text-sm mt-1">Approuvez des inscriptions Casse pour cette compétition</p>
           </div>
         )}
       </div>

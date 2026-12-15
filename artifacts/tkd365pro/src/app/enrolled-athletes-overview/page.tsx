@@ -435,7 +435,7 @@ export default function EnrolledAthletesOverviewPage() {
                 <option value="">Toutes disciplines</option>
                 <option value="Kyorugi">Kyorugi</option>
                 <option value="Poomsae">Poomsae</option>
-                <option value="Casse">Cassé</option>
+                <option value="Casse">Casse</option>
               </select>
               <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             </div>

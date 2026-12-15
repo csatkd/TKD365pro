@@ -51,8 +51,8 @@ const DISC_CONFIG: Record<string, { label: string; color: string; bg: string; bo
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={13} /> },
   poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={13} /> },
-  Casse:   { label: 'Cassé',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
-  casse:   { label: 'Cassé',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
+  Casse:   { label: 'Casse',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
+  casse:   { label: 'Casse',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
 };
 
 const MEDAL_CONFIG: Record<string, { icon: string; label: string; bg: string; border: string; text: string; badge: string }> = {
@@ -323,7 +323,7 @@ export default function UnifiedCompetitionResultsPage() {
                 <option value="all">Toutes les disciplines</option>
                 <option value="Kyorugi">Kyorugi</option>
                 <option value="Poomsae">Poomsae</option>
-                <option value="Casse">Cassé</option>
+                <option value="Casse">Casse</option>
               </select>
             </div>
 

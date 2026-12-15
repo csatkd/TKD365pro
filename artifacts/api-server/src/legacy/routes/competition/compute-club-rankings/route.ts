@@ -8,7 +8,7 @@ import { createClient } from '../../../supabaseServer';
  *
  * Calcule et publie le palmarès clubs pour une compétition :
  * - Agrège les médailles (or/argent/bronze) et points depuis toutes les disciplines
- *   (Kyorugi, Poomsae, Cassé) via competition_final_results + discipline-specific tables
+ *   (Kyorugi, Poomsae, Casse) via competition_final_results + discipline-specific tables
  * - Upsert dans club_medal_leaderboard avec classement final
  * - Appelé automatiquement lors de la transition vers l'étape "results" (publication)
  *

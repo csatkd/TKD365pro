@@ -81,7 +81,7 @@ const LABELS = {
     podiumProjected: 'Podiums projetés',
     certificates: 'Certificats athlètes',
     sections: [
-      '• Résultats Finaux (Kyorugi, Poomsae, Cassé)',
+      '• Résultats Finaux (Kyorugi, Poomsae, Casse)',
       '• Arbres de Brackets par Round',
       '• Classements Athlètes par Discipline',
       '• Projections Médailles & Qualifications',
@@ -118,7 +118,7 @@ const LABELS = {
     podiumProjected: 'Projected podiums',
     certificates: 'Athlete certificates',
     sections: [
-      '• Final Results (Kyorugi, Poomsae, Cassé)',
+      '• Final Results (Kyorugi, Poomsae, Casse)',
       '• Bracket Trees by Round',
       '• Athlete Rankings by Discipline',
       '• Medal Projections & Qualifications',
@@ -141,7 +141,7 @@ function formatTime(): string {
 
 function disciplineLabel(d: Discipline, lang: 'fr' | 'en' = 'fr'): string {
   if (lang === 'en') return d === 'kyorugi' ? 'Kyorugi' : d === 'poomsae' ? 'Poomsae' : 'Casse';
-  return d === 'kyorugi' ? 'Kyorugi' : d === 'poomsae' ? 'Poomsae' : 'Cassé';
+  return d === 'kyorugi' ? 'Kyorugi' : d === 'poomsae' ? 'Poomsae' : 'Casse';
 }
 
 function medalLabel(m: string | null, lang: 'fr' | 'en' = 'fr'): string {

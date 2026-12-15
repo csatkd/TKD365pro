@@ -83,7 +83,7 @@ interface BracketNode {
 const DISCIPLINE_LABELS: Record<Discipline, string> = {
   kyorugi: 'Kyorugi',
   poomsae: 'Poomsae',
-  casse: 'Cassé',
+  casse: 'Casse',
 };
 
 const DISCIPLINE_COLORS: Record<Discipline, string> = {
@@ -596,7 +596,7 @@ export default function BoutScoresRecorderPage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="kyorugi">Kyorugi</option>
                   <option value="poomsae">Poomsae</option>
-                  <option value="casse">Cassé</option>
+                  <option value="casse">Casse</option>
                 </select>
                 <select value={filterStage} onChange={e => setFilterStage(e.target.value as BracketStage | 'all')} className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-primary-300">
                   <option value="all">Tous les tours</option>
@@ -1012,7 +1012,7 @@ export default function BoutScoresRecorderPage() {
                   <select value={boutForm.discipline} onChange={e => setBoutForm({ ...boutForm, discipline: e.target.value as Discipline })} className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-300">
                     <option value="kyorugi">Kyorugi</option>
                     <option value="poomsae">Poomsae</option>
-                    <option value="casse">Cassé</option>
+                    <option value="casse">Casse</option>
                   </select>
                 </div>
                 <div>
@@ -1168,7 +1168,7 @@ export default function BoutScoresRecorderPage() {
                   <select value={medalForm.discipline} onChange={e => setMedalForm({ ...medalForm, discipline: e.target.value as Discipline })} className="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-300">
                     <option value="kyorugi">Kyorugi</option>
                     <option value="poomsae">Poomsae</option>
-                    <option value="casse">Cassé</option>
+                    <option value="casse">Casse</option>
                   </select>
                 </div>
                 <div>

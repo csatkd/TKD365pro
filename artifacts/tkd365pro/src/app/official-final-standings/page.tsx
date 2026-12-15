@@ -62,10 +62,10 @@ interface ClubSummary {
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-const DISCIPLINE_CONFIG: Record<string, { color: string; bg: string; border: string; icon: string }> = {
+const DISCIPLINE_CONFIG: Record<string, { color: string; bg: string; border: string; icon: string; label?: string }> = {
   Kyorugi: { color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: '🥊' },
   Poomsae: { color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: '🌀' },
-  'Cassé':  { color: 'text-orange-700',bg: 'bg-orange-50', border: 'border-orange-200', icon: '🪵' },
+  'Cassé':  { color: 'text-orange-700',bg: 'bg-orange-50', border: 'border-orange-200', icon: '🪵', label: 'Casse' },
 };
 
 const MEDAL_CONFIG = {
@@ -87,7 +87,7 @@ function DisciplineBadge({ discipline }: { discipline: string }) {
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-xs font-semibold ${cfg.bg} ${cfg.color} ${cfg.border}`}>
       <span>{cfg.icon}</span>
-      {discipline}
+      {cfg.label ?? discipline}
     </span>
   );
 }
@@ -137,7 +137,7 @@ function generatePDFContent(
         <div style="background:#1e293b;color:white;padding:8px 12px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:8px;">
           <span>${discCfg.icon}</span>
           <span style="font-weight:700;font-size:13px;">${g.category_name}</span>
-          <span style="margin-left:auto;font-size:11px;opacity:0.7;">${g.discipline}</span>
+          <span style="margin-left:auto;font-size:11px;opacity:0.7;">${g.discipline === 'Cassé' ? 'Casse' : g.discipline}</span>
           ${g.weight_category ? `<span style="font-size:11px;opacity:0.7;">· ${g.weight_category}</span>` : ''}
           ${g.belt_grade ? `<span style="font-size:11px;opacity:0.7;">· ${g.belt_grade}</span>` : ''}
         </div>
@@ -496,7 +496,7 @@ export default function OfficialFinalStandingsPage() {
     { value: 'all', label: 'Toutes disciplines', icon: '🏅' },
     { value: 'Kyorugi', label: 'Kyorugi', icon: '🥊' },
     { value: 'Poomsae', label: 'Poomsae', icon: '🌀' },
-    { value: 'Cassé', label: 'Cassé', icon: '🪵' },
+    { value: 'Cassé', label: 'Casse', icon: '🪵' },
   ];
 
   return (
@@ -781,7 +781,7 @@ export default function OfficialFinalStandingsPage() {
                       <div className="min-w-0">
                         <p className="font-bold text-slate-800 text-sm truncate">{group.category_name}</p>
                         <div className="flex gap-2 text-xs text-slate-500">
-                          <span className={discCfg.color + ' font-semibold'}>{group.discipline}</span>
+                          <span className={discCfg.color + ' font-semibold'}>{group.discipline === 'Cassé' ? 'Casse' : group.discipline}</span>
                           {group.weight_category && <span>⚖️ {group.weight_category}</span>}
                           {group.belt_grade && <span>🥋 {group.belt_grade}</span>}
                         </div>

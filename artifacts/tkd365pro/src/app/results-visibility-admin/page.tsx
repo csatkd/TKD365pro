@@ -77,7 +77,7 @@ const DEFAULT_SETTINGS: VisibilitySettings = {
 const DISCIPLINES: Record<DisciplineKey, { label: string; badge: string; icon: React.ReactNode; table: string }> = {
   kyorugi: { label: 'Kyorugi', badge: 'bg-red-50 text-red-700 border-red-200', icon: <Swords size={12} />, table: 'kyorugi_match_pairings' },
   poomsae: { label: 'Poomsae', badge: 'bg-purple-50 text-purple-700 border-purple-200', icon: <Star size={12} />, table: 'poomsae_match_pairings' },
-  casse: { label: 'Cassé', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: <Zap size={12} />, table: 'casse_match_pairings' },
+  casse: { label: 'Casse', badge: 'bg-amber-50 text-amber-700 border-amber-200', icon: <Zap size={12} />, table: 'casse_match_pairings' },
 };
 
 const STATUS_LABEL: Record<MatchStatus, string> = {
@@ -574,7 +574,7 @@ export default function ResultsVisibilityAdminPage() {
                 <option value="all">Toutes disciplines</option>
                 <option value="kyorugi">Kyorugi</option>
                 <option value="poomsae">Poomsae</option>
-                <option value="casse">Cassé</option>
+                <option value="casse">Casse</option>
               </select>
             </div>
 

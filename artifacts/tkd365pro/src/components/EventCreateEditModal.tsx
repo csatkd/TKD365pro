@@ -41,7 +41,7 @@ const ORGANIZER_LEVELS = ['Fédération', 'Ligue', 'Club'];
 const COMP_TYPE_CONFIG: Record<CompType, { label: string; color: string; icon: React.ElementType }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-600', icon: Swords },
   Poomsae: { label: 'Poomsae', color: 'text-violet-600', icon: Star },
-  Casse:   { label: 'Cassé',   color: 'text-amber-600', icon: Zap },
+  Casse:   { label: 'Casse',   color: 'text-amber-600', icon: Zap },
 };
 
 const STATUS_LABELS: Record<CompStatus, string> = {

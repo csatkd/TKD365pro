@@ -112,7 +112,7 @@ async function checkPrerequisites(
         .select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
         .eq('admin_approval_status', 'approved')),
-      // Weigh-in applies to approved Kyorugi entries only; Poomsae and Cassé have no weight category.
+      // Weigh-in applies to approved Kyorugi entries only; Poomsae and Casse have no weight category.
       countRows(supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
@@ -262,7 +262,7 @@ async function checkPrerequisites(
 
   if (targetPhase === 'results') {
     // Kyorugi bouts live in kyorugi_matches and scheduled tatami slots; Poomsae and
-    // Cassé bouts live in referee_bouts. Every one must be finished or cancelled.
+    // Casse bouts live in referee_bouts. Every one must be finished or cancelled.
     const [kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen] = await Promise.all([
       countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)),

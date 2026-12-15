@@ -103,7 +103,7 @@ const BELT_GRADES = [
 const DISCIPLINES = [
   { id: 'kyorugi', label: 'Kyorugi', desc: 'Combat sportif', icon: Swords, activeClass: 'bg-red-600 border-red-600 text-white', baseClass: 'bg-red-50 border-red-200 hover:border-red-400 text-navy-700', iconColor: 'text-red-600' },
   { id: 'poomsae', label: 'Poomsae', desc: 'Formes techniques', icon: Star, activeClass: 'bg-purple-600 border-purple-600 text-white', baseClass: 'bg-purple-50 border-purple-200 hover:border-purple-400 text-navy-700', iconColor: 'text-purple-600' },
-  { id: 'casse', label: 'Cassé', desc: 'Techniques de bris', icon: Layers, activeClass: 'bg-orange-600 border-orange-600 text-white', baseClass: 'bg-orange-50 border-orange-200 hover:border-orange-400 text-navy-700', iconColor: 'text-orange-600' },
+  { id: 'casse', label: 'Casse', desc: 'Techniques de bris', icon: Layers, activeClass: 'bg-orange-600 border-orange-600 text-white', baseClass: 'bg-orange-50 border-orange-200 hover:border-orange-400 text-navy-700', iconColor: 'text-orange-600' },
 ];
 
 const PAYMENT_MODES = [

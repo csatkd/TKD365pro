@@ -85,7 +85,7 @@ const medalConfig: Record<string, { label: string; color: string; bg: string; ic
 const eventTypeConfig: Record<string, { label: string; color: string; bg: string }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-100'    },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-100' },
-  casse:   { label: 'Cassé',   color: 'text-orange-700', bg: 'bg-orange-100' },
+  casse:   { label: 'Casse',   color: 'text-orange-700', bg: 'bg-orange-100' },
   mixte:   { label: 'Mixte',   color: 'text-blue-700',   bg: 'bg-blue-100'   },
 };
 
@@ -475,7 +475,7 @@ export default function CoachAthleteResultsPage() {
               <option value="all">Tous les événements</option>
               <option value="kyorugi">Kyorugi</option>
               <option value="poomsae">Poomsae</option>
-              <option value="casse">Cassé</option>
+              <option value="casse">Casse</option>
               <option value="mixte">Mixte</option>
             </select>
             <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />

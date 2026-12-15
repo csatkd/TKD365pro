@@ -107,7 +107,7 @@ const STAGE_LABELS: Record<string, string> = {
 const DISC_CONFIG: Record<Discipline, { color: string; bg: string; icon: React.ReactNode; label: string }> = {
   Kyorugi: { color: 'text-red-600', bg: 'bg-red-50 border-red-200', icon: <Swords size={16} />, label: 'Kyorugi — Combat' },
   Poomsae: { color: 'text-violet-600', bg: 'bg-violet-50 border-violet-200', icon: <Star size={16} />, label: 'Poomsae — Formes' },
-  Casse:   { color: 'text-amber-600', bg: 'bg-amber-50 border-amber-200', icon: <Zap size={16} />, label: 'Cassé — Destruction' },
+  Casse:   { color: 'text-amber-600', bg: 'bg-amber-50 border-amber-200', icon: <Zap size={16} />, label: 'Casse — Destruction' },
 };
 
 function RankDelta({ delta }: { delta: number }) {
@@ -489,7 +489,7 @@ export default function PostCompetitionRecorderPage() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-slate-800">Enregistrement Post-Compétition</h1>
-              <p className="text-sm text-slate-500">Résultats, scores, vainqueurs et classements — Kyorugi · Poomsae · Cassé</p>
+              <p className="text-sm text-slate-500">Résultats, scores, vainqueurs et classements — Kyorugi · Poomsae · Casse</p>
             </div>
           </div>
         </div>
@@ -499,7 +499,7 @@ export default function PostCompetitionRecorderPage() {
           {[
             { label: 'Matchs Kyorugi', value: kpis.kyorugi, icon: <Swords size={18} />, color: 'text-red-600', bg: 'bg-red-50' },
             { label: 'Scores Poomsae', value: kpis.poomsae, icon: <Star size={18} />, color: 'text-violet-600', bg: 'bg-violet-50' },
-            { label: 'Résultats Cassé', value: kpis.casse, icon: <Zap size={18} />, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Résultats Casse', value: kpis.casse, icon: <Zap size={18} />, color: 'text-amber-600', bg: 'bg-amber-50' },
             { label: 'Classements', value: kpis.rankings, icon: <Crown size={18} />, color: 'text-indigo-600', bg: 'bg-indigo-50' },
           ].map((k) => (
             <div key={k.label} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center gap-3 shadow-sm">
@@ -729,7 +729,7 @@ export default function PostCompetitionRecorderPage() {
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <Zap className="text-amber-500 w-5 h-5" />
-                    <h2 className="font-semibold text-slate-800">Résultats Cassé</h2>
+                    <h2 className="font-semibold text-slate-800">Résultats Casse</h2>
                     <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">{filteredCasse.length}</span>
                   </div>
                   <button onClick={() => { setCasseForm({ ...emptyCasse, competition_id: selectedComp }); setEditingId(null); setShowCasseModal(true); }}
@@ -740,7 +740,7 @@ export default function PostCompetitionRecorderPage() {
                 {filteredCasse.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-12 text-slate-400">
                     <Zap size={32} className="mb-2 opacity-30" />
-                    <p className="text-sm">Aucun résultat Cassé enregistré</p>
+                    <p className="text-sm">Aucun résultat Casse enregistré</p>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -1080,7 +1080,7 @@ export default function PostCompetitionRecorderPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Zap className="text-amber-500 w-5 h-5" />
-                <h3 className="font-semibold text-slate-800">{editingId ? 'Modifier' : 'Nouveau'} Résultat Cassé</h3>
+                <h3 className="font-semibold text-slate-800">{editingId ? 'Modifier' : 'Nouveau'} Résultat Casse</h3>
               </div>
               <button onClick={() => setShowCasseModal(false)} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"><X size={18} /></button>
             </div>
@@ -1191,7 +1191,7 @@ export default function PostCompetitionRecorderPage() {
                     className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300">
                     <option value="Kyorugi">Kyorugi</option>
                     <option value="Poomsae">Poomsae</option>
-                    <option value="Casse">Cassé</option>
+                    <option value="Casse">Casse</option>
                   </select>
                 </div>
                 <div>

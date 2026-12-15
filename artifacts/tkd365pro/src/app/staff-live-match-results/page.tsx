@@ -75,7 +75,7 @@ interface PoomsaeScore {
   is_locked: boolean;
 }
 
-// Cassé registration
+// Casse registration
 interface CasseReg {
   id: string;
   competition_id: string;
@@ -86,7 +86,7 @@ interface CasseReg {
   registration_status: string;
 }
 
-// Cassé score
+// Casse score
 interface CasseScore {
   id?: string;
   registration_id: string;
@@ -121,7 +121,7 @@ const DISCIPLINE_CONFIG: Record<Discipline, {
     border: 'border-violet-200', headerBg: 'bg-violet-600', icon: <Star size={16} />, accent: 'purple',
   },
   Casse: {
-    label: 'Cassé', color: 'text-orange-700', bg: 'bg-orange-50',
+    label: 'Casse', color: 'text-orange-700', bg: 'bg-orange-50',
     border: 'border-orange-200', headerBg: 'bg-orange-600', icon: <Zap size={16} />, accent: 'orange',
   },
 };
@@ -563,7 +563,7 @@ function PoomsaeAthleteCard({
   );
 }
 
-// ─── Cassé Athlete Card ───────────────────────────────────────────────────────
+// ─── Casse Athlete Card ───────────────────────────────────────────────────────
 
 function CasseAthleteCard({
   reg, activeRound, onSave, saving,
@@ -685,7 +685,7 @@ export default function StaffLiveMatchResultsPage() {
   const [poomsaeRegs, setPoomsaeRegs] = useState<PoomsaeReg[]>([]);
   const [poomsaeRound, setPoomsaeRound] = useState(1);
 
-  // Cassé
+  // Casse
   const [casseRegs, setCasseRegs] = useState<CasseReg[]>([]);
   const [casseRound, setCasseRound] = useState(1);
 
@@ -861,7 +861,7 @@ export default function StaffLiveMatchResultsPage() {
     }
   }, [user]);
 
-  // ── Save Cassé score ───────────────────────────────────────────────────────
+  // ── Save Casse score ───────────────────────────────────────────────────────
   const saveCasseScore = useCallback(async (
     regId: string, round: number,
     scores: { power: number; precision: number; difficulty: number; deductions: number; notes: string }
@@ -890,7 +890,7 @@ export default function StaffLiveMatchResultsPage() {
         onConflict: 'registration_id,round_number,judge_number',
       });
       if (error) throw error;
-      addToast('Score Cassé enregistré', 'success');
+      addToast('Score Casse enregistré', 'success');
     } catch {
       addToast('Erreur lors de l\'enregistrement', 'error');
     } finally {
@@ -942,7 +942,7 @@ export default function StaffLiveMatchResultsPage() {
               <Trophy size={24} className="text-amber-500" />
               Résultats Matchs en Direct
             </h1>
-            <p className="text-sm text-slate-500 mt-0.5">Enregistrement temps réel — Kyorugi, Poomsae & Cassé</p>
+            <p className="text-sm text-slate-500 mt-0.5">Enregistrement temps réel — Kyorugi, Poomsae & Casse</p>
           </div>
           <div className="flex items-center gap-2">
             {realtimeConnected ? (
@@ -1023,7 +1023,7 @@ export default function StaffLiveMatchResultsPage() {
           </div>
         )}
 
-        {/* Round selector — Poomsae / Cassé */}
+        {/* Round selector — Poomsae / Casse */}
         {activeDiscipline === 'Poomsae' && selectedCompId && (
           <div className="flex gap-2 flex-wrap">
             {ROUNDS_POOMSAE.map(r => (
@@ -1148,13 +1148,13 @@ export default function StaffLiveMatchResultsPage() {
               </div>
             )}
 
-            {/* Cassé */}
+            {/* Casse */}
             {activeDiscipline === 'Casse' && (
               <div className="space-y-3">
                 {filteredCasse.length === 0 ? (
                   <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
                     <Zap size={36} className="mx-auto text-orange-200 mb-3" />
-                    <p className="text-slate-500 font-semibold">Aucun athlète Cassé trouvé</p>
+                    <p className="text-slate-500 font-semibold">Aucun athlète Casse trouvé</p>
                     <p className="text-sm text-slate-400 mt-1">Les inscriptions approuvées apparaîtront ici</p>
                   </div>
                 ) : (

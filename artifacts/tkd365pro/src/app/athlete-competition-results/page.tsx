@@ -156,7 +156,7 @@ function generateCertificateHTML(cert: CertificateLog): string {
     <div class="details">
       <div class="detail-item"><div class="detail-val">${cert.competition_name || 'Compétition'}</div><div class="detail-key">Compétition</div></div>
       <div class="detail-item"><div class="detail-val">${cert.category_name}</div><div class="detail-key">Catégorie</div></div>
-      <div class="detail-item"><div class="detail-val">${cert.event_type}</div><div class="detail-key">Discipline</div></div>
+    <div class="detail-item"><div class="detail-val">${cert.event_type === 'Cassé' ? 'Casse' : cert.event_type}</div><div class="detail-key">Discipline</div></div>
       ${cert.athlete_email ? `<div class="detail-item"><div class="detail-val">${cert.athlete_email}</div><div class="detail-key">Athlète</div></div>` : ''}
     </div>
   </div>
@@ -527,7 +527,7 @@ export default function AthleteCompetitionResultsPage() {
                   <option value="all">Toutes disciplines</option>
                   <option value="Kyorugi">Kyorugi</option>
                   <option value="Poomsae">Poomsae</option>
-                  <option value="Cassé">Cassé</option>
+                  <option value="Cassé">Casse</option>
                 </select>
               </div>
 
@@ -595,7 +595,7 @@ export default function AthleteCompetitionResultsPage() {
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <span className="font-medium text-sm text-navy-900">{r.category_name}</span>
                                       <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${DISCIPLINE_COLORS[r.discipline] || 'bg-slate-50 text-slate-600 border-slate-200'}`}>
-                                        {r.discipline}
+                                        {r.discipline === 'Cassé' ? 'Casse' : r.discipline}
                                       </span>
                                       {r.belt_grade && (
                                         <span className="text-xs text-slate-500">Ceinture: {r.belt_grade}</span>
@@ -670,7 +670,7 @@ export default function AthleteCompetitionResultsPage() {
                               {cert.competition_name || 'Compétition'}
                             </span>
                             <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${DISCIPLINE_COLORS[cert.event_type] || 'bg-slate-50 text-slate-600 border-slate-200'}`}>
-                              {cert.event_type}
+                              {cert.event_type === 'Cassé' ? 'Casse' : cert.event_type}
                             </span>
                           </div>
                           <div className="flex items-center gap-3 mt-1 flex-wrap">

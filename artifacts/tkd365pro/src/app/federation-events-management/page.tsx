@@ -75,7 +75,7 @@ interface EventAthleteAssignment {
 const TYPE_CONFIG: Record<EventType, { icon: React.ElementType; color: string; bg: string; border: string; dot: string; label: string }> = {
   Kyorugi: { icon: Swords,  color: 'text-blue-700',    bg: 'bg-blue-50',    border: 'border-blue-200',    dot: 'bg-blue-500',    label: 'Kyorugi' },
   Poomsae: { icon: Star,    color: 'text-purple-700',  bg: 'bg-purple-50',  border: 'border-purple-200',  dot: 'bg-purple-500',  label: 'Poomsae' },
-  Casse:   { icon: Layers,  color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200',  dot: 'bg-orange-500',  label: 'Cassé' },
+  Casse:   { icon: Layers,  color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200',  dot: 'bg-orange-500',  label: 'Casse' },
 };
 
 const STATUS_CONFIG: Record<EventStatus, { icon: React.ElementType; color: string; bg: string; label: string }> = {
@@ -1129,7 +1129,7 @@ export default function FederationEventsManagementPage() {
               <span className="text-xs font-600 text-blue-700 uppercase tracking-wide">Staff Fédéral</span>
             </div>
             <h1 className="text-2xl font-800 text-navy-900 tracking-tight">Gestion des Événements</h1>
-            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et archivez les événements Kyorugi, Poomsae et Cassé — synchronisés en temps réel</p>
+            <p className="text-sm text-navy-500 mt-1">Créez, modifiez et archivez les événements Kyorugi, Poomsae et Casse — synchronisés en temps réel</p>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={loadEvents} disabled={loading}
@@ -1152,7 +1152,7 @@ export default function FederationEventsManagementPage() {
             { label: 'Total',    value: stats.total,     icon: CalendarDays, color: 'text-navy-600',   bg: 'bg-navy-100' },
             { label: 'Kyorugi', value: stats.kyorugi,   icon: Swords,       color: 'text-blue-600',   bg: 'bg-blue-100' },
             { label: 'Poomsae', value: stats.poomsae,   icon: Star,         color: 'text-purple-600', bg: 'bg-purple-100' },
-            { label: 'Cassé',   value: stats.casse,     icon: Layers,       color: 'text-orange-600', bg: 'bg-orange-100' },
+            { label: 'Casse',   value: stats.casse,     icon: Layers,       color: 'text-orange-600', bg: 'bg-orange-100' },
             { label: 'Publiés', value: stats.published, icon: Flag,         color: 'text-green-600',  bg: 'bg-green-100' },
             { label: 'Archivés',value: stats.archived,  icon: Archive,      color: 'text-slate-500',  bg: 'bg-slate-100' },
           ].map(s => {

@@ -80,7 +80,7 @@ const EMPTY_FORM: EventFormData = {
 const TYPE_CONFIG: Record<EventType, { icon: React.ElementType; color: string; bg: string; border: string; dot: string; label: string }> = {
   Kyorugi:           { icon: Swords,      color: 'text-blue-700',    bg: 'bg-blue-50',    border: 'border-blue-200',    dot: 'bg-blue-500',    label: 'Kyorugi' },
   Poomsae:           { icon: Star,        color: 'text-purple-700',  bg: 'bg-purple-50',  border: 'border-purple-200',  dot: 'bg-purple-500',  label: 'Poomsae' },
-  Casse:             { icon: Layers,      color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200',  dot: 'bg-orange-500',  label: 'Cassé' },
+  Casse:             { icon: Layers,      color: 'text-orange-700',  bg: 'bg-orange-50',  border: 'border-orange-200',  dot: 'bg-orange-500',  label: 'Casse' },
   Formation:         { icon: BookOpen,    color: 'text-teal-700',    bg: 'bg-teal-50',    border: 'border-teal-200',    dot: 'bg-teal-500',    label: 'Formation' },
   Démonstration:     { icon: Globe,       color: 'text-pink-700',    bg: 'bg-pink-50',    border: 'border-pink-200',    dot: 'bg-pink-500',    label: 'Démonstration' },
   'Passage de Grade':{ icon: Zap,         color: 'text-amber-700',   bg: 'bg-amber-50',   border: 'border-amber-200',   dot: 'bg-amber-500',   label: 'Passage de Grade' },
@@ -387,7 +387,7 @@ function EventFormModal({ event, onClose, onSaved }: EventFormModalProps) {
                       ? 'bg-blue-600 text-white border-blue-600' :'bg-white text-slate-600 border-slate-200 hover:border-blue-300'
                   }`}
                 >
-                  {d}
+                  {d === 'Cassé' ? 'Casse' : d}
                 </button>
               ))}
             </div>

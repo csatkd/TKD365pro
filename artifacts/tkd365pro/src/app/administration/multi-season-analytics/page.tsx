@@ -639,7 +639,7 @@ export default function MultiSeasonAnalyticsPage() {
           <div className="space-y-6">
             <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
               <h2 className="text-base font-bold text-slate-800 mb-1">Volume des Compétitions par Saison</h2>
-              <p className="text-xs text-slate-400 mb-6">Répartition par discipline — Kyorugi, Poomsae, Cassé</p>
+              <p className="text-xs text-slate-400 mb-6">Répartition par discipline — Kyorugi, Poomsae, Casse</p>
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={COMPETITION_VOLUME_DATA} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -649,7 +649,7 @@ export default function MultiSeasonAnalyticsPage() {
                   <Legend wrapperStyle={{ fontSize: 12, paddingTop: 12 }} />
                   <Bar dataKey="kyorugi" name="Kyorugi" fill="#3b82f6" radius={[4, 4, 0, 0]} stackId="a" />
                   <Bar dataKey="poomsae" name="Poomsae" fill="#8b5cf6" radius={[0, 0, 0, 0]} stackId="a" />
-                  <Bar dataKey="casse" name="Cassé" fill="#f97316" radius={[4, 4, 0, 0]} stackId="a" />
+                  <Bar dataKey="casse" name="Casse" fill="#f97316" radius={[4, 4, 0, 0]} stackId="a" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -693,7 +693,7 @@ export default function MultiSeasonAnalyticsPage() {
                       <span className="font-semibold text-slate-700">{d.poomsae}</span>
                     </div>
                     <div className="flex justify-between text-xs">
-                      <span className="text-orange-600 font-medium">Cassé</span>
+                      <span className="text-orange-600 font-medium">Casse</span>
                       <span className="font-semibold text-slate-700">{d.casse}</span>
                     </div>
                   </div>

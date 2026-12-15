@@ -133,10 +133,10 @@ interface AthleteCareer {
 const DISCIPLINE_CONFIG: Record<string, { color: string; bg: string; border: string; icon: string; label: string }> = {
   kyorugi: { color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: '🥊', label: 'Kyorugi' },
   poomsae: { color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: '🌀', label: 'Poomsae' },
-  casse:   { color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: '🪵', label: 'Cassé' },
+  casse:   { color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: '🪵', label: 'Casse' },
   Kyorugi: { color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: '🥊', label: 'Kyorugi' },
   Poomsae: { color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: '🌀', label: 'Poomsae' },
-  'Cassé': { color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: '🪵', label: 'Cassé' },
+  'Cassé': { color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: '🪵', label: 'Casse' },
 };
 
 const MEDAL_CONFIG = {
@@ -672,7 +672,7 @@ export default function TournamentPublicResultsPage() {
                       ? 'bg-yellow-500 text-white border-yellow-500' :'bg-white text-slate-600 border-slate-200 hover:border-yellow-300'
                   }`}
                 >
-                  {d === 'all' ? 'Toutes' : d === 'kyorugi' ? '🥊 Kyorugi' : d === 'poomsae' ? '🌀 Poomsae' : '🪵 Cassé'}
+                  {d === 'all' ? 'Toutes' : d === 'kyorugi' ? '🥊 Kyorugi' : d === 'poomsae' ? '🌀 Poomsae' : '🪵 Casse'}
                 </button>
               ))}
             </div>

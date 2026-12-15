@@ -57,8 +57,8 @@ const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: stri
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
   Poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={13} /> },
   poomsae: { label: 'Poomsae', color: 'text-violet-700', bg: 'bg-violet-50', border: 'border-violet-200', icon: <Star size={13} /> },
-  Casse:   { label: 'Cassé',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
-  casse:   { label: 'Cassé',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
+  Casse:   { label: 'Casse',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
+  casse:   { label: 'Casse',   color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200', icon: <Zap size={13} /> },
 };
 
 const MEDAL_CONFIG: Record<string, { icon: string; label: string; bg: string; border: string; text: string }> = {
@@ -550,7 +550,7 @@ export default function StaffResultsRecorderPage() {
                       ? 'bg-orange-500 text-white border-orange-500' :'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
-                  {d === 'all' ? 'Toutes' : d === 'Casse' ? 'Cassé' : d}
+                  {d === 'all' ? 'Toutes' : d === 'Casse' ? 'Casse' : d}
                 </button>
               ))}
             </div>
@@ -581,7 +581,7 @@ export default function StaffResultsRecorderPage() {
                 >
                   <option value="Kyorugi">Kyorugi</option>
                   <option value="Poomsae">Poomsae</option>
-                  <option value="Casse">Cassé</option>
+                  <option value="Casse">Casse</option>
                 </select>
               </div>
               <div className="sm:col-span-2">

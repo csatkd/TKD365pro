@@ -751,7 +751,7 @@ export default function CertificateGeneratorPage() {
                         onChange={e => updateCert('discipline', e.target.value)}
                         className="w-full px-3 py-2.5 rounded-lg border border-navy-200 text-sm text-navy-800 focus:outline-none focus:border-primary-400"
                       >
-                        {DISCIPLINES.map(d => <option key={d} value={d}>{d}</option>)}
+                        {DISCIPLINES.map(d => <option key={d} value={d}>{d === 'Cassé' ? 'Casse' : d}</option>)}
                       </select>
                     </div>
                     <div>

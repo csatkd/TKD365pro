@@ -776,7 +776,7 @@ export default function AthleteIndividualRecordPage() {
                                 <div className="flex flex-wrap items-center gap-2 mb-0.5">
                                   <p className="text-sm font-600 text-navy-800">{r.category_name}</p>
                                   <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-600 ${typeStyle.bg} ${typeStyle.text}`}>
-                                    {r.competition_type}
+                                    {r.competition_type === 'Cassé' ? 'Casse' : r.competition_type}
                                   </span>
                                   <span className="text-xs text-slate-400">{r.season}</span>
                                 </div>
@@ -930,7 +930,7 @@ export default function AthleteIndividualRecordPage() {
                             const s = getCompTypeStyle(type);
                             return (
                               <div key={type} className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 ${s.bg}`}>
-                                <span className={`text-xs font-600 ${s.text}`}>{type}</span>
+                                <span className={`text-xs font-600 ${s.text}`}>{type === 'Cassé' ? 'Casse' : type}</span>
                                 <span className="text-xs font-700 text-navy-700">{count}</span>
                               </div>
                             );

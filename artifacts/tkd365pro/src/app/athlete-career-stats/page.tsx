@@ -87,8 +87,8 @@ function getYear(d: string | null | undefined): string {
 const DISCIPLINE_COLORS: Record<string, { pill: string; dot: string }> = {
   Kyorugi: { pill: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500' },
   Poomsae: { pill: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500' },
-  Cassé:   { pill: 'bg-purple-50 text-purple-700 border-purple-200', dot: 'bg-purple-500' },
   Casse:   { pill: 'bg-purple-50 text-purple-700 border-purple-200', dot: 'bg-purple-500' },
+  Cassé:   { pill: 'bg-purple-50 text-purple-700 border-purple-200', dot: 'bg-purple-500' },
 };
 
 function getDisciplineStyle(d: string) {

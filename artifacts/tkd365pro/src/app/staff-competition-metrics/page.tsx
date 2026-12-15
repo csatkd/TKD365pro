@@ -500,7 +500,7 @@ export default function StaffCompetitionMetrics() {
               <div className="flex items-center gap-3 text-xs text-gray-500">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-400 inline-block" />Kyorugi</span>
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400 inline-block" />Poomsae</span>
-                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />Cassé</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />Casse</span>
               </div>
             </div>
             {loading ? (
@@ -524,7 +524,7 @@ export default function StaffCompetitionMetrics() {
                   <Tooltip content={<CustomTooltip />} />
                   <Line type="monotone" dataKey="kyorugi" name="Kyorugi" stroke="#0ea5e9" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                   <Line type="monotone" dataKey="poomsae" name="Poomsae" stroke="#10b981" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                  <Line type="monotone" dataKey="casse" name="Cassé" stroke="#f59e0b" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="casse" name="Casse" stroke="#f59e0b" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             )}

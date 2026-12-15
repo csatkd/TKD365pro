@@ -77,7 +77,7 @@ interface CertificateEntry {
 const disciplineConfig: Record<string, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   Kyorugi: { label: 'Kyorugi', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', icon: <Swords size={12} /> },
   Poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={12} /> },
-  Casse:   { label: 'Cassé',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
+  Casse:   { label: 'Casse',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
 };
 
 const boutStatusConfig: Record<BoutStatus, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
@@ -421,7 +421,7 @@ export default function OfficialsBoutReviewPage() {
                 <option value="all">Toutes disciplines</option>
                 <option value="Kyorugi">Kyorugi</option>
                 <option value="Poomsae">Poomsae</option>
-                <option value="Casse">Cassé</option>
+                <option value="Casse">Casse</option>
               </select>
               <select
                 value={statusFilter}
@@ -627,7 +627,7 @@ export default function OfficialsBoutReviewPage() {
                         </td>
                         <td className="px-4 py-3 hidden sm:table-cell">
                           <div className="text-slate-700">{cert.category_name}</div>
-                          <div className="text-xs text-slate-400">{cert.event_type}</div>
+                          <div className="text-xs text-slate-400">{cert.event_type === 'Cassé' ? 'Casse' : cert.event_type}</div>
                         </td>
                         <td className="px-4 py-3">
                           <span className="font-semibold text-slate-900">#{cert.rank}</span>
