@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       .from('competition_final_results')
       .select('id, athlete_id, athlete_name, athlete_club, category_name, event_type, final_rank, medal, ranking_points_awarded, ranking_delta')
       .eq('competition_id', competition_id)
+      .eq('publish_status', 'published')
       .order('final_rank');
 
     if (resultsError) {
@@ -99,51 +100,122 @@ export async function POST(req: NextRequest) {
             ? ` — Médaille ${r.medal === 'gold' ? "d'Or 🥇" : r.medal === 'silver' ? "d'Argent 🥈" : "de Bronze 🥉"}`
             : ''
         }. Points classement : ${(r.ranking_delta ?? 0) > 0 ? '+' : ''}${r.ranking_delta ?? 0}`,
-        type: r.medal ? 'achievement' : 'info',
+        type: 'competition',
         is_read: false,
         created_at: new Date().toISOString(),
       }));
 
     if (athleteNotifRows.length > 0) {
-      await supabase.from('notifications').insert(athleteNotifRows);
+      const { error: athleteNotificationError } = await supabase.from('notifications').insert(athleteNotifRows);
+      if (athleteNotificationError) {
+        return NextResponse.json(
+          { success: false, error: `Unable to save athlete notifications: ${athleteNotificationError.message}` },
+          { status: 500 }
+        );
+      }
     }
 
     // ── 6. Build club-level notifications ─────────────────────────────────────
-    // Group medals by club to send one summary notification per club
-    const clubMedalMap: Record<string, { gold: number; silver: number; bronze: number; athletes: number }> = {};
-    allResults.forEach((r) => {
-      const club = r.athlete_club ?? 'Inconnu';
-      if (!clubMedalMap[club]) clubMedalMap[club] = { gold: 0, silver: 0, bronze: 0, athletes: 0 };
-      clubMedalMap[club].athletes++;
-      if (r.medal === 'gold') clubMedalMap[club].gold++;
-      else if (r.medal === 'silver') clubMedalMap[club].silver++;
-      else if (r.medal === 'bronze') clubMedalMap[club].bronze++;
-    });
+    const { data: previousClubMedalNotification, error: previousClubNotificationError } = await supabase
+      .from('competition_workflow_notifications')
+      .select('id')
+      .eq('competition_id', competition_id)
+      .eq('step', 'results')
+      .eq('notification_type', 'club_medal_summary')
+      .limit(1);
+    if (previousClubNotificationError) {
+      return NextResponse.json(
+        { success: false, error: 'Unable to check whether club medal notifications were already sent.' },
+        { status: 500 }
+      );
+    }
 
-    // Fetch club manager user IDs to send them notifications
-    const clubNames = Object.keys(clubMedalMap);
-    if (clubNames.length > 0) {
-      const { data: clubProfiles } = await supabase
-        .from('profiles')
-        .select('id, club_name')
+    const clubMedalNotificationAlreadySent = (previousClubMedalNotification ?? []).length > 0;
+    const medalResults = allResults.filter((result) => ['gold', 'silver', 'bronze'].includes(result.medal));
+    const athleteIds = [...new Set(medalResults.map((result) => result.athlete_id).filter(Boolean))];
+    const { data: athleteProfiles, error: athleteProfilesError } = athleteIds.length
+      ? await supabase.from('user_profiles').select('id, club_id').in('id', athleteIds)
+      : { data: [], error: null };
+    if (athleteProfilesError) {
+      return NextResponse.json(
+        { success: false, error: `Unable to match medalists to their clubs: ${athleteProfilesError.message}` },
+        { status: 500 }
+      );
+    }
+
+    const clubNames = [...new Set(medalResults.map((result) => result.athlete_club?.trim()).filter(Boolean))];
+    const { data: clubs, error: clubsError } = clubNames.length
+      ? await supabase.from('clubs').select('id, name').in('name', clubNames)
+      : { data: [], error: null };
+    if (clubsError) {
+      return NextResponse.json(
+        { success: false, error: `Unable to find medalist clubs: ${clubsError.message}` },
+        { status: 500 }
+      );
+    }
+
+    const normalizeClubName = (value: string | null | undefined) => (value ?? '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toLocaleLowerCase();
+    const athleteClubIds = new Map((athleteProfiles ?? []).map((profile) => [profile.id, profile.club_id]));
+    const clubIdByName = new Map((clubs ?? []).map((club) => [normalizeClubName(club.name), club.id]));
+    const clubNameById = new Map((clubs ?? []).map((club) => [club.id, club.name]));
+    const clubMedalMap = new Map<string, { gold: number; silver: number; bronze: number }>();
+    let clubAccountsNotified = 0;
+    let clubsNotified = 0;
+
+    for (const result of medalResults) {
+      const clubId =
+        (result.athlete_id ? athleteClubIds.get(result.athlete_id) : null) ??
+        clubIdByName.get(normalizeClubName(result.athlete_club));
+      if (!clubId) continue;
+
+      const stats = clubMedalMap.get(clubId) ?? { gold: 0, silver: 0, bronze: 0 };
+      if (result.medal === 'gold') stats.gold++;
+      if (result.medal === 'silver') stats.silver++;
+      if (result.medal === 'bronze') stats.bronze++;
+      clubMedalMap.set(clubId, stats);
+    }
+
+    let clubNotifRows: Array<Record<string, unknown>> = [];
+    if (!clubMedalNotificationAlreadySent && clubMedalMap.size > 0) {
+      const { data: clubProfiles, error: clubProfilesError } = await supabase
+        .from('user_profiles')
+        .select('id, club_id')
         .eq('role', 'club')
-        .in('club_name', clubNames);
+        .in('club_id', [...clubMedalMap.keys()]);
+      if (clubProfilesError) {
+        return NextResponse.json(
+          { success: false, error: `Unable to find accounts for medalist clubs: ${clubProfilesError.message}` },
+          { status: 500 }
+        );
+      }
 
-      if (clubProfiles && clubProfiles.length > 0) {
-        const clubNotifRows = clubProfiles.map((cp) => {
-          const stats = clubMedalMap[cp.club_name ?? ''] ?? { gold: 0, silver: 0, bronze: 0, athletes: 0 };
-          const totalMedals = stats.gold + stats.silver + stats.bronze;
-          return {
-            user_id: cp.id,
-            title: `🏆 Résultats officiels — ${competition.name}`,
-            message: `Votre club a participé avec ${stats.athletes} athlète(s). Bilan médailles : 🥇${stats.gold} 🥈${stats.silver} 🥉${stats.bronze} (${totalMedals} médaille(s) au total).`,
-            type: totalMedals > 0 ? 'achievement' : 'info',
-            is_read: false,
-            created_at: new Date().toISOString(),
-          };
-        });
-        if (clubNotifRows.length > 0) {
-          await supabase.from('notifications').insert(clubNotifRows);
+      clubAccountsNotified = clubProfiles?.length ?? 0;
+      clubsNotified = new Set((clubProfiles ?? []).map((profile) => profile.club_id).filter(Boolean)).size;
+      clubNotifRows = (clubProfiles ?? []).map((profile) => {
+        const stats = clubMedalMap.get(profile.club_id) ?? { gold: 0, silver: 0, bronze: 0 };
+        const totalMedals = stats.gold + stats.silver + stats.bronze;
+        const clubName = clubNameById.get(profile.club_id) ?? 'Votre club';
+        return {
+          user_id: profile.id,
+          title: `🏅 Médailles officielles — ${competition.name}`,
+          message: `${clubName} a remporté ${totalMedals} médaille(s). Bilan : 🥇 ${stats.gold} or, 🥈 ${stats.silver} argent, 🥉 ${stats.bronze} bronze.`,
+          type: 'competition',
+          is_read: false,
+          created_at: new Date().toISOString(),
+        };
+      });
+
+      if (clubNotifRows.length > 0) {
+        const { error: clubNotificationError } = await supabase.from('notifications').insert(clubNotifRows);
+        if (clubNotificationError) {
+          return NextResponse.json(
+            { success: false, error: `Unable to save club medal notifications: ${clubNotificationError.message}` },
+            { status: 500 }
+          );
         }
       }
     }
@@ -151,27 +223,58 @@ export async function POST(req: NextRequest) {
     // ── 7. Mark all results as notification_sent ──────────────────────────────
     const resultIds = allResults.map((r) => r.id);
     if (resultIds.length > 0) {
-      await supabase
+      const { error: notificationSentError } = await supabase
         .from('competition_final_results')
         .update({ notification_sent: true })
         .in('id', resultIds);
+      if (notificationSentError) {
+        return NextResponse.json(
+          { success: false, error: `Notifications were sent, but results could not be marked as notified: ${notificationSentError.message}` },
+          { status: 500 }
+        );
+      }
     }
 
     // ── 8. Log workflow step completion ───────────────────────────────────────
-    await supabase.from('competition_workflow_notifications').insert({
+    const { error: workflowLogError } = await supabase.from('competition_workflow_notifications').insert({
       competition_id,
       step: 'results',
       triggered_by: published_by ?? null,
       triggered_at: new Date().toISOString(),
       recipients_count: athleteNotifRows.length,
       notification_type: 'auto_publish',
-    }).select();
+    });
+    if (workflowLogError) {
+      return NextResponse.json(
+        { success: false, error: `Notifications were sent, but the workflow log could not be saved: ${workflowLogError.message}` },
+        { status: 500 }
+      );
+    }
+
+    if (!clubMedalNotificationAlreadySent) {
+      const { error: clubNotificationLogError } = await supabase.from('competition_workflow_notifications').insert({
+        competition_id,
+        step: 'results',
+        triggered_by: published_by ?? null,
+        triggered_at: new Date().toISOString(),
+        recipients_count: clubNotifRows.length,
+        notification_type: 'club_medal_summary',
+      });
+      if (clubNotificationLogError) {
+        return NextResponse.json(
+          { success: false, error: `Club notifications were sent, but their delivery marker could not be saved: ${clubNotificationLogError.message}` },
+          { status: 500 }
+        );
+      }
+    }
 
     return NextResponse.json({
       success: true,
       published: true,
       athletes_notified: athleteNotifRows.length,
-      clubs_notified: clubNames.length,
+      clubs_notified: clubsNotified,
+      club_accounts_notified: clubAccountsNotified,
+      club_medal_summary_already_sent: clubMedalNotificationAlreadySent,
       competition_name: competition.name,
     });
   } catch (err: unknown) {
