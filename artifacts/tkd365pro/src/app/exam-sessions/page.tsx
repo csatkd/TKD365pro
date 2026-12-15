@@ -52,6 +52,7 @@ interface ExamSession {
 interface ExamCandidate {
   id: string;
   session_id: string;
+  grade_passage_id: string | null;
   athlete_id: string | null;
   full_name: string;
   email: string | null;
@@ -97,6 +98,7 @@ interface NewSessionForm {
 }
 
 interface NewCandidateForm {
+  grade_passage_id: string;
   full_name: string;
   email: string;
   licence_no: string;
@@ -105,6 +107,27 @@ interface NewCandidateForm {
   date_of_birth: string;
   last_exam_date: string;
 }
+
+interface ApprovedGradePassage {
+  id: string;
+  candidate_name: string;
+  license_no: string;
+  club: string;
+  current_belt: string;
+  target_belt: string;
+  age: number | null;
+}
+
+const EMPTY_NEW_CANDIDATE: NewCandidateForm = {
+  grade_passage_id: '',
+  full_name: '',
+  email: '',
+  licence_no: '',
+  club_name: '',
+  current_belt: '',
+  date_of_birth: '',
+  last_exam_date: '',
+};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -227,6 +250,9 @@ export default function ExamSessionsPage() {
   const [belts, setBelts] = useState<BeltConfig[]>([]);
   const [selectedSession, setSelectedSession] = useState<ExamSession | null>(null);
   const [candidates, setCandidates] = useState<ExamCandidate[]>([]);
+  const [approvedGradePassages, setApprovedGradePassages] = useState<ApprovedGradePassage[]>([]);
+  const [gradePassagesLoading, setGradePassagesLoading] = useState(false);
+  const [gradePassagesError, setGradePassagesError] = useState('');
   const [loading, setLoading] = useState(true);
   const [candidatesLoading, setCandidatesLoading] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -251,10 +277,7 @@ export default function ExamSessionsPage() {
     min_months_since_last_exam: '3', notes: '',
   });
 
-  const [newCandidate, setNewCandidate] = useState<NewCandidateForm>({
-    full_name: '', email: '', licence_no: '', club_name: '',
-    current_belt: '', date_of_birth: '', last_exam_date: '',
-  });
+  const [newCandidate, setNewCandidate] = useState<NewCandidateForm>(EMPTY_NEW_CANDIDATE);
 
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ msg, type });
@@ -307,6 +330,32 @@ export default function ExamSessionsPage() {
     else setCandidates(data || []);
     setCandidatesLoading(false);
   }, [supabase]);
+
+  const fetchApprovedGradePassages = useCallback(async () => {
+    setGradePassagesLoading(true);
+    setGradePassagesError('');
+    const { data, error } = await supabase
+      .from('grade_passages')
+      .select('id, candidate_name, license_no, club, current_belt, target_belt, age')
+      .not('approved_at', 'is', null)
+      .is('rejected_at', null)
+      .eq('exam_result', 'en attente')
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      setApprovedGradePassages([]);
+      setGradePassagesError(error.message);
+    } else {
+      setApprovedGradePassages(data ?? []);
+    }
+    setGradePassagesLoading(false);
+  }, [supabase]);
+
+  const openAddCandidateModal = () => {
+    setNewCandidate(EMPTY_NEW_CANDIDATE);
+    setShowAddCandidateModal(true);
+    fetchApprovedGradePassages();
+  };
 
   useEffect(() => { fetchSessions(); fetchBelts(); }, [fetchSessions, fetchBelts]);
 
@@ -439,12 +488,38 @@ export default function ExamSessionsPage() {
   };
 
   const handleAddCandidate = async () => {
-    if (!selectedSession || !newCandidate.full_name || !newCandidate.current_belt) {
+    if (!selectedSession) return;
+    if (!newCandidate.full_name || !newCandidate.current_belt) {
       showToast('Nom et ceinture actuelle sont obligatoires', 'error'); return;
     }
-    const result = getLiveEligibility(newCandidate, selectedSession);
+    if (selectedSession.max_candidates > 0 && candidates.length >= selectedSession.max_candidates) {
+      showToast('La capacité maximale de cette session est atteinte', 'error'); return;
+    }
+    const normalizedLicense = newCandidate.licence_no.trim().toLocaleLowerCase();
+    if (normalizedLicense && candidates.some(
+      candidate => candidate.licence_no?.trim().toLocaleLowerCase() === normalizedLicense
+    )) {
+      showToast('Cet athlète est déjà inscrit à cette session', 'error'); return;
+    }
 
     setSaving(true);
+    if (newCandidate.grade_passage_id) {
+      const { error } = await supabase.rpc('assign_grade_passage_to_exam_session', {
+        p_session_id: selectedSession.id,
+        p_grade_passage_id: newCandidate.grade_passage_id,
+      });
+      setSaving(false);
+      if (error) { showToast(error.message, 'error'); return; }
+      showToast('Demande approuvée ajoutée à la session');
+      setShowAddCandidateModal(false);
+      setNewCandidate(EMPTY_NEW_CANDIDATE);
+      fetchCandidates(selectedSession.id);
+      fetchSessions();
+      fetchApprovedGradePassages();
+      return;
+    }
+
+    const result = getLiveEligibility(newCandidate, selectedSession);
     const { error } = await supabase.from('exam_session_candidates').insert({
       session_id: selectedSession.id,
       full_name: newCandidate.full_name,
@@ -467,7 +542,7 @@ export default function ExamSessionsPage() {
     if (error) { showToast(error.message, 'error'); return; }
     showToast('Candidat ajouté — éligibilité validée selon les règles TKD');
     setShowAddCandidateModal(false);
-    setNewCandidate({ full_name: '', email: '', licence_no: '', club_name: '', current_belt: '', date_of_birth: '', last_exam_date: '' });
+    setNewCandidate(EMPTY_NEW_CANDIDATE);
     fetchCandidates(selectedSession.id);
     fetchSessions();
   };
@@ -642,6 +717,10 @@ export default function ExamSessionsPage() {
         candidates.map(c => getLiveEligibility(c, selectedSession))
       )
     : null;
+  const matchingApprovedGradePassages = selectedSession
+    ? approvedGradePassages.filter(passage => passage.target_belt === selectedSession.target_belt_id)
+    : [];
+  const isLinkedGradePassage = Boolean(newCandidate.grade_passage_id);
 
   // ─── Render ─────────────────────────────────────────────────────────────────
 
@@ -809,7 +888,7 @@ export default function ExamSessionsPage() {
                     )}
                     {['brouillon', 'en_attente_approbation', 'approuvée'].includes(selectedSession.workflow_status) && (
                       <button
-                        onClick={() => setShowAddCandidateModal(true)}
+                        onClick={openAddCandidateModal}
                         className="flex items-center gap-2 border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
                       >
                         <UserPlus size={14} /> Ajouter candidat
@@ -943,7 +1022,7 @@ export default function ExamSessionsPage() {
                     <Users size={32} className="mx-auto mb-2 opacity-30" />
                     <p className="text-sm">Aucun candidat ajouté</p>
                     {['brouillon', 'en_attente_approbation', 'approuvée'].includes(selectedSession.workflow_status) && (
-                      <button onClick={() => setShowAddCandidateModal(true)} className="mt-3 text-indigo-600 hover:text-indigo-700 text-sm font-medium">
+                      <button onClick={openAddCandidateModal} className="mt-3 text-indigo-600 hover:text-indigo-700 text-sm font-medium">
                         + Ajouter le premier candidat
                       </button>
                     )}
@@ -973,6 +1052,11 @@ export default function ExamSessionsPage() {
                                   <div className="font-medium text-slate-800">{c.full_name}</div>
                                   {c.licence_no && <div className="text-xs text-slate-400">{c.licence_no}</div>}
                                   {c.club_name && <div className="text-xs text-slate-400">{c.club_name}</div>}
+                                  {c.grade_passage_id && (
+                                    <span className="inline-flex mt-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
+                                      Demande de grade liée
+                                    </span>
+                                  )}
                                   {c.override_eligibility && (
                                     <span className="inline-flex items-center gap-1 text-xs text-amber-600 mt-0.5">
                                       <ShieldAlert size={10} /> Dérogation
@@ -1025,7 +1109,7 @@ export default function ExamSessionsPage() {
                                 </td>
                                 <td className="px-4 py-3">
                                   <div className="flex items-center gap-1">
-                                    {['brouillon', 'en_attente_approbation'].includes(selectedSession.workflow_status) && !c.override_eligibility && c.eligibility_status === 'inéligible' && (
+                                    {['brouillon', 'en_attente_approbation'].includes(selectedSession.workflow_status) && !c.override_eligibility && c.eligibility_status !== 'éligible' && (
                                       <button
                                         onClick={() => { setShowOverrideModal(c); setOverrideReason(''); }}
                                         className="text-amber-400 hover:text-amber-600 transition-colors"
@@ -1034,7 +1118,7 @@ export default function ExamSessionsPage() {
                                         <ShieldAlert size={14} />
                                       </button>
                                     )}
-                                    {['brouillon', 'en_attente_approbation'].includes(selectedSession.workflow_status) && (
+                                    {['brouillon', 'en_attente_approbation'].includes(selectedSession.workflow_status) && !c.grade_passage_id && (
                                       <button
                                         onClick={() => handleRemoveCandidate(c.id)}
                                         className="text-slate-300 hover:text-red-500 transition-colors"
@@ -1163,46 +1247,87 @@ export default function ExamSessionsPage() {
               <button onClick={() => setShowAddCandidateModal(false)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
             </div>
             <div className="px-6 py-4 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Demande de grade approuvée</label>
+                <select
+                  value={newCandidate.grade_passage_id}
+                  onChange={e => {
+                    const passage = matchingApprovedGradePassages.find(item => item.id === e.target.value);
+                    setNewCandidate(passage ? {
+                      grade_passage_id: passage.id,
+                      full_name: passage.candidate_name,
+                      email: '',
+                      licence_no: passage.license_no,
+                      club_name: passage.club,
+                      current_belt: passage.current_belt,
+                      date_of_birth: '',
+                      last_exam_date: '',
+                    } : EMPTY_NEW_CANDIDATE);
+                  }}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white"
+                >
+                  <option value="">Saisie manuelle — sans demande liée</option>
+                  {matchingApprovedGradePassages.map(passage => (
+                    <option key={passage.id} value={passage.id}>
+                      {passage.candidate_name} · {passage.license_no} · {passage.club}
+                    </option>
+                  ))}
+                </select>
+                {gradePassagesLoading && <p className="mt-1 text-xs text-slate-500">Chargement des demandes approuvées…</p>}
+                {gradePassagesError && (
+                  <p className="mt-1 text-xs text-red-600">Demandes indisponibles : {gradePassagesError}</p>
+                )}
+                {!gradePassagesLoading && !gradePassagesError && matchingApprovedGradePassages.length === 0 && (
+                  <p className="mt-1 text-xs text-slate-500">Aucune demande approuvée en attente pour cette ceinture.</p>
+                )}
+              </div>
+              {isLinkedGradePassage && (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-800">
+                  Cette demande sera reliée à l’athlète correspondant à son numéro de licence. La capacité et l’éligibilité seront vérifiées côté serveur.
+                </div>
+              )}
               <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2 text-xs text-indigo-700 flex items-start gap-2">
                 <Info size={13} className="mt-0.5 flex-shrink-0" />
-                L'éligibilité est calculée automatiquement selon les règles TKD : progression de ceinture, délai depuis le dernier examen et conditions d'âge.
+                {isLinkedGradePassage
+                  ? 'Les informations de la demande approuvée sont conservées. Le contrôle officiel utilise le dossier de licence.'
+                  : "L'éligibilité est calculée automatiquement selon les règles TKD : progression de ceinture, délai depuis le dernier examen et conditions d'âge."}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1">Nom complet *</label>
-                  <input value={newCandidate.full_name} onChange={e => setNewCandidate(p => ({ ...p, full_name: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input value={newCandidate.full_name} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, full_name: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Email</label>
-                  <input type="email" value={newCandidate.email} onChange={e => setNewCandidate(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input type="email" value={newCandidate.email} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, email: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">N° licence</label>
-                  <input value={newCandidate.licence_no} onChange={e => setNewCandidate(p => ({ ...p, licence_no: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input value={newCandidate.licence_no} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, licence_no: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50" />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1">Club</label>
-                  <input value={newCandidate.club_name} onChange={e => setNewCandidate(p => ({ ...p, club_name: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input value={newCandidate.club_name} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, club_name: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50" />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Ceinture actuelle *</label>
-                  <select value={newCandidate.current_belt} onChange={e => setNewCandidate(p => ({ ...p, current_belt: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+                  <select value={newCandidate.current_belt} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, current_belt: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white disabled:bg-slate-50">
                     <option value="">Sélectionner</option>
                     {belts.map(b => <option key={b.belt_id} value={b.belt_id}>{b.label}</option>)}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">Date de naissance</label>
-                  <input type="date" value={newCandidate.date_of_birth} onChange={e => setNewCandidate(p => ({ ...p, date_of_birth: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input type="date" value={newCandidate.date_of_birth} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, date_of_birth: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50" />
                 </div>
                 <div className="col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1">Date du dernier examen</label>
-                  <input type="date" value={newCandidate.last_exam_date} onChange={e => setNewCandidate(p => ({ ...p, last_exam_date: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input type="date" value={newCandidate.last_exam_date} disabled={isLinkedGradePassage} onChange={e => setNewCandidate(p => ({ ...p, last_exam_date: e.target.value }))} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-50" />
                 </div>
               </div>
 
               {/* Live eligibility preview */}
-              {newCandidate.current_belt && (
+              {newCandidate.current_belt && !isLinkedGradePassage && (
                 <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5">
                   <div className="flex items-center gap-2 mb-3">
                     <ShieldCheck size={13} className="text-indigo-500" />
@@ -1299,7 +1424,7 @@ export default function ExamSessionsPage() {
             </div>
             <div className="px-6 py-4 space-y-4">
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-                <strong>{showOverrideModal.full_name}</strong> est actuellement <strong>inéligible</strong>.
+                <strong>{showOverrideModal.full_name}</strong> présente le statut <strong>{ELIGIBILITY_CONFIG[showOverrideModal.eligibility_status].label.toLowerCase()}</strong>.
                 Une dérogation permet de l'autoriser à passer l'examen malgré les critères non remplis.
               </div>
               <div className="bg-slate-50 rounded-lg p-3 space-y-1.5">

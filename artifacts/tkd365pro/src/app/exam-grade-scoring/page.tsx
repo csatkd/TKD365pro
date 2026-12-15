@@ -24,6 +24,7 @@ interface ExamCandidate {
   club_name: string | null;
   licence_no: string | null;
   eligibility_status: string;
+  grade_passage_id?: string | null;
 }
 
 interface ScoreEntry {
@@ -58,7 +59,7 @@ interface FinalRanking {
   candidate_id: string;
   overall_score: number;
   rank_position: number | null;
-  decision: 'réussi' | 'échoué' | 'en_attente';
+  decision: 'réussi' | 'échoué' | 'absent' | 'en_attente';
   decision_notes: string | null;
   published: boolean;
 }
@@ -119,11 +120,13 @@ function ScoreSlider({
   value,
   onChange,
   color,
+  disabled = false,
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
   color: string;
+  disabled?: boolean;
 }) {
   return (
     <div className="space-y-1.5">
@@ -138,7 +141,8 @@ function ScoreSlider({
         step={0.5}
         value={value}
         onChange={e => onChange(parseFloat(e.target.value))}
-        className="w-full h-2 rounded-full appearance-none cursor-pointer accent-indigo-600"
+        disabled={disabled}
+        className="w-full h-2 rounded-full appearance-none cursor-pointer accent-indigo-600 disabled:cursor-not-allowed disabled:opacity-50"
       />
       <div className="flex justify-between text-[10px] text-slate-400">
         <span>0</span><span>5</span><span>10</span>
@@ -149,7 +153,7 @@ function ScoreSlider({
 
 // ─── Score Badge ──────────────────────────────────────────────────────────────
 
-function DecisionBadge({ decision }: { decision: 'réussi' | 'échoué' | 'en_attente' }) {
+function DecisionBadge({ decision }: { decision: 'réussi' | 'échoué' | 'absent' | 'en_attente' }) {
   if (decision === 'réussi') return (
     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
       <Check size={11} /> Réussi
@@ -158,6 +162,11 @@ function DecisionBadge({ decision }: { decision: 'réussi' | 'échoué' | 'en_at
   if (decision === 'échoué') return (
     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
       <X size={11} /> Échoué
+    </span>
+  );
+  if (decision === 'absent') return (
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+      <XCircle size={11} /> Absent
     </span>
   );
   return (
@@ -184,6 +193,7 @@ export default function ExamGradeScoringPage() {
   const [auditTrail, setAuditTrail] = useState<AuditEntry[]>([]);
   const [showAudit, setShowAudit] = useState(false);
   const [showRankings, setShowRankings] = useState(true);
+  const [publishingResults, setPublishingResults] = useState(false);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
   const [loadingScores, setLoadingScores] = useState(false);
@@ -204,7 +214,7 @@ export default function ExamGradeScoringPage() {
       const { data } = await supabase
         .from('exam_sessions')
         .select('id, title, exam_date, location, belt_category, target_belt_id, workflow_status, scoring_open')
-        .in('workflow_status', ['approuvée', 'en_cours'])
+        .in('workflow_status', ['approuvée', 'en_cours', 'terminée'])
         .order('exam_date', { ascending: false });
       setSessions(data ?? []);
       setLoadingSessions(false);
@@ -220,7 +230,7 @@ export default function ExamGradeScoringPage() {
       setLoadingCandidates(true);
       const { data } = await supabase
         .from('exam_session_candidates')
-        .select('id, full_name, current_belt, club_name, licence_no, eligibility_status')
+        .select('id, full_name, current_belt, club_name, licence_no, eligibility_status, grade_passage_id')
         .eq('session_id', selectedSession!.id)
         .order('full_name');
       setCandidates(data ?? []);
@@ -467,6 +477,10 @@ export default function ExamGradeScoringPage() {
 
   async function saveScores() {
     if (!scoreState || !selectedSession || !selectedCandidate || !user) return;
+    if (selectedSession.workflow_status === 'terminée' || scoreState.finalRanking?.published) {
+      showToast('Les résultats publiés sont verrouillés', 'error');
+      return;
+    }
     setScoreState(prev => prev ? { ...prev, saving: true } : prev);
 
     try {
@@ -553,8 +567,8 @@ export default function ExamGradeScoringPage() {
 
   // ── Pass/Fail decision ─────────────────────────────────────────────────────
 
-  async function setDecision(decision: 'réussi' | 'échoué') {
-    if (!selectedSession || !selectedCandidate || !user) return;
+  async function setDecision(decision: 'réussi' | 'échoué' | 'absent') {
+    if (!selectedSession || !selectedCandidate || !user || selectedSession.workflow_status === 'terminée' || scoreState?.finalRanking?.published) return;
     const { error } = await supabase
       .from('exam_final_rankings')
       .upsert({
@@ -588,6 +602,31 @@ export default function ExamGradeScoringPage() {
     }
   }
 
+  async function handlePublishResults() {
+    if (!selectedSession || publishingResults) return;
+    setPublishingResults(true);
+    const { data, error } = await supabase.rpc('publish_exam_session_results', {
+      p_session_id: selectedSession.id,
+    });
+    setPublishingResults(false);
+    if (error) {
+      showToast(error.message, 'error');
+      return;
+    }
+
+    const result = data as { already_published?: boolean; published_count?: number; promoted_count?: number } | null;
+    if (result?.already_published) {
+      showToast('Les résultats de cette session sont déjà publiés');
+    } else {
+      showToast(`${result?.published_count ?? 0} résultat(s) publié(s) · ${result?.promoted_count ?? 0} ceinture(s) mise(s) à jour`);
+    }
+    const completedSession = { ...selectedSession, workflow_status: 'terminée', scoring_open: false };
+    setSelectedSession(completedSession);
+    setSessions(current => current.map(session => session.id === completedSession.id ? completedSession : session));
+    await loadRankings(completedSession.id);
+    await loadAuditTrail(completedSession.id);
+  }
+
   // ─── Render ────────────────────────────────────────────────────────────────
 
   const totalDeductionSum = scoreState?.deductions.reduce((s, d) => s + d.deduction_value, 0) ?? 0;
@@ -595,6 +634,11 @@ export default function ExamGradeScoringPage() {
     ? scoreState.entries.reduce((s, e) => s + e.technique_score + e.presentation_score + e.difficulty_score, 0) / scoreState.entries.length
     : 0;
   const liveNetScore = Math.max(0, liveAvgTotal - totalDeductionSum);
+  const resultsPublished = selectedSession?.workflow_status === 'terminée';
+  const allCandidatesHaveDecisions = candidates.length > 0 && candidates.every(candidate =>
+    rankings.some(ranking => ranking.candidate_id === candidate.id && ranking.decision !== 'en_attente')
+  );
+  const selectedCandidateLocked = resultsPublished || scoreState?.finalRanking?.published === true;
 
   return (
     <div className="min-h-screen bg-slate-50 font-[DM_Sans,sans-serif]">
@@ -674,6 +718,37 @@ export default function ExamGradeScoringPage() {
         </div>
 
         {selectedSession && (
+          <div className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${resultsPublished ? 'border-emerald-200 bg-emerald-50' : 'border-indigo-200 bg-indigo-50'}`}>
+            <div>
+              <p className={`text-sm font-semibold ${resultsPublished ? 'text-emerald-800' : 'text-indigo-900'}`}>
+                {resultsPublished ? 'Résultats officiels publiés' : 'Publication des résultats officiels'}
+              </p>
+              <p className={`mt-1 text-xs ${resultsPublished ? 'text-emerald-700' : 'text-indigo-700'}`}>
+                {resultsPublished
+                  ? 'Les demandes liées et les dossiers des athlètes ont été mis à jour. La notation est verrouillée.'
+                  : allCandidatesHaveDecisions
+                    ? 'Toutes les décisions sont prêtes. La publication mettra à jour les demandes liées et les grades des athlètes reçus.'
+                    : 'Enregistrez une décision finale pour chaque candidat avant de publier.'}
+              </p>
+            </div>
+            {resultsPublished ? (
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-800">
+                <CheckCircle2 size={15} /> Publiés
+              </span>
+            ) : (
+              <button
+                onClick={handlePublishResults}
+                disabled={publishingResults || !allCandidatesHaveDecisions}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {publishingResults ? <RefreshCw size={14} className="animate-spin" /> : <Award size={14} />}
+                {publishingResults ? 'Publication…' : 'Publier les résultats'}
+              </button>
+            )}
+          </div>
+        )}
+
+        {selectedSession && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Left: Candidate list */}
             <div className="lg:col-span-1 space-y-4">
@@ -699,6 +774,7 @@ export default function ExamGradeScoringPage() {
                       <div className="flex items-center gap-2 mt-1">
                         <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${getBeltColor(c.current_belt)}`}>{c.current_belt}</span>
                         {c.club_name && <span className="text-[10px] text-slate-400 truncate">{c.club_name}</span>}
+                        {c.grade_passage_id && <span className="text-[10px] text-indigo-600">Demande liée</span>}
                       </div>
                     </button>
                   ))}
@@ -811,7 +887,8 @@ export default function ExamGradeScoringPage() {
                           </h3>
                           <button
                             onClick={addJudgeRow}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors"
+                            disabled={selectedCandidateLocked}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors disabled:opacity-50"
                           >
                             <Plus size={12} /> Ajouter juge
                           </button>
@@ -831,12 +908,14 @@ export default function ExamGradeScoringPage() {
                                   type="text"
                                   value={entry.judge_name}
                                   onChange={e => updateEntry(idx, 'judge_name', e.target.value)}
+                                  readOnly={selectedCandidateLocked}
                                   placeholder="Nom du juge"
                                   className="text-sm font-semibold text-slate-800 bg-transparent border-b border-slate-200 focus:border-indigo-400 outline-none pb-0.5 w-40"
                                 />
                                 <button
                                   onClick={() => removeJudgeRow(idx)}
-                                  className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center hover:bg-red-100 transition-colors"
+                                  disabled={selectedCandidateLocked}
+                                  className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center hover:bg-red-100 transition-colors disabled:opacity-50"
                                 >
                                   <Trash2 size={12} className="text-red-500" />
                                 </button>
@@ -847,18 +926,21 @@ export default function ExamGradeScoringPage() {
                                   value={entry.technique_score}
                                   onChange={v => updateEntry(idx, 'technique_score', v)}
                                   color="text-blue-600"
+                                  disabled={selectedCandidateLocked}
                                 />
                                 <ScoreSlider
                                   label="Présentation"
                                   value={entry.presentation_score}
                                   onChange={v => updateEntry(idx, 'presentation_score', v)}
                                   color="text-purple-600"
+                                  disabled={selectedCandidateLocked}
                                 />
                                 <ScoreSlider
                                   label="Difficulté"
                                   value={entry.difficulty_score}
                                   onChange={v => updateEntry(idx, 'difficulty_score', v)}
                                   color="text-amber-600"
+                                  disabled={selectedCandidateLocked}
                                 />
                               </div>
                               <div className="flex items-center justify-between">
@@ -866,6 +948,7 @@ export default function ExamGradeScoringPage() {
                                   type="text"
                                   value={entry.notes}
                                   onChange={e => updateEntry(idx, 'notes', e.target.value)}
+                                  readOnly={selectedCandidateLocked}
                                   placeholder="Notes (optionnel)"
                                   className="text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200 focus:border-indigo-300 outline-none flex-1 mr-3"
                                 />
@@ -889,7 +972,8 @@ export default function ExamGradeScoringPage() {
                           </h3>
                           <button
                             onClick={addDeduction}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                            disabled={selectedCandidateLocked}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-red-50 text-red-600 hover:bg-red-100 transition-colors disabled:opacity-50"
                           >
                             <Plus size={12} /> Ajouter déduction
                           </button>
@@ -903,6 +987,7 @@ export default function ExamGradeScoringPage() {
                               <select
                                 value={ded.deduction_type}
                                 onChange={e => updateDeduction(idx, 'deduction_type', e.target.value)}
+                                disabled={selectedCandidateLocked}
                                 className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 text-slate-700 bg-white focus:border-indigo-300 outline-none"
                               >
                                 {DEDUCTION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
@@ -914,18 +999,21 @@ export default function ExamGradeScoringPage() {
                                 step={0.5}
                                 value={ded.deduction_value}
                                 onChange={e => updateDeduction(idx, 'deduction_value', parseFloat(e.target.value))}
+                                disabled={selectedCandidateLocked}
                                 className="w-16 text-xs border border-slate-200 rounded-lg px-2 py-1.5 text-red-600 font-bold text-center focus:border-red-300 outline-none"
                               />
                               <input
                                 type="text"
                                 value={ded.reason}
                                 onChange={e => updateDeduction(idx, 'reason', e.target.value)}
+                                readOnly={selectedCandidateLocked}
                                 placeholder="Motif"
                                 className="flex-1 text-xs border border-slate-200 rounded-lg px-2 py-1.5 text-slate-600 focus:border-indigo-300 outline-none"
                               />
                               <button
                                 onClick={() => removeDeduction(idx)}
-                                className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center hover:bg-red-100 transition-colors flex-shrink-0"
+                                disabled={selectedCandidateLocked}
+                                className="w-7 h-7 rounded-lg bg-red-50 flex items-center justify-center hover:bg-red-100 transition-colors flex-shrink-0 disabled:opacity-50"
                               >
                                 <Trash2 size={11} className="text-red-500" />
                               </button>
@@ -939,7 +1027,7 @@ export default function ExamGradeScoringPage() {
                         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                           <button
                             onClick={saveScores}
-                            disabled={scoreState?.saving}
+                            disabled={scoreState?.saving || selectedCandidateLocked}
                             className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all ${scoreState?.saved ? 'bg-emerald-500 text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700'} disabled:opacity-60`}
                           >
                             {scoreState?.saving ? <RefreshCw size={14} className="animate-spin" /> : scoreState?.saved ? <Check size={14} /> : <Save size={14} />}
@@ -950,15 +1038,24 @@ export default function ExamGradeScoringPage() {
                             <span className="text-xs text-slate-500 font-medium">Décision finale :</span>
                             <button
                               onClick={() => setDecision('réussi')}
+                              disabled={selectedCandidateLocked}
                               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all ${scoreState?.finalRanking?.decision === 'réussi' ? 'bg-emerald-500 text-white shadow-sm' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
                             >
                               <CheckCircle2 size={13} /> Réussi
                             </button>
                             <button
                               onClick={() => setDecision('échoué')}
+                              disabled={selectedCandidateLocked}
                               className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all ${scoreState?.finalRanking?.decision === 'échoué' ? 'bg-red-500 text-white shadow-sm' : 'bg-red-50 text-red-700 hover:bg-red-100'}`}
                             >
                               <XCircle size={13} /> Échoué
+                            </button>
+                            <button
+                              onClick={() => setDecision('absent')}
+                              disabled={selectedCandidateLocked}
+                              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all ${scoreState?.finalRanking?.decision === 'absent' ? 'bg-slate-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                            >
+                              <XCircle size={13} /> Absent
                             </button>
                           </div>
                         </div>

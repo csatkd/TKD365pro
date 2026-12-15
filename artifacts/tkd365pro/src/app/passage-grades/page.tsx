@@ -19,7 +19,7 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 type RoleKey = 'Fédération' | 'Ligue' | 'Club' | 'Coach' | 'Arbitre' | 'Maître';
 type BeltCategory = 'couleur' | 'noire';
-type ExamResult = 'reçu' | 'ajourné' | 'en attente';
+type ExamResult = 'reçu' | 'ajourné' | 'absent' | 'en attente';
 type ApprovalStatus = 'approuvé' | 'en révision' | 'rejeté' | 'soumis';
 
 interface GradePassage {
@@ -42,6 +42,7 @@ interface GradePassage {
   rejectedBy?: string | null;
   rejectedAt?: string | null;
   rejectionReason?: string;
+  linkedSessionTitle?: string | null;
   createdAt: string;
 }
 
@@ -98,6 +99,7 @@ const rolePermissions: Record<RoleKey, {
 const resultConfig: Record<ExamResult, { icon: React.ElementType; color: string; bg: string; border: string; label: string }> = {
   'reçu':       { icon: CheckCircle2, color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200', label: 'Reçu' },
   'ajourné':    { icon: XCircle,      color: 'text-red-700',   bg: 'bg-red-50',   border: 'border-red-200',   label: 'Ajourné' },
+  'absent':     { icon: XCircle,      color: 'text-slate-700', bg: 'bg-slate-50', border: 'border-slate-200', label: 'Absent' },
   'en attente': { icon: Clock,        color: 'text-blue-700',  bg: 'bg-blue-50',  border: 'border-blue-200',  label: 'En attente' },
 };
 
@@ -118,6 +120,7 @@ const RESULTS: { key: ExamResult | 'all'; label: string }[] = [
   { key: 'all', label: 'Tous résultats' },
   { key: 'reçu', label: 'Reçu' },
   { key: 'ajourné', label: 'Ajourné' },
+  { key: 'absent', label: 'Absent' },
   { key: 'en attente', label: 'En attente' },
 ];
 const APPROVALS: { key: ApprovalStatus | 'all'; label: string }[] = [
@@ -329,13 +332,17 @@ function CandidateModal({ passage, role, onClose, onApprove, onReject, onRecordR
               </div>
 
               {/* Record exam result */}
-              {perms.canRecordResult && (
+              {passage.linkedSessionTitle ? (
+                <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-800">
+                  Cette demande est liée à la session « {passage.linkedSessionTitle} ». Son résultat sera enregistré lors de la publication officielle.
+                </div>
+              ) : perms.canRecordResult && (
                 <div className="p-4 rounded-xl bg-navy-50 border border-navy-100">
                   <p className="text-xs font-700 text-navy-600 mb-3 flex items-center gap-1.5">
                     <BarChart2 size={13} /> Enregistrer le résultat d'examen
                   </p>
                   <div className="flex items-center gap-2">
-                    {(['reçu', 'ajourné', 'en attente'] as ExamResult[]).map((res) => {
+                    {(['reçu', 'ajourné', 'absent', 'en attente'] as ExamResult[]).map((res) => {
                       const cfg = resultConfig[res];
                       const Icon = cfg.icon;
                       return (
@@ -646,7 +653,40 @@ export default function PassageGradesPage() {
         setError(fetchError.message);
         setPassages([]);
       } else {
-        setPassages((data ?? []).map((row: any) => ({
+        const gradePassageRows = data ?? [];
+        const linkedSessionByPassage = new Map<string, string>();
+        let relationshipWarning = '';
+        const gradePassageIds = gradePassageRows.map((row: any) => row.id);
+        if (gradePassageIds.length > 0) {
+          const { data: candidateLinks, error: linksError } = await supabase
+            .from('exam_session_candidates')
+            .select('grade_passage_id, session_id')
+            .in('grade_passage_id', gradePassageIds);
+
+          if (linksError) {
+            relationshipWarning = 'Le lien avec les sessions sera visible après la mise à jour de la base.';
+          } else if (candidateLinks?.length) {
+            const sessionIds = [...new Set(candidateLinks.map((link: any) => link.session_id))];
+            const { data: linkedSessions, error: sessionsError } = await supabase
+              .from('exam_sessions')
+              .select('id, title')
+              .in('id', sessionIds);
+            if (sessionsError) {
+              relationshipWarning = 'Impossible de charger le nom de la session liée.';
+            } else {
+              const titles = new Map<string, string>(
+                (linkedSessions ?? []).map((session: any) => [String(session.id), String(session.title)] as [string, string])
+              );
+              candidateLinks.forEach((link: any) => {
+                const title = titles.get(String(link.session_id));
+                if (title) linkedSessionByPassage.set(String(link.grade_passage_id), title);
+              });
+            }
+          }
+        }
+
+        setError(relationshipWarning);
+        setPassages(gradePassageRows.map((row: any) => ({
           id: row.id,
           candidateName: row.candidate_name,
           licenseNo: row.license_no,
@@ -657,7 +697,13 @@ export default function PassageGradesPage() {
           beltCategory: row.belt_category,
           examDate: row.exam_date,
           examResult: row.exam_result,
-          approvalStatus: row.approval_status,
+          approvalStatus: row.rejected_at
+            ? 'rejeté'
+            : row.approved_at
+              ? 'approuvé'
+              : ['approuvé', 'en révision', 'rejeté', 'soumis'].includes(row.approval_status)
+                ? row.approval_status
+                : 'soumis',
           coach: row.coach,
           age: row.age,
           notes: row.notes ?? '',
@@ -666,6 +712,7 @@ export default function PassageGradesPage() {
           rejectedBy: row.rejected_by,
           rejectedAt: row.rejected_at,
           rejectionReason: row.rejection_reason ?? '',
+          linkedSessionTitle: linkedSessionByPassage.get(row.id) ?? null,
           createdAt: row.created_at,
         })));
       }
@@ -683,16 +730,29 @@ export default function PassageGradesPage() {
   const handleApprove = async (id: string) => {
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    const approvedAt = new Date().toISOString();
     const { error } = await supabase
       .from('grade_passages')
       .update({
         approved_by: user?.id ?? null,
-        approved_at: new Date().toISOString(),
+        approved_at: approvedAt,
+        rejected_at: null,
+        rejected_by: null,
       })
       .eq('id', id);
     if (!error) {
-      setPassages((prev) => prev.map((p) => p.id === id ? { ...p, approvalStatus: 'approuvé' as ApprovalStatus } : p));
-      if (selectedPassage?.id === id) setSelectedPassage((prev) => prev ? { ...prev, approvalStatus: 'approuvé' } : prev);
+      setPassages((prev) => prev.map((p) => p.id === id ? {
+        ...p,
+        approvalStatus: 'approuvé' as ApprovalStatus,
+        approvedAt,
+        rejectedAt: null,
+      } : p));
+      if (selectedPassage?.id === id) setSelectedPassage((prev) => prev ? {
+        ...prev,
+        approvalStatus: 'approuvé',
+        approvedAt,
+        rejectedAt: null,
+      } : prev);
     }
   };
 
@@ -708,11 +768,24 @@ export default function PassageGradesPage() {
       })
       .eq('id', id);
     if (!error) {
-      setPassages((prev) => prev.map((p) => p.id === id ? { ...p, approvalStatus: 'rejeté' as ApprovalStatus, rejectionReason: reason } : p));
+      const rejectedAt = new Date().toISOString();
+      setPassages((prev) => prev.map((p) => p.id === id ? {
+        ...p,
+        approvalStatus: 'rejeté' as ApprovalStatus,
+        rejectionReason: reason,
+        rejectedAt,
+      } : p));
+      if (selectedPassage?.id === id) setSelectedPassage((prev) => prev ? {
+        ...prev,
+        approvalStatus: 'rejeté',
+        rejectionReason: reason,
+        rejectedAt,
+      } : prev);
     }
   };
 
   const handleRecordResult = async (id: string, result: ExamResult) => {
+    if (passages.some(passage => passage.id === id && passage.linkedSessionTitle)) return;
     const supabase = createClient();
     const { error } = await supabase
       .from('grade_passages')
@@ -950,6 +1023,7 @@ export default function PassageGradesPage() {
                         <div>
                           <p className="font-700 text-navy-800 text-sm">{passage.candidateName}</p>
                           <p className="text-xs text-navy-400">{passage.licenseNo} · {passage.club}</p>
+                          {passage.linkedSessionTitle && <p className="text-[10px] text-indigo-600 mt-1">Session liée : {passage.linkedSessionTitle}</p>}
                         </div>
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 border ${result.bg} ${result.color} ${result.border}`}>
                           <ResultIcon size={10} /> {result.label}
@@ -988,6 +1062,7 @@ export default function PassageGradesPage() {
                       <div>
                         <p className="font-700 text-navy-800 text-sm">{passage.candidateName}</p>
                         <p className="text-xs text-navy-400">{passage.licenseNo}</p>
+                        {passage.linkedSessionTitle && <p className="text-[10px] text-indigo-600 mt-1">Session liée : {passage.linkedSessionTitle}</p>}
                       </div>
                       <div>
                         <p className="text-sm text-navy-700 font-500">{passage.club}</p>

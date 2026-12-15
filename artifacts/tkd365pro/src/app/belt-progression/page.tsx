@@ -14,7 +14,7 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 type BeltId =
   | 'blanche' | 'jaune' | 'orange' | 'verte' | 'bleue' | 'rouge' |'1dan' | '2dan' | '3dan' | '4dan' | '5dan' | '6dan' | '7dan' | '8dan' | '9dan';
 
-type PassStatus = 'passed' | 'failed' | 'pending' | 'deferred';
+type PassStatus = 'passed' | 'failed' | 'pending' | 'deferred' | 'absent';
 type TabKey = 'rules' | 'criteria' | 'history' | 'passrates';
 
 interface BeltLevel {
@@ -98,6 +98,7 @@ const statusConfig: Record<PassStatus, { label: string; color: string; bg: strin
   failed:   { label: 'Échoué',   color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: XCircle },
   pending:  { label: 'En cours', color: 'text-blue-700',   bg: 'bg-blue-50',   border: 'border-blue-200',   icon: Clock },
   deferred: { label: 'Ajourné',  color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: AlertCircle },
+  absent:   { label: 'Absent',   color: 'text-slate-700',  bg: 'bg-slate-50',  border: 'border-slate-200',  icon: XCircle },
 };
 
 function BeltBadge({ beltId, size = 'sm' }: { beltId: BeltId; size?: 'xs' | 'sm' }) {
@@ -300,6 +301,7 @@ export default function BeltProgressionPage() {
       if (low === 'reçu' || low === 'passed') return 'passed';
       if (low === 'ajourné' || low === 'deferred') return 'deferred';
       if (low === 'échoué' || low === 'failed') return 'failed';
+      if (low === 'absent') return 'absent';
       return 'pending';
     };
     supabase
@@ -362,14 +364,15 @@ export default function BeltProgressionPage() {
 
   // ── Pass rate stats ────────────────────────────────────────────────────────
   const passRateStats = useMemo(() => {
-    const byBelt: Record<string, { total: number; passed: number; failed: number; deferred: number; avgScore: number; scores: number[] }> = {};
+    const byBelt: Record<string, { total: number; passed: number; failed: number; deferred: number; absent: number; avgScore: number; scores: number[] }> = {};
     history.forEach(r => {
       const key = getBelt(r.toBelt).label;
-      if (!byBelt[key]) byBelt[key] = { total: 0, passed: 0, failed: 0, deferred: 0, avgScore: 0, scores: [] };
+      if (!byBelt[key]) byBelt[key] = { total: 0, passed: 0, failed: 0, deferred: 0, absent: 0, avgScore: 0, scores: [] };
       byBelt[key].total++;
       if (r.status === 'passed') byBelt[key].passed++;
       if (r.status === 'failed') byBelt[key].failed++;
       if (r.status === 'deferred') byBelt[key].deferred++;
+      if (r.status === 'absent') byBelt[key].absent++;
       byBelt[key].scores.push(r.totalScore);
     });
     return Object.entries(byBelt).map(([belt, d]) => ({
@@ -378,7 +381,8 @@ export default function BeltProgressionPage() {
       passed: d.passed,
       failed: d.failed,
       deferred: d.deferred,
-      passRate: d.total > 0 ? Math.round((d.passed / d.total) * 100) : 0,
+      absent: d.absent,
+      passRate: d.total - d.absent > 0 ? Math.round((d.passed / (d.total - d.absent)) * 100) : 0,
       avgScore: d.scores.length > 0 ? Math.round(d.scores.reduce((a, b) => a + b, 0) / d.scores.length) : 0,
     }));
   }, [history]);
@@ -506,12 +510,13 @@ export default function BeltProgressionPage() {
         </div>
 
         {/* KPI Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {[
             { label: 'Total examens', value: loadError ? '—' : history.length, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50' },
             { label: 'Reçus', value: loadError ? '—' : history.filter(r => r.status === 'passed').length, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
             { label: 'Certifiés', value: loadError ? '—' : history.filter(r => r.certIssued).length, icon: Award, color: 'text-primary-600', bg: 'bg-primary-50' },
             { label: 'En attente', value: loadError ? '—' : history.filter(r => r.status === 'pending').length, icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+            { label: 'Absents', value: loadError ? '—' : history.filter(r => r.status === 'absent').length, icon: XCircle, color: 'text-slate-600', bg: 'bg-slate-100' },
           ].map(kpi => (
             <div key={kpi.label} className="bg-white rounded-2xl border border-navy-100 p-4 flex items-center gap-3">
               <div className={`p-2 rounded-xl ${kpi.bg}`}>
@@ -806,7 +811,7 @@ export default function BeltProgressionPage() {
                       <div className={`h-full rounded-full transition-all ${stat.passRate >= 70 ? 'bg-green-500' : stat.passRate >= 50 ? 'bg-amber-400' : 'bg-red-400'}`}
                         style={{ width: `${stat.passRate}%` }} />
                     </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div className="grid grid-cols-4 gap-2 text-xs">
                       <div className="text-center">
                         <p className="font-700 text-green-700">{stat.passed}</p>
                         <p className="text-navy-400">Reçus</p>
@@ -814,6 +819,10 @@ export default function BeltProgressionPage() {
                       <div className="text-center">
                         <p className="font-700 text-red-600">{stat.failed}</p>
                         <p className="text-navy-400">Échoués</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="font-700 text-slate-600">{stat.absent}</p>
+                        <p className="text-navy-400">Absents</p>
                       </div>
                       <div className="text-center">
                         <p className="font-700 text-navy-700">{stat.avgScore}</p>
