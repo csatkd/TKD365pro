@@ -76,6 +76,34 @@ const ACCESS_POLICIES = new Set([
   "pss_webhook",
 ]);
 
+const ROLE_CASES = [
+  { name: "athlete", profile: { role: "athlete", is_active: true } },
+  { name: "federation", profile: { role: "federation", is_active: true } },
+  { name: "ligue", profile: { role: "ligue", is_active: true } },
+  { name: "admin", profile: { role: "athlete", is_active: true, is_admin: true } },
+  { name: "super_admin", profile: { role: "athlete", is_active: true, is_super_admin: true } },
+  { name: "arbitre", profile: { role: "arbitre", is_active: true } },
+  { name: "club", profile: { role: "club", is_active: true } },
+  { name: "coach", profile: { role: "coach", is_active: true } },
+  { name: "maitre", profile: { role: "maitre", is_active: true } },
+  { name: "unknown", profile: { role: "unknown", is_active: true } },
+  { name: "inactive_federation", profile: { role: "federation", is_active: false } },
+  { name: "inactive_super_admin", profile: { role: "athlete", is_active: false, is_super_admin: true } },
+];
+
+const STAFF_ROLES = ["federation", "ligue", "admin", "super_admin"];
+const ALLOWED_ROLES_BY_POLICY = {
+  authenticated: ROLE_CASES.filter((role) => role.profile.is_active).map((role) => role.name),
+  staff: STAFF_ROLES,
+  staff_or_cron: STAFF_ROLES,
+  staff_or_maitre: [...STAFF_ROLES, "maitre"],
+  staff_or_referee: [...STAFF_ROLES, "arbitre"],
+  pss_webhook: [...STAFF_ROLES, "arbitre"],
+  score_entry: ["arbitre", "super_admin"],
+  staff_or_club: [...STAFF_ROLES, "club"],
+  staff_or_coach: [...STAFF_ROLES, "club", "coach", "maitre"],
+};
+
 function setIdentity({ user = null, profile = null, bearerUser = null, profileError = null } = {}) {
   authState = {
     cookieUser: user,
@@ -197,31 +225,40 @@ test("API route policies reject unauthorized roles and allow authorized access",
   });
 
   await t.test("role policies authorize only their documented roles", async () => {
-    const cases = [
-      ["authenticated", { role: "athlete", is_active: true }],
-      ["staff", { role: "federation", is_active: true }],
-      ["staff", { role: "ligue", is_active: true }],
-      ["staff", { role: "athlete", is_active: true, is_admin: true }],
-      ["staff", { role: "athlete", is_active: true, is_super_admin: true }],
-      ["staff_or_referee", { role: "arbitre", is_active: true }],
-      ["score_entry", { role: "arbitre", is_active: true }],
-      ["score_entry", { role: "athlete", is_active: true, is_super_admin: true }],
-      ["staff_or_club", { role: "club", is_active: true }],
-      ["staff_or_coach", { role: "club", is_active: true }],
-      ["staff_or_coach", { role: "coach", is_active: true }],
-      ["staff_or_coach", { role: "maitre", is_active: true }],
-      ["staff_or_maitre", { role: "maitre", is_active: true }],
-      ["staff_or_maitre", { role: "federation", is_active: true }],
-      ["staff_or_cron", { role: "federation", is_active: true }],
-      ["pss_webhook", { role: "arbitre", is_active: true }],
-    ];
+    const encounteredPolicies = new Set();
+    for (const route of legacyRoutes) {
+      for (const method of getRouteMethods(route)) {
+        const policy = resolvePolicy(route.policy, method);
+        encounteredPolicies.add(policy);
+        assert.ok(
+          Object.hasOwn(ALLOWED_ROLES_BY_POLICY, policy) ||
+            policy === "public" ||
+            policy === "public_token",
+          `${method} ${route.path} has no role matrix for policy ${policy}`,
+        );
 
-    for (const [policy, profile] of cases) {
-      const { route, method } = routeForPolicy(policy);
-      const user = { id: `user-${policy}-${profile.role}` };
-      setIdentity({ user, profile: { id: user.id, ...profile } });
-      const response = await requestRoute(route, method);
-      assert.equal(response.status, 200, `${policy} should accept ${profile.role}`);
+        for (const roleCase of ROLE_CASES) {
+          const user = { id: `matrix-${roleCase.name}` };
+          setIdentity({ user, profile: { id: user.id, ...roleCase.profile } });
+          const response = await requestRoute(route, method);
+          const expectedStatus =
+            policy === "public" || policy === "public_token"
+              ? 200
+              : roleCase.profile.is_active &&
+                  ALLOWED_ROLES_BY_POLICY[policy]?.includes(roleCase.name)
+                ? 200
+                : 403;
+          assert.equal(
+            response.status,
+            expectedStatus,
+            `${roleCase.name} ${method} ${route.path} (${policy})`,
+          );
+        }
+      }
+    }
+
+    for (const policy of ACCESS_POLICIES) {
+      assert.ok(encounteredPolicies.has(policy), `no route-method pair exercises ${policy}`);
     }
 
     for (const path of [
@@ -240,6 +277,22 @@ test("API route policies reject unauthorized roles and allow authorized access",
           (await requestRoute(route, "POST")).status,
           403,
           `${role} must not send belt-exam emails through ${path}`,
+        );
+      }
+    }
+
+    setIdentity({ user: { id: "newly-signed-up" }, profile: null });
+    for (const route of legacyRoutes) {
+      for (const method of getRouteMethods(route)) {
+        const policy = resolvePolicy(route.policy, method);
+        const expectedStatus =
+          policy === "public" || policy === "public_token" || policy === "authenticated"
+            ? 200
+            : 403;
+        assert.equal(
+          (await requestRoute(route, method)).status,
+          expectedStatus,
+          `profileless user ${method} ${route.path} (${policy})`,
         );
       }
     }
