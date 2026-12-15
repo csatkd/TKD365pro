@@ -1,11 +1,10 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
-import { Swords, Trophy, Users, Shuffle, GripVertical, CheckCircle2, Play, Printer, Edit3, Save, X, Star, Filter, LayoutGrid, ArrowUpDown, Zap, BellRing, Sparkles, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
+import { Swords, Trophy, Users, Shuffle, GripVertical, CheckCircle2, Play, Printer, Edit3, Save, X, Star, Filter, LayoutGrid, ArrowUpDown, Zap, BellRing } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import { getChatCompletion } from '@/lib/ai/chatCompletion';
 import { useDebouncedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -690,105 +689,6 @@ export default function LiveBracketManagementPage() {
   const completedMatches = matches.filter(m => m.match_status === 'completed').length;
   const liveMatches = matches.filter(m => m.match_status === 'in_progress').length;
 
-  // AI Seeding state
-  const [aiSeedingLoading, setAiSeedingLoading] = useState(false);
-  const [aiSeedingResult, setAiSeedingResult] = useState<{ reasoning: string; pairings: Array<{ seed: number; name: string; rationale: string }> } | null>(null);
-  const [aiSeedingError, setAiSeedingError] = useState<string | null>(null);
-  const [aiSeedingExpanded, setAiSeedingExpanded] = useState(true);
-  const [aiSeedingApplied, setAiSeedingApplied] = useState(false);
-
-  // AI Seeding suggestion handler
-  const handleAiSeedingSuggest = async () => {
-    setAiSeedingLoading(true);
-    setAiSeedingError(null);
-    setAiSeedingResult(null);
-    setAiSeedingApplied(false);
-
-    const athleteData = filteredAthletes.map(a => ({
-      id: a.id,
-      name: a.name,
-      club: a.club,
-      belt_grade: a.belt_grade,
-      gender: a.gender,
-      weight: a.weight,
-      age_category: a.age_category,
-      category: a.category,
-      current_seed: a.seed,
-      registration_status: a.registration_status,
-    }));
-
-    const pastMatchups = matches
-      .filter(m => m.match_status === 'completed')
-      .map(m => `${m.red_name} vs ${m.blue_name} → Vainqueur: ${m.winner_side === 'red' ? m.red_name : m.blue_name} (${m.win_method}, ${m.red_score}-${m.blue_score})`);
-
-    const systemPrompt = `Tu es un expert en organisation de compétitions de Taekwondo. Tu dois suggérer un seeding optimal pour un tableau de compétition Kyorugi.
-
-Critères d'optimisation:
-1. Équilibre des catégories (poids, genre, âge)
-2. Séparation des athlètes du même club dans les premières rondes
-3. Classement par grade de ceinture (Dan supérieur = meilleur seed)
-4. Historique des confrontations (éviter les rematches précoces)
-5. Statut d'inscription (confirmer en priorité les athlètes confirmés)
-
-Réponds UNIQUEMENT avec un JSON valide dans ce format exact:
-{
-  "reasoning": "Explication globale de la stratégie de seeding en 2-3 phrases",
-  "pairings": [
-    { "seed": 1, "name": "Nom Athlète", "rationale": "Raison courte (max 15 mots)" },
-    ...
-  ]
-}`;
-
-    const userMessage = `Voici les athlètes inscrits pour la catégorie "${categoryFilter === 'all' ? 'toutes catégories' : categoryFilter}":
-
-${JSON.stringify(athleteData, null, 2)}
-
-${pastMatchups.length > 0 ? `Historique des confrontations passées:\n${pastMatchups.join('\n')}` : 'Aucun historique de confrontation disponible.'}
-
-Génère le seeding optimal pour ces ${athleteData.length} athlètes.`;
-
-    try {
-      const response = await getChatCompletion(
-        'ANTHROPIC',
-        'claude-sonnet-4-5-20250929',
-        [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userMessage },
-        ],
-        { temperature: 0.3, max_tokens: 1500 }
-      );
-
-      const content = (response as any)?.choices?.[0]?.message?.content ?? '';
-      const jsonMatch = content.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) throw new Error('Format de réponse invalide');
-
-      const parsed = JSON.parse(jsonMatch[0]);
-      if (!parsed.reasoning || !Array.isArray(parsed.pairings)) throw new Error('Structure JSON invalide');
-
-      setAiSeedingResult(parsed);
-      setAiSeedingExpanded(true);
-    } catch (err) {
-      setAiSeedingError(err instanceof Error ? err.message : 'Erreur lors de la génération des suggestions IA');
-    } finally {
-      setAiSeedingLoading(false);
-    }
-  };
-
-  const handleApplyAiSeeding = () => {
-    if (!aiSeedingResult) return;
-    const suggestedOrder = aiSeedingResult.pairings;
-    const reseeded = filteredAthletes.map(athlete => {
-      const suggestion = suggestedOrder.find(s => s.name === athlete.name);
-      return suggestion ? { ...athlete, seed: suggestion.seed } : athlete;
-    }).sort((a, b) => a.seed - b.seed);
-
-    setKyorugiAthletes(prev => {
-      const others = prev.filter(a => categoryFilter !== 'all' && a.category !== categoryFilter);
-      return [...others, ...reseeded];
-    });
-    setAiSeedingApplied(true);
-  };
-
   return (
     <>
       <TopBar />
@@ -965,113 +865,6 @@ Génère le seeding optimal pour ces ${athleteData.length} athlètes.`;
               {/* Seeding tab */}
               {activeTab === 'seeding' && (
                 <div className="space-y-4">
-                  {/* AI Suggestion Panel */}
-                  <div className="bg-gradient-to-br from-violet-50 to-indigo-50 rounded-2xl border border-violet-200 overflow-hidden">
-                    <div className="px-5 py-3 flex items-center justify-between border-b border-violet-200/60">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-violet-100">
-                          <Sparkles size={14} className="text-violet-600" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-800 text-violet-900">Suggestion IA — Seeding Optimal</h3>
-                          <p className="text-xs text-violet-500 mt-0.5">Basé sur les notes, confrontations passées et équilibre des catégories</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {aiSeedingResult && (
-                          <button
-                            onClick={() => setAiSeedingExpanded(v => !v)}
-                            className="p-1.5 rounded-lg hover:bg-violet-100 transition-colors text-violet-500"
-                          >
-                            {aiSeedingExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                          </button>
-                        )}
-                        <button
-                          onClick={handleAiSeedingSuggest}
-                          disabled={aiSeedingLoading}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600 text-white text-xs font-700 hover:bg-violet-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                        >
-                          {aiSeedingLoading ? (
-                            <>
-                              <svg className="animate-spin h-3.5 w-3.5" viewBox="0 0 24 24" fill="none">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                              </svg>
-                              Analyse en cours…
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles size={13} />
-                              {aiSeedingResult ? 'Régénérer' : 'Suggérer le seeding'}
-                            </>
-                          )}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Error state */}
-                    {aiSeedingError && (
-                      <div className="px-5 py-3 flex items-center gap-2 bg-red-50 border-b border-red-100">
-                        <AlertCircle size={14} className="text-red-500 shrink-0" />
-                        <p className="text-xs text-red-600 font-600">{aiSeedingError}</p>
-                      </div>
-                    )}
-
-                    {/* AI Result */}
-                    {aiSeedingResult && aiSeedingExpanded && (
-                      <div className="p-5 space-y-4">
-                        {/* Reasoning */}
-                        <div className="bg-white/70 rounded-xl border border-violet-100 px-4 py-3">
-                          <p className="text-xs font-700 text-violet-700 uppercase tracking-wide mb-1.5">Analyse IA</p>
-                          <p className="text-sm text-navy-700 leading-relaxed">{aiSeedingResult.reasoning}</p>
-                        </div>
-
-                        {/* Suggested pairings */}
-                        <div>
-                          <p className="text-xs font-700 text-violet-700 uppercase tracking-wide mb-2">Seeding suggéré</p>
-                          <div className="space-y-1.5">
-                            {aiSeedingResult.pairings.map((p, i) => (
-                              <div key={i} className="flex items-center gap-3 bg-white/70 rounded-xl border border-violet-100 px-3 py-2.5">
-                                <div className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-800 shrink-0 ${i === 0 ? 'bg-yellow-100 text-yellow-700' : i === 1 ? 'bg-gray-100 text-gray-600' : i === 2 ? 'bg-orange-100 text-orange-600' : 'bg-violet-100 text-violet-600'}`}>
-                                  {p.seed}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-700 text-navy-800 truncate">{p.name}</p>
-                                  <p className="text-xs text-navy-400 truncate">{p.rationale}</p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Apply button */}
-                        <div className="flex items-center gap-3 pt-1">
-                          <button
-                            onClick={handleApplyAiSeeding}
-                            disabled={aiSeedingApplied}
-                            className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-700 transition-colors ${aiSeedingApplied ? 'bg-green-100 text-green-700 border border-green-200 cursor-default' : 'bg-violet-600 text-white hover:bg-violet-700'}`}
-                          >
-                            {aiSeedingApplied ? (
-                              <><CheckCircle2 size={14} /> Seeding appliqué</>
-                            ) : (
-                              <><ArrowUpDown size={14} /> Appliquer ce seeding</>
-                            )}
-                          </button>
-                          {aiSeedingApplied && (
-                            <p className="text-xs text-green-600 font-600">✓ L'ordre de seeding a été mis à jour ci-dessous</p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Empty state */}
-                    {!aiSeedingResult && !aiSeedingLoading && !aiSeedingError && (
-                      <div className="px-5 py-4 text-center">
-                        <p className="text-xs text-violet-500">Cliquez sur <strong>Suggérer le seeding</strong> pour obtenir une recommandation IA basée sur les données des athlètes</p>
-                      </div>
-                    )}
-                  </div>
-
                   {/* Manual seeding card */}
                   <div className="bg-white rounded-2xl border border-navy-100 overflow-hidden">
                     <div className="px-5 py-3 border-b border-navy-100 flex items-center justify-between">
