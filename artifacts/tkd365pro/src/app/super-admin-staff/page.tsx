@@ -269,7 +269,7 @@ function StaffFormModal({ account, onClose, onSaved }: StaffFormModalProps) {
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                    placeholder="email@tkd.tn"
+                    placeholder="contact@exemple.ci"
                     className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300"
                   />
                 </div>

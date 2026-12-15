@@ -205,7 +205,7 @@ function StaffFormModal({ account, onClose, onSaved }: { account: StaffAccount |
               value={form.email}
               onChange={e => set('email', e.target.value)}
               disabled={!!account}
-              placeholder="staff@federation.ma"
+              placeholder="staff@exemple.ci"
               className="w-full px-3 py-2 rounded-xl border border-navy-200 text-sm text-navy-900 focus:outline-none focus:ring-2 focus:ring-primary-300 disabled:bg-navy-50 disabled:text-navy-400"
             />
           </div>

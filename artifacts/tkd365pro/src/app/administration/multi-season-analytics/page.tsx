@@ -62,25 +62,9 @@ const FALLBACK_SNAPSHOTS: SeasonSnapshot[] = [
   { season: '2025-2026', total_licenses: 6890, new_licenses: 1180, renewed_licenses: 5710, total_athletes: 6890, total_clubs: 112, total_competitions: 31, total_participants: 5280, gold_medals: 310, silver_medals: 310, bronze_medals: 620 },
 ];
 
-const FALLBACK_CLUBS: ClubRanking[] = [
-  { club_name: 'Étoile Tunis TKD', ligue: 'Tunis', season: '2025-2026', athletes_count: 148, medals_total: 34, podium_rate: 23.0, performance_score: 96.4, rank_position: 1, prev_rank: 1 },
-  { club_name: 'Académie Sfax', ligue: 'Sfax', season: '2025-2026', athletes_count: 132, medals_total: 28, podium_rate: 21.2, performance_score: 91.7, rank_position: 2, prev_rank: 3 },
-  { club_name: 'Sousse Champions', ligue: 'Sousse', season: '2025-2026', athletes_count: 119, medals_total: 24, podium_rate: 20.2, performance_score: 88.2, rank_position: 3, prev_rank: 2 },
-  { club_name: 'Bizerte Elite', ligue: 'Nord', season: '2025-2026', athletes_count: 104, medals_total: 19, podium_rate: 18.3, performance_score: 83.5, rank_position: 4, prev_rank: 6 },
-  { club_name: 'Nabeul Sport', ligue: 'Cap Bon', season: '2025-2026', athletes_count: 97, medals_total: 16, podium_rate: 16.5, performance_score: 79.8, rank_position: 5, prev_rank: 4 },
-  { club_name: 'Monastir TKD', ligue: 'Centre', season: '2025-2026', athletes_count: 88, medals_total: 14, podium_rate: 15.9, performance_score: 76.3, rank_position: 6, prev_rank: 7 },
-  { club_name: 'Gafsa Martial', ligue: 'Sud-Ouest', season: '2025-2026', athletes_count: 76, medals_total: 11, podium_rate: 14.5, performance_score: 71.9, rank_position: 7, prev_rank: 5 },
-  { club_name: 'Ariana Academy', ligue: 'Tunis', season: '2025-2026', athletes_count: 71, medals_total: 9, podium_rate: 12.7, performance_score: 68.4, rank_position: 8, prev_rank: 8 },
-];
+const FALLBACK_CLUBS: ClubRanking[] = [];
 
-const FALLBACK_ATHLETES: AthleteRanking[] = [
-  { athlete_name: 'Youssef Ben Ali', club_name: 'Étoile Tunis TKD', category: 'Kyorugi -68kg', season: '2025-2026', total_points: 1240, gold: 4, silver: 2, bronze: 1, competitions_count: 8, rank_position: 1, prev_rank: 2 },
-  { athlete_name: 'Mariem Trabelsi', club_name: 'Académie Sfax', category: 'Kyorugi -57kg', season: '2025-2026', total_points: 1180, gold: 3, silver: 3, bronze: 2, competitions_count: 9, rank_position: 2, prev_rank: 1 },
-  { athlete_name: 'Khalil Mansouri', club_name: 'Sousse Champions', category: 'Poomsae Senior', season: '2025-2026', total_points: 1090, gold: 3, silver: 2, bronze: 1, competitions_count: 7, rank_position: 3, prev_rank: 4 },
-  { athlete_name: 'Sana Bouazizi', club_name: 'Bizerte Elite', category: 'Kyorugi -49kg', season: '2025-2026', total_points: 980, gold: 2, silver: 3, bronze: 2, competitions_count: 8, rank_position: 4, prev_rank: 3 },
-  { athlete_name: 'Amine Chaabane', club_name: 'Nabeul Sport', category: 'Kyorugi -80kg', season: '2025-2026', total_points: 920, gold: 2, silver: 2, bronze: 3, competitions_count: 7, rank_position: 5, prev_rank: 6 },
-  { athlete_name: 'Rania Jebali', club_name: 'Monastir TKD', category: 'Poomsae Junior', season: '2025-2026', total_points: 870, gold: 2, silver: 2, bronze: 2, competitions_count: 6, rank_position: 6, prev_rank: 5 },
-];
+const FALLBACK_ATHLETES: AthleteRanking[] = [];
 
 const COMPETITION_VOLUME_DATA = [
   { season: '22-23', kyorugi: 11, poomsae: 5, casse: 2, total: 18 },

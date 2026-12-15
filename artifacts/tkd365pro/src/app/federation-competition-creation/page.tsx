@@ -519,7 +519,8 @@ export default function FederationCompetitionCreationPage() {
                     type="text"
                     value={form.city}
                     onChange={e => updateForm('city', e.target.value)}
-                    placeholder="Alger, Oran..."
+                    list="ci-municipalities"
+                    placeholder="Commune"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
                   />
                 </div>
@@ -558,7 +559,7 @@ export default function FederationCompetitionCreationPage() {
                     type="email"
                     value={form.contactEmail}
                     onChange={e => updateForm('contactEmail', e.target.value)}
-                    placeholder="contact@federation.dz"
+                    placeholder="fitkd@aviso.ci"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
                   />
                 </div>

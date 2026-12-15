@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { Trophy, Search, RefreshCw, Download, ChevronDown, ArrowUp, ArrowDown, Minus, Users, Star, BarChart2, Crown } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -334,7 +335,7 @@ export default function CategoryLeaderboardPage() {
   // ─── Export ────────────────────────────────────────────────────────────────
   const handleExport = () => {
     const lines: string[] = [];
-    lines.push('CLASSEMENT PAR CATÉGORIE — FÉDÉRATION ALGÉRIENNE DE TAEKWONDO');
+    lines.push(`CLASSEMENT PAR CATÉGORIE — ${COUNTRY_PROFILE.federation.name.toUpperCase()}`);
     lines.push(`Saison: ${filterSeason} | Genre: ${filterGender} | Âge: ${filterAge} | Type: ${filterType}`);
     lines.push('='.repeat(100));
     lines.push('');

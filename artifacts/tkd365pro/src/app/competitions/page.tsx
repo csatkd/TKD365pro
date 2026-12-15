@@ -459,7 +459,8 @@ function CompetitionModal({ mode, competition, onClose, onSaved }: ModalProps) {
                     type="text"
                     value={form.city ?? ''}
                     onChange={(e) => { setForm({ ...form, city: e.target.value }); setFieldErrors(fe => ({ ...fe, city: '' })); }}
-                    placeholder="Ex: Tunis"
+                    list="ci-municipalities"
+                    placeholder="Commune"
                     className={inputClass('city')}
                   />
                   {fieldErrors.city && <p className="text-xs text-red-600 mt-1">{fieldErrors.city}</p>}

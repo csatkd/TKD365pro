@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { Trophy, Minus, Search, Filter, Download, RefreshCw, ChevronDown, ArrowUp, ArrowDown, Star, Award, BarChart2 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -71,7 +72,7 @@ function RankBadge({ rank }: { rank: number }) {
 // ─── Export ───────────────────────────────────────────────────────────────────
 function exportLeaderboard(entries: LeaderboardEntry[], filters: Record<string, string>) {
   const lines: string[] = [];
-  lines.push('CLASSEMENT HISTORIQUE — FÉDÉRATION ALGÉRIENNE DE TAEKWONDO');
+  lines.push(`CLASSEMENT HISTORIQUE — ${COUNTRY_PROFILE.federation.name.toUpperCase()}`);
   lines.push(`Saison: ${filters.season} | Type: ${filters.compType} | Catégorie: ${filters.category || 'Toutes'}`);
   lines.push(`Ceinture: ${filters.belt} | Genre: ${filters.gender} | Groupe d\'âge: ${filters.ageGroup}`);
   lines.push('='.repeat(100));

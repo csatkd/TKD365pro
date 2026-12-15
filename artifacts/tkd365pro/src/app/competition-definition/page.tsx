@@ -540,7 +540,8 @@ export default function CompetitionDefinitionPage() {
               <input
                 value={form.city}
                 onChange={e => setField('city', e.target.value)}
-                placeholder="ex: Tunis"
+                list="ci-municipalities"
+                placeholder="Commune"
                 className={`${inputCls} ${errors.city ? 'border-red-400' : ''}`}
               />
               {errors.city && <p className="text-xs text-red-500 mt-1">{errors.city}</p>}
@@ -656,7 +657,7 @@ export default function CompetitionDefinitionPage() {
                   type="email"
                   value={form.contactEmail}
                   onChange={e => setField('contactEmail', e.target.value)}
-                  placeholder="contact@federation.tn"
+                  placeholder="fitkd@aviso.ci"
                   className={inputCls}
                 />
               </Field>

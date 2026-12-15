@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { Trophy, Plus, FileText, Search, X, Save, CheckCircle2, Clock, AlertCircle, Pencil, Trash2, RefreshCw, Medal, FileSpreadsheet } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -376,7 +377,7 @@ export default function MatchOutcomesPage() {
           </thead>
           <tbody>${tableRows}</tbody>
         </table>
-        <div class="footer">TKD365 — Fédération Tunisienne de Taekwondo</div>
+        <div class="footer">TKD365 — ${COUNTRY_PROFILE.federation.name}</div>
         <script>window.onload = () => { window.print(); }</script>
       </body>
       </html>

@@ -265,7 +265,7 @@ function CompetitionModal({ comp, onClose, onSaved }: { comp: Competition | null
               <input className={inputCls} value={form.city} onChange={e => set('city', e.target.value)} placeholder="Ex: Paris" />
             </Field>
             <Field label="Organisateur">
-              <input className={inputCls} value={form.organizer} onChange={e => set('organizer', e.target.value)} placeholder="Ex: Fédération Française de Taekwondo" />
+              <input className={inputCls} value={form.organizer} onChange={e => set('organizer', e.target.value)} placeholder="Ex: Fédération Ivoirienne de Taekwondo (FITKD)" />
             </Field>
             <Field label="Participants max" hint="Limite globale de participants">
               <input type="number" min="1" className={inputCls} value={form.max_participants} onChange={e => set('max_participants', e.target.value)} placeholder="Ex: 500" />

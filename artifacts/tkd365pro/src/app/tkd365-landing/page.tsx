@@ -4,6 +4,7 @@ import Link from '@/lib/next-compat/link';
 import Image from '@/lib/next-compat/image';
 import { Trophy, Calendar, Users, Shield, ChevronRight, MapPin, Zap, ArrowRight, CheckCircle, QrCode, Scale, GitBranch, UserCheck, Monitor, BarChart2, Tv, Globe, Star, Swords, Activity, ClipboardList, Radio, Settings, ChevronDown, Menu, X, Clock, Target, Database, Wifi } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface UpcomingEvent {
@@ -198,57 +199,7 @@ const highlights = [
   { icon: <Clock className="w-5 h-5" />, text: 'Tableau d\'affichage public avec Gam-jeom, chronomètre et avertissements' },
 ];
 
-// ─── Fallback mock events (shown while loading or if DB empty) ────────────────
-const FALLBACK_EVENTS: UpcomingEvent[] = [
-  {
-    id: 'e1', title: 'Championnat National Kyorugi 2026', type: 'Kyorugi',
-    date: '14–16 Mai 2026', city: 'Alger', venue: 'Salle Omnisports Harcha',
-    level: 'National', spots: 128, registered: 84,
-    image: '/assets/images/tkd_kyorugi_poster.png',
-    alt: 'Deux athlètes de taekwondo en combat Kyorugi lors d\'un championnat national',
-    color: 'from-orange-600 to-red-700', badge: 'bg-orange-500'
-  },
-  {
-    id: 'e2', title: 'Open International Poomsae', type: 'Poomsae',
-    date: '22 Juin 2026', city: 'Oran', venue: 'Palais des Sports',
-    level: 'International', spots: 120, registered: 87,
-    image: '/assets/images/tkd_poomsae_poster.png',
-    alt: 'Athlète de taekwondo exécutant une forme Poomsae avec grâce et précision',
-    color: 'from-purple-600 to-indigo-700', badge: 'bg-purple-500'
-  },
-  {
-    id: 'e3', title: 'Compétition de Casse — Coupe Nationale', type: 'Casse',
-    date: '5 Juillet 2026', city: 'Constantine', venue: 'Centre Sportif National',
-    level: 'National', spots: 60, registered: 38,
-    image: '/assets/images/tkd_casse_poster.png',
-    alt: 'Athlète de taekwondo brisant des planches lors d\'une compétition de casse',
-    color: 'from-red-600 to-rose-700', badge: 'bg-red-500'
-  },
-  {
-    id: 'e4', title: 'Gala de Démonstration Nationale', type: 'Démonstration',
-    date: '19 Juillet 2026', city: 'Annaba', venue: 'Salle Ahmed Zemmouri',
-    level: 'National', spots: 80, registered: 45,
-    image: '/assets/images/tkd_demo_poster.png',
-    alt: 'Groupe d\'athlètes de taekwondo réalisant une démonstration synchronisée sur scène',
-    color: 'from-blue-600 to-cyan-700', badge: 'bg-blue-500'
-  },
-  {
-    id: 'e5', title: 'Stage National Arbitres & Entraîneurs', type: 'Formation',
-    date: '2–4 Août 2026', city: 'Sétif', venue: 'Complexe Sportif Aïn El Fouara',
-    level: 'National', spots: 40, registered: 22,
-    image: '/assets/images/tkd_formation_poster.png',
-    alt: 'Maître de taekwondo dirigeant une formation pour arbitres et entraîneurs',
-    color: 'from-teal-600 to-green-700', badge: 'bg-teal-500'
-  },
-  {
-    id: 'e6', title: 'Passage de Grades — Session Nationale', type: 'Passage de Grade',
-    date: '30 Août 2026', city: 'Alger', venue: 'Fédération Nationale de Taekwondo',
-    level: 'National', spots: 200, registered: 143,
-    image: '/assets/images/tkd_grade_poster.png',
-    alt: 'Cérémonie de remise de ceinture noire lors d\'un passage de grade officiel',
-    color: 'from-amber-600 to-yellow-700', badge: 'bg-amber-500'
-  },
-];
+const FALLBACK_EVENTS: UpcomingEvent[] = [];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function TKD365LandingPage() {
@@ -293,7 +244,7 @@ export default function TKD365LandingPage() {
               title: ev.title,
               type: typeKey,
               date: formatEventDate(ev.date_start, ev.date_end),
-              city: ev.city ?? 'Algérie',
+              city: ev.city ?? COUNTRY_PROFILE.name,
               venue: ev.venue ?? '',
               level: ev.event_level ?? 'National',
               spots: ev.participant_limit ?? 100,

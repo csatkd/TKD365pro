@@ -1001,7 +1001,7 @@ export default function FederationCompetitionStagingPage() {
                     </div>
                     <div>
                       <label className={labelCls}>Email de contact *</label>
-                      <input type="email" value={form.contactEmail} onChange={e => setForm(p => ({ ...p, contactEmail: e.target.value }))} placeholder="contact@federation.ma" className={inputCls} />
+                      <input type="email" value={form.contactEmail} onChange={e => setForm(p => ({ ...p, contactEmail: e.target.value }))} placeholder="fitkd@aviso.ci" className={inputCls} />
                     </div>
                     <div>
                       <label className={labelCls}>Téléphone de contact</label>

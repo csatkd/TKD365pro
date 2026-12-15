@@ -106,7 +106,7 @@ function buildCertificateHtml(params: {
         <tr>
           <td style="background:${headerBg};padding:28px 32px;text-align:center">
             <p style="margin:0;font-size:26px;font-weight:900;color:#ffffff;letter-spacing:-0.5px">🥋 TKD365</p>
-            <p style="margin:4px 0 0;font-size:11px;color:rgba(255,255,255,0.75);letter-spacing:1.5px;text-transform:uppercase">Fédération Tunisienne de Taekwondo</p>
+            <p style="margin:4px 0 0;font-size:11px;color:rgba(255,255,255,0.75);letter-spacing:1.5px;text-transform:uppercase">Fédération Ivoirienne de Taekwondo</p>
           </td>
         </tr>
 
@@ -160,7 +160,7 @@ function buildCertificateHtml(params: {
         <tr>
           <td style="padding:16px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© ${year} Fédération Tunisienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">tkd365.pro</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© ${year} Fédération Ivoirienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">tkd365.pro</a></p>
           </td>
         </tr>
       </table>

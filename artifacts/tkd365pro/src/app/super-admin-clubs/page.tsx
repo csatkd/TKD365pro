@@ -200,7 +200,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
               <div>
                 <label className="block text-xs font-600 text-navy-700 mb-1.5">Nom du club <span className="text-red-500">*</span></label>
                 <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  placeholder="Club Taekwondo Tunis" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                  placeholder="Nom du club" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-700 mb-1.5">Code <span className="text-red-500">*</span></label>
@@ -237,7 +237,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
                 <div className="relative">
                   <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400" />
                   <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                    placeholder="+216 XX XXX XXX" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                    placeholder="+225 XX XX XX XX XX" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
                 </div>
               </div>
               <div>
@@ -245,7 +245,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
                 <div className="relative">
                   <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400" />
                   <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                    placeholder="club@tkd.tn" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                    placeholder="contact@club.ci" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
                 </div>
               </div>
               <div>
@@ -384,7 +384,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Nom de la ligue <span className="text-red-500">*</span></label>
               <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                placeholder="Ligue de Tunis" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                placeholder="Nom de la ligue" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Code <span className="text-red-500">*</span></label>
@@ -394,7 +394,8 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Région</label>
               <input value={form.region} onChange={(e) => setForm((f) => ({ ...f, region: e.target.value }))}
-                placeholder="Grand Tunis" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                list="ci-regions"
+                placeholder="Région" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Président</label>
@@ -406,7 +407,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <div className="relative">
                 <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400" />
                 <input value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                  placeholder="+216 XX XXX XXX" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                  placeholder="+225 XX XX XX XX XX" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
               </div>
             </div>
             <div>
@@ -414,7 +415,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <div className="relative">
                 <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-navy-400" />
                 <input type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                  placeholder="ligue@tkd.tn" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                  placeholder="contact@ligue.ci" className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" />
               </div>
             </div>
           </div>

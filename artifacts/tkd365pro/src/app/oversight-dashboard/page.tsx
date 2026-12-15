@@ -178,12 +178,7 @@ export default function OversightDashboardPage() {
         }))
         .sort((a, b) => b.totalDue - a.totalDue)
         .slice(0, 8);
-      setFeesByClub(clubFees.length ? clubFees : [
-        { club: 'Club Étoile Tunis', totalDue: 1200, totalPaid: 950, pending: 2, rate: 79 },
-        { club: 'Club Sfax TKD', totalDue: 800, totalPaid: 800, pending: 0, rate: 100 },
-        { club: 'Club Carthage', totalDue: 600, totalPaid: 300, pending: 3, rate: 50 },
-        { club: 'Club Bizerte', totalDue: 450, totalPaid: 450, pending: 0, rate: 100 },
-      ]);
+      setFeesByClub(clubFees);
 
       // ── Build Fees by Category ─────────────────────────────────────────────
       const catFeeMap: Record<string, { amount: number; count: number }> = {};

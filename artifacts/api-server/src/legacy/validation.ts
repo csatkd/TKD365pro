@@ -447,7 +447,7 @@ export function isClubCode(value: string): boolean {
 
 /**
  * Phone: international or local format, 8-20 digits, spaces/dashes/parens allowed
- * Examples: +216 71 234 567, 0021671234567, 71 234 567
+ * Examples: +225 XX XX XX XX XX or a local number
  */
 export function isPhone(value: string): boolean {
   return /^[\d\s\+\-\(\)\.]{8,20}$/.test(value.trim()) && /\d{6,}/.test(value.replace(/\D/g, ''));
@@ -560,7 +560,7 @@ export function validateLigueForm(data: LigueFormData): ValidationResult {
   }
 
   if (data.phone && data.phone.trim() && !isPhone(data.phone)) {
-    errors.phone = 'Format de téléphone invalide (ex: +216 71 234 567)';
+    errors.phone = 'Format de téléphone invalide (ex: +225 XX XX XX XX XX)';
   }
 
   if (data.email && data.email.trim() && !isEmail(data.email)) {
@@ -600,7 +600,7 @@ export function validateClubForm(data: ClubFormData): ValidationResult {
   }
 
   if (data.phone && data.phone.trim() && !isPhone(data.phone)) {
-    errors.phone = 'Format de téléphone invalide (ex: +216 71 234 567)';
+    errors.phone = 'Format de téléphone invalide (ex: +225 XX XX XX XX XX)';
   }
 
   if (data.email && data.email.trim() && !isEmail(data.email)) {
@@ -653,7 +653,7 @@ export function validateMemberForm(data: MemberFormData): ValidationResult {
   }
 
   if (data.phone && data.phone.trim() && !isPhone(data.phone)) {
-    errors.phone = 'Format de téléphone invalide (ex: +216 71 234 567)';
+    errors.phone = 'Format de téléphone invalide (ex: +225 XX XX XX XX XX)';
   }
 
   return { valid: Object.keys(errors).length === 0, errors };
@@ -719,7 +719,7 @@ export function validateCompetitionForm(data: CompetitionFormData): ValidationRe
   }
 
   if (data.contact_phone && data.contact_phone.trim() && !isPhone(data.contact_phone)) {
-    errors.contact_phone = 'Format de téléphone invalide (ex: +216 71 234 567)';
+    errors.contact_phone = 'Format de téléphone invalide (ex: +225 XX XX XX XX XX)';
   }
 
   return { valid: Object.keys(errors).length === 0, errors };
@@ -745,7 +745,7 @@ export function validateUserProfileForm(data: UserProfileFormData): ValidationRe
   }
 
   if (data.phone && data.phone.trim() && !isPhone(data.phone)) {
-    errors.phone = 'Format de téléphone invalide (ex: +216 71 234 567)';
+    errors.phone = 'Format de téléphone invalide (ex: +225 XX XX XX XX XX)';
   }
 
   return { valid: Object.keys(errors).length === 0, errors };

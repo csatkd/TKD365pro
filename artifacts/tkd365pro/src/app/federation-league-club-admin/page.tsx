@@ -161,7 +161,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Nom de la Ligue *</label>
               <input value={form.name} onChange={e => set('name', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                placeholder="ex: Ligue de Tunis" />
+                placeholder="Nom de la ligue" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Code *</label>
@@ -182,7 +182,8 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Région</label>
               <input value={form.region} onChange={e => set('region', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                placeholder="ex: Grand Tunis" />
+                list="ci-regions"
+                placeholder="Région" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">District</label>
@@ -214,7 +215,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Email</label>
               <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
-                placeholder="ligue@tkd.tn" />
+                placeholder="contact@ligue.ci" />
             </div>
             <div className="col-span-2">
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Adresse</label>
@@ -332,7 +333,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Nom du Club *</label>
               <input value={form.name} onChange={e => set('name', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400"
-                placeholder="ex: Club Taekwondo Tunis" />
+                placeholder="Nom du club" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Code *</label>
@@ -369,7 +370,8 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Ville</label>
               <input value={form.city} onChange={e => set('city', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400"
-                placeholder="ex: Tunis" />
+                list="ci-municipalities"
+                placeholder="Commune" />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Quota de Capacité (membres)</label>
@@ -393,7 +395,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Email</label>
               <input type="email" value={form.email} onChange={e => set('email', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400"
-                placeholder="club@tkd.tn" />
+                placeholder="contact@club.ci" />
             </div>
             <div className="col-span-2">
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Adresse</label>

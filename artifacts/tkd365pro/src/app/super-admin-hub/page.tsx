@@ -261,7 +261,7 @@ function AthleteModal({ athlete, onClose, onSaved }: AthleteModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Email <span className="text-red-500">*</span></label>
               <input type="email" value={form.email} onChange={(e) => setField('email', e.target.value)}
-                placeholder="athlete@tkd.tn" className={inputClass('email')} />
+                placeholder="athlete@exemple.ci" className={inputClass('email')} />
               {fieldErrors.email && <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>}
             </div>
             <div>
@@ -424,7 +424,7 @@ function CoachModal({ coach, onClose, onSaved }: CoachModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Email <span className="text-red-500">*</span></label>
               <input type="email" value={form.email} onChange={(e) => setField('email', e.target.value)}
-                placeholder="coach@tkd.tn" className={inputClass('email')} />
+                placeholder="coach@exemple.ci" className={inputClass('email')} />
               {fieldErrors.email && <p className="text-xs text-red-600 mt-1">{fieldErrors.email}</p>}
             </div>
             <div>

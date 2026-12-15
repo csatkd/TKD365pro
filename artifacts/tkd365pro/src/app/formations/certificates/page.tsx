@@ -5,6 +5,7 @@ import { Award, Search, Send, CheckCircle2, XCircle, Eye, ChevronDown, ChevronUp
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -537,13 +538,13 @@ export default function StageCertificatesPage() {
               <div className="border-4 border-slate-800 rounded-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-slate-800 to-blue-900 px-6 py-4 text-center">
                   <p className="text-white font-black text-xl tracking-widest">🥋 TKD365</p>
-                  <p className="text-blue-300 text-xs tracking-widest mt-1">FÉDÉRATION TUNISIENNE DE TAEKWONDO</p>
+                  <p className="text-blue-300 text-xs tracking-widest mt-1">{COUNTRY_PROFILE.federation.name.toUpperCase()}</p>
                 </div>
                 <div className="bg-amber-50 px-6 py-3 text-center border-b border-amber-200">
                   <p className="text-xs text-amber-700 tracking-widest uppercase font-semibold">Attestation Officielle de Participation</p>
                 </div>
                 <div className="bg-white px-6 py-5 text-center">
-                  <p className="text-sm text-slate-500 mb-1">La Fédération Tunisienne de Taekwondo certifie que</p>
+                  <p className="text-sm text-slate-500 mb-1">La {COUNTRY_PROFILE.federation.name} certifie que</p>
                   <p className="text-2xl font-bold text-slate-800 border-b-2 border-t-2 border-slate-800 py-2 my-2">{previewCert.participant_name}</p>
                   {previewCert.club_name && <p className="text-sm text-slate-500 mb-2">{previewCert.club_name}</p>}
                   <p className="text-sm text-slate-500 mb-2">a participé et complété avec succès le stage technique</p>
@@ -579,7 +580,7 @@ export default function StageCertificatesPage() {
                     </div>
                     <div className="text-right">
                       <p className="text-xs text-slate-400">Le Président</p>
-                      <p className="text-sm font-semibold text-slate-700">Fédération Tunisienne</p>
+                      <p className="text-sm font-semibold text-slate-700">{COUNTRY_PROFILE.federation.acronym}</p>
                     </div>
                   </div>
                 </div>

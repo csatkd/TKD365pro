@@ -337,14 +337,14 @@ function CompetitionModal({ comp, onClose, onSaved }: {
               <input value={form.venue} onChange={e => set('venue', e.target.value)} className={fieldCls('venue')} placeholder="Salle omnisports..." />
             </InputField>
             <InputField label="Ville">
-              <input value={form.city} onChange={e => set('city', e.target.value)} className={fieldCls('city')} placeholder="Tunis, Sfax..." />
+              <input list="ci-municipalities" value={form.city} onChange={e => set('city', e.target.value)} className={fieldCls('city')} placeholder="Commune" />
             </InputField>
             <InputField label="Organisateur">
-              <input value={form.organizer} onChange={e => set('organizer', e.target.value)} className={fieldCls('organizer')} placeholder="Fédération Tunisienne..." />
+              <input value={form.organizer} onChange={e => set('organizer', e.target.value)} className={fieldCls('organizer')} placeholder="Fédération Ivoirienne de Taekwondo (FITKD)" />
             </InputField>
             <div>
               <InputField label="Email contact">
-                <input type="email" value={form.contact_email} onChange={e => set('contact_email', e.target.value)} className={fieldCls('contact_email')} placeholder="contact@federation.tn" />
+                <input type="email" value={form.contact_email} onChange={e => set('contact_email', e.target.value)} className={fieldCls('contact_email')} placeholder="fitkd@aviso.ci" />
               </InputField>
               {formErrors.contact_email && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-full bg-red-500 text-white text-center leading-3 text-[9px] font-bold">!</span>{formErrors.contact_email}</p>}
             </div>

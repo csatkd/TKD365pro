@@ -637,7 +637,8 @@ export default function CompetitionCreationPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Ville</label>
                   <input type="text" value={form.city} onChange={e => updateForm('city', e.target.value)}
-                    placeholder="Alger" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    list="ci-municipalities"
+                    placeholder="Commune" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Adresse complète</label>
@@ -683,7 +684,7 @@ export default function CompetitionCreationPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Email de contact</label>
                   <input type="email" value={form.contactEmail} onChange={e => updateForm('contactEmail', e.target.value)}
-                    placeholder="contact@federation.dz" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
+                    placeholder="fitkd@aviso.ci" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400" />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>

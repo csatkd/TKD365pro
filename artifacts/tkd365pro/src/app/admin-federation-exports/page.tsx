@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
+import localities from '@/data/cote-ivoire-localities.json';
 import { Trophy, MapPin, TrendingUp, DollarSign, Download, FileSpreadsheet, FileText, Loader2, CheckCircle2, AlertCircle, Filter, Calendar, Banknote, ChevronDown,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -386,11 +387,9 @@ export default function AdminFederationExportsPage() {
                   className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-slate-500"
                 >
                   <option value="">Toutes les régions</option>
-                  <option value="Grand Tunis">Grand Tunis</option>
-                  <option value="Sfax">Sfax</option>
-                  <option value="Sousse">Sousse</option>
-                  <option value="Bizerte">Bizerte</option>
-                  <option value="Nabeul">Nabeul / Cap Bon</option>
+                  {localities.regions.map((region) => (
+                    <option key={region} value={region}>{region}</option>
+                  ))}
                 </select>
               </div>
               <div>

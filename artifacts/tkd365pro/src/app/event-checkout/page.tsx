@@ -287,7 +287,7 @@ function ConfirmationStep({
             type="text"
             value={registrationData.clubName}
             onChange={(e) => onDataChange({ clubName: e.target.value })}
-            placeholder="Ex: Club Olympique Alger"
+            placeholder="Nom du club"
             className={inputClass}
           />
         </div>

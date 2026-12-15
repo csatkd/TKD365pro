@@ -800,7 +800,8 @@ export default function SuperAdminCompetitionsPage() {
                     <input
                       value={form.city}
                       onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))}
-                      placeholder="ex: Tunis"
+                      list="ci-municipalities"
+                      placeholder="Commune"
                       className={`w-full px-3.5 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-primary-300 ${fieldErrors.city ? 'border-red-300 bg-red-50' : 'border-navy-200'}`}
                     />
                     {fieldErrors.city && <p className="text-xs text-red-500 mt-1">{fieldErrors.city}</p>}

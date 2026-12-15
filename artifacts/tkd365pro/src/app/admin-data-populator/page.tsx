@@ -123,7 +123,7 @@ async function generateCredentials(supabase: ReturnType<typeof createClient>, ac
   const orgs = ['Club Atlas', 'Ligue Nord', 'Fédération TKD', 'Club Étoile', 'Club Horizon', 'Ligue Sud', 'Club Victoire', 'Club Champion'];
 
   const rows = roles.map((role, i) => ({
-    email: `test.${role}.${randomInt(100, 999)}@tkd-demo.ma`,
+    email: `test.${role}.${randomInt(100, 999)}@tkd-demo.ci`,
     full_name: `${firstNames[i]} ${lastNames[i]}`,
     tkd_code: generateTkdCode(role),
     role,
@@ -146,17 +146,17 @@ async function generateCredentials(supabase: ReturnType<typeof createClient>, ac
 async function generateEvents(supabase: ReturnType<typeof createClient>) {
   const eventNames = [
     'Championnat National Kyorugi 2026',
-    'Tournoi Régional Poomsae — Casablanca',
+    'Tournoi Régional Poomsae',
     'Stage de Formation Arbitres',
     'Coupe du Président TKD',
-    'Open International Maroc',
+    'Open International Côte d’Ivoire',
     'Championnat Jeunes — Catégorie Cadet',
     'Tournoi Interclubs Printemps',
     'Grand Prix Fédéral',
     'Stage Technique Maîtres',
     'Compétition Scolaire TKD',
   ];
-  const locations = ['Casablanca', 'Rabat', 'Marrakech', 'Fès', 'Agadir', 'Tanger', 'Meknès', 'Oujda', 'Tétouan', 'Kénitra'];
+  const locations = ['ABIDJAN', 'YAMOUSSOUKRO', 'BOUAKE', 'SAN PEDRO', 'KORHOGO', 'DALOA', 'MAN', 'GAGNOA', 'ABENGOUROU', 'BONDOUKOU'];
   const types = ['competition', 'tournament', 'training', 'seminar', 'championship'];
 
   const now = new Date();
@@ -167,7 +167,7 @@ async function generateEvents(supabase: ReturnType<typeof createClient>) {
     endDate.setDate(startDate.getDate() + randomInt(1, 3));
     return {
       title: name,
-      description: `Événement de démonstration — ${name}. Organisé par la Fédération Marocaine de Taekwondo.`,
+      description: `Événement de démonstration — ${name}. Organisé par la Fédération Ivoirienne de Taekwondo (FITKD).`,
       location: locations[i],
       event_type: randomItem(types),
       start_date: startDate.toISOString(),
@@ -208,7 +208,7 @@ async function generateAthletes(supabase: ReturnType<typeof createClient>) {
     club_name: randomItem(clubs),
     category: randomItem(categories),
     weight_category: `${randomInt(45, 87)}kg`,
-    nationality: 'Marocaine',
+    nationality: 'Ivoirienne',
     license_number: `LIC-${randomInt(10000, 99999)}`,
     is_active: true,
     ranking_points: randomInt(0, 1500),
@@ -226,11 +226,11 @@ async function generateAuditLogs(supabase: ReturnType<typeof createClient>, acto
   const actionTypes = ['permission_changed', 'template_edited', 'credential_generated', 'content_published', 'user_created', 'role_assigned', 'settings_changed'];
   const severities = ['info', 'warning', 'critical'];
   const targets = [
-    'Modèle Accréditation Athlète', 'Permission Coach — Kyorugi', 'Compte test.athlete@tkd.ma',
+    'Modèle Accréditation Athlète', 'Permission Coach — Kyorugi', 'Compte test.athlete@tkd.ci',
     'Page d\'accueil publique', 'Utilisateur Karim Benali', 'Rôle Arbitre National',
     'Paramètre Délai Inscription', 'Modèle Email Bienvenue', 'Permission Admin Contenu',
-    'Compte test.coach@tkd.ma', 'Résultats Compétition Nationale', 'Paramètre Quota Clubs',
-    'Modèle Certificat Grade', 'Permission Ligue — Rapports', 'Compte test.ligue@tkd.ma',
+    'Compte test.coach@tkd.ci', 'Résultats Compétition Nationale', 'Paramètre Quota Clubs',
+    'Modèle Certificat Grade', 'Permission Ligue — Rapports', 'Compte test.ligue@tkd.ci',
     'Page Résultats Publics', 'Rôle Maître Technique', 'Paramètre Frais Inscription',
     'Modèle Notification Push', 'Permission Fédération — Export',
   ];

@@ -153,8 +153,8 @@ const DOCUMENTS: FedDocument[] = [
   },
   {
     id: 'doc-008',
-    title: 'Charte de la Fédération Tunisienne de Taekwondo',
-    description: 'Document fondateur de la fédération, incluant statuts, missions et valeurs institutionnelles.',
+    title: 'Charte de la Fédération Ivoirienne de Taekwondo (modèle)',
+    description: 'Emplacement réservé pour les statuts et la charte officiels de la FITKD (document à importer).',
     category: 'official_documents',
     status: 'published',
     access: 'public',
@@ -255,8 +255,8 @@ const DOCUMENTS: FedDocument[] = [
   },
   {
     id: 'doc-014',
-    title: 'Plan Stratégique Fédération 2025–2028',
-    description: 'Document de vision stratégique définissant les objectifs de développement du Taekwondo tunisien.',
+    title: 'Plan Stratégique Fédération 2025–2028 (modèle)',
+    description: 'Emplacement réservé pour le plan stratégique officiel du Taekwondo ivoirien (document à importer).',
     category: 'official_documents',
     status: 'under_review',
     access: 'federation_only',

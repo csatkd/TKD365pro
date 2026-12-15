@@ -57,14 +57,7 @@ interface SystemMetric {
 
 // ─── Static fallback data ─────────────────────────────────────────────────────
 
-const fallbackApprovals: PendingApproval[] = [
-  { id: '1', type: 'competition', title: 'Championnat Régional Kyorugi — Alger', submittedBy: 'Ligue Alger', submittedAt: '2026-06-08', urgency: 'high', status: 'pending' },
-  { id: '2', type: 'exam', title: 'Session Examen Ceinture Noire — Oran', submittedBy: 'Club Oran TKD', submittedAt: '2026-06-07', urgency: 'high', status: 'pending' },
-  { id: '3', type: 'competition', title: 'Open Poomsae Jeunes — Constantine', submittedBy: 'Ligue Constantine', submittedAt: '2026-06-06', urgency: 'medium', status: 'pending' },
-  { id: '4', type: 'club', title: 'Nouveau Club — Annaba TKD Academy', submittedBy: 'Ligue Annaba', submittedAt: '2026-06-05', urgency: 'medium', status: 'pending' },
-  { id: '5', type: 'exam', title: 'Examen Passage Ceinture Bleue — Sétif', submittedBy: 'Club Sétif', submittedAt: '2026-06-04', urgency: 'low', status: 'pending' },
-  { id: '6', type: 'athlete', title: 'Validation Licence — 12 athlètes en attente', submittedBy: 'Multi-clubs', submittedAt: '2026-06-03', urgency: 'low', status: 'pending' },
-];
+const fallbackApprovals: PendingApproval[] = [];
 
 const fallbackActivityData = [
   { jour: 'Lun', connexions: 142, actions: 89, approbations: 12 },

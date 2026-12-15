@@ -165,8 +165,8 @@ const INITIAL_INTEGRATIONS: Integration[] = [
     docsUrl: 'https://resend.com/docs',
     fields: [
       { key: 'RESEND_API_KEY', label: 'Clé API Resend', type: 'password', value: '', placeholder: 're_xxxxxxxxxxxx', required: true },
-      { key: 'FROM_EMAIL', label: 'Email expéditeur', type: 'text', value: '', placeholder: 'noreply@fftda.fr', required: true },
-      { key: 'ADMIN_EMAIL', label: 'Email admin (destinataire alertes)', type: 'text', value: '', placeholder: 'admin@fftda.fr', required: false },
+      { key: 'FROM_EMAIL', label: 'Email expéditeur', type: 'text', value: '', placeholder: COUNTRY_PROFILE.federation.email, required: true },
+      { key: 'ADMIN_EMAIL', label: 'Email admin (destinataire alertes)', type: 'text', value: '', placeholder: COUNTRY_PROFILE.federation.email, required: false },
     ],
   },
   {

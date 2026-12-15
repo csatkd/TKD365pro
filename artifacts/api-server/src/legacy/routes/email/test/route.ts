@@ -15,7 +15,7 @@ export async function POST() {
       details: {
         Plateforme: 'TKD365 pro',
         Environnement: env,
-        'Date du test': new Date().toLocaleString('fr-FR', { timeZone: 'Africa/Tunis' }),
+        'Date du test': new Date().toLocaleString('fr-CI', { timeZone: 'Africa/Abidjan' }),
         Statut: 'Test de connectivité',
       },
       recipientEmail: 'onboarding@resend.dev',

@@ -63,9 +63,8 @@ const VALID_BELTS = ['blanche', 'jaune', 'orange', 'verte', 'bleue', 'rouge', '1
 const VALID_GENDERS = ['M', 'F', 'male', 'female', 'homme', 'femme', 'm', 'f'];
 
 const SAMPLE_CSV = `full_name,license_no,club,belt,category,gender,birth_date,email,phone
-Ahmed Benali,TKD-2024-001,Club Atlas Casablanca,bleue,Cadet -45kg,M,2009-03-15,ahmed.benali@email.com,+212600000001
-Fatima Zahra Idrissi,TKD-2024-002,Club Atlas Casablanca,verte,Junior -49kg,F,2007-07-22,fatima.idrissi@email.com,+212600000002
-Youssef Tazi,TKD-2024-003,Club Marrakech TKD,rouge,Senior -58kg,M,2002-11-08,youssef.tazi@email.com,+212600000003`;
+Prénom Nom,TKD-2026-001,Nom du Club,bleue,Cadet -45kg,M,2009-03-15,athlete1@exemple.ci,+2250100000001
+Prénom Nom 2,TKD-2026-002,Nom du Club,verte,Junior -49kg,F,2007-07-22,athlete2@exemple.ci,+2250100000002`;
 
 // ─── CSV Parser ───────────────────────────────────────────────────────────────
 

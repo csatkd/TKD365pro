@@ -1328,7 +1328,8 @@ export default function FederationAdminDashboard() {
                 <div>
                   <label className="block text-xs font-600 text-navy-700 mb-1.5">Ville</label>
                   <input value={eventForm.city} onChange={e => setEventForm(p => ({ ...p, city: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-lg border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" placeholder="Tunis, Sfax..." />
+                    list="ci-municipalities"
+                    className="w-full px-3 py-2.5 rounded-lg border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" placeholder="Commune" />
                 </div>
               </div>
               <div>
@@ -1404,7 +1405,8 @@ export default function FederationAdminDashboard() {
                 <div>
                   <label className="block text-xs font-600 text-navy-700 mb-1.5">Ville</label>
                   <input value={compForm.city} onChange={e => setCompForm(p => ({ ...p, city: e.target.value }))}
-                    className="w-full px-3 py-2.5 rounded-lg border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" placeholder="Tunis, Sfax..." />
+                    list="ci-municipalities"
+                    className="w-full px-3 py-2.5 rounded-lg border border-navy-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300" placeholder="Commune" />
                 </div>
               </div>
               <div>

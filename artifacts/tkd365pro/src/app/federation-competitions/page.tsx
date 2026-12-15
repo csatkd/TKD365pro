@@ -272,7 +272,7 @@ function CompetitionForm({
             <input
               value={form.organizer}
               onChange={e => set('organizer', e.target.value)}
-              placeholder="Ex: Fédération Royale Marocaine de Taekwondo"
+              placeholder="Ex: Fédération Ivoirienne de Taekwondo (FITKD)"
               className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>

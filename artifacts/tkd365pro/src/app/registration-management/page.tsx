@@ -221,7 +221,7 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1">Email</label>
-              <input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={inputCls('email')} placeholder="contact@ligue.tn" />
+              <input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={inputCls('email')} placeholder="contact@ligue.ci" />
               {formErrors.email && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.email}</p>}
             </div>
             <div className="sm:col-span-2">
@@ -342,7 +342,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: { club: Club | null; ligu
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1">Email</label>
-              <input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={inputCls('email')} placeholder="contact@club.tn" />
+              <input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={inputCls('email')} placeholder="contact@club.ci" />
               {formErrors.email && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.email}</p>}
             </div>
             <div>
@@ -455,7 +455,7 @@ function AthleteModal({ athlete, clubs, ligues, onClose, onSaved }: { athlete: A
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1">Email *</label>
-              <input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={inputCls('email')} placeholder="email@exemple.tn" />
+              <input type="email" value={form.email} onChange={e => set('email', e.target.value)} className={inputCls('email')} placeholder="email@exemple.ci" />
               {formErrors.email && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.email}</p>}
             </div>
             <div>

@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
         alertType: 'belt_exam_invitation',
         subject: `[TKD365] Convocation — ${sessionTitle} — ${formattedDate}`,
         title: 'Convocation à l\'examen de passage de ceinture',
-        body: `Vous êtes convoqué(e) à l'examen de passage de ceinture organisé par la Fédération Tunisienne de Taekwondo. Veuillez vous présenter à l'heure indiquée avec votre licence et votre tenue réglementaire.`,
+        body: `Vous êtes convoqué(e) à l'examen de passage de ceinture organisé par la Fédération Ivoirienne de Taekwondo. Veuillez vous présenter à l'heure indiquée avec votre licence et votre tenue réglementaire.`,
         details: {
           'Examen': sessionTitle,
           'Ceinture visée': targetBelt,

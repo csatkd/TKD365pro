@@ -660,7 +660,8 @@ export default function CompetitionWizardPage() {
                 <div>
                   <label className={labelCls}>Ville <span className="text-red-500 normal-case">*</span></label>
                   <input type="text" value={form.city} onChange={e => updateForm('city', e.target.value)}
-                    placeholder="Alger" className={inputCls} />
+                    list="ci-municipalities"
+                    placeholder="Commune" className={inputCls} />
                 </div>
                 <div className="md:col-span-2">
                   <label className={labelCls}>Adresse complète</label>
@@ -706,7 +707,7 @@ export default function CompetitionWizardPage() {
                 <div>
                   <label className={labelCls}>Email de contact</label>
                   <input type="email" value={form.contactEmail} onChange={e => updateForm('contactEmail', e.target.value)}
-                    placeholder="contact@federation.dz" className={inputCls} />
+                    placeholder="fitkd@aviso.ci" className={inputCls} />
                 </div>
                 <div>
                   <label className={labelCls}>Téléphone</label>

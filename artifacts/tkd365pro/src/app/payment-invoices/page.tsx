@@ -262,12 +262,12 @@ function InvoiceModal({ mode, invoice, events, athletes, clubs, onClose, onSave 
       if (athleteName || clubName) {
         alertPaymentReceipt({
           recipientName: athleteName || clubName || 'Bénéficiaire',
-          recipientEmail: `${(athleteName || clubName || 'contact').toLowerCase().replace(/\s+/g, '.')}@tkd.tn`,
+          recipientEmail: `${(athleteName || clubName || 'contact').toLowerCase().replace(/\s+/g, '.')}@exemple.ci`,
           receiptNumber: form.receipt_number,
           label: form.label,
           amount: parseInt(form.amount_paid) || 0,
           paymentMethod: form.payment_method || 'Non précisé',
-          paidDate: form.paid_date ? new Date(form.paid_date).toLocaleDateString('fr-FR') : new Date().toLocaleDateString('fr-FR'),
+          paidDate: form.paid_date ? new Date(form.paid_date).toLocaleDateString('fr-CI') : new Date().toLocaleDateString('fr-CI'),
           eventName: eventTitle,
           clubName: clubName,
         });

@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,13 +92,13 @@ function generateQRDataURL(text: string): string {
 // ─── PDF Generation Helpers ───────────────────────────────────────────────────
 
 const FED_BRAND = {
-  name: 'Fédération Tunisienne de Taekwondo',
-  abbr: 'FTT',
+  name: COUNTRY_PROFILE.federation.name,
+  abbr: COUNTRY_PROFILE.federation.acronym,
   color: '#1e3a5f',
   accent: '#c8102e',
   logo: '🥋',
-  address: 'Cité Olympique, Tunis, Tunisie',
-  website: 'https://tkdplatfor6426.builtwithrocket.new',
+  address: COUNTRY_PROFILE.federation.address,
+  website: COUNTRY_PROFILE.federation.website.replace(/\/$/, ''),
 };
 
 function getFedHeader(compName: string, docType: string, compDate: string, compLocation: string): string {

@@ -327,7 +327,7 @@ function StaffFormModal({ member, onClose, onSaved }: { member: StaffMember | nu
                   type="email"
                   value={form.email}
                   onChange={e => set('email', e.target.value)}
-                  placeholder="email@federation.ma"
+                  placeholder="email@exemple.ci"
                   className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400"
                 />
               </div>

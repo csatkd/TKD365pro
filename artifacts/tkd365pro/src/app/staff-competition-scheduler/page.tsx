@@ -297,7 +297,7 @@ function CompetitionForm({ initial, onSave, onCancel, saving }: {
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Organisateur</label>
             <input value={form.organizer} onChange={e => set('organizer', e.target.value)}
-              placeholder="Ex: Fédération Royale Marocaine de Taekwondo"
+              placeholder="Ex: Fédération Ivoirienne de Taekwondo (FITKD)"
               className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
         </div>

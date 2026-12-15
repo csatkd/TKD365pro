@@ -565,7 +565,7 @@ export default function BracketGeneratorPage() {
                 </label>
                 <textarea value={participantsText} onChange={e => setParticipantsText(e.target.value)}
                   className={inputClass + ' resize-none font-mono text-xs'}
-                  rows={8} placeholder="Ahmed Ben Ali, Club Sfax&#10;Mohamed Trabelsi, Club Tunis&#10;..." />
+                  rows={8} placeholder="Prénom Nom, Nom du Club&#10;Prénom Nom 2, Nom du Club&#10;..." />
                 <p className="text-xs text-navy-400 mt-1">{participantsText.split('\n').filter(l => l.trim()).length} participant(s)</p>
               </div>
               <div>

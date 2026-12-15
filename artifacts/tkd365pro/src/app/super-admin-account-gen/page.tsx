@@ -260,7 +260,7 @@ function AccountFormModal({ onClose, onCreated, superAdminId }: AccountFormModal
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Email *</label>
             <input
               type="email"
-              placeholder="email@organisation.tn"
+              placeholder="email@organisation.ci"
               value={form.email}
               onChange={(e) => set('email', e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-700 placeholder-navy-400 focus:outline-none focus:ring-2 focus:ring-primary-300"
@@ -300,7 +300,7 @@ function AccountFormModal({ onClose, onCreated, superAdminId }: AccountFormModal
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom de l'organisation</label>
             <input
               type="text"
-              placeholder="Ex: Ligue de Tunis, Club Étoile..."
+              placeholder="Ex: Ligue, Club..."
               value={form.orgName}
               onChange={(e) => set('orgName', e.target.value)}
               className="w-full px-3 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-700 placeholder-navy-400 focus:outline-none focus:ring-2 focus:ring-primary-300"

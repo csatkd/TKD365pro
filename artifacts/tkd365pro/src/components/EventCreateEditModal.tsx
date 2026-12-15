@@ -297,7 +297,7 @@ export default function EventCreateEditModal({
                 <input
                   value={form.organizer}
                   onChange={e => set('organizer', e.target.value)}
-                  placeholder="Ex: Fédération Royale Marocaine de TKD"
+                  placeholder="Ex: Fédération Ivoirienne de Taekwondo (FITKD)"
                   className={inputCls()}
                 />
               </div>

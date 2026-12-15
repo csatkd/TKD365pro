@@ -130,7 +130,7 @@ function buildApprovedEmail(opts: {
         <tr>
           <td style="background:linear-gradient(135deg,#1e3a5f 0%,#2d5a8e 100%);padding:28px 32px;text-align:center">
             <p style="margin:0;font-size:24px;font-weight:800;color:#ffffff;letter-spacing:-0.5px">🥋 TKD365</p>
-            <p style="margin:4px 0 0;font-size:12px;color:#93c5fd;letter-spacing:0.5px">FÉDÉRATION TUNISIENNE DE TAEKWONDO</p>
+            <p style="margin:4px 0 0;font-size:12px;color:#93c5fd;letter-spacing:0.5px">FÉDÉRATION IVOIRIENNE DE TAEKWONDO</p>
           </td>
         </tr>
 
@@ -193,7 +193,7 @@ function buildApprovedEmail(opts: {
         <tr>
           <td style="padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Ivoirienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
           </td>
         </tr>
       </table>
@@ -266,7 +266,7 @@ function buildRejectedEmail(opts: {
         <tr>
           <td style="background:linear-gradient(135deg,#1e3a5f 0%,#2d5a8e 100%);padding:28px 32px;text-align:center">
             <p style="margin:0;font-size:24px;font-weight:800;color:#ffffff;letter-spacing:-0.5px">🥋 TKD365</p>
-            <p style="margin:4px 0 0;font-size:12px;color:#93c5fd;letter-spacing:0.5px">FÉDÉRATION TUNISIENNE DE TAEKWONDO</p>
+            <p style="margin:4px 0 0;font-size:12px;color:#93c5fd;letter-spacing:0.5px">FÉDÉRATION IVOIRIENNE DE TAEKWONDO</p>
           </td>
         </tr>
 
@@ -349,7 +349,7 @@ function buildRejectedEmail(opts: {
         <tr>
           <td style="padding:20px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Tunisienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© 2026 Fédération Ivoirienne de Taekwondo — <a href="${getSiteUrl()}" style="color:#3b82f6;text-decoration:none">TKD365</a></p>
           </td>
         </tr>
       </table>

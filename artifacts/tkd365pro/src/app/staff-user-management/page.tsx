@@ -178,7 +178,7 @@ function InviteModal({ onClose, onSuccess }: InviteModalProps) {
               <input
                 type="email" value={email}
                 onChange={(e) => { setEmail(e.target.value); setErrors((p) => ({ ...p, email: '' })); }}
-                placeholder="utilisateur@tkd.tn"
+                placeholder="utilisateur@exemple.ci"
                 className={`w-full px-3.5 py-2.5 rounded-xl border text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 transition-all ${errors.email ? 'border-red-400 bg-red-50' : 'border-navy-200 bg-white'}`}
               />
               {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}

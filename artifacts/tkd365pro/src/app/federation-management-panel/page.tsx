@@ -166,22 +166,9 @@ interface EditUserForm {
 
 // ─── Static fallback data ─────────────────────────────────────────────────────
 
-const FALLBACK_USERS: UserRow[] = [
-  { id: '1', email: 'admin@federation.dz', full_name: 'Ahmed Benali', role: 'federation', is_active: true, is_super_admin: true, created_at: '2026-01-10', tkd_code: 'FED-001', club_id: null, ligue_id: null },
-  { id: '2', email: 'ligue.alger@tkd.dz', full_name: 'Karim Meziane', role: 'ligue', is_active: true, is_super_admin: false, created_at: '2026-02-14', tkd_code: 'LIG-ALG-01', club_id: null, ligue_id: 'alger' },
-  { id: '3', email: 'coach.oran@tkd.dz', full_name: 'Samira Hadj', role: 'coach', is_active: true, is_super_admin: false, created_at: '2026-03-05', tkd_code: 'COA-ORA-12', club_id: 'club-oran', ligue_id: null },
-  { id: '4', email: 'arbitre.constantine@tkd.dz', full_name: 'Youcef Brahim', role: 'arbitre', is_active: false, is_super_admin: false, created_at: '2026-03-20', tkd_code: 'ARB-CST-07', club_id: null, ligue_id: null },
-  { id: '5', email: 'athlete.ali@tkd.dz', full_name: 'Ali Khelif', role: 'athlete', is_active: true, is_super_admin: false, created_at: '2026-04-01', tkd_code: 'ATH-ALG-234', club_id: 'club-alger', ligue_id: null },
-  { id: '6', email: 'maitre.sidi@tkd.dz', full_name: 'Sidi Mokhtar', role: 'maitre', is_active: true, is_super_admin: false, created_at: '2026-01-25', tkd_code: 'MAI-NAT-03', club_id: null, ligue_id: null },
-];
+const FALLBACK_USERS: UserRow[] = [];
 
-const FALLBACK_COMPETITIONS: CompetitionRow[] = [
-  { id: '1', name: 'Championnat National Kyorugi 2026', discipline: 'kyorugi', status: 'active', start_date: '2026-09-15', end_date: '2026-09-17', location: 'Alger', created_at: '2026-06-01', registration_count: 312 },
-  { id: '2', name: 'Open Poomsae Jeunes — Oran', discipline: 'poomsae', status: 'registration', start_date: '2026-10-05', end_date: '2026-10-06', location: 'Oran', created_at: '2026-06-15', registration_count: 87 },
-  { id: '3', name: 'Coupe Nationale Cassé 2026', discipline: 'casse', status: 'draft', start_date: '2026-11-20', end_date: '2026-11-21', location: 'Constantine', created_at: '2026-07-01', registration_count: 0 },
-  { id: '4', name: 'Championnat Régional Kyorugi — Annaba', discipline: 'kyorugi', status: 'completed', start_date: '2026-05-10', end_date: '2026-05-11', location: 'Annaba', created_at: '2026-03-01', registration_count: 156 },
-  { id: '5', name: 'Tournoi Poomsae Sétif', discipline: 'poomsae', status: 'archived', start_date: '2026-04-20', end_date: '2026-04-20', location: 'Sétif', created_at: '2026-02-10', registration_count: 64 },
-];
+const FALLBACK_COMPETITIONS: CompetitionRow[] = [];
 
 const FALLBACK_TEMPLATES: EventTemplate[] = [
   { id: '1', name: 'Championnat National Standard', discipline: 'kyorugi', category_count: 12, tatami_count: 6, is_default: true, created_at: '2026-01-01', description: 'Modèle officiel pour les championnats nationaux Kyorugi' },
@@ -389,7 +376,7 @@ function AddUserModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: 
                 type="email"
                 value={form.email}
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                placeholder="utilisateur@federation.dz"
+                placeholder="utilisateur@exemple.ci"
                 className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                 required
               />

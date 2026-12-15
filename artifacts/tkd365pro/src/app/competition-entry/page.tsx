@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Trophy, CheckCircle2, ChevronRight, ChevronLeft, AlertCircle, Loader2, Calendar, MapPin, Scale, Shield, Clock, XCircle, Search, Swords, Star, Layers } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 
@@ -817,7 +818,7 @@ export default function CompetitionEntryPage() {
                   <p>Le paiement en espèces s'effectue sur place le jour de la compétition ou au siège de la fédération. Votre inscription sera confirmée après réception.</p>
                 )}
                 {form.payment_method === 'Chèque' && (
-                  <p>Envoyez le chèque à l'ordre de la Fédération Tunisienne de Taekwondo avec votre nom et code de confirmation au dos.</p>
+                  <p>Envoyez le chèque à l&apos;ordre de la {COUNTRY_PROFILE.federation.name} avec votre nom et code de confirmation au dos.</p>
                 )}
                 {form.payment_method === 'Carte bancaire' && (
                   <p>Le paiement par carte sera traité en ligne. Vous recevrez un lien de paiement sécurisé par email après soumission.</p>

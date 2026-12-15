@@ -321,9 +321,8 @@ interface BulkImportProps {
 }
 
 const CSV_HEADERS = ['Nom complet', 'Email', 'N° Licence', 'Club', 'Ceinture actuelle', 'Âge'];
-const CSV_EXAMPLE = `Ahmed Ben Salah,ahmed@email.com,TKD-2024-001,Club Tunis TKD,orange,11
-Sarra Trabelsi,sarra@email.com,TKD-2024-002,Club Ariana TKD,jaune,12
-Mohamed Khelil,,TKD-2024-003,Club Sfax TKD,orange,10`;
+const CSV_EXAMPLE = `Prénom Nom,athlete1@exemple.ci,TKD-2026-001,Nom du Club,orange,11
+Prénom Nom 2,athlete2@exemple.ci,TKD-2026-002,Nom du Club,jaune,12`;
 
 function BulkImportModal({ session, onClose, onImported }: BulkImportProps) {
   const supabase = createClient();
@@ -471,7 +470,7 @@ function BulkImportModal({ session, onClose, onImported }: BulkImportProps) {
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
                   rows={6}
-                  placeholder={`Ahmed Ben Salah,ahmed@email.com,TKD-2024-001,Club Tunis TKD,orange,11\nSarra Trabelsi,,TKD-2024-002,Club Ariana TKD,jaune,12`}
+                  placeholder={`Prénom Nom,athlete1@exemple.ci,TKD-2026-001,Nom du Club,orange,11\nPrénom Nom 2,,TKD-2026-002,Nom du Club,jaune,12`}
                   className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 resize-none"
                 />
               </div>

@@ -170,7 +170,7 @@ function buildCertificateHtml(p: CertificateParams): string {
         <tr>
           <td style="background:linear-gradient(135deg,#1e3a5f 0%,#2d5a8e 100%);padding:32px 40px 24px;text-align:center">
             <p style="margin:0;font-size:28px;font-weight:900;color:#ffffff;letter-spacing:2px;font-family:Arial,sans-serif">🥋 TKD365</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#93c5fd;letter-spacing:3px;font-family:Arial,sans-serif;text-transform:uppercase">Fédération Tunisienne de Taekwondo</p>
+            <p style="margin:4px 0 0;font-size:11px;color:#93c5fd;letter-spacing:3px;font-family:Arial,sans-serif;text-transform:uppercase">Fédération Ivoirienne de Taekwondo</p>
             <div style="margin:16px auto 0;width:60px;height:2px;background:linear-gradient(90deg,transparent,#f97316,transparent)"></div>
           </td>
         </tr>
@@ -187,7 +187,7 @@ function buildCertificateHtml(p: CertificateParams): string {
         <!-- Certify text -->
         <tr>
           <td style="padding:8px 60px 0;text-align:center;background:#fafafa">
-            <p style="margin:0;font-size:13px;color:#64748b;font-family:Arial,sans-serif;line-height:1.8">La Fédération Tunisienne de Taekwondo certifie que</p>
+            <p style="margin:0;font-size:13px;color:#64748b;font-family:Arial,sans-serif;line-height:1.8">La Fédération Ivoirienne de Taekwondo certifie que</p>
           </td>
         </tr>
 
@@ -269,7 +269,7 @@ function buildCertificateHtml(p: CertificateParams): string {
                 <td style="text-align:right;width:33%">
                   <div style="border-top:1px solid #94a3b8;padding-top:8px;width:140px;margin-left:auto">
                     <p style="margin:0;font-size:10px;color:#64748b;font-family:Arial,sans-serif">Le Président</p>
-                    <p style="margin:4px 0 0;font-size:12px;color:#1e3a5f;font-weight:600;font-family:Arial,sans-serif">Fédération Tunisienne</p>
+                    <p style="margin:4px 0 0;font-size:12px;color:#1e3a5f;font-weight:600;font-family:Arial,sans-serif">FITKD</p>
                   </div>
                 </td>
               </tr>

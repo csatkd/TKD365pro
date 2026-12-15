@@ -42,7 +42,7 @@ const ALERT_TYPES = [
 
 const PLACEHOLDERS: Placeholder[] = [
   { key: '{{recipientName}}', label: 'Nom du destinataire', example: 'Ahmed Ben Ali' },
-  { key: '{{recipientEmail}}', label: 'Email du destinataire', example: 'ahmed@club.tn' },
+  { key: '{{recipientEmail}}', label: 'Email du destinataire', example: 'contact@club.ci' },
   { key: '{{eventName}}', label: 'Nom de l\'événement', example: 'Championnat National 2026' },
   { key: '{{eventDate}}', label: 'Date de l\'événement', example: '15 mai 2026' },
   { key: '{{eventLocation}}', label: 'Lieu de l\'événement', example: 'Commune à confirmer' },

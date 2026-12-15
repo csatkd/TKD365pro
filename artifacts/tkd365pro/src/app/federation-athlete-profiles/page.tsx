@@ -138,9 +138,8 @@ const EMPTY_FORM: AthleteFormData = {
 };
 
 const SAMPLE_CSV = `name,license_no,club,ligue,belt,category,gender,age,email,phone
-Ahmed Benali,TKD-2024-001,Club Atlas Casablanca,Ligue Casablanca,bleue,Cadet -45kg,H,15,ahmed.benali@email.com,+212600000001
-Fatima Zahra Idrissi,TKD-2024-002,Club Atlas Casablanca,Ligue Casablanca,verte,Junior -49kg,F,17,fatima.idrissi@email.com,+212600000002
-Youssef Tazi,TKD-2024-003,Club Marrakech TKD,Ligue Marrakech,rouge,Senior -58kg,H,22,youssef.tazi@email.com,+212600000003`;
+Prénom Nom,TKD-2026-001,Nom du Club,Nom de la Ligue,bleue,Cadet -45kg,H,15,athlete1@exemple.ci,+2250100000001
+Prénom Nom 2,TKD-2026-002,Nom du Club,Nom de la Ligue,verte,Junior -49kg,F,17,athlete2@exemple.ci,+2250100000002`;
 
 // ─── CSV Parser ───────────────────────────────────────────────────────────────
 
@@ -360,7 +359,7 @@ function AthleteFormModal({ editAthlete, onClose, onSuccess }: AthleteFormModalP
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Contact</h3>
             <div className="grid grid-cols-2 gap-3">
               {field('email', 'Email', 'email', { placeholder: 'athlete@email.com' })}
-              {field('phone', 'Téléphone', 'tel', { placeholder: '+212600000000' })}
+              {field('phone', 'Téléphone', 'tel', { placeholder: '+225 XX XX XX XX XX' })}
             </div>
           </div>
 

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { Trophy, Medal, TrendingUp, Minus, Search, Filter, RefreshCw, Download, ChevronDown, ArrowUp, ArrowDown, BarChart2, Star, Award, Target, Users, Zap, Calendar } from 'lucide-react';
 import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -225,7 +226,7 @@ export default function FederationRankingsPage() {
   // ── Export ─────────────────────────────────────────────────────────────────
   const handleExport = () => {
     const lines: string[] = [
-      'CLASSEMENTS FÉDÉRAUX — FÉDÉRATION ALGÉRIENNE DE TAEKWONDO',
+      `CLASSEMENTS FÉDÉRAUX — ${COUNTRY_PROFILE.federation.name.toUpperCase()}`,
       `Saison: ${season} | Type: ${compType} | Âge: ${ageGroup} | Ceinture: ${beltLevel} | Genre: ${gender}`,
       '='.repeat(110),
       '',

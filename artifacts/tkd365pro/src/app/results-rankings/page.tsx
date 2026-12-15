@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE, formatDateCI } from '@/lib/countryProfile';
 import {
   Trophy, Medal, Search, X, RefreshCw, ChevronDown, Filter,
   Swords, Star, Award, TrendingUp, Users, Zap, Crown,
@@ -141,7 +142,7 @@ function exportResultsPDF(outcomes: CompetitionOutcome[]) {
     </style></head><body>
     <div class="header"><h1>🥋 TKD365 pro — Résultats de Compétitions</h1>
     <span class="badge">${outcomes.length} matchs</span></div>
-    <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${new Date().toLocaleDateString('fr-FR')} · Fédération Tunisienne de Taekwondo</p>
+    <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${formatDateCI(new Date())} · ${COUNTRY_PROFILE.federation.name}</p>
     <table><thead><tr><th>Compétition</th><th>Catégorie</th><th>Phase</th><th>Athlète Rouge</th><th>Score</th><th>Athlète Bleu</th><th>Vainqueur</th><th>Date</th></tr></thead>
     <tbody>${rows}</tbody></table></body></html>`;
   const w = window.open('', '_blank');
@@ -166,7 +167,7 @@ function exportRankingsPDF(rankings: AthleteRanking[]) {
     .header{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
     </style></head><body>
     <div class="header"><h1>🥋 TKD365 pro — Classements Athlètes</h1></div>
-    <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${new Date().toLocaleDateString('fr-FR')} · Fédération Tunisienne de Taekwondo</p>
+    <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${formatDateCI(new Date())} · ${COUNTRY_PROFILE.federation.name}</p>
     <table><thead><tr><th>Rang</th><th>Athlète</th><th>Catégorie</th><th>V/D</th><th>Médailles</th><th>Points</th></tr></thead>
     <tbody>${rows}</tbody></table></body></html>`;
   const w = window.open('', '_blank');
@@ -190,7 +191,7 @@ function exportMedalsPDF(standings: MedalStanding[]) {
     .header{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
     </style></head><body>
     <div class="header"><h1>🥋 TKD365 pro — Tableau des Médailles par Club</h1></div>
-    <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${new Date().toLocaleDateString('fr-FR')} · Fédération Tunisienne de Taekwondo</p>
+    <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${formatDateCI(new Date())} · ${COUNTRY_PROFILE.federation.name}</p>
     <table><thead><tr><th>Rang</th><th>Club</th><th>🥇 Or</th><th>🥈 Argent</th><th>🥉 Bronze</th><th>Total</th></tr></thead>
     <tbody>${rows}</tbody></table></body></html>`;
   const w = window.open('', '_blank');

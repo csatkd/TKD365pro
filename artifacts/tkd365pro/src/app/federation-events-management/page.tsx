@@ -787,7 +787,7 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Ville</label>
-                  <input type="text" value={form.city ?? ''} onChange={e => set('city', e.target.value)} placeholder="Ex: Tunis"
+                  <input type="text" list="ci-municipalities" value={form.city ?? ''} onChange={e => set('city', e.target.value)} placeholder="Commune"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-blue-200" />
                 </div>
                 <div>

@@ -797,7 +797,7 @@ function OfficialEditForm({ form, onChange }: { form: EditForm; onChange: (f: Ed
       </div>
       <div>
         <label className="block text-xs text-white/40 mb-1">Ville</label>
-        <input value={form.city} onChange={e => set('city', e.target.value)} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500/50" placeholder="Alger" />
+        <input list="ci-municipalities" value={form.city} onChange={e => set('city', e.target.value)} className="w-full px-3 py-2 bg-white/5 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:border-violet-500/50" placeholder="Commune" />
       </div>
       <div>
         <label className="block text-xs text-white/40 mb-1">Club affilié</label>

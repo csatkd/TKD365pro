@@ -259,7 +259,7 @@ function CreateUserModal({ clubs, onClose, onSuccess }: CreateUserModalProps) {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="utilisateur@federation.dz"
+                placeholder="utilisateur@exemple.ci"
                 className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400"
               />
             </div>

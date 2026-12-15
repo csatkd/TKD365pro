@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { COUNTRY_PROFILE, formatDateCI } from '@/lib/countryProfile';
 import { Calendar, ChevronLeft, ChevronRight, Plus, X, Save, Clock, MapPin, Users, Loader2, BookOpen, Trophy, Star, Dumbbell } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 
@@ -180,8 +181,8 @@ export default function ClubAgendaPage() {
     else { toastSuccess('Événement supprimé'); setSelectedEvent(null); fetchEvents(); }
   };
 
-  const formatTime = (dt: string) => new Date(dt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const formatDate = (dt: string) => new Date(dt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const formatTime = (dt: string) => new Date(dt).toLocaleTimeString(COUNTRY_PROFILE.locale, { timeZone: COUNTRY_PROFILE.timeZone, hour: '2-digit', minute: '2-digit' });
+  const formatDate = (dt: string) => formatDateCI(dt, { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (authLoading || guardLoading) {
     return (

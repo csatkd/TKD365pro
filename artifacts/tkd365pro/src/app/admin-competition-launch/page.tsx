@@ -134,9 +134,8 @@ const WIZARD_STEPS: { key: WizardStep; label: string; icon: React.ReactNode }[] 
 ];
 
 const SAMPLE_CSV = `full_name,license_no,club,belt,category,gender,birth_date,email,phone
-Ahmed Benali,TKD-2024-001,Club Atlas,bleue,Senior -68kg,M,2000-03-15,ahmed@email.com,+21600000001
-Fatima Zahra,TKD-2024-002,Club Atlas,verte,Junior -49kg,F,2007-07-22,fatima@email.com,+21600000002
-Youssef Tazi,TKD-2024-003,Club Marrakech,rouge,Senior -58kg,M,2002-11-08,youssef@email.com,+21600000003`;
+Prénom Nom,TKD-2026-001,Nom du Club,bleue,Senior -68kg,M,2000-03-15,athlete1@exemple.ci,+2250100000001
+Prénom Nom 2,TKD-2026-002,Nom du Club,verte,Junior -49kg,F,2007-07-22,athlete2@exemple.ci,+2250100000002`;
 
 function getCatSuggestions(d: Discipline) {
   if (d === 'Kyorugi') return KYORUGI_CATS;
@@ -485,7 +484,7 @@ function StepInfo({ form, onChange, errors }: {
             <input type="email" value={form.contactEmail} onChange={e => onChange('contactEmail', e.target.value)} placeholder="contact@federation.org" className={inputCls} />
           </Field>
           <Field label="Téléphone de contact">
-            <input type="tel" value={form.contactPhone} onChange={e => onChange('contactPhone', e.target.value)} placeholder="+212 6 00 00 00 00" className={inputCls} />
+            <input type="tel" value={form.contactPhone} onChange={e => onChange('contactPhone', e.target.value)} placeholder="+225 XX XX XX XX XX" className={inputCls} />
           </Field>
         </div>
       </div>

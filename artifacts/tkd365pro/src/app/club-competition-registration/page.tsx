@@ -1559,7 +1559,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Email de contact</label>
                 <input
                   type="email"
-                  placeholder="contact@club.tn"
+                  placeholder="contact@club.ci"
                   value={dossierForm.contact_email}
                   onChange={e => { setDossierForm(f => ({ ...f, contact_email: e.target.value })); setFieldErrors(fe => ({ ...fe, contact_email: '' })); }}
                   className={inputClass('contact_email')}
@@ -1925,7 +1925,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom du document *</label>
                 <input
                   type="text"
-                  placeholder="Ex: Liste officielle Club TKD Tunis"
+                  placeholder="Ex: Liste officielle du club"
                   value={docForm.document_name}
                   onChange={e => setDocForm(f => ({ ...f, document_name: e.target.value }))}
                   className={inputClass()}
