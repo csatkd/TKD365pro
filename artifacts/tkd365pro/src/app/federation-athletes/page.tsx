@@ -344,8 +344,8 @@ export default function FederationAthletesPage() {
   const fetchDistinctValues = useCallback(async () => {
     const { data: ligueData } = await supabase.from('athletes').select('ligue').not('ligue', 'is', null).neq('ligue', '');
     const { data: clubData } = await supabase.from('athletes').select('club').not('club', 'is', null).neq('club', '');
-    const uniqueLigues = [...new Set((ligueData ?? []).map((r: any) => r.ligue as string))].sort();
-    const uniqueClubs = [...new Set((clubData ?? []).map((r: any) => r.club as string))].sort();
+    const uniqueLigues: string[] = [...new Set(((ligueData as Array<{ ligue: string }> | null) ?? []).map((r) => r.ligue))].sort();
+    const uniqueClubs: string[] = [...new Set(((clubData as Array<{ club: string }> | null) ?? []).map((r) => r.club))].sort();
     setLigues(uniqueLigues);
     setClubs(uniqueClubs);
   }, []);

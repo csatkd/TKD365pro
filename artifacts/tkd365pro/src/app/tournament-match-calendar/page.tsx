@@ -754,7 +754,7 @@ export default function TournamentMatchCalendarPage() {
         .eq('competition_id', compId)
         .order('created_at', { ascending: true });
       if (error) { console.log('pools fetch error:', error.message); return; }
-      setBracketPools(data ?? []);
+      setBracketPools((data ?? []) as unknown as BracketPool[]);
     } catch (e: any) { console.log('fetchBracketPools error:', e.message); }
     finally { setPoolsLoading(false); }
   }, [supabase]);

@@ -80,7 +80,7 @@ const LEVEL_COLORS: Record<FormationLevel, string> = {
   Régional: 'bg-sky-50 text-sky-700 border-sky-200',
   National: 'bg-indigo-50 text-indigo-700 border-indigo-200',
   International: 'bg-amber-50 text-amber-700 border-amber-200',
-  Toutes: 'bg-navy-50 text-navy-600 border-navy-200',
+  Tous: 'bg-navy-50 text-navy-600 border-navy-200',
 };
 
 const DISCIPLINE_COLORS: Record<FormationDiscipline, string> = {

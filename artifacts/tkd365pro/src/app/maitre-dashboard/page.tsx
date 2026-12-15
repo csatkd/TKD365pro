@@ -244,7 +244,7 @@ export default function MaitreDashboardPage() {
               <div>
                 <h1 className="text-2xl font-800 text-navy-900">Tableau de Bord Maître</h1>
                 <p className="text-sm text-navy-500">
-                  Bienvenue, {profile?.full_name ?? 'Maître'} · Gestion des grades et formations
+                  Bienvenue, {profile?.fullName ?? 'Maître'} · Gestion des grades et formations
                 </p>
               </div>
             </div>

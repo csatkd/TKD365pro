@@ -218,8 +218,8 @@ export default function AthleteComprehensiveProfilePage() {
       ]);
 
       setBeltHistory(beltRes.data || []);
-      setExamResults((examRes.data || []) as ExamCandidate[]);
-      setAttendance((attendRes.data || []) as AttendanceRecord[]);
+      setExamResults((examRes.data || []) as unknown as ExamCandidate[]);
+      setAttendance((attendRes.data || []) as unknown as AttendanceRecord[]);
       setRankings(rankRes.data || []);
     } catch {
       // silent

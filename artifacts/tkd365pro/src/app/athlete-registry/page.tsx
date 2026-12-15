@@ -459,7 +459,7 @@ export default function AthleteRegistryPage() {
       const { data: clubData } = await supabase
         .from('athletes').select('club').not('club', 'is', null).order('club');
       if (clubData) {
-        const unique = [...new Set(clubData.map(r => r.club).filter(Boolean))];
+        const unique = [...new Set((clubData as Array<{ club: string | null }>).map((r) => r.club).filter((v): v is string => Boolean(v)))];
         setClubs(unique);
       }
       const { data: ligueData } = await supabase
@@ -468,7 +468,7 @@ export default function AthleteRegistryPage() {
         .not('ligue', 'is', null)
         .order('ligue');
       if (ligueData) {
-        const unique = [...new Set(ligueData.map(r => r.ligue).filter(Boolean))];
+        const unique = [...new Set((ligueData as Array<{ ligue: string | null }>).map((r) => r.ligue).filter((v): v is string => Boolean(v)))];
         setLigues(unique);
       }
     };

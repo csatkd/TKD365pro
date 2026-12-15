@@ -821,7 +821,7 @@ export default function PublicRegistrationPortal() {
           .select('id, name, code, ligue_name, status')
           .eq('status', 'actif')
           .order('name', { ascending: true });
-        setClubs(data || []);
+        setClubs((data || []) as unknown as Club[]);
       } catch {
         setClubs([]);
       }

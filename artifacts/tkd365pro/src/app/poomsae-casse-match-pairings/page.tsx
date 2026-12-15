@@ -149,7 +149,7 @@ function generateRoundRobin<T extends { id: string; athlete_name: string; athlet
   tatami: string,
   baseTime: Date,
   durationMin: number,
-  categoryFields: Partial<MatchPairing>
+  categoryFields: Pick<MatchPairing, 'belt_grade' | 'age_category' | 'gender'> & Partial<Omit<MatchPairing, 'id'>>
 ): Omit<MatchPairing, 'id'>[] {
   const matches: Omit<MatchPairing, 'id'>[] = [];
   const n = athletes.length;
@@ -171,6 +171,7 @@ function generateRoundRobin<T extends { id: string; athlete_name: string; athlet
       const real1 = a1.id === 'bye' ? a2 : a1;
       const real2 = a2.id === 'bye' ? a1 : a2;
       matches.push({
+        ...categoryFields,
         competition_id: competitionId,
         format: 'round_robin',
         round_number: r + 1,
@@ -190,7 +191,6 @@ function generateRoundRobin<T extends { id: string; athlete_name: string; athlet
         score_athlete1: '',
         score_athlete2: '',
         notes: '',
-        ...categoryFields,
       });
       slotTime = new Date(slotTime.getTime() + (durationMin + 2) * 60000);
     }
@@ -206,7 +206,7 @@ function generateKnockout<T extends { id: string; athlete_name: string; athlete_
   tatami: string,
   baseTime: Date,
   durationMin: number,
-  categoryFields: Partial<MatchPairing>
+  categoryFields: Pick<MatchPairing, 'belt_grade' | 'age_category' | 'gender'> & Partial<Omit<MatchPairing, 'id'>>
 ): Omit<MatchPairing, 'id'>[] {
   const matches: Omit<MatchPairing, 'id'>[] = [];
   const n = athletes.length;
@@ -231,6 +231,7 @@ function generateKnockout<T extends { id: string; athlete_name: string; athlete_
       const real1 = a1.id === 'bye' ? a2 : a1;
       const real2 = a2.id === 'bye' ? a1 : a2;
       matches.push({
+        ...categoryFields,
         competition_id: competitionId,
         format: 'knockout',
         round_number: round,
@@ -250,7 +251,6 @@ function generateKnockout<T extends { id: string; athlete_name: string; athlete_
         score_athlete1: '',
         score_athlete2: '',
         notes: isBye ? 'Exemption (BYE)' : '',
-        ...categoryFields,
       });
       slotTime = new Date(slotTime.getTime() + (durationMin + 2) * 60000);
       next.push(isBye ? real1 : { ...real1, id: `winner_${matchNum}` });
@@ -464,7 +464,7 @@ export default function PoomsaeCasseMatchPairingsPage() {
         poomsaeGroups.forEach((grp, gi) => {
           if (grp.athletes.length < 2) return;
           const slotBase = new Date(baseDate.getTime() + gi * 60 * 60000);
-          const catFields: Partial<MatchPairing> = {
+          const catFields = {
             belt_grade: grp.belt_grade,
             age_category: grp.age_category,
             registrant_type: grp.registrant_type,
@@ -485,7 +485,7 @@ export default function PoomsaeCasseMatchPairingsPage() {
         casseGroups.forEach((grp, gi) => {
           if (grp.athletes.length < 2) return;
           const slotBase = new Date(baseDate.getTime() + gi * 60 * 60000);
-          const catFields: Partial<MatchPairing> = {
+          const catFields = {
             belt_grade: grp.belt_grade,
             weight_category: grp.weight_category,
             board_difficulty: grp.board_difficulty,

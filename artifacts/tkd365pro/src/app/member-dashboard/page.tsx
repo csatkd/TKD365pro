@@ -251,7 +251,7 @@ export default function MemberDashboardPage() {
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(10);
-      setEventRegs((evtRegs as EventRegistration[]) ?? []);
+      setEventRegs((evtRegs as unknown as EventRegistration[]) ?? []);
 
       // Kyorugi registrations
       const { data: kyoRegs } = await supabase
@@ -260,7 +260,7 @@ export default function MemberDashboardPage() {
         .eq('athlete_id', user.id)
         .order('created_at', { ascending: false })
         .limit(10);
-      setKyorugiRegs((kyoRegs as KyorugiReg[]) ?? []);
+      setKyorugiRegs((kyoRegs as unknown as KyorugiReg[]) ?? []);
 
       // Tatami assignments (bracket/schedule)
       const fullName = profileData?.full_name ?? '';
@@ -271,7 +271,7 @@ export default function MemberDashboardPage() {
           .ilike('athlete_name', `%${fullName}%`)
           .order('time_slot_start', { ascending: true })
           .limit(20);
-        setTatamiAssignments((tatami as TatamiAssignment[]) ?? []);
+        setTatamiAssignments((tatami as unknown as TatamiAssignment[]) ?? []);
       }
 
       // Federal rankings

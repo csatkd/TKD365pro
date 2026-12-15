@@ -81,6 +81,7 @@ interface LiveMatch {
   score_athlete2: string | null;
   is_bye: boolean;
   bracket_side: string | null;
+  notes?: string | null;
   updated_at: string;
 }
 

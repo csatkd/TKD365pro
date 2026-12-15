@@ -271,7 +271,7 @@ export default function FederationCompetitionExportsPage() {
   const { addToast, toasts, removeToast } = useToast();
   const showToast = useCallback((msg: string, type: 'success' | 'error' | 'warning') => addToast(type, msg), [addToast]);
 
-  const perms = getPermissions(profile?.role, profile?.is_super_admin);
+  const perms = getPermissions(profile?.role, profile?.isSuperAdmin);
 
   // Access guard
   const canAccess = perms.canAccessAdminGroup || perms.canExportData;

@@ -199,7 +199,7 @@ export default function KyorugiPage() {
         .or(`name.ilike.%${athleteSearch}%,license_no.ilike.%${athleteSearch}%`)
         .eq('status', 'actif')
         .limit(8);
-      setAthleteSuggestions(data || []);
+      setAthleteSuggestions((data || []) as unknown as Athlete[]);
       setShowSuggestions(true);
       setAthleteSearchLoading(false);
     }, 300);

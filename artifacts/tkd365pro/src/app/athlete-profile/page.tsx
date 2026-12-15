@@ -740,7 +740,7 @@ export default function AthleteProfilePage() {
                             key === 'status' ? (
                               <select
                                 value={(form as any)[key] ?? ''}
-                                onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
+                                onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value as AthleteProfile['status'] }))}
                                 className="w-full px-3 py-2 text-sm border border-navy-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-300"
                               >
                                 {Object.entries(STATUS_CONFIG).map(([val, cfg]) => (

@@ -388,7 +388,6 @@ export default function AthleteMatchResultsPage() {
         .single();
 
       const name = profile?.full_name ||
-        [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') ||
         user.email?.split('@')[0] || '';
       setAthleteName(name);
 

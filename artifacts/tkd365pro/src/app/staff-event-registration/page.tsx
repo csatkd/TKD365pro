@@ -305,7 +305,7 @@ export default function StaffEventRegistrationPage() {
         .select('id, full_name:name, tkd_code:license_no, belt_level:belt, birth_date:date_of_birth, gender, weight_kg:weight, clubs(name)')
         .or(`full_name.ilike.%${query}%,tkd_code.ilike.%${query}%`)
         .limit(10);
-      setAthleteResults((data as Athlete[]) || []);
+      setAthleteResults((data as unknown as Athlete[]) || []);
     } finally {
       setSearchingAthletes(false);
     }
@@ -865,9 +865,9 @@ export default function StaffEventRegistrationPage() {
             {/* Check-in stats */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {[
-                { label: 'Total inscrits', value: registrations.length, color: 'text-navy-700', bg: 'bg-navy-50' },
-                { label: 'Pointés', value: checkedInCount, color: 'text-green-700', bg: 'bg-green-50' },
-                { label: 'Non pointés', value: registrations.length - checkedInCount, color: 'text-amber-700', bg: 'bg-amber-50' },
+                { label: 'Total inscrits', value: registrations.length, color: 'text-navy-700', bg: 'bg-navy-50', border: 'border-navy-200' },
+                { label: 'Pointés', value: checkedInCount, color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200' },
+                { label: 'Non pointés', value: registrations.length - checkedInCount, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
               ].map((s) => (
                 <div key={s.label} className={`${s.bg} border ${s.border} rounded-2xl p-4 text-center`}>
                   <div className={`text-3xl font-800 ${s.color}`}>{s.value}</div>

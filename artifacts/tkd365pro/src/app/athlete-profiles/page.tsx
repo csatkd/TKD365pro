@@ -79,7 +79,7 @@ const STATUS_CONFIG: Record<AthleteStatus, { label: string; color: string; bg: s
 };
 
 // Simulate approval status based on athlete status for display purposes
-function deriveApproval(athlete: Athlete): ApprovalStatus {
+function deriveApproval(athlete: Athlete): Exclude<ApprovalStatus, 'all'> {
   if (athlete.status === 'actif') return 'approved';
   if (athlete.status === 'suspendu') return 'rejected';
   return 'pending';
@@ -468,7 +468,7 @@ export default function AthleteProfilesPage() {
           .from('athlete_competition_entries')
           .select('athlete_id')
           .in('athlete_id', ids);
-        const withHistory = new Set((entryData || []).map((e: { athlete_id: string }) => e.athlete_id));
+        const withHistory = new Set<string>(((entryData as { athlete_id: string }[] | null) || []).map((e) => e.athlete_id));
         setAthleteIds(withHistory);
       } else {
         setAthleteIds(new Set());

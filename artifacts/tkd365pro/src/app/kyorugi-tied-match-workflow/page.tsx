@@ -622,13 +622,13 @@ export default function KyorugiTiedMatchWorkflow() {
                       side="red" name={redAthlete} club={redClub} score={r.red}
                       onAdd={() => updateRound(idx, 'red', 1)}
                       onSub={() => updateRound(idx, 'red', -1)}
-                     
+                      disabled={false}
                     />
                     <AthleteCard
                       side="blue" name={blueAthlete} club={blueClub} score={r.blue}
                       onAdd={() => updateRound(idx, 'blue', 1)}
                       onSub={() => updateRound(idx, 'blue', -1)}
-                     
+                      disabled={false}
                     />
                   </div>
                 </div>
@@ -708,12 +708,14 @@ export default function KyorugiTiedMatchWorkflow() {
                 side="red" name={redAthlete} club={redClub} score={gpRed}
                 onAdd={() => setGpRed(s => s + 1)}
                 onSub={() => setGpRed(s => Math.max(0, s - 1))}
+                disabled={false}
                 isGolden
               />
               <AthleteCard
                 side="blue" name={blueAthlete} club={blueClub} score={gpBlue}
                 onAdd={() => setGpBlue(s => s + 1)}
                 onSub={() => setGpBlue(s => Math.max(0, s - 1))}
+                disabled={false}
                 isGolden
               />
             </div>

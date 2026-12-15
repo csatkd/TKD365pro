@@ -1,10 +1,11 @@
 import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const PFX = 'sb_';
 const STALE_FLAG_KEY = '__sb_session_stale__';
 
 // ─── Singleton client instance ───────────────────────────────────────────────
-let _client: ReturnType<typeof createBrowserClient> | null = null;
+let _client: SupabaseClient | null = null;
 
 // ─── Session-stale flag ───────────────────────────────────────────────────────
 export function markSessionStale() {
@@ -167,7 +168,7 @@ function patchFetch() {
   };
 }
 
-export function createClient() {
+export function createClient(): SupabaseClient {
   patchFetch();
   if (_client) return _client;
   _client = createBrowserClient(

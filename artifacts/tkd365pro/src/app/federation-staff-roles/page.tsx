@@ -565,7 +565,7 @@ export default function FederationStaffRolesPage() {
       if (ovRes.error) throw ovRes.error;
       if (usersRes.error) throw usersRes.error;
       setOverrides(ovRes.data || []);
-      setUsers(usersRes.data || []);
+      setUsers((usersRes.data || []) as unknown as UserProfile[]);
     } catch (e: any) {
       toastError(e.message || 'Erreur chargement overrides.');
     } finally {

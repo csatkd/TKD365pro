@@ -385,11 +385,12 @@ export default function ResultsVisibilityAdminPage() {
   const publishedCount = brackets.filter(isPublished).length;
   const selectedComp = competitions.find((c) => c.id === selectedId) ?? null;
 
-  const tabs: Array<{ key: TabKey; label: string; icon: React.ReactNode; count?: number }> = [
+  const allTabs: Array<{ key: TabKey; label: string; icon: React.ReactNode; count?: number }> = [
     { key: 'brackets', label: 'Brackets', icon: <GitBranch size={15} />, count: brackets.length },
     { key: 'schedule', label: 'Programme des combats', icon: <CalendarClock size={15} />, count: matches.length },
     { key: 'visibility', label: 'Visibilité publique', icon: <Eye size={15} /> },
-  ].filter((item) => item.key !== 'brackets' || canWriteBrackets);
+  ];
+  const tabs = allTabs.filter((item) => item.key !== 'brackets' || canWriteBrackets);
 
   if (guardLoading || !isAuthorized) {
     return (

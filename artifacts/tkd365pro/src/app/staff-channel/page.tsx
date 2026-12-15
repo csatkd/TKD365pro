@@ -216,7 +216,7 @@ export default function StaffChannelPage() {
       .from('staff_channel_members')
       .select('user_id, last_read_at, user_profiles(id, full_name, role, tkd_code)')
       .eq('channel_id', channelId);
-    if (mountedRef.current) setMembers((data as ChannelMember[]) || []);
+    if (mountedRef.current) setMembers((data as unknown as ChannelMember[]) || []);
   }, []);
 
   // ─── Join channel (upsert membership) ──────────────────────────────────────

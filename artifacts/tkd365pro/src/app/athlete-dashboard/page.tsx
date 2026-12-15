@@ -303,7 +303,7 @@ export default function AthleteDashboardCanonical() {
         ]);
 
         setBeltHistory(beltRes.data || []);
-        setRegistrations((regRes.data as KyorugiRegistration[]) || []);
+        setRegistrations((regRes.data as unknown as KyorugiRegistration[]) || []);
         setCompetitionEntries(compEntriesRes.data || []);
         setExamResults((examRes.data as ExamResult[]) || []);
 
@@ -314,7 +314,7 @@ export default function AthleteDashboardCanonical() {
           .or(`athlete_name.eq.${athleteData.name},athlete_license.eq.${athleteData.license_no ?? ''}`)
           .order('updated_at', { ascending: false })
           .limit(30);
-        setLiveResults((liveRes as LiveResult[]) || []);
+        setLiveResults((liveRes as unknown as LiveResult[]) || []);
 
         // Certificates: stage_certificates + competition certificates
         const [stageCertRes, compCertRes] = await Promise.all([

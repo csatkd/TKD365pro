@@ -93,8 +93,8 @@ export default function AthleteDetailModal({ athleteName, athleteClub, onClose }
           .limit(5);
 
         const athlete = athleteData?.find(a => {
-          const fullName = `${a.first_name} ${a.last_name}`.toLowerCase();
-          return fullName.includes(athleteName.toLowerCase()) || athleteName.toLowerCase().includes(a.first_name?.toLowerCase() || '');
+          const fullName = String(a.first_name ?? '').toLowerCase();
+          return fullName.includes(athleteName.toLowerCase()) || athleteName.toLowerCase().includes(fullName);
         }) || athleteData?.[0];
 
         // 2. Belt history

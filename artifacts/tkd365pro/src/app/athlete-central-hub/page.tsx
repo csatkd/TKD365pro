@@ -269,7 +269,7 @@ export default function AthleteCentralHubPage() {
         .select('id,competition_id,category_name,event_type,athlete_name,athlete_club,final_rank,medal,total_score,ranking_points_awarded,created_at,competitions(name,date_start)')
         .eq('athlete_id', athleteData.id)
         .order('created_at', { ascending: false });
-      setResults((resultsData as CompetitionResult[]) ?? []);
+      setResults((resultsData as unknown as CompetitionResult[]) ?? []);
 
       // Fetch federal rankings
       const { data: rankingsData } = await supabase

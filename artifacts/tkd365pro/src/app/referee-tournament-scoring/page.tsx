@@ -798,7 +798,7 @@ function NewBoutModal({
   competitionId: string | null;
   onClose: () => void;
   onCreated: () => void;
-  addToast: (t: { type: string; message: string }) => void;
+  addToast: (t: { type?: 'success' | 'error' | 'warning' | 'info'; message: string }) => void;
 }) {
   const supabase = createClient();
   const [form, setForm] = useState<NewBoutForm>({

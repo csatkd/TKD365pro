@@ -228,12 +228,13 @@ export default function CoachAthleteMatchingPage() {
 
     if (error) { addToast({ type: 'error', message: error.message }); return; }
 
-    setAssignments((data || []).map((r: {
+    type AssignmentRow = {
       id: string; coach_id: string; athlete_id: string; mentorship_type: string;
       status: string; notes: string | null; created_at: string;
       athletes: { name: string; club: string | null; belt: string | null } | null;
       user_profiles: { full_name: string } | null;
-    }) => ({
+    };
+    setAssignments(((data || []) as unknown as AssignmentRow[]).map((r) => ({
       id: r.id,
       coachId: r.coach_id,
       coachName: r.user_profiles?.full_name || 'Coach inconnu',
@@ -271,7 +272,7 @@ export default function CoachAthleteMatchingPage() {
 
       const expiring: ExpiringAthlete[] = [];
 
-      (roster || []).forEach((r: {
+      type ExpiringRosterRow = {
         id: string;
         coach_id: string;
         athlete_id: string;
@@ -280,7 +281,8 @@ export default function CoachAthleteMatchingPage() {
           license_expiry_date: string | null; insurance_expiry_date: string | null;
         } | null;
         user_profiles: { full_name: string } | null;
-      }) => {
+      };
+      ((roster || []) as unknown as ExpiringRosterRow[]).forEach((r) => {
         const athlete = r.athletes;
         if (!athlete) return;
         const coachName = r.user_profiles?.full_name || 'Coach inconnu';

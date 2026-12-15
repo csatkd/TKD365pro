@@ -630,7 +630,7 @@ export default function FederationStaffSetupPage() {
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-xs font-semibold uppercase tracking-widest text-white/70">Configuration Guidée</span>
                 </div>
-                <h1 className="text-2xl md:text-3xl font-bold text-white">Bienvenue, {profile?.full_name?.split(' ')[0] || 'Nouveau Membre'}</h1>
+                <h1 className="text-2xl md:text-3xl font-bold text-white">Bienvenue, {profile?.fullName?.split(' ')[0] || 'Nouveau Membre'}</h1>
                 <p className="mt-1 text-white/80 text-sm md:text-base max-w-xl">{config.description}</p>
               </div>
             </div>

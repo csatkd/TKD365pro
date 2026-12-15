@@ -558,14 +558,15 @@ export default function CompetitionDesignPage() {
     { label: 'Calendrier',    value: timeline.length,                    icon: CalendarDays, color: 'text-teal-600 bg-teal-50' },
   ] : [];
 
-  const tabs: { key: ActiveTab; label: string; icon: React.ElementType; count?: number }[] = [
+  const allTabs: { key: ActiveTab; label: string; icon: React.ElementType; count?: number }[] = [
     { key: 'overview',    label: 'Vue d\'ensemble',  icon: Trophy },
     { key: 'categories',  label: 'Catégories',       icon: Scale,     count: categories.length },
     { key: 'brackets',    label: 'Tableaux',         icon: GitBranch, count: brackets.length },
     { key: 'judges',      label: 'Juges',            icon: UserCheck, count: assignments.length },
     { key: 'rules',       label: 'Règles',           icon: BookOpen,  count: rules.length },
     { key: 'timeline',    label: 'Calendrier',       icon: CalendarDays, count: timeline.length },
-  ].filter((tab) => tab.key !== 'brackets' || canWriteBrackets);
+  ];
+  const tabs = allTabs.filter((tab) => tab.key !== 'brackets' || canWriteBrackets);
 
   // ─── Render ────────────────────────────────────────────────────────────────
 

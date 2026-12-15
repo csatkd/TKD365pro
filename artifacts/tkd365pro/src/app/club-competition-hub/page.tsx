@@ -180,7 +180,7 @@ export default function ClubCompetitionHubPage() {
           .select('id,competition_id,athlete_id,athlete_name,athlete_license,weight_category,age_category,belt_grade,registration_status,payment_status,created_at,competitions(name,date_start,date_end,location,city,status)')
           .in('athlete_id', athleteIds)
           .order('created_at', { ascending: false });
-        allRegs = (regsData as ClubRegistration[]) ?? [];
+        allRegs = (regsData as unknown as ClubRegistration[]) ?? [];
       }
       setRegistrations(allRegs);
 

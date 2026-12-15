@@ -148,7 +148,7 @@ export default function UserManagementPage() {
         .select('id, full_name, email, phone, role, created_at, is_active')
         .order('created_at', { ascending: false });
       if (error) throw error;
-      setUsers(data ?? []);
+      setUsers((data ?? []) as unknown as ManagedUser[]);
     } catch {
       // fallback: show empty
       setUsers([]);

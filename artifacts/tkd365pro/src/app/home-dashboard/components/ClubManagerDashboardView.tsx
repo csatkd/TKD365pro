@@ -64,7 +64,7 @@ export default function ClubManagerDashboardView() {
           .order('date_start', { ascending: false });
 
         if (error) throw error;
-        setEvents(data ?? []);
+        setEvents((data ?? []) as unknown as ClubEvent[]);
       } catch {
         setEvents([]);
       } finally {

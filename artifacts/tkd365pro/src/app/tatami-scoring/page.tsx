@@ -294,7 +294,7 @@ export default function TatamiScoringPage() {
 
   const toggleTimer = async (session: TatamiSession) => {
     const newRunning = !session.is_running;
-    const newStatus = newRunning ? 'active' : 'break';
+    const newStatus: TatamiSession['tatami_status'] = newRunning ? 'active' : 'break';
     const update = { is_running: newRunning, tatami_status: newStatus };
     if (isOnline) {
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);

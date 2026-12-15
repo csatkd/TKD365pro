@@ -835,7 +835,7 @@ export default function PostCompetitionRecorderPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredRankings.map((r) => (
+                    {filteredRankings.map((r: RankingEntry) => (
                       <tr key={r.id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-4 py-3">
                           <div className="font-medium text-slate-800">{r.athlete_name}</div>

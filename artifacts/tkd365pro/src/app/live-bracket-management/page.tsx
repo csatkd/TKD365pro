@@ -1290,7 +1290,7 @@ export default function LiveBracketManagementPage() {
       )}
 
       {/* Print styles */}
-      <style jsx global>{`
+      <style>{`
         @media print {
           .print\\:hidden { display: none !important; }
           .print\\:block { display: block !important; }

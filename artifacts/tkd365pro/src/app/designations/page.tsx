@@ -379,7 +379,7 @@ function AssignmentRow({ assignment: a, perms, activeRole, onView, onAssign, onC
   const rc = arbitreRoleConfig[a.role];
 
   const showAssign  = perms.canAssign  && a.status === 'en attente';
-  const showConfirm = perms.canConfirm && (a.status === 'assigné' || (activeRole === 'Arbitre' && a.status === 'assigné'));
+  const showConfirm = perms.canConfirm && a.status === 'en attente' ? false : (perms.canConfirm || activeRole === 'Arbitre') && a.status === 'assigné';
   const showCancel  = perms.canCancel  && (a.status === 'assigné' || a.status === 'confirmé');
 
   return (

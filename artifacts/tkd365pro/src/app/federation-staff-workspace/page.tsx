@@ -332,12 +332,12 @@ export default function FederationStaffWorkspacePage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Athlètes', value: loadError ? '—' : kpis.totalAthletes.toLocaleString('fr-FR'), icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', trend: 'neutral' as const, trendVal: '—' },
-              { label: 'Clubs', value: loadError ? '—' : kpis.totalClubs.toLocaleString('fr-FR'), icon: Building2, color: 'text-violet-600', bg: 'bg-violet-50', trend: 'neutral' as const, trendVal: '—' },
-              { label: 'Compétitions actives', value: loadError ? '—' : kpis.activeCompetitions, icon: Trophy, color: 'text-amber-600', bg: 'bg-amber-50', trend: 'neutral' as const, trendVal: '—' },
-              { label: 'Approbations en attente', value: loadError ? '—' : kpis.pendingApprovals, icon: Clock, color: 'text-red-600', bg: 'bg-red-50', trend: 'neutral' as const, trendVal: '—' },
-              { label: 'Inscriptions ouvertes', value: loadError ? '—' : kpis.openRegistrations, icon: FileText, color: 'text-emerald-600', bg: 'bg-emerald-50', trend: 'neutral' as const, trendVal: '—' },
-              { label: 'Événements totaux', value: loadError ? '—' : kpis.totalEvents, icon: Calendar, color: 'text-sky-600', bg: 'bg-sky-50', trend: 'neutral' as const, trendVal: '—' },
+              { label: 'Athlètes', value: loadError ? '—' : kpis.totalAthletes.toLocaleString('fr-FR'), icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', trend: 'neutral' as 'up' | 'down' | 'neutral', trendVal: '—' },
+              { label: 'Clubs', value: loadError ? '—' : kpis.totalClubs.toLocaleString('fr-FR'), icon: Building2, color: 'text-violet-600', bg: 'bg-violet-50', trend: 'neutral' as 'up' | 'down' | 'neutral', trendVal: '—' },
+              { label: 'Compétitions actives', value: loadError ? '—' : kpis.activeCompetitions, icon: Trophy, color: 'text-amber-600', bg: 'bg-amber-50', trend: 'neutral' as 'up' | 'down' | 'neutral', trendVal: '—' },
+              { label: 'Approbations en attente', value: loadError ? '—' : kpis.pendingApprovals, icon: Clock, color: 'text-red-600', bg: 'bg-red-50', trend: 'neutral' as 'up' | 'down' | 'neutral', trendVal: '—' },
+              { label: 'Inscriptions ouvertes', value: loadError ? '—' : kpis.openRegistrations, icon: FileText, color: 'text-emerald-600', bg: 'bg-emerald-50', trend: 'neutral' as 'up' | 'down' | 'neutral', trendVal: '—' },
+              { label: 'Événements totaux', value: loadError ? '—' : kpis.totalEvents, icon: Calendar, color: 'text-sky-600', bg: 'bg-sky-50', trend: 'neutral' as 'up' | 'down' | 'neutral', trendVal: '—' },
             ].map((c, i) => {
               const Ic = c.icon;
               return (

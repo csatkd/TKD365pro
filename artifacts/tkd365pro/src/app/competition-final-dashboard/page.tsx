@@ -765,7 +765,7 @@ export default function CompetitionFinalDashboardPage() {
               category: getMatchCategory(m, disc),
               format: m.format ?? 'knockout',
               bracket_side: m.bracket_side as BracketSide | undefined,
-              is_bye: m.is_bye === 'true' || m.is_bye === true,
+              is_bye: String(m.is_bye) === 'true',
             }));
           }
         })

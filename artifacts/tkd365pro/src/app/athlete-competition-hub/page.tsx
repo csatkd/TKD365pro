@@ -210,7 +210,7 @@ export default function AthleteCompetitionHubPage() {
         .select('id,competition_id,athlete_name,athlete_license,weight_category,age_category,belt_grade,registration_status,payment_status,created_at,competitions(name,date_start,date_end,location,city,status)')
         .eq('athlete_id', athleteData.id)
         .order('created_at', { ascending: false });
-      setRegistrations((regsData as KyorugiRegistration[]) ?? []);
+      setRegistrations((regsData as unknown as KyorugiRegistration[]) ?? []);
 
       // Fetch matches where athlete is red or blue
       const [redMatchesResult, blueMatchesResult] = await Promise.all([
@@ -220,8 +220,8 @@ export default function AthleteCompetitionHubPage() {
       const redMatches = redMatchesResult.data;
       const blueMatches = blueMatchesResult.data;
       const allMatches: MatchSchedule[] = [
-        ...((redMatches ?? []) as MatchSchedule[]).map((m) => ({ ...m, mySide: 'red' as const })),
-        ...((blueMatches ?? []) as MatchSchedule[]).map((m) => ({ ...m, mySide: 'blue' as const })),
+        ...((redMatches ?? []) as unknown as MatchSchedule[]).map((m) => ({ ...m, mySide: 'red' as const })),
+        ...((blueMatches ?? []) as unknown as MatchSchedule[]).map((m) => ({ ...m, mySide: 'blue' as const })),
       ].sort((a, b) => {
         if (!a.scheduled_time) return 1;
         if (!b.scheduled_time) return -1;
@@ -235,7 +235,7 @@ export default function AthleteCompetitionHubPage() {
         .select('id,competition_id,category_name,event_type,athlete_name,athlete_club,final_rank,medal,total_score,ranking_points_awarded,created_at,competitions(name,date_start)')
         .eq('athlete_id', profile?.id ?? '')
         .order('created_at', { ascending: false });
-      setResults((resultsData as CompetitionResult[]) ?? []);
+      setResults((resultsData as unknown as CompetitionResult[]) ?? []);
 
       // Fetch participation fees
       const { data: feesData } = await supabase

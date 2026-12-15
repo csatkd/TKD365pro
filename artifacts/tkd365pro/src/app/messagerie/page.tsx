@@ -127,7 +127,6 @@ function sendPushNotification(title: string, body: string, convId: string) {
       icon: '/assets/images/app_logo.png',
       badge: '/assets/images/app_logo.png',
       tag: `msg-${convId}`,
-      renotify: true,
     });
     n.onclick = () => {
       window.focus();

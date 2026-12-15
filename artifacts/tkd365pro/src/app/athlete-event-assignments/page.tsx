@@ -162,7 +162,7 @@ export default function AthleteEventAssignmentsPage() {
         .order('assigned_at', { ascending: false });
 
       if (assignErr) throw assignErr;
-      setAssignments((assignData as EventAssignment[]) ?? []);
+      setAssignments((assignData as unknown as EventAssignment[]) ?? []);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erreur lors du chargement';
       setError(msg);

@@ -200,7 +200,7 @@ function DisciplineBadge({ discipline }: { discipline: Discipline }) {
   if (!d) return null;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${d.bg} ${d.color} border ${d.border}`}>
-      {d.icon && React.cloneElement(d.icon as React.ReactElement, { className: 'w-3 h-3' })}
+      {d.icon && React.cloneElement(d.icon as React.ReactElement<{ className?: string }>, { className: 'w-3 h-3' })}
       {d.label}
     </span>
   );
@@ -517,7 +517,7 @@ export default function AthleteCompetitionPortalPage() {
                       selectedDiscipline === d.id ? 'bg-white/20' : `${d.bg}`
                     }`}>
                       <span className={selectedDiscipline === d.id ? 'text-white' : d.color}>
-                        {React.cloneElement(d.icon as React.ReactElement, { className: 'w-7 h-7' })}
+                        {React.cloneElement(d.icon as React.ReactElement<{ className?: string }>, { className: 'w-7 h-7' })}
                       </span>
                     </div>
                     <div>

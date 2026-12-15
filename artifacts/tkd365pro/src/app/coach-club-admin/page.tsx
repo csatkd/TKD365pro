@@ -253,7 +253,7 @@ export default function CoachClubAdminPage() {
       .order('submitted_at', { ascending: false })
       .limit(100);
     if (error) { toastError('Erreur chargement inscriptions'); return; }
-    const mapped: EventRegistration[] = ((data ?? []) as RegistrationQueryRow[]).map(r => ({
+    const mapped: EventRegistration[] = ((data ?? []) as unknown as RegistrationQueryRow[]).map(r => ({
       id: r.id,
       fullName: r.full_name ?? '',
       email: r.email ?? '',

@@ -704,7 +704,7 @@ export default function StaffPanelPage() {
     const text = await file.text();
     const { rows } = parseCSV(text);
     const { data: existing } = await supabase.from('athletes').select('license_no');
-    const existingLicenses = new Set((existing ?? []).map((a: any) => a.license_no));
+    const existingLicenses = new Set<string>(((existing as Array<{ license_no: string }> | null) ?? []).map((a) => a.license_no));
     const parsed = rows.map((r, i) => validateRow(r, i, existingLicenses));
     setCsvRows(parsed);
     setImportSummary({
@@ -825,6 +825,7 @@ export default function StaffPanelPage() {
       {/* Document preview modal */}
       {previewModal && (
         <DocumentPreviewModal
+          isOpen={true}
           url={previewModal.url}
           label={previewModal.label}
           onClose={() => setPreviewModal(null)}

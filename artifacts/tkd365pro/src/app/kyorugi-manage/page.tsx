@@ -349,7 +349,7 @@ export default function KyorugiManagePage() {
               </div>
             )}
 
-            {activeTab === 'combats' && (
+            {activeTab === 'matches' && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-700 text-navy-800">Combats</h2>

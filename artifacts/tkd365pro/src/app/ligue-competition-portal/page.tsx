@@ -182,7 +182,7 @@ function DisciplineBadge({ discipline }: { discipline: Discipline }) {
   if (!d) return null;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${d.bg} ${d.color} border ${d.border}`}>
-      {d.icon && React.cloneElement(d.icon as React.ReactElement, { className: 'w-3 h-3' })}
+      {d.icon && React.cloneElement(d.icon as React.ReactElement<{ className?: string }>, { className: 'w-3 h-3' })}
       {d.label}
     </span>
   );
@@ -196,7 +196,7 @@ export default function LigueCompetitionPortalPage() {
   const supabase = createClient();
   const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
 
-  const permissions = getPermissions(role ?? 'spectator');
+  const permissions = getPermissions(role ?? null);
   const isAuthorized = permissions.canRegisterForCompetitions;
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -239,9 +239,9 @@ export default function LigueCompetitionPortalPage() {
         setLigueProfile(data as LigueProfile);
         setContactEmail(data.contact_email ?? '');
         setContactPhone(data.contact_phone ?? '');
-        setContactName(profile?.full_name ?? '');
+        setContactName(profile?.fullName ?? '');
       } else {
-        setContactName(profile?.full_name ?? '');
+        setContactName(profile?.fullName ?? '');
         setContactEmail(user.email ?? '');
       }
     };

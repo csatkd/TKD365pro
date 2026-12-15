@@ -533,11 +533,7 @@ export default function ResultsPublicationGatePage() {
             .limit(1)
             .maybeSingle();
 
-          if (entryData?.athlete_email) {
-            return { ...a, athleteEmail: entryData.athlete_email };
-          }
-
-          // Fallback: look up via user_profiles
+          // Look up email via user_profiles
           if (entryData?.user_id) {
             const { data: profileData } = await supabase
               .from('user_profiles')

@@ -265,8 +265,13 @@ export default function BracketGeneratorPage() {
     };
 
     if (!isOnline && !editingBracket.id) {
-      const offlineItem = { ...payload, id: `offline_${Date.now()}`, created_at: new Date().toISOString() };
-      const queue = [...loadOfflineQueue(), offlineItem];
+      const offlineItem: Partial<Bracket> = {
+        ...payload,
+        competition_id: payload.competition_id ?? undefined,
+        id: `offline_${Date.now()}`,
+        created_at: new Date().toISOString(),
+      };
+      const queue: Partial<Bracket>[] = [...loadOfflineQueue(), offlineItem];
       saveOfflineQueue(queue);
       setOfflineQueue(queue);
       setSaving(false);

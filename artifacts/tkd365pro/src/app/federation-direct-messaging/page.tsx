@@ -423,7 +423,7 @@ export default function FederationDirectMessagingPage() {
 
       // Fetch last message for each conversation
       const convsWithMeta = await Promise.all(
-        (convs as ConversationQueryRow[]).map(async (conv) => {
+        (convs as unknown as ConversationQueryRow[]).map(async (conv) => {
           const { data: lastMsg } = await supabase
             .from('messages')
             .select('id, content, sender_id, created_at, msg_status')
@@ -475,7 +475,7 @@ export default function FederationDirectMessagingPage() {
         .eq('conversation_id', convId)
         .order('created_at', { ascending: true });
 
-      setMessages(((msgs || []) as MessageQueryRow[]).map((m) => ({
+      setMessages(((msgs || []) as unknown as MessageQueryRow[]).map((m) => ({
         ...m,
         read_receipts: m.message_read_receipts || [],
       })));
@@ -485,11 +485,11 @@ export default function FederationDirectMessagingPage() {
         .from('conversation_participants')
         .select('id, conversation_id, user_id, joined_at, last_read_at, user_profiles(id, full_name, role, tkd_code)')
         .eq('conversation_id', convId);
-      setParticipants((parts || []) as ConversationParticipant[]);
+      setParticipants((parts || []) as unknown as ConversationParticipant[]);
 
       // Mark messages as read
       if (user?.id) {
-        const unreadMsgIds = ((msgs || []) as MessageQueryRow[])
+        const unreadMsgIds = ((msgs || []) as unknown as MessageQueryRow[])
           .filter((m) => m.sender_id !== user.id)
           .map((m) => m.id);
 

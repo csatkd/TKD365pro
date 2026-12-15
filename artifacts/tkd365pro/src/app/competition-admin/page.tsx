@@ -624,11 +624,12 @@ export default function CompetitionAdminPage() {
 
   const getCompName = (id: string) => competitions.find(c => c.id === id)?.name ?? '—';
 
-  const tabs: { key: Tab; label: string; icon: React.ReactNode; count: number }[] = [
+  const allTabs: { key: Tab; label: string; icon: React.ReactNode; count: number }[] = [
     { key: 'competitions', label: 'Compétitions', icon: <Trophy className="w-4 h-4" />, count: competitions.length },
     { key: 'categories', label: 'Catégories', icon: <Tag className="w-4 h-4" />, count: categories.length },
     { key: 'brackets', label: 'Tableaux', icon: <GitBranch className="w-4 h-4" />, count: brackets.length },
-  ].filter((tab) => tab.key !== 'brackets' || canWriteBrackets);
+  ];
+  const tabs = allTabs.filter((tab) => tab.key !== 'brackets' || canWriteBrackets);
 
   if (guardLoading) {
     return (

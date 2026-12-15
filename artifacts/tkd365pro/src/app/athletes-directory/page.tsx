@@ -547,8 +547,9 @@ export default function AthletesDirectoryPage() {
         if (currentFilters.weightCategory) viewQuery = viewQuery.eq('weight_category', currentFilters.weightCategory);
 
         const { data: viewData } = await viewQuery;
-        athleteIds = [...new Set((viewData || []).map((r: { athlete_id: string }) => r.athlete_id))];
-        if (athleteIds.length === 0) {
+        const resolvedIds: string[] = [...new Set(((viewData as Array<{ athlete_id: string }> | null) || []).map((r) => r.athlete_id))];
+        athleteIds = resolvedIds;
+        if (resolvedIds.length === 0) {
           setAthletes(append ? prev => prev : []);
           setTotalCount(0);
           setHasMore(false);

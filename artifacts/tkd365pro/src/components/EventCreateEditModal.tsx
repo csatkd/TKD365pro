@@ -25,7 +25,7 @@ export interface EventFormData {
 
 export interface EventModalProps {
   /** null = create mode, object = edit mode */
-  event?: { id: string } & Partial<EventFormData> | null;
+  event?: ({ id: string; comp_type?: string; status?: string } & Omit<Partial<EventFormData>, 'comp_type' | 'status'>) | null;
   /** Lock the comp_type when opened from a specific competition page */
   lockedType?: CompType;
   onClose: () => void;
@@ -88,10 +88,18 @@ export default function EventCreateEditModal({
 
   const [form, setForm] = useState<EventFormData>(() => {
     if (event) {
+      const compType: CompType =
+        event.comp_type && COMP_TYPES.includes(event.comp_type as CompType)
+          ? (event.comp_type as CompType)
+          : lockedType ?? 'Kyorugi';
+      const status: CompStatus =
+        event.status && COMP_STATUSES.includes(event.status as CompStatus)
+          ? (event.status as CompStatus)
+          : 'à venir';
       return {
         name: event.name ?? '',
-        comp_type: event.comp_type ?? lockedType ?? 'Kyorugi',
-        status: event.status ?? 'à venir',
+        comp_type: compType,
+        status,
         date_start: event.date_start ?? '',
         date_end: event.date_end ?? '',
         location: event.location ?? '',

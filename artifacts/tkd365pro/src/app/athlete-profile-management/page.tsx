@@ -826,7 +826,7 @@ export default function AthleteProfileManagementPage() {
       .select('id,template_id,recipient_name,issued_at,credential_templates(name,template_type)')
       .eq('recipient_name', athlete.name)
       .order('issued_at', { ascending: false });
-    setAthleteCredentials((data ?? []) as GeneratedCredential[]);
+    setAthleteCredentials((data ?? []) as unknown as GeneratedCredential[]);
   }, [supabase]);
 
   function openCredentials(athlete: Athlete) {

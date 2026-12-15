@@ -398,11 +398,11 @@ function PermissionsTab() {
   useEffect(() => { fetchPermissions(); }, [fetchPermissions]);
 
   const handleToggle = async (perm: RolePermission, field: keyof RolePermission) => {
-    const updated = { ...perm, [field]: !perm[field as string] };
+    const updated: RolePermission = { ...perm, [field]: !perm[field] };
     setPermissions(prev => prev.map(p => p.id === perm.id ? updated : p));
     setSaving(perm.id);
     try {
-      const { error } = await supabase.from('role_permissions').update({ [field]: updated[field as string] }).eq('id', perm.id);
+      const { error } = await supabase.from('role_permissions').update({ [field]: updated[field] }).eq('id', perm.id);
       if (error) throw error;
       showToast('Permission mise à jour', 'success');
     } catch {
@@ -650,7 +650,7 @@ function FederationSettingsTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Partial<FederationProfile>>({});
-  const [ligues, setLigues] = useState<{ id: string; name: string; region: string | null; is_active: boolean }[]>([]);
+  const [ligues, setLigues] = useState<{ id: string; name: string; region: string | null; is_active?: boolean }[]>([]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -789,7 +789,7 @@ function FederationSettingsTab() {
                 {ligue.region && <span className="text-xs text-gray-400 ml-2">— {ligue.region}</span>}
               </div>
               <button
-                onClick={() => handleToggleLigue(ligue.id, ligue.is_active)}
+                onClick={() => handleToggleLigue(ligue.id, Boolean(ligue.is_active))}
                 className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg font-medium transition-all ${ligue.is_active ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-200 text-gray-500 hover:bg-gray-300'}`}
               >
                 {ligue.is_active ? <ToggleRight size={13} /> : <ToggleLeft size={13} />}

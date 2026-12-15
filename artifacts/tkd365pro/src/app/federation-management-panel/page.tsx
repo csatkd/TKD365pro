@@ -171,10 +171,10 @@ const FALLBACK_USERS: UserRow[] = [];
 const FALLBACK_COMPETITIONS: CompetitionRow[] = [];
 
 const FALLBACK_TEMPLATES: EventTemplate[] = [
-  { id: '1', name: 'Championnat National Standard', discipline: 'kyorugi', category_count: 12, tatami_count: 6, is_default: true, created_at: '2026-01-01', description: 'Modèle officiel pour les championnats nationaux Kyorugi' },
-  { id: '2', name: 'Open Régional Poomsae', discipline: 'poomsae', category_count: 8, tatami_count: 4, is_default: true, created_at: '2026-01-01', description: 'Modèle standard pour les compétitions régionales Poomsae' },
-  { id: '3', name: 'Tournoi Casse Junior', discipline: 'casse', category_count: 6, tatami_count: 3, is_default: false, created_at: '2026-02-15', description: 'Modèle adapté pour les compétitions juniors Casse' },
-  { id: '4', name: 'Coupe Nationale Multi-Disciplines', discipline: 'multi', category_count: 24, tatami_count: 10, is_default: false, created_at: '2026-03-01', description: 'Modèle complet pour événements multi-disciplines' },
+  { id: '1', name: 'Championnat National Standard', discipline: 'kyorugi', category_count: 12, tatami_count: 6, is_default: true, created_at: '2026-01-01', description: 'Modèle officiel pour les championnats nationaux Kyorugi', registration_deadline_days: 14, late_registration_days: 7, weigh_in_deadline_days: 1 },
+  { id: '2', name: 'Open Régional Poomsae', discipline: 'poomsae', category_count: 8, tatami_count: 4, is_default: true, created_at: '2026-01-01', description: 'Modèle standard pour les compétitions régionales Poomsae', registration_deadline_days: 14, late_registration_days: 7, weigh_in_deadline_days: 1 },
+  { id: '3', name: 'Tournoi Casse Junior', discipline: 'casse', category_count: 6, tatami_count: 3, is_default: false, created_at: '2026-02-15', description: 'Modèle adapté pour les compétitions juniors Casse', registration_deadline_days: 14, late_registration_days: 7, weigh_in_deadline_days: 1 },
+  { id: '4', name: 'Coupe Nationale Multi-Disciplines', discipline: 'multi', category_count: 24, tatami_count: 10, is_default: false, created_at: '2026-03-01', description: 'Modèle complet pour événements multi-disciplines', registration_deadline_days: 14, late_registration_days: 7, weigh_in_deadline_days: 1 },
 ];
 
 const FALLBACK_RESOURCES: ResourceItem[] = [

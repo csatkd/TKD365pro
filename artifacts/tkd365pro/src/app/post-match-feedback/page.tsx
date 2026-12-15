@@ -201,8 +201,8 @@ export default function PostMatchFeedbackPage() {
           .order('created_at', { ascending: false })
           .limit(100),
       ]);
-      setCompetitions(comps || []);
-      setFeedbacks(fbs || []);
+      setCompetitions((comps.data ?? []) as Competition[]);
+      setFeedbacks((fbs.data ?? []) as MatchFeedback[]);
     } catch {
       // graceful fallback
     } finally {

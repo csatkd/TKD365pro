@@ -737,7 +737,7 @@ export default function StaffCompetitionPaymentReviewPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
-      <CompetitionWorkflowBanner />
+      <CompetitionWorkflowBanner currentStep="validation" />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {rejectTarget && (

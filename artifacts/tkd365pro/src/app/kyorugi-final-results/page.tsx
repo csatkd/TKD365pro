@@ -68,6 +68,7 @@ interface CategoryDifficulty {
 
 interface RankingHistoryRow {
   id: string;
+  competition_id?: string | null;
   athlete_name: string;
   athlete_club: string | null;
   competition_name: string;

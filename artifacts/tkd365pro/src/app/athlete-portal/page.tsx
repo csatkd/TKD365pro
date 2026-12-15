@@ -317,7 +317,7 @@ export default function AthletePortalPage() {
         tkd_events!event_registrations_event_id_fkey ( title, event_type, event_status, date_start, date_end, venue, city )`)
       .eq('user_id', user.id)
       .order('submitted_at', { ascending: false });
-    if (data) setRegistrations(data as EventRegistration[]);
+    if (data) setRegistrations(data as unknown as EventRegistration[]);
   }, [user]);
 
   // ── Fetch competition history ──────────────────────────────────────────────

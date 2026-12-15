@@ -244,7 +244,7 @@ export default function FederationAdminPage() {
         .select('id, action:action_type, table_name:entity_type, record_id:entity_id, actor_id:user_id, actor_name:user_name, changes, created_at')
         .order('created_at', { ascending: false })
         .limit(60);
-      setAuditLogs(data ?? []);
+      setAuditLogs((data ?? []) as unknown as AuditEntry[]);
     } catch {
       setAuditLogs([]);
     }

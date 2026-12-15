@@ -822,7 +822,7 @@ export default function FederationExportsPage() {
       // 3. Digital signature (SHA-256 of CSV content)
       const hash = await computeSHA256(csvContent);
       const signedAt = new Date().toISOString();
-      const signedBy = profile?.full_name ?? profile?.email ?? 'Utilisateur fédéral';
+      const signedBy = profile?.fullName ?? profile?.email ?? 'Utilisateur fédéral';
 
       const signature: DigitalSignature = {
         hash,

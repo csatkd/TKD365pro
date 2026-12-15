@@ -161,7 +161,7 @@ export default function AthleteSelfServicePage() {
         .eq('submitter_email', targetEmail)
         .order('created_at', { ascending: false });
 
-      setEntries((entriesData as CompetitionEntry[]) ?? []);
+      setEntries((entriesData as unknown as CompetitionEntry[]) ?? []);
 
       // 3. License
       const { data: licData } = await supabase
