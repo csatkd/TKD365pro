@@ -301,8 +301,57 @@ async function checkPrerequisites(
     }
   }
 
+  if (targetPhase === 'published') {
+    const { data: finalResults, error: finalResultsError } = await supabase
+      .from('competition_final_results')
+      .select('id, category_name, event_type, final_rank, medal')
+      .eq('competition_id', competitionId);
+
+    if (finalResultsError) {
+      checks.push(failedRead(
+        'final_results_ready',
+        'Résultats finaux complets par catégorie',
+        'les résultats finaux',
+        finalResultsError,
+      ));
+    } else {
+      const categories = new Map<string, boolean>();
+      for (const result of finalResults ?? []) {
+        const key = `${result.event_type ?? ''}__${result.category_name ?? ''}`;
+        categories.set(key, categories.get(key) === true || (result.final_rank === 1 && result.medal === 'gold'));
+      }
+      const incompleteCategories = [...categories.values()].filter((hasWinner) => !hasWinner).length;
+      checks.push({
+        key: 'final_results_ready',
+        label: 'Résultats finaux complets par catégorie',
+        passed: categories.size > 0 && incompleteCategories === 0,
+        detail: categories.size === 0
+          ? 'Aucun résultat final enregistré'
+          : incompleteCategories === 0
+            ? `${categories.size} catégorie(s) avec vainqueur officiel`
+            : `${incompleteCategories} catégorie(s) sans vainqueur officiel`,
+      });
+    }
+
+    const clubRankingAudit = await countRows(supabase
+      .from('competition_workflow_audit_log')
+      .select('id', { count: 'exact', head: true })
+      .eq('competition_id', competitionId)
+      .contains('metadata', { action: 'compute_club_rankings' }));
+    checks.push(clubRankingAudit.error
+      ? failedRead('club_rankings_ready', 'Classement des clubs calculé', 'le classement des clubs', clubRankingAudit.error)
+      : {
+          key: 'club_rankings_ready',
+          label: 'Classement des clubs calculé',
+          passed: clubRankingAudit.count > 0,
+          detail: clubRankingAudit.count > 0
+            ? 'Le calcul du classement des clubs est journalisé'
+            : 'Le calcul du classement des clubs doit réussir avant la publication',
+        });
+  }
+
   if (targetPhase === 'archived') {
-    const [publishedResults, winners] = await Promise.all([
+    const [publishedResults, winners, categoryResults, rankingState, clubRankingAudit, archiveSnapshot] = await Promise.all([
       countRows(supabase
         .from('competition_final_results')
         .select('id', { count: 'exact', head: true })
@@ -314,6 +363,25 @@ async function checkPrerequisites(
         .eq('competition_id', competitionId)
         .eq('publish_status', 'published')
         .eq('final_rank', 1)),
+      supabase
+        .from('competition_final_results')
+        .select('category_name, event_type, final_rank, medal')
+        .eq('competition_id', competitionId)
+        .eq('publish_status', 'published'),
+      supabase
+        .from('competition_workflow_states')
+        .select('federal_ranking_snapshotted')
+        .eq('competition_id', competitionId)
+        .maybeSingle(),
+      countRows(supabase
+        .from('competition_workflow_audit_log')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .contains('metadata', { action: 'compute_club_rankings' })),
+      countRows(supabase
+        .from('competition_archive_snapshots')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
     ]);
 
     checks.push(publishedResults.error
@@ -332,6 +400,60 @@ async function checkPrerequisites(
           label: 'Au moins une catégorie avec vainqueur publié',
           passed: winners.count > 0,
           detail: `${winners.count} vainqueur(s) enregistré(s)`,
+        });
+
+    if (categoryResults.error) {
+      checks.push(failedRead('all_categories_have_winners', 'Chaque catégorie publiée a un vainqueur', 'les catégories publiées', categoryResults.error));
+    } else {
+      const categories = new Map<string, boolean>();
+      for (const result of categoryResults.data ?? []) {
+        const key = `${result.event_type ?? ''}__${result.category_name ?? ''}`;
+        categories.set(key, categories.get(key) === true || (result.final_rank === 1 && result.medal === 'gold'));
+      }
+      const incompleteCategories = [...categories.values()].filter((hasWinner) => !hasWinner).length;
+      checks.push({
+        key: 'all_categories_have_winners',
+        label: 'Chaque catégorie publiée a un vainqueur',
+        passed: categories.size > 0 && incompleteCategories === 0,
+        detail: categories.size === 0
+          ? 'Aucune catégorie publiée'
+          : incompleteCategories === 0
+            ? `${categories.size} catégorie(s) avec vainqueur`
+            : `${incompleteCategories} catégorie(s) sans vainqueur`,
+      });
+    }
+
+    checks.push(rankingState.error
+      ? failedRead('federal_rankings_ready', 'Classement fédéral calculé', 'le statut du classement fédéral', rankingState.error)
+      : {
+          key: 'federal_rankings_ready',
+          label: 'Classement fédéral calculé',
+          passed: rankingState.data?.federal_ranking_snapshotted === true,
+          detail: rankingState.data?.federal_ranking_snapshotted === true
+            ? 'Le snapshot fédéral est enregistré'
+            : 'Le classement fédéral doit être calculé avant l’archivage',
+        });
+
+    checks.push(clubRankingAudit.error
+      ? failedRead('club_rankings_ready', 'Classement des clubs calculé', 'le classement des clubs', clubRankingAudit.error)
+      : {
+          key: 'club_rankings_ready',
+          label: 'Classement des clubs calculé',
+          passed: clubRankingAudit.count > 0,
+          detail: clubRankingAudit.count > 0
+            ? 'Le calcul du classement des clubs est journalisé'
+            : 'Le calcul du classement des clubs doit réussir avant l’archivage',
+        });
+
+    checks.push(archiveSnapshot.error
+      ? failedRead('archive_snapshot_ready', 'Snapshot d’archivage enregistré', 'le snapshot d’archivage', archiveSnapshot.error)
+      : {
+          key: 'archive_snapshot_ready',
+          label: 'Snapshot d’archivage enregistré',
+          passed: archiveSnapshot.count > 0,
+          detail: archiveSnapshot.count > 0
+            ? 'Le snapshot complet est conservé'
+            : 'Enregistrez le snapshot avant de verrouiller la compétition',
         });
   }
 
@@ -559,6 +681,30 @@ export async function POST(req: NextRequest) {
             prerequisite_checks: checks,
             failed_checks: failedChecks.map(c => c.label),
           },
+          { status: 422 }
+        );
+      }
+    }
+
+    // Stamp final results before the phase transition. RLS keeps them hidden
+    // until the workflow reaches `published`, so a failed phase update cannot
+    // expose a partially published competition.
+    if (target_phase === 'published' && targetIdx > currentIdx) {
+      const { data: publishedRows, error: publishError } = await supabase
+        .from('competition_final_results')
+        .update({ publish_status: 'published' })
+        .eq('competition_id', competition_id)
+        .select('id');
+
+      if (publishError) {
+        return NextResponse.json(
+          { success: false, error: `Impossible de préparer les résultats officiels : ${publishError.message}` },
+          { status: 500 }
+        );
+      }
+      if (!publishedRows?.length) {
+        return NextResponse.json(
+          { success: false, error: 'Aucun résultat final n’a pu être préparé pour la publication officielle.' },
           { status: 422 }
         );
       }

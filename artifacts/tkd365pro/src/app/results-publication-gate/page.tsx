@@ -256,6 +256,10 @@ export default function ResultsPublicationGatePage() {
   const [results, setResults] = useState<FinalResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
+  const [federalRankingSnapshotted, setFederalRankingSnapshotted] = useState(false);
+  const [clubRankingsComputed, setClubRankingsComputed] = useState(false);
+  const [rankingRetryLoading, setRankingRetryLoading] = useState(false);
+  const [clubRankingRetryLoading, setClubRankingRetryLoading] = useState(false);
   const [requestedSelectionApplied, setRequestedSelectionApplied] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [disciplineFilter, setDisciplineFilter] = useState<Discipline>('all');
@@ -333,6 +337,10 @@ export default function ResultsPublicationGatePage() {
   const fetchResults = useCallback(async (compId: string) => {
     setLoading(true);
     setWorkflowPhase(null);
+    setFederalRankingSnapshotted(false);
+    setClubRankingsComputed(false);
+    setResults([]);
+    setActiveComp(null);
     try {
       const [resultsRes, compRes] = await Promise.all([
         supabase
@@ -346,18 +354,35 @@ export default function ResultsPublicationGatePage() {
           .eq('id', compId)
           .single(),
       ]);
-      if (resultsRes.data) setResults(resultsRes.data);
+      setResults(resultsRes.data ?? []);
+      if (resultsRes.error) {
+        addToast(`Impossible de charger les résultats : ${resultsRes.error.message}`, 'error');
+      }
       if (compRes.data) setActiveComp(compRes.data);
       const { data: workflowState, error: workflowError } = await supabase
         .from('competition_workflow_states')
-        .select('phase')
+        .select('phase, federal_ranking_snapshotted')
         .eq('competition_id', compId)
         .maybeSingle();
       if (workflowError) {
         setWorkflowPhase(null);
+        setFederalRankingSnapshotted(false);
         addToast(`Impossible de vérifier la phase du cycle : ${workflowError.message}`, 'error');
       } else {
         setWorkflowPhase(workflowState?.phase ?? null);
+        setFederalRankingSnapshotted(workflowState?.federal_ranking_snapshotted === true);
+      }
+      const { data: clubRankingAudit, error: clubRankingAuditError } = await supabase
+        .from('competition_workflow_audit_log')
+        .select('id')
+        .eq('competition_id', compId)
+        .contains('metadata', { action: 'compute_club_rankings' })
+        .limit(1);
+      if (clubRankingAuditError) {
+        setClubRankingsComputed(false);
+        addToast(`Impossible de vérifier le calcul du classement des clubs : ${clubRankingAuditError.message}`, 'error');
+      } else {
+        setClubRankingsComputed((clubRankingAudit ?? []).length > 0);
       }
 
       // The director's signature is the approval gate for the final workflow transition.
@@ -409,6 +434,8 @@ export default function ResultsPublicationGatePage() {
       setActiveComp(null);
       setExistingDecision(null);
       setWorkflowPhase(null);
+      setFederalRankingSnapshotted(false);
+      setClubRankingsComputed(false);
       setDecision('pending');
       setDirectorNotes('');
       setCertResult(null);
@@ -461,7 +488,7 @@ export default function ResultsPublicationGatePage() {
     return { totalCategories, completeCategories, incompleteCategories, totalAthletes, totalMedals, allComplete };
   }, [categories, results]);
 
-  const canApprove = stats.allComplete && stats.totalCategories > 0;
+  const canApprove = stats.allComplete && stats.totalCategories > 0 && clubRankingsComputed;
 
   // ── Toggle category expand ────────────────────────────────────────────────
   const toggleCategory = (key: string) => {
@@ -591,6 +618,7 @@ export default function ResultsPublicationGatePage() {
       // These competitions are already in status "terminée"; the workflow phase
       // is the canonical publication state, so do not write that status again.
       setWorkflowPhase('published');
+      setFederalRankingSnapshotted(!data?.federal_rankings?.error);
       if (deliveryLog.length === 0 && results.length > 0) {
         await handleGenerateCertificates(true);
       }
@@ -612,6 +640,55 @@ export default function ResultsPublicationGatePage() {
       addToast(err instanceof Error ? err.message : 'Erreur de publication', 'error');
     } finally {
       setPublishLoading(false);
+    }
+  };
+
+  const handleRetryFederalRankings = async () => {
+    if (!selectedComp || workflowPhase !== 'published' || rankingRetryLoading) return;
+    setRankingRetryLoading(true);
+    try {
+      const res = await fetch('/api/competition/compute-federal-rankings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competition_id: selectedComp }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.success !== true) {
+        throw new Error(data?.error ?? 'Le classement fédéral n’a pas été calculé.');
+      }
+      setFederalRankingSnapshotted(true);
+      await fetchResults(selectedComp);
+      addToast(data.skipped
+        ? 'Le classement fédéral était déjà calculé.'
+        : 'Le classement fédéral a été recalculé.',
+      'success');
+    } catch (err: unknown) {
+      addToast(err instanceof Error ? err.message : 'Erreur lors du calcul fédéral', 'error');
+    } finally {
+      setRankingRetryLoading(false);
+    }
+  };
+
+  const handleRetryClubRankings = async () => {
+    if (!selectedComp || workflowPhase !== 'results' || clubRankingRetryLoading) return;
+    setClubRankingRetryLoading(true);
+    try {
+      const res = await fetch('/api/competition/compute-club-rankings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ competition_id: selectedComp }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || data?.success !== true) {
+        throw new Error(data?.error ?? 'Le classement des clubs n’a pas été calculé.');
+      }
+      setClubRankingsComputed(true);
+      await fetchResults(selectedComp);
+      addToast('Le classement des clubs a été calculé.', 'success');
+    } catch (err: unknown) {
+      addToast(err instanceof Error ? err.message : 'Erreur lors du calcul des clubs', 'error');
+    } finally {
+      setClubRankingRetryLoading(false);
     }
   };
 
@@ -949,7 +1026,7 @@ export default function ResultsPublicationGatePage() {
                           { label: 'Toutes les catégories ont un vainqueur', passed: categories.every(c => c.hasWinner), blocking: true },
                           { label: 'Toutes les catégories ont un podium complet', passed: categories.every(c => c.hasPodium), blocking: false },
                           { label: 'Aucune catégorie sans résultats', passed: categories.every(c => c.withMedal > 0), blocking: true },
-                          { label: 'Classement clubs calculé', passed: clubStandings.length > 0, blocking: false },
+                          { label: 'Calcul du classement des clubs réussi', passed: clubRankingsComputed, blocking: true },
                           { label: 'Au moins une catégorie de résultats', passed: stats.totalCategories > 0, blocking: true },
                         ].map((check, i) => (
                           <div key={i} className={`flex items-center gap-3 p-3 rounded-xl border ${
@@ -973,6 +1050,26 @@ export default function ResultsPublicationGatePage() {
                         ))}
                       </div>
                     </div>
+
+                    {workflowPhase === 'results' && !clubRankingsComputed && (
+                      <div className="flex flex-wrap items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                        <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                        <p className="text-sm text-amber-800 flex-1">
+                          Le calcul du classement des clubs est requis avant la publication officielle.
+                        </p>
+                        <button
+                          onClick={handleRetryClubRankings}
+                          disabled={clubRankingRetryLoading}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50"
+                        >
+                          {clubRankingRetryLoading
+                            ? <Loader2 size={14} className="animate-spin" />
+                            : <RefreshCw size={14} />
+                          }
+                          Calculer le classement des clubs
+                        </button>
+                      </div>
+                    )}
 
                     {/* Director approval source */}
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
@@ -1029,9 +1126,35 @@ export default function ResultsPublicationGatePage() {
                       </div>
                     )}
                     {workflowPhase === 'published' && (
-                      <div className="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                        <p className="text-sm text-emerald-800">La compétition est déjà passée à la phase « Publié ».</p>
+                      <div className={`flex flex-wrap items-center gap-3 p-4 border rounded-xl ${
+                        federalRankingSnapshotted
+                          ? 'bg-emerald-50 border-emerald-200'
+                          : 'bg-amber-50 border-amber-200'
+                      }`}>
+                        {federalRankingSnapshotted
+                          ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                          : <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                        }
+                        <p className={`text-sm flex-1 ${
+                          federalRankingSnapshotted ? 'text-emerald-800' : 'text-amber-800'
+                        }`}>
+                          {federalRankingSnapshotted
+                            ? 'Publication officielle effectuée; le classement fédéral est calculé.'
+                            : 'Publication officielle effectuée; le calcul du classement fédéral doit être repris.'}
+                        </p>
+                        {!federalRankingSnapshotted && (
+                          <button
+                            onClick={handleRetryFederalRankings}
+                            disabled={rankingRetryLoading}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-amber-700 text-white hover:bg-amber-800 disabled:opacity-50"
+                          >
+                            {rankingRetryLoading
+                              ? <Loader2 size={14} className="animate-spin" />
+                              : <RefreshCw size={14} />
+                            }
+                            Recalculer le classement
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

@@ -179,6 +179,7 @@ export default function FederationStandingsPublicationPage() {
   const [selectedComp, setSelectedComp] = useState('');
   const [pairings, setPairings] = useState<PairingRow[]>([]);
   const [publications, setPublications] = useState<Publication[]>([]);
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -210,8 +211,9 @@ export default function FederationStandingsPublicationPage() {
   const loadData = useCallback(async (compId: string) => {
     if (!compId) return;
     setLoading(true);
+    setWorkflowPhase(null);
     try {
-      const [pRes, pubRes] = await Promise.all([
+      const [pRes, pubRes, workflowRes] = await Promise.all([
         supabase
           .from('kyorugi_match_pairings')
           .select('id, competition_id, weight_category, age_category, gender, format, round_number, match_number, athlete1_name, athlete1_club, athlete2_name, athlete2_club, is_bye, status, winner_name')
@@ -223,10 +225,21 @@ export default function FederationStandingsPublicationPage() {
           .select('*')
           .eq('competition_id', compId)
           .eq('discipline', 'Kyorugi'),
+        supabase
+          .from('competition_workflow_states')
+          .select('phase')
+          .eq('competition_id', compId)
+          .maybeSingle(),
       ]);
       if (!mountedRef.current) return;
       setPairings((pRes.data as PairingRow[]) ?? []);
       setPublications(((pubRes.data as Publication[]) ?? []).map((p) => ({ ...p, standings: Array.isArray(p.standings) ? p.standings : [] })));
+      if (workflowRes.error) {
+        setWorkflowPhase(null);
+        addToast(`Impossible de vérifier la phase officielle : ${workflowRes.error.message}`, 'error');
+      } else {
+        setWorkflowPhase(workflowRes.data?.phase ?? null);
+      }
     } catch (err) {
       console.error('Failed to load standings data:', err);
       addToast('Erreur de chargement des résultats', 'error');
@@ -287,6 +300,10 @@ export default function FederationStandingsPublicationPage() {
   }, [categories, pubByKey]);
 
   const publishCategory = async (cat: CategoryStanding) => {
+    if (workflowPhase !== 'published') {
+      addToast('La publication des catégories exige d’abord la transition officielle de la compétition.', 'error');
+      return;
+    }
     if (!user) return;
     setBusyKey(cat.key);
     try {
@@ -358,6 +375,10 @@ export default function FederationStandingsPublicationPage() {
   };
 
   const publishAllReady = async () => {
+    if (workflowPhase !== 'published') {
+      addToast('La publication des catégories exige d’abord la transition officielle de la compétition.', 'error');
+      return;
+    }
     const targets = categories.filter((c) => !pubByKey.get(c.key)?.is_frozen && isReady(c));
     for (const c of targets) {
       await publishCategory(c);
@@ -365,6 +386,10 @@ export default function FederationStandingsPublicationPage() {
   };
 
   const unfreezeCategory = async (pub: Publication) => {
+    if (workflowPhase !== 'published') {
+      addToast('Le dégel des classements est verrouillé avant la publication officielle.', 'error');
+      return;
+    }
     if (!user || !unfreezeReason.trim()) return;
     setBusyKey(pub.category_key);
     try {
@@ -428,7 +453,7 @@ export default function FederationStandingsPublicationPage() {
               <button onClick={() => setConfirmCat(null)} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg min-h-[44px]">Annuler</button>
               <button
                 onClick={() => publishCategory(confirmCat)}
-                disabled={busyKey === confirmCat.key}
+                disabled={workflowPhase !== 'published' || busyKey === confirmCat.key}
                 className="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg disabled:opacity-50 min-h-[44px] flex items-center gap-2"
               >
                 {busyKey === confirmCat.key && <Loader2 size={14} className="animate-spin" />} Publier & figer
@@ -460,7 +485,7 @@ export default function FederationStandingsPublicationPage() {
               <button onClick={() => { setUnfreezeCat(null); setUnfreezeReason(''); }} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg min-h-[44px]">Annuler</button>
               <button
                 onClick={() => unfreezeCategory(unfreezeCat)}
-                disabled={!unfreezeReason.trim() || busyKey === unfreezeCat.category_key}
+                disabled={workflowPhase !== 'published' || !unfreezeReason.trim() || busyKey === unfreezeCat.category_key}
                 className="px-4 py-2 text-sm font-medium text-white bg-amber-600 hover:bg-amber-700 rounded-lg disabled:opacity-50 min-h-[44px]"
               >
                 Dégeler
@@ -486,13 +511,20 @@ export default function FederationStandingsPublicationPage() {
             </button>
             <button
               onClick={publishAllReady}
-              disabled={kpis.ready === 0 || busyKey !== null}
+              disabled={workflowPhase !== 'published' || kpis.ready === 0 || busyKey !== null}
               className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
             >
               <Lock size={15} /> Publier les catégories terminées ({kpis.ready})
             </button>
           </div>
         </div>
+
+        {workflowPhase !== 'published' && (
+          <div className="flex items-center gap-2 p-3 mb-5 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+            <Shield size={16} className="shrink-0" />
+            Les classements par catégorie restent provisoires jusqu’à la publication officielle des résultats.
+          </div>
+        )}
 
         <div className="bg-white rounded-xl border border-gray-200 p-4 mb-5 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -585,14 +617,14 @@ export default function FederationStandingsPublicationPage() {
                     </div>
                     <div className="flex gap-2">
                       {frozen && pub ? (
-                        <button onClick={() => setUnfreezeCat(pub)} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 min-h-[44px]">
+                        <button onClick={() => setUnfreezeCat(pub)} disabled={workflowPhase !== 'published'} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px]">
                           <Unlock size={14} /> Dégeler
                         </button>
                       ) : (
                         <button
                           onClick={() => setConfirmCat(cat)}
-                          disabled={!ready || busyKey === cat.key}
-                          title={ready ? '' : 'Tous les combats doivent être terminés'}
+                          disabled={workflowPhase !== 'published' || !ready || busyKey === cat.key}
+                          title={workflowPhase !== 'published' ? 'La phase officielle « Publié » est requise' : ready ? '' : 'Tous les combats doivent être terminés'}
                           className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg disabled:opacity-40 disabled:cursor-not-allowed min-h-[44px]"
                         >
                           <Lock size={14} /> Publier & figer

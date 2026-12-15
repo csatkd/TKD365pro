@@ -232,9 +232,9 @@ function CategoryCard({ validation, publicationAllowed, onTogglePublish }: Categ
           )}
           <button
             onClick={() => onTogglePublish(categoryKey, publishStatus)}
-            disabled={(publishStatus !== 'published' && !publicationAllowed) || scoringStatus === 'missing' || scoringStatus === 'incomplete'}
+            disabled={!publicationAllowed || scoringStatus === 'missing' || scoringStatus === 'incomplete'}
             title={
-              publishStatus !== 'published' && !publicationAllowed ? 'La phase officielle « Publié » est requise' :
+              !publicationAllowed ? 'La phase officielle « Publié » est requise' :
               scoringStatus === 'missing' ? 'Scoring manquant — impossible de publier' :
               scoringStatus === 'incomplete' ? 'Scoring incomplet — attribuez toutes les médailles et scores avant de publier' :
               undefined
@@ -441,21 +441,24 @@ export default function ResultsValidationPublisher() {
 
   const handleTogglePublish = useCallback(async (key: string, current: PublishStatus) => {
     const next: PublishStatus = current === 'published' ? 'draft' : 'published';
-    if (next === 'published' && workflowPhase !== 'published') {
-      addToast('La publication par catégorie attend la transition officielle vers « Publié ».', 'error');
+    if (workflowPhase !== 'published') {
+      addToast('La gestion des publications par catégorie attend la transition officielle vers « Publié ».', 'error');
       return;
     }
-    setPublishStatuses(prev => ({ ...prev, [key]: next }));
 
-    // Persist to DB
-    await supabase.from('leaderboard_publish_log').upsert({
+    const { error } = await supabase.from('leaderboard_publish_log').upsert({
       competition_id: selectedCompId,
       category_key: key,
       publish_status: next,
       published_by: user?.id ?? null,
       published_at: next === 'published' ? new Date().toISOString() : null,
     }, { onConflict: 'competition_id,category_key' });
+    if (error) {
+      addToast(`Impossible d’enregistrer le classement : ${error.message}`, 'error');
+      return;
+    }
 
+    setPublishStatuses(prev => ({ ...prev, [key]: next }));
     addToast(
       next === 'published' ? 'Classement publié sur le dashboard public' : 'Classement dépublié',
       next === 'published' ? 'success' : 'info'
@@ -475,10 +478,6 @@ export default function ResultsValidationPublisher() {
 
     setPublishing(true);
     const allKeys = validations.filter(v => v.scoringStatus !== 'missing').map(v => v.categoryKey);
-    const newStatuses: Record<string, PublishStatus> = {};
-    allKeys.forEach(k => { newStatuses[k] = 'published'; });
-    setPublishStatuses(prev => ({ ...prev, ...newStatuses }));
-
     // Batch upsert
     const rows = allKeys.map(k => ({
       competition_id: selectedCompId,
@@ -488,8 +487,16 @@ export default function ResultsValidationPublisher() {
       published_at: new Date().toISOString(),
     }));
     if (rows.length > 0) {
-      await supabase.from('leaderboard_publish_log').upsert(rows, { onConflict: 'competition_id,category_key' });
+      const { error } = await supabase.from('leaderboard_publish_log').upsert(rows, { onConflict: 'competition_id,category_key' });
+      if (error) {
+        setPublishing(false);
+        addToast(`Impossible d’enregistrer les classements : ${error.message}`, 'error');
+        return;
+      }
     }
+    const newStatuses: Record<string, PublishStatus> = {};
+    allKeys.forEach(k => { newStatuses[k] = 'published'; });
+    setPublishStatuses(prev => ({ ...prev, ...newStatuses }));
 
     // Trigger workflow notification
     if (selectedCompId && selectedComp) {

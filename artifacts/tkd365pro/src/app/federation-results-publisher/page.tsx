@@ -196,8 +196,8 @@ function CategoryResultsCard({ categoryKey, results, publishStatus, publicationA
           <PublishStatusBadge status={publishStatus} />
           <button
             onClick={() => onTogglePublish(categoryKey, publishStatus)}
-            disabled={publishStatus !== 'published' && !publicationAllowed}
-            title={publishStatus !== 'published' && !publicationAllowed ? 'La phase officielle « Publié » est requise' : undefined}
+            disabled={!publicationAllowed}
+            title={!publicationAllowed ? 'La phase officielle « Publié » est requise' : undefined}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               publishStatus === 'published' ? 'bg-gray-100 text-gray-600 hover:bg-gray-200' : 'bg-green-600 text-white hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed'
             }`}
@@ -372,8 +372,8 @@ export default function FederationResultsPublisher() {
 
   const handleTogglePublish = useCallback((key: string, current: PublishStatus) => {
     const next: PublishStatus = current === 'published' ? 'draft' : 'published';
-    if (next === 'published' && !publicationAllowed) {
-      addToast('La publication par catégorie attend la phase officielle « Publié ».', 'error');
+    if (!publicationAllowed) {
+      addToast('La gestion des publications par catégorie attend la phase officielle « Publié ».', 'error');
       return;
     }
     setPublishStatuses(prev => ({ ...prev, [key]: next }));

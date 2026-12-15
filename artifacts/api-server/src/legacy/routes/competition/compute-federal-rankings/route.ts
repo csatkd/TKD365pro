@@ -38,11 +38,30 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Vérifier si déjà snapshoté (éviter les doublons) ─────────────────────
-    const { data: workflowState } = await supabase
+    const { data: workflowState, error: workflowError } = await supabase
       .from('competition_workflow_states')
-      .select('federal_ranking_snapshotted, federal_ranking_snapshotted_at')
+      .select('phase, federal_ranking_snapshotted, federal_ranking_snapshotted_at')
       .eq('competition_id', competition_id)
       .maybeSingle();
+
+    if (workflowError) {
+      return NextResponse.json(
+        { success: false, error: 'Impossible de vérifier la phase et le statut du classement fédéral.' },
+        { status: 500 }
+      );
+    }
+    if (!workflowState) {
+      return NextResponse.json(
+        { success: false, error: 'Aucun état de workflow trouvé pour cette compétition.' },
+        { status: 404 }
+      );
+    }
+    if (workflowState.phase !== 'published') {
+      return NextResponse.json(
+        { success: false, error: 'Le classement fédéral se calcule uniquement après la publication officielle.' },
+        { status: 409 }
+      );
+    }
 
     if (workflowState?.federal_ranking_snapshotted && !force) {
       return NextResponse.json({
@@ -54,13 +73,20 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Récupérer le nom de la compétition ────────────────────────────────────
-    const { data: competition } = await supabase
+    const { data: competition, error: competitionError } = await supabase
       .from('competitions')
       .select('name')
       .eq('id', competition_id)
       .maybeSingle();
 
-    const competitionName = competition?.name ?? 'Compétition';
+    if (competitionError || !competition) {
+      return NextResponse.json(
+        { success: false, error: 'Impossible de charger cette compétition.' },
+        { status: competitionError ? 500 : 404 }
+      );
+    }
+
+    const competitionName = competition.name ?? 'Compétition';
 
     // ── Étape 1 : Snapshot des points fédéraux (toutes disciplines) ───────────
     const { data: snapshotCount, error: snapshotError } = await supabase.rpc(
@@ -77,6 +103,12 @@ export async function POST(req: NextRequest) {
     }
 
     const rowsSnapshotted = (snapshotCount as number) ?? 0;
+    if (rowsSnapshotted === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Aucun résultat admissible n’a été intégré au classement fédéral.' },
+        { status: 422 }
+      );
+    }
 
     // ── Étape 2 : Recalcul des rangs globaux ──────────────────────────────────
     const { data: refreshCount, error: refreshError } = await supabase.rpc(
@@ -84,29 +116,29 @@ export async function POST(req: NextRequest) {
     );
 
     if (refreshError) {
-      console.warn('[compute-federal-rankings] refresh RPC error (non-fatal):', refreshError.message);
+      return NextResponse.json(
+        { success: false, error: `Le recalcul du classement fédéral a échoué : ${refreshError.message}` },
+        { status: 500 }
+      );
     }
 
     const athletesRanked = (refreshCount as number) ?? 0;
 
-    // ── Étape 3 : Marquer la compétition comme snapshotée ─────────────────────
-    await supabase
-      .from('competition_workflow_states')
-      .update({
-        federal_ranking_snapshotted: true,
-        federal_ranking_snapshotted_at: new Date().toISOString(),
-      })
-      .eq('competition_id', competition_id);
-
-    // ── Étape 4 : Récupérer le top 5 du classement fédéral mis à jour ─────────
-    const { data: topRankings } = await supabase
+    // ── Étape 3 : Récupérer le top 5 du classement fédéral mis à jour ─────────
+    const { data: topRankings, error: rankingsError } = await supabase
       .from('athlete_federal_rankings')
       .select('rank_position, athlete_name, athlete_club, total_points, gold_medals, silver_medals, bronze_medals')
       .order('rank_position', { ascending: true })
       .limit(5);
+    if (rankingsError) {
+      return NextResponse.json(
+        { success: false, error: 'Le classement fédéral a été recalculé, mais sa lecture de contrôle a échoué.' },
+        { status: 500 }
+      );
+    }
 
-    // ── Étape 5 : Journaliser ─────────────────────────────────────────────────
-    await supabase.from('competition_workflow_audit_log').insert({
+    // ── Étape 4 : Journaliser ─────────────────────────────────────────────────
+    const { error: auditError } = await supabase.from('competition_workflow_audit_log').insert({
       competition_id,
       from_step: 'scoring',
       to_step: 'results',
@@ -120,7 +152,29 @@ export async function POST(req: NextRequest) {
         athletes_ranked: athletesRanked,
         forced: force ?? false,
       },
-    }).maybeSingle();
+    });
+    if (auditError) {
+      return NextResponse.json(
+        { success: false, error: 'Le classement fédéral a été recalculé, mais son journal d’audit n’a pas été enregistré.' },
+        { status: 500 }
+      );
+    }
+
+    // Set the completion flag only after the snapshot, refresh, verification,
+    // and audit log all succeed.
+    const { error: stateUpdateError } = await supabase
+      .from('competition_workflow_states')
+      .update({
+        federal_ranking_snapshotted: true,
+        federal_ranking_snapshotted_at: new Date().toISOString(),
+      })
+      .eq('competition_id', competition_id);
+    if (stateUpdateError) {
+      return NextResponse.json(
+        { success: false, error: 'Le classement a été recalculé, mais son état n’a pas pu être enregistré.' },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

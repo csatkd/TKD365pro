@@ -131,6 +131,7 @@ export default function CompetitionArchiveGatePage() {
   const [archiving, setArchiving] = useState(false);
   const [archived, setArchived] = useState(false);
   const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
+  const [federalRankingSnapshotted, setFederalRankingSnapshotted] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
   // Validation
@@ -192,6 +193,7 @@ export default function CompetitionArchiveGatePage() {
     setExistingSnapshot(null);
     setArchived(false);
     setWorkflowPhase(null);
+    setFederalRankingSnapshotted(false);
     setArchiveError(null);
 
     try {
@@ -201,7 +203,7 @@ export default function CompetitionArchiveGatePage() {
       // Verify live workflow phase
       const { data: workflowData, error: workflowError } = await supabase
         .from('competition_workflow_states')
-        .select('phase')
+        .select('phase, federal_ranking_snapshotted')
         .eq('competition_id', compId)
         .maybeSingle();
 
@@ -210,6 +212,7 @@ export default function CompetitionArchiveGatePage() {
       }
       const currentPhase = workflowData?.phase ?? null;
       setWorkflowPhase(currentPhase);
+      setFederalRankingSnapshotted(workflowData?.federal_ranking_snapshotted === true);
 
       // Load officially published final results
       const { data: resultsData, error: resultsError } = await supabase
@@ -248,7 +251,7 @@ export default function CompetitionArchiveGatePage() {
       setCategorySummaries(Array.from(catMap.values()));
 
       // Load club standings
-      const { data: clubData } = await supabase
+      const { data: clubData, error: clubError } = await supabase
         .from('club_medal_leaderboard')
         .select('rank:rank_position, club_name, gold:gold_medals, silver:silver_medals, bronze:bronze_medals, total_medals, total_points')
         .eq('competition_id', compId)
@@ -256,7 +259,7 @@ export default function CompetitionArchiveGatePage() {
       setClubStandings(clubData ?? []);
 
       // Load approved participants from athlete_competition_entries
-      const { data: regData } = await supabase
+      const { data: regData, error: participantsError } = await supabase
         .from('athlete_competition_entries')
         .select('category_name, weight_category, category, discipline, competition_type, athletes!athlete_competition_entries_athlete_id_fkey(name, club)')
         .eq('competition_id', compId)
@@ -283,7 +286,7 @@ export default function CompetitionArchiveGatePage() {
       setParticipants(participantList);
 
       // Check for existing snapshot
-      const { data: snapshotData } = await supabase
+      const { data: snapshotData, error: snapshotReadError } = await supabase
         .from('competition_archive_snapshots')
         .select('id, competition_id, archived_at, director_notes, total_participants, total_categories, total_matches, total_medals_awarded, total_clubs')
         .eq('competition_id', compId)
@@ -307,10 +310,54 @@ export default function CompetitionArchiveGatePage() {
           blocking: true,
         },
         {
+          key: 'workflow_state_read',
+          label: 'Phase du cycle vérifiée',
+          passed: !workflowError,
+          detail: workflowError?.message ?? 'État du cycle chargé',
+          blocking: true,
+        },
+        {
+          key: 'final_results_read',
+          label: 'Résultats finaux chargés sans erreur',
+          passed: !resultsError,
+          detail: resultsError?.message ?? `${results.length} résultat(s) chargé(s)`,
+          blocking: true,
+        },
+        {
           key: 'has_results',
           label: 'Résultats finaux publiés enregistrés',
           passed: results.length > 0,
           detail: `${results.length} résultat(s) publié(s)`,
+          blocking: true,
+        },
+        {
+          key: 'club_rankings_read',
+          label: 'Classements des clubs chargés sans erreur',
+          passed: !clubError,
+          detail: clubError?.message ?? `${(clubData ?? []).length} classement(s) chargé(s)`,
+          blocking: true,
+        },
+        {
+          key: 'federal_rankings_ready',
+          label: 'Classement fédéral calculé',
+          passed: !workflowError && workflowData?.federal_ranking_snapshotted === true,
+          detail: workflowError?.message ?? (workflowData?.federal_ranking_snapshotted
+            ? 'Snapshot fédéral enregistré'
+            : 'Le classement fédéral doit être calculé avant l’archivage'),
+          blocking: true,
+        },
+        {
+          key: 'participants_read',
+          label: 'Liste des participants chargée sans erreur',
+          passed: !participantsError,
+          detail: participantsError?.message ?? `${participantList.length} participant(s) chargé(s)`,
+          blocking: true,
+        },
+        {
+          key: 'archive_snapshot_read',
+          label: 'Historique d’archivage accessible',
+          passed: !snapshotReadError,
+          detail: snapshotReadError?.message ?? 'Lecture du snapshot vérifiée',
           blocking: true,
         },
         {
@@ -339,7 +386,7 @@ export default function CompetitionArchiveGatePage() {
           label: 'Toutes les catégories ont un vainqueur',
           passed: catMap.size > 0 && Array.from(catMap.values()).every(c => c.has_winner),
           detail: `${Array.from(catMap.values()).filter(c => !c.has_winner).length} catégorie(s) sans vainqueur`,
-          blocking: false,
+          blocking: true,
         },
       ];
       setValidationChecks(checks);
@@ -359,6 +406,13 @@ export default function CompetitionArchiveGatePage() {
     if (!competition || !selectedCompId) return;
     setArchiveError(null);
 
+    if (workflowPhase !== 'published' || !federalRankingSnapshotted) {
+      const msg = 'L’archivage exige une publication officielle et un classement fédéral calculé.';
+      setArchiveError(msg);
+      addToast(msg, 'error');
+      return;
+    }
+
     const blockingFails = validationChecks.filter(c => c.blocking && !c.passed);
     if (blockingFails.length > 0) {
       const msg = `Impossible d'archiver : ${blockingFails.map(c => c.label).join(', ')}`;
@@ -369,28 +423,8 @@ export default function CompetitionArchiveGatePage() {
 
     setArchiving(true);
     try {
-      // 1. Formal workflow transition first — never force or bypass failures
-      const apiBase = import.meta.env.BASE_URL ?? '/';
-      const res = await fetch(`${apiBase}api/competition/workflow-transition`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          competition_id: selectedCompId,
-          target_phase: 'archived',
-          notes: directorNotes || 'Archivage formel par le directeur de compétition',
-        }),
-      });
-
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload?.success) {
-        const failedList = Array.isArray(payload?.failed_checks) && payload.failed_checks.length > 0
-          ? ` (${payload.failed_checks.join(', ')})`
-          : '';
-        const errMsg = `${payload?.error ?? 'Transition vers l’état archivé refusée par la machine à états'}${failedList}`;
-        throw new Error(errMsg);
-      }
-
-      // 2. Capture immutable archive snapshot only after formal transition succeeded
+      // Save the complete snapshot first. If the irreversible phase transition
+      // fails, staff can safely retry and refresh this still-unarchived snapshot.
       const snapshotPayload = {
         competition_id: selectedCompId,
         director_notes: directorNotes || null,
@@ -416,15 +450,39 @@ export default function CompetitionArchiveGatePage() {
         }), {}),
       };
 
-      const { error: snapshotError } = await supabase
+      const { data: savedSnapshot, error: snapshotError } = await supabase
         .from('competition_archive_snapshots')
-        .upsert(snapshotPayload, { onConflict: 'competition_id' });
+        .upsert(snapshotPayload, { onConflict: 'competition_id' })
+        .select('id, competition_id, archived_at, director_notes, total_participants, total_categories, total_matches, total_medals_awarded, total_clubs')
+        .single();
 
       if (snapshotError) {
-        throw new Error(`Transition enregistrée, mais échec de la capture du snapshot : ${snapshotError.message}`);
+        throw new Error(`Le snapshot n’a pas pu être enregistré; l’archivage reste bloqué : ${snapshotError.message}`);
       }
 
-      // 3. Update competition archive flags and verify persistence
+      // Only transition after the snapshot is durable; never force or bypass
+      // the server-side archive checks.
+      const apiBase = import.meta.env.BASE_URL ?? '/';
+      const res = await fetch(`${apiBase}api/competition/workflow-transition`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          competition_id: selectedCompId,
+          target_phase: 'archived',
+          notes: directorNotes || 'Archivage formel par le directeur de compétition',
+        }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || !payload?.success) {
+        const failedList = Array.isArray(payload?.failed_checks) && payload.failed_checks.length > 0
+          ? ` (${payload.failed_checks.join(', ')})`
+          : '';
+        const errMsg = `${payload?.error ?? 'Transition vers l’état archivé refusée par la machine à états'}${failedList}`;
+        throw new Error(`Snapshot conservé; transition non effectuée. ${errMsg}`);
+      }
+
+      // The workflow phase is canonical; this legacy flag is secondary.
       const { error: compUpdateError } = await supabase
         .from('competitions')
         .update({
@@ -434,21 +492,15 @@ export default function CompetitionArchiveGatePage() {
         })
         .eq('id', selectedCompId);
 
-      if (compUpdateError) {
-        throw new Error(`Snapshot capturé, mais échec de la mise à jour de la compétition : ${compUpdateError.message}`);
-      }
-
       setWorkflowPhase('archived');
       setArchived(true);
-      addToast('Compétition archivée avec succès — snapshot capturé', 'success');
-
-      // Reload snapshot
-      const { data: snap } = await supabase
-        .from('competition_archive_snapshots')
-        .select('id, competition_id, archived_at, director_notes, total_participants, total_categories, total_matches, total_medals_awarded, total_clubs')
-        .eq('competition_id', selectedCompId)
-        .maybeSingle();
-      if (snap) setExistingSnapshot(snap);
+      setExistingSnapshot(savedSnapshot);
+      addToast(
+        compUpdateError
+          ? 'Compétition archivée et snapshot capturé; le statut secondaire de la fiche n’a pas été mis à jour.'
+          : 'Compétition archivée avec succès — snapshot capturé',
+        compUpdateError ? 'warning' : 'success'
+      );
 
       // Remove from eligible published list
       setCompetitions(prev => prev.filter(c => c.id !== selectedCompId));
