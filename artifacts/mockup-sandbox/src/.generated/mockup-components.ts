@@ -2,5 +2,6 @@
 type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/competition-desk/CompetitionBriefing.tsx": () => import("../components/mockups/competition-desk/CompetitionBriefing.tsx"),
-  "./components/mockups/competition-desk/CompetitionDesk.tsx": () => import("../components/mockups/competition-desk/CompetitionDesk.tsx")
+  "./components/mockups/competition-desk/CompetitionDesk.tsx": () => import("../components/mockups/competition-desk/CompetitionDesk.tsx"),
+  "./components/mockups/competition-desk/CompetitionDeskRefined.tsx": () => import("../components/mockups/competition-desk/CompetitionDeskRefined.tsx")
 };
