@@ -7,7 +7,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { validateBracketForm } from '@/lib/validation';
-import AIMatchingPanel from '@/components/AIMatchingPanel';
 import { useDebouncedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
@@ -572,15 +571,6 @@ export default function BracketGeneratorPage() {
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Notes</label>
                 <textarea value={editingBracket.notes || ''} onChange={e => setEditingBracket(p => ({ ...p, notes: e.target.value }))} className={inputClass + ' resize-none'} rows={2} />
               </div>
-              <AIMatchingPanel
-                context={{
-                  mode: 'bracket',
-                  competitionName: competitions.find(c => c.id === (editingBracket.competition_id || selectedComp))?.name,
-                  discipline: competitions.find(c => c.id === (editingBracket.competition_id || selectedComp))?.comp_type,
-                  categoryName: editingBracket.category_name,
-                  bracketType: editingBracket.bracket_type,
-                }}
-              />
             </div>
             <div className="flex justify-end gap-3 p-5 border-t border-navy-100">
               <button onClick={() => { setShowModal(false); setEditingBracket(null); setParticipantsText(''); }} className="px-4 py-3 rounded-xl border border-navy-200 text-sm text-navy-600 hover:bg-navy-50 min-h-[44px]">Annuler</button>

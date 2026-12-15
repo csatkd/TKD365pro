@@ -7,7 +7,6 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useAuth } from '@/contexts/AuthContext';
 import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import AIMatchingPanel from '@/components/AIMatchingPanel';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -248,13 +247,6 @@ function CompetitionModal({ comp, onClose, onSaved }: {
               </Field>
             </div>
           </div>
-          <AIMatchingPanel
-            context={{
-              mode: 'competition',
-              competitionName: form.name,
-              discipline: form.comp_type,
-            }}
-          />
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[hsl(var(--border))]">
           <button onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[hsl(var(--border))] text-sm font-600 text-gray-600 hover:bg-gray-50 transition-colors">Annuler</button>
@@ -518,15 +510,6 @@ function BracketModal({ bracket, competitions, categories, onClose, onSaved }: {
           <Field label="Notes">
             <textarea rows={3} value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Remarques ou instructions spéciales…" className={`${inputCls} resize-none`} />
           </Field>
-          <AIMatchingPanel
-            context={{
-              mode: 'bracket',
-              competitionName: competitions.find(c => c.id === form.competition_id)?.name,
-              discipline: competitions.find(c => c.id === form.competition_id)?.comp_type,
-              categoryName: form.category_name,
-              bracketType: form.bracket_type,
-            }}
-          />
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[hsl(var(--border))]">
           <button onClick={onClose} className="px-4 py-2.5 rounded-xl border border-[hsl(var(--border))] text-sm font-600 text-gray-600 hover:bg-gray-50 transition-colors">Annuler</button>
