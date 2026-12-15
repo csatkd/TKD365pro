@@ -2,9 +2,10 @@
 import { useEffect } from 'react';
 import { useRouter } from '@/lib/next-compat/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import type { FederationRole } from '@/contexts/AuthContext';
 import { getRoleDefaultDashboard } from '@/lib/rolePermissions';
 
-export type StaffRole = 'federation' | 'ligue' | 'maitre';
+export type StaffRole = FederationRole | 'staff' | 'admin';
 
 const STAFF_ROLES: StaffRole[] = ['federation', 'ligue', 'maitre'];
 
