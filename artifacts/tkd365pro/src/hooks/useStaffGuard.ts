@@ -23,7 +23,8 @@ export function useStaffGuard(allowedRoles: StaffRole[] = STAFF_ROLES) {
   const isAuthorized =
     !loading &&
     !!user &&
-    (isSuperAdmin || (!!profile && allowedRoles.includes(profile.role as StaffRole)));
+    profile?.isActive === true &&
+    (isSuperAdmin || allowedRoles.includes(profile.role as StaffRole));
 
   useEffect(() => {
     if (loading) return;
@@ -33,8 +34,11 @@ export function useStaffGuard(allowedRoles: StaffRole[] = STAFF_ROLES) {
       return;
     }
 
-    if (!isSuperAdmin && profile && !allowedRoles.includes(profile.role as StaffRole)) {
-      router.replace(getRoleDefaultDashboard(profile.role, isSuperAdmin));
+    if (
+      profile?.isActive !== true ||
+      (!isSuperAdmin && !allowedRoles.includes(profile.role as StaffRole))
+    ) {
+      router.replace(getRoleDefaultDashboard(profile?.role ?? null, isSuperAdmin));
     }
   }, [loading, user, profile, isSuperAdmin, allowedRoles, router]);
 

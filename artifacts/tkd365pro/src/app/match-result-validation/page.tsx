@@ -547,7 +547,7 @@ function ReviewModal({
 export default function MatchResultValidationPage() {
   const supabase = createClient();
   const { profile } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
   const { showToast, toasts, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<TabKey>('pending');
@@ -787,13 +787,14 @@ export default function MatchResultValidationPage() {
       }).eq('id', v.id);
       if (error) throw error;
 
-      await supabase.from('match_result_audit_trail').insert({
+      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'rejected', performed_by: profile?.id ?? null,
         performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         old_status: v.validation_status, new_status: 'rejected',
         notes: form.review_notes,
       });
+      if (auditError) throw new Error(`Résultat rejeté, mais le journal d’audit n’a pas été enregistré : ${auditError.message}`);
 
       showToast('Résultat rejeté', 'success');
       await fetchData();
@@ -824,12 +825,13 @@ export default function MatchResultValidationPage() {
       }).eq('id', v.id);
       if (error) throw error;
 
-      await supabase.from('match_result_audit_trail').insert({
+      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'signature_applied', performed_by: profile?.id ?? null,
         performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         notes: `Signature: ${sigHash}`,
       });
+      if (auditError) throw new Error(`Signature apposée, mais le journal d’audit n’a pas été enregistré : ${auditError.message}`);
 
       showToast('Signature apposée avec succès', 'success');
       await fetchData();
@@ -856,10 +858,16 @@ export default function MatchResultValidationPage() {
       }).eq('id', v.id);
       if (error) throw error;
 
-      // Also update the original match_scores record to mark as officially published
-      await supabase.from('match_scores').update({
-        notes: `[PUBLIÉ OFFICIELLEMENT] ${notes || ''}`.trim(),
-      }).eq('id', v.match_score_id);
+      // Check whether the competition has officially reached the published phase
+      let isCompetitionPublished = false;
+      if (v.competition_id) {
+        const { data: wf } = await supabase
+          .from('competition_workflow_states')
+          .select('phase')
+          .eq('competition_id', v.competition_id)
+          .maybeSingle();
+        isCompetitionPublished = wf?.phase === 'published' || wf?.phase === 'archived';
+      }
 
       // ── Determine winner & loser for competition_final_results ─────────────
       const winnerSide = v.corrected_winner_side ?? v.snapshot_winner_side;
@@ -900,7 +908,7 @@ export default function MatchResultValidationPage() {
         // 4th place — no medal, not inserted
       }
 
-      // Insert medalists into competition_final_results
+      // Insert medalists into competition_final_results (draft until official publication)
       if (medalists.length > 0) {
         const rows = medalists.map((m) => ({
           competition_id:         v.competition_id ?? null,
@@ -910,6 +918,7 @@ export default function MatchResultValidationPage() {
           athlete_club:           m.athleteClub,
           final_rank:             m.finalRank,
           medal:                  m.medal,
+          publish_status:         isCompetitionPublished ? 'published' : 'draft',
           ranking_points_awarded: m.medal === 'gold' ? 100 : m.medal === 'silver' ? 75 : 50,
           notification_sent:      false,
           created_by:             profile?.id ?? null,
@@ -920,10 +929,11 @@ export default function MatchResultValidationPage() {
           .upsert(rows, { onConflict: 'competition_id,category_name,final_rank' });
 
         if (cfError) {
-          console.warn('[publishResult] competition_final_results upsert error:', cfError.message);
-        } else {
-          // ── Send medalist emails via /api/email/competition-notification ──
-          // Fetch competition name for the email subject
+          throw new Error(`Validation enregistrée, mais la mise à jour du podium a échoué : ${cfError.message}`);
+        }
+
+        // Only send official medalist emails once the competition is officially published
+        if (isCompetitionPublished) {
           let competitionName = 'Compétition';
           if (v.competition_id) {
             const { data: comp } = await supabase
@@ -934,7 +944,6 @@ export default function MatchResultValidationPage() {
             if (comp?.name) competitionName = comp.name;
           }
 
-          // Send emails in parallel (fire-and-forget — errors are swallowed inside alertMedalistResult)
           await Promise.all(
             medalists.map((m) =>
               alertMedalistResult({
@@ -950,7 +959,6 @@ export default function MatchResultValidationPage() {
             )
           );
 
-          // Mark notification_sent = true for inserted rows
           if (v.competition_id) {
             await supabase
               .from('competition_final_results')
@@ -962,19 +970,25 @@ export default function MatchResultValidationPage() {
         }
       }
 
-      await supabase.from('match_result_audit_trail').insert({
+      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
         validation_id: v.id, match_score_id: v.match_score_id,
         action: 'published', performed_by: profile?.id ?? null,
         performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
         old_status: 'validated', new_status: 'published',
         notes: notes || null,
       });
+      if (auditError) throw new Error(`Résultat validé, mais le journal d’audit n’a pas été enregistré : ${auditError.message}`);
 
-      showToast('Résultat publié officiellement', 'success');
+      showToast(
+        isCompetitionPublished
+          ? 'Résultat publié officiellement'
+          : 'Résultat validé et enregistré en brouillon — les notifications partiront après la publication officielle',
+        'success'
+      );
       await fetchData();
       setSelectedValidation(null);
-    } catch {
-      showToast('Erreur lors de la publication', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Erreur lors de la publication', 'error');
     } finally {
       setSaving(false);
     }

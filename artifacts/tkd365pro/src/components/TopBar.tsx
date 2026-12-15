@@ -530,6 +530,8 @@ const linkPermissionMap: Record<string, keyof ReturnType<typeof getPermissions>>
   'nav-bracket-approval-gate': 'canEditCompetitions',
   'nav-draw-validation-director': 'canEditCompetitions',
   'nav-results-publication-gate': 'canEditCompetitions',
+  'nav-director-results-approval': 'canEditCompetitions',
+  'nav-match-result-validation': 'canEditCompetitions',
   'nav-live-bracket-management': 'canEditCompetitions',
   'nav-competition-day-execution': 'canEditCompetitions',
   'nav-federation-competition-registrations': 'canAccessCompetitionAdmin',

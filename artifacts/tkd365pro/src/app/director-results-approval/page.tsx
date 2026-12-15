@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, ChevronDown, ChevronUp, Search, Swords, Star, Zap, Eye, FileText, Medal, PenLine, Lock, CheckCheck, Building2, Users, BarChart2, Hash, BadgeCheck, Stamp, TrendingUp, Globe, Info, ArrowRight } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -184,6 +185,7 @@ function StepIndicator({ currentStatus }: { currentStatus: ApprovalStatus }) {
 export default function DirectorResultsApprovalPage() {
   const supabase = createClient();
   const { showToast, toasts, removeToast } = useToast();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<Competition | null>(null);
@@ -402,6 +404,8 @@ export default function DirectorResultsApprovalPage() {
   const canSign = currentStatus === 'under_review';
   const canPublish = currentStatus === 'signed';
   const isPublished = currentStatus === 'published' || workflowPhase === 'published';
+
+  if (guardLoading || !isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-gray-50">

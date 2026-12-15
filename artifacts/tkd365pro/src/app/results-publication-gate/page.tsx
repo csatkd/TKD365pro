@@ -6,6 +6,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, ChevronDown, ChevronUp, Search, Swords, Star, Zap, Building2, Globe, Send, CheckCheck, AlertCircle, FileText, BarChart2, Medal, Eye, ClipboardCheck, Hash, ArrowRight, BadgeCheck, Stamp, BookOpen, TrendingUp, Award, Mail, MailCheck, MailX, RefreshCw, PenLine } from 'lucide-react';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -247,6 +248,7 @@ function CategoryRow({ cat, expanded, onToggle }: { cat: CategoryValidation; exp
 export default function ResultsPublicationGatePage() {
   const supabase = createClient();
   const { toasts, addToast, removeToast } = useToast();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<string>('');
@@ -614,6 +616,8 @@ export default function ResultsPublicationGatePage() {
   };
 
   // ─── Render ───────────────────────────────────────────────────────────────
+  if (guardLoading || !isAuthorized) return null;
+
   return (
     <div className="min-h-screen bg-gray-50">
       <TopBar />
