@@ -44,6 +44,33 @@ interface CompetitionOutcome {
   created_at: string;
 }
 
+interface BracketExportOutcome extends CompetitionOutcome {
+  match_number?: number | null;
+  penalties_red?: number | null;
+  penalties_blue?: number | null;
+}
+
+interface AttendanceExportRow {
+  athlete_name: string | null;
+  club_name: string | null;
+  category: string | null;
+  check_in_status: string | null;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
+}
+
+interface ProtestExportRow {
+  match_id: string | null;
+  category: string | null;
+  protesting_club: string | null;
+  protest_type: string | null;
+  description: string | null;
+  status: string | null;
+  resolution: string | null;
+  resolved_by: string | null;
+  created_at: string;
+}
+
 interface ArchiveStats {
   total: number;
   kyorugi: number;
@@ -92,7 +119,7 @@ const levelColors: Record<string, string> = {
 
 // ─── CSV Export Helpers ───────────────────────────────────────────────────────
 
-function downloadCSV(filename: string, rows: string[][], headers: string[]) {
+function downloadCSV(filename: string, rows: unknown[][], headers: string[]) {
   const csvContent = [headers, ...rows]
     .map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
     .join('\n');
@@ -177,7 +204,7 @@ export default function CompetitionArchivePage() {
       setTotalCount(count ?? 0);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erreur de chargement';
-      addToast({ type: 'error', title: 'Erreur', message: msg });
+      addToast({ type: 'error', message: msg });
     } finally {
       setLoading(false);
     }
@@ -247,7 +274,7 @@ export default function CompetitionArchivePage() {
         .eq('competition_id', comp.id)
         .order('stage', { ascending: true });
 
-      const rows = (data ?? []).map((r) => [
+      const rows = ((data ?? []) as BracketExportOutcome[]).map((r) => [
         r.event_type ?? '',
         r.category ?? '',
         r.stage ?? '',
@@ -267,9 +294,9 @@ export default function CompetitionArchivePage() {
         rows,
         ['Type', 'Catégorie', 'Phase', 'N° Match', 'Athlète Rouge', 'Athlète Bleu', 'Score Rouge', 'Score Bleu', 'Vainqueur', 'Club Vainqueur', 'Finale', 'Date']
       );
-      addToast({ type: 'success', title: 'Export réussi', message: 'Résultats du tableau exportés' });
+      addToast({ type: 'success', message: 'Résultats du tableau exportés' });
     } catch {
-      addToast({ type: 'error', title: 'Erreur', message: 'Impossible d\'exporter les résultats' });
+      addToast({ type: 'error', message: 'Impossible d\'exporter les résultats' });
     } finally {
       setExporting(null);
     }
@@ -284,7 +311,7 @@ export default function CompetitionArchivePage() {
         .eq('competition_id', comp.id)
         .eq('is_final', true);
 
-      const rows = (data ?? []).map((r) => [
+      const rows = ((data ?? []) as BracketExportOutcome[]).map((r) => [
         r.event_type ?? '',
         r.category ?? '',
         r.winner_name ?? '',
@@ -301,9 +328,9 @@ export default function CompetitionArchivePage() {
         rows,
         ['Type', 'Catégorie', 'Champion', 'Club', 'Score Rouge', 'Score Bleu', 'Pénalités Rouge', 'Pénalités Bleu', 'Date']
       );
-      addToast({ type: 'success', title: 'Export réussi', message: 'Scores finaux exportés' });
+      addToast({ type: 'success', message: 'Scores finaux exportés' });
     } catch {
-      addToast({ type: 'error', title: 'Erreur', message: 'Impossible d\'exporter les scores' });
+      addToast({ type: 'error', message: 'Impossible d\'exporter les scores' });
     } finally {
       setExporting(null);
     }
@@ -318,7 +345,7 @@ export default function CompetitionArchivePage() {
         .eq('event_id', comp.id)
         .order('checkin_at', { ascending: true });
 
-      const rows = (data ?? []).map((r) => [
+      const rows = ((data ?? []) as AttendanceExportRow[]).map((r) => [
         r.athlete_name ?? '',
         r.club_name ?? '',
         r.category ?? '',
@@ -332,9 +359,9 @@ export default function CompetitionArchivePage() {
         rows,
         ['Athlète', 'Club', 'Catégorie', 'Statut', 'Heure d\'arrivée', 'Enregistré par']
       );
-      addToast({ type: 'success', title: 'Export réussi', message: 'Présences exportées' });
+      addToast({ type: 'success', message: 'Présences exportées' });
     } catch {
-      addToast({ type: 'error', title: 'Erreur', message: 'Impossible d\'exporter les présences' });
+      addToast({ type: 'error', message: 'Impossible d\'exporter les présences' });
     } finally {
       setExporting(null);
     }
@@ -349,7 +376,7 @@ export default function CompetitionArchivePage() {
         .eq('competition_id', comp.id)
         .order('created_at', { ascending: false });
 
-      const rows = (data ?? []).map((r) => [
+      const rows = ((data ?? []) as ProtestExportRow[]).map((r) => [
         r.match_id ?? '',
         r.category ?? '',
         r.protesting_club ?? '',
@@ -366,9 +393,9 @@ export default function CompetitionArchivePage() {
         rows,
         ['ID Match', 'Catégorie', 'Club', 'Type', 'Description', 'Statut', 'Résolution', 'Résolu par', 'Date']
       );
-      addToast({ type: 'success', title: 'Export réussi', message: 'Réclamations exportées' });
+      addToast({ type: 'success', message: 'Réclamations exportées' });
     } catch {
-      addToast({ type: 'error', title: 'Erreur', message: 'Impossible d\'exporter les réclamations' });
+      addToast({ type: 'error', message: 'Impossible d\'exporter les réclamations' });
     } finally {
       setExporting(null);
     }
@@ -383,9 +410,9 @@ export default function CompetitionArchivePage() {
         exportAttendance(comp),
         exportDisputes(comp),
       ]);
-      addToast({ type: 'success', title: 'Export complet', message: 'Tous les fichiers d\'audit ont été téléchargés' });
+      addToast({ type: 'success', message: 'Tous les fichiers d\'audit ont été téléchargés' });
     } catch {
-      addToast({ type: 'error', title: 'Erreur', message: 'Erreur lors de l\'export complet' });
+      addToast({ type: 'error', message: 'Erreur lors de l\'export complet' });
     } finally {
       setExporting(null);
     }

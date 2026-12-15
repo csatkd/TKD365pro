@@ -66,6 +66,59 @@ interface PerformanceEntry {
   belt: string | null;
 }
 
+interface AthleteQueryRow {
+  id: string;
+  name: string | null;
+  license_no: string | null;
+  club: string | null;
+  belt: string | null;
+  status: string | null;
+  age: number | null;
+  gender: string | null;
+  category: string | null;
+  weight: number | null;
+}
+
+interface RegistrationQueryRow {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  club_name: string | null;
+  belt_grade: string | null;
+  weight_category: string | null;
+  age_category: string | null;
+  registration_status: string | null;
+  submitted_at: string | null;
+  tkd_events: { title: string | null; event_type: string | null; date_start: string | null } | null;
+}
+
+interface CalendarEventQueryRow {
+  id: string;
+  title: string | null;
+  event_type: string | null;
+  event_status: string | null;
+  date_start: string | null;
+  date_end: string | null;
+  venue: string | null;
+  city: string | null;
+  description: string | null;
+  max_participants: number | null;
+}
+
+interface PerformanceQueryRow {
+  athlete_id: string;
+  competition_name: string | null;
+  result: string | null;
+  rank: number | null;
+}
+
+interface AthleteSummaryRow {
+  id: string;
+  name: string | null;
+  category: string | null;
+  belt: string | null;
+}
+
 interface KpiCard {
   label: string;
   value: number | string;
@@ -170,9 +223,9 @@ export default function CoachClubAdminPage() {
       .select('id, name, license_no, club, belt, status, age, gender, category, weight')
       .order('name');
     if (error) { toastError('Erreur chargement athlètes'); return; }
-    const mapped = (data || []).map((a: any) => ({
+    const mapped: TeamAthlete[] = ((data ?? []) as AthleteQueryRow[]).map(a => ({
       id: a.id,
-      name: a.name,
+      name: a.name ?? '',
       licenseNo: a.license_no,
       club: a.club,
       belt: a.belt,
@@ -180,7 +233,7 @@ export default function CoachClubAdminPage() {
       age: a.age,
       gender: a.gender,
       category: a.category,
-      weight: a.weight,
+      weight: a.weight === null ? null : String(a.weight),
     }));
     setTeamAthletes(mapped);
     setKpis(prev => ({
@@ -200,16 +253,16 @@ export default function CoachClubAdminPage() {
       .order('submitted_at', { ascending: false })
       .limit(100);
     if (error) { toastError('Erreur chargement inscriptions'); return; }
-    const mapped = (data || []).map((r: any) => ({
+    const mapped: EventRegistration[] = ((data ?? []) as RegistrationQueryRow[]).map(r => ({
       id: r.id,
-      fullName: r.full_name,
-      email: r.email,
+      fullName: r.full_name ?? '',
+      email: r.email ?? '',
       clubName: r.club_name,
       beltGrade: r.belt_grade,
       weightCategory: r.weight_category,
       ageCategory: r.age_category,
-      registrationStatus: r.registration_status,
-      submittedAt: r.submitted_at,
+      registrationStatus: r.registration_status ?? '',
+      submittedAt: r.submitted_at ?? '',
       eventTitle: r.tkd_events?.title ?? null,
       eventDate: r.tkd_events?.date_start ?? null,
       eventType: r.tkd_events?.event_type ?? null,
@@ -230,12 +283,12 @@ export default function CoachClubAdminPage() {
       .order('date_start', { ascending: true })
       .limit(50);
     if (error) { toastError('Erreur chargement calendrier'); return; }
-    const mapped = (data || []).map((e: any) => ({
+    const mapped: CalendarEvent[] = ((data ?? []) as CalendarEventQueryRow[]).map(e => ({
       id: e.id,
-      title: e.title,
-      eventType: e.event_type,
-      eventStatus: e.event_status,
-      dateStart: e.date_start,
+      title: e.title ?? '',
+      eventType: e.event_type ?? '',
+      eventStatus: e.event_status ?? '',
+      dateStart: e.date_start ?? '',
       dateEnd: e.date_end,
       venue: e.venue,
       city: e.city,
@@ -260,7 +313,7 @@ export default function CoachClubAdminPage() {
 
     // Aggregate by athlete
     const map: Record<string, { wins: number; losses: number; total: number }> = {};
-    (data || []).forEach((row: any) => {
+    ((data ?? []) as PerformanceQueryRow[]).forEach(row => {
       if (!map[row.athlete_id]) map[row.athlete_id] = { wins: 0, losses: 0, total: 0 };
       map[row.athlete_id].total++;
       if (row.rank === 1 || row.result?.toLowerCase().includes('victoire') || row.result?.toLowerCase().includes('or')) {
@@ -278,11 +331,11 @@ export default function CoachClubAdminPage() {
       .select('id, name, category, belt')
       .in('id', athleteIds.slice(0, 50));
 
-    const perf: PerformanceEntry[] = (athletes || []).map((a: any) => {
+    const perf: PerformanceEntry[] = ((athletes ?? []) as AthleteSummaryRow[]).map(a => {
       const stats = map[a.id] || { wins: 0, losses: 0, total: 0 };
       return {
         athleteId: a.id,
-        athleteName: a.name,
+        athleteName: a.name ?? '',
         wins: stats.wins,
         losses: stats.losses,
         totalMatches: stats.total,

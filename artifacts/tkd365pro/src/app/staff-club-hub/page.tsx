@@ -87,6 +87,49 @@ interface HubStats {
   totalFeesDue: number;
 }
 
+type ClubNameRow = Pick<ClubProfile, 'id' | 'name'>;
+type CoachRow = Omit<CoachProfile, 'club_name'>;
+type MemberRow = Omit<MemberProfile, 'club_name'>;
+
+interface FeeRow {
+  id: string;
+  amount_due: number | null;
+  amount_paid: number | null;
+  payment_status: string | null;
+  due_date: string | null;
+  paid_date: string | null;
+  athlete_id: string | null;
+  event_id: string | null;
+}
+
+interface ProfileNameRow {
+  id: string;
+  full_name: string | null;
+}
+
+interface EventTitleRow {
+  id: string;
+  title: string | null;
+}
+
+interface HubMessageRow {
+  id: string;
+  content: string | null;
+  created_at: string;
+  conversation_id: string | null;
+  sender_id: string | null;
+}
+
+interface ClubCountRow {
+  id: string;
+  status: string | null;
+}
+
+interface FeeStatusRow {
+  amount_due: number | null;
+  payment_status: string | null;
+}
+
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const TABS: { key: ActiveTab; label: string; icon: React.ElementType }[] = [
@@ -145,7 +188,7 @@ export default function StaffClubHubPage() {
       .select('id, name, city, region:district, address, phone, email, website, founded_year, status, license_number, president_name, coach_name, member_count')
       .order('name');
     if (error) { addToast({ type: 'error', message: 'Erreur chargement clubs' }); return; }
-    setClubs(data || []);
+    setClubs((data ?? []) as ClubProfile[]);
   }, [supabase]);
 
   const fetchCoaches = useCallback(async () => {
@@ -156,13 +199,14 @@ export default function StaffClubHubPage() {
       .order('full_name');
     if (error) { addToast({ type: 'error', message: 'Erreur chargement coachs' }); return; }
 
-    const clubIds = [...new Set((data || []).map(c => c.club_id).filter(Boolean))];
+    const coachRows = (data ?? []) as CoachRow[];
+    const clubIds = [...new Set(coachRows.map(c => c.club_id).filter((id): id is string => Boolean(id)))];
     let clubMap: Record<string, string> = {};
     if (clubIds.length > 0) {
       const { data: clubData } = await supabase.from('clubs').select('id, name').in('id', clubIds);
-      (clubData || []).forEach(c => { clubMap[c.id] = c.name; });
+      ((clubData ?? []) as ClubNameRow[]).forEach(c => { clubMap[c.id] = c.name; });
     }
-    setCoaches((data || []).map(c => ({ ...c, club_name: c.club_id ? clubMap[c.club_id] || null : null })));
+    setCoaches(coachRows.map(c => ({ ...c, club_name: c.club_id ? clubMap[c.club_id] || null : null })));
   }, [supabase]);
 
   const fetchMembers = useCallback(async () => {
@@ -174,13 +218,14 @@ export default function StaffClubHubPage() {
       .limit(100);
     if (error) { addToast({ type: 'error', message: 'Erreur chargement membres' }); return; }
 
-    const clubIds = [...new Set((data || []).map(m => m.club_id).filter(Boolean))];
+    const memberRows = (data ?? []) as MemberRow[];
+    const clubIds = [...new Set(memberRows.map(m => m.club_id).filter((id): id is string => Boolean(id)))];
     let clubMap: Record<string, string> = {};
     if (clubIds.length > 0) {
       const { data: clubData } = await supabase.from('clubs').select('id, name').in('id', clubIds);
-      (clubData || []).forEach(c => { clubMap[c.id] = c.name; });
+      ((clubData ?? []) as ClubNameRow[]).forEach(c => { clubMap[c.id] = c.name; });
     }
-    setMembers((data || []).map(m => ({ ...m, club_name: m.club_id ? clubMap[m.club_id] || null : null })));
+    setMembers(memberRows.map(m => ({ ...m, club_name: m.club_id ? clubMap[m.club_id] || null : null })));
   }, [supabase]);
 
   const fetchFees = useCallback(async () => {
@@ -191,21 +236,22 @@ export default function StaffClubHubPage() {
       .limit(80);
     if (error) { addToast({ type: 'error', message: 'Erreur chargement frais' }); return; }
 
-    const athleteIds = [...new Set((data || []).map(f => f.athlete_id).filter(Boolean))];
-    const eventIds = [...new Set((data || []).map(f => f.event_id).filter(Boolean))];
+    const feeRows = (data ?? []) as FeeRow[];
+    const athleteIds = [...new Set(feeRows.map(f => f.athlete_id).filter((id): id is string => Boolean(id)))];
+    const eventIds = [...new Set(feeRows.map(f => f.event_id).filter((id): id is string => Boolean(id)))];
     let athleteMap: Record<string, string> = {};
     let eventMap: Record<string, string> = {};
 
     if (athleteIds.length > 0) {
       const { data: aData } = await supabase.from('user_profiles').select('id, full_name').in('id', athleteIds);
-      (aData || []).forEach(a => { athleteMap[a.id] = a.full_name; });
+      ((aData ?? []) as ProfileNameRow[]).forEach(a => { athleteMap[a.id] = a.full_name ?? ''; });
     }
     if (eventIds.length > 0) {
       const { data: eData } = await supabase.from('tkd_events').select('id, title').in('id', eventIds);
-      (eData || []).forEach(e => { eventMap[e.id] = e.title; });
+      ((eData ?? []) as EventTitleRow[]).forEach(e => { eventMap[e.id] = e.title ?? ''; });
     }
 
-    setFees((data || []).map(f => ({
+    setFees(feeRows.map(f => ({
       id: f.id,
       athlete_name: f.athlete_id ? athleteMap[f.athlete_id] || null : null,
       club_name: null,
@@ -226,20 +272,21 @@ export default function StaffClubHubPage() {
       .limit(50);
     if (error) { addToast({ type: 'error', message: 'Erreur chargement messages' }); return; }
 
-    const senderIds = [...new Set((data || []).map(m => m.sender_id).filter(Boolean))];
+    const messageRows = (data ?? []) as HubMessageRow[];
+    const senderIds = [...new Set(messageRows.map(m => m.sender_id).filter((id): id is string => Boolean(id)))];
     let senderMap: Record<string, string> = {};
     if (senderIds.length > 0) {
       const { data: sData } = await supabase.from('user_profiles').select('id, full_name').in('id', senderIds);
-      (sData || []).forEach(s => { senderMap[s.id] = s.full_name; });
+      ((sData ?? []) as ProfileNameRow[]).forEach(s => { senderMap[s.id] = s.full_name ?? ''; });
     }
 
-    setMessages((data || []).map(m => ({
+    setMessages(messageRows.map(m => ({
       id: m.id,
       sender_name: m.sender_id ? senderMap[m.sender_id] || 'Inconnu' : 'Système',
       content: m.content || '',
       created_at: m.created_at,
       channel: m.conversation_id || 'general',
-      is_read: m.is_read || false,
+      is_read: false,
     })));
   }, [supabase]);
 
@@ -250,9 +297,13 @@ export default function StaffClubHubPage() {
       supabase.from('participation_fees').select('amount_due, payment_status'),
     ]);
 
-    const clubData = clubsRes.status === 'fulfilled' ? clubsRes.value.data || [] : [];
+    const clubData = clubsRes.status === 'fulfilled'
+      ? (clubsRes.value.data ?? []) as ClubCountRow[]
+      : [];
     const memberCount = membersRes.status === 'fulfilled' ? membersRes.value.count || 0 : 0;
-    const feeData = feesRes.status === 'fulfilled' ? feesRes.value.data || [] : [];
+    const feeData = feesRes.status === 'fulfilled'
+      ? (feesRes.value.data ?? []) as FeeStatusRow[]
+      : [];
 
     const pendingFees = feeData.filter(f => f.payment_status !== 'paid').length;
     const totalFeesDue = feeData.filter(f => f.payment_status !== 'paid').reduce((s, f) => s + (f.amount_due || 0), 0);

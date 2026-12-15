@@ -877,7 +877,7 @@ export default function CoachRefereeInterface() {
                           </td>
                           <td className="px-4 py-2.5 font-semibold text-slate-800">
                             {a.athlete_name}
-                            {a.conflict_detected && <AlertTriangle size={12} className="inline ml-1 text-red-500" title={a.conflict_reason ?? ''} />}
+                            {a.conflict_detected && <AlertTriangle size={12} className="inline ml-1 text-red-500" role="img" aria-label={a.conflict_reason ?? 'Conflit détecté'} />}
                           </td>
                           <td className="px-4 py-2.5 text-slate-500">{a.athlete_club}</td>
                           <td className="px-4 py-2.5 text-slate-600">{a.category_name}</td>

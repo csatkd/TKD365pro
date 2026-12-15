@@ -202,7 +202,7 @@ export default function AccountSettingsPage() {
     if (accessToken && (type === 'recovery' || type === 'signup')) {
       const supabase = createClient();
       supabase.auth.setSession({ access_token: accessToken, refresh_token: refreshToken ?? '' })
-        .then(({ error }) => {
+        .then(({ error }: { error: unknown }) => {
           if (!error) {
             setIsResetMode(type === 'recovery');
             setActiveTab('password');
@@ -967,7 +967,7 @@ export default function AccountSettingsPage() {
                               <p className="text-sm font-600 text-navy-800">{item.label}</p>
                               <p className="text-xs text-navy-500">{item.desc}</p>
                             </div>
-                            <ToggleSwitch onChange={() => {}} disabled />
+                            <ToggleSwitch checked={false} onChange={() => {}} disabled />
                           </div>
                         ))}
                       </div>

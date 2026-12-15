@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -398,7 +399,8 @@ export default function FederationNotificationsPage() {
       .order('created_at', { ascending: false })
       .limit(200);
 
-    const notifAlerts: StaffAlert[] = (notifData ?? []).map((r) => mapNotifRow(r as Record<string, unknown>));
+    const notifAlerts: StaffAlert[] = ((notifData ?? []) as Record<string, unknown>[])
+      .map((r) => mapNotifRow(r));
 
     // Fetch recent audit logs for audit category
     const { data: auditData } = await supabase
@@ -407,7 +409,8 @@ export default function FederationNotificationsPage() {
       .order('created_at', { ascending: false })
       .limit(50);
 
-    const auditAlerts: StaffAlert[] = (auditData ?? []).map((r) => mapAuditRow(r as Record<string, unknown>));
+    const auditAlerts: StaffAlert[] = ((auditData ?? []) as Record<string, unknown>[])
+      .map((r) => mapAuditRow(r));
 
     // Merge, deduplicate by id, sort by date
     const merged = [...notifAlerts, ...auditAlerts].sort(
@@ -430,7 +433,7 @@ export default function FederationNotificationsPage() {
     // Notifications table
     const notifCh = supabase
       .channel(`fed-notif-center:${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         const cat = typeToCategory[(payload.new as Record<string, unknown>)?.type as string ?? ''] ?? 'all';
         pulse(cat, (payload.new as Record<string, unknown>)?.title as string ?? 'Nouvelle notification');
         if (payload.eventType === 'INSERT') {
@@ -450,7 +453,7 @@ export default function FederationNotificationsPage() {
     // Score updates
     const scoreCh = supabase
       .channel('fed-scores-watch')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_match_scores' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'live_match_scores' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         pulse('scores', 'Score mis à jour en direct');
         const row = (payload.new ?? payload.old) as Record<string, unknown>;
         if (payload.eventType === 'INSERT') {
@@ -476,7 +479,7 @@ export default function FederationNotificationsPage() {
     // Bracket changes
     const bracketCh = supabase
       .channel('fed-brackets-watch')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'bracket_approval_requests' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'bracket_approval_requests' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         pulse('brackets', 'Demande d\'approbation tableau');
         const row = (payload.new ?? payload.old) as Record<string, unknown>;
         if (payload.eventType === 'INSERT') {
@@ -502,7 +505,7 @@ export default function FederationNotificationsPage() {
     // Payment updates
     const paymentCh = supabase
       .channel('fed-payments-watch')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'competition_entry_payments' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'competition_entry_payments' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         pulse('payments', 'Statut paiement modifié');
         const row = (payload.new ?? payload.old) as Record<string, unknown>;
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
@@ -529,7 +532,7 @@ export default function FederationNotificationsPage() {
     // Audit events
     const auditCh = supabase
       .channel('fed-audit-watch')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'audit_logs' }, (payload) => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'audit_logs' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         pulse('audit', `Audit: ${(payload.new as Record<string, unknown>).action_type as string}`);
         const synth = mapAuditRow(payload.new as Record<string, unknown>);
         setAlerts((prev) => [synth, ...prev]);

@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -494,7 +495,7 @@ export default function CentralNotificationInboxPage() {
     const supabase = createClient();
     const channel = supabase
       .channel('central-inbox-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload) => {
+       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         const n = payload.new as any;
         const meta = (() => {
           try {
@@ -531,7 +532,7 @@ export default function CentralNotificationInboxPage() {
         setNewAlertCount(c => c + 1);
         setTimeout(() => setNewAlertCount(c => Math.max(0, c - 1)), 5000);
       })
-      .subscribe((status) => {
+       .subscribe((status: string) => {
         setIsConnected(status === 'SUBSCRIBED');
       });
     return () => { supabase.removeChannel(channel); };
@@ -540,7 +541,7 @@ export default function CentralNotificationInboxPage() {
   // ── Alert actions ────────────────────────────────────────────────────────
   const handleAcknowledge = useCallback((id: string) => {
     setAlerts(prev => prev.map(a => a.id === id
-      ? { ...a, status: 'acknowledged', acknowledgedAt: new Date().toISOString(), acknowledgedBy: profile?.full_name || 'Utilisateur' }
+       ? { ...a, status: 'acknowledged', acknowledgedAt: new Date().toISOString(), acknowledgedBy: profile?.fullName || 'Utilisateur' }
       : a
     ));
   }, [profile]);
@@ -564,7 +565,7 @@ export default function CentralNotificationInboxPage() {
   const handleAcknowledgeAll = useCallback(() => {
     setAlerts(prev => prev.map(a =>
       a.status === 'unread' || a.status === 'read'
-        ? { ...a, status: 'acknowledged', acknowledgedAt: new Date().toISOString(), acknowledgedBy: profile?.full_name || 'Utilisateur' }
+         ? { ...a, status: 'acknowledged', acknowledgedAt: new Date().toISOString(), acknowledgedBy: profile?.fullName || 'Utilisateur' }
         : a
     ));
   }, [profile]);

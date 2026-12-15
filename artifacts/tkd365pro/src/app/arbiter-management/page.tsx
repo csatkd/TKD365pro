@@ -1417,7 +1417,7 @@ export default function ArbiterManagementPage() {
                                 <td className="py-3 px-3">
                                   <div className="flex items-center gap-2">
                                     <div className="font-medium text-slate-800">{(asgn.arbiter as any)?.full_name ?? '—'}</div>
-                                    {hasConflict && <AlertTriangle size={12} className="text-red-500" title="Conflit d'intérêt actif" />}
+                                    {hasConflict && <AlertTriangle size={12} className="text-red-500" role="img" aria-label="Conflit d'intérêt actif" />}
                                   </div>
                                   {(asgn.arbiter as any)?.certification_level && (
                                     <div className="text-xs text-slate-400">{(asgn.arbiter as any).certification_level}</div>

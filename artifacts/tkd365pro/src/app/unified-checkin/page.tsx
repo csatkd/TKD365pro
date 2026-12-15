@@ -43,6 +43,30 @@ interface AthleteEntry {
   category_confirmed?: boolean;
 }
 
+interface KyorugiRegistrationRow {
+  id: string;
+  competition_id: string;
+  athlete_name: string | null;
+  athlete_license: string | null;
+  club_name: string | null;
+  age_category: string | null;
+  weight_category: string | null;
+  belt_grade: string | null;
+  registration_status: string;
+  attendance_status: string | null;
+  attendance_checked_at: string | null;
+}
+
+interface PoomsaeRegistrationRow extends Omit<KyorugiRegistrationRow, 'weight_category'> {}
+
+interface WeighInRow {
+  license_no: string;
+  weigh_in_status: string | null;
+  declared_weight: number | null;
+  measured_weight: number | null;
+  category_confirmed: boolean | null;
+}
+
 interface OfflineAction {
   id: string;
   type: 'checkin' | 'weighin';
@@ -162,8 +186,15 @@ export default function UnifiedCheckinPage() {
           .in('registration_status', ['approved', 'pending'])
           .order('athlete_name');
         if (data) {
-          results.push(...data.map(r => ({
+           results.push(...(data as KyorugiRegistrationRow[]).map(r => ({
             ...r,
+             athlete_name: r.athlete_name ?? '',
+             athlete_license: r.athlete_license ?? '',
+             club_name: r.club_name ?? '',
+             age_category: r.age_category ?? undefined,
+             weight_category: r.weight_category ?? undefined,
+             belt_grade: r.belt_grade ?? undefined,
+             attendance_checked_at: r.attendance_checked_at ?? undefined,
             discipline: 'kyorugi' as const,
             attendance_status: (r.attendance_status as AttendanceStatus) || 'absent',
             weigh_in_status: 'pending' as WeighInStatus,
@@ -179,8 +210,14 @@ export default function UnifiedCheckinPage() {
           .in('registration_status', ['approved', 'pending'])
           .order('athlete_name');
         if (data) {
-          results.push(...data.map(r => ({
+           results.push(...(data as PoomsaeRegistrationRow[]).map(r => ({
             ...r,
+             athlete_name: r.athlete_name ?? '',
+             athlete_license: r.athlete_license ?? '',
+             club_name: r.club_name ?? '',
+             age_category: r.age_category ?? undefined,
+             belt_grade: r.belt_grade ?? undefined,
+             attendance_checked_at: r.attendance_checked_at ?? undefined,
             discipline: 'poomsae' as const,
             attendance_status: (r.attendance_status as AttendanceStatus) || 'absent',
             weigh_in_status: 'pending' as WeighInStatus,
@@ -197,14 +234,15 @@ export default function UnifiedCheckinPage() {
           .eq('competition_id', selectedComp)
           .in('license_no', kyorugiLicenses);
         if (wiData) {
-          const wiMap = new Map(wiData.map(w => [w.license_no, w]));
+           const wiRows = wiData as WeighInRow[];
+           const wiMap = new Map(wiRows.map(w => [w.license_no, w] as const));
           results.forEach(r => {
             if (r.discipline === 'kyorugi' && wiMap.has(r.athlete_license)) {
               const wi = wiMap.get(r.athlete_license)!;
               r.weigh_in_status = wi.weigh_in_status as WeighInStatus;
               r.declared_weight = wi.declared_weight;
               r.measured_weight = wi.measured_weight;
-              r.category_confirmed = wi.category_confirmed;
+              r.category_confirmed = wi.category_confirmed ?? undefined;
             }
           });
         }

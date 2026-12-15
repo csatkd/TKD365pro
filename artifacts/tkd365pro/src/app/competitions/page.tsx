@@ -567,9 +567,9 @@ function CompetitionModal({ mode, competition, onClose, onSaved }: ModalProps) {
 interface CardProps {
   competition: Competition;
   perms: typeof rolePermissions[RoleKey];
-  onView: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  onView: (competition: Competition) => void;
+  onEdit: (competition: Competition) => void;
+  onDelete: (competition: Competition) => void;
 }
 
 function CompetitionCard({ competition, perms, onView, onEdit, onDelete }: CardProps) {

@@ -469,10 +469,10 @@ export default function TournamentBracketsPage() {
         matches: cat.matches.map(m => m.id === matchId ? { ...m, ...updates } : m),
       };
     }));
-    setSelectedCategory(prev => ({
+    setSelectedCategory(prev => prev ? ({
       ...prev,
       matches: prev.matches.map(m => m.id === matchId ? { ...m, ...updates } : m),
-    }));
+    }) : prev);
     setLastUpdated(new Date());
     addToast({ type: 'success', message: 'Résultat enregistré avec succès' });
   }, [selectedCategory.id, addToast]);
@@ -488,6 +488,7 @@ export default function TournamentBracketsPage() {
       return { ...cat, poomsae_scores: updated };
     }));
     setSelectedCategory(prev => {
+      if (!prev) return prev;
       const updated = (prev.poomsae_scores || []).map(ps =>
         ps.id === entryId ? { ...ps, scores, final_score: avg } : ps
       ).sort((a, b) => b.final_score - a.final_score).map((ps, i) => ({ ...ps, rank: i + 1 }));
@@ -505,6 +506,7 @@ export default function TournamentBracketsPage() {
       return { ...cat, athletes: shuffled };
     }));
     setSelectedCategory(prev => {
+      if (!prev) return prev;
       const shuffled = [...prev.athletes].sort(() => Math.random() - 0.5).map((a, i) => ({ ...a, seed: i + 1 }));
       return { ...prev, athletes: shuffled };
     });
@@ -529,6 +531,7 @@ export default function TournamentBracketsPage() {
       return { ...cat, athletes: sorted };
     }));
     setSelectedCategory(prev => {
+      if (!prev) return prev;
       const sorted = [...prev.athletes].sort((a, b) => a.seed - b.seed);
       const idx = sorted.findIndex(a => a.id === athleteId);
       if (direction === 'up' && idx > 0) {

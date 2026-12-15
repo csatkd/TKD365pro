@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { Shield, Search, Filter, Download, RefreshCw, User, Key, FileText, Globe, Settings, AlertTriangle, CheckCircle, Clock, Calendar, Eye, ChevronLeft, ChevronRight, X, Info } from 'lucide-react';
@@ -234,7 +235,7 @@ export default function AdminAuditTrailPage() {
     const supabase = createClient();
     const channel = supabase
       .channel('admin_audit_events_realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_audit_events' }, (payload) => {
+       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'admin_audit_events' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         const row = payload.new as any;
         const newEntry: AuditEntry = {
           id: row.id,

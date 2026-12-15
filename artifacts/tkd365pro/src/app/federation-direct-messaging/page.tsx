@@ -54,6 +54,18 @@ interface ReadReceipt {
   user_profiles?: UserProfile;
 }
 
+interface ConversationIdRow {
+  conversation_id: string;
+}
+
+interface ConversationQueryRow extends Omit<Conversation, 'participants' | 'last_message' | 'unread_count'> {
+  conversation_participants: ConversationParticipant[];
+}
+
+interface MessageQueryRow extends Omit<Message, 'read_receipts'> {
+  message_read_receipts?: ReadReceipt[] | null;
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 const roleLabels: Record<string, string> = {
   federation: 'Fédération',
@@ -336,10 +348,10 @@ function ReadReceiptIndicator({ message, currentUserId, participants }: ReadRece
   const totalOthers = otherParticipants.length;
 
   if (readCount === 0) {
-    return <Check size={12} className="text-slate-400" title="Envoyé" />;
+    return <Check size={12} className="text-slate-400" role="img" aria-label="Envoyé" />;
   }
   if (readCount >= totalOthers && totalOthers > 0) {
-    return <CheckCheck size={12} className="text-blue-500" title="Lu par tous" />;
+    return <CheckCheck size={12} className="text-blue-500" role="img" aria-label="Lu par tous" />;
   }
   return (
     <span className="flex items-center gap-0.5">
@@ -374,8 +386,15 @@ export default function FederationDirectMessagingPage() {
   // Load current user profile
   useEffect(() => {
     if (!user?.id) return;
-    supabase.from('user_profiles').select('id, full_name, role, tkd_code').eq('id', user.id).single()
-      .then(({ data }) => { if (data) setCurrentUser(data); });
+    const loadCurrentUser = async () => {
+      const { data } = await supabase
+        .from('user_profiles')
+        .select('id, full_name, role, tkd_code')
+        .eq('id', user.id)
+        .single();
+      if (data) setCurrentUser(data as UserProfile);
+    };
+    void loadCurrentUser();
   }, [user?.id, supabase]);
 
   // Load conversations
@@ -390,7 +409,7 @@ export default function FederationDirectMessagingPage() {
 
       if (!convIds || convIds.length === 0) { setConversations([]); setLoadingConvs(false); return; }
 
-      const ids = convIds.map((c) => c.conversation_id);
+      const ids = (convIds as ConversationIdRow[]).map((c) => c.conversation_id);
       const { data: convs } = await supabase
         .from('conversations')
         .select(`id, title, conversation_type, created_by, last_message_at, created_at,
@@ -404,7 +423,7 @@ export default function FederationDirectMessagingPage() {
 
       // Fetch last message for each conversation
       const convsWithMeta = await Promise.all(
-        convs.map(async (conv) => {
+        (convs as ConversationQueryRow[]).map(async (conv) => {
           const { data: lastMsg } = await supabase
             .from('messages')
             .select('id, content, sender_id, created_at, msg_status')
@@ -456,9 +475,9 @@ export default function FederationDirectMessagingPage() {
         .eq('conversation_id', convId)
         .order('created_at', { ascending: true });
 
-      setMessages((msgs || []).map((m) => ({
+      setMessages(((msgs || []) as MessageQueryRow[]).map((m) => ({
         ...m,
-        read_receipts: (m as any).message_read_receipts || [],
+        read_receipts: m.message_read_receipts || [],
       })));
 
       // Load participants
@@ -470,7 +489,7 @@ export default function FederationDirectMessagingPage() {
 
       // Mark messages as read
       if (user?.id) {
-        const unreadMsgIds = (msgs || [])
+        const unreadMsgIds = ((msgs || []) as MessageQueryRow[])
           .filter((m) => m.sender_id !== user.id)
           .map((m) => m.id);
 

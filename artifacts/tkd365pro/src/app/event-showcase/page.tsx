@@ -4,7 +4,6 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { alertCompetitionRegistrationConfirmation } from '@/lib/emailAlerts';
 import { Trophy, Calendar, MapPin, Users, Clock, CheckCircle2, AlertCircle, Swords, Star, Layers, ChevronDown, ChevronUp, X, Search, UserPlus, Shield, ArrowRight, Filter, Tag, Loader2, Info, Phone, Mail, User, Building2, ChevronRight } from 'lucide-react';
-import Icon from '@/components/ui/AppIcon';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -43,6 +42,37 @@ interface Category {
   max_weight?: number;
   max_participants?: number;
   current_participants?: number;
+}
+
+interface CompetitionQueryRow {
+  id: string;
+  name: string | null;
+  comp_type: string | null;
+  status: string | null;
+  date_start: string | null;
+  date_end: string | null;
+  location: string | null;
+  city: string | null;
+  level: string | null;
+  capacity: number | null;
+  participants_count: number | null;
+  registration_deadline: string | null;
+  description: string | null;
+  organizer: string | null;
+  entry_fee: number | null;
+}
+
+interface CategoryQueryRow {
+  id: string;
+  competition_id: string;
+  name: string;
+  gender: string | null;
+  age_group: string | null;
+  weight_class: string | null;
+  min_weight: number | null;
+  max_weight: number | null;
+  max_participants: number | null;
+  current_participants: number | null;
 }
 
 interface RegistrationForm {
@@ -282,6 +312,7 @@ function RegistrationModal({
 
   const compType = competition.comp_type || 'Kyorugi';
   const cfg = typeConfig[compType] || typeConfig['Kyorugi'];
+  const TypeIcon = cfg.icon;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
@@ -291,7 +322,7 @@ function RegistrationModal({
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <Icon icon={cfg.icon} size={16} className={cfg.color} />
+                <TypeIcon size={16} className={cfg.color} />
                 <span className={`text-xs font-semibold uppercase tracking-wide ${cfg.color}`}>{cfg.label}</span>
               </div>
               <h2 className="text-lg font-bold text-navy-900 leading-tight">{competition.name}</h2>
@@ -559,6 +590,7 @@ function CompetitionCard({
   const [expanded, setExpanded] = useState(false);
   const compType = competition.comp_type || 'Kyorugi';
   const cfg = typeConfig[compType] || typeConfig['Kyorugi'];
+  const TypeIcon = cfg.icon;
   const compStatus = getCompStatus(competition);
   const regStatus = getRegStatus(competition);
   const statusCfg = statusConfig[compStatus];
@@ -577,7 +609,7 @@ function CompetitionCard({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5 flex-wrap">
               <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${cfg.bg} ${cfg.color}`}>
-                <Icon icon={cfg.icon} size={12} />
+                <TypeIcon size={12} />
                 {cfg.label}
               </span>
               <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${statusCfg.bg} ${statusCfg.color}`}>
@@ -715,22 +747,22 @@ export default function EventShowcasePage() {
           .order('date_start', { ascending: true });
         if (compsErr) throw compsErr;
 
-        const compList: Competition[] = (comps || []).map(c => ({
+        const compList: Competition[] = ((comps ?? []) as CompetitionQueryRow[]).map(c => ({
           id: c.id,
-          name: c.name,
+          name: c.name ?? '',
           comp_type: c.comp_type || 'Kyorugi',
           status: c.status || 'à venir',
-          date_start: c.date_start,
-          date_end: c.date_end,
-          location: c.location,
-          city: c.city,
-          level: c.level,
+          date_start: c.date_start ?? '',
+          date_end: c.date_end ?? undefined,
+          location: c.location ?? undefined,
+          city: c.city ?? undefined,
+          level: c.level ?? undefined,
           capacity: c.capacity || 0,
           participants_count: c.participants_count || 0,
-          registration_deadline: c.registration_deadline,
-          description: c.description,
-          organizer: c.organizer,
-          entry_fee: c.entry_fee,
+          registration_deadline: c.registration_deadline ?? undefined,
+          description: c.description ?? undefined,
+          organizer: c.organizer ?? undefined,
+          entry_fee: c.entry_fee ?? undefined,
         }));
         setCompetitions(compList);
 
@@ -741,9 +773,18 @@ export default function EventShowcasePage() {
             .select('id, competition_id, name, gender, age_group, weight_class, min_weight:weight_min, max_weight:weight_max, max_participants, current_participants')
             .in('competition_id', ids);
           const map: Record<string, Category[]> = {};
-          (cats || []).forEach(cat => {
+          ((cats ?? []) as CategoryQueryRow[]).forEach(cat => {
             if (!map[cat.competition_id]) map[cat.competition_id] = [];
-            map[cat.competition_id].push(cat);
+            map[cat.competition_id].push({
+              ...cat,
+              gender: cat.gender ?? undefined,
+              age_group: cat.age_group ?? undefined,
+              weight_class: cat.weight_class ?? undefined,
+              min_weight: cat.min_weight ?? undefined,
+              max_weight: cat.max_weight ?? undefined,
+              max_participants: cat.max_participants ?? undefined,
+              current_participants: cat.current_participants ?? undefined,
+            });
           });
           setCategoriesMap(map);
         }
@@ -810,15 +851,18 @@ export default function EventShowcasePage() {
               { label: 'Compétitions à venir', value: competitions.filter(c => getCompStatus(c) !== 'terminée').length, icon: Calendar },
               { label: 'Inscriptions ouvertes', value: competitions.filter(c => getRegStatus(c) === 'ouvertes').length, icon: UserPlus },
               { label: 'Catégories disponibles', value: Object.values(categoriesMap).flat().length, icon: Tag },
-            ].map(stat => (
-              <div key={stat.label} className="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-4 py-3">
-                <Icon icon={stat.icon} size={18} className="text-primary-400" />
-                <div>
-                  <p className="text-xl font-bold text-white">{stat.value}</p>
-                  <p className="text-xs text-navy-300">{stat.label}</p>
+            ].map(stat => {
+              const StatIcon = stat.icon;
+              return (
+                <div key={stat.label} className="flex items-center gap-3 bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-4 py-3">
+                  <StatIcon size={18} className="text-primary-400" />
+                  <div>
+                    <p className="text-xl font-bold text-white">{stat.value}</p>
+                    <p className="text-xs text-navy-300">{stat.label}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

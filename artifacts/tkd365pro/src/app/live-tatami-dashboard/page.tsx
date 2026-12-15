@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -77,6 +78,10 @@ interface RefereeAssignment {
   location: string | null;
   referee_name?: string;
   tatami_number?: number | null;
+}
+
+interface QueryRowsResult<T> {
+  data: T[] | null;
 }
 
 type ViewMode = 'grid' | 'list';
@@ -462,8 +467,9 @@ export default function LiveTatamiDashboardPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+  const profileRole = profile?.role as string | undefined;
   const isCoordinator = roleView === 'coordinator' &&
-    (profile?.role === 'federation' || profile?.role === 'ligue' || profile?.role === 'staff' || !profile?.role);
+    (profileRole === 'federation' || profileRole === 'ligue' || profileRole === 'staff' || !profileRole);
 
   // Online/offline
   useEffect(() => {
@@ -554,7 +560,7 @@ export default function LiveTatamiDashboardPage() {
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'tatami_sessions',
         filter: `competition_id=eq.${selectedCompId}`,
-      }, (payload) => {
+      }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         const updated = payload.new as TatamiSession;
         setSessions(prev => {
           const idx = prev.findIndex(s => s.id === updated.id);
@@ -580,7 +586,7 @@ export default function LiveTatamiDashboardPage() {
         .select('*')
         .eq('competition_id', selectedCompId)
         .order('scheduled_time')
-        .then(({ data }) => { if (data) setMatchSlots(data as MatchSlot[]); });
+         .then(({ data }: QueryRowsResult<MatchSlot>) => { if (data) setMatchSlots(data); });
       setLastSync(new Date());
       setRealtimePulse(true);
       setTimeout(() => setRealtimePulse(false), 1200);
@@ -590,7 +596,7 @@ export default function LiveTatamiDashboardPage() {
       supabase.from('referee_assignments')
         .select('id, competition_id, referee_role, assignment_status, match_date, location, tatami_number')
         .eq('competition_id', selectedCompId)
-        .then(({ data }) => { if (data) setRefereeAssignments(data as RefereeAssignment[]); });
+         .then(({ data }: QueryRowsResult<RefereeAssignment>) => { if (data) setRefereeAssignments(data); });
       setLastSync(new Date());
       setRealtimePulse(true);
       setTimeout(() => setRealtimePulse(false), 1200);
@@ -602,11 +608,11 @@ export default function LiveTatamiDashboardPage() {
         .select('*')
         .eq('competition_id', selectedCompId)
         .order('tatami_number')
-        .then(({ data }) => {
+         .then(({ data }: QueryRowsResult<TatamiSession>) => {
           if (data) {
-            setSessions(data as TatamiSession[]);
+            setSessions(data);
             const timers: Record<string, number> = {};
-            (data as TatamiSession[]).forEach(s => { timers[s.id] = s.time_remaining_secs; });
+            data.forEach(s => { timers[s.id] = s.time_remaining_secs; });
             setLocalTimers(prev => ({ ...prev, ...timers }));
           }
         });
@@ -633,7 +639,7 @@ export default function LiveTatamiDashboardPage() {
           .select('*')
           .eq('competition_id', selectedCompId)
           .order('scheduled_time')
-          .then(({ data }) => { if (data) setMatchSlots(data as MatchSlot[]); });
+           .then(({ data }: QueryRowsResult<MatchSlot>) => { if (data) setMatchSlots(data); });
         setLastSync(new Date());
         setRealtimePulse(true);
         setTimeout(() => setRealtimePulse(false), 1200);
@@ -652,7 +658,7 @@ export default function LiveTatamiDashboardPage() {
           .select('id, competition_id, category, result, rank_position')
           .eq('competition_id', selectedCompId)
           .limit(200)
-          .then(({ data }) => { if (data) setAthleteEntries(data as AthleteEntry[]); });
+           .then(({ data }: QueryRowsResult<AthleteEntry>) => { if (data) setAthleteEntries(data); });
         setLastSync(new Date());
         setRealtimePulse(true);
         setTimeout(() => setRealtimePulse(false), 1200);
@@ -671,7 +677,7 @@ export default function LiveTatamiDashboardPage() {
           .select('id, competition_id, category, result, rank_position')
           .eq('competition_id', selectedCompId)
           .limit(200)
-          .then(({ data }) => { if (data) setAthleteEntries(data as AthleteEntry[]); });
+           .then(({ data }: QueryRowsResult<AthleteEntry>) => { if (data) setAthleteEntries(data); });
         setLastSync(new Date());
         setRealtimePulse(true);
         setTimeout(() => setRealtimePulse(false), 1200);

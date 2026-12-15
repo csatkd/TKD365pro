@@ -268,19 +268,14 @@ export default function ClubStaffAthletesPage() {
           .eq('id', resolvedClubId)
           .single();
         resolvedClubName = clubData?.name ?? '';
-      } else if (profile?.club) {
-        const { data: clubData } = await supabase
-          .from('clubs')
-          .select('id,name')
-          .ilike('name', `%${profile.club}%`)
-          .limit(1)
-          .single();
-        resolvedClubId = clubData?.id ?? null;
-        resolvedClubName = clubData?.name ?? profile.club;
+      }
+      if (!resolvedClubId) {
+        setError('Aucun club n’est associé à ce compte.');
+        return;
       }
 
       setClubId(resolvedClubId);
-      setClubName(resolvedClubName || profile?.club || profile?.fullName || '');
+      setClubName(resolvedClubName);
 
       // Fetch athletes for this club
       let athleteQuery = supabase
@@ -288,18 +283,8 @@ export default function ClubStaffAthletesPage() {
         .select('id,name,license_no,belt,gender,age,weight,category,status,license_status,license_expiry_date,phone,email,club,created_at')
         .order('name', { ascending: true });
 
-      if (resolvedClubId) {
-        // Try by club_id if column exists, fallback to name match
-        const { data: athletesById } = await supabase
-          .from('athletes')
-          .select('id,name,license_no,belt,gender,age,weight,category,status,license_status,license_expiry_date,phone,email,club,created_at')
-          .eq('club', resolvedClubName)
-          .order('name', { ascending: true });
-        setAthletes((athletesById ?? []) as Athlete[]);
-      } else {
-        const { data: athletesData } = await athleteQuery;
-        setAthletes((athletesData ?? []) as Athlete[]);
-      }
+      const { data: athletesByClub } = await athleteQuery.eq('club', resolvedClubName);
+      setAthletes((athletesByClub ?? []) as Athlete[]);
 
       // Fetch competitions
       const { data: compsData } = await supabase

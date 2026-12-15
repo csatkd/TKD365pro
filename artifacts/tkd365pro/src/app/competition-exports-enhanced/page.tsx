@@ -23,6 +23,14 @@ interface Competition {
   location: string;
 }
 
+interface CompetitionQueryRow {
+  id: string;
+  name: string | null;
+  discipline: string | null;
+  start_date: string | null;
+  location: string | null;
+}
+
 interface ScheduleRow {
   tatami: string;
   heure: string;
@@ -435,7 +443,7 @@ export default function CompetitionExportsEnhancedPage() {
   const { profile } = useAuth();
   const { addToast, toasts, removeToast } = useToast();
   const showToast = useCallback((msg: string, type: 'success' | 'error' | 'warning') => addToast(type, msg), [addToast]);
-  const perms = getPermissions(profile?.role, profile?.is_super_admin);
+  const perms = getPermissions(profile?.role, profile?.isSuperAdmin);
   const canAccess = perms.canAccessAdminGroup || perms.canExportData;
 
   const [activeTab, setActiveTab] = useState<TabId>('schedule');
@@ -467,14 +475,14 @@ export default function CompetitionExportsEnhancedPage() {
       .from('competitions')
       .select('id, name, discipline:comp_type, start_date:date_start, location')
       .order('date_start', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: { data: CompetitionQueryRow[] | null; error: unknown }) => {
         if (error) {
           setCompetitions([]);
           return;
         }
-        const mapped: Competition[] = (data ?? []).map((c: any) => ({
+        const mapped: Competition[] = (data ?? []).map(c => ({
           id: c.id,
-          name: c.name,
+          name: c.name ?? '',
           discipline: c.discipline ?? '—',
           date: c.start_date ? new Date(c.start_date).toLocaleDateString('fr-FR') : '—',
           location: c.location ?? '—',

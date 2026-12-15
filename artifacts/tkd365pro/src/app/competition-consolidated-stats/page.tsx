@@ -62,6 +62,42 @@ interface FinancialStat {
   status: 'paid' | 'pending' | 'overdue';
 }
 
+interface RegistrationStatusRow {
+  status: string | null;
+}
+
+interface FinalResultRow {
+  medal: string | null;
+  athlete_name: string | null;
+  club_name: string | null;
+}
+
+interface MatchStatusRow {
+  status: string | null;
+}
+
+interface IncidentStatusRow {
+  status: string | null;
+}
+
+interface ForfeitStatusRow {
+  forfeit_status: string | null;
+}
+
+interface ClubStandingRow {
+  club_name: string | null;
+  gold_medals: number | null;
+  silver_medals: number | null;
+  bronze_medals: number | null;
+  total_medals: number | null;
+  total_points: number | null;
+}
+
+interface FinancialRow {
+  amount: number | null;
+  status: string | null;
+}
+
 interface ConsolidatedStats {
   competition: Competition | null;
   participation: DisciplineParticipation[];
@@ -364,9 +400,9 @@ export default function CompetitionConsolidatedStatsPage() {
         supabase.from('casse_registrations').select('id, status:registration_status').eq('competition_id', compId),
       ]);
 
-      const kyorugiData = kyorugiRes.data ?? [];
-      const poomsaeData = poomsaeRes.data ?? [];
-      const casseData = casseRes.data ?? [];
+      const kyorugiData = (kyorugiRes.data ?? []) as RegistrationStatusRow[];
+      const poomsaeData = (poomsaeRes.data ?? []) as RegistrationStatusRow[];
+      const casseData = (casseRes.data ?? []) as RegistrationStatusRow[];
 
       // Categories count
       const [catKy, catPo, catCa] = await Promise.all([
@@ -405,12 +441,18 @@ export default function CompetitionConsolidatedStatsPage() {
         supabase.from('poomsae_final_results').select('medal, athlete_name, club_name:athlete_club').eq('competition_id', compId),
         supabase.from('casse_final_results').select('medal, athlete_name, club_name:athlete_club').eq('competition_id', compId),
       ]);
+      const kyorugiFinals = (kyFinal.data ?? []) as FinalResultRow[];
+      const poomsaeFinals = (poFinal.data ?? []) as FinalResultRow[];
+      const casseFinals = (caFinal.data ?? []) as FinalResultRow[];
 
       const [kyMatches, poMatches, caMatches] = await Promise.all([
         supabase.from('kyorugi_match_pairings').select('id, status').eq('competition_id', compId),
         supabase.from('poomsae_match_pairings').select('id, status').eq('competition_id', compId),
         supabase.from('casse_match_pairings').select('id, status').eq('competition_id', compId),
       ]);
+      const kyorugiMatches = (kyMatches.data ?? []) as MatchStatusRow[];
+      const poomsaeMatches = (poMatches.data ?? []) as MatchStatusRow[];
+      const casseMatches = (caMatches.data ?? []) as MatchStatusRow[];
 
       const buildResultSummary = (
         disc: string,
@@ -437,9 +479,9 @@ export default function CompetitionConsolidatedStatsPage() {
       };
 
       const results: ResultSummary[] = [
-        buildResultSummary('kyorugi', kyFinal.data ?? [], kyMatches.data ?? []),
-        buildResultSummary('poomsae', poFinal.data ?? [], poMatches.data ?? []),
-        buildResultSummary('casse', caFinal.data ?? [], caMatches.data ?? []),
+        buildResultSummary('kyorugi', kyorugiFinals, kyorugiMatches),
+        buildResultSummary('poomsae', poomsaeFinals, poomsaeMatches),
+        buildResultSummary('casse', casseFinals, casseMatches),
       ];
 
       // Incidents
@@ -448,25 +490,28 @@ export default function CompetitionConsolidatedStatsPage() {
         supabase.from('athlete_forfeits').select('id, forfeit_status').eq('competition_id', compId),
         supabase.from('competition_protests').select('id, status').eq('competition_id', compId),
       ]);
+      const medicalIncidentRows = (medIncidents.data ?? []) as IncidentStatusRow[];
+      const forfeitRows = (forfeits.data ?? []) as ForfeitStatusRow[];
+      const protestRows = (protests.data ?? []) as IncidentStatusRow[];
 
       const incidents: IncidentStat[] = [
         {
           type: 'Incidents médicaux',
-          count: medIncidents.data?.length ?? 0,
-          resolved: medIncidents.data?.filter(i => i.status === 'resolved' || i.status === 'closed').length ?? 0,
-          pending: medIncidents.data?.filter(i => i.status === 'open' || i.status === 'active').length ?? 0,
+          count: medicalIncidentRows.length,
+          resolved: medicalIncidentRows.filter(i => i.status === 'resolved' || i.status === 'closed').length,
+          pending: medicalIncidentRows.filter(i => i.status === 'open' || i.status === 'active').length,
         },
         {
           type: 'Forfaits / Absences',
-          count: forfeits.data?.length ?? 0,
-          resolved: forfeits.data?.filter(f => f.forfeit_status === 'resolved' || f.forfeit_status === 'bracket_advanced').length ?? 0,
-          pending: forfeits.data?.filter(f => f.forfeit_status === 'pending').length ?? 0,
+          count: forfeitRows.length,
+          resolved: forfeitRows.filter(f => f.forfeit_status === 'resolved' || f.forfeit_status === 'bracket_advanced').length,
+          pending: forfeitRows.filter(f => f.forfeit_status === 'pending').length,
         },
         {
           type: 'Protestations / Litiges',
-          count: protests.data?.length ?? 0,
-          resolved: protests.data?.filter(p => p.status === 'resolved' || p.status === 'closed').length ?? 0,
-          pending: protests.data?.filter(p => p.status === 'open' || p.status === 'pending').length ?? 0,
+          count: protestRows.length,
+          resolved: protestRows.filter(p => p.status === 'resolved' || p.status === 'closed').length,
+          pending: protestRows.filter(p => p.status === 'open' || p.status === 'pending').length,
         },
       ];
 
@@ -479,8 +524,9 @@ export default function CompetitionConsolidatedStatsPage() {
         .limit(20);
 
       let clubRankings: ClubRanking[] = [];
-      if (clubStandingsRes.data && clubStandingsRes.data.length > 0) {
-        clubRankings = clubStandingsRes.data.map((c, i) => ({
+      const clubStandingRows = (clubStandingsRes.data ?? []) as ClubStandingRow[];
+      if (clubStandingRows.length > 0) {
+        clubRankings = clubStandingRows.map((c, i) => ({
           rank: i + 1,
           club_name: c.club_name ?? '—',
           gold: c.gold_medals ?? 0,
@@ -493,9 +539,9 @@ export default function CompetitionConsolidatedStatsPage() {
       } else {
         // Fallback: compute from final results
         const allFinals = [
-          ...(kyFinal.data ?? []).map(f => ({ ...f, discipline: 'kyorugi' })),
-          ...(poFinal.data ?? []).map(f => ({ ...f, discipline: 'poomsae' })),
-          ...(caFinal.data ?? []).map(f => ({ ...f, discipline: 'casse' })),
+          ...kyorugiFinals.map(f => ({ ...f, discipline: 'kyorugi' })),
+          ...poomsaeFinals.map(f => ({ ...f, discipline: 'poomsae' })),
+          ...casseFinals.map(f => ({ ...f, discipline: 'casse' })),
         ];
         const clubMap: Record<string, ClubRanking> = {};
         allFinals.forEach(f => {
@@ -517,8 +563,8 @@ export default function CompetitionConsolidatedStatsPage() {
         supabase.from('participation_fees').select('amount:amount_due, status:payment_status').eq('event_id', compId),
       ]);
 
-      const invoices = invoicesRes.data ?? [];
-      const fees = feesRes.data ?? [];
+      const invoices = (invoicesRes.data ?? []) as FinancialRow[];
+      const fees = (feesRes.data ?? []) as FinancialRow[];
 
       const financial: FinancialStat[] = [
         {

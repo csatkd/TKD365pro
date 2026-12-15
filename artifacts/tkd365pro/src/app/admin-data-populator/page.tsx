@@ -291,7 +291,7 @@ export default function AdminDataPopulatorPage() {
   });
 
   const actorId = user?.id ?? null;
-  const actorName = profile?.full_name ?? user?.email ?? 'Admin';
+  const actorName = profile?.fullName ?? user?.email ?? 'Admin';
   const actorEmail = user?.email ?? '';
 
   // ── Fetch run logs ──────────────────────────────────────────────────────────

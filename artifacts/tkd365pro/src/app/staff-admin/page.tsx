@@ -419,9 +419,9 @@ export default function StaffAdminPage() {
       supabase.from('clubs').select('id'),
       supabase.from('user_profiles').select('id').eq('role', 'athlete'),
     ]);
-    const evData = evRes.data ?? [];
-    const feesData = feesRes.data ?? [];
-    const usersData = usersRes.data ?? [];
+    const evData = (evRes.data ?? []) as Pick<TkdEvent, 'event_status'>[];
+    const feesData = (feesRes.data ?? []) as Pick<ParticipationFee, 'amount_due' | 'amount_paid' | 'payment_status'>[];
+    const usersData = (usersRes.data ?? []) as Pick<UserProfile, 'is_active'>[];
     setStats({
       totalEvents: evData.length,
       activeEvents: evData.filter(e => e.event_status === 'en cours' || e.event_status === 'publié').length,

@@ -391,7 +391,7 @@ export default function FederationTournamentBracketsPage() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'bracket_athlete_seeds' }, () => {
         loadPools(selectedCompId);
       })
-      .subscribe((status) => {
+      .subscribe((status: string) => {
         setRealtimeStatus(status === 'SUBSCRIBED' ? 'connected' : 'disconnected');
       });
     return () => { supabase.removeChannel(channel); };

@@ -108,6 +108,21 @@ interface NewCandidateForm {
   last_exam_date: string;
 }
 
+interface SessionCandidateCountRow {
+  session_id: string;
+}
+
+interface CandidateCertificateRow {
+  id: string;
+  full_name: string;
+  email: string | null;
+  current_belt: string | null;
+  licence_no: string | null;
+  club_name: string | null;
+  date_of_birth: string | null;
+  eligibility_status: string | null;
+}
+
 interface ApprovedGradePassage {
   id: string;
   candidate_name: string;
@@ -294,17 +309,18 @@ export default function ExamSessionsPage() {
       .order('exam_date', { ascending: true });
     if (error) { showToast(error.message, 'error'); }
     else {
-      const ids = (data || []).map(s => s.id);
+      const sessionRows = (data ?? []) as ExamSession[];
+      const ids = sessionRows.map(s => s.id);
       if (ids.length > 0) {
         const { data: counts } = await supabase
           .from('exam_session_candidates')
           .select('session_id')
           .in('session_id', ids);
         const countMap: Record<string, number> = {};
-        (counts || []).forEach(c => { countMap[c.session_id] = (countMap[c.session_id] || 0) + 1; });
-        setSessions((data || []).map(s => ({ ...s, candidate_count: countMap[s.id] || 0 })));
+        ((counts ?? []) as SessionCandidateCountRow[]).forEach(c => { countMap[c.session_id] = (countMap[c.session_id] || 0) + 1; });
+        setSessions(sessionRows.map(s => ({ ...s, candidate_count: countMap[s.id] || 0 })));
       } else {
-        setSessions(data || []);
+        setSessions(sessionRows);
       }
     }
     setLoading(false);
@@ -588,7 +604,7 @@ export default function ExamSessionsPage() {
           .select('id, full_name, email, current_belt, licence_no, club_name, date_of_birth')
           .eq('session_id', selectedSession.id);
 
-        const eligibleCandidates = (sessionCandidates || []).filter(
+        const eligibleCandidates = ((sessionCandidates ?? []) as CandidateCertificateRow[]).filter(
           (c) => c.email && c.eligibility_status !== 'inéligible'
         );
 

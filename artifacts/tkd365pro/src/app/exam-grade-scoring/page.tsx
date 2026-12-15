@@ -84,6 +84,26 @@ interface CandidateScoreState {
   saved: boolean;
 }
 
+interface ScoreEntryRow {
+  id: string;
+  judge_name: string;
+  technique_score: number | string;
+  presentation_score: number | string;
+  difficulty_score: number | string;
+  total_score: number | string | null;
+  notes: string | null;
+}
+
+interface DeductionRow {
+  id: string;
+  deduction_type: string;
+  deduction_value: number | string;
+  reason: string | null;
+}
+
+type ExamCandidateLabel = Pick<ExamCandidate, 'id' | 'full_name' | 'current_belt'>;
+type DeductionIdRow = Pick<Deduction, 'id'> & { id: string };
+
 const DEDUCTION_TYPES = [
   'Chute',
   'Sortie de zone',
@@ -312,7 +332,7 @@ export default function ExamGradeScoringPage() {
         .maybeSingle(),
     ]);
 
-    const entries: ScoreEntry[] = (entriesRes.data ?? []).map(e => ({
+    const entries: ScoreEntry[] = ((entriesRes.data ?? []) as ScoreEntryRow[]).map(e => ({
       id: e.id,
       judge_name: e.judge_name,
       technique_score: Number(e.technique_score),
@@ -322,7 +342,7 @@ export default function ExamGradeScoringPage() {
       notes: e.notes ?? '',
     }));
 
-    const deductions: Deduction[] = (deductionsRes.data ?? []).map(d => ({
+    const deductions: Deduction[] = ((deductionsRes.data ?? []) as DeductionRow[]).map(d => ({
       id: d.id,
       deduction_type: d.deduction_type,
       deduction_value: Number(d.deduction_value),
@@ -392,14 +412,16 @@ export default function ExamGradeScoringPage() {
 
     if (!rankData || rankData.length === 0) { setRankings([]); return; }
 
-    const candidateIds = rankData.map(r => r.candidate_id);
+    const rankingRows = rankData as FinalRanking[];
+    const candidateIds = rankingRows.map(r => r.candidate_id);
     const { data: candData } = await supabase
       .from('exam_session_candidates')
       .select('id, full_name, current_belt')
       .in('id', candidateIds);
 
-    const candMap = new Map((candData ?? []).map(c => [c.id, c]));
-    setRankings(rankData.map(r => ({
+    const candidateRows = (candData ?? []) as ExamCandidateLabel[];
+    const candMap = new Map<string, ExamCandidateLabel>(candidateRows.map(c => [c.id, c]));
+    setRankings(rankingRows.map(r => ({
       ...r,
       overall_score: Number(r.overall_score),
       full_name: candMap.get(r.candidate_id)?.full_name ?? '—',
@@ -518,7 +540,9 @@ export default function ExamGradeScoringPage() {
         .eq('session_id', selectedSession.id)
         .eq('candidate_id', selectedCandidate.id)
         .eq('round_number', activeRound);
-      const toDelete = (dbDeductions ?? []).filter(d => !existingDeductionIds.includes(d.id)).map(d => d.id);
+      const toDelete = ((dbDeductions ?? []) as DeductionIdRow[])
+        .filter(d => !existingDeductionIds.includes(d.id))
+        .map(d => d.id);
       if (toDelete.length > 0) {
         await supabase.from('exam_score_deductions').delete().in('id', toDelete);
       }

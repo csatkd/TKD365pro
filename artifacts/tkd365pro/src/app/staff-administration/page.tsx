@@ -62,6 +62,53 @@ interface AuditEntry {
   createdAt: string;
 }
 
+interface StaffProfileRow {
+  id: string;
+  email: string;
+  full_name: string | null;
+  tkd_code: string | null;
+  role: string;
+  is_active: boolean | null;
+  is_admin: boolean | null;
+  created_at: string;
+  club_id: string | null;
+  ligue_id: string | null;
+}
+
+interface InvitationQueryRow {
+  id: string;
+  email: string;
+  role: string;
+  invited_by: string | null;
+  status: string;
+  message: string | null;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string;
+}
+
+interface PermissionQueryRow {
+  id: string;
+  role_id: string;
+  module_key: string;
+  can_view: boolean | null;
+  can_create: boolean | null;
+  can_edit: boolean | null;
+  can_delete: boolean | null;
+}
+
+interface AuditQueryRow {
+  id: string;
+  user_name: string | null;
+  user_role: string | null;
+  action_type: string | null;
+  entity_type: string | null;
+  entity_name: string | null;
+  description: string | null;
+  status: string | null;
+  created_at: string;
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const ROLES: { value: FederationRole; label: string; color: string }[] = [
@@ -346,7 +393,7 @@ export default function StaffAdministrationPage() {
       .select('id, email, full_name, tkd_code, role, is_active, is_admin, created_at, club_id, ligue_id')
       .order('created_at', { ascending: false });
     if (!error && data) {
-      const mapped: StaffMember[] = data.map(d => ({
+      const mapped: StaffMember[] = (data as StaffProfileRow[]).map(d => ({
         id: d.id,
         email: d.email,
         fullName: d.full_name ?? '',
@@ -377,7 +424,7 @@ export default function StaffAdministrationPage() {
       .select('id, email, role, invited_by, status, message, expires_at, accepted_at, created_at')
       .order('created_at', { ascending: false });
     if (!error && data) {
-      const mapped: Invitation[] = data.map(d => ({
+      const mapped: Invitation[] = (data as InvitationQueryRow[]).map(d => ({
         id: d.id,
         email: d.email,
         role: d.role as FederationRole,
@@ -402,7 +449,7 @@ export default function StaffAdministrationPage() {
       .select('id, role_id, module_key, can_view, can_create, can_edit, can_delete')
       .order('role_id');
     if (!error && data) {
-      const mapped: PermissionRow[] = data.map(d => ({
+      const mapped: PermissionRow[] = (data as PermissionQueryRow[]).map(d => ({
         id: d.id,
         roleId: d.role_id,
         roleName: d.role_id,
@@ -425,15 +472,15 @@ export default function StaffAdministrationPage() {
       .order('created_at', { ascending: false })
       .limit(200);
     if (!error && data) {
-      setAuditLogs(data.map(d => ({
+      setAuditLogs((data as AuditQueryRow[]).map(d => ({
         id: d.id,
-        userName: d.user_name,
-        userRole: d.user_role,
-        actionType: d.action_type,
-        entityType: d.entity_type,
-        entityName: d.entity_name,
-        description: d.description,
-        status: d.status,
+        userName: d.user_name ?? '',
+        userRole: d.user_role ?? '',
+        actionType: d.action_type ?? '',
+        entityType: d.entity_type ?? '',
+        entityName: d.entity_name ?? '',
+        description: d.description ?? '',
+        status: d.status ?? '',
         createdAt: d.created_at,
       })));
     }

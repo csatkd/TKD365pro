@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -807,7 +808,7 @@ export default function FederationNotificationHubPage() {
       .on('postgres_changes', {
         event: '*', schema: 'public', table: 'notifications',
         filter: `user_id=eq.${user.id}`,
-      }, (payload) => {
+      }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         triggerPulse();
         if (payload.eventType === 'INSERT') {
           const newN = mapRow(payload.new as Record<string, unknown>);
@@ -836,7 +837,7 @@ export default function FederationNotificationHubPage() {
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'federation_notification_actions',
         filter: `staff_id=eq.${user.id}`,
-      }, (payload) => {
+      }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         const newAction = mapActionRow(payload.new as Record<string, unknown>);
         setNotifActions((prev) => [newAction, ...prev]);
       })
@@ -884,7 +885,7 @@ export default function FederationNotificationHubPage() {
     // 7. Public athlete portal submissions (competition_public_entries)
     const publicEntriesChannel = supabase
       .channel('fed_hub_public_entries')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'competition_public_entries' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'competition_public_entries' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         triggerPulse();
         // On INSERT: optimistically surface a new-entry pulse, then refresh for the notification
         if (payload.eventType === 'INSERT') {
@@ -899,7 +900,7 @@ export default function FederationNotificationHubPage() {
     // 8. Grade passage submissions
     const gradeChannel = supabase
       .channel('fed_hub_grades')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'grade_passages' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'grade_passages' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         triggerPulse();
         if (payload.eventType === 'INSERT') {
           setTimeout(() => fetchData(), 800);
@@ -912,7 +913,7 @@ export default function FederationNotificationHubPage() {
     // 9. Participation fees
     const feesChannel = supabase
       .channel('fed_hub_fees')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'participation_fees' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'participation_fees' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         triggerPulse();
         if (payload.eventType === 'INSERT') {
           setTimeout(() => fetchData(), 800);

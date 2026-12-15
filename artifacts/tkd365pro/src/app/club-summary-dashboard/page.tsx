@@ -54,6 +54,22 @@ interface MonthlyData {
   cotisations: number;
 }
 
+interface MemberStatusRow {
+  member_status: string | null;
+}
+
+interface ClubTransactionRow {
+  amount: number | null;
+  type: string | null;
+  status: string | null;
+  transaction_date?: string | null;
+}
+
+interface ClubDocumentRow {
+  doc_status: string | null;
+  expiry_date: string | null;
+}
+
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const eventTypeLabels: Record<string, { label: string; icon: React.ElementType; color: string }> = {
@@ -101,15 +117,17 @@ export default function ClubSummaryDashboardPage() {
       if (clubData) setClubName(clubData.name);
 
       // Members
-      const { data: members } = await supabase.from('club_members').select('member_status');
+      const { data: membersData } = await supabase.from('club_members').select('member_status');
+      const members = (membersData ?? []) as MemberStatusRow[];
       const totalMembers = members?.length || 0;
       const activeMembers = members?.filter(m => m.member_status === 'actif').length || 0;
       const inactiveMembers = members?.filter(m => m.member_status === 'inactif').length || 0;
       const pendingMembers = members?.filter(m => m.member_status === 'en_attente').length || 0;
 
       // Transactions
-      const { data: transactions } = await supabase.from('club_transactions').select('amount, type, status');
-      const totalRevenue = transactions?.filter(t => t.status === 'confirme' && ['cotisation', 'revenu', 'subvention'].includes(t.type))
+      const { data: transactionsData } = await supabase.from('club_transactions').select('amount, type, status');
+      const transactions = (transactionsData ?? []) as ClubTransactionRow[];
+      const totalRevenue = transactions?.filter(t => t.status === 'confirme' && ['cotisation', 'revenu', 'subvention'].includes(t.type ?? ''))
         .reduce((sum, t) => sum + (t.amount || 0), 0) || 0;
       const cotisationsRevenue = transactions?.filter(t => t.status === 'confirme' && t.type === 'cotisation')
         .reduce((sum, t) => sum + (t.amount || 0), 0) || 0;
@@ -127,7 +145,8 @@ export default function ClubSummaryDashboardPage() {
       // Documents
       const { data: docs } = await supabase.from('club_documents').select('id, title, category, doc_status, expiry_date, created_at').order('created_at', { ascending: false }).limit(6);
       setRecentDocs((docs || []) as RecentDocument[]);
-      const { data: allDocs } = await supabase.from('club_documents').select('doc_status, expiry_date');
+      const { data: allDocsData } = await supabase.from('club_documents').select('doc_status, expiry_date');
+      const allDocs = (allDocsData ?? []) as ClubDocumentRow[];
       const totalDocuments = allDocs?.length || 0;
       const activeDocuments = allDocs?.filter(d => d.doc_status === 'actif').length || 0;
       const expiredDocuments = allDocs?.filter(d => d.doc_status === 'expire').length || 0;
@@ -135,7 +154,8 @@ export default function ClubSummaryDashboardPage() {
       const expiringDocuments = allDocs?.filter(d => d.expiry_date && d.expiry_date <= thirtyDaysFromNow && d.expiry_date >= new Date().toISOString().split('T')[0]).length || 0;
 
       // Monthly data (last 6 months)
-      const { data: allTransactions } = await supabase.from('club_transactions').select('amount, type, status, transaction_date');
+      const { data: allTransactionsData } = await supabase.from('club_transactions').select('amount, type, status, transaction_date');
+      const allTransactions = (allTransactionsData ?? []) as ClubTransactionRow[];
       const monthly: MonthlyData[] = [];
       for (let i = 5; i >= 0; i--) {
         const d = new Date();
@@ -143,12 +163,13 @@ export default function ClubSummaryDashboardPage() {
         const y = d.getFullYear();
         const m = d.getMonth();
         const monthTx = allTransactions?.filter(t => {
+          if (!t.transaction_date) return false;
           const td = new Date(t.transaction_date);
           return td.getFullYear() === y && td.getMonth() === m && t.status === 'confirme';
         }) || [];
         monthly.push({
           month: MONTHS_FR[m],
-          revenus: monthTx.filter(t => ['cotisation', 'revenu', 'subvention'].includes(t.type)).reduce((s, t) => s + (t.amount || 0), 0),
+          revenus: monthTx.filter(t => ['cotisation', 'revenu', 'subvention'].includes(t.type ?? '')).reduce((s, t) => s + (t.amount || 0), 0),
           cotisations: monthTx.filter(t => t.type === 'cotisation').reduce((s, t) => s + (t.amount || 0), 0),
         });
       }

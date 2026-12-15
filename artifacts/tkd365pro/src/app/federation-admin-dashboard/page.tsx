@@ -82,6 +82,35 @@ interface SystemSetting {
   updated_at: string;
 }
 
+interface EventStatusRow {
+  event_status: string | null;
+}
+
+interface BeltConfigRow {
+  belt_id: string;
+  label: string | null;
+  hex_color: string | null;
+  text_hex: string | null;
+  display_order: number;
+}
+
+interface BeltPassageRow {
+  target_belt: string | null;
+}
+
+interface FederationRankingRow {
+  id: string;
+  season: string | null;
+  athlete_name: string | null;
+  club_name: string | null;
+  category: string | null;
+  total_points: number | null;
+  gold: number | null;
+  silver: number | null;
+  bronze: number | null;
+  rank_position: number | null;
+}
+
 interface EventFormData {
   title: string;
   event_type: string;
@@ -263,7 +292,8 @@ export default function FederationAdminDashboard() {
       supabase.from('user_profiles').select('id', { count: 'exact' }).eq('role', 'athlete'),
       supabase.from('competitions').select('id', { count: 'exact' }).eq('status', 'terminée'),
     ]);
-    const activeEvCount = (evRes.data ?? []).filter(e => e.event_status === 'en cours' || e.event_status === 'publié').length;
+    const activeEvCount = ((evRes.data ?? []) as EventStatusRow[])
+      .filter(e => e.event_status === 'en cours' || e.event_status === 'publié').length;
     setStats({
       events: evRes.count ?? 0,
       competitions: compRes.count ?? 0,
@@ -289,15 +319,17 @@ export default function FederationAdminDashboard() {
       .eq('exam_result', 'reçu');
 
     if (!beltConfigs) return;
+    const beltConfigRows = beltConfigs as BeltConfigRow[];
+    const passageRows = (passages ?? []) as BeltPassageRow[];
 
     const countMap: Record<string, number> = {};
-    (passages ?? []).forEach(p => {
+    passageRows.forEach(p => {
       if (p.target_belt) {
         countMap[p.target_belt] = (countMap[p.target_belt] ?? 0) + 1;
       }
     });
 
-    const distribution: BeltDistributionItem[] = beltConfigs.map(bc => ({
+    const distribution: BeltDistributionItem[] = beltConfigRows.map(bc => ({
       belt: bc.belt_id,
       label: bc.label ?? bc.belt_id,
       count: countMap[bc.belt_id] ?? 0,
@@ -325,9 +357,9 @@ export default function FederationAdminDashboard() {
         .order('total_points', { ascending: false })
         .limit(10);
       setFederationRankings(
-        (fallback ?? []).map(r => ({
+        ((fallback ?? []) as FederationRankingRow[]).map(r => ({
           id: r.id,
-          athleteName: r.athlete_name,
+          athleteName: r.athlete_name ?? '',
           clubName: r.club_name ?? '',
           category: r.category ?? '',
           totalPoints: r.total_points ?? 0,
@@ -341,9 +373,9 @@ export default function FederationAdminDashboard() {
       return;
     }
     setFederationRankings(
-      (data ?? []).map(r => ({
+      ((data ?? []) as FederationRankingRow[]).map(r => ({
         id: r.id,
-        athleteName: r.athlete_name,
+        athleteName: r.athlete_name ?? '',
         clubName: r.club_name ?? '',
         category: r.category ?? '',
         totalPoints: r.total_points ?? 0,
@@ -414,7 +446,7 @@ export default function FederationAdminDashboard() {
     else {
       setSettings(data ?? []);
       const initial: Record<string, string> = {};
-      (data ?? []).forEach(s => { initial[s.setting_key] = s.setting_value ?? ''; });
+      ((data ?? []) as SystemSetting[]).forEach(s => { initial[s.setting_key] = s.setting_value ?? ''; });
       setEditingSettings(initial);
     }
     setLoading(false);

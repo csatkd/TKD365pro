@@ -225,7 +225,7 @@ export default function CompetitionArchiveGatePage() {
       if (resultsError) {
         addToast(`Erreur lors du chargement des résultats : ${resultsError.message}`, 'error');
       }
-      const results = resultsData ?? [];
+      const results = (resultsData ?? []) as FinalResult[];
       setFinalResults(results);
 
       // Build category summaries

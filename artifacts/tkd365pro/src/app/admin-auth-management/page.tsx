@@ -85,9 +85,9 @@ export default function AdminAuthManagementPage() {
       .select('id, full_name, email, role')
       .eq('id', user.id)
       .single()
-      .then(({ data }) => {
+       .then(({ data }: { data: { id: string; full_name: string | null; email: string; role: string } | null }) => {
         if (data) {
-          setCurrentProfile({ id: data.id, name: data.full_name, email: data.email, role: data.role });
+           setCurrentProfile({ id: data.id, name: data.full_name ?? '', email: data.email, role: data.role });
         }
       });
   }, [user]);

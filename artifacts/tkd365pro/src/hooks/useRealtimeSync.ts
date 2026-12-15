@@ -1,11 +1,15 @@
 'use client';
 import { useEffect, useRef, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 
 type RealtimeTable =
   | 'athletes'
   | 'competitions' |'formations' |'match_scores' |'participation_fees' |'event_registrations' |'notifications' |'kyorugi_matches' |'kyorugi_registrations' |'tkd_events' |'competition_brackets' |'bracket_matches' |'poomsae_scores' |'athlete_competition_entries' |'athlete_belt_history' |'athlete_club_transfers'
-  | 'tatami_sessions'| 'pss_data_feeds' | 'event_leaderboards' |'live_match_scores' | 'bracket_progressions' | 'competition_final_results' | 'grade_passages' |'clubs' | 'user_profiles' | 'athlete_federal_rankings';
+  | 'tatami_sessions' | 'tatami_match_slots' | 'athlete_tatami_assignments'
+  | 'pss_data_feeds' | 'event_leaderboards' | 'live_match_scores'
+  | 'bracket_progressions' | 'competition_final_results' | 'grade_passages'
+  | 'clubs' | 'ligues' | 'user_profiles' | 'athlete_federal_rankings';
 
 // ─── Cache store (module-level, shared across hook instances) ─────────────────
 const tableCache = new Map<string, { data: unknown[]; ts: number }>();
@@ -120,7 +124,7 @@ export function useDebouncedRealtimeSync(
     const supabase = createClient();
     const channel = supabase
       .channel(`realtime:debounced:${table}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         batchRef.current.push(payload);
         if (timerRef.current) clearTimeout(timerRef.current);
         timerRef.current = setTimeout(flush, debounceMs);
@@ -164,7 +168,7 @@ export function useBatchedRealtimeSync(
     const channels = tables.map((table) =>
       supabase
         .channel(`realtime:batched:${table}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => {
+        .on('postgres_changes', { event: '*', schema: 'public', table }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
           if (!batchRef.current[table]) batchRef.current[table] = [];
           batchRef.current[table]!.push(payload);
           if (timerRef.current) clearTimeout(timerRef.current);

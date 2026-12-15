@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import type { RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
@@ -284,7 +285,7 @@ export default function AdminAuditLogPage() {
     const supabase = createClient();
     const channel = supabase
       .channel('audit_logs_realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'audit_logs' }, (payload) => {
+       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'audit_logs' }, (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         setLogs((prev) => [payload.new as AuditLog, ...prev]);
         setLastRefreshed(new Date());
       })

@@ -144,11 +144,21 @@ export default function ClubCompetitionHubPage() {
     setError(null);
     try {
       // Determine club name from profile
-      const resolvedClub = profile?.club ?? profile?.fullName ?? '';
+      const clubId = profile?.clubId;
+      if (!clubId) {
+        setError('Aucun club n’est associé à ce compte.');
+        return;
+      }
+      const { data: clubData } = await supabase
+        .from('clubs')
+        .select('id, name')
+        .eq('id', clubId)
+        .maybeSingle();
+      const resolvedClub = clubData?.name ?? '';
       setClubName(resolvedClub);
 
       if (!resolvedClub) {
-        setLoading(false);
+        setError('Le club associé à ce compte est introuvable.');
         return;
       }
 
