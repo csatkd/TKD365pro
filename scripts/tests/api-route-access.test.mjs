@@ -71,6 +71,7 @@ const ACCESS_POLICIES = new Set([
   "score_entry",
   "staff_or_club",
   "staff_or_coach",
+  "staff_or_maitre",
   "staff_or_cron",
   "pss_webhook",
 ]);
@@ -209,6 +210,8 @@ test("API route policies reject unauthorized roles and allow authorized access",
       ["staff_or_coach", { role: "club", is_active: true }],
       ["staff_or_coach", { role: "coach", is_active: true }],
       ["staff_or_coach", { role: "maitre", is_active: true }],
+      ["staff_or_maitre", { role: "maitre", is_active: true }],
+      ["staff_or_maitre", { role: "federation", is_active: true }],
       ["staff_or_cron", { role: "federation", is_active: true }],
       ["pss_webhook", { role: "arbitre", is_active: true }],
     ];
@@ -219,6 +222,26 @@ test("API route policies reject unauthorized roles and allow authorized access",
       setIdentity({ user, profile: { id: user.id, ...profile } });
       const response = await requestRoute(route, method);
       assert.equal(response.status, 200, `${policy} should accept ${profile.role}`);
+    }
+
+    for (const path of [
+      "/email/belt-exam-invitation",
+      "/email/belt-exam-results",
+    ]) {
+      const route = legacyRoutes.find((candidate) => candidate.path === path);
+      assert.ok(route, `expected registered route ${path}`);
+      for (const role of ["club", "coach"]) {
+        const user = { id: `${role}-cannot-publish-belt-exam` };
+        setIdentity({
+          user,
+          profile: { id: user.id, role, is_active: true },
+        });
+        assert.equal(
+          (await requestRoute(route, "POST")).status,
+          403,
+          `${role} must not send belt-exam emails through ${path}`,
+        );
+      }
     }
 
     const inactiveStaff = { id: "inactive-staff" };

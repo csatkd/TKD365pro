@@ -12,6 +12,7 @@ export type AccessPolicy =
   | 'score_entry'
   | 'staff_or_club'
   | 'staff_or_coach'
+  | 'staff_or_maitre'
   | 'staff_or_cron'
   | 'pss_webhook';
 
@@ -86,6 +87,8 @@ function profileSatisfiesPolicy(profile: UserProfileRow, policy: AccessPolicy): 
     case 'staff':
     case 'staff_or_cron':
       return isStaffProfile(profile);
+    case 'staff_or_maitre':
+      return isStaffProfile(profile) || profile.role === 'maitre';
     case 'staff_or_referee':
     case 'pss_webhook':
       return isStaffProfile(profile) || profile.role === 'arbitre';
