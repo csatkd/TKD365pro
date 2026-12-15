@@ -38,6 +38,24 @@ interface PrerequisiteCheck {
   detail?: string;
 }
 
+async function countRows(
+  query: PromiseLike<{ count: number | null; error: { message: string } | null }>,
+): Promise<{ count: number; error: string | null }> {
+  const { count, error } = await query;
+  return { count: count ?? 0, error: error ? error.message : null };
+}
+
+function failedRead(key: string, label: string, subject: string, error: string): PrerequisiteCheck {
+  return { key, label, passed: false, detail: `Impossible de vérifier ${subject} : ${error}` };
+}
+
+const FINISHED_KYORUGI_MATCH_STATUSES = '(completed,cancelled,walkover,disqualified)';
+const FINISHED_SLOT_OR_BOUT_STATUSES = '(completed,cancelled)';
+
+/**
+ * Every prerequisite fails closed: a read error is reported as a failed check,
+ * never as a zero count that could let the transition through or hide a guard.
+ */
 async function checkPrerequisites(
   supabase: Awaited<ReturnType<typeof createClient>>,
   competitionId: string,
@@ -46,228 +64,275 @@ async function checkPrerequisites(
   const checks: PrerequisiteCheck[] = [];
 
   if (targetPhase === 'open') {
-    // Prérequis : au moins une catégorie définie
-    const { count: catCount } = await supabase
+    const categories = await countRows(supabase
       .from('competition_categories')
       .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId);
+      .eq('competition_id', competitionId)
+      .eq('is_active', true));
 
-    checks.push({
-      key: 'has_categories',
-      label: 'Au moins une catégorie définie',
-      passed: (catCount ?? 0) > 0,
-      detail: `${catCount ?? 0} catégorie(s)`,
-    });
+    checks.push(categories.error
+      ? failedRead('has_categories', 'Au moins une catégorie définie', 'les catégories', categories.error)
+      : {
+          key: 'has_categories',
+          label: 'Au moins une catégorie définie',
+          passed: categories.count > 0,
+          detail: `${categories.count} catégorie(s) active(s)`,
+        });
   }
 
   if (targetPhase === 'closed') {
     // Competition enrollment forms, bracket generation, and the workflow UI all
     // use athlete_competition_entries. event_registrations belongs to tkd_events.
-    const { count, error } = await supabase
+    const entries = await countRows(supabase
       .from('athlete_competition_entries')
       .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId);
+      .eq('competition_id', competitionId));
 
-    checks.push({
-      key: 'has_enrollments',
-      label: 'Au moins une inscription à la compétition',
-      passed: !error && (count ?? 0) > 0,
-      detail: error
-        ? `Impossible de vérifier les inscriptions : ${error.message}`
-        : `${count ?? 0} inscription(s) trouvée(s)`,
-    });
+    checks.push(entries.error
+      ? failedRead('has_enrollments', 'Au moins une inscription à la compétition', 'les inscriptions', entries.error)
+      : {
+          key: 'has_enrollments',
+          label: 'Au moins une inscription à la compétition',
+          passed: entries.count > 0,
+          detail: `${entries.count} inscription(s) trouvée(s)`,
+        });
   }
 
   if (targetPhase === 'draws') {
-    // Block until every ACE registration is reviewed; use the same approval
-    // field as auto-seed-brackets and the workflow screen.
-    const { count: pendingCount, error: pendingError } = await supabase
-      .from('athlete_competition_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .in('admin_approval_status', ['pending', 'changes_requested']);
-
-    checks.push({
-      key: 'no_pending_approvals',
-      label: 'Aucune inscription en attente de validation',
-      passed: !pendingError && (pendingCount ?? 0) === 0,
-      detail: pendingError
-        ? `Impossible de vérifier les validations : ${pendingError.message}`
-        : `${pendingCount ?? 0} inscription(s) en attente`,
-    });
-
-    const { count: approvedCount, error: approvedError } = await supabase
-      .from('athlete_competition_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .eq('admin_approval_status', 'approved');
-
-    checks.push({
-      key: 'has_approved_registrations',
-      label: 'Au moins deux inscriptions approuvées',
-      passed: !approvedError && (approvedCount ?? 0) >= 2,
-      detail: approvedError
-        ? `Impossible de vérifier les approbations : ${approvedError.message}`
-        : `${approvedCount ?? 0} inscription(s) approuvée(s)`,
-    });
-
-    // ── Guard pesée Kyorugi ───────────────────────────────────────────────────
-    // Compter les athlètes Kyorugi inscrits (competition_type = 'Kyorugi')
-    const { count: kyorugiTotal } = await supabase
-      .from('athlete_competition_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .ilike('competition_type', 'kyorugi');
-
-    if ((kyorugiTotal ?? 0) > 0) {
-      // Athlètes Kyorugi dont la pesée n'est pas encore complétée
-      const { count: pendingWeighIn } = await supabase
+    // Use the same approval field as auto-seed-brackets and the workflow screen.
+    const [pending, approved, kyorugiApproved, kyorugiPending, kyorugiFailed] = await Promise.all([
+      countRows(supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
+        .in('admin_approval_status', ['pending', 'changes_requested'])),
+      countRows(supabase
+        .from('athlete_competition_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('admin_approval_status', 'approved')),
+      // Weigh-in applies to approved Kyorugi entries only; Poomsae and Cassé have no weight category.
+      countRows(supabase
+        .from('athlete_competition_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('admin_approval_status', 'approved')
+        .ilike('competition_type', 'kyorugi')),
+      countRows(supabase
+        .from('athlete_competition_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('admin_approval_status', 'approved')
         .ilike('competition_type', 'kyorugi')
-        .in('weigh_in_status', ['pending', 'not_required']);
+        .in('weigh_in_status', ['pending', 'not_required'])),
+      countRows(supabase
+        .from('athlete_competition_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('admin_approval_status', 'approved')
+        .ilike('competition_type', 'kyorugi')
+        .eq('weigh_in_status', 'failed')),
+    ]);
 
+    checks.push(pending.error
+      ? failedRead('no_pending_approvals', 'Aucune inscription en attente de validation', 'les validations', pending.error)
+      : {
+          key: 'no_pending_approvals',
+          label: 'Aucune inscription en attente de validation',
+          passed: pending.count === 0,
+          detail: `${pending.count} inscription(s) en attente`,
+        });
+
+    checks.push(approved.error
+      ? failedRead('has_approved_registrations', 'Au moins deux inscriptions approuvées', 'les approbations', approved.error)
+      : {
+          key: 'has_approved_registrations',
+          label: 'Au moins deux inscriptions approuvées',
+          passed: approved.count >= 2,
+          detail: `${approved.count} inscription(s) approuvée(s)`,
+        });
+
+    const weighInError = kyorugiApproved.error ?? kyorugiPending.error ?? kyorugiFailed.error;
+    if (weighInError) {
+      checks.push(failedRead('kyorugi_weigh_in_completed', 'Pesée complétée pour tous les athlètes Kyorugi', 'les pesées Kyorugi', weighInError));
+    } else if (kyorugiApproved.count > 0) {
       checks.push({
         key: 'kyorugi_weigh_in_completed',
         label: 'Pesée complétée pour tous les athlètes Kyorugi',
-        passed: (pendingWeighIn ?? 0) === 0,
-        detail: (pendingWeighIn ?? 0) === 0
-          ? `Pesée complétée pour ${kyorugiTotal} athlète(s) Kyorugi`
-          : `${pendingWeighIn} athlète(s) Kyorugi sans pesée complétée`,
+        passed: kyorugiPending.count === 0,
+        detail: kyorugiPending.count === 0
+          ? `Pesée complétée pour ${kyorugiApproved.count} athlète(s) Kyorugi approuvé(s)`
+          : `${kyorugiPending.count} athlète(s) Kyorugi approuvé(s) sans pesée complétée`,
       });
-
-      // Vérification de conformité de catégorie de poids : aucun athlète hors catégorie
-      const { count: failedWeighIn } = await supabase
-        .from('athlete_competition_entries')
-        .select('id', { count: 'exact', head: true })
-        .eq('competition_id', competitionId)
-        .ilike('competition_type', 'kyorugi')
-        .eq('weigh_in_status', 'failed');
-
       checks.push({
         key: 'kyorugi_weight_category_compliance',
         label: 'Conformité catégorie de poids — aucun athlète Kyorugi hors catégorie',
-        passed: (failedWeighIn ?? 0) === 0,
-        detail: (failedWeighIn ?? 0) === 0
-          ? 'Tous les athlètes Kyorugi sont conformes à leur catégorie de poids'
-          : `${failedWeighIn} athlète(s) Kyorugi hors catégorie de poids (pesée échouée)`,
+        passed: kyorugiFailed.count === 0,
+        detail: kyorugiFailed.count === 0
+          ? 'Tous les athlètes Kyorugi approuvés sont conformes à leur catégorie de poids'
+          : `${kyorugiFailed.count} athlète(s) Kyorugi approuvé(s) hors catégorie de poids (pesée échouée)`,
       });
     }
   }
 
   if (targetPhase === 'tatami') {
-    // Prérequis : au moins un bracket/tirage publié
-    const { count: drawsCount } = await supabase
-      .from('competition_draws')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .eq('status', 'published');
-
-    checks.push({
-      key: 'draws_published',
-      label: 'Tirages au sort publiés',
-      passed: (drawsCount ?? 0) > 0,
-      detail: `${drawsCount ?? 0} tirage(s) publié(s)`,
-    });
+    // Draws are published either as legacy competition brackets or as generated bracket sessions.
+    const [legacyDraws, sessionDraws] = await Promise.all([
+      countRows(supabase
+        .from('competition_brackets')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('publication_status', 'published')),
+      countRows(supabase
+        .from('bracket_generation_sessions')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('status', 'published')),
+    ]);
+    const drawsError = legacyDraws.error ?? sessionDraws.error;
+    const drawsCount = legacyDraws.count + sessionDraws.count;
+    checks.push(drawsError
+      ? failedRead('draws_published', 'Tirages au sort publiés', 'les tirages', drawsError)
+      : {
+          key: 'draws_published',
+          label: 'Tirages au sort publiés',
+          passed: drawsCount > 0,
+          detail: `${drawsCount} tirage(s) publié(s)`,
+        });
   }
 
   if (targetPhase === 'scoring') {
-    // Prérequis : au moins un créneau tatami planifié
-    const { count: tatamiCount } = await supabase
-      .from('tatami_match_schedule')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId);
-
-    checks.push({
-      key: 'tatami_slots_scheduled',
-      label: 'Créneaux tatamis planifiés',
-      passed: (tatamiCount ?? 0) > 0,
-      detail: `${tatamiCount ?? 0} créneau(x) planifié(s)`,
-    });
-
-    // Guard : chaque tatami doit avoir un arbitre confirmé
-    // Récupérer les numéros de tatami distincts utilisés dans cette compétition
-    const { data: tatamiRows } = await supabase
-      .from('tatami_match_schedule')
+    const { data: slotRows, error: slotsError } = await supabase
+      .from('tatami_match_slots')
       .select('tatami_number')
       .eq('competition_id', competitionId)
-      .not('tatami_number', 'is', null);
+      .neq('slot_status', 'cancelled');
 
-    const distinctTatamis = [...new Set((tatamiRows ?? []).map((r: any) => r.tatami_number as number))];
-
-    if (distinctTatamis.length > 0) {
-      // Tatamis ayant un arbitre confirmé (status = 'disponible')
-      const { data: confirmedRows } = await supabase
-        .from('arbiter_availability_slots')
-        .select('tatami_number')
-        .eq('competition_id', competitionId)
-        .eq('status', 'disponible')
-        .in('tatami_number', distinctTatamis);
-
-      const confirmedTatamis = new Set((confirmedRows ?? []).map((r: any) => r.tatami_number as number));
-      const tatamiWithoutReferee = distinctTatamis.filter(t => !confirmedTatamis.has(t));
-
+    if (slotsError) {
+      checks.push(failedRead('tatami_slots_scheduled', 'Créneaux tatamis planifiés', 'les créneaux tatamis', slotsError.message));
+    } else {
+      const slots = slotRows ?? [];
       checks.push({
-        key: 'all_tatamis_have_confirmed_referee',
-        label: 'Arbitre confirmé sur chaque tatami',
-        passed: tatamiWithoutReferee.length === 0,
-        detail: tatamiWithoutReferee.length === 0
-          ? `Tous les tatamis ont un arbitre confirmé (${distinctTatamis.length} tatami(s))`
-          : `${tatamiWithoutReferee.length} tatami(s) sans arbitre confirmé : ${tatamiWithoutReferee.join(', ')}`,
+        key: 'tatami_slots_scheduled',
+        label: 'Créneaux tatamis planifiés',
+        passed: slots.length > 0,
+        detail: `${slots.length} créneau(x) planifié(s)`,
       });
+
+      const distinctTatamis = [...new Set(
+        slots.map((r: any) => r.tatami_number).filter((n: unknown): n is number => typeof n === 'number'),
+      )];
+
+      if (slots.some((r: any) => r.tatami_number == null)) {
+        checks.push({
+          key: 'all_slots_have_tatami',
+          label: 'Chaque créneau est affecté à un tatami',
+          passed: false,
+          detail: `${slots.filter((r: any) => r.tatami_number == null).length} créneau(x) sans tatami`,
+        });
+      }
+
+      if (distinctTatamis.length > 0) {
+        // A tatami is covered when an arbiter confirmed availability ('disponible') on it.
+        const { data: confirmedRows, error: refereeError } = await supabase
+          .from('arbiter_availability_slots')
+          .select('tatami_number')
+          .eq('competition_id', competitionId)
+          .eq('status', 'disponible')
+          .in('tatami_number', distinctTatamis);
+
+        if (refereeError) {
+          checks.push(failedRead('all_tatamis_have_confirmed_referee', 'Arbitre confirmé sur chaque tatami', 'les arbitres', refereeError.message));
+        } else {
+          const confirmedTatamis = new Set((confirmedRows ?? []).map((r: any) => r.tatami_number as number));
+          const tatamiWithoutReferee = distinctTatamis.filter(t => !confirmedTatamis.has(t));
+          checks.push({
+            key: 'all_tatamis_have_confirmed_referee',
+            label: 'Arbitre confirmé sur chaque tatami',
+            passed: tatamiWithoutReferee.length === 0,
+            detail: tatamiWithoutReferee.length === 0
+              ? `Tous les tatamis ont un arbitre confirmé (${distinctTatamis.length} tatami(s))`
+              : `${tatamiWithoutReferee.length} tatami(s) sans arbitre confirmé : ${tatamiWithoutReferee.join(', ')}`,
+          });
+        }
+      }
     }
   }
 
   if (targetPhase === 'results') {
-    // Prérequis : tous les matchs sont scorés
-    const { count: totalMatches } = await supabase
-      .from('match_results')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId);
+    // Kyorugi bouts live in kyorugi_matches and scheduled tatami slots; Poomsae and
+    // Cassé bouts live in referee_bouts. Every one must be finished or cancelled.
+    const [kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen] = await Promise.all([
+      countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .not('match_status', 'in', FINISHED_KYORUGI_MATCH_STATUSES)),
+      countRows(supabase.from('tatami_match_slots').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase.from('tatami_match_slots').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .not('slot_status', 'in', FINISHED_SLOT_OR_BOUT_STATUSES)),
+      countRows(supabase.from('referee_bouts').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase.from('referee_bouts').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .not('bout_status', 'in', FINISHED_SLOT_OR_BOUT_STATUSES)),
+    ]);
+    const readError = [kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen]
+      .map(r => r.error)
+      .find(Boolean);
 
-    const { count: completedMatches } = await supabase
-      .from('match_results')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .eq('status', 'completed');
-
-    const allScored = (totalMatches ?? 0) > 0 && totalMatches === completedMatches;
-    checks.push({
-      key: 'all_matches_scored',
-      label: 'Tous les matchs scorés',
-      passed: allScored,
-      detail: `${completedMatches ?? 0}/${totalMatches ?? 0} match(s) complété(s)`,
-    });
+    if (readError) {
+      checks.push(failedRead('all_matches_scored', 'Tous les matchs scorés', 'les matchs', readError));
+    } else {
+      const total = kyorugiTotal.count + slotsTotal.count + boutsTotal.count;
+      const open = kyorugiOpen.count + slotsOpen.count + boutsOpen.count;
+      checks.push({
+        key: 'all_matches_scored',
+        label: 'Tous les matchs scorés',
+        passed: total > 0 && open === 0,
+        detail: total === 0
+          ? 'Aucun match enregistré pour cette compétition'
+          : open === 0
+            ? `${total} match(s) terminé(s) ou annulé(s)`
+            : `${open} match(s) non terminé(s) sur ${total}`,
+      });
+    }
   }
 
   if (targetPhase === 'archived') {
-    const { count: publishedResultsCount } = await supabase
-      .from('competition_final_results')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .eq('publish_status', 'published');
+    const [publishedResults, winners] = await Promise.all([
+      countRows(supabase
+        .from('competition_final_results')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('publish_status', 'published')),
+      countRows(supabase
+        .from('competition_final_results')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('publish_status', 'published')
+        .eq('final_rank', 1)),
+    ]);
 
-    checks.push({
-      key: 'has_published_results',
-      label: 'Résultats finaux officiellement publiés',
-      passed: (publishedResultsCount ?? 0) > 0,
-      detail: `${publishedResultsCount ?? 0} résultat(s) publié(s)`,
-    });
+    checks.push(publishedResults.error
+      ? failedRead('has_published_results', 'Résultats finaux officiellement publiés', 'les résultats publiés', publishedResults.error)
+      : {
+          key: 'has_published_results',
+          label: 'Résultats finaux officiellement publiés',
+          passed: publishedResults.count > 0,
+          detail: `${publishedResults.count} résultat(s) publié(s)`,
+        });
 
-    const { count: winnersCount } = await supabase
-      .from('competition_final_results')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .eq('publish_status', 'published')
-      .eq('final_rank', 1);
-
-    checks.push({
-      key: 'has_category_winner',
-      label: 'Au moins une catégorie avec vainqueur publié',
-      passed: (winnersCount ?? 0) > 0,
-      detail: `${winnersCount ?? 0} vainqueur(s) enregistré(s)`,
-    });
+    checks.push(winners.error
+      ? failedRead('has_category_winner', 'Au moins une catégorie avec vainqueur publié', 'les vainqueurs', winners.error)
+      : {
+          key: 'has_category_winner',
+          label: 'Au moins une catégorie avec vainqueur publié',
+          passed: winners.count > 0,
+          detail: `${winners.count} vainqueur(s) enregistré(s)`,
+        });
   }
 
   const passed = checks.length === 0 || checks.every(c => c.passed);

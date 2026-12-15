@@ -887,69 +887,96 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         setCurrentPhase('draft');
       }
 
-      // Stats for guards
+      // Stats for guards — same sources and filters as the server prerequisites.
+      const countOf = (table: string) => supabase.from(table).select('id', { count: 'exact', head: true }).eq('competition_id', compId);
+      const approvedKyorugi = () => countOf('athlete_competition_entries').eq('admin_approval_status', 'approved').ilike('competition_type', 'kyorugi');
       const [
         catCount,
         totalReg,
         approvedReg,
         pendingReg,
-        drawsCount,
-        tatamiCount,
-        matchesTotal,
-        matchesDone,
+        legacyDraws,
+        sessionDraws,
+        kyorugiMatchesTotal,
+        kyorugiMatchesOpen,
+        slotsTotal,
+        slotsOpen,
+        boutsTotal,
+        boutsOpen,
         compData,
         kyorugiTotal,
         kyorugiPending,
         kyorugiFailed,
-        tatamiNumbersResult,
+        activeSlotsResult,
       ] = await Promise.all([
-        supabase.from('competition_categories').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('is_active', true),
-        supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
-        supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('admin_approval_status', 'approved'),
-        supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).in('admin_approval_status', ['pending', 'changes_requested']),
-        supabase.from('competition_brackets').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('publication_status', 'published'),
-        supabase.from('tatami_match_slots').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
-        supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true }).eq('competition_id', compId),
-        supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true }).eq('competition_id', compId).eq('match_status', 'completed'),
+        countOf('competition_categories').eq('is_active', true),
+        countOf('athlete_competition_entries'),
+        countOf('athlete_competition_entries').eq('admin_approval_status', 'approved'),
+        countOf('athlete_competition_entries').in('admin_approval_status', ['pending', 'changes_requested']),
+        countOf('competition_brackets').eq('publication_status', 'published'),
+        countOf('bracket_generation_sessions').eq('status', 'published'),
+        countOf('kyorugi_matches'),
+        countOf('kyorugi_matches').not('match_status', 'in', '(completed,cancelled,walkover,disqualified)'),
+        countOf('tatami_match_slots'),
+        countOf('tatami_match_slots').not('slot_status', 'in', '(completed,cancelled)'),
+        countOf('referee_bouts'),
+        countOf('referee_bouts').not('bout_status', 'in', '(completed,cancelled)'),
         supabase.from('competitions').select('registration_deadline').eq('id', compId).maybeSingle(),
-        // Kyorugi weigh-in stats for closed → draws guard
-        supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).ilike('competition_type', 'kyorugi'),
-        supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).ilike('competition_type', 'kyorugi').in('weigh_in_status', ['pending', 'not_required']),
-        supabase.from('athlete_competition_entries').select('id', { count: 'exact', head: true }).eq('competition_id', compId).ilike('competition_type', 'kyorugi').eq('weigh_in_status', 'failed'),
-        // Tatami referee guard for tatami → scoring
-        supabase.from('tatami_match_slots').select('tatami_number').eq('competition_id', compId).not('tatami_number', 'is', null),
+        // Kyorugi weigh-in stats for closed → draws guard (approved entries only)
+        approvedKyorugi(),
+        approvedKyorugi().in('weigh_in_status', ['pending', 'not_required']),
+        approvedKyorugi().eq('weigh_in_status', 'failed'),
+        // Scheduled slots and their tatamis for tatami → scoring guards
+        supabase.from('tatami_match_slots').select('tatami_number').eq('competition_id', compId).neq('slot_status', 'cancelled'),
       ]);
 
+      const firstError = [
+        catCount, totalReg, approvedReg, pendingReg, legacyDraws, sessionDraws,
+        kyorugiMatchesTotal, kyorugiMatchesOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen,
+        compData, kyorugiTotal, kyorugiPending, kyorugiFailed, activeSlotsResult,
+      ].map(r => r.error).find(Boolean);
+
       // Compute tatamiWithoutReferee
-      const distinctTatamis = [...new Set((tatamiNumbersResult.data ?? []).map((r: any) => r.tatami_number as number))];
+      const activeSlots = activeSlotsResult.data ?? [];
+      const distinctTatamis = [...new Set(
+        activeSlots.map((r: any) => r.tatami_number).filter((n: unknown): n is number => typeof n === 'number'),
+      )];
       let tatamiWithoutReferee = 0;
+      let refereeError: string | null = null;
       if (distinctTatamis.length > 0) {
-        const { data: confirmedRows } = await supabase
+        const { data: confirmedRows, error } = await supabase
           .from('arbiter_availability_slots')
           .select('tatami_number')
           .eq('competition_id', compId)
           .eq('status', 'disponible')
           .in('tatami_number', distinctTatamis);
+        if (error) refereeError = error.message;
         const confirmedSet = new Set((confirmedRows ?? []).map((r: any) => r.tatami_number as number));
         tatamiWithoutReferee = distinctTatamis.filter(t => !confirmedSet.has(t)).length;
       }
 
+      const loadError = firstError?.message ?? refereeError;
+      const matchesTotal = (kyorugiMatchesTotal.count ?? 0) + (slotsTotal.count ?? 0) + (boutsTotal.count ?? 0);
+      const matchesOpen = (kyorugiMatchesOpen.count ?? 0) + (slotsOpen.count ?? 0) + (boutsOpen.count ?? 0);
+
       setStats({
-        categoriesCount: catCount ?? 0,
-        registrationDeadline: compData?.registration_deadline ?? null,
-        totalRegistrations: totalReg ?? 0,
-        approvedRegistrations: approvedReg ?? 0,
-        pendingApprovals: pendingReg ?? 0,
-        drawsPublished: drawsCount ?? 0,
-        tatamiSlotsCount: tatamiCount ?? 0,
-        matchesTotal: matchesTotal ?? 0,
-        matchesCompleted: matchesDone ?? 0,
+        categoriesCount: catCount.count ?? 0,
+        registrationDeadline: compData.data?.registration_deadline ?? null,
+        totalRegistrations: totalReg.count ?? 0,
+        approvedRegistrations: approvedReg.count ?? 0,
+        pendingApprovals: pendingReg.count ?? 0,
+        drawsPublished: (legacyDraws.count ?? 0) + (sessionDraws.count ?? 0),
+        tatamiSlotsCount: activeSlots.length,
+        matchesTotal,
+        matchesCompleted: matchesTotal - matchesOpen,
         resultsPublished: false,
-        kyorugiAthletesTotal: kyorugiTotal ?? 0,
-        kyorugiPendingWeighIn: kyorugiPending ?? 0,
-        kyorugiFailedWeighIn: kyorugiFailed ?? 0,
+        kyorugiAthletesTotal: kyorugiTotal.count ?? 0,
+        kyorugiPendingWeighIn: kyorugiPending.count ?? 0,
+        kyorugiFailedWeighIn: kyorugiFailed.count ?? 0,
         tatamiWithoutReferee,
+        loadError: loadError ? `Lecture impossible des données de contrôle : ${loadError}` : null,
       });
+      if (loadError) setToast({ type: 'error', msg: `Contrôles du workflow incomplets : ${loadError}` });
 
       // Audit log
       const { data: audit } = await supabase

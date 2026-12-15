@@ -186,6 +186,17 @@ export function evaluateGuards(
     return buildResult(checks);
   }
 
+  // ── Stats must load completely; a failed read never counts as zero ───────
+  if (stats.loadError) {
+    checks.push({
+      key: 'stats_loaded',
+      label: 'Données de contrôle chargées',
+      passed: false,
+      detail: stats.loadError,
+      blocking: true,
+    });
+  }
+
   // ── Guards for specific transitions ──────────────────────────────────────
 
   if (to === 'open') {
@@ -310,7 +321,7 @@ export function evaluateGuards(
         (stats.matchesTotal ?? 0) > 0 &&
         stats.matchesCompleted === stats.matchesTotal,
       detail: `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} match(s) complété(s)`,
-      blocking: false, // warning: allow transition even if some matches pending
+      blocking: true, // matches the server prerequisite: every bout must be finished or cancelled
     });
   }
 
@@ -373,6 +384,8 @@ export interface CompetitionWorkflowStats {
   kyorugiPendingWeighIn?: number;
   kyorugiFailedWeighIn?: number;
   tatamiWithoutReferee?: number;
+  /** Set when a stats query failed; blocks every transition until reloaded. */
+  loadError?: string | null;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

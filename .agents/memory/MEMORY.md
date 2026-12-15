@@ -5,3 +5,4 @@
 - [Tatami scheduling bridge](tatami-scheduling-bridge.md) — generated brackets use nullable legacy links; slot UUIDs keep score retries idempotent.
 - [Competition publication flow](competition-publication-flow.md) — the director signs; the official gate alone transitions the workflow to published.
 - [Competition registration sources](competition-registration-sources.md) — workflow gates and bracket generation use competition entries, not generic event registrations.
+- [Pre-competition go/no-go](precompetition-go-no-go.md) — gates and checklist share live tables; failed reads block; weigh-in only for approved Kyorugi.

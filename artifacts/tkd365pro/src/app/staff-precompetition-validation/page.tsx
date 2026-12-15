@@ -55,7 +55,7 @@ const statusConfig: Record<CheckStatus, { icon: React.ElementType; color: string
 
 export default function StaffPrecompetitionValidation() {
   const { user } = useAuth();
-  const { loading: guardLoading } = useStaffGuard();
+  const { isLoading: guardLoading } = useStaffGuard();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>('');
@@ -69,8 +69,8 @@ export default function StaffPrecompetitionValidation() {
   const [checks, setChecks] = useState<CheckItem[]>([
     {
       id: 'brackets',
-      label: 'Brackets assignés',
-      description: 'Tous les brackets de catégories ont été générés et assignés',
+      label: 'Tirages publiés',
+      description: 'Les tableaux de compétition ont été publiés',
       status: 'idle',
       detail: 'Sélectionnez une compétition pour vérifier',
       icon: Layers,
@@ -80,8 +80,8 @@ export default function StaffPrecompetitionValidation() {
     },
     {
       id: 'tatami',
-      label: 'Tatamis prêts',
-      description: 'Toutes les aires de combat sont configurées et assignées',
+      label: 'Matchs planifiés sur les tatamis',
+      description: 'Chaque match planifié est affecté à un tatami',
       status: 'idle',
       detail: 'Sélectionnez une compétition pour vérifier',
       icon: MapPin,
@@ -92,7 +92,7 @@ export default function StaffPrecompetitionValidation() {
     {
       id: 'referees',
       label: 'Arbitres confirmés',
-      description: 'Tous les arbitres requis ont confirmé leur présence',
+      description: 'Un arbitre a confirmé sa disponibilité sur chaque tatami utilisé',
       status: 'idle',
       detail: 'Sélectionnez une compétition pour vérifier',
       icon: Shield,
@@ -103,7 +103,7 @@ export default function StaffPrecompetitionValidation() {
     {
       id: 'weighIn',
       label: 'Pesées complètes',
-      description: 'Toutes les pesées des athlètes inscrits ont été effectuées',
+      description: 'Tous les athlètes Kyorugi approuvés ont passé la pesée',
       status: 'idle',
       detail: 'Sélectionnez une compétition pour vérifier',
       icon: Scale,
@@ -114,7 +114,7 @@ export default function StaffPrecompetitionValidation() {
     {
       id: 'medical',
       label: 'Certificats médicaux vérifiés',
-      description: 'Tous les certificats médicaux des participants sont valides',
+      description: 'Les certificats médicaux des inscriptions approuvées sont vérifiés',
       status: 'idle',
       detail: 'Sélectionnez une compétition pour vérifier',
       icon: FileCheck,
@@ -166,159 +166,149 @@ export default function StaffPrecompetitionValidation() {
     // Reset all to loading
     setChecks(prev => prev.map(c => ({ ...c, status: 'loading' as CheckStatus, detail: 'Vérification en cours...' })));
 
-    const supabase = createClient();
-
-    // ── 1. Brackets ──────────────────────────────────────────────────────────
     try {
-      const { data: brackets, error } = await supabase
-        .from('competition_brackets')
-        .select('id, is_generated, participants_count')
-        .eq('competition_id', selectedCompetitionId);
+      const supabase = createClient();
+      const compId = selectedCompetitionId;
+      const countOf = (table: string) =>
+        supabase.from(table).select('id', { count: 'exact', head: true }).eq('competition_id', compId);
+      // A failed read is a blocking error: the checklist never reports GO on data it could not see.
+      const readFailed = (id: string, subject: string, message: string) =>
+        updateCheck(id, { status: 'error', detail: `Lecture impossible ${subject} : ${message}`, count: undefined, total: undefined });
 
-      if (error && error.code?.startsWith('42')) {
-        updateCheck('brackets', {
-          status: 'warning',
-          detail: 'Table brackets non disponible — vérification ignorée',
-        });
-      } else if (!brackets || brackets.length === 0) {
-        updateCheck('brackets', {
-          status: 'error',
-          detail: 'Aucun bracket trouvé pour cette compétition',
-          count: 0,
-          total: 0,
-        });
+      // ── 1. Draws published ─────────────────────────────────────────────────────
+      // Same sources as the server prerequisite for the tatami phase.
+      const [legacyDraws, sessionDraws] = await Promise.all([
+        countOf('competition_brackets').eq('publication_status', 'published'),
+        countOf('bracket_generation_sessions').eq('status', 'published'),
+      ]);
+      const drawsError = legacyDraws.error ?? sessionDraws.error;
+      if (drawsError) {
+        readFailed('brackets', 'des tirages', drawsError.message);
       } else {
-        const generated = brackets.filter(b => b.is_generated).length;
-        const total = brackets.length;
-        const allOk = generated === total;
-        updateCheck('brackets', {
-          status: allOk ? 'ok' : generated > 0 ? 'warning' : 'error',
-          detail: allOk
-            ? `${total} bracket(s) générés et assignés`
-            : `${generated}/${total} brackets assignés — ${total - generated} en attente`,
-          count: generated,
-          total,
-        });
+        const published = (legacyDraws.count ?? 0) + (sessionDraws.count ?? 0);
+        updateCheck('brackets', published > 0
+          ? { status: 'ok', detail: `${published} tirage(s) publié(s)`, count: published, total: published }
+          : { status: 'error', detail: 'Aucun tirage publié pour cette compétition', count: 0, total: 0 });
       }
-    } catch {
-      updateCheck('brackets', { status: 'warning', detail: 'Impossible de vérifier les brackets' });
-    }
 
-    // ── 2. Tatami ─────────────────────────────────────────────────────────────
-    try {
-      const { data: tatami, error } = await supabase
-        .from('tatami_sessions')
-        .select('id, tatami_number, tatami_status')
-        .eq('competition_id', selectedCompetitionId);
-
-      if (error) {
-        updateCheck('tatami', { status: 'warning', detail: `Vérification des tatamis impossible : ${error.message}` });
-      } else if (!tatami || tatami.length === 0) {
-        updateCheck('tatami', { status: 'error', detail: 'Aucun tatami configuré pour cette compétition', count: 0, total: 0 });
+      // ── 2. Tatami slots ────────────────────────────────────────────────────────
+      const { data: slotRows, error: slotsError } = await supabase
+        .from('tatami_match_slots')
+        .select('tatami_number')
+        .eq('competition_id', compId)
+        .neq('slot_status', 'cancelled');
+      const slots: Array<{ tatami_number: number | null }> = slotRows ?? [];
+      const scheduledTatamis = [...new Set(
+        slots.map(s => s.tatami_number).filter((n): n is number => typeof n === 'number'),
+      )].sort((a, b) => a - b);
+      if (slotsError) {
+        readFailed('tatami', 'des créneaux tatamis', slotsError.message);
+      } else if (slots.length === 0) {
+        updateCheck('tatami', { status: 'error', detail: 'Aucun match planifié sur les tatamis', count: 0, total: 0 });
       } else {
-        // tatami_status enum: idle | active | break | closed — any non-closed tatami is usable
-        const ready = tatami.filter(t => t.tatami_status !== 'closed').length;
-        const total = tatami.length;
+        const withTatami = slots.filter(s => typeof s.tatami_number === 'number').length;
         updateCheck('tatami', {
-          status: ready === total ? 'ok' : ready > 0 ? 'warning' : 'error',
-          detail: ready === total ? `${total} tatami(s) prêts` : `${ready}/${total} tatamis prêts`,
-          count: ready, total,
+          status: withTatami === slots.length ? 'ok' : 'error',
+          detail: withTatami === slots.length
+            ? `${slots.length} match(s) planifié(s) sur ${scheduledTatamis.length} tatami(s)`
+            : `${slots.length - withTatami} match(s) planifié(s) sans tatami`,
+          count: withTatami, total: slots.length,
         });
       }
-    } catch {
-      updateCheck('tatami', { status: 'warning', detail: 'Impossible de vérifier les tatamis' });
-    }
 
-    // ── 3. Referees ───────────────────────────────────────────────────────────
-    try {
-      const { data: refs, error } = await supabase
-        .from('referee_assignments')
-        .select('id, referee_id, assigned_tatami:tatami_number')
-        .eq('competition_id', selectedCompetitionId);
-
-      if (error) {
-        updateCheck('referees', { status: 'warning', detail: `Vérification des arbitres impossible : ${error.message}` });
-      } else if (!refs || refs.length === 0) {
-        updateCheck('referees', { status: 'error', detail: 'Aucun arbitre assigné à cette compétition', count: 0, total: 0 });
+      // ── 3. Referees ────────────────────────────────────────────────────────────
+      // A tatami is covered when an arbiter confirmed availability ('disponible') on it.
+      if (slotsError) {
+        readFailed('referees', 'des tatamis planifiés', slotsError.message);
+      } else if (scheduledTatamis.length === 0) {
+        updateCheck('referees', { status: 'error', detail: 'Planifiez les tatamis avant de confirmer les arbitres', count: 0, total: 0 });
       } else {
-        updateCheck('referees', {
-          status: 'ok',
-          detail: `${refs.length} arbitre(s) assigné(s) à la compétition`,
-          count: refs.length, total: refs.length,
-        });
+        const { data: confirmedRows, error } = await supabase
+          .from('arbiter_availability_slots')
+          .select('tatami_number')
+          .eq('competition_id', compId)
+          .eq('status', 'disponible')
+          .in('tatami_number', scheduledTatamis);
+        if (error) {
+          readFailed('referees', 'des arbitres', error.message);
+        } else {
+          const confirmed = new Set((confirmedRows ?? []).map((r: { tatami_number: number }) => r.tatami_number));
+          const missing = scheduledTatamis.filter(t => !confirmed.has(t));
+          updateCheck('referees', {
+            status: missing.length === 0 ? 'ok' : 'error',
+            detail: missing.length === 0
+              ? `Arbitre confirmé sur les ${scheduledTatamis.length} tatami(s)`
+              : `Tatami(s) sans arbitre confirmé : ${missing.join(', ')}`,
+            count: scheduledTatamis.length - missing.length, total: scheduledTatamis.length,
+          });
+        }
       }
-    } catch {
-      updateCheck('referees', { status: 'warning', detail: 'Impossible de vérifier les arbitres' });
-    }
 
-    // ── 4. Weigh-in ───────────────────────────────────────────────────────────
-    try {
-      const { data: weighIns, error } = await supabase
-        .from('athlete_weigh_ins')
-        .select('id, athlete_id, weigh_in_status')
-        .eq('competition_id', selectedCompetitionId);
-
-      if (error) {
-        updateCheck('weighIn', { status: 'warning', detail: `Vérification des pesées impossible : ${error.message}` });
-      } else if (!weighIns || weighIns.length === 0) {
-        updateCheck('weighIn', { status: 'error', detail: 'Aucune pesée enregistrée pour cette compétition', count: 0, total: 0 });
+      // ── 4. Weigh-in (approved Kyorugi entries only) ────────────────────────────
+      const { data: kyorugiEntries, error: weighInError } = await supabase
+        .from('athlete_competition_entries')
+        .select('id, weigh_in_status')
+        .eq('competition_id', compId)
+        .eq('admin_approval_status', 'approved')
+        .ilike('competition_type', 'kyorugi');
+      if (weighInError) {
+        readFailed('weighIn', 'des pesées', weighInError.message);
+      } else if (!kyorugiEntries || kyorugiEntries.length === 0) {
+        updateCheck('weighIn', { status: 'ok', detail: 'Non requis : aucun athlète Kyorugi approuvé', count: 0, total: 0 });
       } else {
-        const done = weighIns.filter(w => w.weigh_in_status === 'completed' || w.weigh_in_status === 'passed').length;
-        const total = weighIns.length;
+        const total = kyorugiEntries.length;
+        const pending = kyorugiEntries.filter((e: { weigh_in_status: string | null }) => e.weigh_in_status === 'pending' || e.weigh_in_status === 'not_required').length;
+        const failed = kyorugiEntries.filter((e: { weigh_in_status: string | null }) => e.weigh_in_status === 'failed').length;
+        const done = total - pending;
         updateCheck('weighIn', {
-          status: done === total ? 'ok' : done > 0 ? 'warning' : 'error',
-          detail: done === total ? `${total} pesée(s) complétées` : `${done}/${total} pesées complétées`,
+          status: pending === 0 && failed === 0 ? 'ok' : 'error',
+          detail: pending > 0
+            ? `${pending} athlète(s) Kyorugi sans pesée complétée sur ${total}`
+            : failed > 0
+              ? `${failed} athlète(s) Kyorugi hors catégorie de poids`
+              : `${total} pesée(s) Kyorugi complétée(s)`,
           count: done, total,
         });
       }
-    } catch {
-      updateCheck('weighIn', { status: 'warning', detail: 'Impossible de vérifier les pesées' });
-    }
 
-    // ── 5. Medical Certificates ───────────────────────────────────────────────
-    try {
-      const { data: entries, error } = await supabase
-        .from('athlete_competition_entries')
-        .select('id, athlete_id, medical_cert_status, medical_cert_verified:medical_cert_valid')
-        .eq('competition_id', selectedCompetitionId);
-
-      if (error && error.code?.startsWith('42')) {
-        // Try event_registrations
-        const { data: regs, error: err2 } = await supabase
-          .from('event_registrations')
-          .select('id, medical_cert_status')
-          .eq('event_id', selectedCompetitionId);
-
-        if (err2 && err2.code?.startsWith('42')) {
-          updateCheck('medical', { status: 'warning', detail: 'Table inscriptions non disponible — vérification ignorée' });
-        } else if (!regs || regs.length === 0) {
-          updateCheck('medical', { status: 'error', detail: 'Aucune inscription trouvée pour cette compétition', count: 0, total: 0 });
-        } else {
-          const verified = regs.filter(r => r.medical_cert_status === 'verified' || r.medical_cert_status === 'approved').length;
-          const total = regs.length;
-          updateCheck('medical', {
-            status: verified === total ? 'ok' : verified > 0 ? 'warning' : 'error',
-            detail: verified === total ? `${total} certificat(s) médicaux vérifiés` : `${verified}/${total} certificats vérifiés`,
-            count: verified, total,
-          });
-        }
+      // ── 5. Medical certificates (approved entries) ─────────────────────────────
+      const [{ data: competition, error: competitionError }, { data: entries, error: entriesError }] = await Promise.all([
+        supabase.from('competitions').select('require_medical_cert').eq('id', compId).maybeSingle(),
+        supabase
+          .from('athlete_competition_entries')
+          .select('id, medical_cert_status, medical_cert_valid')
+          .eq('competition_id', compId)
+          .eq('admin_approval_status', 'approved'),
+      ]);
+      const medicalError = competitionError ?? entriesError;
+      if (medicalError) {
+        readFailed('medical', 'des certificats médicaux', medicalError.message);
       } else if (!entries || entries.length === 0) {
-        updateCheck('medical', { status: 'error', detail: 'Aucune inscription trouvée pour cette compétition', count: 0, total: 0 });
+        updateCheck('medical', { status: 'error', detail: 'Aucune inscription approuvée pour cette compétition', count: 0, total: 0 });
       } else {
-        const verified = entries.filter(e => e.medical_cert_status === 'verified' || e.medical_cert_verified === true).length;
         const total = entries.length;
+        const verified = entries.filter((e: { medical_cert_status: string | null; medical_cert_valid: boolean | null }) => e.medical_cert_status === 'verified' || e.medical_cert_valid === true).length;
+        const required = competition?.require_medical_cert !== false;
         updateCheck('medical', {
-          status: verified === total ? 'ok' : verified > 0 ? 'warning' : 'error',
-          detail: verified === total ? `${total} certificat(s) médicaux vérifiés` : `${verified}/${total} certificats vérifiés`,
+          status: verified === total ? 'ok' : required ? 'error' : 'warning',
+          detail: verified === total
+            ? `${total} certificat(s) médicaux vérifiés`
+            : `${verified}/${total} certificats vérifiés${required ? '' : ' (certificat non obligatoire pour cette compétition)'}`,
           count: verified, total,
         });
       }
-    } catch {
-      updateCheck('medical', { status: 'warning', detail: 'Impossible de vérifier les certificats médicaux' });
-    }
 
-    setValidating(false);
-    setValidated(true);
+      setValidated(true);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'erreur inconnue';
+      setChecks(prev => prev.map(c => c.status === 'loading'
+        ? { ...c, status: 'error' as CheckStatus, detail: `Vérification interrompue : ${message}` }
+        : c));
+      setValidated(true);
+      showToast('La validation n’a pas pu être terminée.', 'error');
+    } finally {
+      setValidating(false);
+    }
   }, [selectedCompetitionId, showToast]);
 
   // Compute go/no-go after validation
