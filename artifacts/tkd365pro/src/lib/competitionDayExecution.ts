@@ -1,9 +1,11 @@
 export type CompetitionDayDiscipline = 'kyorugi' | 'poomsae' | 'casse';
 export type CompetitionDayMatchStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
 export type CompetitionDayCheckinStatus = 'checked_in' | 'absent' | 'pending' | 'withdrawn';
+export type CompetitionDayRegistrationSource = 'athlete_competition_entries' | 'kyorugi_registrations';
 
 export interface CompetitionDayParticipant {
   id: string;
+  registration_source: CompetitionDayRegistrationSource;
   athlete_id?: string;
   category_id?: string;
   name: string;
@@ -139,6 +141,9 @@ function toParticipant(
 
   return {
     id: String(source.id),
+    registration_source: source.registration_source === 'kyorugi_registrations'
+      ? 'kyorugi_registrations'
+      : 'athlete_competition_entries',
     athlete_id: source.athlete_id ? String(source.athlete_id) : undefined,
     category_id: source.category_id ? String(source.category_id) : undefined,
     name,
@@ -158,13 +163,13 @@ export function mapCompetitionDayParticipants({
   entries,
   kyorugiRegistrations,
   categories,
-  checkins,
+  attendanceRecords,
   defaultDiscipline,
 }: {
   entries: Record<string, any>[];
   kyorugiRegistrations: Record<string, any>[];
   categories: CategoryMeta[];
-  checkins: Record<string, any>[];
+  attendanceRecords: Record<string, any>[];
   defaultDiscipline?: CompetitionDayDiscipline;
 }): CompetitionDayParticipant[] {
   const categoriesById = new Map(
@@ -173,7 +178,10 @@ export function mapCompetitionDayParticipants({
   const participants: CompetitionDayParticipant[] = [];
 
   for (const row of entries) {
-    const participant = toParticipant(row, categoriesById, defaultDiscipline);
+    const participant = toParticipant({
+      ...row,
+      registration_source: 'athlete_competition_entries',
+    }, categoriesById, defaultDiscipline);
     if (!participant) continue;
     const duplicate = participants.find((item) => sameRosterEntry(item, participant));
     if (duplicate) continue;
@@ -185,6 +193,7 @@ export function mapCompetitionDayParticipants({
       ...row,
       discipline: 'kyorugi',
       category: row.weight_category,
+      registration_source: 'kyorugi_registrations',
     }, categoriesById, 'kyorugi');
     if (!participant) continue;
     const duplicate = participants.find((item) => sameRosterEntry(item, participant));
@@ -195,16 +204,24 @@ export function mapCompetitionDayParticipants({
     participants.push(participant);
   }
 
-  const activeCheckins = checkins.filter((checkin) => !checkin.checkout_at);
+  const attendanceByRegistration = new Map<string, Record<string, any>>();
+  for (const record of attendanceRecords) {
+    const registrationId = record.entry_id ?? record.kyorugi_registration_id;
+    if (!registrationId || !record.discipline) continue;
+    const source = record.entry_id ? 'athlete_competition_entries' : 'kyorugi_registrations';
+    attendanceByRegistration.set(`${source}:${registrationId}:${record.discipline}`, record);
+  }
+
   for (const participant of participants) {
-    const checkin = activeCheckins.find((row) =>
-      (participant.athlete_id && String(row.athlete_id ?? '') === participant.athlete_id)
-      || (participant.license_no && normalizeText(row.license_no) === normalizeText(participant.license_no)),
+    if (participant.checkin_status === 'withdrawn') continue;
+    const record = attendanceByRegistration.get(
+      `${participant.registration_source}:${participant.id}:${participant.discipline}`,
     );
-    if (!checkin || participant.checkin_status === 'withdrawn') continue;
-    participant.checkin_status = 'checked_in';
-    participant.checkin_time = checkin.checkin_at
-      ? new Date(checkin.checkin_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    const status = record?.attendance_status;
+    if (status !== 'checked_in' && status !== 'absent' && status !== 'pending' && status !== 'withdrawn') continue;
+    participant.checkin_status = status;
+    participant.checkin_time = status === 'checked_in' && record?.marked_at
+      ? new Date(record.marked_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
       : undefined;
   }
 

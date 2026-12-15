@@ -700,7 +700,7 @@ export default function CompetitionDayExecutionPage() {
         kyorugiMatchesResult,
         scoringBoutsResult,
         slotsResult,
-        checkinsResult,
+        attendanceResult,
       ] = await Promise.all([
         supabase
           .from('athlete_competition_entries')
@@ -732,10 +732,9 @@ export default function CompetitionDayExecutionPage() {
           .neq('slot_status', 'cancelled')
           .order('scheduled_time', { ascending: true }),
         supabase
-          .from('event_checkins')
-          .select('id, athlete_id, license_no, checkin_at, checkout_at, session_label')
-          .eq('session_label', selectedComp.name)
-          .order('checkin_at', { ascending: false }),
+          .from('competition_attendance')
+          .select('competition_id, entry_id, kyorugi_registration_id, discipline, attendance_status, marked_at')
+          .eq('competition_id', selectedComp.id),
       ]);
 
       if (requestId !== dataRequestId.current) return false;
@@ -767,7 +766,7 @@ export default function CompetitionDayExecutionPage() {
         entries: entriesResult.data ?? [],
         kyorugiRegistrations: kyorugiRegistrationsResult.data ?? [],
         categories,
-        checkins: checkinsResult.data ?? [],
+        attendanceRecords: attendanceResult.data ?? [],
         defaultDiscipline: normalizeCompetitionDiscipline(selectedComp.comp_type),
       });
       const kyorugiMatches = mapKyorugiMatches(kyorugiMatchesResult.data ?? [], categories);
@@ -784,7 +783,7 @@ export default function CompetitionDayExecutionPage() {
         kyorugiMatchesResult.error && `combats Kyorugi (${kyorugiMatchesResult.error.message})`,
         scoringBoutsResult.error && `scores Poomsae/Cassé (${scoringBoutsResult.error.message})`,
         slotsResult.error && `planification des tatamis (${slotsResult.error.message})`,
-        checkinsResult.error && `pointages (${checkinsResult.error.message})`,
+        attendanceResult.error && `pointages (${attendanceResult.error.code === 'PGRST205' || attendanceResult.error.code === '42P01' ? 'script Supabase à appliquer' : attendanceResult.error.message})`,
         ...scoreLoadErrors.map((message) => `détails des scores (${message})`),
       ].filter(Boolean);
       if (loadIssues.length > 0) {
@@ -819,65 +818,36 @@ export default function CompetitionDayExecutionPage() {
 
     const now = new Date();
     const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    if (status === 'checked_in' || (status === 'pending' && p.checkin_status === 'checked_in')) {
-      if (!selectedComp || !user || (!p.athlete_id && !p.license_no)) {
-        if (status === 'checked_in') {
-          toastError('Impossible d’enregistrer ce pointage : identité du participant incomplète.');
-          return;
-        }
-      } else {
-        try {
-          const findCheckin = async (byAthleteId: boolean, activeOnly: boolean) => {
-            let query = supabase
-              .from('event_checkins')
-              .select('id')
-              .eq('session_label', selectedComp.name);
-            query = byAthleteId
-              ? query.eq('athlete_id', p.athlete_id || '')
-              : query.eq('license_no', p.license_no || '');
-            if (activeOnly) query = query.is('checkout_at', null);
-            return query.order('created_at', { ascending: false }).limit(1).maybeSingle();
-          };
+    if (!selectedComp || !user) {
+      toastError('Connectez-vous pour enregistrer le statut de présence.');
+      return;
+    }
 
-          let lookup = await findCheckin(Boolean(p.athlete_id), status === 'pending');
-          if (lookup.error) throw lookup.error;
-          if (!lookup.data && p.athlete_id && p.license_no) {
-            lookup = await findCheckin(false, status === 'pending');
-            if (lookup.error) throw lookup.error;
-          }
-
-          if (status === 'checked_in') {
-            const checkinPayload = {
-              athlete_id: p.athlete_id || null,
-              athlete_name: p.name,
-              club: p.club || null,
-              belt: p.belt_grade || null,
-              license_no: p.license_no || '',
-              checkin_method: 'manual',
-              checkin_at: now.toISOString(),
-              checkout_at: null,
-              verified_by: user.id,
-              session_label: selectedComp.name,
-              checkin_source: 'competition-day',
-              notes: `Pointage jour J — ${selectedComp.name}`,
-            };
-            const { error: saveError } = lookup.data
-              ? await supabase.from('event_checkins').update(checkinPayload).eq('id', lookup.data.id)
-              : await supabase.from('event_checkins').insert(checkinPayload);
-            if (saveError) throw saveError;
-          } else if (lookup.data) {
-            const { error: checkoutError } = await supabase
-              .from('event_checkins')
-              .update({ checkout_at: now.toISOString() })
-              .eq('id', lookup.data.id);
-            if (checkoutError) throw checkoutError;
-          }
-        } catch (err: any) {
-          console.error('Failed to update check-in:', err);
-          toastError(`Impossible d’enregistrer le pointage : ${err?.message || 'erreur inconnue'}`);
-          return;
-        }
-      }
+    const isLegacyKyorugiRegistration = p.registration_source === 'kyorugi_registrations';
+    const attendancePayload = {
+      competition_id: selectedComp.id,
+      entry_id: isLegacyKyorugiRegistration ? null : p.id,
+      kyorugi_registration_id: isLegacyKyorugiRegistration ? p.id : null,
+      discipline: p.discipline,
+      attendance_status: status,
+      marked_at: now.toISOString(),
+      marked_by: user.id,
+    };
+    const onConflict = isLegacyKyorugiRegistration
+      ? 'competition_id,kyorugi_registration_id,discipline'
+      : 'competition_id,entry_id,discipline';
+    try {
+      const { error: saveError } = await supabase
+        .from('competition_attendance')
+        .upsert(attendancePayload, { onConflict });
+      if (saveError) throw saveError;
+    } catch (err: any) {
+      console.error('Failed to save competition attendance:', err);
+      const schemaMissing = err?.code === 'PGRST205' || err?.code === '42P01';
+      toastError(schemaMissing
+        ? 'La table de présence n’est pas encore installée dans Supabase.'
+        : `Impossible d’enregistrer le statut de présence : ${err?.message || 'erreur inconnue'}`);
+      return;
     }
 
     setParticipants(prev => prev.map(x =>
@@ -887,7 +857,8 @@ export default function CompetitionDayExecutionPage() {
     ));
 
     if (status === 'checked_in') toastSuccess(`${p.name} pointé avec succès`);
-    else if (status === 'absent') toastError(`${p.name} marqué absent`);
+    else if (status === 'absent') toastSuccess(`${p.name} marqué absent`);
+    else if (status === 'pending') toastSuccess(`Statut de ${p.name} réinitialisé`);
   }, [participants, selectedComp, user, supabase, toastSuccess, toastError]);
 
   const tabs: { key: ActiveTab; label: string; icon: React.ReactNode; count?: number }[] = [

@@ -14,3 +14,9 @@ For day-of views, keep legacy Kyorugi registrations alongside shared competition
 **Why:** replacing the legacy Kyorugi roster would hide existing records, while treating Poomsae/Cassé as Kyorugi would misread their score model.
 
 **How to apply:** retain separate source mappings per discipline and leave scheduled slots unclassified when their category name is ambiguous.
+
+Persist competition-day attendance in a competition-scoped table keyed by its registration source and discipline; do not use `event_checkins` as a competition attendance ledger.
+
+**Why:** `event_checkins.event_id` points to generic events and has no status field for absent or pending competition participants.
+
+**How to apply:** keep the attendance status and staff-only RLS with the competition registration identity so every discipline survives refresh without mixing with generic event check-ins.
