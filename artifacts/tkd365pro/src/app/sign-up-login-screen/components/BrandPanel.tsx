@@ -11,15 +11,16 @@ const features = [
 { id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédérations' }];
 
 
-const stats = [
-{ id: 'bstat-ath', value: '4 218', label: 'Athlètes' },
-{ id: 'bstat-clubs', value: '312', label: 'Clubs' },
-{ id: 'bstat-comp', value: '63', label: 'Compétitions' },
-{ id: 'bstat-cert', value: '387', label: 'Certifiés' }];
+const capabilities = [
+{ id: 'cap-comp', label: 'Compétitions & résultats' },
+{ id: 'cap-grade', label: 'Passages de grades' },
+{ id: 'cap-inscriptions', label: 'Inscriptions & licences' },
+{ id: 'cap-reporting', label: 'Suivi fédéral & rapports' }];
 
 
 export default function BrandPanel() {
   const [loginBackground, setLoginBackground] = useState<string | null>(null);
+  const season = new Date().getFullYear();
 
   useEffect(() => {
     let active = true;
@@ -32,7 +33,7 @@ export default function BrandPanel() {
   return (
     <>
       {/* Mobile / Tablet top banner */}
-      <div className="lg:hidden relative overflow-hidden gradient-navy py-8 px-6 sm:px-10">
+      <div className="lg:hidden relative overflow-hidden gradient-navy py-7 px-6 sm:px-10">
         <div className="absolute inset-0" aria-hidden="true">
           {loginBackground && (
             <div
@@ -54,23 +55,20 @@ export default function BrandPanel() {
             </div>
           </div>
 
-          {/* Hero text */}
-          <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold text-center">
-            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif<br />&nbsp;et autres activités</span> de Taekwondo avec professionnalisme
+          <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold">
+            Le Taekwondo ivoirien,
+            <span className="block text-orange-300">organisé avec précision.</span>
           </h1>
-          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
+          <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">La plateforme officielle de la FITKD pour piloter compétitions, grades et inscriptions.</p>
 
-          </p>
-
-          {/* Stats row */}
-          <dl className="grid grid-cols-4 gap-2 p-3 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm" aria-label="Statistiques de la plateforme">
-            {stats?.map((s) =>
-            <div key={s?.id} className="text-center">
-                <dt className="text-[10px] sm:text-xs text-navy-200 mt-0.5 order-2">{s?.label}</dt>
-                <dd className="text-base sm:text-lg font-800 text-white font-tabular order-1">{s?.value}</dd>
-              </div>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 p-3 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm" aria-label="Fonctionnalités de la plateforme">
+            {capabilities.map((item) =>
+            <li key={item.id} className="flex items-center gap-2 text-xs sm:text-sm text-navy-100">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-400 shrink-0" aria-hidden="true" />
+                {item.label}
+              </li>
             )}
-          </dl>
+          </ul>
         </div>
       </div>
       {/* Desktop side panel */}
@@ -115,16 +113,13 @@ export default function BrandPanel() {
           </div>
 
           {/* Hero text */}
-          <div className="mb-10">
-            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-tight mb-4 text-center">
-              Gérez sans stress votre
-              <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif et autres activités
-              </span>
-              de Taekwondo avec professionnalisme
+          <div className="mb-10 max-w-2xl">
+            <p className="text-xs font-700 uppercase tracking-[0.22em] text-orange-300 mb-4">Fédération Ivoirienne de Taekwondo</p>
+            <h1 className="text-4xl xl:text-5xl font-800 text-white leading-[1.08] mb-5">
+              Le Taekwondo ivoirien,
+              <span className="block text-orange-300">organisé avec précision.</span>
             </h1>
-            <p className="text-navy-200 text-base leading-relaxed max-w-sm text-justify">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp, sorties éducatives et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
-
-            </p>
+            <p className="text-navy-200 text-base leading-relaxed max-w-lg">Une plateforme officielle et fiable pour coordonner compétitions, passages de grades, inscriptions et suivi fédéral.</p>
           </div>
 
 
@@ -144,15 +139,15 @@ export default function BrandPanel() {
         </div>
         {/* Stats bar */}
         <div className="relative z-10 mx-8 xl:mx-12 mb-10 p-5 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm">
-          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison 2026</p>
-          <dl className="grid grid-cols-4 gap-4" aria-label="Statistiques de la plateforme">
-            {stats?.map((s) =>
-            <div key={s?.id} className="text-center">
-                <dt className="text-xs text-navy-200 mt-0.5">{s?.label}</dt>
-                <dd className="text-xl font-800 text-white font-tabular">{s?.value}</dd>
-              </div>
+          <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">Saison {season}</p>
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-3" aria-label="Fonctionnalités de la plateforme">
+            {capabilities.map((item) =>
+            <li key={item.id} className="flex items-center gap-2.5 text-sm text-white">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-400 shrink-0" aria-hidden="true" />
+                {item.label}
+              </li>
             )}
-          </dl>
+          </ul>
         </div>
       </div>
     </>);

@@ -75,21 +75,43 @@
 }
 
 :root {
-  --primary: 24 95% 53%;
+  --primary: 22 91% 52%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 142 72% 29%;
+  --secondary: 149 58% 31%;
   --secondary-foreground: 0 0% 100%;
   --background: 210 20% 98%;
-  --foreground: 222 47% 11%;
-  --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
-  --muted: 210 16% 93%;
-  --muted-foreground: 215 16% 47%;
-  --border: 214 32% 91%;
-  --ring: 24 95% 53%;
-  --destructive: 0 84% 60%;
-  --warning: 38 92% 50%;
-  --navy: 222 47% 11%;
+  --foreground: 218 39% 16%;
+  --card: 36 33% 99%;
+  --card-foreground: 218 39% 16%;
+  --muted: 210 24% 94%;
+  --muted-foreground: 215 15% 43%;
+  --border: 216 21% 87%;
+  --ring: 22 91% 52%;
+  --destructive: 0 68% 47%;
+  --warning: 38 82% 46%;
+  --navy: 218 39% 16%;
+  --fitkd-orange: 22 91% 52%;
+  --fitkd-green: 149 58% 31%;
+  --fitkd-ink: 218 39% 16%;
+  --fitkd-paper: 38 35% 97%;
+}
+
+.dark {
+  --primary: 22 88% 58%;
+  --primary-foreground: 218 39% 12%;
+  --secondary: 149 48% 42%;
+  --secondary-foreground: 0 0% 100%;
+  --background: 218 35% 12%;
+  --foreground: 38 28% 94%;
+  --card: 218 30% 16%;
+  --card-foreground: 38 28% 94%;
+  --muted: 218 24% 21%;
+  --muted-foreground: 216 14% 68%;
+  --border: 218 20% 27%;
+  --ring: 22 88% 58%;
+  --destructive: 0 62% 52%;
+  --warning: 38 82% 54%;
+  --navy: 218 35% 12%;
 }
 
 /* Tailwind v3 compatibility defaults (the original app was built on v3) */
@@ -121,6 +143,7 @@
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
+    font-family: 'Plus Jakarta Sans', sans-serif;
   }
 
   .font-tabular {
@@ -176,7 +199,7 @@
   }
 
   .gradient-orange {
-    background: linear-gradient(135deg, #F97316 0%, #EA580C 60%, #C2410C 100%);
+    background: linear-gradient(135deg, #e87524 0%, #d85d20 100%);
   }
 
   .topbar-slide-in {
@@ -184,11 +207,11 @@
   }
 
   .gradient-green {
-    background: linear-gradient(135deg, #16A34A 0%, #15803D 60%, #166534 100%);
+    background: linear-gradient(135deg, #277b50 0%, #1e6341 100%);
   }
 
   .gradient-navy {
-    background: linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #334155 100%);
+    background: linear-gradient(138deg, #14283a 0%, #203b50 58%, #264d50 100%);
   }
 
   .gradient-orange-green {
@@ -339,8 +362,24 @@
 
 /* ── Keyboard Navigation & Focus Styles ── */
 :focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 3px solid #e87524;
   outline-offset: 2px;
+}
+
+/* Semantic page canvas follows theme tokens without overriding color utilities. */
+.fitkd-page {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+.card-shadow { box-shadow: 0 2px 8px rgb(25 43 55 / 6%), 0 1px 2px rgb(25 43 55 / 4%); }
+.card-shadow-md { box-shadow: 0 10px 28px rgb(25 43 55 / 10%), 0 2px 6px rgb(25 43 55 / 5%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fitkd-enter { animation: fitkd-enter 420ms cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes fitkd-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 
 /* Remove outline for mouse users, keep for keyboard */

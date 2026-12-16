@@ -1775,6 +1775,7 @@ export default function AdminTemplatesPage() {
                     date: sampleData.date || new Date().toLocaleDateString('fr-FR'),
                     event: sampleData.event || '—',
                     license_number: sampleData.license_number || '—',
+                    club_id: null,
                     qr_token: 'TKD365-APERÇU',
                   })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 transition-all"

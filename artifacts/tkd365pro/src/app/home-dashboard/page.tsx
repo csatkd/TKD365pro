@@ -209,7 +209,7 @@ export default function HomeDashboardPage() {
   'Gestion des compétitions Kyorugi (Combats), Poomsae (Techniques) et Casse — Classements nationaux des athlètes (Ranking) — Passages de grades, Formations certifiées, Test Match, Training Camp, Sorties éducatives et autres activités.';
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16 lg:pb-0">
+    <div className="min-h-screen fitkd-page pb-16 lg:pb-0">
       <TopBar />
       <LiveCompetitionBanner
         broadcastCount={rtDashboard.activeBroadcastCount}
