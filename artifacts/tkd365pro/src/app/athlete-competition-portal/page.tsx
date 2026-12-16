@@ -6,13 +6,17 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import {
+  calcPortalRegistrationFees,
+  submitAthletePortalRegistration,
+  type PortalStep,
+} from '@/lib/athletePortalSubmission';
 import { Swords, Star, Layers, Trophy, Calendar, MapPin, Users, Clock, ChevronRight, CheckCircle2, AlertCircle, AlertTriangle, ArrowLeft, Search, Shield, Tag, Info, Loader2, CheckCheck, User, Building2, Hash, Scale, Award, RefreshCw, ChevronDown, ChevronUp, Lock, FileText,  } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Discipline = 'Kyorugi' | 'Poomsae' | 'Casse';
 type CompStatus = 'open' | 'closed' | 'live' | 'completed' | 'draft';
-type PortalStep = 'discipline' | 'competitions' | 'category' | 'review' | 'success';
 
 interface Competition {
   id: string;
@@ -354,79 +358,29 @@ export default function AthleteCompetitionPortalPage() {
   // ── Fee calculation ───────────────────────────────────────────────────────
 
   function calcFees(cat: CompetitionCategory) {
-    const parsedBase = Number(cat.entry_fee);
-    const base = Number.isFinite(parsedBase) ? parsedBase : 0;
-    const levy = Math.round(base * 0.1);
-    return { base, levy, total: base + levy };
+    return calcPortalRegistrationFees(cat);
   }
 
   // ── Submit ────────────────────────────────────────────────────────────────
 
   async function handleSubmit() {
-    if (!athleteProfile) {
-      showToast("Aucun profil athlète n'est associé à votre compte. Créez votre profil athlète avant de vous inscrire.", 'error');
-      return;
-    }
-    if (!selectedComp || !selectedCategory) return;
-    setSubmitting(true);
-    try {
-      const supabase = createClient();
-      const fees = calcFees(selectedCategory);
-      const totalFee = Number.isFinite(fees.total) ? fees.total : 0;
-      const weightCategory =
-        selectedComp.discipline === 'Kyorugi' && selectedWeight
-          ? selectedWeight
-          : selectedCategory.weight_class || selectedCategory.name;
-      const notesParts = [
-        totalFee > 0 ? `Frais: ${totalFee} FCFA` : null,
-        selectedComp.discipline === 'Poomsae' && selectedForm ? `Forme: ${selectedForm}` : null,
-      ].filter(Boolean);
-
-      const { data, error } = await supabase
-        .from('athlete_competition_entries')
-        .insert({
-          athlete_id: athleteProfile.id,
-          competition_id: selectedComp.id,
-          competition_name: selectedComp.name,
-          competition_type: selectedComp.discipline,
-          discipline: selectedComp.discipline,
-          competition_date: selectedComp.date_start,
-          location: [selectedComp.city, selectedComp.venue].filter(Boolean).join(' — '),
-          category_id: selectedCategory.id,
-          category: selectedCategory.name,
-          category_name: selectedCategory.name,
-          weight_category: weightCategory,
-          entry_status: 'pending',
-          admin_approval_status: 'pending',
-          payment_status: 'unpaid',
-          entry_fee: totalFee,
-          fee_amount: totalFee,
-          licence_valid: athleteProfile.licence_valid,
-          medical_cert_valid: athleteProfile.medical_cert_valid,
-          submitted_by_role: profile?.role || 'athlete',
-          submitted_by_user_id: user?.id ?? null,
-          submitted_at: new Date().toISOString(),
-          notes: notesParts.length > 0 ? notesParts.join(' · ') : null,
-        })
-        .select('id')
-        .single();
-
-      if (error) throw error;
-      if (!data?.id) {
-        throw new Error("L'inscription n'a pas pu être enregistrée. Veuillez réessayer.");
-      }
-      setEnrollmentRef(data.id);
-      setStep('success');
-      showToast('Inscription soumise avec succès !', 'success');
-    } catch (err: unknown) {
-      const message =
-        err && typeof err === 'object' && 'message' in err && typeof (err as { message?: unknown }).message === 'string' && (err as { message: string }).message.trim()
-          ? (err as { message: string }).message
-          : "Erreur lors de l'inscription. Veuillez réessayer.";
-      showToast(message, 'error');
-    } finally {
-      setSubmitting(false);
-    }
+    const supabase = createClient();
+    await submitAthletePortalRegistration({
+      supabase,
+      athleteProfile,
+      selectedComp,
+      selectedCategory,
+      selectedWeight,
+      selectedForm,
+      submittedByRole: profile?.role,
+      submittedByUserId: user?.id ?? null,
+      callbacks: {
+        setSubmitting,
+        setEnrollmentRef,
+        setStep,
+        showToast,
+      },
+    });
   }
 
   // ── Reset ─────────────────────────────────────────────────────────────────

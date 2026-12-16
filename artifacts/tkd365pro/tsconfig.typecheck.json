@@ -8,6 +8,7 @@
     "src/App.tsx",
     "src/lib/next-compat/**/*",
     "src/lib/routeAccess.ts",
+    "src/lib/athletePortalSubmission.ts",
     "src/components/RouteGuard.tsx",
     "src/app/auth/callback/page.tsx",
     "src/types/**/*"
