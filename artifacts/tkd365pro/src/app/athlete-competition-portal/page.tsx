@@ -243,20 +243,22 @@ export default function AthleteCompetitionPortalPage() {
     try {
       const supabase = createClient();
 
-      const { data: compsData } = await supabase
+      const { data: compsData, error: compsError } = await supabase
         .from('competitions')
         .select('id, name, discipline:comp_type, level, date_start, date_end, registration_deadline, venue, city, status, global_capacity:capacity, organizer, description:instance_notes, require_medical_cert, require_licence, contact_email, is_public')
         .eq('status', 'à venir')
         .eq('is_public', true)
         .order('date_start', { ascending: true });
+      if (compsError) throw compsError;
 
       if (compsData && compsData.length > 0) {
         const compIds = compsData.map((c: any) => c.id);
-        const { data: regCounts } = await supabase
+        const { data: regCounts, error: regCountsError } = await supabase
           .from('athlete_competition_entries')
           .select('competition_id')
           .in('competition_id', compIds)
           .neq('entry_status', 'cancelled');
+        if (regCountsError) throw regCountsError;
 
         const countMap: Record<string, number> = {};
         (regCounts || []).forEach((r: any) => {
@@ -267,33 +269,40 @@ export default function AthleteCompetitionPortalPage() {
         setCompetitions([]);
       }
 
-      const { data: catsData } = await supabase
+      const { data: catsData, error: catsError } = await supabase
         .from('competition_categories')
         .select('id, competition_id, name, gender, age_group, bracket_format:bracket_type, max_participants')
         .order('name', { ascending: true });
+      if (catsError) throw catsError;
 
       if (catsData && catsData.length > 0) {
         const catIds = catsData.map((c: any) => c.id);
-        const { data: catCounts } = await supabase
+        const { data: catCounts, error: catCountsError } = await supabase
           .from('athlete_competition_entries')
           .select('category_id')
           .in('category_id', catIds)
           .neq('entry_status', 'cancelled');
+        if (catCountsError) throw catCountsError;
         const catMap: Record<string, number> = {};
         (catCounts || []).forEach((r: any) => {
           if (r.category_id) catMap[r.category_id] = (catMap[r.category_id] || 0) + 1;
         });
-        setCategories(catsData.map((c: any) => ({ ...c, enrolled_count: catMap[c.id] || 0 })));
+        setCategories(catsData.map((c: any) => ({
+          ...c,
+          entry_fee: 0,
+          enrolled_count: catMap[c.id] || 0,
+        })));
       } else {
         setCategories([]);
       }
 
       if (user) {
-        const { data: ath } = await supabase
+        const { data: ath, error: athleteError } = await supabase
           .from('athletes')
           .select('id, full_name:name, tkd_code:license_no, club_name:clubs(name), belt, gender, date_of_birth')
           .eq('user_id', user.id)
           .maybeSingle();
+        if (athleteError) throw athleteError;
 
         if (ath) {
           setAthleteProfile({
@@ -316,6 +325,7 @@ export default function AthleteCompetitionPortalPage() {
     } catch {
       setCompetitions([]);
       setCategories([]);
+      showToast('Impossible de charger les données des compétitions. Veuillez réessayer.', 'error');
     } finally {
       setLoading(false);
     }
@@ -344,7 +354,8 @@ export default function AthleteCompetitionPortalPage() {
   // ── Fee calculation ───────────────────────────────────────────────────────
 
   function calcFees(cat: CompetitionCategory) {
-    const base = cat.entry_fee;
+    const parsedBase = Number(cat.entry_fee);
+    const base = Number.isFinite(parsedBase) ? parsedBase : 0;
     const levy = Math.round(base * 0.1);
     return { base, levy, total: base + levy };
   }
