@@ -202,11 +202,10 @@ export default function EventCheckinPage() {
       // Un QR de licence peut contenir directement le numéro.
     }
 
-    let scannedBadgeId: string | null = null;
     if (badgeToken || (!licenseNo && !athleteId)) {
       const { data: badge, error: badgeError } = await supabase
         .from('accreditation_badges')
-        .select('id, access_level, holder_name, athlete_license, club_name, is_active, valid_from, valid_until')
+        .select('access_level, is_active, valid_from, valid_until')
         .eq('qr_token', badgeToken || raw)
         .maybeSingle();
       if (badgeError) {
@@ -231,30 +230,10 @@ export default function EventCheckinPage() {
           toastError('Ce badge a expiré.');
           return;
         }
-        scannedBadgeId = badge.id;
-        if (badge.access_level === 'coach' || badge.access_level === 'officiel') {
-          if (!badge.holder_name?.trim()) {
-            toastError('Ce badge ne contient pas de nom de titulaire.');
-            return;
-          }
-          setVerifyHolder({
-            id: null,
-            name: badge.holder_name,
-            license_no: null,
-            club: badge.club_name,
-            belt: null,
-            status: null,
-            holder_role: badge.access_level,
-            badge_id: badge.id,
-          });
-          setVerifyMethod('qr');
-          return;
-        }
-        licenseNo = badge.athlete_license || '';
-        if (!licenseNo) {
-          toastError('Ce badge n’est pas relié à une licence d’athlète.');
-          return;
-        }
+        // Live schema check: tkd_events has no competition_id column or FK to
+        // competitions, so this event cannot be matched to the badge scope.
+        toastError(`Impossible de vérifier ce badge pour « ${selectedEvent?.title || 'cet événement'} » : les événements ne sont pas reliés aux compétitions dans la base. Scannez un QR de licence ou utilisez la recherche manuelle.`);
+        return;
       } else if (badgeToken) {
         toastError('Badge d’accréditation introuvable.');
         return;
@@ -299,7 +278,7 @@ export default function EventCheckinPage() {
       belt: data.belt,
       status: data.status,
       holder_role: 'athlete',
-      badge_id: scannedBadgeId,
+      badge_id: null,
     });
     setVerifyMethod('qr');
   }, [stopScanner, supabase, toastError]);
@@ -556,10 +535,22 @@ export default function EventCheckinPage() {
             </div>
           </div>
           {selectedEvent && (
-            <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
-              <CalendarDays className="w-3.5 h-3.5" />
-              <span>{selectedEvent.venue || 'Lieu non précisé'}{selectedEvent.city ? ` — ${selectedEvent.city}` : ''}</span>
-            </div>
+            <>
+              <div className="flex items-center gap-2 text-xs text-gray-500 bg-gray-50 rounded-lg px-3 py-2">
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>{selectedEvent.venue || 'Lieu non précisé'}{selectedEvent.city ? ` — ${selectedEvent.city}` : ''}</span>
+              </div>
+              <div
+                role="status"
+                data-testid="status-badge-event-mapping"
+                className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  Cet événement n’est relié à aucune compétition dans la base actuelle. Les badges d’accréditation ne peuvent pas être vérifiés ici; utilisez un QR de licence ou la recherche manuelle.
+                </span>
+              </div>
+            </>
           )}
         </div>
 
