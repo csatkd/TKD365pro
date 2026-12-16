@@ -294,18 +294,23 @@ export default function StaffEventRegistrationPage() {
 
   // ─── Athlete search with debounce ──────────────────────────────────────────
   const searchAthletes = useCallback(async (query: string) => {
-    if (!query.trim() || query.length < 2) {
+    const trimmed = query.trim().replace(/[,()]/g, ' ').trim();
+    if (trimmed.length < 2) {
       setAthleteResults([]);
       return;
     }
     setSearchingAthletes(true);
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('athletes')
         .select('id, full_name:name, tkd_code:license_no, belt_level:belt, birth_date:date_of_birth, gender, weight_kg:weight, clubs(name)')
-        .or(`full_name.ilike.%${query}%,tkd_code.ilike.%${query}%`)
+        .or(`name.ilike.%${trimmed}%,license_no.ilike.%${trimmed}%`)
         .limit(10);
+      if (error) throw error;
       setAthleteResults((data as unknown as Athlete[]) || []);
+    } catch (err: any) {
+      setAthleteResults([]);
+      showToast(err?.message || 'Erreur lors de la recherche d\'athlètes', 'error');
     } finally {
       setSearchingAthletes(false);
     }
