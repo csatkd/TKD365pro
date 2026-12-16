@@ -385,6 +385,13 @@ export default function EventCheckinPage() {
         verified_by: user?.id || null,
       });
       if (error) {
+        if (error.code === '23505') {
+          toastError(`${athlete.name} vient d’être enregistré(e) depuis un autre poste pour la session « ${sessionLabel} ».`);
+          setVerifyAthlete(null);
+          setVerifyNotes('');
+          loadCheckins();
+          return;
+        }
         toastError('Erreur lors de l\'enregistrement: ' + error.message);
         return;
       }
