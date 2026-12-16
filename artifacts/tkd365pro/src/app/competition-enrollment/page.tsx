@@ -624,7 +624,7 @@ export default function CompetitionEnrollmentPage() {
           .from('athletes')
           .select('id, full_name:name, tkd_code:license_no, club_name:clubs(name), belt, gender, date_of_birth')
           .eq('user_id', user.id)
-          .single();
+          .maybeSingle();
 
         // Load license from license_registry via user email
         const { data: licenseData } = await supabase
@@ -681,25 +681,10 @@ export default function CompetitionEnrollmentPage() {
             public_registration_id: pubRegData?.id ?? null,
           });
         } else {
-          setAthleteProfile({
-            id: user.id,
-            full_name: profile?.fullName ?? 'Athlète',
-            tkd_code: profile?.tkdCode ?? null,
-            club_name: null,
-            belt: null,
-            gender: null,
-            date_of_birth: null,
-            licence_valid: licenceValid,
-            licence_status: licenseData?.license_status ?? null,
-            licence_number: licenseData?.license_number ?? null,
-            licence_expiry: licenseData?.valid_until ?? null,
-            medical_cert_valid: certValid,
-            medical_cert_url: certUrl,
-            medical_cert_expiry: certExpiry,
-            medical_cert_status: certStatus,
-            public_registration_id: pubRegData?.id ?? null,
-          });
+          setAthleteProfile(null);
         }
+      } else {
+        setAthleteProfile(null);
       }
     } catch {
       setCompetitions([]);
@@ -770,6 +755,15 @@ export default function CompetitionEnrollmentPage() {
     const remaining = cat.max_participants - cat.enrolled_count;
     if (remaining <= 0) return 'Cette catégorie est complète.';
     if (pct >= 90) return `Attention : seulement ${remaining} place${remaining > 1 ? 's' : ''} restante${remaining > 1 ? 's' : ''} !`;
+    return null;
+  }
+
+  // ── Athlete profile block reason ──────────────────────────────────────────
+
+  function getAthleteProfileBlockReason(): string | null {
+    if (!athleteProfile) {
+      return "Aucun profil athlète n'est associé à votre compte. Créez votre profil athlète avant de vous inscrire à une compétition.";
+    }
     return null;
   }
 
@@ -900,7 +894,11 @@ export default function CompetitionEnrollmentPage() {
   // ── Enrollment submission ─────────────────────────────────────────────────
 
   async function handleEnroll() {
-    if (!selectedComp || !selectedCategory || !athleteProfile) return;
+    if (!athleteProfile) {
+      showToast("Aucun profil athlète n'est associé à votre compte. Créez votre profil athlète avant de vous inscrire.", 'error');
+      return;
+    }
+    if (!selectedComp || !selectedCategory) return;
     setSubmitting(true);
     try {
       const supabase = createClient();
@@ -1020,6 +1018,28 @@ export default function CompetitionEnrollmentPage() {
             )}
           </div>
         </div>
+
+        {/* ── Missing athlete profile banner ──────────────────────────────── */}
+        {!athleteProfile && step !== 'success' && (
+          <div className="mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-700 text-amber-900">Profil athlète requis pour s'inscrire</p>
+                <p className="text-xs text-amber-800 mt-0.5">
+                  Aucun profil athlète n'est associé à votre compte. Créez votre profil athlète avant de vous inscrire à une compétition.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/athlete-registration-profile"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-amber-600 text-white rounded-xl text-xs font-700 hover:bg-amber-700 transition-colors shrink-0"
+            >
+              Créer mon profil athlète
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+        )}
 
         {/* ── Step Indicator ───────────────────────────────────────────────── */}
         {step !== 'success' && <StepIndicator step={step} />}
@@ -1180,15 +1200,26 @@ export default function CompetitionEnrollmentPage() {
                       {/* CTA */}
                       <div className="px-5 py-3 border-t border-navy-100">
                         {(() => {
+                          const profileBlock = getAthleteProfileBlockReason();
                           const licenceBlock = getLicenceBlockReason(comp);
                           const certBlock = getMedicalCertBlockReason(comp);
-                          const blockReason = licenceBlock ?? certBlock;
+                          const blockReason = profileBlock ?? licenceBlock ?? certBlock;
                           if (blockReason) {
                             return (
                               <div className="space-y-2">
                                 <div className="flex items-start gap-2 p-2.5 bg-red-50 rounded-xl border border-red-200">
                                   <AlertCircle size={13} className="text-red-500 shrink-0 mt-0.5" />
-                                  <p className="text-xs text-red-700 font-500">{blockReason}</p>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-xs text-red-700 font-500">{blockReason}</p>
+                                    {profileBlock && (
+                                      <Link
+                                        href="/athlete-registration-profile"
+                                        className="inline-flex items-center gap-1 mt-1.5 text-xs font-700 text-red-800 underline hover:text-red-900"
+                                      >
+                                        Créer mon profil athlète <ChevronRight size={12} />
+                                      </Link>
+                                    )}
+                                  </div>
                                 </div>
                                 <button
                                   disabled
@@ -1278,7 +1309,7 @@ export default function CompetitionEnrollmentPage() {
             )}
 
             {/* Missing DOB warning */}
-            {!athleteProfile?.date_of_birth && (
+            {athleteProfile && !athleteProfile.date_of_birth && (
               <div className="flex items-start gap-2.5 p-3 bg-amber-50 rounded-xl border border-amber-200">
                 <AlertTriangle size={14} className="text-amber-600 shrink-0 mt-0.5" />
                 <div>
@@ -1391,15 +1422,26 @@ export default function CompetitionEnrollmentPage() {
             </div>
 
             {(() => {
+              const profileBlock = getAthleteProfileBlockReason();
               const licenceBlock = selectedComp ? getLicenceBlockReason(selectedComp) : null;
               const certBlock = selectedComp ? getMedicalCertBlockReason(selectedComp) : null;
-              const blockReason = licenceBlock ?? certBlock;
+              const blockReason = profileBlock ?? licenceBlock ?? certBlock;
               if (blockReason) {
                 return (
                   <div className="space-y-2">
                     <div className="flex items-start gap-2 p-3 bg-red-50 rounded-xl border border-red-200">
                       <AlertCircle size={14} className="text-red-500 shrink-0 mt-0.5" />
-                      <p className="text-sm text-red-700 font-500">{blockReason}</p>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-red-700 font-500">{blockReason}</p>
+                        {profileBlock && (
+                          <Link
+                            href="/athlete-registration-profile"
+                            className="inline-flex items-center gap-1 mt-1.5 text-xs font-700 text-red-800 underline hover:text-red-900"
+                          >
+                            Créer mon profil athlète <ChevronRight size={12} />
+                          </Link>
+                        )}
+                      </div>
                     </div>
                     <button
                       disabled
@@ -1662,15 +1704,26 @@ export default function CompetitionEnrollmentPage() {
             </div>
 
             {(() => {
+              const profileBlock = getAthleteProfileBlockReason();
               const licenceBlock = selectedComp ? getLicenceBlockReason(selectedComp) : null;
               const certBlock = selectedComp ? getMedicalCertBlockReason(selectedComp) : null;
-              const blockReason = licenceBlock ?? certBlock;
+              const blockReason = profileBlock ?? licenceBlock ?? certBlock;
               if (blockReason) {
                 return (
                   <div className="space-y-2">
                     <div className="flex items-start gap-2 p-3 bg-red-50 rounded-xl border border-red-200">
                       <AlertCircle size={14} className="text-red-500 shrink-0 mt-0.5" />
-                      <p className="text-sm text-red-700 font-500">{blockReason}</p>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm text-red-700 font-500">{blockReason}</p>
+                        {profileBlock && (
+                          <Link
+                            href="/athlete-registration-profile"
+                            className="inline-flex items-center gap-1 mt-1.5 text-xs font-700 text-red-800 underline hover:text-red-900"
+                          >
+                            Créer mon profil athlète <ChevronRight size={12} />
+                          </Link>
+                        )}
+                      </div>
                     </div>
                     <button
                       disabled
@@ -1767,15 +1820,26 @@ export default function CompetitionEnrollmentPage() {
 
               <div className="px-5 py-4 border-t border-navy-100 bg-navy-50/40">
                 {(() => {
+                  const profileBlock = getAthleteProfileBlockReason();
                   const licenceBlock = selectedComp ? getLicenceBlockReason(selectedComp) : null;
                   const certBlock = selectedComp ? getMedicalCertBlockReason(selectedComp) : null;
-                  const blockReason = licenceBlock ?? certBlock;
+                  const blockReason = profileBlock ?? licenceBlock ?? certBlock;
                   if (blockReason) {
                     return (
                       <div className="space-y-2">
                         <div className="flex items-start gap-2 p-3 bg-red-50 rounded-xl border border-red-200">
                           <AlertCircle size={14} className="text-red-500 shrink-0 mt-0.5" />
-                          <p className="text-sm text-red-700 font-500">{blockReason}</p>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-red-700 font-500">{blockReason}</p>
+                            {profileBlock && (
+                              <Link
+                                href="/athlete-registration-profile"
+                                className="inline-flex items-center gap-1 mt-1.5 text-xs font-700 text-red-800 underline hover:text-red-900"
+                              >
+                                Créer mon profil athlète <ChevronRight size={12} />
+                              </Link>
+                            )}
+                          </div>
                         </div>
                         <button
                           disabled
@@ -1788,7 +1852,7 @@ export default function CompetitionEnrollmentPage() {
                   }
                   return (
                     <button
-                      disabled={!agreedToTerms || submitting}
+                      disabled={!agreedToTerms || submitting || !athleteProfile}
                       onClick={handleEnroll}
                       className={`w-full py-3 rounded-xl text-sm font-700 transition-all flex items-center justify-center gap-2 ${
                         agreedToTerms && !submitting

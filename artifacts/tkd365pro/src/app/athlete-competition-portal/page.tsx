@@ -293,7 +293,7 @@ export default function AthleteCompetitionPortalPage() {
           .from('athletes')
           .select('id, full_name:name, tkd_code:license_no, club_name:clubs(name), belt, gender, date_of_birth')
           .eq('user_id', user.id)
-          .single();
+          .maybeSingle();
 
         if (ath) {
           setAthleteProfile({
@@ -308,18 +308,10 @@ export default function AthleteCompetitionPortalPage() {
             medical_cert_valid: true,
           });
         } else {
-          setAthleteProfile({
-            id: user.id,
-            full_name: profile?.fullName ?? 'Athlète',
-            tkd_code: profile?.tkdCode ?? null,
-            club_name: null,
-            belt: null,
-            gender: null,
-            date_of_birth: null,
-            licence_valid: true,
-            medical_cert_valid: true,
-          });
+          setAthleteProfile(null);
         }
+      } else {
+        setAthleteProfile(null);
       }
     } catch {
       setCompetitions([]);
@@ -360,7 +352,11 @@ export default function AthleteCompetitionPortalPage() {
   // ── Submit ────────────────────────────────────────────────────────────────
 
   async function handleSubmit() {
-    if (!selectedComp || !selectedCategory || !athleteProfile) return;
+    if (!athleteProfile) {
+      showToast("Aucun profil athlète n'est associé à votre compte. Créez votre profil athlète avant de vous inscrire.", 'error');
+      return;
+    }
+    if (!selectedComp || !selectedCategory) return;
     setSubmitting(true);
     try {
       const supabase = createClient();
@@ -491,6 +487,28 @@ export default function AthleteCompetitionPortalPage() {
             )}
           </div>
         </div>
+
+        {/* Missing athlete profile banner */}
+        {!athleteProfile && step !== 'success' && (
+          <div className="mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-bold text-amber-900">Profil athlète requis pour s'inscrire</p>
+                <p className="text-xs text-amber-800 mt-0.5">
+                  Aucun profil athlète n'est associé à votre compte. Vous pouvez consulter les compétitions ouvertes, mais vous devez créer votre profil athlète avant de soumettre une inscription.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/athlete-registration-profile"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-amber-600 text-white rounded-xl text-xs font-semibold hover:bg-amber-700 transition-colors flex-shrink-0"
+            >
+              Créer mon profil athlète
+              <ChevronRight size={14} />
+            </Link>
+          </div>
+        )}
 
         {/* Step bar */}
         {step !== 'success' && <StepBar step={step} />}
@@ -1073,6 +1091,24 @@ export default function AthleteCompetitionPortalPage() {
               </label>
             </div>
 
+            {!athleteProfile && (
+              <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle size={16} className="text-red-600 flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-red-800 font-medium">
+                    Inscription bloquée : aucun profil athlète n'est associé à votre compte. Créez votre profil athlète pour finaliser votre inscription.
+                  </p>
+                </div>
+                <Link
+                  href="/athlete-registration-profile"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-red-600 text-white rounded-xl text-xs font-semibold hover:bg-red-700 transition-colors flex-shrink-0"
+                >
+                  Créer mon profil athlète
+                  <ChevronRight size={13} />
+                </Link>
+              </div>
+            )}
+
             <div className="flex justify-between">
               <button
                 onClick={() => setStep('category')}
@@ -1082,7 +1118,7 @@ export default function AthleteCompetitionPortalPage() {
                 Modifier
               </button>
               <button
-                disabled={!agreedToTerms || submitting}
+                disabled={!agreedToTerms || submitting || !athleteProfile}
                 onClick={handleSubmit}
                 className="inline-flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-xl font-semibold text-sm hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all shadow-md shadow-green-200"
               >
