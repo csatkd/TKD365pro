@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -49,6 +50,7 @@ interface LigueEntry {
   address: string;
   president: string;
   region: string;
+  logo_url: string | null;
 }
 
 // ─── Role Config ──────────────────────────────────────────────────────────────
@@ -208,6 +210,7 @@ export default function ClubsPage() {
         address: r.address || '',
         president: r.president || '',
         region: r.region || '',
+        logo_url: r.logo_url || null,
       })));
     }
 
@@ -1086,6 +1089,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
     email: '',
     address: '',
     ligueId: ligues[0]?.id ?? '',
+    logo_url: '',
   });
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1094,6 +1098,8 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Le nom est requis.';
     if (!form.code.trim()) errs.code = 'Le code est requis.';
+    if (!isClub && !form.logo_url.trim()) errs.logo_url = 'Le logo est obligatoire pour créer une ligue.';
+    else if (!isClub && !isValidLigueLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Email invalide.';
     }
@@ -1131,6 +1137,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
         email: form.email.trim(),
         address: form.address.trim(),
         status: 'actif',
+        logo_url: form.logo_url.trim(),
       });
       err = insertErr;
     }
@@ -1192,6 +1199,18 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Région</label>
               <input type="text" list="ci-regions" value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} placeholder="Région" className={inputClass('region')} />
             </div>
+          )}
+          {!isClub && (
+            <LigueLogoField
+              value={form.logo_url}
+              onChange={value => {
+                setForm(f => ({ ...f, logo_url: value }));
+                setFieldErrors(fe => ({ ...fe, logo_url: '' }));
+              }}
+              required
+              error={fieldErrors.logo_url}
+              disabled={saving}
+            />
           )}
           <div>
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Président</label>
@@ -1390,6 +1409,7 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
     email: ligue.email,
     address: ligue.address,
     president: ligue.president,
+    logo_url: ligue.logo_url || '',
   });
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1397,6 +1417,7 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
   function validate(): boolean {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Le nom est requis.';
+    if (form.logo_url.trim() && !isValidLigueLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Email invalide.';
     }
@@ -1417,6 +1438,7 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
         email: form.email.trim(),
         address: form.address.trim(),
         president: form.president.trim(),
+        logo_url: form.logo_url.trim() || null,
       })
       .eq('id', ligue.id);
     setSaving(false);
@@ -1474,6 +1496,15 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
             <label className="block text-xs font-600 text-navy-500 mb-1">Président</label>
             <input value={form.president} onChange={e => setForm(f => ({ ...f, president: e.target.value }))} className={inputClass('president')} />
           </div>
+          <LigueLogoField
+            value={form.logo_url}
+            onChange={value => {
+              setForm(f => ({ ...f, logo_url: value }));
+              setFieldErrors(fe => ({ ...fe, logo_url: '' }));
+            }}
+            error={fieldErrors.logo_url}
+            disabled={saving}
+          />
         </div>
 
         <div className="border-t border-navy-100 p-4 flex gap-2">

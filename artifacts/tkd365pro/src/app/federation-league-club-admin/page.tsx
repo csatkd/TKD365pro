@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Plus, Search, RefreshCw, X, Save, Edit3, Trash2, Building2, Globe, MapPin, CheckCircle2, XCircle, AlertCircle, Shield, BarChart2, ArrowRight, Layers, User, LayoutGrid, List,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ interface Ligue {
   phone: string;
   email: string;
   address: string;
+  logo_url: string | null;
   status: EntityStatus;
   clubs_count: number;
   members_count: number;
@@ -55,7 +57,7 @@ type ViewMode = 'grid' | 'list';
 
 const EMPTY_LIGUE = {
   name: '', code: '', region: '', district: '', capacity_quota: '', president: '',
-  phone: '', email: '', address: '', status: 'actif' as EntityStatus, description: '',
+  phone: '', email: '', address: '', logo_url: '', status: 'actif' as EntityStatus, description: '',
 };
 
 const EMPTY_CLUB = {
@@ -102,7 +104,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
       ? { name: ligue.name, code: ligue.code, region: ligue.region, district: ligue.district ?? '',
           capacity_quota: String(ligue.capacity_quota ?? 0), president: ligue.president,
           phone: ligue.phone ?? '', email: ligue.email ?? '', address: ligue.address ?? '',
-          status: ligue.status, description: ligue.description ?? '' }
+          logo_url: ligue.logo_url ?? '', status: ligue.status, description: ligue.description ?? '' }
       : { ...EMPTY_LIGUE }
   );
 
@@ -111,6 +113,15 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
   const handleSave = async () => {
     if (!form.name.trim() || !form.code.trim()) {
       toastError('Nom et code sont requis');
+      return;
+    }
+    const logoUrl = form.logo_url.trim();
+    if (!ligue && !logoUrl) {
+      toastError('Le logo est obligatoire pour créer une ligue.');
+      return;
+    }
+    if (logoUrl && !isValidLigueLogoUrl(logoUrl)) {
+      toastError('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
     }
     setSaving(true);
@@ -124,6 +135,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
       phone: form.phone.trim(),
       email: form.email.trim(),
       address: form.address.trim(),
+      logo_url: logoUrl || null,
       status: form.status,
       description: form.description.trim(),
       updated_at: new Date().toISOString(),
@@ -228,6 +240,14 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               <textarea value={form.description} onChange={e => set('description', e.target.value)} rows={2}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 resize-none"
                 placeholder="Description optionnelle..." />
+            </div>
+            <div className="col-span-2">
+              <LigueLogoField
+                value={form.logo_url}
+                onChange={value => set('logo_url', value)}
+                required={!ligue}
+                disabled={saving}
+              />
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import type { FederationRole } from '@/contexts/AuthContext';
 import { Building2, Users, MapPin, Plus, Search, X, Save, RefreshCw, Edit2, CheckCircle2, AlertCircle, Clock, Filter, Phone, Mail, Shield, ToggleLeft, ToggleRight, Globe } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import { validateLigueForm, validateClubForm, validateMemberForm } from '@/lib/validation';
+import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -26,6 +27,7 @@ interface Ligue {
   phone: string;
   email: string;
   address: string;
+  logo_url: string | null;
   status: EntityStatus;
   clubs_count?: number;
   created_at: string;
@@ -69,6 +71,7 @@ interface LigueForm {
   phone: string;
   email: string;
   address: string;
+  logo_url: string;
   status: EntityStatus;
 }
 
@@ -112,7 +115,7 @@ const ROLE_LABELS: Record<FederationRole, string> = {
   coach: 'Coach', arbitre: 'Arbitre', maitre: 'Maître', athlete: 'Athlète',
 };
 
-const EMPTY_LIGUE: LigueForm = { name: '', code: '', region: '', president: '', phone: '', email: '', address: '', status: 'actif' };
+const EMPTY_LIGUE: LigueForm = { name: '', code: '', region: '', president: '', phone: '', email: '', address: '', logo_url: '', status: 'actif' };
 const EMPTY_CLUB: ClubForm = { name: '', code: '', ligue_id: '', president: '', phone: '', email: '', address: '', founded: '', disciplines: [], status: 'actif' };
 const EMPTY_ATHLETE: AthleteForm = { full_name: '', email: '', tkd_code: '', role: 'athlete', club_id: '', ligue_id: '', is_active: true };
 
@@ -144,7 +147,7 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
   const [form, setForm] = useState<LigueForm>(ligue ? {
     name: ligue.name, code: ligue.code, region: ligue.region,
     president: ligue.president, phone: ligue.phone, email: ligue.email,
-    address: ligue.address, status: ligue.status,
+    address: ligue.address, logo_url: ligue.logo_url ?? '', status: ligue.status,
   } : EMPTY_LIGUE);
 
   const set = (k: keyof LigueForm, v: string) => {
@@ -155,6 +158,17 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
   const handleSave = async () => {
     const { valid, errors } = validateLigueForm({ name: form.name, code: form.code, phone: form.phone, email: form.email });
     if (!valid) { setFormErrors(errors); error('Veuillez corriger les erreurs dans le formulaire.'); return; }
+    const logoUrl = form.logo_url.trim();
+    if (!ligue && !logoUrl) {
+      setFormErrors({ logo_url: 'Le logo est obligatoire pour créer une ligue.' });
+      error('Ajoutez le logo de la ligue avant de continuer.');
+      return;
+    }
+    if (logoUrl && !isValidLigueLogoUrl(logoUrl)) {
+      setFormErrors({ logo_url: 'Saisissez une URL d’image HTTP ou HTTPS valide.' });
+      error('Le lien du logo doit être une URL HTTP ou HTTPS valide.');
+      return;
+    }
     setFormErrors({});
     setSaving(true);
     try {
@@ -162,7 +176,7 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
         name: form.name.trim(), code: form.code.trim().toUpperCase(),
         region: form.region.trim(), president: form.president.trim(),
         phone: form.phone.trim(), email: form.email.trim(),
-        address: form.address.trim(), status: form.status,
+        address: form.address.trim(), logo_url: logoUrl || null, status: form.status,
         updated_at: new Date().toISOString(),
       };
       if (ligue) {
@@ -227,6 +241,15 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
             <div className="sm:col-span-2">
               <label className="block text-xs font-600 text-navy-600 mb-1">Adresse</label>
               <input value={form.address} onChange={e => set('address', e.target.value)} className={inputCls('address')} placeholder="Adresse complète" />
+            </div>
+            <div className="sm:col-span-2">
+              <LigueLogoField
+                value={form.logo_url}
+                onChange={value => set('logo_url', value)}
+                required={!ligue}
+                error={formErrors.logo_url}
+                disabled={saving}
+              />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1">Statut</label>

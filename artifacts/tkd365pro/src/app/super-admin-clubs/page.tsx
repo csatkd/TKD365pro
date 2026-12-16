@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Building2, Plus, Search, X, RefreshCw, Edit2, Ban, CheckCircle2, Save, ChevronDown, Filter, Users, Phone, Mail, MapPin, Globe, Shield, Bookmark, BookmarkCheck, Link2 } from 'lucide-react';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
+import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,6 +45,7 @@ interface Ligue {
   phone: string;
   email: string;
   address: string;
+  logo_url: string | null;
   createdAt: string;
 }
 
@@ -68,6 +70,7 @@ interface LigueFormData {
   phone: string;
   email: string;
   address: string;
+  logo_url: string;
   status: EntityStatus;
 }
 
@@ -325,12 +328,22 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
     phone: ligue?.phone || '',
     email: ligue?.email || '',
     address: ligue?.address || '',
+    logo_url: ligue?.logo_url || '',
     status: ligue?.status || 'actif',
   });
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.code.trim()) {
       error('Le nom et le code sont requis.');
+      return;
+    }
+    const logoUrl = form.logo_url.trim();
+    if (!isEdit && !logoUrl) {
+      error('Le logo est obligatoire pour créer une ligue.');
+      return;
+    }
+    if (logoUrl && !isValidLigueLogoUrl(logoUrl)) {
+      error('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
     }
     setSaving(true);
@@ -343,6 +356,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
         phone: form.phone.trim(),
         email: form.email.trim(),
         address: form.address.trim(),
+        logo_url: logoUrl || null,
         status: form.status,
         updated_at: new Date().toISOString(),
       };
@@ -441,6 +455,12 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               })}
             </div>
           </div>
+          <LigueLogoField
+            value={form.logo_url}
+            onChange={(value) => setForm((current) => ({ ...current, logo_url: value }))}
+            required={!isEdit}
+            disabled={saving}
+          />
         </div>
 
         <div className="flex gap-3 px-6 py-4 border-t border-navy-100">
@@ -554,6 +574,7 @@ export default function SuperAdminClubsPage() {
         phone: l.phone || '',
         email: l.email || '',
         address: l.address || '',
+        logo_url: l.logo_url || null,
         createdAt: l.created_at,
       })));
     } catch (e: any) {
