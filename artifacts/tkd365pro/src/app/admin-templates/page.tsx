@@ -1770,6 +1770,7 @@ export default function AdminTemplatesPage() {
                     full_name: sampleData.full_name || 'Exemple',
                     role: sampleData.role || 'Athlète',
                     club: sampleData.club || '—',
+                    club_id: null,
                     category: sampleData.category || '—',
                     email: '',
                     date: sampleData.date || new Date().toLocaleDateString('fr-FR'),

@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { useAuth } from '@/contexts/AuthContext';
 import { Trophy, Plus, Save, Trash2, RefreshCw, Search, ChevronDown, CheckCircle2, X, Swords, Star, Zap, ArrowUp, ArrowDown, Minus, Crown, Users, Target, Award } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -119,6 +120,7 @@ function RankDelta({ delta }: { delta: number }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function PostCompetitionRecorderPage() {
   const supabase = createClient();
+  const { user } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<Discipline>('Kyorugi');
