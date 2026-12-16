@@ -425,9 +425,143 @@ function ContentEditorModal({
 
 // ─── Media Library ────────────────────────────────────────────────────────────
 
-function MediaLibrary({ assets }: {assets: MediaAsset[];}) {
+const MEDIA_BUCKET = 'federation-documents';
+const MEDIA_FOLDER = 'media-library';
+const MEDIA_PAGE_SIZE = 100;
+
+function formatMediaSize(bytes?: number): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return '—';
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} Ko`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+}
+
+function MediaLibrary({
+  onSuccess,
+  onError
+}: {
+  onSuccess: (message: string) => void;
+  onError: (message: string) => void;
+}) {
+  const supabase = React.useMemo(() => createClient(), []);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [assets, setAssets] = useState<MediaAsset[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [previewAsset, setPreviewAsset] = useState<MediaAsset | null>(null);
   const [filter, setFilter] = useState<'all' | 'image' | 'video' | 'document'>('all');
   const [search, setSearch] = useState('');
+
+  const loadAssets = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+
+    try {
+      const files: Array<{ name: string; metadata?: Record<string, unknown> | null; created_at?: string | null; updated_at?: string | null }> = [];
+      let offset = 0;
+
+      while (true) {
+        const { data, error } = await supabase.storage
+          .from(MEDIA_BUCKET)
+          .list(MEDIA_FOLDER, {
+            limit: MEDIA_PAGE_SIZE,
+            offset,
+            sortBy: { column: 'created_at', order: 'desc' }
+          });
+        if (error) throw error;
+
+        const storageEntries = data || [];
+        const page = storageEntries.filter((entry) => entry.id);
+        files.push(...page);
+        if (storageEntries.length < MEDIA_PAGE_SIZE) break;
+        offset += MEDIA_PAGE_SIZE;
+      }
+
+      const loadedAssets = await Promise.all(files.map(async (file) => {
+        const path = `${MEDIA_FOLDER}/${file.name}`;
+        const { data, error } = await supabase.storage
+          .from(MEDIA_BUCKET)
+          .createSignedUrl(path, 3600);
+        if (error) throw error;
+
+        const mimeType = typeof file.metadata?.mimetype === 'string' ? file.metadata.mimetype : '';
+        const type: MediaAsset['type'] = mimeType.startsWith('image/')
+          ? 'image'
+          : mimeType.startsWith('video/')
+            ? 'video'
+            : 'document';
+
+        return {
+          id: path,
+          name: file.name,
+          type,
+          url: data.signedUrl,
+          size: formatMediaSize(typeof file.metadata?.size === 'number' ? file.metadata.size : undefined),
+          uploaded_at: file.updated_at || file.created_at || '',
+          used_in: []
+        };
+      }));
+      setAssets(loadedAssets);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Erreur inconnue lors du chargement des médias.';
+      setAssets([]);
+      setLoadError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    loadAssets();
+  }, [loadAssets]);
+
+  async function handleUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setUploading(true);
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'media-file';
+      const path = `${MEDIA_FOLDER}/${Date.now()}-${crypto.randomUUID()}-${safeName}`;
+      const { error } = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .upload(path, file, {
+          upsert: false,
+          contentType: file.type || 'application/octet-stream',
+          cacheControl: '3600'
+        });
+      if (error) throw error;
+
+      await loadAssets();
+      onSuccess('Fichier ajouté à la médiathèque.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur lors de l'importation du fichier.";
+      onError(message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleDelete(asset: MediaAsset) {
+    if (!window.confirm(`Supprimer définitivement « ${asset.name} » de la médiathèque ?`)) return;
+
+    setDeletingId(asset.id);
+    try {
+      const { error } = await supabase.storage.from(MEDIA_BUCKET).remove([asset.id]);
+      if (error) throw error;
+      setAssets((current) => current.filter((item) => item.id !== asset.id));
+      if (previewAsset?.id === asset.id) setPreviewAsset(null);
+      onSuccess('Fichier supprimé de la médiathèque.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Erreur lors de la suppression du fichier.';
+      onError(message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   const filtered = assets.filter((a) => {
     const matchType = filter === 'all' || a.type === filter;
@@ -450,11 +584,23 @@ function MediaLibrary({ assets }: {assets: MediaAsset[];}) {
           </div>
           <div>
             <h2 className="text-base font-bold text-gray-900">Médiathèque</h2>
-            <p className="text-xs text-gray-500">{assets.length} fichier(s) disponible(s)</p>
+            <p className="text-xs text-gray-500">{loading ? 'Chargement des fichiers…' : `${assets.length} fichier(s) disponible(s)`}</p>
           </div>
         </div>
-        <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-bold hover:bg-purple-700 transition-all shadow-sm">
-          <Upload size={13} /> Importer
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="hidden"
+          onChange={handleUpload}
+          aria-label="Choisir un fichier à importer"
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploading}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-bold hover:bg-purple-700 disabled:opacity-50 transition-all shadow-sm"
+        >
+          <Upload size={13} /> {uploading ? 'Importation…' : 'Importer'}
         </button>
       </div>
       <div className="p-4">
@@ -468,12 +614,28 @@ function MediaLibrary({ assets }: {assets: MediaAsset[];}) {
             )}
           </div>
         </div>
+        {loadError && (
+          <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <p className="font-semibold">Impossible de charger la médiathèque.</p>
+            <p className="mt-1 text-xs">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadAssets}
+              className="mt-3 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-red-100"
+            >
+              Réessayer
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-          {filtered.length === 0 && (
+          {loading && !loadError && (
+            <p className="col-span-full py-8 text-center text-sm text-gray-500">Chargement des fichiers…</p>
+          )}
+          {!loading && !loadError && filtered.length === 0 && (
             <p className="col-span-full py-8 text-center text-sm text-gray-500">Aucun média disponible.</p>
           )}
-          {filtered.map((asset) =>
-          <div key={asset.id} className="group relative bg-gray-50 rounded-xl border border-gray-200 overflow-hidden hover:border-purple-300 hover:shadow-md transition-all cursor-pointer">
+          {!loadError && filtered.map((asset) =>
+          <div key={asset.id} className="group relative bg-gray-50 rounded-xl border border-gray-200 overflow-hidden hover:border-purple-300 hover:shadow-md transition-all">
               {asset.type === 'image' ?
             <div className="aspect-square overflow-hidden">
                   <img src={asset.url} alt={asset.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -492,18 +654,60 @@ function MediaLibrary({ assets }: {assets: MediaAsset[];}) {
               </div>
               <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100">
                 <div className="flex gap-1">
-                  <button className="p-1.5 rounded-lg bg-white/90 text-gray-700 hover:bg-white shadow-sm transition-all"><Eye size={12} /></button>
-                  <button className="p-1.5 rounded-lg bg-white/90 text-red-500 hover:bg-white shadow-sm transition-all"><Trash2 size={12} /></button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewAsset(asset)}
+                    aria-label={`Aperçu de ${asset.name}`}
+                    className="p-1.5 rounded-lg bg-white/90 text-gray-700 hover:bg-white shadow-sm transition-all"
+                  ><Eye size={12} /></button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(asset)}
+                    disabled={deletingId === asset.id}
+                    aria-label={`Supprimer ${asset.name}`}
+                    className="p-1.5 rounded-lg bg-white/90 text-red-500 hover:bg-white disabled:opacity-50 shadow-sm transition-all"
+                  ><Trash2 size={12} /></button>
                 </div>
               </div>
             </div>
           )}
-          <div className="aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-purple-400 hover:bg-purple-50 transition-all">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="aspect-square rounded-xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-purple-400 hover:bg-purple-50 disabled:opacity-50 transition-all"
+          >
             <Upload size={20} className="text-gray-400" />
             <p className="text-[10px] text-gray-400 font-medium text-center">Importer<br />un fichier</p>
-          </div>
+          </button>
         </div>
       </div>
+      {previewAsset && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={`Aperçu de ${previewAsset.name}`}>
+          <div className="w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-4 py-3">
+              <p className="truncate text-sm font-semibold text-gray-900">{previewAsset.name}</p>
+              <button type="button" onClick={() => setPreviewAsset(null)} aria-label="Fermer l’aperçu" className="rounded-lg p-2 text-gray-500 hover:bg-gray-100">
+                <X size={17} />
+              </button>
+            </div>
+            <div className="flex max-h-[75vh] min-h-48 items-center justify-center overflow-auto bg-gray-100 p-3">
+              {previewAsset.type === 'image' ? (
+                <img src={previewAsset.url} alt={previewAsset.name} className="max-h-[70vh] max-w-full object-contain" />
+              ) : previewAsset.type === 'video' ? (
+                <video src={previewAsset.url} controls className="max-h-[70vh] max-w-full" />
+              ) : (
+                <iframe src={previewAsset.url} title={previewAsset.name} className="h-[70vh] w-full bg-white" />
+              )}
+            </div>
+            <div className="flex justify-end border-t border-gray-200 px-4 py-3">
+              <a href={previewAsset.url} target="_blank" rel="noreferrer" className="rounded-lg bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700">
+                Ouvrir le fichier
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>);
 
 }
@@ -936,7 +1140,7 @@ export default function AdminContentPage() {
           </div>
         }
 
-        {activeTab === 'media' && <MediaLibrary assets={[]} />}
+        {activeTab === 'media' && <MediaLibrary onSuccess={toastSuccess} onError={toastError} />}
       </main>
 
       {editingContent !== undefined &&
