@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
+import { runGuardedExport } from '@/lib/exportGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -454,52 +455,44 @@ export default function FederationCompetitionExportsPage() {
 
   const handleExportCSV = useCallback(async () => {
     const { headers, rows, label, failed } = getActiveData();
-    if (failed) {
-      showToast('Export impossible : les données n\'ont pas pu être chargées.', 'error');
-      return;
-    }
-    if (rows.length === 0) {
-      showToast(`Aucune donnée à exporter — ${label}. Aucun fichier généré.`, 'warning');
-      return;
-    }
-    setCsvStatus('loading');
-    try {
-      const csv = rowsToCSV(headers, rows);
+    runGuardedExport(rows, failed, (exportRows) => {
+      setCsvStatus('loading');
+      const csv = rowsToCSV(headers, exportRows as Record<string, unknown>[]);
       const compName = selectedComp?.name?.replace(/\s+/g, '_') ?? 'competition';
       downloadCSV(`TKD365_${label.replace(/\s+/g, '_')}_${compName}_${new Date().toISOString().slice(0, 10)}.csv`, csv);
       setCsvStatus('done');
-      showToast(`Export CSV généré avec succès (${rows.length} lignes)`, 'success');
+      showToast(`Export CSV généré avec succès (${exportRows.length} lignes)`, 'success');
       setTimeout(() => setCsvStatus('idle'), 3000);
-    } catch {
-      setCsvStatus('error');
-      showToast('Erreur lors de la génération CSV', 'error');
-      setTimeout(() => setCsvStatus('idle'), 3000);
-    }
+    }, {
+      onUnavailable: () => showToast('Export impossible : les données n\'ont pas pu être chargées.', 'error'),
+      onEmpty: () => showToast(`Aucune donnée à exporter — ${label}. Aucun fichier généré.`, 'warning'),
+      onError: () => {
+        setCsvStatus('error');
+        showToast('Erreur lors de la génération CSV', 'error');
+        setTimeout(() => setCsvStatus('idle'), 3000);
+      },
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedCompetition, filterCategory, filterStatus, filterGender, selectedComp, rosterData, paymentsData, participationData, tabErrors]);
 
   const handleExportPDF = useCallback(async () => {
     const { headers, rows, label, failed } = getActiveData();
-    if (failed) {
-      showToast('Export impossible : les données n\'ont pas pu être chargées.', 'error');
-      return;
-    }
-    if (rows.length === 0) {
-      showToast(`Aucune donnée à exporter — ${label}. Aucun fichier généré.`, 'warning');
-      return;
-    }
-    setPdfStatus('loading');
-    try {
+    runGuardedExport(rows, failed, (exportRows) => {
+      setPdfStatus('loading');
       const subtitle = `${selectedComp?.name ?? ''} — ${selectedComp?.date ?? ''} — ${selectedComp?.location ?? ''}`;
-      downloadPDF(`${label} — ${selectedComp?.name ?? ''}`, headers, rows, subtitle);
+      downloadPDF(`${label} — ${selectedComp?.name ?? ''}`, headers, exportRows as Record<string, unknown>[], subtitle);
       setPdfStatus('done');
-      showToast(`Export PDF ouvert dans un nouvel onglet (${rows.length} lignes)`, 'success');
+      showToast(`Export PDF ouvert dans un nouvel onglet (${exportRows.length} lignes)`, 'success');
       setTimeout(() => setPdfStatus('idle'), 3000);
-    } catch {
-      setPdfStatus('error');
-      showToast('Erreur lors de la génération PDF', 'error');
-      setTimeout(() => setPdfStatus('idle'), 3000);
-    }
+    }, {
+      onUnavailable: () => showToast('Export impossible : les données n\'ont pas pu être chargées.', 'error'),
+      onEmpty: () => showToast(`Aucune donnée à exporter — ${label}. Aucun fichier généré.`, 'warning'),
+      onError: () => {
+        setPdfStatus('error');
+        showToast('Erreur lors de la génération PDF', 'error');
+        setTimeout(() => setPdfStatus('idle'), 3000);
+      },
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, selectedCompetition, filterCategory, filterStatus, filterGender, selectedComp, rosterData, paymentsData, participationData, tabErrors]);
 

@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { createClient } from '@/lib/supabase/client';
+import { runGuardedExport } from '@/lib/exportGuard';
 
 import { Download, FileText, FileSpreadsheet, Filter, Search, Trophy, Users, ClipboardList, Loader2, CheckCircle2, AlertCircle, Eye, RefreshCw, Calendar, SlidersHorizontal, Table2, FileDown, Shield,  } from 'lucide-react';
 
@@ -280,16 +281,8 @@ export default function AdminDataExportPage() {
   // ─── Export handlers ──────────────────────────────────────────────────────
 
   const handleExport = useCallback(async (format: ExportFormat) => {
-    if (activeFailed) {
-      addToast('error', 'Export impossible : les données n\'ont pas pu être chargées.');
-      return;
-    }
-    if (activeRows.length === 0) {
-      addToast('warning', 'Aucune donnée à exporter. Aucun fichier généré.');
-      return;
-    }
-    setExportStatus('loading');
-    try {
+    const result = runGuardedExport<CompetitionResultRow | AthleteRecordRow | EnrollmentRow>(activeRows, activeFailed, () => {
+      setExportStatus('loading');
       if (activeTab === 'competition_results') {
         const rows = filteredCompetitionResults.map((r) => ({
           'Athlète': r.athlete, 'Licence': r.license, 'Club': r.club, 'Ligue': r.ligue,
@@ -330,12 +323,15 @@ export default function AdminDataExportPage() {
       }
       setExportStatus('done');
       addToast('success', `Export ${format.toUpperCase()} généré avec succès (${activeRows.length} lignes)`);
-    } catch {
-      setExportStatus('error');
-      addToast('error', 'Erreur lors de la génération de l\'export');
-    } finally {
-      setTimeout(() => setExportStatus('idle'), 2000);
-    }
+    }, {
+      onUnavailable: () => addToast('error', 'Export impossible : les données n\'ont pas pu être chargées.'),
+      onEmpty: () => addToast('warning', 'Aucune donnée à exporter. Aucun fichier généré.'),
+      onError: () => {
+        setExportStatus('error');
+        addToast('error', 'Erreur lors de la génération de l\'export');
+      },
+    });
+    if (result === 'exported' || result === 'error') setTimeout(() => setExportStatus('idle'), 2000);
   }, [activeTab, activeFailed, filteredCompetitionResults, filteredAthleteRecords, filteredEnrollmentData, activeRows.length, addToast]);
 
   const resetFilters = () => setFilters({ search: '', competition: '', discipline: '', category: '', club: '', dateFrom: '', dateTo: '', status: '' });

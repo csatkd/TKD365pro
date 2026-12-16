@@ -9,6 +9,7 @@
     "check:supabase-role-access": "tsx ./src/check-supabase-role-access.ts",
     "check:supabase-competition-security": "tsx ./src/check-supabase-competition-security.ts",
     "test:competition-lifecycle": "tsx --experimental-test-module-mocks --test ./tests/competition-*.test.mjs",
+    "test:export-guards": "tsx --experimental-test-module-mocks --test ./tests/export-guards.test.mjs",
     "test:api-route-access": "tsx --experimental-test-module-mocks --test ./tests/api-route-access.test.mjs",
     "test:api-club-isolation": "tsx --experimental-test-module-mocks --test ./tests/api-club-isolation.test.mjs",
     "check:supabase-weigh-in-sync": "tsx ./src/check-supabase-weigh-in-sync.ts",

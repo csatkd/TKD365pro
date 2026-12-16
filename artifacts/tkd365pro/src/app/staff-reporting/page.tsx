@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Trophy, Users, Shield, Download, Filter, FileText, FileSpreadsheet, CheckCircle2, AlertCircle, Loader2, RefreshCw, ChevronDown, BarChart2, ClipboardList, Search, X,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { runGuardedExport } from '@/lib/exportGuard';
 
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 
@@ -245,34 +246,30 @@ export default function StaffReportingPage() {
 
   const handleExport = useCallback(async (format: ExportFormat) => {
     const sectionLabel = SECTIONS.find((s) => s.key === activeSection)?.label ?? activeSection;
-    if (previewError) {
-      showToast(`Export impossible (${sectionLabel}) : source de données indisponible.`, 'error');
-      return;
-    }
     const rows = applyFilters(previewData, activeSection);
-    if (rows.length === 0) {
-      showToast(`Aucune donnée à exporter — ${sectionLabel}. Aucun fichier généré.`, 'warning');
-      return;
-    }
-    setExportStatus((prev) => ({ ...prev, [activeSection]: 'loading' }));
-    try {
+    runGuardedExport(rows, previewError, (exportRows) => {
+      setExportStatus((prev) => ({ ...prev, [activeSection]: 'loading' }));
       const headers = HEADERS[activeSection];
       const dateRange = formatDateRange(filters.dateFrom, filters.dateTo);
       const filename = `rapport_${activeSection}_${new Date().toISOString().substring(0, 10)}`;
 
       if (format === 'csv') {
-        downloadCSV(`${filename}.csv`, rowsToCSV(headers, rows));
-        showToast(`Export CSV "${sectionLabel}" téléchargé (${rows.length} lignes)`, 'success');
+        downloadCSV(`${filename}.csv`, rowsToCSV(headers, exportRows as Record<string, unknown>[]));
+        showToast(`Export CSV "${sectionLabel}" téléchargé (${exportRows.length} lignes)`, 'success');
       } else {
-        downloadPDF(`Rapport — ${sectionLabel}`, headers, rows, dateRange || undefined);
-        showToast(`Rapport PDF "${sectionLabel}" ouvert pour impression (${rows.length} lignes)`, 'success');
+        downloadPDF(`Rapport — ${sectionLabel}`, headers, exportRows as Record<string, unknown>[], dateRange || undefined);
+        showToast(`Rapport PDF "${sectionLabel}" ouvert pour impression (${exportRows.length} lignes)`, 'success');
       }
       setExportStatus((prev) => ({ ...prev, [activeSection]: 'done' }));
       setTimeout(() => setExportStatus((prev) => ({ ...prev, [activeSection]: 'idle' })), 3000);
-    } catch {
-      setExportStatus((prev) => ({ ...prev, [activeSection]: 'error' }));
-      showToast('Erreur lors de l\'export', 'error');
-    }
+    }, {
+      onUnavailable: () => showToast(`Export impossible (${sectionLabel}) : source de données indisponible.`, 'error'),
+      onEmpty: () => showToast(`Aucune donnée à exporter — ${sectionLabel}. Aucun fichier généré.`, 'warning'),
+      onError: () => {
+        setExportStatus((prev) => ({ ...prev, [activeSection]: 'error' }));
+        showToast('Erreur lors de l\'export', 'error');
+      },
+    });
   }, [activeSection, previewData, previewError, filters, applyFilters, showToast]);
 
   const handleRefresh = () => loadPreview(activeSection);

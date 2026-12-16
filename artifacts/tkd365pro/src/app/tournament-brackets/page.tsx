@@ -6,6 +6,7 @@ import { Trophy, Swords, Star, Zap, Users, Shuffle, Edit3, Save, X, ChevronDown,
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { runGuardedExport } from '@/lib/exportGuard';
 import { useMultiRealtimeSync } from '@/hooks/useRealtimeSync';
 import { createClient } from '@/lib/supabase/client';
 
@@ -438,26 +439,25 @@ export default function TournamentBracketsPage() {
   const inProgressMatches = activeCategory.matches.filter(m => m.match_status === 'in_progress').length;
   const confirmedAthletes = activeCategory.athletes.filter(a => a.registration_status === 'confirmed').length;
   const handleExportBracket = () => {
-    if (loadError) {
-      addToast({ type: 'warning', message: 'Export impossible : les données du tableau n’ont pas pu être chargées.' });
-      return;
-    }
-    if (selectedCategory.matches.length === 0) {
-      addToast({ type: 'warning', message: 'Aucun match à exporter. Aucun fichier généré.' });
-      return;
-    }
-    const headers = ['Match', 'Tour', 'Athlète rouge', 'Score rouge', 'Athlète bleu', 'Score bleu', 'Statut'];
-    const rows = selectedCategory.matches.map(match => [
-      match.match_number, match.round_name, match.red_athlete?.name ?? '', match.red_score,
-      match.blue_athlete?.name ?? '', match.blue_score, statusConfig[match.match_status].label,
-    ]);
-    const csv = [headers, ...rows].map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const link = document.createElement('a');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    link.href = url;
-    link.download = `tableau-${selectedCategory.name || 'competition'}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const matches = selectedCategory.matches;
+    runGuardedExport(matches, loadError, (exportMatches) => {
+      const headers = ['Match', 'Tour', 'Athlète rouge', 'Score rouge', 'Athlète bleu', 'Score bleu', 'Statut'];
+      const rows = exportMatches.map(match => [
+        match.match_number, match.round_name, match.red_athlete?.name ?? '', match.red_score,
+        match.blue_athlete?.name ?? '', match.blue_score, statusConfig[match.match_status].label,
+      ]);
+      const csv = [headers, ...rows].map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      link.href = url;
+      link.download = `tableau-${selectedCategory.name || 'competition'}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }, {
+      onUnavailable: () => addToast({ type: 'error', message: 'Export impossible : les données du tableau n’ont pas pu être chargées.' }),
+      onEmpty: () => addToast({ type: 'warning', message: 'Aucun match à exporter. Aucun fichier généré.' }),
+      onError: () => addToast({ type: 'error', message: 'Erreur lors de la génération de l’export.' }),
+    });
   };
 
   // Update match score
