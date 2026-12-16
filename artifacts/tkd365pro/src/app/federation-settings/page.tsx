@@ -33,21 +33,25 @@ interface RolePermission {
   bgColor: string;
   description: string;
   permissions: Record<string, boolean>;
-  userCount: number;
 }
 
 interface CompetitionTemplate {
   id: string;
   name: string;
-  discipline: 'Kyorugi' | 'Poomsae' | 'Cassé';
-  categories: string[];
-  weightClasses?: string[];
-  forms?: string[];
-  ageGroups: string[];
-  scoringSystem: string;
-  duration: string;
-  status: 'active' | 'draft' | 'archived';
-  usageCount: number;
+  description: string | null;
+  comp_type: string;
+  level: string | null;
+  location: string | null;
+  city: string | null;
+  venue: string | null;
+  organizer: string | null;
+  capacity: number | null;
+  tatami_count: number | null;
+  require_medical_cert: boolean;
+  require_licence: boolean;
+  registration_duration_days: number | null;
+  is_active: boolean;
+  created_at: string;
 }
 
 interface SystemSetting {
@@ -64,27 +68,60 @@ interface SystemSetting {
 // ─── Mock Data ────────────────────────────────────────────────────────────────
 
 const PERMISSION_KEYS = [
-  { key: 'canAccessAdminGroup', label: 'Accès Admin' },
-  { key: 'canAccessCompetitionAdmin', label: 'Admin Compétitions' },
-  { key: 'canAccessUserManagement', label: 'Gestion Utilisateurs' },
-  { key: 'canAccessFinance', label: 'Accès Finance' },
-  { key: 'canAccessAuditLogs', label: 'Journaux Audit' },
-  { key: 'canApproveAthletes', label: 'Approuver Athlètes' },
-  { key: 'canCreateCompetitions', label: 'Créer Compétitions' },
-  { key: 'canEditCompetitions', label: 'Modifier Compétitions' },
-  { key: 'canDeleteRecords', label: 'Supprimer Données' },
-  { key: 'canExportData', label: 'Exporter Données' },
-  { key: 'canManageRoles', label: 'Gérer Rôles' },
-  { key: 'canManageStaff', label: 'Gérer Staff' },
-  { key: 'canManageClubs', label: 'Gérer Clubs' },
-  { key: 'canViewAuditLog', label: 'Voir Audit' },
-  { key: 'canSendMessages', label: 'Envoyer Messages' },
-  { key: 'canScoreMatches', label: 'Scorer Matchs' },
-  { key: 'canRegisterForCompetitions', label: 'S\'inscrire Compétitions' },
-  { key: 'canManageBelts', label: 'Gérer Ceintures' },
-  { key: 'canViewFinancials', label: 'Voir Finances' },
-  { key: 'canManageFormations', label: 'Gérer Formations' },
-];
+  { key: 'can_manage_users', label: 'Gérer les utilisateurs' },
+  { key: 'can_manage_events', label: 'Gérer les événements' },
+  { key: 'can_manage_competitions', label: 'Gérer les compétitions' },
+  { key: 'can_manage_grades', label: 'Gérer les grades' },
+  { key: 'can_manage_athletes', label: 'Gérer les athlètes' },
+  { key: 'can_manage_clubs', label: 'Gérer les clubs' },
+  { key: 'can_manage_formations', label: 'Gérer les formations' },
+  { key: 'can_manage_documents', label: 'Gérer les documents' },
+  { key: 'can_view_reports', label: 'Voir les rapports' },
+  { key: 'can_export_data', label: 'Exporter les données' },
+  { key: 'can_send_notifications', label: 'Envoyer des notifications' },
+  { key: 'can_manage_designations', label: 'Gérer les désignations' },
+] as const;
+
+const ROLE_LABELS: Record<string, string> = {
+  super_admin: 'Super Administrateur',
+  federation: 'Fédération',
+  ligue: 'Ligue',
+  club: 'Club',
+  coach: 'Coach',
+  arbitre: 'Arbitre',
+  maitre: 'Maître',
+  athlete: 'Athlète',
+};
+
+const ROLE_STYLES: Record<string, { color: string; bgColor: string }> = {
+  super_admin: { color: 'text-red-700', bgColor: 'border-red-200 bg-red-50' },
+  federation: { color: 'text-blue-700', bgColor: 'border-blue-200 bg-blue-50' },
+  ligue: { color: 'text-purple-700', bgColor: 'border-purple-200 bg-purple-50' },
+  club: { color: 'text-teal-700', bgColor: 'border-teal-200 bg-teal-50' },
+  coach: { color: 'text-yellow-700', bgColor: 'border-yellow-200 bg-yellow-50' },
+  arbitre: { color: 'text-amber-700', bgColor: 'border-amber-200 bg-amber-50' },
+  maitre: { color: 'text-rose-700', bgColor: 'border-rose-200 bg-rose-50' },
+  athlete: { color: 'text-green-700', bgColor: 'border-green-200 bg-green-50' },
+};
+
+type CompetitionTemplateForm = Omit<CompetitionTemplate, 'id' | 'created_at'>;
+
+const EMPTY_COMPETITION_TEMPLATE: CompetitionTemplateForm = {
+  name: '',
+  description: '',
+  comp_type: 'Kyorugi',
+  level: 'national',
+  location: '',
+  city: '',
+  venue: '',
+  organizer: '',
+  capacity: 200,
+  tatami_count: 4,
+  require_medical_cert: true,
+  require_licence: true,
+  registration_duration_days: 14,
+  is_active: true,
+};
 
 const SYSTEM_SETTINGS: SystemSetting[] = [
   { key: 'registration_open', label: 'Inscriptions ouvertes', description: 'Autoriser les nouvelles inscriptions d\'athlètes', type: 'toggle', value: true, category: 'Inscriptions' },
@@ -150,6 +187,7 @@ const DisciplineBadge = ({ discipline }: { discipline: string }) => {
   const map: Record<string, string> = {
     Kyorugi: 'bg-red-100 text-red-700',
     Poomsae: 'bg-blue-100 text-blue-700',
+    Casse: 'bg-amber-100 text-amber-700',
     Cassé: 'bg-amber-100 text-amber-700',
   };
   return (
@@ -353,12 +391,49 @@ function UserManagementTab() {
 // ─── Tab: Role Permissions ────────────────────────────────────────────────────
 
 function RolePermissionsTab() {
-  const [expandedRole, setExpandedRole] = useState<string | null>('r2');
-  const [localRoles, setLocalRoles] = useState<RolePermission[]>([]);
+  const [expandedRole, setExpandedRole] = useState<string | null>(null);
+  const [roles, setRoles] = useState<RolePermission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [savingRole, setSavingRole] = useState<string | null>(null);
+  const [supabase] = useState(() => createClient());
   const { addToast } = useToast();
 
+  useEffect(() => {
+    let cancelled = false;
+    const loadRoles = async () => {
+      setLoading(true);
+      setLoadError(null);
+      const { data, error } = await supabase.from('role_permissions').select('*').order('role');
+      if (cancelled) return;
+      if (error) {
+        setLoadError(error.message);
+        setRoles([]);
+      } else {
+        const loaded = (data ?? []).map((row: any): RolePermission => {
+          const role = String(row.role ?? '');
+          const style = ROLE_STYLES[role] ?? { color: 'text-slate-700', bgColor: 'border-slate-200 bg-slate-50' };
+          return {
+            id: String(row.id),
+            role,
+            label: ROLE_LABELS[role] ?? role,
+            color: style.color,
+            bgColor: style.bgColor,
+            description: String(row.description ?? ''),
+            permissions: Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, Boolean(row[key])])),
+          };
+        });
+        setRoles(loaded);
+        setExpandedRole((current) => current ?? loaded.find((role) => role.role !== 'super_admin')?.id ?? loaded[0]?.id ?? null);
+      }
+      setLoading(false);
+    };
+    void loadRoles();
+    return () => { cancelled = true; };
+  }, [supabase]);
+
   const togglePermission = (roleId: string, permKey: string) => {
-    setLocalRoles((prev) =>
+    setRoles((prev) =>
       prev.map((r) =>
         r.id === roleId && !r.role.includes('super_admin')
           ? { ...r, permissions: { ...r.permissions, [permKey]: !r.permissions[permKey] } }
@@ -367,17 +442,49 @@ function RolePermissionsTab() {
     );
   };
 
+  const savePermissions = async (role: RolePermission) => {
+    const changes = Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, role.permissions[key] ?? false]));
+    setSavingRole(role.id);
+    const { data, error } = await supabase
+      .from('role_permissions')
+      .update({ ...changes, updated_at: new Date().toISOString() })
+      .eq('id', role.id)
+      .select('*')
+      .single();
+    setSavingRole(null);
+    if (error) {
+      addToast(`Erreur lors de la sauvegarde : ${error.message}`, 'error');
+      return;
+    }
+    const saved = data as Record<string, unknown>;
+    setRoles((current) => current.map((item) => item.id === role.id
+      ? { ...item, permissions: Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, Boolean(saved[key])])) }
+      : item));
+    addToast(`Permissions du rôle « ${role.label} » enregistrées`, 'success');
+  };
+
   return (
     <div className="space-y-4">
       <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex gap-3">
         <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
         <div>
           <p className="text-sm font-semibold text-amber-800">Matrice des permissions</p>
-          <p className="text-xs text-amber-700 mt-0.5">Les modifications des permissions prennent effet immédiatement. Le rôle Super Administrateur ne peut pas être modifié.</p>
+          <p className="text-xs text-amber-700 mt-0.5">Les modifications sont enregistrées dans la matrice des rôles. Le rôle Super Administrateur ne peut pas être modifié.</p>
         </div>
       </div>
 
-      {localRoles.map((role) => (
+      {loading && <p className="py-8 text-center text-sm text-slate-500">Chargement des rôles et permissions…</p>}
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          Impossible de charger les rôles et permissions : {loadError}
+        </div>
+      )}
+      {!loading && !loadError && roles.length === 0 && (
+        <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          Aucun rôle enregistré dans la matrice des permissions.
+        </div>
+      )}
+      {roles.map((role) => (
         <div key={role.id} className={`bg-white rounded-xl border-2 ${role.bgColor} overflow-hidden`}>
           <button
             className="w-full flex items-center justify-between px-5 py-4 hover:bg-slate-50/50 transition-colors"
@@ -398,10 +505,6 @@ function RolePermissionsTab() {
               </div>
             </div>
             <div className="flex items-center gap-4">
-              <div className="text-right hidden sm:block">
-                <p className="text-sm font-semibold text-slate-700">{role.userCount}</p>
-                <p className="text-xs text-slate-400">utilisateurs</p>
-              </div>
               <div className="text-xs text-slate-500">
                 {Object.values(role.permissions).filter(Boolean).length}/{Object.values(role.permissions).length} permissions
               </div>
@@ -438,11 +541,12 @@ function RolePermissionsTab() {
               {!role.role.includes('super_admin') && (
                 <div className="mt-4 flex justify-end">
                   <button
-                    onClick={() => addToast(`Permissions du rôle "${role.label}" sauvegardées`, 'success')}
-                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+                    onClick={() => void savePermissions(role)}
+                    disabled={savingRole === role.id}
+                    className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-60"
                   >
                     <Save className="w-4 h-4" />
-                    Sauvegarder
+                    {savingRole === role.id ? 'Enregistrement…' : 'Sauvegarder'}
                   </button>
                 </div>
               )}
@@ -459,14 +563,157 @@ function RolePermissionsTab() {
 function CompetitionTemplatesTab() {
   const [disciplineFilter, setDisciplineFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [templates, setTemplates] = useState<CompetitionTemplate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<CompetitionTemplate | null>(null);
+  const [showEditor, setShowEditor] = useState(false);
+  const [form, setForm] = useState<CompetitionTemplateForm>(EMPTY_COMPETITION_TEMPLATE);
+  const [supabase] = useState(() => createClient());
   const { addToast } = useToast();
 
-  const templates: CompetitionTemplate[] = [];
+  const loadTemplates = async () => {
+    setLoading(true);
+    setLoadError(null);
+    const { data, error } = await supabase.from('competition_templates').select('*').order('created_at', { ascending: false });
+    if (error) {
+      setLoadError(error.message);
+      setTemplates([]);
+    } else {
+      setTemplates((data ?? []) as CompetitionTemplate[]);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchTemplates = async () => {
+      setLoading(true);
+      setLoadError(null);
+      const { data, error } = await supabase.from('competition_templates').select('*').order('created_at', { ascending: false });
+      if (cancelled) return;
+      if (error) {
+        setLoadError(error.message);
+        setTemplates([]);
+      } else {
+        setTemplates((data ?? []) as CompetitionTemplate[]);
+      }
+      setLoading(false);
+    };
+    void fetchTemplates();
+    return () => { cancelled = true; };
+  }, [supabase]);
+
   const filtered = templates.filter((t) => {
-    const matchDiscipline = disciplineFilter === 'all' || t.discipline === disciplineFilter;
-    const matchStatus = statusFilter === 'all' || t.status === statusFilter;
+    const matchDiscipline = disciplineFilter === 'all' || t.comp_type === disciplineFilter;
+    const matchStatus = statusFilter === 'all' || (statusFilter === 'active' ? t.is_active : !t.is_active);
     return matchDiscipline && matchStatus;
   });
+
+  const openCreateForm = () => {
+    setEditingTemplate(null);
+    setForm(EMPTY_COMPETITION_TEMPLATE);
+    setShowEditor(true);
+  };
+
+  const openEditForm = (template: CompetitionTemplate) => {
+    setEditingTemplate(template);
+    setForm({
+      name: template.name,
+      description: template.description ?? '',
+      comp_type: template.comp_type,
+      level: template.level ?? '',
+      location: template.location ?? '',
+      city: template.city ?? '',
+      venue: template.venue ?? '',
+      organizer: template.organizer ?? '',
+      capacity: template.capacity,
+      tatami_count: template.tatami_count,
+      require_medical_cert: template.require_medical_cert,
+      require_licence: template.require_licence,
+      registration_duration_days: template.registration_duration_days,
+      is_active: template.is_active,
+    });
+    setShowEditor(true);
+  };
+
+  const saveTemplate = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!form.name.trim()) {
+      addToast('Le nom du modèle est requis.', 'error');
+      return;
+    }
+    setSaving(true);
+    const payload = {
+      name: form.name.trim(),
+      description: form.description?.trim() || null,
+      comp_type: form.comp_type,
+      level: form.level || null,
+      location: form.location || null,
+      city: form.city || null,
+      venue: form.venue || null,
+      organizer: form.organizer || null,
+      capacity: form.capacity,
+      tatami_count: form.tatami_count,
+      require_medical_cert: form.require_medical_cert,
+      require_licence: form.require_licence,
+      registration_duration_days: form.registration_duration_days,
+      is_active: form.is_active,
+    };
+    const result = editingTemplate
+      ? await supabase.from('competition_templates').update(payload).eq('id', editingTemplate.id).select('*').single()
+      : await supabase.from('competition_templates').insert(payload).select('*').single();
+    setSaving(false);
+    if (result.error) {
+      addToast(`Erreur lors de l’enregistrement : ${result.error.message}`, 'error');
+      return;
+    }
+    const saved = result.data as CompetitionTemplate;
+    setTemplates((current) => editingTemplate
+      ? current.map((template) => template.id === saved.id ? saved : template)
+      : [saved, ...current]);
+    setShowEditor(false);
+    addToast(editingTemplate ? 'Modèle mis à jour.' : 'Modèle créé.', 'success');
+  };
+
+  const duplicateTemplate = async (template: CompetitionTemplate) => {
+    setSaving(true);
+    const { data, error } = await supabase.from('competition_templates').insert({
+      name: `${template.name} (copie)`,
+      description: template.description,
+      comp_type: template.comp_type,
+      level: template.level,
+      location: template.location,
+      city: template.city,
+      venue: template.venue,
+      organizer: template.organizer,
+      capacity: template.capacity,
+      tatami_count: template.tatami_count,
+      require_medical_cert: template.require_medical_cert,
+      require_licence: template.require_licence,
+      registration_duration_days: template.registration_duration_days,
+      is_active: template.is_active,
+    }).select('*').single();
+    setSaving(false);
+    if (error) {
+      addToast(`Erreur lors de la duplication : ${error.message}`, 'error');
+      return;
+    }
+    setTemplates((current) => [data as CompetitionTemplate, ...current]);
+    addToast('Modèle dupliqué.', 'success');
+  };
+
+  const deleteTemplate = async (template: CompetitionTemplate) => {
+    if (!window.confirm(`Supprimer le modèle « ${template.name} » ?`)) return;
+    const { error } = await supabase.from('competition_templates').delete().eq('id', template.id);
+    if (error) {
+      addToast(`Erreur lors de la suppression : ${error.message}`, 'error');
+      return;
+    }
+    setTemplates((current) => current.filter((item) => item.id !== template.id));
+    addToast('Modèle supprimé.', 'success');
+  };
 
   return (
     <div className="space-y-6">
@@ -482,7 +729,7 @@ function CompetitionTemplatesTab() {
               <option value="all">Toutes disciplines</option>
               <option value="Kyorugi">Kyorugi</option>
               <option value="Poomsae">Poomsae</option>
-              <option value="Cassé">Casse</option>
+              <option value="Casse">Casse</option>
             </select>
             <select
               value={statusFilter}
@@ -491,12 +738,11 @@ function CompetitionTemplatesTab() {
             >
               <option value="all">Tous les statuts</option>
               <option value="active">Actif</option>
-              <option value="draft">Brouillon</option>
               <option value="archived">Archivé</option>
             </select>
           </div>
           <button
-            onClick={() => addToast('Création de modèle disponible prochainement', 'info')}
+            onClick={openCreateForm}
             className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -507,34 +753,43 @@ function CompetitionTemplatesTab() {
 
       {/* Templates Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filtered.map((template) => (
+        {loading && <p className="col-span-full py-8 text-center text-sm text-slate-500">Chargement des modèles…</p>}
+        {loadError && (
+          <div role="alert" className="col-span-full rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            Impossible de charger les modèles de compétition : {loadError}
+            <button onClick={() => void loadTemplates()} className="ml-2 font-semibold underline">Réessayer</button>
+          </div>
+        )}
+        {!loading && !loadError && filtered.map((template) => (
           <div key={template.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden hover:shadow-md transition-shadow">
             <div className="p-5">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-1">
-                    <DisciplineBadge discipline={template.discipline} />
-                    <StatusBadge status={template.status} />
+                    <DisciplineBadge discipline={template.comp_type} />
+                    <StatusBadge status={template.is_active ? 'active' : 'archived'} />
                   </div>
                   <h3 className="font-semibold text-slate-800 text-sm mt-2">{template.name}</h3>
+                  {template.description && <p className="text-xs text-slate-500 mt-1">{template.description}</p>}
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <button
-                    onClick={() => addToast(`Modèle "${template.name}" dupliqué`, 'success')}
+                    onClick={() => void duplicateTemplate(template)}
+                    disabled={saving}
                     className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                     title="Dupliquer"
                   >
                     <Copy className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => addToast(`Modification du modèle "${template.name}"`, 'info')}
+                    onClick={() => openEditForm(template)}
                     className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                     title="Modifier"
                   >
                     <Edit3 className="w-4 h-4" />
                   </button>
                   <button
-                    onClick={() => addToast(`Suppression annulée`, 'error')}
+                    onClick={() => void deleteTemplate(template)}
                     className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                     title="Supprimer"
                   >
@@ -544,72 +799,93 @@ function CompetitionTemplatesTab() {
               </div>
 
               <div className="space-y-2 text-xs text-slate-600">
-                <div className="flex items-start gap-2">
-                  <Tag className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <span className="font-medium text-slate-700">Catégories: </span>
-                    {template.categories.join(', ')}
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <Users className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <span className="font-medium text-slate-700">Groupes d'âge: </span>
-                    {template.ageGroups.join(', ')}
-                  </div>
-                </div>
-                {template.weightClasses && (
-                  <div className="flex items-start gap-2">
-                    <Weight className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <span className="font-medium text-slate-700">Poids: </span>
-                      {template.weightClasses.join(', ')}
-                    </div>
-                  </div>
+                {(template.level || template.city || template.venue || template.location) && (
+                  <p><span className="font-medium text-slate-700">Lieu / niveau : </span>{[template.level, template.city, template.venue || template.location].filter(Boolean).join(' · ')}</p>
                 )}
-                {template.forms && (
-                  <div className="flex items-start gap-2">
-                    <Layers className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <span className="font-medium text-slate-700">Formes: </span>
-                      {template.forms.slice(0, 4).join(', ')}{template.forms.length > 4 ? ` +${template.forms.length - 4}` : ''}
-                    </div>
-                  </div>
-                )}
-                <div className="flex items-center gap-4 pt-1">
-                  <div className="flex items-center gap-1.5">
-                    <Zap className="w-3.5 h-3.5 text-slate-400" />
-                    <span className="font-medium text-slate-700">Scoring: </span>{template.scoringSystem}
-                  </div>
-                  {template.duration !== '—' && (
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      {template.duration}
-                    </div>
-                  )}
-                </div>
+                {template.capacity != null && <p><span className="font-medium text-slate-700">Capacité : </span>{template.capacity} participants</p>}
+                {template.tatami_count != null && <p><span className="font-medium text-slate-700">Aires : </span>{template.tatami_count}</p>}
+                {template.registration_duration_days != null && <p><span className="font-medium text-slate-700">Durée des inscriptions : </span>{template.registration_duration_days} jours</p>}
+                <p>{template.require_medical_cert ? 'Certificat médical requis' : 'Certificat médical non requis'} · {template.require_licence ? 'Licence requise' : 'Licence non requise'}</p>
               </div>
             </div>
             <div className="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-              <span className="text-xs text-slate-500">
-                <BarChart2 className="w-3.5 h-3.5 inline mr-1" />
-                Utilisé {template.usageCount} fois
-              </span>
-              <button
-                onClick={() => addToast(`Modèle "${template.name}" appliqué`, 'success')}
-                className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors"
-              >
-                Utiliser ce modèle →
+              <span className="text-xs text-slate-500">Créé le {new Date(template.created_at).toLocaleDateString('fr-FR')}</span>
+              <button onClick={() => openEditForm(template)} className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors">
+                Modifier le modèle
               </button>
             </div>
           </div>
         ))}
       </div>
 
-      {filtered.length === 0 && (
+      {!loading && !loadError && filtered.length === 0 && (
         <div className="bg-white rounded-xl border border-slate-200 py-16 text-center text-slate-400">
           <Trophy className="w-10 h-10 mx-auto mb-2 opacity-40" />
-          <p className="text-sm">Aucun modèle trouvé</p>
+          <p className="text-sm">Aucun modèle trouvé dans la base de données</p>
+        </div>
+      )}
+
+      {showEditor && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form onSubmit={saveTemplate} className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-5 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-slate-900">{editingTemplate ? 'Modifier le modèle' : 'Nouveau modèle de compétition'}</h2>
+              <button type="button" onClick={() => setShowEditor(false)} aria-label="Fermer" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="sm:col-span-2 text-sm font-medium text-slate-700">Nom
+                <input required value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="sm:col-span-2 text-sm font-medium text-slate-700">Description
+                <textarea value={form.description ?? ''} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={2} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="text-sm font-medium text-slate-700">Discipline
+                <select value={form.comp_type} onChange={(event) => setForm((current) => ({ ...current, comp_type: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                  {['Kyorugi', 'Poomsae', 'Casse'].map((discipline) => <option key={discipline} value={discipline}>{discipline}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-slate-700">Niveau
+                <select value={form.level ?? ''} onChange={(event) => setForm((current) => ({ ...current, level: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                  <option value="">Non précisé</option>
+                  {['local', 'regional', 'national', 'international'].map((level) => <option key={level}>{level}</option>)}
+                </select>
+              </label>
+              {([
+                ['city', 'Ville'],
+                ['venue', 'Salle'],
+                ['location', 'Adresse / lieu'],
+                ['organizer', 'Organisateur'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="text-sm font-medium text-slate-700">{label}
+                  <input value={form[key] ?? ''} onChange={(event) => setForm((current) => ({ ...current, [key]: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </label>
+              ))}
+              <label className="text-sm font-medium text-slate-700">Capacité
+                <input type="number" min="0" value={form.capacity ?? ''} onChange={(event) => setForm((current) => ({ ...current, capacity: event.target.value ? Number(event.target.value) : null }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="text-sm font-medium text-slate-700">Nombre d’aires
+                <input type="number" min="0" value={form.tatami_count ?? ''} onChange={(event) => setForm((current) => ({ ...current, tatami_count: event.target.value ? Number(event.target.value) : null }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="text-sm font-medium text-slate-700">Durée d’inscription (jours)
+                <input type="number" min="0" value={form.registration_duration_days ?? ''} onChange={(event) => setForm((current) => ({ ...current, registration_duration_days: event.target.value ? Number(event.target.value) : null }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={form.require_medical_cert} onChange={(event) => setForm((current) => ({ ...current, require_medical_cert: event.target.checked }))} /> Certificat médical requis
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={form.require_licence} onChange={(event) => setForm((current) => ({ ...current, require_licence: event.target.checked }))} /> Licence requise
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={form.is_active} onChange={(event) => setForm((current) => ({ ...current, is_active: event.target.checked }))} /> Modèle actif
+              </label>
+            </div>
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" onClick={() => setShowEditor(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700">Annuler</button>
+              <button type="submit" disabled={saving} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+                <Save className="h-4 w-4" />{saving ? 'Enregistrement…' : 'Enregistrer'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
@@ -749,7 +1025,7 @@ export default function FederationSettingsPage() {
   const tabs: { id: Tab; label: string; icon: React.ReactNode; description: string }[] = [
     { id: 'users', label: 'Gestion Utilisateurs', icon: <Users className="w-4 h-4" />, description: 'Comptes, statuts et invitations' },
     { id: 'roles', label: 'Permissions & Rôles', icon: <ShieldCheck className="w-4 h-4" />, description: 'Matrice des droits d\'accès' },
-    { id: 'templates', label: 'Modèles Compétitions', icon: <Trophy className="w-4 h-4" />, description: 'Disciplines, catégories, formats' },
+    { id: 'templates', label: 'Modèles Compétitions', icon: <Trophy className="w-4 h-4" />, description: 'Discipline, niveau, règles d’inscription' },
     { id: 'system', label: 'Configuration Système', icon: <Settings2 className="w-4 h-4" />, description: 'Paramètres globaux de la plateforme' },
   ];
 
