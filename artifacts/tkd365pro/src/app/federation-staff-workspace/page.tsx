@@ -67,7 +67,7 @@ type TabKey = 'overview' | 'approvals' | 'events' | 'trends' | 'system';
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function fmtDate(d: string | null) {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 function fmtRelative(d: string) {
   const diff = Date.now() - new Date(d).getTime();

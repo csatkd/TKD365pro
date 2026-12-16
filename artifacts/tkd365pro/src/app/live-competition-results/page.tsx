@@ -107,9 +107,9 @@ function exportCSV(
   comp: Competition
 ) {
   const rows: string[][] = [];
-  const exportDate = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  const exportDate = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const compDate = comp.date_start
-    ? new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+    ? new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : '—';
   const categories = [...new Set(categoryGroups.map(g => g.category_name))].join(', ');
   const disciplines = [...new Set(categoryGroups.map(g => g.event_type))].join(', ');
@@ -188,9 +188,9 @@ function exportPDF(
   categoryGroups: CategoryGroup[],
   comp: Competition
 ) {
-  const exportDate = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  const exportDate = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const compDate = comp.date_start
-    ? new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+    ? new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : '—';
   const disciplines = [...new Set(categoryGroups.map(g => g.event_type))].join(' · ');
   const categoriesCount = categoryGroups.length;

@@ -58,10 +58,10 @@ function mapStatus(raw: string): EventStatus {
 
 function mapRow(row: Record<string, unknown>): TKDEvent {
   const start = row.date_start
-    ? new Date(String(row.date_start)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(String(row.date_start)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : '';
   const end = row.date_end
-    ? new Date(String(row.date_end)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+    ? new Date(String(row.date_end)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
     : '';
   const dateStr = start && end && start !== end ? `${start} – ${end}` : start;
 

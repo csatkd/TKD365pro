@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
 
       const formattedDeadline = deadlineDate.toLocaleDateString('fr-FR', {
         day: '2-digit',
-        month: 'long',
+        month: '2-digit',
         year: 'numeric',
       });
 
@@ -201,7 +201,7 @@ export async function POST(req: NextRequest) {
               details: {
                 Compétition: comp.name,
                 Discipline: comp.comp_type ?? '—','Date compétition': comp.date_start? new Date(comp.date_start).toLocaleDateString('fr-FR', {
-                      day: '2-digit',month: 'long',year: 'numeric',
+                      day: '2-digit',month: '2-digit',year: 'numeric',
                     })
                   : '—',
                 Lieu: [comp.city, comp.location].filter(Boolean).join(', ') || '—','Clôture inscriptions': formattedDeadline,

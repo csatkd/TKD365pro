@@ -64,7 +64,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: R
 <div class="header">
   <div>
     <h1>${title}</h1>
-    <div class="subtitle">${subtitle} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
+    <div class="subtitle">${subtitle} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
   </div>
   <span class="badge">TKD365 Fédération</span>
 </div>

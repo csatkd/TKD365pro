@@ -34,7 +34,7 @@ type ParticipationFee = {
 const isDemoEntry = (id: string) => id.startsWith('5eed0000-');
 const normalizeClubName = (name: string) => name.trim().toLocaleLowerCase('fr-FR');
 const shortDate = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+  value ? new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (

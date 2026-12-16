@@ -98,7 +98,7 @@ type TabKey = 'profile' | 'rankings' | 'registrations' | 'brackets' | 'schedule'
 
 function fmtDate(d: string | null | undefined): string {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function fmtDateTime(d: string | null | undefined): string {
@@ -138,8 +138,8 @@ function generateCertHTML(cert: CertificateLog): string {
   const medal = cert.medal ? MEDAL_CFG[cert.medal] : null;
   const rankSuffix = cert.final_rank === 1 ? 'er' : 'ème';
   const dateStr = cert.sent_at
-    ? new Date(cert.sent_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
-    : new Date(cert.queued_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+    ? new Date(cert.sent_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+    : new Date(cert.queued_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>Certificat — ${cert.athlete_name}</title>
 <style>body{margin:0;padding:0;background:#f8f7f4;font-family:'DM Sans',sans-serif;}
 .page{width:794px;min-height:560px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 4px 32px rgba(0,0,0,.12);}

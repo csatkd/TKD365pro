@@ -122,7 +122,7 @@ const BRACKET_STATUS_CONFIG: Record<BracketStatus, { label: string; color: strin
 
 function fmtDate(d: string | null) {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function fmtTime(t: string) {

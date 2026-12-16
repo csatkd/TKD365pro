@@ -475,7 +475,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
             <h2 className="text-lg font-bold text-slate-800">{session.title}</h2>
             <div className="flex items-center gap-3 mt-1">
               <span className="flex items-center gap-1 text-xs text-slate-500">
-                <Calendar size={12} /> {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                <Calendar size={12} /> {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
               </span>
               <BeltBadge beltId={session.target_belt_id} size="xs" />
               <span className="text-xs text-slate-500">{candidates.length} / {session.max_candidates} candidats</span>
@@ -813,7 +813,7 @@ export default function BeltExamSchedulingPage() {
                       <div className="flex items-center gap-2 text-sm text-slate-600">
                         <Calendar size={14} className="text-[#1e3a5f] shrink-0" />
                         <span className="font-medium">
-                          {examDateObj.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+                          {examDateObj.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                         </span>
                         {!isPast && session.status === 'planifié' && (
                           <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${daysUntil <= 7 ? 'bg-amber-100 text-amber-700' : 'bg-blue-50 text-blue-600'}`}>

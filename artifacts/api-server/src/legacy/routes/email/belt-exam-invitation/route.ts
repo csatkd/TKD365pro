@@ -43,9 +43,8 @@ export async function POST(req: NextRequest) {
     const siteUrl = getSiteUrl();
 
     const formattedDate = new Date(examDate).toLocaleDateString('fr-FR', {
-      weekday: 'long',
       day: '2-digit',
-      month: 'long',
+      month: '2-digit',
       year: 'numeric',
     });
 

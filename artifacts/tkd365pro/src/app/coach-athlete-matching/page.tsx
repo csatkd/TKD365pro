@@ -974,7 +974,7 @@ export default function CoachAthleteMatchingPage() {
                                 : `${item.daysUntilExpiry}j restants`}
                             </p>
                             <p className="text-xs text-navy-400">
-                              {new Date(item.expiryDate).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                              {new Date(item.expiryDate).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                             </p>
                           </div>
                         </div>

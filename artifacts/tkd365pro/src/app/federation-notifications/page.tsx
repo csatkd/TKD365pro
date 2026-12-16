@@ -1050,7 +1050,7 @@ export default function FederationNotificationsPage() {
                   <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
                     <Clock size={11} />
                     {timeAgo(selectedAlert.createdAt)} · {new Date(selectedAlert.createdAt).toLocaleDateString('fr-FR', {
-                      day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+                      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
                     })}
                   </p>
                 </div>

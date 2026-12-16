@@ -857,7 +857,7 @@ export default function PersonalSettingsPage() {
                   {/* Date format */}
                   <div>
                     <label className="block text-xs font-700 uppercase tracking-widest text-navy-400 mb-3">Format de date</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 max-w-xs gap-2.5">
                       {[
                         { value: 'DD/MM/YYYY', label: 'JJ/MM/AAAA', example: '16/04/2026' },
                       ].map((df) => (

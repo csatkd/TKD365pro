@@ -129,7 +129,7 @@ function formatTime(ts: string | null): string {
 }
 
 function formatDate(ts: string): string {
-  return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 // ─── Score Button ─────────────────────────────────────────────────────────────

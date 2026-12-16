@@ -552,7 +552,7 @@ export default function AccountSettingsPage() {
                         { label: 'Adresse email', value: profile?.email || user?.email || '—', icon: <Mail size={14} className="text-navy-400" /> },
                         { label: 'Code TKD', value: profile?.tkdCode || '—', icon: <Key size={14} className="text-navy-400" /> },
                         { label: 'Rôle', value: ROLE_LABELS[roleKey] || roleKey, icon: <Shield size={14} className="text-navy-400" /> },
-                        { label: 'Membre depuis', value: profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—', icon: <Clock size={14} className="text-navy-400" /> },
+                        { label: 'Membre depuis', value: profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—', icon: <Clock size={14} className="text-navy-400" /> },
                       ].map((item) => (
                         <div key={item.label} className="flex items-start gap-3 p-3.5 rounded-xl bg-navy-50 border border-navy-100">
                           <div className="w-7 h-7 rounded-lg bg-white border border-navy-100 flex items-center justify-center shrink-0 mt-0.5">

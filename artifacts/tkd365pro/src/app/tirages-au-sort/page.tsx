@@ -644,7 +644,7 @@ export default function TiragesAuSortPage() {
               <option value="">— Choisir une compétition —</option>
               {competitions.map(c => (
                 <option key={c.id} value={c.id}>
-                  {c.name} {c.city ? `— ${c.city}` : ''} {c.date_start ? `(${new Date(c.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })})` : ''}
+                  {c.name} {c.city ? `— ${c.city}` : ''} {c.date_start ? `(${new Date(c.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })})` : ''}
                 </option>
               ))}
             </select>

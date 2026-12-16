@@ -43,7 +43,7 @@ const ACTION_STYLES: Record<string, { label: string; color: string }> = {
 
 function formatDate(d: string) {
   return new Date(d).toLocaleString('fr-FR', {
-    day: '2-digit', month: 'short', year: 'numeric',
+    day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
 }

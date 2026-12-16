@@ -54,13 +54,13 @@ function getEventConfig(type: string) {
 
 function formatDateTime(d: string) {
   return new Date(d).toLocaleString('fr-FR', {
-    day: '2-digit', month: 'short', year: 'numeric',
+    day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
 }
 
 function formatDateShort(d: string) {
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function timeAgo(d: string) {

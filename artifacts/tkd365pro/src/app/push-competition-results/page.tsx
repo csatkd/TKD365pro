@@ -590,7 +590,7 @@ export default function PushCompetitionResultsPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="text-xs font-semibold text-slate-800 truncate">{push.competition_name}</p>
-                            <p className="text-xs text-slate-400 mt-0.5">{new Date(push.pushed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                            <p className="text-xs text-slate-400 mt-0.5">{new Date(push.pushed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <StatusBadge status={push.status} />

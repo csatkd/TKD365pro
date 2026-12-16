@@ -108,7 +108,7 @@ function getBeltStyle(belt: string | null): string {
 function formatDate(d: string | null): string {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   } catch { return '—'; }
 }
 

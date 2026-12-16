@@ -219,7 +219,7 @@ async function alertEventRegistrationConfirmation(_params: {
         eventName: event.title,
         eventType: event.event_type,
         eventDate: event.date_start ?
-        new Date(event.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) :
+        new Date(event.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) :
         '—',
         eventLocation: [event.venue, event.city].filter(Boolean).join(', ') || '—',
         registrantType: form.registrant_type,

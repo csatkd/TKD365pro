@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
               competition_name: compName,
               notes: `Clôture automatique — date limite atteinte le ${new Date(comp.registration_deadline).toLocaleDateString('fr-FR', {
                 day: '2-digit',
-                month: 'long',
+                month: '2-digit',
                 year: 'numeric',
                 hour: '2-digit',
                 minute: '2-digit',

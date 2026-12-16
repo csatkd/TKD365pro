@@ -154,7 +154,7 @@ function DrawCard({
   };
 
   const createdDate = new Date(item.created_at).toLocaleDateString('fr-FR', {
-    day: '2-digit', month: 'short', year: 'numeric',
+    day: '2-digit', month: '2-digit', year: 'numeric',
   });
 
   const borderColor =

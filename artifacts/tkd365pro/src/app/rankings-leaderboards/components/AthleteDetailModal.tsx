@@ -340,7 +340,7 @@ export default function AthleteDetailModal({ athleteName, athleteClub, onClose }
                                 {entry.exam_date && (
                                   <div className="flex items-center gap-1 mt-1 text-xs text-navy-500">
                                     <Calendar size={11} />
-                                    {new Date(entry.exam_date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                    {new Date(entry.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                                   </div>
                                 )}
                                 {entry.notes && (

@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
     const formattedDueDate = new Date(dueDate).toLocaleDateString('fr-FR', {
       day: '2-digit',
-      month: 'long',
+      month: '2-digit',
       year: 'numeric',
     });
 

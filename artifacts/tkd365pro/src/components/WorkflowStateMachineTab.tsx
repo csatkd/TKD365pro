@@ -252,7 +252,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           <Clock className="w-3 h-3 text-slate-400 flex-shrink-0" />
           <span className="text-xs text-slate-500">
             {new Date(entry.transitioned_at).toLocaleString('fr-FR', {
-              day: '2-digit', month: 'short', year: 'numeric',
+              day: '2-digit', month: '2-digit', year: 'numeric',
               hour: '2-digit', minute: '2-digit',
             })}
           </span>
@@ -757,7 +757,7 @@ function AutoAdvancePanel({
           <p className="text-xs text-amber-600 flex items-center gap-1.5">
             <Timer className="w-3.5 h-3.5" />
             Délai actuel : {new Date(state.phase_deadline).toLocaleString('fr-FR', {
-              day: '2-digit', month: 'short', year: 'numeric',
+              day: '2-digit', month: '2-digit', year: 'numeric',
               hour: '2-digit', minute: '2-digit',
             })}
             {new Date(state.phase_deadline) < new Date() && (

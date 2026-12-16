@@ -527,7 +527,7 @@ function AuditLogPanel() {
                   </div>
                   <div className="flex items-center gap-1 text-xs text-navy-400 shrink-0">
                     <Clock size={11} />
-                    {new Date(log.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                    {new Date(log.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                   </div>
                 </div>
               </div>

@@ -319,7 +319,7 @@ export default function FederationDisputeReviewPage() {
     return matchSearch && matchStatus && matchType;
   });
 
-  const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
   const isDecided = (d: Dispute) => d.status === 'resolved' || d.status === 'rejected' || d.status === 'withdrawn' || d.status === 'escalated';

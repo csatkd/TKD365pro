@@ -324,7 +324,7 @@ export default function FederationAdminHubPage() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-400">
-              {new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              {new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
             </span>
             <button
               onClick={handleRefresh}

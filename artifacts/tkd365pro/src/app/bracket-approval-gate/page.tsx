@@ -570,7 +570,7 @@ function RequestCard({
           <div className="flex items-center gap-2 mt-3 px-3 py-2 bg-emerald-50 rounded-xl border border-emerald-200">
             <CheckCircle2 size={14} className="text-emerald-600" />
             <span className="text-xs text-emerald-700 font-medium">
-              Publié le {new Date(request.published_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+              Publié le {new Date(request.published_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
             </span>
           </div>
         )}

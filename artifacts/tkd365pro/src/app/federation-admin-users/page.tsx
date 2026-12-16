@@ -498,7 +498,7 @@ export default function FederationAdminUsersPage() {
   ];
 
   const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+    new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
   const getUserOverrideCount = (userId: string) =>
     overrides.filter((o) => o.userId === userId).length;

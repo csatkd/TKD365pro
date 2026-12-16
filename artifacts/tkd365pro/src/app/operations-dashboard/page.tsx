@@ -598,7 +598,7 @@ export default function OperationsDashboardPage() {
                         <div>
                           <div className="font-medium text-navy-800 text-sm">{comp.name}</div>
                           <div className="text-xs text-navy-400 mt-0.5">
-                            {new Date(comp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                            {new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                             {comp.location ? ` · ${comp.location}` : ''}
                           </div>
                         </div>

@@ -718,7 +718,7 @@ export default function KyorugiMultiRegistrationPage() {
               <CheckCircle2 size={13} className="text-blue-500" />
               <span>Compétition : <strong className="text-blue-700">{selectedComp.name}</strong>
                 {selectedComp.date_start && (
-                  <span className="ml-1 text-slate-400">— {new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</span>
+                  <span className="ml-1 text-slate-400">— {new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
                 )}
               </span>
             </div>

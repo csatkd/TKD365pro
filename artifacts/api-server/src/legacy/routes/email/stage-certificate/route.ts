@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
 
     const formatDate = (d: string) => {
       try {
-        return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+        return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
       } catch {
         return d;
       }

@@ -188,7 +188,7 @@ function CompetitionCard({ comp, selected, onSelect }: { comp: Competition; sele
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-1.5 text-xs text-slate-500">
               <Calendar size={12} />
-              <span>{new Date(comp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+              <span>{new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
             </div>
             {comp.location && (
               <div className="flex items-center gap-1.5 text-xs text-slate-500">

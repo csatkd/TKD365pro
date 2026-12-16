@@ -64,7 +64,7 @@ function formatBytes(bytes?: number): string {
 
 function formatDate(d?: string): string {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 const EMPTY_FORM: UploadForm = {

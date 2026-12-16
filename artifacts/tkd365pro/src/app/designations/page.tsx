@@ -711,7 +711,7 @@ export default function DesignationsPage() {
       role: data.role ?? 'Arbitre Central',
       status: 'en attente',
       assignedBy: activeRole,
-      assignedDate: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
+      assignedDate: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
       notes: data.notes,
     };
     setAssignments(prev => [newItem, ...prev]);

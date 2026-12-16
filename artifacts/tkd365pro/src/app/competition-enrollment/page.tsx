@@ -100,7 +100,7 @@ function formatFCFA(amount: number): string {
 }
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function capacityPercent(enrolled: number, max: number): number {
@@ -794,7 +794,7 @@ export default function CompetitionEnrollmentPage() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       if (new Date(athleteProfile.licence_expiry) < today) {
-        return `Votre licence fédérale a expiré le ${new Date(athleteProfile.licence_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}. Veuillez renouveler votre licence avant de vous inscrire.`;
+        return `Votre licence fédérale a expiré le ${new Date(athleteProfile.licence_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}. Veuillez renouveler votre licence avant de vous inscrire.`;
       }
     }
     return null;
@@ -812,7 +812,7 @@ export default function CompetitionEnrollmentPage() {
       return 'Aucun certificat médical trouvé. Veuillez téléverser votre certificat médical avant de vous inscrire à cette compétition.';
     }
     if (athleteProfile.medical_cert_expiry && new Date(athleteProfile.medical_cert_expiry) < today) {
-      return `Votre certificat médical a expiré le ${new Date(athleteProfile.medical_cert_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}. Veuillez renouveler votre certificat avant de vous inscrire.`;
+      return `Votre certificat médical a expiré le ${new Date(athleteProfile.medical_cert_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}. Veuillez renouveler votre certificat avant de vous inscrire.`;
     }
     if (!athleteProfile.medical_cert_valid) {
       return 'Votre certificat médical n\'est pas valide. Veuillez téléverser un certificat médical valide.';
@@ -1555,7 +1555,7 @@ export default function CompetitionEnrollmentPage() {
                               Licence fédérale {athleteProfile?.licence_valid ? '— Valide' : '— Non valide ou manquante'}
                             </span>
                             {athleteProfile?.licence_number && (
-                              <p className="text-xs text-navy-500 mt-0.5">N° {athleteProfile.licence_number}{athleteProfile.licence_expiry ? ` · Expire le ${new Date(athleteProfile.licence_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}` : ''}</p>
+                              <p className="text-xs text-navy-500 mt-0.5">N° {athleteProfile.licence_number}{athleteProfile.licence_expiry ? ` · Expire le ${new Date(athleteProfile.licence_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}` : ''}</p>
                             )}
                             {!athleteProfile?.licence_valid && athleteProfile?.licence_status && athleteProfile.licence_status !== 'active' && (
                               <p className="text-xs text-red-600 mt-0.5">Statut : {athleteProfile.licence_status}</p>
@@ -1572,7 +1572,7 @@ export default function CompetitionEnrollmentPage() {
                             </span>
                             {athleteProfile?.medical_cert_expiry && (
                               <p className="text-xs text-navy-500 mt-0.5">
-                                Expire le {new Date(athleteProfile.medical_cert_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                                Expire le {new Date(athleteProfile.medical_cert_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                               </p>
                             )}
                           </div>
