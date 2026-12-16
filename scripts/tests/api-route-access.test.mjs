@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { posix as posixPath, relative, resolve } from "node:path";
 import { mock, test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const apiRequire = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url));
 const express = apiRequire("express");
@@ -87,22 +90,46 @@ const ROLE_CASES = [
   { name: "coach", profile: { role: "coach", is_active: true } },
   { name: "maitre", profile: { role: "maitre", is_active: true } },
   { name: "unknown", profile: { role: "unknown", is_active: true } },
+  { name: "null_active_arbitre", profile: { role: "arbitre", is_active: null } },
+  { name: "null_active_super_admin", profile: { role: "athlete", is_active: null, is_super_admin: true } },
   { name: "inactive_federation", profile: { role: "federation", is_active: false } },
   { name: "inactive_super_admin", profile: { role: "athlete", is_active: false, is_super_admin: true } },
 ];
 
-const STAFF_ROLES = ["federation", "ligue", "admin", "super_admin"];
+const STAFF_ROLES = ["federation", "ligue", "admin", "super_admin", "null_active_super_admin"];
 const ALLOWED_ROLES_BY_POLICY = {
-  authenticated: ROLE_CASES.filter((role) => role.profile.is_active).map((role) => role.name),
+  authenticated: ROLE_CASES.filter((role) => role.profile.is_active !== false).map((role) => role.name),
   staff: STAFF_ROLES,
   staff_or_cron: STAFF_ROLES,
   staff_or_maitre: [...STAFF_ROLES, "maitre"],
-  staff_or_referee: [...STAFF_ROLES, "arbitre"],
-  pss_webhook: [...STAFF_ROLES, "arbitre"],
+  staff_or_referee: [...STAFF_ROLES, "arbitre", "null_active_arbitre"],
+  pss_webhook: [...STAFF_ROLES, "arbitre", "null_active_arbitre"],
   score_entry: ["arbitre", "super_admin"],
   staff_or_club: [...STAFF_ROLES, "club"],
   staff_or_coach: [...STAFF_ROLES, "club", "coach", "maitre"],
 };
+
+let handlerCallCount = 0;
+
+function discoverDiskRoutePaths() {
+  const routesRoot = fileURLToPath(
+    new URL("../../artifacts/api-server/src/legacy/routes", import.meta.url),
+  );
+  const discovered = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = resolve(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.isFile() && entry.name === "route.ts") {
+        const relDir = relative(routesRoot, dir).split("\\").join("/");
+        discovered.push(posixPath.join("/", relDir));
+      }
+    }
+  };
+  walk(routesRoot);
+  return discovered.sort();
+}
 
 function setIdentity({ user = null, profile = null, bearerUser = null, profileError = null } = {}) {
   authState = {
@@ -118,11 +145,22 @@ function mockRouteHandlers() {
     const handlers = {};
     for (const method of METHODS) {
       if (typeof route.mod[method] === "function") {
-        handlers[method] = async () =>
-          new Response(JSON.stringify({ authorized: true }), {
+        handlers[method] = async (req) => {
+          handlerCallCount++;
+          let receivedBody = null;
+          if (method !== "GET" && method !== "HEAD") {
+            try {
+              const text = await req.text();
+              if (text) receivedBody = JSON.parse(text);
+            } catch {
+              // Ignore non-JSON test payloads.
+            }
+          }
+          return new Response(JSON.stringify({ authorized: true, receivedBody }), {
             status: 200,
             headers: { "content-type": "application/json" },
           });
+        };
       }
     }
     route.mod = handlers;
@@ -133,18 +171,25 @@ function getRouteMethods(route) {
   return METHODS.filter((method) => typeof route.mod[method] === "function");
 }
 
-function routeForPolicy(policy) {
+function routesForPolicy(policy) {
+  const matches = [];
   for (const route of legacyRoutes) {
     for (const method of getRouteMethods(route)) {
-      if (resolvePolicy(route.policy, method) === policy) return { route, method };
+      if (resolvePolicy(route.policy, method) === policy) matches.push({ route, method });
     }
   }
-  assert.fail(`No route registered for policy ${policy}`);
+  assert.ok(matches.length > 0, `No route registered for policy ${policy}`);
+  return matches;
+}
+
+function routeForPolicy(policy) {
+  return routesForPolicy(policy)[0];
 }
 
 test("API route policies reject unauthorized roles and allow authorized access", async (t) => {
   mockRouteHandlers();
   const app = express();
+  app.use(express.json());
   app.use("/api", createLegacyRouter());
   const server = createServer(app);
   await new Promise((resolve, reject) => {
@@ -165,8 +210,25 @@ test("API route policies reject unauthorized roles and allow authorized access",
   const address = server.address();
   assert.ok(address && typeof address === "object");
   const baseUrl = `http://127.0.0.1:${address.port}`;
-  const requestRoute = (route, method, headers = {}) =>
-    fetch(`${baseUrl}/api${route.path}`, { method, headers });
+  const requestRoute = (route, method, headers = {}, body = undefined) =>
+    fetch(`${baseUrl}/api${route.path}`, {
+      method,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+    });
+
+  await t.test("every route file on disk is uniquely registered in routeTable.ts", () => {
+    const diskPaths = discoverDiskRoutePaths();
+    const tablePaths = legacyRoutes.map((route) => route.path);
+    const uniqueTablePaths = [...new Set(tablePaths)].sort();
+
+    assert.equal(tablePaths.length, uniqueTablePaths.length, "routeTable.ts contains duplicate route paths");
+    assert.deepEqual(
+      uniqueTablePaths,
+      diskPaths,
+      "routeTable.ts must stay in 1:1 sync with artifacts/api-server/src/legacy/routes/**/route.ts",
+    );
+  });
 
   await t.test("every registered handler has a valid policy and anonymous requests get 401", async () => {
     assert.ok(legacyRoutes.length >= 40, "expected the full registered API route table");
@@ -183,13 +245,20 @@ test("API route policies reject unauthorized roles and allow authorized access",
         const policy = resolvePolicy(route.policy, method);
         assert.ok(ACCESS_POLICIES.has(policy), `${method} ${route.path} has invalid policy ${policy}`);
         encounteredPolicies.add(policy);
+        const callsBefore = handlerCallCount;
         const response = await requestRoute(route, method);
+        const payload = await response.json();
 
         if (policy === "public" || policy === "public_token") {
           assert.equal(response.status, 200, `${method} ${route.path} should bypass the route guard`);
+          assert.equal(payload.authorized, true);
+          assert.equal(handlerCallCount, callsBefore + 1);
         } else {
           protectedHandlers++;
           assert.equal(response.status, 401, `${method} ${route.path} should reject anonymous requests`);
+          assert.equal(payload.success, false);
+          assert.equal(typeof payload.error, "string");
+          assert.equal(handlerCallCount, callsBefore, `handler must not run on 401 for ${method} ${route.path}`);
         }
       }
     }
@@ -210,7 +279,9 @@ test("API route policies reject unauthorized roles and allow authorized access",
     for (const route of legacyRoutes) {
       for (const method of getRouteMethods(route)) {
         const policy = resolvePolicy(route.policy, method);
+        const callsBefore = handlerCallCount;
         const response = await requestRoute(route, method);
+        const payload = await response.json();
         const expectedStatus =
           policy === "public" || policy === "public_token" || policy === "authenticated"
             ? 200
@@ -220,6 +291,12 @@ test("API route policies reject unauthorized roles and allow authorized access",
           expectedStatus,
           `${method} ${route.path} with athlete role and policy ${policy}`,
         );
+        if (expectedStatus === 403) {
+          assert.equal(payload.success, false);
+          assert.equal(handlerCallCount, callsBefore, `handler must not run on 403 for ${method} ${route.path}`);
+        } else {
+          assert.equal(handlerCallCount, callsBefore + 1);
+        }
       }
     }
   });
@@ -240,11 +317,12 @@ test("API route policies reject unauthorized roles and allow authorized access",
         for (const roleCase of ROLE_CASES) {
           const user = { id: `matrix-${roleCase.name}` };
           setIdentity({ user, profile: { id: user.id, ...roleCase.profile } });
+          const callsBefore = handlerCallCount;
           const response = await requestRoute(route, method);
           const expectedStatus =
             policy === "public" || policy === "public_token"
               ? 200
-              : roleCase.profile.is_active &&
+              : roleCase.profile.is_active !== false &&
                   ALLOWED_ROLES_BY_POLICY[policy]?.includes(roleCase.name)
                 ? 200
                 : 403;
@@ -252,6 +330,11 @@ test("API route policies reject unauthorized roles and allow authorized access",
             response.status,
             expectedStatus,
             `${roleCase.name} ${method} ${route.path} (${policy})`,
+          );
+          assert.equal(
+            handlerCallCount,
+            expectedStatus === 200 ? callsBefore + 1 : callsBefore,
+            `handler execution mismatch for ${roleCase.name} ${method} ${route.path}`,
           );
         }
       }
@@ -279,6 +362,21 @@ test("API route policies reject unauthorized roles and allow authorized access",
           `${role} must not send belt-exam emails through ${path}`,
         );
       }
+    }
+
+    // Method-split routes apply distinct policies per HTTP verb.
+    for (const path of [
+      "/competition/compute-club-rankings",
+      "/competition/compute-federal-rankings",
+    ]) {
+      const route = legacyRoutes.find((candidate) => candidate.path === path);
+      assert.ok(route, `expected registered route ${path}`);
+      setIdentity({
+        user: { id: "athlete-rankings" },
+        profile: { id: "athlete-rankings", role: "athlete", is_active: true },
+      });
+      assert.equal((await requestRoute(route, "GET")).status, 200, `athlete can GET ${path}`);
+      assert.equal((await requestRoute(route, "POST")).status, 403, `athlete cannot POST ${path}`);
     }
 
     setIdentity({ user: { id: "newly-signed-up" }, profile: null });
@@ -313,25 +411,144 @@ test("API route policies reject unauthorized roles and allow authorized access",
     assert.equal((await requestRoute(staffOnlyRoute.route, staffOnlyRoute.method)).status, 403);
   });
 
-  await t.test("cron and PSS secrets bypass Supabase session checks", async () => {
+  await t.test("cron and PSS secrets enforce exact policy isolation and preserve request bodies", async () => {
     setIdentity();
     clientCreations.length = 0;
-    const cronRoute = routeForPolicy("staff_or_cron");
-    const pssRoute = routeForPolicy("pss_webhook");
+    const cronRoutes = routesForPolicy("staff_or_cron");
+    const pssRoutes = routesForPolicy("pss_webhook");
+    const staffRoute = routeForPolicy("staff");
+
+    for (const { route, method } of cronRoutes) {
+      const response = await requestRoute(route, method, {
+        authorization: "Bearer test-cron-secret",
+      });
+      assert.equal(response.status, 200, `${method} ${route.path} must accept CRON_SECRET`);
+    }
+
+    for (const { route, method } of pssRoutes) {
+      assert.equal(
+        (await requestRoute(route, method, { "x-api-key": "test-pss-secret" })).status,
+        200,
+        `${method} ${route.path} must accept x-api-key`,
+      );
+      assert.equal(
+        (await requestRoute(route, method, { authorization: "Bearer test-pss-secret" })).status,
+        200,
+        `${method} ${route.path} must accept Bearer PSS key`,
+      );
+
+      const payload = { api_key: "test-pss-secret", event: "score", match_id: "match-42" };
+      const bodyRes = await requestRoute(
+        route,
+        method,
+        { "content-type": "application/json" },
+        JSON.stringify(payload),
+      );
+      assert.equal(bodyRes.status, 200, `${method} ${route.path} must accept JSON body api_key over HTTP`);
+      const bodyJson = await bodyRes.json();
+      assert.deepEqual(
+        bodyJson.receivedBody,
+        payload,
+        "PSS body api_key verification must not consume the body stream before the handler runs",
+      );
+    }
+
+    assert.equal(clientCreations.length, 0, "valid service secrets must bypass session lookup");
+
+    // Wrong secrets must be rejected with 401 and never invoke handlers.
+    const cronRoute = cronRoutes[0];
+    const pssRoute = pssRoutes[0];
+    const callsBefore = handlerCallCount;
 
     assert.equal(
       (await requestRoute(cronRoute.route, cronRoute.method, {
-        authorization: "Bearer test-cron-secret",
+        authorization: "Bearer wrong-cron-secret",
       })).status,
-      200,
+      401,
     );
     assert.equal(
       (await requestRoute(pssRoute.route, pssRoute.method, {
+        "x-api-key": "wrong-pss-secret",
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await requestRoute(pssRoute.route, pssRoute.method, {
+        authorization: "Bearer wrong-pss-secret",
+      })).status,
+      401,
+    );
+    assert.equal(
+      (await requestRoute(
+        pssRoute.route,
+        pssRoute.method,
+        { "content-type": "application/json" },
+        JSON.stringify({ api_key: "wrong-pss-secret" }),
+      )).status,
+      401,
+    );
+
+    // Secrets cannot cross into unrelated policies.
+    assert.equal(
+      (await requestRoute(staffRoute.route, staffRoute.method, {
+        authorization: "Bearer test-cron-secret",
+      })).status,
+      401,
+      "CRON_SECRET must not authorize staff-only routes",
+    );
+    assert.equal(
+      (await requestRoute(pssRoute.route, pssRoute.method, {
+        authorization: "Bearer test-cron-secret",
+      })).status,
+      401,
+      "CRON_SECRET must not authorize pss_webhook routes",
+    );
+    assert.equal(
+      (await requestRoute(staffRoute.route, staffRoute.method, {
         "x-api-key": "test-pss-secret",
       })).status,
-      200,
+      401,
+      "PSS_WEBHOOK_API_KEY must not authorize staff-only routes",
     );
-    assert.equal(clientCreations.length, 0, "valid service secrets must bypass session lookup");
+    assert.equal(
+      (await requestRoute(cronRoute.route, cronRoute.method, {
+        authorization: "Bearer test-pss-secret",
+      })).status,
+      401,
+      "PSS_WEBHOOK_API_KEY must not authorize staff_or_cron routes",
+    );
+
+    // Unset env secrets must fail closed.
+    try {
+      delete process.env.CRON_SECRET;
+      delete process.env.PSS_WEBHOOK_API_KEY;
+      assert.equal(
+        (await requestRoute(cronRoute.route, cronRoute.method, {
+          authorization: "Bearer test-cron-secret",
+        })).status,
+        401,
+      );
+      assert.equal(
+        (await requestRoute(pssRoute.route, pssRoute.method, {
+          "x-api-key": "test-pss-secret",
+        })).status,
+        401,
+      );
+      assert.equal(
+        (await requestRoute(
+          pssRoute.route,
+          pssRoute.method,
+          { "content-type": "application/json" },
+          JSON.stringify({ api_key: "" }),
+        )).status,
+        401,
+      );
+    } finally {
+      process.env.CRON_SECRET = "test-cron-secret";
+      process.env.PSS_WEBHOOK_API_KEY = "test-pss-secret";
+    }
+
+    assert.equal(handlerCallCount, callsBefore, "rejected secret attempts must never invoke handlers");
 
     const bodyKeyResponse = await enforceRoutePolicy(
       new Request("https://api.test/pss/webhook", {
