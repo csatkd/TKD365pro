@@ -3,6 +3,13 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from '@/lib/next-compat/link';
 import { Trophy, Zap, RefreshCw, Activity, Users, ChevronRight, Medal, Target, Filter, LayoutGrid, List, Radio } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import ClubLogo from '@/components/ClubLogo';
+import {
+  findClubLogoByName,
+  useClubLogoDirectory,
+  useClubLogoDisplay,
+  type ClubLogoDirectory,
+} from '@/hooks/useClubLogoDisplay';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -85,7 +92,17 @@ function timeSince(iso: string) {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function LiveMatchCard({ match, timerValue }: { match: LiveMatch; timerValue: number }) {
+function LiveMatchCard({
+  match,
+  timerValue,
+  showClubLogos,
+  logoDirectory,
+}: {
+  match: LiveMatch;
+  timerValue: number;
+  showClubLogos: boolean;
+  logoDirectory: ClubLogoDirectory;
+}) {
   const redLeads = match.red_score > match.blue_score;
   const blueLeads = match.blue_score > match.red_score;
   const isLow = timerValue <= 30 && match.is_running;
@@ -134,7 +151,10 @@ function LiveMatchCard({ match, timerValue }: { match: LiveMatch; timerValue: nu
           <div className="text-white font-700 text-sm leading-tight mb-0.5 truncate px-1">
             {match.red_athlete || '—'}
           </div>
-          <div className="text-white/30 text-xs mb-3 truncate">{match.red_club}</div>
+          <div className="mb-3 flex flex-col items-center gap-1 text-white/30">
+            {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(logoDirectory, match.red_club)} clubName={match.red_club || 'Club Rouge'} className="h-8 w-8 text-white/50" />}
+            <span className="text-xs truncate max-w-full">{match.red_club}</span>
+          </div>
           <div className={`text-5xl font-900 font-mono leading-none ${redLeads ? 'text-red-300' : 'text-white/80'}`}>
             {match.red_score}
           </div>
@@ -159,7 +179,10 @@ function LiveMatchCard({ match, timerValue }: { match: LiveMatch; timerValue: nu
           <div className="text-white font-700 text-sm leading-tight mb-0.5 truncate px-1">
             {match.blue_athlete || '—'}
           </div>
-          <div className="text-white/30 text-xs mb-3 truncate">{match.blue_club}</div>
+          <div className="mb-3 flex flex-col items-center gap-1 text-white/30">
+            {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(logoDirectory, match.blue_club)} clubName={match.blue_club || 'Club Bleu'} className="h-8 w-8 text-white/50" />}
+            <span className="text-xs truncate max-w-full">{match.blue_club}</span>
+          </div>
           <div className={`text-5xl font-900 font-mono leading-none ${blueLeads ? 'text-blue-300' : 'text-white/80'}`}>
             {match.blue_score}
           </div>
@@ -181,7 +204,15 @@ function LiveMatchCard({ match, timerValue }: { match: LiveMatch; timerValue: nu
   );
 }
 
-function ResultRow({ result }: { result: RecentResult }) {
+function ResultRow({
+  result,
+  showClubLogos,
+  logoDirectory,
+}: {
+  result: RecentResult;
+  showClubLogos: boolean;
+  logoDirectory: ClubLogoDirectory;
+}) {
   const redWon = result.winner_side === 'red';
   const blueWon = result.winner_side === 'blue';
 
@@ -200,6 +231,7 @@ function ResultRow({ result }: { result: RecentResult }) {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(logoDirectory, result.athlete_red_club)} clubName={result.athlete_red_club || 'Club Rouge'} className="h-7 w-7 text-white/40" />}
           <span className={`text-sm font-600 truncate max-w-[120px] ${redWon ? 'text-white' : 'text-white/40'}`}>
             {redWon && <span className="text-yellow-400 mr-1">🏆</span>}{result.athlete_red_name}
           </span>
@@ -215,6 +247,7 @@ function ResultRow({ result }: { result: RecentResult }) {
           <span className={`text-sm font-600 truncate max-w-[120px] ${blueWon ? 'text-white' : 'text-white/40'}`}>
             {blueWon && <span className="text-yellow-400 mr-1">🏆</span>}{result.athlete_blue_name}
           </span>
+          {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(logoDirectory, result.athlete_blue_club)} clubName={result.athlete_blue_club || 'Club Bleu'} className="h-7 w-7 text-white/40" />}
         </div>
       </div>
       <div className="text-white/25 text-xs shrink-0">{timeSince(result.updated_at)}</div>
@@ -226,6 +259,8 @@ function ResultRow({ result }: { result: RecentResult }) {
 
 export default function CompetitionScoreboardPage() {
   const supabase = createClient();
+  const showClubLogos = useClubLogoDisplay('scoreboard');
+  const logoDirectory = useClubLogoDirectory();
 
   const [liveMatches, setLiveMatches] = useState<LiveMatch[]>([]);
   const [recentResults, setRecentResults] = useState<RecentResult[]>([]);
@@ -510,6 +545,8 @@ export default function CompetitionScoreboardPage() {
                   key={match.id}
                   match={match}
                   timerValue={localTimers[match.id] ?? match.time_remaining_secs}
+                  showClubLogos={showClubLogos}
+                  logoDirectory={logoDirectory}
                 />
               ))}
             </div>
@@ -534,6 +571,7 @@ export default function CompetitionScoreboardPage() {
                         {match.category_name}{match.round_name ? ` · ${match.round_name}` : ''}
                       </div>
                       <div className="flex items-center gap-3">
+                        {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(logoDirectory, match.red_club)} clubName={match.red_club || 'Club Rouge'} className="h-6 w-6 text-white/40" />}
                         <span className={`text-sm font-600 truncate max-w-[100px] ${redLeads ? 'text-white' : 'text-white/50'}`}>
                           {match.red_athlete || '—'}
                         </span>
@@ -549,6 +587,7 @@ export default function CompetitionScoreboardPage() {
                         <span className={`text-sm font-600 truncate max-w-[100px] ${blueLeads ? 'text-white' : 'text-white/50'}`}>
                           {match.blue_athlete || '—'}
                         </span>
+                        {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(logoDirectory, match.blue_club)} clubName={match.blue_club || 'Club Bleu'} className="h-6 w-6 text-white/40" />}
                       </div>
                     </div>
                     <div className={`text-sm font-900 font-mono shrink-0 ${timerValue <= 30 && match.is_running ? 'text-red-400 animate-pulse' : 'text-white/30'}`}>
@@ -645,7 +684,12 @@ export default function CompetitionScoreboardPage() {
             ) : (
               <div className="space-y-2 max-h-[480px] overflow-y-auto pr-1 scrollbar-thin">
                 {recentResults.map(result => (
-                  <ResultRow key={result.id} result={result} />
+                  <ResultRow
+                    key={result.id}
+                    result={result}
+                    showClubLogos={showClubLogos}
+                    logoDirectory={logoDirectory}
+                  />
                 ))}
               </div>
             )}

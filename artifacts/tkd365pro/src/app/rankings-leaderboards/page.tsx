@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import AthleteDetailModal from './components/AthleteDetailModal';
 import ExportShareButtons from '@/components/ExportShareButtons';
+import ClubLogo from '@/components/ClubLogo';
+import { findClubLogoByName, useClubLogoDirectory, useClubLogoDisplay } from '@/hooks/useClubLogoDisplay';
 
 import { useBatchedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
 
@@ -14,6 +16,7 @@ interface LeaderboardEntry {
   id: string;
   competition_id: string;
   entity_type: string;
+  entity_id?: string | null;
   entity_name: string;
   gold_medals: number;
   silver_medals: number;
@@ -60,6 +63,8 @@ const MATCHES_CACHE_KEY = 'rankings_matches';
 export default function RankingsLeaderboardsPage() {
   const supabase = createClient();
   const { toasts, addToast, removeToast } = useToast();
+  const showClubLogos = useClubLogoDisplay('rankings');
+  const clubLogos = useClubLogoDirectory();
 
   const [leaderboards, setLeaderboards] = useState<LeaderboardEntry[]>(
     () => getCachedTable<LeaderboardEntry>(LB_CACHE_KEY) ?? []
@@ -371,6 +376,10 @@ export default function RankingsLeaderboardsPage() {
                       {filteredLB.map(entry => {
                         const medalCfg = medalColors[entry.rank_position as keyof typeof medalColors];
                         const isAthlete = entry.entity_type === 'athlete';
+                        const isClub = entry.entity_type.toLowerCase() === 'club';
+                        const clubLogo = entry.entity_id
+                          ? clubLogos.byId[entry.entity_id]
+                          : findClubLogoByName(clubLogos, entry.entity_name);
                         return (
                           <tr
                             key={entry.id}
@@ -384,6 +393,7 @@ export default function RankingsLeaderboardsPage() {
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-2">
+                                {showClubLogos && isClub && <ClubLogo logoUrl={clubLogo} clubName={entry.entity_name} className="h-8 w-8 text-navy-400" />}
                                 <span className="font-700 text-navy-800">{entry.entity_name}</span>
                                 {isAthlete && <span className="text-xs text-primary-400 opacity-0 group-hover:opacity-100">→</span>}
                               </div>
