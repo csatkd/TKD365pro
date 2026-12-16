@@ -42,6 +42,24 @@ if (!connection) {
 const testSql = String.raw`\set ON_ERROR_STOP on
 BEGIN;
 
+-- Legacy rows are created before the migration is applied to test the backfill.
+SET LOCAL session_replication_role = replica;
+SELECT id AS migration_club_a FROM public.clubs ORDER BY id LIMIT 1 \gset
+SELECT id AS migration_club_b FROM public.clubs WHERE id <> :'migration_club_a' ORDER BY id LIMIT 1 \gset
+INSERT INTO public.athletes (name, license_no, club_id, status)
+VALUES ('RLS badge backfill athlete', 'RLS-ACC-BACKFILL-UNIQUE', :'migration_club_a', 'actif');
+INSERT INTO public.accreditation_badges (holder_name, athlete_license, club_name)
+VALUES ('RLS badge backfill', 'RLS-ACC-BACKFILL-UNIQUE', 'Untrusted display name')
+RETURNING id AS badge_backfill_id \gset
+INSERT INTO public.athletes (name, license_no, status)
+VALUES ('RLS badge athlete without club', 'RLS-ACC-NO-CLUB', 'actif');
+INSERT INTO public.accreditation_badges (holder_name, athlete_license, club_name)
+VALUES ('RLS ambiguous badge', 'RLS-ACC-NO-CLUB', 'Club A')
+RETURNING id AS badge_ambiguous_id \gset
+INSERT INTO public.accreditation_badges (holder_name, club_name)
+VALUES ('RLS badge without verified license', 'Club A')
+RETURNING id AS badge_unmatched_name_id \gset
+
 -- Test identities are selected from existing accounts, but all fixture edits
 -- and inserts stay inside this transaction and are rolled back at the end.
 SET LOCAL session_replication_role = replica;
@@ -57,6 +75,25 @@ SELECT id AS unlinked_club_user FROM public.user_profiles WHERE role = 'club' OR
 SELECT id AS athlete_user FROM public.user_profiles WHERE role = 'athlete' ORDER BY id LIMIT 1 \gset
 SELECT id AS federation_user FROM public.user_profiles WHERE role = 'federation' AND is_active = true ORDER BY id LIMIT 1 \gset
 SELECT id AS event_id FROM public.tkd_events ORDER BY id LIMIT 1 \gset
+
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|unique athlete license backfills the verified club'
+  ELSE 'FAIL|unique athlete license backfills the verified club' END
+FROM public.accreditation_badges
+WHERE id = :'badge_backfill_id'
+  AND club_id = :'club_a_id'
+  AND club_link_status = 'verified';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete without official club stays in review'
+  ELSE 'FAIL|athlete without official club stays in review' END
+FROM public.accreditation_badges
+WHERE id = :'badge_ambiguous_id'
+  AND club_id IS NULL
+  AND club_link_status = 'needs_review';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club display name is not used as proof'
+  ELSE 'FAIL|club display name is not used as proof' END
+FROM public.accreditation_badges
+WHERE id = :'badge_unmatched_name_id'
+  AND club_id IS NULL
+  AND club_link_status = 'needs_review';
 
 UPDATE public.user_profiles SET club_id = :'club_a_id' WHERE id IN (:'club_user_a1', :'club_user_a2');
 UPDATE public.user_profiles SET club_id = :'club_b_id' WHERE id = :'club_user_b';
@@ -77,6 +114,37 @@ RETURNING id AS athlete_a_id \gset
 INSERT INTO public.athletes (name, license_no, club_id, is_public, status)
 VALUES ('RLS test athlete B', 'RLS-' || replace(gen_random_uuid()::text, '-', ''), :'club_b_id', false, 'actif')
 RETURNING id AS athlete_b_id \gset
+
+SELECT license_no AS athlete_a_license FROM public.athletes WHERE id = :'athlete_a_id' \gset
+SELECT license_no AS athlete_b_license FROM public.athletes WHERE id = :'athlete_b_id' \gset
+INSERT INTO public.accreditation_badges (
+  holder_name, athlete_license, club_id, club_link_status, created_by
+)
+VALUES ('RLS badge club A', :'athlete_a_license', :'club_a_id', 'verified', :'federation_user')
+RETURNING id AS badge_a_id \gset
+INSERT INTO public.accreditation_badges (
+  holder_name, athlete_license, club_id, club_link_status, created_by
+)
+VALUES ('RLS badge club B', :'athlete_b_license', :'club_b_id', 'verified', :'federation_user')
+RETURNING id AS badge_b_id \gset
+INSERT INTO public.accreditation_badges (
+  holder_name, club_link_status, created_by
+)
+VALUES ('RLS badge needs review', 'needs_review', :'federation_user')
+RETURNING id AS badge_pending_id \gset
+INSERT INTO public.accreditation_badges (
+  holder_name, club_link_status, created_by
+)
+VALUES ('RLS badge without club', 'unassigned', :'federation_user')
+RETURNING id AS badge_unassigned_id \gset
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, scanned_by
+)
+VALUES
+  (:'badge_a_id', 'RLS badge club A', 'athlete', 'RLS Gate A', 'granted', :'federation_user'),
+  (:'badge_b_id', 'RLS badge club B', 'athlete', 'RLS Gate B', 'granted', :'federation_user'),
+  (:'badge_pending_id', 'RLS badge needs review', 'athlete', 'RLS Gate pending', 'denied', :'federation_user'),
+  (NULL, 'RLS orphan scan', 'athlete', 'RLS Gate orphan', 'alert', :'federation_user');
 
 INSERT INTO public.coach_athlete_roster (coach_id, athlete_id, is_active)
 VALUES (:'coach_test_user', :'athlete_a_id', true);
@@ -368,6 +436,80 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads athletes in its club' ELSE '
 FROM public.athletes WHERE id = :'athlete_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club athlete' ELSE 'FAIL|club cannot read another club athlete' END
 FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads only its verified badge' ELSE 'FAIL|club reads only its verified badge' END
+FROM public.accreditation_badges
+WHERE id IN (:'badge_a_id', :'badge_b_id', :'badge_pending_id', :'badge_unassigned_id');
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an ambiguous badge' ELSE 'FAIL|club cannot read an ambiguous badge' END
+FROM public.accreditation_badges WHERE id = :'badge_pending_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read a badge explicitly without a club' ELSE 'FAIL|club cannot read a badge explicitly without a club' END
+FROM public.accreditation_badges WHERE id = :'badge_unassigned_id';
+WITH changed AS (
+  UPDATE public.accreditation_badges SET scan_count = scan_count
+  WHERE id = :'badge_a_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can modify its own badge' ELSE 'FAIL|club can modify its own badge' END FROM changed;
+WITH changed AS (
+  UPDATE public.accreditation_badges SET scan_count = scan_count
+  WHERE id = :'badge_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot modify another club badge' ELSE 'FAIL|club cannot modify another club badge' END FROM changed;
+SELECT set_config('rls.own_badge_id', :'badge_a_id', true) AS ignored \gset
+SELECT set_config('rls.other_club_id', :'club_b_id', true) AS ignored \gset
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.accreditation_badges
+    SET club_id = current_setting('rls.other_club_id')::uuid
+    WHERE id = current_setting('rls.own_badge_id')::uuid;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club reassigned its badge to another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot reassign its badge to another club';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.accreditation_badges (
+      holder_name, club_id, club_link_status, created_by
+    )
+    VALUES (
+      'RLS forbidden club badge', current_setting('rls.other_club_id')::uuid,
+      'verified', auth.uid()
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted a badge for another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot issue a badge for another club';
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, scanned_by
+)
+VALUES (:'badge_a_id', 'RLS badge club A', 'athlete', 'RLS own club scan', 'granted', auth.uid());
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|club reads logs for its badge only' ELSE 'FAIL|club reads logs for its badge only' END
+FROM public.accreditation_scan_logs WHERE badge_id = :'badge_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club badge log' ELSE 'FAIL|club cannot read another club badge log' END
+FROM public.accreditation_scan_logs WHERE badge_id = :'badge_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an orphan scan log' ELSE 'FAIL|club cannot read an orphan scan log' END
+FROM public.accreditation_scan_logs WHERE badge_id IS NULL;
+SELECT set_config('rls.badge_id', :'badge_b_id', true) AS ignored \gset
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.accreditation_scan_logs (
+      badge_id, holder_name, access_level, gate_name, scan_result, scanned_by
+    )
+    VALUES (
+      current_setting('rls.badge_id')::uuid, 'RLS forbidden scan', 'athlete',
+      'RLS other club scan', 'denied', auth.uid()
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted a scan log for another club badge'; END IF;
+END $$;
+SELECT 'PASS|club cannot scan another club badge';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club keeps registration access after official rename' ELSE 'FAIL|club keeps registration access after official rename' END
 FROM public.event_registrations WHERE id = :'registration_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club registration' ELSE 'FAIL|club cannot read another club registration' END
@@ -578,6 +720,12 @@ SELECT CASE WHEN count(*) = 0 THEN 'PASS|same-club user cannot read duplicate-na
 FROM public.event_registrations WHERE id = :'registration_b_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads payment' ELSE 'FAIL|same-club user reads payment' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads its verified badge' ELSE 'FAIL|same-club user reads its verified badge' END
+FROM public.accreditation_badges WHERE id = :'badge_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|same-club user cannot read another club badge' ELSE 'FAIL|same-club user cannot read another club badge' END
+FROM public.accreditation_badges WHERE id = :'badge_b_id';
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|same-club user reads its badge logs' ELSE 'FAIL|same-club user reads its badge logs' END
+FROM public.accreditation_scan_logs WHERE badge_id = :'badge_a_id';
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
@@ -594,6 +742,19 @@ WITH changed AS (
   UPDATE public.athletes SET name = name WHERE id = :'athlete_a_id' RETURNING id
 )
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot edit athlete record' ELSE 'FAIL|other club cannot edit athlete record' END FROM changed;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads its own badge' ELSE 'FAIL|other club reads its own badge' END
+FROM public.accreditation_badges WHERE id = :'badge_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read the first club badge' ELSE 'FAIL|other club cannot read the first club badge' END
+FROM public.accreditation_badges WHERE id = :'badge_a_id';
+WITH changed AS (
+  UPDATE public.accreditation_badges SET scan_count = scan_count
+  WHERE id = :'badge_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club can modify its own badge' ELSE 'FAIL|other club can modify its own badge' END FROM changed;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads its badge log' ELSE 'FAIL|other club reads its badge log' END
+FROM public.accreditation_scan_logs WHERE badge_id = :'badge_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read the first club badge log' ELSE 'FAIL|other club cannot read the first club badge log' END
+FROM public.accreditation_scan_logs WHERE badge_id = :'badge_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|duplicate-name club reads registration by stable id' ELSE 'FAIL|duplicate-name club reads registration by stable id' END
 FROM public.event_registrations WHERE id = :'registration_b_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|duplicate-name club cannot read other registration' ELSE 'FAIL|duplicate-name club cannot read other registration' END
@@ -687,6 +848,17 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another club dossier' 
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another club athlete' ELSE 'FAIL|federation reads another club athlete' END
 FROM public.athletes WHERE id = :'athlete_b_id';
+SELECT CASE WHEN count(*) = 4 THEN 'PASS|federation reads club and unassigned badges' ELSE 'FAIL|federation reads club and unassigned badges' END
+FROM public.accreditation_badges
+WHERE id IN (:'badge_a_id', :'badge_b_id', :'badge_pending_id', :'badge_unassigned_id');
+SELECT CASE WHEN count(*) = 5 THEN 'PASS|federation reads badge logs across clubs and orphan logs' ELSE 'FAIL|federation reads badge logs across clubs and orphan logs' END
+FROM public.accreditation_scan_logs
+WHERE badge_id IN (:'badge_a_id', :'badge_b_id', :'badge_pending_id') OR badge_id IS NULL;
+WITH changed AS (
+  UPDATE public.accreditation_badges SET scan_count = scan_count
+  WHERE id = :'badge_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can modify a badge across clubs' ELSE 'FAIL|federation can modify a badge across clubs' END FROM changed;
 SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads registrations across clubs' ELSE 'FAIL|federation reads registrations across clubs' END
 FROM public.event_registrations WHERE id IN (:'registration_a_id', :'registration_b_id');
 SELECT CASE WHEN count(*) = 2 THEN 'PASS|federation reads competition entries across clubs' ELSE 'FAIL|federation reads competition entries across clubs' END
@@ -1302,18 +1474,28 @@ const recordLinkMigrationFile = readFileSync(recordLinkMigrationPath, "utf8");
 const recordLinkMigrationSql = recordLinkMigrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1");
+const accreditationMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261214_scope_accreditation_badge_access.sql", import.meta.url));
+const accreditationMigrationFile = readFileSync(accreditationMigrationPath, "utf8");
+const accreditationMigrationSql = accreditationMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1");
 const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
 if (
   !migrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !migrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !recordLinkMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !recordLinkMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !accreditationMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !accreditationMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !testSql.includes(testIdentityMarker)
 ) {
-  console.error("Could not prepare the registration access migration for its rollback test.");
+  console.error("Could not prepare the access migrations for their rollback test.");
   process.exit(2);
 }
-const sql = testSql.replace(testIdentityMarker, () => `${migrationSql}\n${recordLinkMigrationSql}\n\n${testIdentityMarker}`);
+const sql = testSql.replace(
+  testIdentityMarker,
+  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n\n${testIdentityMarker}`,
+);
 
 const result = spawnSync(
   "psql",

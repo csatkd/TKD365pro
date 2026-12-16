@@ -56,6 +56,7 @@ interface RecipientRecord {
   date: string;
   event: string;
   license_number: string;
+  club_id: string | null;
   qr_token?: string;
 }
 
@@ -366,7 +367,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
     void (async () => {
       const { data, error } = await supabase
         .from('athletes')
-        .select('id, name, club, category, email, license_no, created_at')
+        .select('id, name, club, club_id, category, email, license_no, created_at')
         .order('name')
         .limit(200);
       if (cancelled || error) return;
@@ -381,6 +382,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
           date: new Date().toLocaleDateString('fr-FR'),
           event: 'Événement fédéral',
           license_number: a.license_no ?? '—',
+          club_id: a.club_id ?? null,
         })),
       );
     })();
@@ -470,6 +472,8 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
           holder_name: recipient.full_name,
           holder_email: recipient.email || null,
           access_level: 'athlete',
+          club_id: recipient.club_id,
+          club_link_status: recipient.club_id ? 'verified' : 'needs_review',
           competition_id: selectedCompetitionId || null,
           competition_name: selectedCompetition?.name ?? recipient.event ?? null,
           qr_token: globalThis.crypto.randomUUID(),

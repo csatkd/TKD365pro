@@ -31,6 +31,8 @@ type Badge = {
   schedule_time: string | null;
   athlete_license: string | null;
   club_name: string | null;
+  club_id: string | null;
+  club_link_status: 'verified' | 'unassigned' | 'needs_review';
 };
 type CompetitionOption = { id: string; name: string };
 type ScanLog = {
@@ -54,7 +56,7 @@ const ACCESS_LABELS: Record<AccessLevel, string> = {
   athlete: 'Athlète', coach: 'Coach', officiel: 'Officiel', staff: 'Staff',
   volontaire: 'Volontaire', media: 'Média', vip: 'VIP', jury: 'Jury',
 };
-const BADGE_FIELDS = 'id, holder_name, holder_email, access_level, competition_id, competition_name, is_active, valid_from, valid_until, zone_access, scan_count, last_scanned_at, notes, category_name, tatami_number, schedule_time, athlete_license, club_name';
+const BADGE_FIELDS = 'id, holder_name, holder_email, access_level, competition_id, competition_name, is_active, valid_from, valid_until, zone_access, scan_count, last_scanned_at, notes, category_name, tatami_number, schedule_time, athlete_license, club_name, club_id, club_link_status';
 const dateTime = (value: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 export default function AccreditationScanPage() {
@@ -409,6 +411,13 @@ export default function AccreditationScanPage() {
                           {outcome.badge.tatami_number !== null && <p><span className="font-bold">Tatami</span> · {outcome.badge.tatami_number}</p>}
                           {outcome.badge.schedule_time && <p><span className="font-bold">Horaire</span> · {outcome.badge.schedule_time}</p>}
                         </div>
+                        {outcome.badge.club_link_status !== 'verified' && (
+                          <p className="mt-3 rounded-lg border border-amber-300/50 bg-amber-100/60 px-3 py-2 text-xs font-semibold">
+                            {outcome.badge.club_link_status === 'unassigned'
+                              ? 'Badge explicitement classé sans club.'
+                              : 'Rattachement au club à vérifier. Ce badge reste inaccessible aux comptes club.'}
+                          </p>
+                        )}
                       </div>
                     )}
                     <p className="mt-3 text-[11px] font-medium opacity-75">{dateTime(outcome.at)}</p>
