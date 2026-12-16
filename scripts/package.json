@@ -6,7 +6,8 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "check:supabase-queries": "tsx ./src/check-supabase-queries.ts",
-    "check:supabase-role-access": "tsx ./src/check-supabase-role-access.ts",
+    "check:supabase-role-access": "tsx ./src/check-supabase-role-access.ts && tsx ./src/check-supabase-public-entry-payments.ts",
+    "check:supabase-public-entry-payments": "tsx ./src/check-supabase-public-entry-payments.ts",
     "check:supabase-competition-security": "tsx ./src/check-supabase-competition-security.ts",
     "check:supabase-competition-notifications": "tsx ./src/check-supabase-competition-notifications.ts",
     "test:competition-lifecycle": "tsx --experimental-test-module-mocks --test ./tests/competition-*.test.mjs",
