@@ -871,6 +871,16 @@ SELECT CASE WHEN public.confirm_staff_email_verification(:'staff_fixture_id', 'R
   THEN 'PASS|staff email confirmation code cannot be reused' ELSE 'FAIL|staff email confirmation code cannot be reused' END;
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot read registration payments' ELSE 'FAIL|anonymous cannot read registration payments' END
 FROM public.competition_entry_payments;
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM id FROM public.federation_record_link_audit;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous read the federal record-link audit'; END IF;
+END $$;
+SELECT 'PASS|anonymous cannot read the federal record-link audit';
 WITH changed AS (UPDATE public.competition_entry_payments SET notes = 'x' RETURNING id)
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot modify registration payments' ELSE 'FAIL|anonymous cannot modify registration payments' END FROM changed;
 INSERT INTO public.competition_entry_payments (entry_id, amount, payment_method, payment_ref)
@@ -958,6 +968,8 @@ FROM (
   UNION ALL SELECT id FROM public.staff_email_verifications WHERE id = :'staff_verification_id'
   UNION ALL SELECT id FROM public.competition_entry_payments WHERE id = :'entry_payment_id'
 ) rows;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read federal record-link history' ELSE 'FAIL|athlete cannot read federal record-link history' END
+FROM public.federation_record_link_audit;
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own activity log rows' ELSE 'FAIL|athlete reads own activity log rows' END
 FROM public.audit_logs WHERE id = :'own_audit_log_id';
 INSERT INTO public.mobile_money_audit_trail (payment_type, payment_id, operator, phone_number, transaction_code, amount, created_by)
@@ -1106,6 +1118,21 @@ FROM (
   UNION ALL SELECT id FROM public.stage_certificates WHERE id IN (:'own_certificate_id', :'other_certificate_id')
   UNION ALL SELECT id FROM public.competition_entry_payments WHERE id = :'entry_payment_id'
 ) rows;
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read federal record-link history' ELSE 'FAIL|club cannot read federal record-link history' END
+FROM public.federation_record_link_audit;
+DO $$
+DECLARE blocked boolean := false; other_club uuid; fee_id uuid;
+BEGIN
+  SELECT id INTO other_club FROM public.clubs
+  WHERE id <> public.ap_current_club_id() ORDER BY id LIMIT 1;
+  SELECT id INTO fee_id FROM public.participation_fees WHERE label = 'RLS test fee A';
+  BEGIN
+    UPDATE public.participation_fees SET club_id = other_club WHERE id = fee_id;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club changed a fee athlete or club link'; END IF;
+END $$;
+SELECT 'PASS|club cannot change an athlete or club link on fees';
 
 -- Club B account (reassigned to club B earlier in this transaction).
 RESET ROLE;
@@ -1164,6 +1191,81 @@ FROM (
   UNION ALL SELECT id FROM public.audit_timeline_events WHERE id = :'audit_timeline_id'
   UNION ALL SELECT id FROM public.competition_workflow_audit_log WHERE id = :'workflow_audit_id'
 ) rows;
+UPDATE public.event_registrations
+SET club_id = :'club_b_id',
+    club_name = (SELECT name FROM public.clubs WHERE id = :'club_b_id'),
+    athlete_id = :'athlete_b_id',
+    user_id = NULL
+WHERE id = :'unlinked_registration_id';
+UPDATE public.public_registrations
+SET club_id = :'club_b_id'
+WHERE id = :'unlinked_public_registration_id';
+UPDATE public.participation_fees
+SET athlete_id = :'athlete_a_id', club_id = :'club_a_id'
+WHERE id = :'unlinked_fee_id';
+UPDATE public.athletes
+SET club_id = :'club_b_id'
+WHERE id = :'unlinked_athlete_id';
+SELECT CASE WHEN count(*) = 4 THEN 'PASS|federal link changes are recorded for registrations, competition entries and fees' ELSE 'FAIL|federal link changes are recorded for registrations, competition entries and fees' END
+FROM (
+  SELECT target_type, target_id
+  FROM public.federation_record_link_audit
+  WHERE target_id IN (:'unlinked_registration_id', :'unlinked_public_registration_id', :'unlinked_fee_id', :'unlinked_entry_id')
+    AND actor_id = :'federation_user'
+    AND actor_role = 'federation'
+    AND changed_at IS NOT NULL
+  GROUP BY target_type, target_id
+) audit_targets;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|event registration history keeps previous and new athlete and club references' ELSE 'FAIL|event registration history keeps previous and new athlete and club references' END
+FROM public.federation_record_link_audit
+WHERE target_type = 'event_registration'
+  AND target_id = :'unlinked_registration_id'
+  AND changed_at = (
+    SELECT max(changed_at) FROM public.federation_record_link_audit
+    WHERE target_type = 'event_registration' AND target_id = :'unlinked_registration_id'
+  )
+  AND previous_athlete_id = :'athlete_a_id'
+  AND new_athlete_id = :'athlete_b_id'
+  AND previous_club_id = :'club_a_id'
+  AND new_club_id = :'club_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|registration verification actor and timestamp come from the database' ELSE 'FAIL|registration verification actor and timestamp come from the database' END
+FROM public.event_registrations
+WHERE id = :'unlinked_registration_id'
+  AND club_link_verified_by = :'federation_user'
+  AND club_link_verified_at IS NOT NULL;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club confirmation is also preserved in history' ELSE 'FAIL|same-club confirmation is also preserved in history' END
+FROM public.federation_record_link_audit
+WHERE target_type = 'public_registration'
+  AND target_id = :'unlinked_public_registration_id'
+  AND previous_club_id = :'club_a_id'
+  AND new_club_id = :'club_a_id';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.federation_record_link_audit (
+      target_type, target_id, actor_id, actor_name, actor_role
+    )
+    VALUES ('athlete', gen_random_uuid(), auth.uid(), 'RLS forged', 'federation');
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Federal staff inserted an audit row directly'; END IF;
+END $$;
+SELECT 'PASS|federal audit rows can be created only by link-change triggers';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.federation_record_link_audit
+    SET actor_name = 'RLS changed'
+    WHERE target_id = (
+      SELECT id FROM public.participation_fees WHERE label = 'RLS unlinked fee'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Federal staff changed an audit row'; END IF;
+END $$;
+SELECT 'PASS|federal record-link history cannot be edited';
 WITH changed AS (
   UPDATE public.medical_incidents SET medical_notes = medical_notes WHERE id = :'medical_incident_id' RETURNING id
 )
@@ -1195,12 +1297,23 @@ const migrationFile = readFileSync(migrationPath, "utf8");
 const migrationSql = migrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1");
+const recordLinkMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261216_audit_federal_record_links.sql", import.meta.url));
+const recordLinkMigrationFile = readFileSync(recordLinkMigrationPath, "utf8");
+const recordLinkMigrationSql = recordLinkMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1");
 const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
-if (!migrationFile.match(/(^|\n)BEGIN;\s*/i) || !migrationFile.match(/(^|\n)COMMIT;\s*/i) || !testSql.includes(testIdentityMarker)) {
+if (
+  !migrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !migrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !recordLinkMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !recordLinkMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !testSql.includes(testIdentityMarker)
+) {
   console.error("Could not prepare the registration access migration for its rollback test.");
   process.exit(2);
 }
-const sql = testSql.replace(testIdentityMarker, () => `${migrationSql}\n\n${testIdentityMarker}`);
+const sql = testSql.replace(testIdentityMarker, () => `${migrationSql}\n${recordLinkMigrationSql}\n\n${testIdentityMarker}`);
 
 const result = spawnSync(
   "psql",

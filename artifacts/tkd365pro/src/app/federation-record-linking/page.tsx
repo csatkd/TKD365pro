@@ -5,9 +5,8 @@ import type { ReactNode } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
-import { AlertTriangle, Building2, Clock3, Link2, RefreshCw, Shield } from 'lucide-react';
+import { AlertTriangle, Building2, Clock3, History, Link2, RefreshCw, Shield } from 'lucide-react';
 
 type Club = { id: string; name: string };
 type Athlete = { id: string; name: string; license_no: string; club: string | null; club_id: string | null; user_id: string | null };
@@ -17,7 +16,7 @@ type PublicRegistration = {
   club_link_verified_at: string | null; club_link_verified_by: string | null; created_at: string;
 };
 type EventRegistration = {
-  id: string; event_id: string; registrant_type: string; user_id: string | null; full_name: string; club_id: string | null;
+  id: string; event_id: string; registrant_type: string; user_id: string | null; athlete_id: string | null; full_name: string; club_id: string | null;
   email: string; phone: string | null; club_name: string | null; license_number: string | null;
   num_athletes: number | null; athlete_names: string[] | null; registration_status: string;
   club_link_verified_at: string | null; club_link_verified_by: string | null; created_at: string;
@@ -30,11 +29,28 @@ type ParticipationFee = {
   id: string; event_id: string | null; athlete_id: string | null; club_id: string | null;
   label: string; fee_type: string; amount_due: number; amount_paid: number; payment_status: string; created_at: string;
 };
+type LinkAuditEntry = {
+  id: string; target_type: string; target_id: string;
+  previous_athlete_id: string | null; previous_athlete_name: string | null;
+  new_athlete_id: string | null; new_athlete_name: string | null;
+  previous_club_id: string | null; previous_club_name: string | null;
+  new_club_id: string | null; new_club_name: string | null;
+  actor_name: string; actor_role: string; changed_at: string;
+};
 
 const isDemoEntry = (id: string) => id.startsWith('5eed0000-');
 const normalizeClubName = (name: string) => name.trim().toLocaleLowerCase('fr-FR');
 const shortDate = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+const dateTime = (value: string) =>
+  new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+const auditTargetLabel: Record<string, string> = {
+  public_registration: 'Demande d’inscription',
+  event_registration: 'Inscription événement',
+  competition_entry: 'Inscription compétition',
+  participation_fee: 'Frais',
+  athlete: 'Profil athlète',
+};
 
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
@@ -54,7 +70,6 @@ function EmptySection({ children }: { children: string }) {
 
 export default function FederationRecordLinkingPage() {
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation']);
-  const { user } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 
@@ -64,6 +79,7 @@ export default function FederationRecordLinkingPage() {
   const [eventRegistrations, setEventRegistrations] = useState<EventRegistration[]>([]);
   const [competitionEntries, setCompetitionEntries] = useState<CompetitionEntry[]>([]);
   const [fees, setFees] = useState<ParticipationFee[]>([]);
+  const [linkAudit, setLinkAudit] = useState<LinkAuditEntry[]>([]);
   const [selectedClubs, setSelectedClubs] = useState<Record<string, string>>({});
   const [selectedAthletes, setSelectedAthletes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -87,20 +103,23 @@ export default function FederationRecordLinkingPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [clubResult, athleteResult, publicResult, eventResult, feeResult] = await Promise.all([
+      const [clubResult, athleteResult, publicResult, eventResult, feeResult, auditResult] = await Promise.all([
         supabase.from('clubs').select('id, name').order('name').limit(1000),
         supabase.from('athletes').select('id, name, license_no, club, club_id, user_id').order('name').limit(1000),
         supabase.from('public_registrations')
           .select('id, full_name, email, phone, club_id, club_name_manual, registration_status, club_link_verified_at, club_link_verified_by, created_at')
           .or('club_link_verified_at.is.null,club_link_verified_by.is.null').order('created_at', { ascending: false }).limit(1000),
         supabase.from('event_registrations')
-          .select('id, event_id, registrant_type, user_id, full_name, email, phone, club_name, club_id, license_number, num_athletes, athlete_names, registration_status, club_link_verified_at, club_link_verified_by, created_at')
+          .select('id, event_id, registrant_type, user_id, athlete_id, full_name, email, phone, club_name, club_id, license_number, num_athletes, athlete_names, registration_status, club_link_verified_at, club_link_verified_by, created_at')
           .order('created_at', { ascending: false }).limit(1000),
         supabase.from('participation_fees')
           .select('id, event_id, athlete_id, club_id, label, fee_type, amount_due, amount_paid, payment_status, created_at')
           .or('athlete_id.is.null,club_id.is.null').order('created_at', { ascending: false }).limit(1000),
+        supabase.from('federation_record_link_audit')
+          .select('id, target_type, target_id, previous_athlete_id, previous_athlete_name, new_athlete_id, new_athlete_name, previous_club_id, previous_club_name, new_club_id, new_club_name, actor_name, actor_role, changed_at')
+          .order('changed_at', { ascending: false }).limit(100),
       ]);
-      for (const result of [clubResult, athleteResult, publicResult, eventResult, feeResult]) {
+      for (const result of [clubResult, athleteResult, publicResult, eventResult, feeResult, auditResult]) {
         if (result.error) throw result.error;
       }
 
@@ -122,6 +141,7 @@ export default function FederationRecordLinkingPage() {
       setEventRegistrations(((eventResult.data ?? []) as EventRegistration[])
         .filter((row) => !row.club_link_verified_at || !row.club_link_verified_by || !row.club_id));
       setFees((feeResult.data ?? []) as ParticipationFee[]);
+      setLinkAudit((auditResult.data ?? []) as LinkAuditEntry[]);
       setCompetitionEntries(entries);
       setLimited(
         [clubResult, athleteResult, publicResult, eventResult, feeResult].some((result) => (result.data?.length ?? 0) === 1000)
@@ -145,12 +165,9 @@ export default function FederationRecordLinkingPage() {
     if (!clubId || !clubById.has(clubId)) return addToast({ type: 'error', message: 'Sélectionnez un club officiel.' });
     setSaving(`public:${row.id}`);
     try {
-      if (!user?.id) throw new Error('La session fédérale a expiré. Reconnectez-vous.');
       const { data, error } = await supabase.from('public_registrations')
         .update({
           club_id: clubId,
-          club_link_verified_at: new Date().toISOString(),
-          club_link_verified_by: user.id,
         })
         .eq('id', row.id)
         .or('club_link_verified_at.is.null,club_link_verified_by.is.null,club_id.is.null')
@@ -180,20 +197,17 @@ export default function FederationRecordLinkingPage() {
     }
     setSaving(`event:${row.id}`);
     try {
-      if (!user?.id) throw new Error('La session fédérale a expiré. Reconnectez-vous.');
       const patch: {
-        club_id: string; club_name: string; user_id?: string | null;
-        club_link_verified_at: string; club_link_verified_by: string;
+        club_id: string; club_name: string; athlete_id: string | null; user_id?: string | null;
       } = {
         club_id: club.id,
         club_name: club.name,
-        club_link_verified_at: new Date().toISOString(),
-        club_link_verified_by: user.id,
+        athlete_id: athlete?.id ?? row.athlete_id,
       };
       if (athlete) patch.user_id = athlete.user_id;
       const { data, error } = await supabase.from('event_registrations')
         .update(patch).eq('id', row.id)
-        .or('club_link_verified_at.is.null,club_link_verified_by.is.null')
+        .or('club_link_verified_at.is.null,club_link_verified_by.is.null,club_id.is.null')
         .select('id').maybeSingle();
       if (error) throw error;
       if (!data) throw new Error('Ce dossier a changé depuis son chargement. Actualisez la liste.');
@@ -302,6 +316,37 @@ export default function FederationRecordLinkingPage() {
         {loading && <div className="mb-6 rounded-xl bg-white p-6 text-center text-sm text-gray-500">Chargement des dossiers à vérifier…</div>}
 
         {!loading && !loadError && (
+          <section aria-labelledby="link-history-title" className="mb-8 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
+            <div className="mb-4 flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-700"><History size={18} /></div>
+              <div>
+                <h2 id="link-history-title" className="text-lg font-semibold text-gray-900">Historique des rattachements</h2>
+                <p className="mt-1 text-sm text-gray-600">Les 100 dernières associations ou corrections, conservées avec leur auteur et leur date.</p>
+              </div>
+            </div>
+            {linkAudit.length === 0 ? (
+              <EmptySection>Aucun rattachement fédéral n’a encore été enregistré dans l’historique.</EmptySection>
+            ) : (
+              <ol className="space-y-3">
+                {linkAudit.map((entry) => (
+                  <li key={entry.id} className="rounded-lg border border-gray-100 bg-gray-50 p-3">
+                    <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-start">
+                      <div className="font-medium text-gray-900">{auditTargetLabel[entry.target_type] ?? entry.target_type} · {entry.target_id.slice(0, 8)}</div>
+                      <div className="text-xs text-gray-500">{dateTime(entry.changed_at)}</div>
+                    </div>
+                    <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+                      <div><span className="text-gray-500">Athlète : </span>{entry.previous_athlete_name ?? 'aucun'} <span className="text-gray-400">→</span> {entry.new_athlete_name ?? 'aucun'}</div>
+                      <div><span className="text-gray-500">Club : </span>{entry.previous_club_name ?? 'aucun'} <span className="text-gray-400">→</span> {entry.new_club_name ?? 'aucun'}</div>
+                    </div>
+                    <div className="mt-2 text-xs text-gray-500">Par {entry.actor_name} · {entry.actor_role}</div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
+
+        {!loading && !loadError && (
           <>
             {duplicateClubNames.size > 0 && (
               <div role="status" className="mb-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -360,7 +405,7 @@ export default function FederationRecordLinkingPage() {
                         </select>
                       </label>
                       <label className="text-xs font-medium text-gray-600">Athlète individuel confirmé (facultatif pour un dossier collectif)
-                        <select value={selectedAthletes[`event:${row.id}`] ?? ''} onChange={(event) => setSelectedAthletes((current) => ({ ...current, [`event:${row.id}`]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
+                        <select value={selectedAthletes[`event:${row.id}`] ?? row.athlete_id ?? ''} onChange={(event) => setSelectedAthletes((current) => ({ ...current, [`event:${row.id}`]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
                           <option value="">Aucun athlète individuel</option>{candidates.map((athlete) => <option key={athlete.id} value={athlete.id}>{athlete.name} · {athlete.license_no}</option>)}
                         </select>
                       </label>
