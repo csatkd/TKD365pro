@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 
 type ConnectionParts = {
   host: string;
@@ -37,7 +39,7 @@ if (!connection) {
   process.exit(2);
 }
 
-const sql = String.raw`\set ON_ERROR_STOP on
+const testSql = String.raw`\set ON_ERROR_STOP on
 BEGIN;
 
 -- Test identities are selected from existing accounts, but all fixture edits
@@ -45,6 +47,8 @@ BEGIN;
 SET LOCAL session_replication_role = replica;
 SELECT id AS club_a_id FROM public.clubs ORDER BY id LIMIT 1 \gset
 SELECT id AS club_b_id FROM public.clubs WHERE id <> :'club_a_id' ORDER BY id LIMIT 1 \gset
+SELECT name AS club_a_original_name FROM public.clubs WHERE id = :'club_a_id' \gset
+SELECT name AS club_b_original_name FROM public.clubs WHERE id = :'club_b_id' \gset
 SELECT id AS club_user_a1 FROM public.user_profiles WHERE role = 'club' ORDER BY id LIMIT 1 \gset
 SELECT id AS club_user_a2 FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 1 LIMIT 1 \gset
 SELECT id AS club_user_b FROM public.user_profiles WHERE role = 'club' ORDER BY id OFFSET 2 LIMIT 1 \gset
@@ -175,25 +179,29 @@ VALUES (:'unlinked_athlete_id', 'RLS unlinked competition')
 RETURNING id AS unlinked_entry_id \gset
 
 INSERT INTO public.event_registrations (
-  event_id, registrant_type, user_id, full_name, email, club_name,
+  event_id, registrant_type, user_id, full_name, email, club_name, club_id,
   club_link_verified_at, club_link_verified_by
 )
 SELECT :'event_id', 'athlete', :'athlete_user', 'RLS test registrant A',
-       'rls-a@example.invalid', c.name, now(), :'federation_user'
+       'rls-a@example.invalid', c.name, c.id, now(), :'federation_user'
 FROM public.clubs c WHERE c.id = :'club_a_id'
 RETURNING id AS registration_a_id \gset
 INSERT INTO public.event_registrations (
-  event_id, registrant_type, user_id, full_name, email, club_name,
+  event_id, registrant_type, user_id, full_name, email, club_name, club_id,
   club_link_verified_at, club_link_verified_by
 )
 SELECT :'event_id', 'athlete', :'club_user_b', 'RLS test registrant B',
-       'rls-b@example.invalid', c.name, now(), :'federation_user'
+       'rls-b@example.invalid', c.name, c.id, now(), :'federation_user'
 FROM public.clubs c WHERE c.id = :'club_b_id'
 RETURNING id AS registration_b_id \gset
-INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email, club_name)
-SELECT :'event_id', 'athlete', 'RLS unlinked registrant', 'rls-unlinked@example.invalid', c.name
+INSERT INTO public.event_registrations (event_id, registrant_type, full_name, email, club_name, club_id)
+SELECT :'event_id', 'athlete', 'RLS unlinked registrant', 'rls-unlinked@example.invalid', c.name, c.id
 FROM public.clubs c WHERE c.id = :'club_a_id'
 RETURNING id AS unlinked_registration_id \gset
+
+UPDATE public.clubs
+SET name = :'club_a_original_name' || ' renamed for RLS test'
+WHERE id = :'club_a_id';
 
 INSERT INTO public.participation_fees (event_id, athlete_id, user_id, club_id, label)
 VALUES (:'event_id', :'athlete_a_id', :'athlete_user', :'club_a_id', 'RLS test fee A')
@@ -360,11 +368,11 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads athletes in its club' ELSE '
 FROM public.athletes WHERE id = :'athlete_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club athlete' ELSE 'FAIL|club cannot read another club athlete' END
 FROM public.athletes WHERE id = :'athlete_b_id';
-SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own event registration' ELSE 'FAIL|club reads own event registration' END
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club keeps registration access after official rename' ELSE 'FAIL|club keeps registration access after official rename' END
 FROM public.event_registrations WHERE id = :'registration_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club registration' ELSE 'FAIL|club cannot read another club registration' END
 FROM public.event_registrations WHERE id = :'registration_b_id';
-SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an unverified exact club-name registration' ELSE 'FAIL|club cannot read an unverified exact club-name registration' END
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read an unverified registration even with a club id' ELSE 'FAIL|club cannot read an unverified registration even with a club id' END
 FROM public.event_registrations WHERE id = :'unlinked_registration_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own competition entry' ELSE 'FAIL|club reads own competition entry' END
 FROM public.athlete_competition_entries WHERE id = :'entry_a_id';
@@ -416,6 +424,20 @@ WITH changed AS (
   UPDATE public.event_registrations SET notes = notes WHERE id = :'registration_a_id' RETURNING id
 )
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can update own registration' ELSE 'FAIL|club can update own registration' END FROM changed;
+DO $$
+DECLARE
+  blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.event_registrations
+    SET club_id = (SELECT id FROM public.clubs WHERE id <> public.ap_current_club_id() ORDER BY id LIMIT 1)
+    WHERE email = 'rls-a@example.invalid';
+  EXCEPTION WHEN insufficient_privilege THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club changed a verified event registration club id'; END IF;
+END $$;
+SELECT 'PASS|club cannot change a verified event registration club id';
 WITH changed AS (
   UPDATE public.event_registrations SET notes = notes WHERE id = :'registration_b_id' RETURNING id
 )
@@ -543,12 +565,17 @@ SELECT 'PASS|club cannot insert another club fee';
 -- A second club account in the same club can share its dossier; a different
 -- club account cannot see or mutate the dossier or its participant rows.
 RESET ROLE;
+UPDATE public.clubs
+SET name = (SELECT name FROM public.clubs WHERE id = :'club_a_id')
+WHERE id = :'club_b_id';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads dossier' ELSE 'FAIL|same-club user reads dossier' END
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads registration' ELSE 'FAIL|same-club user reads registration' END
 FROM public.event_registrations WHERE id = :'registration_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|same-club user cannot read duplicate-name club registration' ELSE 'FAIL|same-club user cannot read duplicate-name club registration' END
+FROM public.event_registrations WHERE id = :'registration_b_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|same-club user reads payment' ELSE 'FAIL|same-club user reads payment' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
 
@@ -567,9 +594,9 @@ WITH changed AS (
   UPDATE public.athletes SET name = name WHERE id = :'athlete_a_id' RETURNING id
 )
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot edit athlete record' ELSE 'FAIL|other club cannot edit athlete record' END FROM changed;
-SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads own event registration' ELSE 'FAIL|other club reads own event registration' END
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|duplicate-name club reads registration by stable id' ELSE 'FAIL|duplicate-name club reads registration by stable id' END
 FROM public.event_registrations WHERE id = :'registration_b_id';
-SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read first club registration' ELSE 'FAIL|other club cannot read first club registration' END
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|duplicate-name club cannot read other registration' ELSE 'FAIL|duplicate-name club cannot read other registration' END
 FROM public.event_registrations WHERE id = :'registration_a_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads own competition entry' ELSE 'FAIL|other club reads own competition entry' END
 FROM public.athlete_competition_entries WHERE id = :'entry_b_id';
@@ -579,6 +606,10 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|other club reads own payment' ELSE 'FAI
 FROM public.participation_fees WHERE id = :'fee_b_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read first club payment' ELSE 'FAIL|other club cannot read first club payment' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
+
+RESET ROLE;
+UPDATE public.clubs SET name = :'club_a_original_name' WHERE id = :'club_a_id';
+UPDATE public.clubs SET name = :'club_b_original_name' WHERE id = :'club_b_id';
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
@@ -1158,6 +1189,18 @@ FROM pg_policies WHERE schemaname = 'public' AND tablename = 'audit_logs' AND po
 RESET ROLE;
 ROLLBACK;
 `;
+
+const migrationPath = fileURLToPath(new URL("../../supabase/fixes/20261214_scope_registration_payment_access.sql", import.meta.url));
+const migrationFile = readFileSync(migrationPath, "utf8");
+const migrationSql = migrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1");
+const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
+if (!migrationFile.match(/(^|\n)BEGIN;\s*/i) || !migrationFile.match(/(^|\n)COMMIT;\s*/i) || !testSql.includes(testIdentityMarker)) {
+  console.error("Could not prepare the registration access migration for its rollback test.");
+  process.exit(2);
+}
+const sql = testSql.replace(testIdentityMarker, () => `${migrationSql}\n\n${testIdentityMarker}`);
 
 const result = spawnSync(
   "psql",

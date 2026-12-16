@@ -17,7 +17,7 @@ type PublicRegistration = {
   club_link_verified_at: string | null; club_link_verified_by: string | null; created_at: string;
 };
 type EventRegistration = {
-  id: string; event_id: string; registrant_type: string; user_id: string | null; full_name: string;
+  id: string; event_id: string; registrant_type: string; user_id: string | null; full_name: string; club_id: string | null;
   email: string; phone: string | null; club_name: string | null; license_number: string | null;
   num_athletes: number | null; athlete_names: string[] | null; registration_status: string;
   club_link_verified_at: string | null; club_link_verified_by: string | null; created_at: string;
@@ -80,6 +80,8 @@ export default function FederationRecordLinkingPage() {
     }
     return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name));
   }, [clubs]);
+  const clubOptionLabel = (club: Club) =>
+    duplicateClubNames.has(normalizeClubName(club.name)) ? `${club.name} · ${club.id.slice(0, 8)}` : club.name;
   const athleteById = useMemo(() => new Map(athletes.map((athlete) => [athlete.id, athlete])), [athletes]);
   const fetchRecords = useCallback(async () => {
     setLoading(true);
@@ -92,7 +94,7 @@ export default function FederationRecordLinkingPage() {
           .select('id, full_name, email, phone, club_id, club_name_manual, registration_status, club_link_verified_at, club_link_verified_by, created_at')
           .or('club_link_verified_at.is.null,club_link_verified_by.is.null').order('created_at', { ascending: false }).limit(1000),
         supabase.from('event_registrations')
-          .select('id, event_id, registrant_type, user_id, full_name, email, phone, club_name, license_number, num_athletes, athlete_names, registration_status, club_link_verified_at, club_link_verified_by, created_at')
+          .select('id, event_id, registrant_type, user_id, full_name, email, phone, club_name, club_id, license_number, num_athletes, athlete_names, registration_status, club_link_verified_at, club_link_verified_by, created_at')
           .order('created_at', { ascending: false }).limit(1000),
         supabase.from('participation_fees')
           .select('id, event_id, athlete_id, club_id, label, fee_type, amount_due, amount_paid, payment_status, created_at')
@@ -118,7 +120,7 @@ export default function FederationRecordLinkingPage() {
       setAthletes(nextAthletes);
       setPublicRegistrations((publicResult.data ?? []) as PublicRegistration[]);
       setEventRegistrations(((eventResult.data ?? []) as EventRegistration[])
-        .filter((row) => !row.club_link_verified_at || !row.club_link_verified_by));
+        .filter((row) => !row.club_link_verified_at || !row.club_link_verified_by || !row.club_id));
       setFees((feeResult.data ?? []) as ParticipationFee[]);
       setCompetitionEntries(entries);
       setLimited(
@@ -151,7 +153,7 @@ export default function FederationRecordLinkingPage() {
           club_link_verified_by: user.id,
         })
         .eq('id', row.id)
-        .or('club_link_verified_at.is.null,club_link_verified_by.is.null')
+        .or('club_link_verified_at.is.null,club_link_verified_by.is.null,club_id.is.null')
         .select('id').maybeSingle();
       if (error) throw error;
       if (!data) throw new Error('Ce dossier a changé depuis son chargement. Actualisez la liste.');
@@ -170,9 +172,6 @@ export default function FederationRecordLinkingPage() {
     const athleteId = selectedAthletes[`event:${row.id}`];
     const athlete = athleteById.get(athleteId ?? '');
     if (!club) return addToast({ type: 'error', message: 'Sélectionnez le club confirmé dans la liste officielle.' });
-    if (duplicateClubNames.has(normalizeClubName(club.name))) {
-      return addToast({ type: 'error', message: 'Le nom de ce club existe plusieurs fois. Le registre officiel doit être clarifié avant le rattachement.' });
-    }
     if (athlete && athlete.club_id !== club.id) {
       return addToast({ type: 'error', message: 'L’athlète sélectionné ne dépend pas du club choisi.' });
     }
@@ -183,9 +182,10 @@ export default function FederationRecordLinkingPage() {
     try {
       if (!user?.id) throw new Error('La session fédérale a expiré. Reconnectez-vous.');
       const patch: {
-        club_name: string; user_id?: string | null;
+        club_id: string; club_name: string; user_id?: string | null;
         club_link_verified_at: string; club_link_verified_by: string;
       } = {
+        club_id: club.id,
         club_name: club.name,
         club_link_verified_at: new Date().toISOString(),
         club_link_verified_by: user.id,
@@ -306,7 +306,7 @@ export default function FederationRecordLinkingPage() {
             {duplicateClubNames.size > 0 && (
               <div role="status" className="mb-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                 <AlertTriangle size={17} className="mt-0.5 shrink-0" />
-                <span>Certains clubs partagent un nom officiel. Les inscriptions événement ne peuvent pas être rattachées à ces noms ambigus.</span>
+                <span>Certains clubs partagent un nom officiel. Leur identifiant apparaît dans la liste pour permettre de choisir le bon club.</span>
               </div>
             )}
             <Section title="Demandes d’inscription sans club vérifié" count={publicRegistrations.length}>
@@ -324,7 +324,7 @@ export default function FederationRecordLinkingPage() {
                     <div className="flex w-full flex-col gap-2 md:max-w-sm">
                       <label className="text-xs font-medium text-gray-600" htmlFor={`public-club-${row.id}`}>Club confirmé</label>
                       <select id={`public-club-${row.id}`} value={selectedClubs[`public:${row.id}`] ?? ''} onChange={(event) => setSelectedClubs((current) => ({ ...current, [`public:${row.id}`]: event.target.value }))} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
-                        <option value="">Choisir un club officiel</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}
+                        <option value="">Choisir un club officiel</option>{clubs.map((club) => <option key={club.id} value={club.id}>{clubOptionLabel(club)}</option>)}
                       </select>
                       <button onClick={() => void savePublicRegistration(row)} disabled={saving === `public:${row.id}`} className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
                         <Link2 size={15} />{saving === `public:${row.id}` ? 'Enregistrement…' : 'Rattacher le club'}
@@ -335,7 +335,7 @@ export default function FederationRecordLinkingPage() {
               ))}
             </Section>
 
-            <Section title="Inscriptions événement au club non confirmé" count={eventRegistrations.length}>
+            <Section title="Inscriptions événement sans liaison officielle complète" count={eventRegistrations.length}>
               {eventRegistrations.length === 0 ? <EmptySection>Aucune inscription événement à vérifier.</EmptySection> : eventRegistrations.map((row) => {
                 const selectedClubId = selectedClubs[`event:${row.id}`] ?? '';
                 const candidates = selectedClubId ? availableAthletesForClub(selectedClubId) : athletes.filter((athlete) => athlete.club_id);
@@ -356,7 +356,7 @@ export default function FederationRecordLinkingPage() {
                     <div className="grid gap-3 md:grid-cols-2">
                       <label className="text-xs font-medium text-gray-600">Club officiel
                         <select value={selectedClubId} onChange={(event) => { setSelectedClubs((current) => ({ ...current, [`event:${row.id}`]: event.target.value })); setSelectedAthletes((current) => ({ ...current, [`event:${row.id}`]: '' })); }} className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
-                          <option value="">Choisir un club confirmé</option>{clubs.map((club) => <option key={club.id} value={club.id} disabled={duplicateClubNames.has(normalizeClubName(club.name))}>{club.name}{duplicateClubNames.has(normalizeClubName(club.name)) ? ' · nom ambigu' : ''}</option>)}
+                          <option value="">Choisir un club confirmé</option>{clubs.map((club) => <option key={club.id} value={club.id}>{clubOptionLabel(club)}</option>)}
                         </select>
                       </label>
                       <label className="text-xs font-medium text-gray-600">Athlète individuel confirmé (facultatif pour un dossier collectif)
@@ -391,7 +391,7 @@ export default function FederationRecordLinkingPage() {
                         <div className="flex w-full flex-col gap-2 md:max-w-sm">
                           <label className="text-xs font-medium text-gray-600" htmlFor={`entry-club-${row.id}`}>Club confirmé</label>
                           <select id={`entry-club-${row.id}`} value={selectedClubs[`entry:${row.id}`] ?? ''} onChange={(event) => setSelectedClubs((current) => ({ ...current, [`entry:${row.id}`]: event.target.value }))} className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm">
-                            <option value="">Choisir un club officiel</option>{clubs.map((club) => <option key={club.id} value={club.id}>{club.name}</option>)}
+                            <option value="">Choisir un club officiel</option>{clubs.map((club) => <option key={club.id} value={club.id}>{clubOptionLabel(club)}</option>)}
                           </select>
                           <button onClick={() => void saveCompetitionEntry(row)} disabled={saving === `entry:${row.id}`} className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
                             <Link2 size={15} />{saving === `entry:${row.id}` ? 'Enregistrement…' : 'Rattacher le profil et ses inscriptions'}
