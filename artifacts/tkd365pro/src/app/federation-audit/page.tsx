@@ -7,7 +7,7 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type EntityDomain = 'all' | 'athlete' | 'competition' | 'score' | 'payment';
+type EntityDomain = 'all' | 'athlete' | 'competition' | 'score' | 'payment' | 'user';
 type ActionFilter = 'all' | 'create' | 'update' | 'delete' | 'approve' | 'reject' | 'assign' | 'export' | 'login' | 'archive';
 type AuditStatus = 'success' | 'warning' | 'error' | 'info';
 
@@ -27,7 +27,7 @@ interface AuditEntry {
   ip_address: string;
   details: Record<string, unknown>;
   changes: unknown[];
-  source: 'audit_logs' | 'admin_audit_events' | 'audit_timeline_events';
+  source: 'audit_logs' | 'admin_audit_events' | 'audit_timeline_events' | 'federation_club_assignment_audit';
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -38,6 +38,7 @@ const ENTITY_DOMAINS: { key: EntityDomain; label: string; icon: React.ReactNode;
   { key: 'competition', label: 'Compétitions', icon: <Trophy size={14} />,    color: 'text-purple-700',  bg: 'bg-purple-50',   border: 'border-purple-200', entities: ['competition', 'designation', 'club'] },
   { key: 'score',       label: 'Scores',       icon: <Star size={14} />,      color: 'text-amber-700',   bg: 'bg-amber-50',    border: 'border-amber-200',  entities: ['grade'] },
   { key: 'payment',     label: 'Paiements',    icon: <CreditCard size={14} />,color: 'text-emerald-700', bg: 'bg-emerald-50',  border: 'border-emerald-200',entities: ['setting', 'user'] },
+  { key: 'user',        label: 'Comptes',      icon: <User size={14} />,       color: 'text-cyan-700',    bg: 'bg-cyan-50',     border: 'border-cyan-200',   entities: ['user'] },
 ];
 
 const ACTION_ICONS: Record<string, React.ReactNode> = {
@@ -78,7 +79,7 @@ const ENTITY_LABELS: Record<string, string> = {
 
 const ACTION_LABELS: Record<string, string> = {
   create: 'Création', update: 'Modification', delete: 'Suppression', approve: 'Approbation',
-  reject: 'Rejet', login: 'Connexion', export: 'Export', assign: 'Assignation', archive: 'Archivage',
+  reject: 'Rejet', login: 'Connexion', export: 'Export', assign: 'Changement de club', archive: 'Archivage',
 };
 
 const PAGE_SIZE = 20;
@@ -123,6 +124,38 @@ function mapAuditLog(row: Record<string, unknown>, source: AuditEntry['source'])
     details: (row.details as Record<string, unknown>) ?? {},
     changes: (row.changes as unknown[]) ?? [],
     source,
+  };
+}
+
+function mapClubAssignment(row: Record<string, unknown>): AuditEntry {
+  const targetName = String(row.target_user_name ?? row.target_user_email ?? 'Compte utilisateur');
+  const oldClubName = String(row.old_club_name ?? (row.old_club_id ? `Club ${row.old_club_id}` : 'Aucun club'));
+  const newClubName = String(row.new_club_name ?? (row.new_club_id ? `Club ${row.new_club_id}` : 'Aucun club'));
+  const changedAt = String(row.changed_at ?? '');
+  return {
+    id: String(row.id ?? ''),
+    timestamp: changedAt,
+    user_id: row.actor_id ? String(row.actor_id) : null,
+    user_name: String(row.actor_name ?? 'Personnel fédéral'),
+    user_role: String(row.actor_role ?? ''),
+    user_avatar: '',
+    action_type: 'assign',
+    entity_type: 'user',
+    entity_name: targetName,
+    entity_id: String(row.target_user_id ?? ''),
+    description: `Club du compte ${targetName} (${String(row.target_user_email ?? 'e-mail non renseigné')}) : ${oldClubName} → ${newClubName}`,
+    status: 'success',
+    ip_address: '',
+    details: {
+      'Compte concerné': targetName,
+      'E-mail du compte': String(row.target_user_email ?? '—'),
+      'Ancien club': oldClubName,
+      'ID ancien club': String(row.old_club_id ?? '—'),
+      'Nouveau club': newClubName,
+      'ID nouveau club': String(row.new_club_id ?? '—'),
+    },
+    changes: [{ field: 'club_id', old_value: oldClubName, new_value: newClubName }],
+    source: 'federation_club_assignment_audit',
   };
 }
 
@@ -307,6 +340,7 @@ export default function FederationAuditPage() {
   const [allEntries, setAllEntries] = useState<AuditEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [clubHistoryError, setClubHistoryError] = useState<string | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -328,16 +362,21 @@ export default function FederationAuditPage() {
     setError(null);
     try {
       const supabase = createClient();
-      const [r1, r2, r3] = await Promise.all([
+      const [r1, r2, r3, clubHistory] = await Promise.all([
         supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(500),
         supabase.from('admin_audit_events').select('*').order('created_at', { ascending: false }).limit(200),
         supabase.from('audit_timeline_events').select('*').order('created_at', { ascending: false }).limit(200),
+        supabase.from('federation_club_assignment_audit').select('*').order('changed_at', { ascending: false }).limit(500),
       ]);
 
+      setClubHistoryError(clubHistory.error
+        ? 'L’historique des changements de club est indisponible. Vérifiez que le correctif SQL de traçabilité a été appliqué.'
+        : null);
       const combined: AuditEntry[] = [
         ...(r1.data ?? []).map((row: Record<string, unknown>) => mapAuditLog(row, 'audit_logs')),
         ...(r2.data ?? []).map((row: Record<string, unknown>) => mapAuditLog(row, 'admin_audit_events')),
         ...(r3.data ?? []).map((row: Record<string, unknown>) => mapAuditLog(row, 'audit_timeline_events')),
+        ...(clubHistory.data ?? []).map((row: Record<string, unknown>) => mapClubAssignment(row)),
       ];
 
       combined.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
@@ -379,7 +418,8 @@ export default function FederationAuditPage() {
         e.action_type.toLowerCase().includes(q) ||
         e.entity_type.toLowerCase().includes(q) ||
         e.entity_name.toLowerCase().includes(q) ||
-        e.entity_id.toLowerCase().includes(q)
+        e.entity_id.toLowerCase().includes(q) ||
+        JSON.stringify(e.details).toLowerCase().includes(q)
       );
     }
     return true;
@@ -477,6 +517,12 @@ export default function FederationAuditPage() {
       </div>
 
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+
+        {clubHistoryError && (
+          <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            {clubHistoryError}
+          </div>
+        )}
 
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -640,6 +686,19 @@ export default function FederationAuditPage() {
                   <div><p className="text-xs text-slate-400 mb-1">Action</p><ActionBadge action={selectedEntry.action_type} /></div>
                   <div><p className="text-xs text-slate-400 mb-1">Entité</p><EntityBadge entity={selectedEntry.entity_type} /><p className="text-xs text-slate-600 mt-1">{selectedEntry.entity_name}</p></div>
                   <div><p className="text-xs text-slate-400 mb-1">Description</p><p className="text-xs text-slate-600 leading-relaxed">{selectedEntry.description}</p></div>
+                  {Object.keys(selectedEntry.details).length > 0 && (
+                    <div>
+                      <p className="text-xs text-slate-400 mb-1">Détails du changement</p>
+                      <dl className="space-y-1 rounded-lg bg-slate-50 p-3">
+                        {Object.entries(selectedEntry.details).map(([label, value]) => (
+                          <div key={label} className="flex justify-between gap-3 text-xs">
+                            <dt className="text-slate-500">{label}</dt>
+                            <dd className="text-right font-medium text-slate-700 break-all">{String(value)}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  )}
                   <div><p className="text-xs text-slate-400 mb-1">Horodatage</p><p className="text-xs text-slate-600">{formatTs(selectedEntry.timestamp).date} à {formatTs(selectedEntry.timestamp).time}</p></div>
                   {selectedEntry.ip_address && <div><p className="text-xs text-slate-400 mb-1">Adresse IP</p><p className="text-xs font-mono text-slate-500">{selectedEntry.ip_address}</p></div>}
                   <div><p className="text-xs text-slate-400 mb-1">Statut</p><span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 border ${STATUS_CONFIG[selectedEntry.status].bg} ${STATUS_CONFIG[selectedEntry.status].border} ${STATUS_CONFIG[selectedEntry.status].color}`}><span className={`w-1.5 h-1.5 rounded-full ${STATUS_CONFIG[selectedEntry.status].dot}`} />{STATUS_CONFIG[selectedEntry.status].label}</span></div>

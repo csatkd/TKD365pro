@@ -1,1 +1,9 @@
-[]
+[
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-audit/page.tsx",
+    "table": "federation_club_assignment_audit",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.federation_club_assignment_audit' in the schema cache",
+    "count": 1
+  }
+]
