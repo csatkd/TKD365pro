@@ -15,11 +15,12 @@
  * Sortie : liste « fichier:ligne table code message ».
  *
  * Erreurs connues : scripts/supabase-query-baseline.json liste les erreurs déjà
- * connues (corrections SQL en attente dans supabase/fixes/, requêtes pas encore
- * corrigées). Elles sont affichées mais ne font pas échouer le contrôle ; seule
- * une NOUVELLE erreur donne le code de sortie 1. Les lignes ne font pas partie
- * de la clé (fichier + table + code + message), pour que déplacer du code ne
- * casse pas la comparaison.
+ * connues (corrections SQL en attente ou refus 42501 attendus lorsque le contrôle
+ * anonyme sonde des journaux réservés aux rôles fédération/ligue). Elles sont affichées
+ * mais ne font pas échouer le contrôle ; seule une NOUVELLE erreur donne le code
+ * de sortie 1. Ne pas accorder l'accès anonyme pour faire disparaître un refus
+ * d'accès intentionnel. Les lignes ne font pas partie de la clé (fichier + table
+ * + code + message), pour que déplacer du code ne casse pas la comparaison.
  *   --update-baseline : réécrit la liste avec les erreurs actuelles
  *                       (à lancer après avoir corrigé des requêtes ou appliqué un fix SQL).
  */
