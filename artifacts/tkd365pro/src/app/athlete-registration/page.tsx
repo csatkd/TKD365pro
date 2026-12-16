@@ -5,12 +5,63 @@ import { Users, Plus, Search, X, Save, CheckCircle2, Clock, AlertCircle, Hash, R
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { validateRegistrationForm } from '@/lib/validation';
+import { isNonNegativeInt } from '@/lib/validation';
 import { alertEventRegistrationConfirmation } from '@/lib/emailAlerts';
 import { useClubGuard } from '@/hooks/useClubGuard';
 
 type RegistrationStatus = 'pending' | 'approved' | 'rejected' | 'waitlisted';
 type PaymentStatus = 'en_attente' | 'payé' | 'exonéré' | 'annulé';
+type DbPaymentStatus = 'unpaid' | 'paid' | 'waived' | 'cancelled';
+
+const BELT_LABELS: Record<string, string> = {
+  blanche: 'Blanche',
+  jaune: 'Jaune',
+  orange: 'Orange',
+  verte: 'Verte',
+  bleue: 'Bleue',
+  rouge: 'Rouge',
+  noire: 'Noire',
+  '1dan': '1er Dan',
+  '1er dan': '1er Dan',
+  '2dan': '2e Dan',
+  '2e dan': '2e Dan',
+  '3dan': '3e Dan',
+  '3e dan': '3e Dan',
+  '4dan': '4e Dan',
+  '4e dan': '4e Dan',
+  '5dan': '5e Dan',
+  '5e dan': '5e Dan',
+  '6dan': '6e Dan',
+  '6e dan': '6e Dan',
+};
+
+function formatBeltGrade(raw: string | null | undefined): string {
+  const trimmed = raw?.trim() || '';
+  if (!trimmed) return '';
+  return BELT_LABELS[trimmed.toLowerCase()] ?? trimmed;
+}
+
+function parseWeight(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const cleaned = String(raw).trim().replace(',', '.').replace(/[^\d.]/g, '');
+  if (!cleaned) return null;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function fromDbPaymentStatus(raw: string | null | undefined): PaymentStatus {
+  if (raw === 'paid' || raw === 'payé') return 'payé';
+  if (raw === 'waived' || raw === 'exonéré') return 'exonéré';
+  if (raw === 'cancelled' || raw === 'annulé') return 'annulé';
+  return 'en_attente';
+}
+
+function toDbPaymentStatus(status: PaymentStatus): DbPaymentStatus {
+  if (status === 'payé') return 'paid';
+  if (status === 'exonéré') return 'waived';
+  if (status === 'annulé') return 'cancelled';
+  return 'unpaid';
+}
 
 interface Registration {
   id: string;
@@ -57,7 +108,6 @@ const paymentConfig: Record<PaymentStatus, { label: string; color: string }> = {
   annulé:     { label: 'Annulé',     color: 'text-red-700' },
 };
 
-const BELT_OPTIONS = ['Blanche','Jaune','Orange','Verte','Bleue','Rouge','1er Dan','2e Dan','3e Dan','4e Dan','5e Dan','6e Dan'];
 const GENDER_OPTIONS = [{ value: 'H', label: 'Homme' }, { value: 'F', label: 'Femme' }];
 
 export default function AthleteRegistrationPage() {
@@ -104,12 +154,14 @@ export default function AthleteRegistrationPage() {
           medical_cert_valid,
           medical_cert_expiry,
           fee_amount,
+          entry_fee,
           notes,
           created_at,
           athletes!athlete_competition_entries_athlete_id_fkey (
             id,
             name,
             license_no,
+            club,
             club_id,
             belt,
             gender,
@@ -134,15 +186,6 @@ export default function AthleteRegistrationPage() {
             rawStatus === 'approved' || rawStatus === 'rejected' || rawStatus === 'waitlisted'
               ? rawStatus
               : 'pending';
-          const rawPaymentStatus = row.payment_status;
-          const paymentStatus: PaymentStatus =
-            rawPaymentStatus === 'paid' || rawPaymentStatus === 'payé'
-              ? 'payé'
-              : rawPaymentStatus === 'waived' || rawPaymentStatus === 'exonéré'
-              ? 'exonéré'
-              : rawPaymentStatus === 'cancelled' || rawPaymentStatus === 'annulé'
-              ? 'annulé'
-              : 'en_attente';
           return {
             id: row.id,
             competition_id: row.competition_id,
@@ -151,17 +194,17 @@ export default function AthleteRegistrationPage() {
             registration_status: registrationStatus,
             athlete_name: athlete?.name || '',
             license_no: athlete?.license_no || '',
-            club_name: club?.name || '',
+            club_name: club?.name || athlete?.club || '',
             gender: athlete?.gender || '',
             birth_date: athlete?.date_of_birth || '',
-            weight: athlete?.weight ?? null,
-            belt_grade: athlete?.belt || '',
+            weight: parseWeight(athlete?.weight),
+            belt_grade: formatBeltGrade(athlete?.belt),
             category_name: row.category_name || row.category || row.weight_category || '',
             medical_cert_valid: row.medical_cert_valid ?? row.medical_cert_status === 'verified',
             medical_cert_url: row.medical_cert_url || null,
             medical_cert_expiry: row.medical_cert_expiry || null,
-            payment_status: paymentStatus,
-            fee_amount: Number(row.fee_amount || 0),
+            payment_status: fromDbPaymentStatus(row.payment_status),
+            fee_amount: Number(row.fee_amount ?? row.entry_fee ?? 0),
             notes: row.notes || '',
             created_at: row.created_at,
           };
@@ -199,7 +242,7 @@ export default function AthleteRegistrationPage() {
     setLookingUpAthlete(true);
     const { data, error } = await supabase
       .from('athletes')
-      .select('id, name, license_no, club_id, belt, gender, date_of_birth, weight, clubs ( name )')
+      .select('id, name, license_no, club, club_id, belt, gender, date_of_birth, weight, clubs ( name )')
       .eq('license_no', licenseNo)
       .maybeSingle();
     setLookingUpAthlete(false);
@@ -230,37 +273,44 @@ export default function AthleteRegistrationPage() {
       athlete_id: athlete.id,
       athlete_name: athlete.name || '',
       license_no: athlete.license_no || licenseNo,
-      club_name: club?.name || '',
+      club_name: club?.name || athlete.club || '',
       gender: athlete.gender || '',
       birth_date: athlete.date_of_birth || '',
-      weight: athlete.weight ?? null,
-      belt_grade: athlete.belt || '',
+      weight: parseWeight(athlete.weight),
+      belt_grade: formatBeltGrade(athlete.belt),
     }));
+    setFormErrors((current) => ({ ...current, license_no: '', athlete_name: '' }));
     addToast({ type: 'success', message: 'Dossier athlète vérifié et associé' });
   };
 
   const saveRegistration = async () => {
     if (!editingReg) return;
+    const competitionId = editingReg.competition_id || selectedComp;
+    const categoryName = editingReg.category_name?.trim() || '';
+    const feeAmount = editingReg.fee_amount ?? 0;
+    const errors: Record<string, string> = {};
+
     if (!editingReg.athlete_id) {
-      addToast({ type: 'error', message: 'Vérifiez le numéro de licence pour associer un dossier athlète' });
-      return;
+      errors.license_no = 'Vérifiez le numéro de licence pour associer un dossier athlète';
+    }
+    if (!categoryName) {
+      errors.category_name = 'La catégorie est obligatoire';
+    }
+    if (!competitionId) {
+      errors.competition_id = 'La compétition est obligatoire';
+    }
+    if (!isNonNegativeInt(feeAmount)) {
+      errors.fee_amount = 'Le montant doit être un entier positif';
+    } else if (feeAmount > 10_000_000) {
+      errors.fee_amount = 'Le montant semble trop élevé';
     }
 
-    const { valid, errors } = validateRegistrationForm({
-      athlete_name: editingReg.athlete_name,
-      license_no: editingReg.license_no,
-      club_name: editingReg.club_name,
-      gender: editingReg.gender,
-      birth_date: editingReg.birth_date,
-      weight: editingReg.weight,
-      belt_grade: editingReg.belt_grade,
-      category_name: editingReg.category_name,
-      competition_id: editingReg.competition_id || selectedComp,
-      fee_amount: editingReg.fee_amount,
-    });
-    if (!valid) {
+    if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
-      addToast({ type: 'error', message: 'Veuillez corriger les erreurs dans le formulaire' });
+      addToast({
+        type: 'error',
+        message: errors.license_no || 'Veuillez corriger les erreurs dans le formulaire',
+      });
       return;
     }
     setFormErrors({});
@@ -293,13 +343,6 @@ export default function AthleteRegistrationPage() {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const certValid = certUrl !== null && certExpiry !== null && new Date(certExpiry) >= today;
-    const competitionId = editingReg.competition_id || selectedComp;
-    const categoryName = editingReg.category_name?.trim() || '';
-    if (!competitionId) {
-      addToast({ type: 'error', message: 'Sélectionnez une compétition' });
-      setSaving(false);
-      return;
-    }
 
     if (!editingReg.id) {
       const { data: duplicate, error: duplicateError } = await supabase
@@ -322,18 +365,20 @@ export default function AthleteRegistrationPage() {
     }
 
     const competition = competitions.find((item) => item.id === competitionId);
+    const competitionType = competition?.comp_type || 'Kyorugi';
     const registrationStatus = editingReg.registration_status || 'pending';
     const approvalStatus =
       registrationStatus === 'approved' ? 'approved' : registrationStatus === 'rejected' ? 'rejected' : 'pending';
-    const paymentStatus = editingReg.payment_status || 'en_attente';
+    const dbPaymentStatus = toDbPaymentStatus(editingReg.payment_status || 'en_attente');
     const isNew = !editingReg.id;
     let result;
     if (editingReg.id) {
       result = await supabase.from('athlete_competition_entries').update({
         competition_id: competitionId,
         competition_name: competition?.name || editingReg.competition_name || '',
-        competition_type: competition?.comp_type || '',
-        competition_date: competition?.date_start || null,
+        competition_type: competitionType,
+        discipline: competitionType,
+        competition_date: competition?.date_start || '',
         location: competition?.location || '',
         category: categoryName,
         category_name: categoryName,
@@ -344,8 +389,9 @@ export default function AthleteRegistrationPage() {
         medical_cert_url: certUrl,
         medical_cert_expiry: certExpiry,
         medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
-        payment_status: paymentStatus,
-        fee_amount: editingReg.fee_amount || 0,
+        payment_status: dbPaymentStatus,
+        fee_amount: feeAmount,
+        entry_fee: feeAmount,
         notes: editingReg.notes || '',
       }).eq('id', editingReg.id);
     } else {
@@ -353,8 +399,9 @@ export default function AthleteRegistrationPage() {
         athlete_id: editingReg.athlete_id,
         competition_id: competitionId,
         competition_name: competition?.name || '',
-        competition_type: competition?.comp_type || '',
-        competition_date: competition?.date_start || null,
+        competition_type: competitionType,
+        discipline: competitionType,
+        competition_date: competition?.date_start || '',
         location: competition?.location || '',
         category: categoryName,
         category_name: categoryName,
@@ -365,8 +412,9 @@ export default function AthleteRegistrationPage() {
         medical_cert_url: certUrl,
         medical_cert_expiry: certExpiry,
         medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
-        payment_status: paymentStatus,
-        fee_amount: editingReg.fee_amount || 0,
+        payment_status: dbPaymentStatus,
+        fee_amount: feeAmount,
+        entry_fee: feeAmount,
         notes: editingReg.notes || '',
         submitted_by_user_id: user?.id ?? null,
         submitted_by_role: profile?.role || 'club',
@@ -404,7 +452,12 @@ export default function AthleteRegistrationPage() {
     const approvalStatus = status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending';
     const { error } = await supabase
       .from('athlete_competition_entries')
-      .update({ entry_status: status, admin_approval_status: approvalStatus })
+      .update({
+        entry_status: status,
+        admin_approval_status: approvalStatus,
+        reviewed_by: user?.id ?? null,
+        reviewed_at: new Date().toISOString(),
+      })
       .eq('id', id);
     if (error) addToast({ type: 'error', message: error.message });
     else { addToast({ type: 'success', message: 'Statut mis à jour' }); fetchData(); }
@@ -476,7 +529,7 @@ export default function AthleteRegistrationPage() {
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-navy-800 bg-white">{c.name}</option>)}
               </select>
               <button
-                onClick={() => { setEditingReg({}); setShowModal(true); }}
+                onClick={() => { setEditingReg({}); setFormErrors({}); setMedicalCertFile(null); setShowModal(true); }}
                 className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all min-h-[48px]"
               >
                 <Plus size={16} /> Nouvelle inscription
@@ -608,7 +661,7 @@ export default function AthleteRegistrationPage() {
                             </>
                           )}
                           <button
-                            onClick={() => { setEditingReg(reg); setShowModal(true); }}
+                            onClick={() => { setEditingReg(reg); setFormErrors({}); setMedicalCertFile(null); setShowModal(true); }}
                             title="Modifier"
                             className="p-2 rounded-lg bg-navy-50 text-navy-600 hover:bg-navy-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center"
                           >
@@ -647,7 +700,7 @@ export default function AthleteRegistrationPage() {
                   <p className="text-xs text-navy-400 mt-0.5">Remplissez tous les champs obligatoires</p>
                 </div>
               </div>
-              <button onClick={() => { setShowModal(false); setEditingReg(null); setFormErrors({}); }} className="p-2 rounded-lg hover:bg-navy-50 text-navy-400 transition-colors">
+              <button onClick={() => { setShowModal(false); setEditingReg(null); setFormErrors({}); setMedicalCertFile(null); }} className="p-2 rounded-lg hover:bg-navy-50 text-navy-400 transition-colors">
                 <X size={18} />
               </button>
             </div>
@@ -656,7 +709,7 @@ export default function AthleteRegistrationPage() {
             <div className="flex-1 overflow-y-auto p-5 space-y-4">
               {/* Athlete Name */}
               <div>
-                <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom de l&apos;athlète <span className="text-red-500">*</span></label>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom de l&apos;athlète</label>
                 <input
                   type="text"
                   value={editingReg.athlete_name ?? ''}
@@ -707,7 +760,7 @@ export default function AthleteRegistrationPage() {
               {/* Club from athlete profile */}
               <div>
                 <div>
-                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Club <span className="text-red-500">*</span></label>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Club</label>
                   <input
                     type="text"
                     value={editingReg.club_name ?? ''}
@@ -722,19 +775,19 @@ export default function AthleteRegistrationPage() {
               {/* Gender & Birth Date */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Genre <span className="text-red-500">*</span></label>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Genre</label>
                   <select
                     value={editingReg.gender ?? ''}
                     disabled
                     className={formErrors.gender ? inputErrorClass : inputClass}
                   >
-                    <option value="">Sélectionner...</option>
+                    <option value="">Non renseigné</option>
                     {GENDER_OPTIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
                   </select>
                   {formErrors.gender && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.gender}</p>}
                 </div>
                 <div>
-                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Date de naissance <span className="text-red-500">*</span></label>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Date de naissance</label>
                   <input
                     type="date"
                     value={editingReg.birth_date ?? ''}
@@ -748,15 +801,14 @@ export default function AthleteRegistrationPage() {
               {/* Belt & Category */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Ceinture <span className="text-red-500">*</span></label>
-                  <select
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Ceinture</label>
+                  <input
+                    type="text"
                     value={editingReg.belt_grade ?? ''}
-                    disabled
+                    readOnly
+                    placeholder="Associée au dossier athlète"
                     className={formErrors.belt_grade ? inputErrorClass : inputClass}
-                  >
-                    <option value="">Sélectionner...</option>
-                    {BELT_OPTIONS.map(b => <option key={b} value={b}>{b}</option>)}
-                  </select>
+                  />
                   {formErrors.belt_grade && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.belt_grade}</p>}
                 </div>
                 <div>
@@ -952,7 +1004,7 @@ export default function AthleteRegistrationPage() {
             {/* Modal Footer */}
             <div className="flex flex-col sm:flex-row justify-end gap-3 p-5 border-t border-navy-100 shrink-0 bg-white">
               <button
-                onClick={() => { setShowModal(false); setEditingReg(null); setFormErrors({}); }}
+                onClick={() => { setShowModal(false); setEditingReg(null); setFormErrors({}); setMedicalCertFile(null); }}
                 className="w-full sm:w-auto px-5 py-3 rounded-xl border border-navy-200 text-sm text-navy-600 hover:bg-navy-50 transition-all min-h-[48px]"
               >
                 Annuler
