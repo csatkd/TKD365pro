@@ -13,6 +13,8 @@ interface MonthlyDataPoint {
   matchs: number;
 }
 
+type MonthlyMetricField = Exclude<keyof MonthlyDataPoint, 'mois'>;
+
 interface BeltDataPoint {
   belt: string;
   total: number;
@@ -109,11 +111,11 @@ export default function ChartsRow() {
       monthMap[key] = { mois: key, competitions: 0, grades: 0, formations: 0, athletes: 0, matchs: 0 };
     }
 
-    const addToMonth = (items: Array<{ created_at: string }> | null, field: keyof MonthlyDataPoint) => {
+    const addToMonth = (items: Array<{ created_at: string }> | null, field: MonthlyMetricField) => {
       (items ?? []).forEach((item) => {
         const d = new Date(item.created_at);
         const key = d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
-        if (monthMap[key]) (monthMap[key][field] as number)++;
+        if (monthMap[key]) monthMap[key][field] += 1;
       });
     };
 
