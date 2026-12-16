@@ -48,6 +48,28 @@ function fixture(phase) {
 
 const request = (body = {}) => ({ json: async () => ({ competition_id: "fixture", ...body }) });
 
+test("a non-staff role cannot advance the competition workflow", async () => {
+  const { state, calls, tables } = fixture("draft");
+  tables.user_profiles.role = "club";
+  const response = await transition(request({ target_phase: "open" }));
+  assert.equal(response.status, 403);
+  assert.equal(state.phase, "draft");
+  assert.ok(calls.every(call => call.startsWith("read:")));
+});
+
+test("official results are not reported published when the workflow-state write fails", async () => {
+  const { state, calls } = fixture("results");
+  client.failure = "update:competition_workflow_states";
+  const response = await transition(request({
+    target_phase: "published",
+    notes: "Signature directeur vérifiée",
+  }));
+  assert.equal(response.status, 500);
+  assert.equal(state.phase, "results");
+  assert.ok(calls.includes("update:competition_final_results"));
+  assert.equal(calls.includes("insert:competition_workflow_audit_log"), false);
+});
+
 for (const failure of ["refresh_athlete_federal_rankings", "read:athlete_federal_rankings",
   "insert:competition_workflow_audit_log", "update:competition_workflow_states"]) {
   test(`federal calculation recovers after ${failure} and skips a completed retry`, async () => {

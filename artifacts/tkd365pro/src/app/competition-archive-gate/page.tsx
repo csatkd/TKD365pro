@@ -474,7 +474,7 @@ export default function CompetitionArchiveGatePage() {
       });
 
       const payload = await res.json().catch(() => ({}));
-      if (!res.ok || !payload?.success) {
+      if (!res.ok || payload?.success !== true || payload?.to_phase !== 'archived') {
         const failedList = Array.isArray(payload?.failed_checks) && payload.failed_checks.length > 0
           ? ` (${payload.failed_checks.join(', ')})`
           : '';
@@ -483,27 +483,33 @@ export default function CompetitionArchiveGatePage() {
       }
 
       // The workflow phase is canonical; this legacy flag is secondary.
-      const { error: compUpdateError } = await supabase
+      const { data: updatedCompetition, error: compUpdateError } = await supabase
         .from('competitions')
         .update({
           status: 'terminée',
           is_archived: true,
           archived_at: new Date().toISOString(),
         })
-        .eq('id', selectedCompId);
+        .eq('id', selectedCompId)
+        .select('id');
 
+      const legacyStatusError = compUpdateError
+        ?? (!updatedCompetition?.length ? new Error('Aucune fiche de compétition mise à jour.') : null);
       setWorkflowPhase('archived');
       setArchived(true);
       setExistingSnapshot(savedSnapshot);
-      addToast(
-        compUpdateError
-          ? 'Compétition archivée et snapshot capturé; le statut secondaire de la fiche n’a pas été mis à jour.'
-          : 'Compétition archivée avec succès — snapshot capturé',
-        compUpdateError ? 'warning' : 'success'
-      );
+      if (legacyStatusError) {
+        const message = `Le cycle est archivé, mais la fiche de compétition n’a pas été synchronisée : ${legacyStatusError.message}`;
+        setArchiveError(message);
+        addToast(message, 'error');
+      } else {
+        addToast('Compétition archivée avec succès — snapshot capturé', 'success');
+      }
 
-      // Remove from eligible published list
-      setCompetitions(prev => prev.filter(c => c.id !== selectedCompId));
+      // Keep a partial-sync failure visible in this session for support follow-up.
+      if (!legacyStatusError) {
+        setCompetitions(prev => prev.filter(c => c.id !== selectedCompId));
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erreur lors de l\'archivage';
       setArchiveError(msg);
@@ -1001,6 +1007,12 @@ export default function CompetitionArchiveGatePage() {
                 {/* Post-archive view */}
                 {archived && existingSnapshot && (
                   <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
+                    {archiveError && (
+                      <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-lg flex items-start gap-2">
+                        <XCircle className="w-4 h-4 text-amber-700 mt-0.5 shrink-0" />
+                        <p className="text-xs text-amber-800">{archiveError}</p>
+                      </div>
+                    )}
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-9 h-9 rounded-lg bg-emerald-600 flex items-center justify-center">
                         <Archive className="w-4 h-4 text-white" />

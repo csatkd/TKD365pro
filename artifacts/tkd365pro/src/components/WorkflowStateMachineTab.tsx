@@ -943,6 +943,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         totalReg,
         approvedReg,
         pendingReg,
+        pendingPublicPayments,
         legacyDraws,
         sessionDraws,
         kyorugiMatchesTotal,
@@ -961,6 +962,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         countOf('athlete_competition_entries'),
         countOf('athlete_competition_entries').eq('admin_approval_status', 'approved'),
         countOf('athlete_competition_entries').in('admin_approval_status', ['pending', 'changes_requested']),
+        countOf('competition_public_entries').eq('payment_status', 'pending_verification'),
         countOf('competition_brackets').eq('publication_status', 'published'),
         countOf('bracket_generation_sessions').eq('status', 'published'),
         countOf('kyorugi_matches'),
@@ -979,7 +981,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
       ]);
 
       const firstError = [
-        catCount, totalReg, approvedReg, pendingReg, legacyDraws, sessionDraws,
+        catCount, totalReg, approvedReg, pendingReg, pendingPublicPayments, legacyDraws, sessionDraws,
         kyorugiMatchesTotal, kyorugiMatchesOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen,
         compData, kyorugiTotal, kyorugiPending, kyorugiFailed, activeSlotsResult,
       ].map(r => r.error).find(Boolean);
@@ -1013,6 +1015,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         totalRegistrations: totalReg.count ?? 0,
         approvedRegistrations: approvedReg.count ?? 0,
         pendingApprovals: pendingReg.count ?? 0,
+        pendingPublicPayments: pendingPublicPayments.count ?? 0,
         drawsPublished: (legacyDraws.count ?? 0) + (sessionDraws.count ?? 0),
         tatamiSlotsCount: activeSlots.length,
         matchesTotal,

@@ -68,6 +68,17 @@ export default function StaffPrecompetitionValidation() {
 
   const [checks, setChecks] = useState<CheckItem[]>([
     {
+      id: 'payments',
+      label: 'Paiements des inscriptions publiques validés',
+      description: 'Aucun paiement d’inscription publique ne reste en attente de validation',
+      status: 'idle',
+      detail: 'Sélectionnez une compétition pour vérifier',
+      icon: FileCheck,
+      color: 'text-emerald-700',
+      bg: 'bg-emerald-50',
+      border: 'border-emerald-200',
+    },
+    {
       id: 'brackets',
       label: 'Tirages publiés',
       description: 'Les tableaux de compétition ont été publiés',
@@ -174,6 +185,23 @@ export default function StaffPrecompetitionValidation() {
       // A failed read is a blocking error: the checklist never reports GO on data it could not see.
       const readFailed = (id: string, subject: string, message: string) =>
         updateCheck(id, { status: 'error', detail: `Lecture impossible ${subject} : ${message}`, count: undefined, total: undefined });
+
+      // ── 0. Public registration payments ──────────────────────────────────────
+      const pendingPayments = await countOf('competition_public_entries')
+        .eq('payment_status', 'pending_verification');
+      if (pendingPayments.error) {
+        readFailed('payments', 'des paiements publics', pendingPayments.error.message);
+      } else {
+        const count = pendingPayments.count ?? 0;
+        updateCheck('payments', {
+          status: count === 0 ? 'ok' : 'error',
+          detail: count === 0
+            ? 'Aucun paiement en attente de validation'
+            : `${count} paiement(s) en attente de validation`,
+          count: Math.max(0, count === 0 ? 1 : 0),
+          total: 1,
+        });
+      }
 
       // ── 1. Draws published ─────────────────────────────────────────────────────
       // Same sources as the server prerequisite for the tatami phase.

@@ -101,7 +101,7 @@ async function checkPrerequisites(
 
   if (targetPhase === 'draws') {
     // Use the same approval field as auto-seed-brackets and the workflow screen.
-    const [pending, approved, kyorugiApproved, kyorugiPending, kyorugiFailed] = await Promise.all([
+    const [pending, approved, pendingPublicPayments, kyorugiApproved, kyorugiPending, kyorugiFailed] = await Promise.all([
       countRows(supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
@@ -112,6 +112,13 @@ async function checkPrerequisites(
         .select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
         .eq('admin_approval_status', 'approved')),
+      // The public competition-entry flow tracks payment review separately;
+      // apply the same server-side gate used by the draw-generation screen.
+      countRows(supabase
+        .from('competition_public_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('payment_status', 'pending_verification')),
       // Weigh-in applies to approved Kyorugi entries only; Poomsae and Casse have no weight category.
       countRows(supabase
         .from('athlete_competition_entries')
@@ -151,6 +158,15 @@ async function checkPrerequisites(
           label: 'Au moins deux inscriptions approuvées',
           passed: approved.count >= 2,
           detail: `${approved.count} inscription(s) approuvée(s)`,
+        });
+
+    checks.push(pendingPublicPayments.error
+      ? failedRead('no_pending_payments', 'Aucun paiement public en attente de validation', 'les paiements publics', pendingPublicPayments.error)
+      : {
+          key: 'no_pending_payments',
+          label: 'Aucun paiement public en attente de validation',
+          passed: pendingPublicPayments.count === 0,
+          detail: `${pendingPublicPayments.count} paiement(s) public(s) en attente`,
         });
 
     const weighInError = kyorugiApproved.error ?? kyorugiPending.error ?? kyorugiFailed.error;

@@ -237,21 +237,36 @@ export default function TiragesAuSortPage() {
   const [viewMode, setViewMode] = useState<'list' | 'bracket'>('list');
   const [activeBracketCat, setActiveBracketCat] = useState<string | null>(null);
   const [pendingPaymentsCount, setPendingPaymentsCount] = useState<number>(0);
+  const [pendingPaymentsError, setPendingPaymentsError] = useState<string | null>(null);
   const [loadingPaymentCheck, setLoadingPaymentCheck] = useState(false);
 
   const workflowGuard = useWorkflowGuard(selectedCompId, ['enrollment', 'validation']);
 
   // ── Fetch pending payment inscriptions count ──
   const fetchPendingPayments = useCallback(async (compId: string) => {
-    if (!compId) { setPendingPaymentsCount(0); return; }
+    if (!compId) {
+      setPendingPaymentsCount(0);
+      setPendingPaymentsError(null);
+      setLoadingPaymentCheck(false);
+      return;
+    }
     setLoadingPaymentCheck(true);
-    const { count, error } = await supabase
-      .from('competition_public_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', compId)
-      .eq('payment_status', 'pending_verification');
-    if (!error) setPendingPaymentsCount(count ?? 0);
-    setLoadingPaymentCheck(false);
+    try {
+      const { count, error } = await supabase
+        .from('competition_public_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', compId)
+        .eq('payment_status', 'pending_verification');
+      if (error) throw error;
+      setPendingPaymentsCount(count ?? 0);
+      setPendingPaymentsError(null);
+    } catch (error) {
+      setPendingPaymentsError(error instanceof Error
+        ? `Impossible de vérifier les paiements : ${error.message}`
+        : 'Impossible de vérifier les paiements de cette compétition.');
+    } finally {
+      setLoadingPaymentCheck(false);
+    }
   }, []);
 
   // ── Fetch competitions ──
@@ -335,6 +350,10 @@ export default function TiragesAuSortPage() {
 
   // ── Generate draw for one category ──
   const generateDraw = useCallback(async (catId: string, bracketType?: BracketType) => {
+    if (pendingPaymentsError) {
+      addToast({ type: 'error', message: pendingPaymentsError });
+      return;
+    }
     if (pendingPaymentsCount > 0) {
       addToast({ type: 'error', message: `Impossible de générer : ${pendingPaymentsCount} inscription(s) en attente de validation de paiement.` });
       return;
@@ -402,10 +421,14 @@ export default function TiragesAuSortPage() {
     } finally {
       setGeneratingCat(null);
     }
-  }, [categories, categoryDraws, selectedCompId, user?.id, pendingPaymentsCount]);
+  }, [categories, categoryDraws, selectedCompId, user?.id, pendingPaymentsCount, pendingPaymentsError, addToast]);
 
   // ── Generate all draws ──
   const generateAllDraws = useCallback(async () => {
+    if (pendingPaymentsError) {
+      addToast({ type: 'error', message: pendingPaymentsError });
+      return;
+    }
     if (pendingPaymentsCount > 0) {
       addToast({ type: 'error', message: `Impossible de générer : ${pendingPaymentsCount} inscription(s) en attente de validation de paiement.` });
       return;
@@ -416,7 +439,7 @@ export default function TiragesAuSortPage() {
     }
     setGeneratingAll(false);
     addToast({ type: 'success', message: `Tous les tableaux ont été générés (${categories.length} catégories)` });
-  }, [categories, generateDraw, pendingPaymentsCount]);
+  }, [categories, generateDraw, pendingPaymentsCount, pendingPaymentsError, addToast]);
 
   // ── Reset draw ──
   const resetDraw = useCallback(async (catId: string) => {
@@ -676,6 +699,17 @@ export default function TiragesAuSortPage() {
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Vérification des paiements en attente…
               </div>
+            ) : pendingPaymentsError ? (
+              <div className="flex items-center justify-between gap-4 text-rose-700 text-sm bg-rose-50 rounded-xl border border-rose-300 p-4 shadow-sm">
+                <span>{pendingPaymentsError} La génération des tirages reste bloquée tant que la vérification n’a pas abouti.</span>
+                <button
+                  onClick={() => fetchPendingPayments(selectedCompId)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-100 hover:bg-rose-200 rounded-lg border border-rose-300 transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Réessayer
+                </button>
+              </div>
             ) : pendingPaymentsCount > 0 ? (
               <div className="bg-amber-50 border border-amber-300 rounded-xl p-4 shadow-sm">
                 <div className="flex items-start gap-3">
@@ -740,8 +774,8 @@ export default function TiragesAuSortPage() {
               <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-center">
                 <button
                   onClick={generateAllDraws}
-                  disabled={generatingAll || loadingCats || categories.length === 0 || pendingPaymentsCount > 0}
-                  title={pendingPaymentsCount > 0 ? `${pendingPaymentsCount} paiement(s) en attente de validation` : undefined}
+                  disabled={generatingAll || loadingCats || categories.length === 0 || loadingPaymentCheck || !!pendingPaymentsError || pendingPaymentsCount > 0}
+                  title={pendingPaymentsError ?? (pendingPaymentsCount > 0 ? `${pendingPaymentsCount} paiement(s) en attente de validation` : undefined)}
                   className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg transition-colors"
                 >
                   {generatingAll ? <Loader2 className="w-4 h-4 animate-spin" /> : <Shuffle className="w-4 h-4" />}
@@ -916,8 +950,8 @@ export default function TiragesAuSortPage() {
                           {draw?.status !== 'published' && (
                             <button
                               onClick={() => generateDraw(cat.id)}
-                              disabled={isGenerating || pendingPaymentsCount > 0}
-                              title={pendingPaymentsCount > 0 ? `${pendingPaymentsCount} paiement(s) en attente de validation` : undefined}
+                              disabled={isGenerating || loadingPaymentCheck || !!pendingPaymentsError || pendingPaymentsCount > 0}
+                              title={pendingPaymentsError ?? (pendingPaymentsCount > 0 ? `${pendingPaymentsCount} paiement(s) en attente de validation` : undefined)}
                               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition-colors"
                             >
                               {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : pendingPaymentsCount > 0 ? <XCircle className="w-3.5 h-3.5" /> : <Shuffle className="w-3.5 h-3.5" />}

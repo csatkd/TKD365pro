@@ -1,22 +1,17 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { PHASE_ORDER, type CompetitionPhase } from '@/lib/competitionStateMachine';
+import {
+  completedStepsForPhase,
+  getWorkflowGuardState,
+  type CompetitionWorkflowStep,
+} from '@/lib/competitionWorkflowProgress';
 
-export type WorkflowStep = 'enrollment' | 'validation' | 'draws' | 'tatami' | 'scoring' | 'results';
-
-const STEP_ORDER: WorkflowStep[] = ['enrollment', 'validation', 'draws', 'tatami', 'scoring', 'results'];
-
-const STEP_LABELS: Record<WorkflowStep, string> = {
-  enrollment: 'Inscriptions',
-  validation: 'Validation des paiements',
-  draws: 'Tirages au sort',
-  tatami: 'Planification des tatamis',
-  scoring: 'Saisie des scores',
-  results: 'Résultats finaux',
-};
+export type WorkflowStep = CompetitionWorkflowStep;
 
 export interface WorkflowGuardResult {
-  /** true when the competition has no workflow state yet (not blocking) */
+  /** true when the competition has no workflow state; it remains blocked until initialized */
   noWorkflowState: boolean;
   /** true when all required prior steps are completed */
   isUnlocked: boolean;
@@ -24,11 +19,12 @@ export interface WorkflowGuardResult {
   missingSteps: WorkflowStep[];
   /** human-readable labels for missing steps */
   missingStepLabels: string[];
-  /** the current step recorded in the DB */
-  dbCurrentStep: WorkflowStep | null;
+  /** the current formal phase recorded in the DB */
+  dbCurrentStep: string | null;
   /** completed steps recorded in the DB */
   dbCompletedSteps: WorkflowStep[];
   loading: boolean;
+  loadError: string | null;
   refresh: () => void;
 }
 
@@ -43,62 +39,76 @@ export function useWorkflowGuard(
   competitionId: string,
   requiredSteps: WorkflowStep[]
 ): WorkflowGuardResult {
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [loading, setLoading] = useState(false);
   const [noWorkflowState, setNoWorkflowState] = useState(false);
-  const [dbCurrentStep, setDbCurrentStep] = useState<WorkflowStep | null>(null);
+  const [dbCurrentStep, setDbCurrentStep] = useState<string | null>(null);
   const [dbCompletedSteps, setDbCompletedSteps] = useState<WorkflowStep[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const fetchState = useCallback(async () => {
     if (!competitionId) {
+      setLoading(false);
       setNoWorkflowState(false);
       setDbCurrentStep(null);
       setDbCompletedSteps([]);
+      setLoadError(null);
       return;
     }
     setLoading(true);
-    const { data, error } = await supabase
-      .from('competition_workflow_states')
-      .select('current_step, completed_steps')
-      .eq('competition_id', competitionId)
-      .maybeSingle();
+    try {
+      const { data, error } = await supabase
+        .from('competition_workflow_states')
+        .select('phase')
+        .eq('competition_id', competitionId)
+        .maybeSingle();
 
-    if (error || !data) {
-      // No workflow state row → treat as unlocked (legacy competitions)
-      setNoWorkflowState(true);
+      if (error) {
+        setNoWorkflowState(false);
+        setDbCurrentStep(null);
+        setDbCompletedSteps([]);
+        setLoadError(`Impossible de vérifier le cycle : ${error.message}`);
+      } else if (!data) {
+        setNoWorkflowState(true);
+        setDbCurrentStep(null);
+        setDbCompletedSteps([]);
+        setLoadError('Le cycle de cette compétition n’est pas initialisé.');
+      } else {
+        const phase = typeof data.phase === 'string' ? data.phase : null;
+        if (!phase || !PHASE_ORDER.includes(phase as CompetitionPhase)) {
+          setNoWorkflowState(false);
+          setDbCurrentStep(null);
+          setDbCompletedSteps([]);
+          setLoadError('La phase enregistrée pour cette compétition est inconnue.');
+        } else {
+          setNoWorkflowState(false);
+          setDbCurrentStep(phase);
+          setDbCompletedSteps(completedStepsForPhase(phase));
+          setLoadError(null);
+        }
+      }
+    } catch (error) {
+      setNoWorkflowState(false);
       setDbCurrentStep(null);
       setDbCompletedSteps([]);
-    } else {
-      setNoWorkflowState(false);
-      setDbCurrentStep(data.current_step as WorkflowStep);
-      setDbCompletedSteps((data.completed_steps ?? []) as WorkflowStep[]);
+      setLoadError(`Impossible de vérifier le cycle : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  }, [competitionId]);
+  }, [competitionId, supabase]);
 
   useEffect(() => {
     fetchState();
   }, [fetchState]);
 
-  // A step is considered "done" if it appears in completed_steps OR if the
-  // current_step index is strictly greater than that step's index.
-  const isStepDone = useCallback(
-    (step: WorkflowStep): boolean => {
-      if (noWorkflowState) return true; // no state → don't block
-      if (dbCompletedSteps.includes(step)) return true;
-      if (dbCurrentStep) {
-        const currentIdx = STEP_ORDER.indexOf(dbCurrentStep);
-        const stepIdx = STEP_ORDER.indexOf(step);
-        return currentIdx > stepIdx;
-      }
-      return false;
-    },
-    [noWorkflowState, dbCompletedSteps, dbCurrentStep]
+  const guardState = getWorkflowGuardState(
+    dbCurrentStep,
+    requiredSteps,
+    loadError ?? (noWorkflowState ? 'Le cycle de cette compétition n’est pas initialisé.' : null),
   );
-
-  const missingSteps = requiredSteps.filter(s => !isStepDone(s));
-  const isUnlocked = noWorkflowState || missingSteps.length === 0;
-  const missingStepLabels = missingSteps.map(s => STEP_LABELS[s]);
+  const missingSteps = guardState.missingSteps;
+  const isUnlocked = guardState.isUnlocked;
+  const missingStepLabels = guardState.missingStepLabels;
 
   return {
     noWorkflowState,
@@ -108,6 +118,7 @@ export function useWorkflowGuard(
     dbCurrentStep,
     dbCompletedSteps,
     loading,
+    loadError,
     refresh: fetchState,
   };
 }

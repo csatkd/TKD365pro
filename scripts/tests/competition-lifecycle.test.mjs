@@ -7,11 +7,34 @@ import {
   allPrerequisiteChecksPassed,
   evaluateCategoryWinners,
 } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/lifecycle-guards.ts";
+import {
+  PHASE_CONFIG,
+  evaluateGuards,
+} from "../../artifacts/api-server/src/legacy/competitionStateMachine.ts";
+import { syncCompetitionCategoriesNonDestructive } from "../../artifacts/tkd365pro/src/lib/competitionCategoriesSync.ts";
+import {
+  mapCompetitionDayParticipants,
+  mapCompetitionDaySlots,
+  mapKyorugiMatches,
+  mapScoringBouts,
+} from "../../artifacts/tkd365pro/src/lib/competitionDayExecution.ts";
+import {
+  completedStepsForPhase,
+  getWorkflowGuardState,
+} from "../../artifacts/tkd365pro/src/lib/competitionWorkflowProgress.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const routeTable = readFileSync(path.join(root, "artifacts/api-server/src/legacy/routeTable.ts"), "utf8");
 const transitionRoute = readFileSync(
   path.join(root, "artifacts/api-server/src/legacy/routes/competition/workflow-transition/route.ts"),
+  "utf8",
+);
+const publicationPage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/results-publication-gate/page.tsx"),
+  "utf8",
+);
+const archivePage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/competition-archive-gate/page.tsx"),
   "utf8",
 );
 
@@ -70,4 +93,224 @@ test("publication and archival cannot be forced through the transition API", () 
     transitionRoute,
     /forceRequested && \(target_phase === 'published' \|\| target_phase === 'archived'\)/,
   );
+});
+
+test("competition gates use competition entries and publication/archive callers validate the API result", () => {
+  const closedGate = transitionRoute.match(/if \(targetPhase === 'closed'\) \{([\s\S]*?)\n  \}/)?.[1] ?? "";
+  assert.match(closedGate, /from\('athlete_competition_entries'\)/);
+  assert.doesNotMatch(closedGate, /from\('event_registrations'\)/);
+  assert.match(transitionRoute, /from\('competition_public_entries'\)[\s\S]*?payment_status', 'pending_verification'/);
+  assert.match(transitionRoute, /failedRead\('no_pending_payments'/);
+  assert.match(publicationPage, /competition_id: selectedComp,\s*target_phase: 'published'/);
+  assert.match(publicationPage, /data\?\.success !== true \|\| data\?\.to_phase !== 'published'/);
+  assert.match(archivePage, /target_phase: 'archived'/);
+  assert.match(archivePage, /payload\?\.success !== true \|\| payload\?\.to_phase !== 'archived'/);
+  assert.match(archivePage, /Le cycle est archivé, mais la fiche de compétition n’a pas été synchronisée/);
+  assert.match(archivePage, /if \(!legacyStatusError\) \{\s*setCompetitions/);
+});
+
+test("formal workflow only allows the configured adjacent phases", () => {
+  assert.deepEqual(PHASE_CONFIG.draft.allowedNext, ["open"]);
+  assert.deepEqual(PHASE_CONFIG.results.allowedNext, ["published"]);
+  assert.deepEqual(PHASE_CONFIG.published.allowedNext, ["archived"]);
+  assert.deepEqual(PHASE_CONFIG.archived.allowedNext, []);
+  assert.equal(PHASE_CONFIG.results.allowedNext.includes("archived"), false);
+});
+
+test("pending public-entry payments block the client transition to draws", () => {
+  const stats = {
+    pendingApprovals: 0,
+    approvedRegistrations: 2,
+    pendingPublicPayments: 1,
+    kyorugiAthletesTotal: 0,
+  };
+  const result = evaluateGuards("closed", "draws", stats);
+  assert.equal(result.canTransition, false);
+  assert.equal(result.blockingFailures.some(check => check.key === "no_pending_payments"), true);
+  assert.equal(evaluateGuards("closed", "draws", { ...stats, pendingPublicPayments: 0 }).canTransition, true);
+});
+
+test("client workflow guards derive completion from formal phases and fail closed", () => {
+  assert.deepEqual(completedStepsForPhase("draft"), []);
+  assert.deepEqual(completedStepsForPhase("closed"), ["enrollment"]);
+  assert.deepEqual(completedStepsForPhase("draws"), ["enrollment", "validation"]);
+  assert.deepEqual(completedStepsForPhase("published"), [
+    "enrollment", "validation", "draws", "tatami", "scoring", "results",
+  ]);
+  assert.equal(getWorkflowGuardState("scoring", ["enrollment", "validation", "draws", "tatami"]).isUnlocked, true);
+  assert.equal(getWorkflowGuardState(null, ["enrollment"], "État du cycle indisponible").isUnlocked, false);
+  assert.equal(getWorkflowGuardState("not-a-phase", ["enrollment"]).isUnlocked, false);
+});
+
+function categoryClient(initialRows, failures = {}) {
+  const rows = structuredClone(initialRows);
+  let sequence = 0;
+  let failUpdateId = failures.failUpdateId ?? null;
+  let failDeleteOnce = failures.deleteOnce ?? false;
+  return {
+    rows,
+    from(table) {
+      assert.equal(table, "competition_categories");
+      const filters = [];
+      let operation = "read";
+      let payload;
+      let targetId = null;
+      const builder = {
+        select() { return this; },
+        eq(column, value) {
+          filters.push(row => row[column] === value);
+          if (column === "id") targetId = value;
+          return this;
+        },
+        in(column, values) { filters.push(row => values.includes(row[column])); return this; },
+        insert(value) { operation = "insert"; payload = value; return this; },
+        update(value) { operation = "update"; payload = value; return this; },
+        delete() { operation = "delete"; return this; },
+        maybeSingle() { return Promise.resolve(execute(true)); },
+        then(resolve, reject) { return Promise.resolve(execute(false)).then(resolve, reject); },
+      };
+      function execute(single) {
+        if (operation === "insert" && failures.insert) {
+          return { data: null, error: { message: "insert denied" } };
+        }
+        if (operation === "delete" && (failures.delete || failDeleteOnce)) {
+          failDeleteOnce = false;
+          return { data: null, error: { message: "delete denied" } };
+        }
+        if (operation === "update" && failUpdateId && targetId === failUpdateId) {
+          failUpdateId = null;
+          return { data: null, error: { message: "update denied" } };
+        }
+        const matches = rows.filter(row => filters.every(filter => filter(row)));
+        if (operation === "read") return { data: matches.map(row => ({ ...row })), error: null };
+        if (operation === "insert") {
+          const inserted = payload.map(value => ({ ...value, id: `new-${++sequence}` }));
+          rows.push(...inserted);
+          return { data: inserted.map(row => ({ id: row.id })), error: null };
+        }
+        if (operation === "update") {
+          for (const row of matches) Object.assign(row, payload);
+          return { data: single ? (matches[0] ? { id: matches[0].id } : null) : matches, error: null };
+        }
+        const ids = new Set(matches.map(row => row.id));
+        for (let index = rows.length - 1; index >= 0; index--) {
+          if (ids.has(rows[index].id)) rows.splice(index, 1);
+        }
+        return { data: matches.map(row => ({ id: row.id })), error: null };
+      }
+      return builder;
+    },
+  };
+}
+
+const categoryPayload = (name) => ({
+  competition_id: "competition-1",
+  name,
+  comp_type: "Kyorugi",
+  gender: "H",
+  age_group: "Senior",
+  weight_class: "-58kg",
+  bracket_type: "single_elimination",
+  max_participants: 16,
+  is_active: true,
+  sort_order: 0,
+  created_by: null,
+});
+
+test("a failed category insert leaves all previously saved categories intact", async () => {
+  const original = [{ id: "old-1", ...categoryPayload("Existing") }];
+  const client = categoryClient(original, { insert: true });
+  await assert.rejects(
+    syncCompetitionCategoriesNonDestructive(client, "competition-1", [
+      { localId: "new-local", row: categoryPayload("Added") },
+    ]),
+    /nouvelles catégories/,
+  );
+  assert.deepEqual(client.rows, original);
+});
+
+test("failed category updates restore prior rows and remove newly inserted rows", async () => {
+  const original = [
+    { id: "old-1", ...categoryPayload("Before one") },
+    { id: "old-2", ...categoryPayload("Before two") },
+  ];
+  const client = categoryClient(original, { failUpdateId: "old-2" });
+  await assert.rejects(
+    syncCompetitionCategoriesNonDestructive(client, "competition-1", [
+      { localId: "old-1", row: categoryPayload("Changed one") },
+      { localId: "old-2", row: categoryPayload("Changed two") },
+      { localId: "new-local", row: categoryPayload("Added") },
+    ]),
+    /catégorie « Changed two »/,
+  );
+  assert.deepEqual(client.rows, original);
+});
+
+test("an incomplete empty category edit does not delete persisted categories", async () => {
+  const original = [{ id: "old-1", ...categoryPayload("Keep this") }];
+  const client = categoryClient(original);
+  await syncCompetitionCategoriesNonDestructive(client, "competition-1", []);
+  assert.deepEqual(client.rows, original);
+});
+
+test("a failed category removal restores updates and keeps old rows", async () => {
+  const original = [
+    { id: "old-1", ...categoryPayload("Before one") },
+    { id: "old-2", ...categoryPayload("Before two") },
+  ];
+  const client = categoryClient(original, { deleteOnce: true });
+  await assert.rejects(
+    syncCompetitionCategoriesNonDestructive(client, "competition-1", [
+      { localId: "old-1", row: categoryPayload("Changed one") },
+      { localId: "new-local", row: categoryPayload("Added") },
+    ]),
+    /anciennes catégories supprimées/,
+  );
+  assert.deepEqual(client.rows, original);
+});
+
+test("day-of participant, match, score, and slot mappings cover all disciplines", () => {
+  const categories = [
+    { id: "kyo", name: "-58kg", comp_type: "Kyorugi" },
+    { id: "poom", name: "Dan 1", comp_type: "Poomsae" },
+    { id: "casse", name: "Casse junior", comp_type: "Casse" },
+  ];
+  const participants = mapCompetitionDayParticipants({
+    entries: [
+      { id: "entry-p", athlete_id: "athlete-p", category_id: "poom", category_name: "Dan 1", admin_approval_status: "approved", athlete: { name: "Poom", club: "A" } },
+      { id: "entry-c", athlete_id: "athlete-c", category_id: "casse", category_name: "Casse junior", admin_approval_status: "approved", athlete: { name: "Casse", club: "B" } },
+    ],
+    kyorugiRegistrations: [
+      { id: "legacy-k", athlete_id: "athlete-k", athlete_name: "Kyo", weight_category: "-58kg", registration_status: "approved" },
+    ],
+    categories,
+    attendanceRecords: [
+      { entry_id: "entry-p", discipline: "poomsae", attendance_status: "checked_in", marked_at: "2026-12-16T09:00:00Z" },
+      { entry_id: "entry-c", discipline: "casse", attendance_status: "absent" },
+      { kyorugi_registration_id: "legacy-k", discipline: "kyorugi", attendance_status: "checked_in", marked_at: "2026-12-16T09:05:00Z" },
+    ],
+  });
+  assert.deepEqual(participants.map(row => row.discipline).sort(), ["casse", "kyorugi", "poomsae"]);
+  assert.equal(participants.find(row => row.id === "entry-c").checkin_status, "absent");
+  assert.equal(participants.find(row => row.id === "legacy-k").registration_source, "kyorugi_registrations");
+
+  const kyorugiMatches = mapKyorugiMatches([{ id: "match-k", match_status: "completed", red_score: 2 }], categories);
+  const scoringMatches = mapScoringBouts([
+    { id: "bout-p", bout_type: "poomsae", bout_status: "completed", red_athlete_name: "Poom", red_score: 0 },
+    { id: "bout-c", bout_type: "casse", bout_status: "completed", red_athlete_name: "Casse", red_score: 0 },
+  ], [
+    { bout_id: "bout-p", athlete_name: "Poom", final_score: 8.4 },
+  ], [
+    { bout_id: "bout-c", athlete_name: "Casse", final_score: 7.2 },
+  ]);
+  assert.equal(kyorugiMatches[0].discipline, "kyorugi");
+  assert.deepEqual(scoringMatches.map(row => [row.discipline, row.red_score]), [
+    ["poomsae", 8.4], ["casse", 7.2],
+  ]);
+  assert.deepEqual(mapCompetitionDaySlots([
+    { id: "slot", category_name: "Dan 1", slot_status: "scheduled" },
+  ], categories).map(row => row.discipline), ["poomsae"]);
+  assert.deepEqual(mapCompetitionDayParticipants({
+    entries: [], kyorugiRegistrations: [], categories: [], attendanceRecords: [],
+  }), []);
 });

@@ -250,6 +250,13 @@ export function evaluateGuards(
       detail: `${stats.approvedRegistrations ?? 0} inscription(s) approuvée(s)`,
       blocking: true,
     });
+    checks.push({
+      key: 'no_pending_payments',
+      label: 'Aucun paiement public en attente de validation',
+      passed: (stats.pendingPublicPayments ?? 0) === 0,
+      detail: `${stats.pendingPublicPayments ?? 0} paiement(s) public(s) en attente`,
+      blocking: true,
+    });
 
     // Guard pesée Kyorugi — obligatoire avant génération des brackets
     if ((stats.kyorugiAthletesTotal ?? 0) > 0) {
@@ -374,6 +381,7 @@ export interface CompetitionWorkflowStats {
   totalRegistrations?: number;
   approvedRegistrations?: number;
   pendingApprovals?: number;
+  pendingPublicPayments?: number;
   drawsPublished?: number;
   tatamiSlotsCount?: number;
   matchesTotal?: number;

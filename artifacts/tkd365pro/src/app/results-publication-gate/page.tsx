@@ -589,7 +589,7 @@ export default function ResultsPublicationGatePage() {
       addToast('Cette compétition n’est pas en phase Résultats.', 'error');
       return;
     }
-    if (!canApprove || (!workflowGuard.isUnlocked && !workflowGuard.noWorkflowState)) {
+    if (!canApprove || !workflowGuard.isUnlocked) {
       addToast('Les résultats ne sont pas complets ou les étapes précédentes du cycle restent bloquées.', 'error');
       return;
     }
@@ -776,7 +776,7 @@ export default function ResultsPublicationGatePage() {
         )}
 
         {/* ── Main content ── */}
-        {selectedComp && (workflowPhase === 'published' || workflowGuard.isUnlocked || workflowGuard.noWorkflowState) && (
+        {selectedComp && (workflowPhase === 'published' || workflowGuard.isUnlocked) && (
           <>
             {loading ? (
               <div className="flex items-center justify-center py-20">
@@ -1106,7 +1106,7 @@ export default function ResultsPublicationGatePage() {
                             </p>
                             <button
                               onClick={handlePublish}
-                              disabled={publishLoading || !canApprove || (!workflowGuard.isUnlocked && !workflowGuard.noWorkflowState)}
+                              disabled={publishLoading || !canApprove || !workflowGuard.isUnlocked}
                               className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors shadow-md disabled:opacity-50"
                             >
                               {publishLoading ? (
