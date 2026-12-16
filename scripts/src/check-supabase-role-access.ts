@@ -127,6 +127,16 @@ INSERT INTO public.accreditation_badges (
 )
 VALUES ('RLS badge club B', :'athlete_b_license', :'club_b_id', 'verified', :'federation_user')
 RETURNING id AS badge_b_id \gset
+SELECT 'RLS-ACC-' || replace(gen_random_uuid()::text, '-', '') AS scan_flow_token \gset
+INSERT INTO public.accreditation_badges (
+  holder_name, access_level, qr_token, club_id, club_link_status, created_by,
+  is_active, valid_from, valid_until, zone_access, scan_count
+)
+VALUES (
+  'RLS scan flow badge', 'athlete', :'scan_flow_token', :'club_a_id', 'verified', :'federation_user',
+  true, now() - interval '1 hour', now() + interval '1 day', ARRAY['RLS Entry'], 0
+)
+RETURNING id AS badge_scan_flow_id \gset
 INSERT INTO public.accreditation_badges (
   holder_name, club_link_status, created_by
 )
@@ -842,6 +852,74 @@ SET role = 'coach', is_active = :'coach_was_active'::boolean
 WHERE id = :'coach_test_user';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation looks up an issued QR badge' ELSE 'FAIL|federation looks up an issued QR badge' END
+FROM public.accreditation_badges
+WHERE id = :'badge_scan_flow_id'
+  AND qr_token = :'scan_flow_token'
+  AND is_active = true
+  AND valid_from <= now()
+  AND (valid_until IS NULL OR valid_until >= now())
+  AND zone_access @> ARRAY['RLS Entry'];
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, reason, scanned_by, scanned_at
+)
+SELECT id, holder_name, access_level, 'RLS Scan Flow Gate', 'granted', NULL, auth.uid(), now()
+FROM public.accreditation_badges
+WHERE id = :'badge_scan_flow_id'
+  AND qr_token = :'scan_flow_token'
+  AND is_active = true
+  AND valid_from <= now()
+  AND (valid_until IS NULL OR valid_until >= now())
+  AND zone_access @> ARRAY['RLS Entry'];
+UPDATE public.accreditation_badges
+SET scan_count = scan_count + 1, last_scanned_at = now()
+WHERE id = :'badge_scan_flow_id'
+  AND qr_token = :'scan_flow_token';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|authorized scan is logged for the current scanner' ELSE 'FAIL|authorized scan is logged for the current scanner' END
+FROM public.accreditation_scan_logs
+WHERE badge_id = :'badge_scan_flow_id'
+  AND gate_name = 'RLS Scan Flow Gate'
+  AND scan_result = 'granted'
+  AND reason IS NULL
+  AND scanned_by = auth.uid();
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|authorized scan increments the badge counter' ELSE 'FAIL|authorized scan increments the badge counter' END
+FROM public.accreditation_badges
+WHERE id = :'badge_scan_flow_id' AND scan_count = 1 AND last_scanned_at IS NOT NULL;
+UPDATE public.accreditation_badges SET is_active = false WHERE id = :'badge_scan_flow_id';
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, reason, scanned_by
+)
+SELECT id, holder_name, access_level, 'RLS Scan Flow Gate', 'denied', 'Accréditation désactivée', auth.uid()
+FROM public.accreditation_badges WHERE id = :'badge_scan_flow_id' AND NOT is_active;
+UPDATE public.accreditation_badges SET is_active = true, valid_until = now() - interval '1 minute' WHERE id = :'badge_scan_flow_id';
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, reason, scanned_by
+)
+SELECT id, holder_name, access_level, 'RLS Scan Flow Gate', 'denied', 'Accréditation expirée', auth.uid()
+FROM public.accreditation_badges WHERE id = :'badge_scan_flow_id' AND valid_until < now();
+UPDATE public.accreditation_badges
+SET valid_until = now() + interval '1 day', competition_id = :'published_comp_id', competition_name = 'RLS published competition'
+WHERE id = :'badge_scan_flow_id';
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, reason, scanned_by
+)
+SELECT id, holder_name, access_level, 'RLS Scan Flow Gate', 'denied', 'Badge réservé à une autre compétition', auth.uid()
+FROM public.accreditation_badges WHERE id = :'badge_scan_flow_id' AND competition_id = :'published_comp_id';
+UPDATE public.accreditation_badges SET competition_id = NULL, zone_access = ARRAY['RLS Restricted Zone'] WHERE id = :'badge_scan_flow_id';
+INSERT INTO public.accreditation_scan_logs (
+  badge_id, holder_name, access_level, gate_name, scan_result, reason, scanned_by
+)
+SELECT id, holder_name, access_level, 'RLS Scan Flow Gate', 'denied', 'Zone non autorisée : RLS Entry', auth.uid()
+FROM public.accreditation_badges WHERE id = :'badge_scan_flow_id' AND NOT (zone_access @> ARRAY['RLS Entry']);
+SELECT CASE WHEN count(*) = 4 THEN 'PASS|inactive, expired, competition and zone refusals are explained in history' ELSE 'FAIL|inactive, expired, competition and zone refusals are explained in history' END
+FROM public.accreditation_scan_logs
+WHERE badge_id = :'badge_scan_flow_id' AND scan_result = 'denied'
+  AND reason IN (
+    'Accréditation désactivée',
+    'Accréditation expirée',
+    'Badge réservé à une autre compétition',
+    'Zone non autorisée : RLS Entry'
+  );
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another profile' ELSE 'FAIL|federation reads another profile' END
 FROM public.user_profiles WHERE id = :'club_user_b';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation reads another club dossier' ELSE 'FAIL|federation reads another club dossier' END

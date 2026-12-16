@@ -754,7 +754,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
             ))}
           </div>
           <p className="text-[10px] text-gray-400 mt-1.5 text-center">
-            Données d&apos;exemple — connectez votre source de données réelle via Supabase
+            Les destinataires proviennent des dossiers d’athlètes disponibles.
           </p>
         </div>
       </div>

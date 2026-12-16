@@ -78,6 +78,7 @@ export default function AccreditationScanPage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const trackEndedCleanupRef = useRef<(() => void) | null>(null);
   const frameRef = useRef<number | null>(null);
   const activeRef = useRef(false);
   const busyRef = useRef(false);
@@ -167,12 +168,25 @@ export default function AccreditationScanPage() {
         scanned_by: user?.id || null,
         scanned_at: scannedAt,
       });
-      const { error: updateError } = await supabase.from('accreditation_badges')
+      if (logError) {
+        setOutcome({
+          kind: 'error',
+          title: 'Décision non enregistrée',
+          detail: `${reason || 'Le badge est valide pour cette zone.'} Aucun accès ne peut être confirmé : impossible d’écrire dans l’historique (${logError.message}).`,
+          badge: recognized,
+          at: scannedAt,
+        });
+        return;
+      }
+
+      const { data: updatedBadge, error: updateError } = await supabase.from('accreditation_badges')
         .update({ scan_count: (recognized.scan_count || 0) + 1, last_scanned_at: scannedAt })
-        .eq('id', recognized.id);
+        .eq('id', recognized.id)
+        .select('id')
+        .maybeSingle();
 
       const writeProblems = [
-        logError ? `Journal : ${logError.message}` : '',
+        !updatedBadge && !updateError ? 'Aucun badge mis à jour' : '',
         updateError ? `Compteur : ${updateError.message}` : '',
       ].filter(Boolean);
       setOutcome({
@@ -182,7 +196,7 @@ export default function AccreditationScanPage() {
         badge: recognized,
         at: scannedAt,
       });
-      if (!logError) void loadLogs();
+      void loadLogs();
     } catch (error) {
       setOutcome({
         kind: 'error',
@@ -227,6 +241,8 @@ export default function AccreditationScanPage() {
     activeRef.current = false;
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     frameRef.current = null;
+    trackEndedCleanupRef.current?.();
+    trackEndedCleanupRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
@@ -245,6 +261,15 @@ export default function AccreditationScanPage() {
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
       });
       streamRef.current = stream;
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        const handleTrackEnded = () => {
+          stopCamera();
+          setCameraError('La caméra s’est arrêtée. Réactivez-la pour reprendre le scan.');
+        };
+        videoTrack.addEventListener('ended', handleTrackEnded, { once: true });
+        trackEndedCleanupRef.current = () => videoTrack.removeEventListener('ended', handleTrackEnded);
+      }
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
@@ -253,8 +278,11 @@ export default function AccreditationScanPage() {
       setCameraOn(true);
       frameRef.current = requestAnimationFrame(scanFrame);
     } catch (error) {
+      trackEndedCleanupRef.current?.();
+      trackEndedCleanupRef.current = null;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+      if (videoRef.current) videoRef.current.srcObject = null;
       const named = error instanceof Error ? error.name : '';
       setCameraError(named === 'NotAllowedError' || named === 'SecurityError'
         ? 'Accès caméra refusé. Autorisez la caméra dans les réglages du navigateur ou saisissez le code manuellement.'
@@ -263,11 +291,12 @@ export default function AccreditationScanPage() {
           : 'Impossible de démarrer la caméra. Vérifiez les permissions et réessayez.');
       setCameraOn(false);
     }
-  }, [scanFrame]);
+  }, [scanFrame, stopCamera]);
 
   useEffect(() => () => {
     activeRef.current = false;
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    trackEndedCleanupRef.current?.();
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
