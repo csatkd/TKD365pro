@@ -9,7 +9,16 @@ const { POST: federal } = await import("../../artifacts/api-server/src/legacy/ro
 const { POST: transition } = await import("../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/route.ts");
 
 function fixture(phase) {
-  const state = { phase, federal_ranking_snapshotted: false };
+  const state = {
+    id: "workflow-state",
+    competition_id: "fixture",
+    phase,
+    completed_steps: [],
+    last_transition_at: "before-transition",
+    last_transition_by: "previous-user",
+    notes: "previous note",
+    federal_ranking_snapshotted: false,
+  };
   const tables = {
     competition_workflow_states: state,
     user_profiles: { role: "federation" },
@@ -22,23 +31,47 @@ function fixture(phase) {
   client = {
     auth: { getUser: async () => ({ data: { user: { id: "staff" } } }) },
     failure: null,
+    compensationFailure: false,
     async rpc(name) {
       calls.push(name);
       return name === client.failure ? { error: { message: "simulation" } } : { data: 1 };
     },
     from(table) {
       let operation = "read", payload;
+      const filters = [];
       return {
-        select() { return this; }, eq() { return this; }, order() { return this; },
+        select() { return this; },
+        eq(column, value) {
+          if (table === "competition_workflow_states") {
+            filters.push(row => row[column] === value);
+          }
+          return this;
+        },
+        order() { return this; },
         contains() { return this; }, limit() { return this; }, maybeSingle() { return this; },
         insert(value) { operation = "insert"; payload = value; return this; },
         update(value) { operation = "update"; payload = value; return this; },
         then(resolve) {
           const key = `${operation}:${table}`;
           calls.push(key);
+          if (client.failure === `throw:${key}`) throw new Error("simulated thrown insert failure");
           if (client.failure === key) return resolve({ error: { message: "simulation" } });
-          if (operation === "update" && table === "competition_workflow_states") Object.assign(state, payload);
-          resolve({ data: tables[table], count: table === "competition_archive_snapshots" ? 0 : 1 });
+          let stateMatches = true;
+          if (operation === "update" && table === "competition_workflow_states") {
+            if (client.compensationFailure && filters.length > 1) {
+              return resolve({ error: { message: "compensation simulation" } });
+            }
+            stateMatches = filters.every(filter => filter(state));
+            if (stateMatches) Object.assign(state, payload);
+          }
+          resolve({
+            data: operation === "update" && table === "competition_workflow_states"
+              ? (stateMatches ? [{ id: state.id }] : [])
+              : table === "competition_workflow_states"
+                ? structuredClone(state)
+                : tables[table],
+            count: table === "competition_archive_snapshots" ? 0 : 1,
+          });
         },
       };
     },
@@ -68,6 +101,60 @@ test("official results are not reported published when the workflow-state write 
   assert.equal(state.phase, "results");
   assert.ok(calls.includes("update:competition_final_results"));
   assert.equal(calls.includes("insert:competition_workflow_audit_log"), false);
+});
+
+test("a forced phase transition is rolled back when its audit insert fails", async () => {
+  const { state, calls } = fixture("draft");
+  client.failure = "insert:competition_workflow_audit_log";
+  const response = await transition(request({
+    target_phase: "closed",
+    force: true,
+    notes: "Emergency correction",
+  }));
+
+  const body = await response.json();
+  assert.equal(response.status, 500);
+  assert.equal(state.phase, "draft");
+  assert.ok(calls.includes("insert:competition_workflow_audit_log"));
+  assert.equal(body.audit_recorded, false);
+  assert.equal(body.transition_applied, false);
+  assert.deepEqual(body.recovery, { status: "rolled_back" });
+});
+
+test("a thrown audit insert also triggers the transition rollback", async () => {
+  const { state } = fixture("draft");
+  client.failure = "throw:insert:competition_workflow_audit_log";
+  const response = await transition(request({
+    target_phase: "closed",
+    force: true,
+    notes: "Emergency correction",
+  }));
+
+  assert.equal(response.status, 500);
+  assert.equal(state.phase, "draft");
+  assert.equal((await response.json()).transition_applied, false);
+});
+
+test("an unconfirmed rollback exposes the phase and recovery details", async () => {
+  const { state } = fixture("draft");
+  client.failure = "insert:competition_workflow_audit_log";
+  client.compensationFailure = true;
+  const response = await transition(request({
+    target_phase: "closed",
+    force: true,
+    notes: "Emergency correction",
+  }));
+
+  assert.equal(response.status, 500);
+  assert.equal(state.phase, "closed");
+  const body = await response.json();
+  assert.equal(body.audit_recorded, false);
+  assert.equal(body.transition_applied, null);
+  assert.equal(body.recovery.status, "manual_action_required");
+  assert.equal(body.recovery.phase_state, "unknown");
+  assert.equal(body.recovery.competition_id, "fixture");
+  assert.equal(body.recovery.previous_phase, "draft");
+  assert.equal(body.recovery.attempted_phase, "closed");
 });
 
 for (const failure of ["refresh_athlete_federal_rankings", "read:athlete_federal_rankings",

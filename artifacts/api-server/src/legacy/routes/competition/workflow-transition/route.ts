@@ -4,6 +4,7 @@ import { getSiteUrl } from '../../../requestContext';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { allPrerequisiteChecksPassed, evaluateCategoryWinners } from './lifecycle-guards';
+import { restoreUnauditedWorkflowTransition } from './audit-recovery';
 import { CompetitionPhase, PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 
 /**
@@ -602,7 +603,7 @@ export async function POST(req: NextRequest) {
     // ── Récupérer l'état actuel du workflow ───────────────────────────────────
     const { data: workflowState, error: stateError } = await supabase
       .from('competition_workflow_states')
-      .select('id, phase, completed_steps')
+      .select('id, phase, completed_steps, last_transition_at, last_transition_by, notes')
       .eq('competition_id', competition_id)
       .maybeSingle();
 
@@ -616,10 +617,12 @@ export async function POST(req: NextRequest) {
     // Si pas d'état, initialiser d'abord
     let currentPhase: CompetitionPhase = 'draft';
     let completedSteps: CompetitionPhase[] = [];
+    let workflowStateId: string | null = workflowState?.id ?? null;
+    let insertedWorkflowState = false;
 
     if (!workflowState) {
       // Auto-init si manquant
-      const { error: initError } = await supabase
+      const { data: initializedState, error: initError } = await supabase
         .from('competition_workflow_states')
         .insert({
           competition_id,
@@ -627,13 +630,17 @@ export async function POST(req: NextRequest) {
           completed_steps: [],
           last_transition_at: new Date().toISOString(),
           last_transition_by: user.id,
-        });
+        })
+        .select('id')
+        .single();
       if (initError) {
         return NextResponse.json(
           { success: false, error: 'Impossible d\'initialiser l\'état workflow' },
           { status: 500 }
         );
       }
+      workflowStateId = initializedState.id;
+      insertedWorkflowState = true;
     } else {
       // Use phase column; fall back to mapping current_step if phase is missing
       const rawPhase = workflowState.phase;
@@ -722,16 +729,17 @@ export async function POST(req: NextRequest) {
       ? [...new Set([...completedSteps, currentPhase])]
       : completedSteps.filter(s => PHASE_ORDER.indexOf(s) < targetIdx);
 
+    const transitionedAt = new Date().toISOString();
     const { error: updateError } = await supabase
       .from('competition_workflow_states')
       .update({
         phase: target_phase,
         completed_steps: newCompletedSteps,
-        last_transition_at: new Date().toISOString(),
+        last_transition_at: transitionedAt,
         last_transition_by: user.id,
         notes: notes ?? null,
       })
-      .eq('competition_id', competition_id);
+      .eq('id', workflowStateId);
 
     if (updateError) {
       return NextResponse.json(
@@ -741,27 +749,74 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Journal d'audit ───────────────────────────────────────────────────────
-    await supabase.from('competition_workflow_audit_log').insert({
-      competition_id,
-      from_step: currentPhase,
-      to_step: target_phase,
-      transitioned_by: user.id,
-      transitioned_at: new Date().toISOString(),
-      notes: notes ?? null,
-      prerequisites_checked: prerequisiteChecks.reduce(
-        (acc, c) => ({ ...acc, [c.key]: { passed: c.passed, detail: c.detail ?? '' } }),
-        {}
-      ),
-      metadata: {
-        user_email: user.email ?? '',
-        completed_steps_after: newCompletedSteps,
-        ...(forceRequested ? {
-          forced: true,
-          forced_by_role: isSuperAdmin ? 'super_admin' : userRole,
-          force_reason: notes!.trim(),
-        } : {}),
-      },
-    });
+    let auditError: { message: string } | null = null;
+    try {
+      const { error } = await supabase.from('competition_workflow_audit_log').insert({
+        competition_id,
+        from_step: currentPhase,
+        to_step: target_phase,
+        transitioned_by: user.id,
+        transitioned_at: transitionedAt,
+        notes: notes ?? null,
+        prerequisites_checked: prerequisiteChecks.reduce(
+          (acc, c) => ({ ...acc, [c.key]: { passed: c.passed, detail: c.detail ?? '' } }),
+          {}
+        ),
+        metadata: {
+          user_email: user.email ?? '',
+          completed_steps_after: newCompletedSteps,
+          ...(forceRequested ? {
+            forced: true,
+            forced_by_role: isSuperAdmin ? 'super_admin' : userRole,
+            force_reason: notes!.trim(),
+          } : {}),
+        },
+      });
+      auditError = error;
+    } catch (error) {
+      auditError = { message: error instanceof Error ? error.message : 'Unknown audit error' };
+    }
+
+    if (auditError) {
+      const recovery = await restoreUnauditedWorkflowTransition(supabase, {
+        stateId: workflowStateId!,
+        insertedByThisRequest: insertedWorkflowState,
+        transitionedAt,
+        targetPhase: target_phase,
+        previousState: workflowState
+          ? {
+              id: workflowState.id,
+              phase: workflowState.phase ?? 'draft',
+              completed_steps: workflowState.completed_steps ?? [],
+              last_transition_at: workflowState.last_transition_at ?? null,
+              last_transition_by: workflowState.last_transition_by ?? null,
+              notes: workflowState.notes ?? null,
+            }
+          : null,
+      });
+
+      return NextResponse.json(
+        {
+          success: false,
+          error: recovery.restored
+            ? 'Le journal d’audit n’a pas été enregistré; la transition a été annulée.'
+            : 'Le journal d’audit n’a pas été enregistré et l’état de la phase doit être vérifié.',
+          audit_recorded: false,
+          transition_applied: recovery.restored ? false : null,
+          recovery: recovery.restored
+            ? { status: 'rolled_back' }
+            : {
+                status: 'manual_action_required',
+                phase_state: 'unknown',
+                competition_id,
+                previous_phase: currentPhase,
+                attempted_phase: target_phase,
+                detail: recovery.error,
+              },
+        },
+        { status: 500 },
+      );
+    }
 
     // ── Broadcast realtime via notification in-app ────────────────────────────
     const { data: competition } = await supabase

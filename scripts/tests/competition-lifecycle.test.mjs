@@ -7,6 +7,7 @@ import {
   allPrerequisiteChecksPassed,
   evaluateCategoryWinners,
 } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/lifecycle-guards.ts";
+import { restoreUnauditedWorkflowTransition } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/audit-recovery.ts";
 import {
   PHASE_CONFIG,
   evaluateGuards,
@@ -93,6 +94,117 @@ test("publication and archival cannot be forced through the transition API", () 
     transitionRoute,
     /forceRequested && \(target_phase === 'published' \|\| target_phase === 'archived'\)/,
   );
+});
+
+function workflowRecoveryClient(initialRows, failCompensation = false) {
+  const rows = structuredClone(initialRows);
+  return {
+    rows,
+    from(table) {
+      assert.equal(table, "competition_workflow_states");
+      const filters = [];
+      let operation = "read";
+      let payload;
+      const builder = {
+        update(value) { operation = "update"; payload = value; return this; },
+        delete() { operation = "delete"; return this; },
+        eq(column, value) {
+          filters.push(row => row[column] === value);
+          return this;
+        },
+        select() {
+          if (failCompensation) {
+            return Promise.resolve({ data: null, error: { message: "compensation denied" } });
+          }
+          const matches = rows.filter(row => filters.every(filter => filter(row)));
+          if (operation === "update") {
+            for (const row of matches) Object.assign(row, payload);
+          } else if (operation === "delete") {
+            const ids = new Set(matches.map(row => row.id));
+            for (let index = rows.length - 1; index >= 0; index--) {
+              if (ids.has(rows[index].id)) rows.splice(index, 1);
+            }
+          }
+          return Promise.resolve({ data: matches.map(row => ({ id: row.id })), error: null });
+        },
+      };
+      return builder;
+    },
+  };
+}
+
+test("an audit insert failure restores the prior workflow phase", async () => {
+  const prior = {
+    id: "state-1",
+    phase: "closed",
+    completed_steps: ["open"],
+    last_transition_at: "before",
+    last_transition_by: "user-old",
+    notes: "previous note",
+  };
+  const client = workflowRecoveryClient([{
+    ...prior,
+    phase: "draws",
+    completed_steps: ["open", "closed"],
+    last_transition_at: "transition-time",
+    last_transition_by: "user-new",
+    notes: "forced reason",
+  }]);
+
+  const result = await restoreUnauditedWorkflowTransition(client, {
+    stateId: prior.id,
+    insertedByThisRequest: false,
+    transitionedAt: "transition-time",
+    targetPhase: "draws",
+    previousState: prior,
+  });
+
+  assert.deepEqual(result, { restored: true, error: null });
+  assert.deepEqual(client.rows, [prior]);
+});
+
+test("a failed or stale compensation is reported as requiring manual recovery", async () => {
+  const client = workflowRecoveryClient([{
+    id: "state-1",
+    phase: "draws",
+    last_transition_at: "transition-time",
+  }], true);
+
+  const result = await restoreUnauditedWorkflowTransition(client, {
+    stateId: "state-1",
+    insertedByThisRequest: false,
+    transitionedAt: "transition-time",
+    targetPhase: "draws",
+    previousState: {
+      id: "state-1",
+      phase: "closed",
+      completed_steps: ["open"],
+      last_transition_at: "before",
+      last_transition_by: "user-old",
+      notes: null,
+    },
+  });
+
+  assert.deepEqual(result, { restored: false, error: "compensation denied" });
+  assert.equal(client.rows[0].phase, "draws");
+});
+
+test("a newly initialized state is removed if its transition audit cannot be written", async () => {
+  const client = workflowRecoveryClient([{
+    id: "state-new",
+    phase: "open",
+    last_transition_at: "transition-time",
+  }]);
+  const result = await restoreUnauditedWorkflowTransition(client, {
+    stateId: "state-new",
+    insertedByThisRequest: true,
+    transitionedAt: "transition-time",
+    targetPhase: "open",
+    previousState: null,
+  });
+
+  assert.deepEqual(result, { restored: true, error: null });
+  assert.deepEqual(client.rows, []);
 });
 
 test("competition gates use competition entries and publication/archive callers validate the API result", () => {
