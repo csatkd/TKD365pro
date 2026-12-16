@@ -1,4 +1,3 @@
-// @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
@@ -17,7 +16,7 @@ import {
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = await req.json() as { competition_id?: string; published_by?: string };
     const { competition_id, published_by } = body;
 
     if (!competition_id) {
@@ -73,24 +72,34 @@ export async function POST(req: NextRequest) {
     const allResults = results ?? [];
 
     // ── 3. Upsert into competition_results_publications ───────────────────────
+    // competition_id is indexed but not unique. Reuse the latest published row by primary key.
+    const { data: publication, error: lookupError } = await supabase
+      .from('competition_results_publications')
+      .select('id')
+      .eq('competition_id', competition_id)
+      .eq('pub_status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
+
     const { error: pubError } = await supabase
       .from('competition_results_publications')
       .upsert(
         {
+          ...(publication ? { id: publication.id } : {}),
           competition_id,
+          competition_name: competition.name,
           published_by: published_by ?? null,
           published_at: new Date().toISOString(),
           total_athletes: allResults.length,
-          categories_count: new Set(allResults.map((r) => `${r.category_name}__${r.event_type}`)).size,
+          total_categories: new Set(allResults.map((r) => `${r.category_name}__${r.event_type}`)).size,
           pub_status: 'published',
         },
-        { onConflict: 'competition_id' }
+        { onConflict: 'id' }
       );
 
-    if (pubError) {
-      console.error('Publication upsert error:', pubError);
-      // Non-blocking — continue with notifications
-    }
+    if (pubError) throw new Error(pubError.message);
 
     // ── 4. Update competition status to terminée ─────────────────────────────
     await supabase
@@ -157,11 +166,17 @@ export async function POST(req: NextRequest) {
       .trim()
       .toLocaleLowerCase();
     const athleteClubIds = new Map((athleteProfiles ?? []).map((profile) => [profile.id, profile.club_id]));
-    const clubIdByName = new Map((clubs ?? []).map((club) => [normalizeClubName(club.name), club.id]));
+    const clubIdByName = new Map<string, string | null>();
+    for (const club of clubs ?? []) {
+      const name = normalizeClubName(club.name);
+      clubIdByName.set(name, clubIdByName.has(name) ? null : club.id);
+    }
     const clubNameById = new Map((clubs ?? []).map((club) => [club.id, club.name]));
     const clubMedalMap = new Map<string, { gold: number; silver: number; bronze: number }>();
     let clubAccountsNotified = 0;
     let clubsNotified = 0;
+    const notifiedIds = new Set<string>();
+    const resultClub = new Map<string, string>();
 
     for (const result of medalResults) {
       const clubId =
@@ -169,6 +184,7 @@ export async function POST(req: NextRequest) {
         clubIdByName.get(normalizeClubName(result.athlete_club));
       if (!clubId) continue;
 
+      resultClub.set(result.id, clubId);
       const stats = clubMedalMap.get(clubId) ?? { gold: 0, silver: 0, bronze: 0 };
       if (result.medal === 'gold') stats.gold++;
       if (result.medal === 'silver') stats.silver++;
@@ -183,6 +199,7 @@ export async function POST(req: NextRequest) {
         .from('user_profiles')
         .select('id, club_id, email, full_name')
         .eq('role', 'club')
+        .eq('is_active', true)
         .in('club_id', [...clubMedalMap.keys()]);
       if (clubProfilesError) {
         return NextResponse.json(
@@ -192,7 +209,8 @@ export async function POST(req: NextRequest) {
       }
 
       clubAccountsNotified = clubProfiles?.length ?? 0;
-      clubsNotified = new Set((clubProfiles ?? []).map((profile) => profile.club_id).filter(Boolean)).size;
+      for (const profile of clubProfiles ?? []) notifiedIds.add(profile.club_id);
+      clubsNotified = notifiedIds.size;
       clubDeliveries = (clubProfiles ?? []).map((profile) => {
         const stats = clubMedalMap.get(profile.club_id) ?? { gold: 0, silver: 0, bronze: 0 };
         const totalMedals = stats.gold + stats.silver + stats.bronze;
@@ -238,14 +256,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: message }, { status: 500 });
     }
 
+    if (clubDeliveryResult.inAppFailed) {
+      throw new Error("Échec de l’envoi des notifications de médailles aux clubs.");
+    }
     clubMedalNotificationAlreadySent = clubDeliveryResult.alreadySent;
     if (clubDeliveries.length > 0 && !clubDeliveryResult.didWork && !clubDeliveryResult.alreadySent) {
       // Rows may already be owned by a concurrent publication request.
       console.info('[auto-publish] Club medal deliveries are already being processed', { competition_id });
     }
 
-    // ── 7. Mark all results as notification_sent ──────────────────────────────
-    const resultIds = allResults.map((r) => r.id);
+    // ── 7. Mark results with at least one recipient ──────────────────────────────
+    const resultIds = allResults
+      .filter((r) => r.athlete_id || notifiedIds.has(resultClub.get(r.id) ?? ''))
+      .map((r) => r.id);
     if (resultIds.length > 0) {
       const { error: notificationSentError } = await supabase
         .from('competition_final_results')
@@ -265,6 +288,8 @@ export async function POST(req: NextRequest) {
       step: 'results',
       triggered_by: published_by ?? null,
       triggered_at: new Date().toISOString(),
+      title: `Résultats officiels — ${competition.name}`,
+      message: `${athleteNotifRows.length} athlète(s) et ${clubsNotified} club(s) notifié(s)`,
       recipients_count: athleteNotifRows.length,
       notification_type: 'auto_publish',
     });
@@ -281,6 +306,8 @@ export async function POST(req: NextRequest) {
         step: 'results',
         triggered_by: published_by ?? null,
         triggered_at: new Date().toISOString(),
+        title: `Médailles officielles — ${competition.name}`,
+        message: `${clubsNotified} club(s) notifié(s)`,
         recipients_count: clubDeliveries.length,
         notification_type: 'club_medal_summary',
       });

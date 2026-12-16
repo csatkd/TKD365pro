@@ -372,6 +372,7 @@ export async function POST(req: NextRequest) {
             .from('user_profiles')
             .select('id, club_id, email, full_name')
             .eq('role', 'club')
+            .eq('is_active', true)
             .in('club_id', clubIds);
 
           if (managersError) {

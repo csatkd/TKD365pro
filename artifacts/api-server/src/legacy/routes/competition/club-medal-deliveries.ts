@@ -181,7 +181,9 @@ export async function dispatchClubMedalDeliveries(
     throw new Error(`Le journal des notifications de médailles est indisponible. Appliquez le correctif SQL Supabase : ${historyError.message}`);
   }
 
-  if (!(history ?? []).length && !rows.length) return result;
+  if (!rows.length) return result;
+  // Do not retry old deliveries to managers who are no longer eligible.
+  const eligibleIds = [...new Set(deliveries.map((delivery) => delivery.recipientUserId))];
 
   if (!(history ?? []).length) {
     const { data: legacyMarker, error: markerError } = await supabase
@@ -235,6 +237,7 @@ export async function dispatchClubMedalDeliveries(
     .update({ status: 'sending', lease_expires_at: leaseExpiresAt, last_error: null, updated_at: claimedAt })
     .eq('competition_id', competitionId)
     .eq('notification_type', DELIVERY_TYPE)
+    .in('recipient_user_id', eligibleIds)
     .in('status', ['pending', 'failed'])
     .select(selectClaimed);
   if (claimError) throw new Error(`Impossible de réserver les notifications à livrer : ${claimError.message}`);
@@ -247,6 +250,7 @@ export async function dispatchClubMedalDeliveries(
     .eq('competition_id', competitionId)
     .eq('notification_type', DELIVERY_TYPE)
     .eq('status', 'sending')
+    .in('recipient_user_id', eligibleIds)
     .lt('lease_expires_at', claimedAt)
     .select(selectClaimed);
   if (expiredClaimError) throw new Error(`Impossible de reprendre les notifications expirées : ${expiredClaimError.message}`);
