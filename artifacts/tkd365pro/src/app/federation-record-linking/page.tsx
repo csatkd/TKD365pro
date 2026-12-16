@@ -37,6 +37,18 @@ type LinkAuditEntry = {
   new_club_id: string | null; new_club_name: string | null;
   actor_name: string; actor_role: string; changed_at: string;
 };
+type OrphanBudget = {
+  id: string; label: string; category: string; year: number; month: number;
+  allocated_amount: number; created_at: string;
+};
+type OrphanTransaction = {
+  id: string; label: string; type: string; amount: number;
+  transaction_date: string; created_at: string;
+};
+type OrphanDocument = { id: string; title: string; category: string; created_at: string };
+type OrphanSubscriptionPlan = {
+  id: string; name: string; amount: number; billing_cycle: string; created_at: string;
+};
 
 const isDemoEntry = (id: string) => id.startsWith('5eed0000-');
 const normalizeClubName = (name: string) => name.trim().toLocaleLowerCase('fr-FR');
@@ -68,8 +80,52 @@ function EmptySection({ children }: { children: string }) {
   return <div className="rounded-xl border border-dashed border-gray-300 bg-white px-5 py-8 text-center text-sm text-gray-500">{children}</div>;
 }
 
+function OrphanClubPicker({
+  recordKey,
+  clubs,
+  selectedClubs,
+  setSelectedClubs,
+  saving,
+  onLink,
+}: {
+  recordKey: string;
+  clubs: Club[];
+  selectedClubs: Record<string, string>;
+  setSelectedClubs: (update: React.SetStateAction<Record<string, string>>) => void;
+  saving: string | null;
+  onLink: () => void;
+}) {
+  const counts = new Map<string, number>();
+  for (const club of clubs) {
+    const name = normalizeClubName(club.name);
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const isSaving = saving === recordKey;
+  return (
+    <div className="flex w-full flex-col gap-2 md:max-w-sm">
+      <label className="text-xs font-medium text-gray-600" htmlFor={`${recordKey}-club`}>Club de rattachement</label>
+      <select
+        id={`${recordKey}-club`}
+        value={selectedClubs[recordKey] ?? ''}
+        onChange={(event) => setSelectedClubs((current) => ({ ...current, [recordKey]: event.target.value }))}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+      >
+        <option value="">Choisir un club officiel</option>
+        {clubs.map((club) => (
+          <option key={club.id} value={club.id}>
+            {counts.get(normalizeClubName(club.name))! > 1 ? `${club.name} · ${club.id.slice(0, 8)}` : club.name}
+          </option>
+        ))}
+      </select>
+      <button onClick={onLink} disabled={saving !== null} className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+        <Link2 size={15} />{isSaving ? 'Enregistrement…' : 'Rattacher au club'}
+      </button>
+    </div>
+  );
+}
+
 export default function FederationRecordLinkingPage() {
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation']);
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 
@@ -80,11 +136,16 @@ export default function FederationRecordLinkingPage() {
   const [competitionEntries, setCompetitionEntries] = useState<CompetitionEntry[]>([]);
   const [fees, setFees] = useState<ParticipationFee[]>([]);
   const [linkAudit, setLinkAudit] = useState<LinkAuditEntry[]>([]);
+  const [orphanBudgets, setOrphanBudgets] = useState<OrphanBudget[]>([]);
+  const [orphanTransactions, setOrphanTransactions] = useState<OrphanTransaction[]>([]);
+  const [orphanDocuments, setOrphanDocuments] = useState<OrphanDocument[]>([]);
+  const [orphanPlans, setOrphanPlans] = useState<OrphanSubscriptionPlan[]>([]);
   const [selectedClubs, setSelectedClubs] = useState<Record<string, string>>({});
   const [selectedAthletes, setSelectedAthletes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [partialLoadWarning, setPartialLoadWarning] = useState<string | null>(null);
   const [limited, setLimited] = useState(false);
 
   const clubById = useMemo(() => new Map(clubs.map((club) => [club.id, club])), [clubs]);
@@ -102,8 +163,12 @@ export default function FederationRecordLinkingPage() {
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
+    setPartialLoadWarning(null);
     try {
-      const [clubResult, athleteResult, publicResult, eventResult, feeResult, auditResult] = await Promise.all([
+      const [
+        clubResult, athleteResult, publicResult, eventResult, feeResult, auditResult,
+        budgetResult, transactionResult, documentResult, planResult,
+      ] = await Promise.all([
         supabase.from('clubs').select('id, name').order('name').limit(1000),
         supabase.from('athletes').select('id, name, license_no, club, club_id, user_id').order('name').limit(1000),
         supabase.from('public_registrations')
@@ -118,9 +183,27 @@ export default function FederationRecordLinkingPage() {
         supabase.from('federation_record_link_audit')
           .select('id, target_type, target_id, previous_athlete_id, previous_athlete_name, new_athlete_id, new_athlete_name, previous_club_id, previous_club_name, new_club_id, new_club_name, actor_name, actor_role, changed_at')
           .order('changed_at', { ascending: false }).limit(100),
+        supabase.from('club_budgets')
+          .select('id, label, category, year, month, allocated_amount, created_at')
+          .is('club_id', null).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('club_transactions')
+          .select('id, label, type, amount, transaction_date, created_at')
+          .is('club_id', null).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('club_documents')
+          .select('id, title, category, created_at')
+          .is('club_id', null).order('created_at', { ascending: false }).limit(1000),
+        supabase.from('club_subscription_plans')
+          .select('id, name, amount, billing_cycle, created_at')
+          .is('club_id', null).order('created_at', { ascending: false }).limit(1000),
       ]);
-      for (const result of [clubResult, athleteResult, publicResult, eventResult, feeResult, auditResult]) {
+      for (const result of [
+        clubResult, athleteResult, publicResult, feeResult,
+        budgetResult, transactionResult, documentResult, planResult,
+      ]) {
         if (result.error) throw result.error;
+      }
+      if (eventResult.error || auditResult.error) {
+        setPartialLoadWarning('Les finances et documents restent disponibles, mais certaines listes d’inscriptions ou leur historique ne peuvent pas être chargés pour le moment.');
       }
 
       const nextClubs = (clubResult.data ?? []) as Club[];
@@ -142,10 +225,14 @@ export default function FederationRecordLinkingPage() {
         .filter((row) => !row.club_link_verified_at || !row.club_link_verified_by || !row.club_id));
       setFees((feeResult.data ?? []) as ParticipationFee[]);
       setLinkAudit((auditResult.data ?? []) as LinkAuditEntry[]);
+      setOrphanBudgets((budgetResult.data ?? []) as OrphanBudget[]);
+      setOrphanTransactions((transactionResult.data ?? []) as OrphanTransaction[]);
+      setOrphanDocuments((documentResult.data ?? []) as OrphanDocument[]);
+      setOrphanPlans((planResult.data ?? []) as OrphanSubscriptionPlan[]);
       setCompetitionEntries(entries);
       setLimited(
-        [clubResult, athleteResult, publicResult, eventResult, feeResult].some((result) => (result.data?.length ?? 0) === 1000)
-        || entries.length === 1000,
+        [clubResult, athleteResult, publicResult, eventResult, feeResult, budgetResult, transactionResult, documentResult, planResult]
+          .some((result) => (result.data?.length ?? 0) === 1000) || entries.length === 1000,
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Impossible de charger les dossiers à vérifier.';
@@ -267,6 +354,38 @@ export default function FederationRecordLinkingPage() {
     }
   };
 
+  const saveOrphanClubRecord = async (
+    table: 'club_budgets' | 'club_transactions' | 'club_documents' | 'club_subscription_plans',
+    id: string,
+  ) => {
+    const key = `orphan:${table}:${id}`;
+    const clubId = selectedClubs[key];
+    if (!clubId || !clubById.has(clubId)) {
+      return addToast({ type: 'error', message: 'Sélectionnez un club officiel.' });
+    }
+    setSaving(key);
+    try {
+      let result;
+      if (table === 'club_budgets') {
+        result = await supabase.from('club_budgets').update({ club_id: clubId }).eq('id', id).is('club_id', null).select('id').maybeSingle();
+      } else if (table === 'club_transactions') {
+        result = await supabase.from('club_transactions').update({ club_id: clubId }).eq('id', id).is('club_id', null).select('id').maybeSingle();
+      } else if (table === 'club_documents') {
+        result = await supabase.from('club_documents').update({ club_id: clubId }).eq('id', id).is('club_id', null).select('id').maybeSingle();
+      } else {
+        result = await supabase.from('club_subscription_plans').update({ club_id: clubId }).eq('id', id).is('club_id', null).select('id').maybeSingle();
+      }
+      if (result.error) throw result.error;
+      if (!result.data) throw new Error('Cette ligne a changé depuis son chargement. Actualisez la liste.');
+      addToast({ type: 'success', message: 'Ligne rattachée au club sélectionné.' });
+      await fetchRecords();
+    } catch (error) {
+      addToast({ type: 'error', message: error instanceof Error ? error.message : 'Le rattachement a échoué.' });
+    } finally {
+      setSaving(null);
+    }
+  };
+
   if (guardLoading) {
     return <div className="min-h-screen bg-gray-50"><TopBar /><div className="p-12 text-center text-gray-500">Vérification de l’accès fédéral…</div></div>;
   }
@@ -287,9 +406,9 @@ export default function FederationRecordLinkingPage() {
           <div className="flex gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white"><Shield size={21} /></div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">Rattachement des dossiers vérifiés</h1>
+              <h1 className="text-2xl font-bold text-gray-900">Rattachement des dossiers fédéraux</h1>
               <p className="mt-1 max-w-3xl text-sm text-gray-600">
-                Examinez les inscriptions et frais sans lien fiable. Choisissez uniquement un athlète et un club confirmés; aucune association n’est déduite du nom libre.
+                Rattachez les inscriptions, frais, anciennes finances et documents au club officiel choisi. Aucune donnée n’est supprimée et aucune association n’est déduite d’un nom libre.
               </p>
             </div>
           </div>
@@ -312,6 +431,7 @@ export default function FederationRecordLinkingPage() {
         </div>
 
         {loadError && <div role="alert" className="mb-6 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"><AlertTriangle size={17} className="mt-0.5 shrink-0" />{loadError}</div>}
+        {partialLoadWarning && <div role="status" className="mb-6 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><AlertTriangle size={17} className="mt-0.5 shrink-0" />{partialLoadWarning}</div>}
         {limited && <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Au moins une liste atteint la limite de 1 000 lignes. Affichage incomplet : demandez une extraction fédérale avant de conclure l’audit.</div>}
         {loading && <div className="mb-6 rounded-xl bg-white p-6 text-center text-sm text-gray-500">Chargement des dossiers à vérifier…</div>}
 
@@ -354,6 +474,61 @@ export default function FederationRecordLinkingPage() {
                 <span>Certains clubs partagent un nom officiel. Leur identifiant apparaît dans la liste pour permettre de choisir le bon club.</span>
               </div>
             )}
+            <Section
+              title="Finances et documents sans club"
+              count={orphanBudgets.length + orphanTransactions.length + orphanDocuments.length + orphanPlans.length}
+            >
+              {orphanBudgets.length + orphanTransactions.length + orphanDocuments.length + orphanPlans.length === 0 ? (
+                <EmptySection>Aucune ligne financière ou document à rattacher.</EmptySection>
+              ) : (
+                <>
+                  {orphanBudgets.map((row) => (
+                    <article key={`budget:${row.id}`} className="rounded-xl border border-amber-200 bg-white p-4 sm:p-5">
+                      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div>
+                          <div className="font-semibold text-gray-900">Budget · {row.label}</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.category} · {row.month}/{row.year} · {Number(row.allocated_amount).toLocaleString('fr-FR')} DT</div>
+                        </div>
+                        <OrphanClubPicker recordKey={`orphan:club_budgets:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_budgets', row.id)} />
+                      </div>
+                    </article>
+                  ))}
+                  {orphanTransactions.map((row) => (
+                    <article key={`transaction:${row.id}`} className="rounded-xl border border-amber-200 bg-white p-4 sm:p-5">
+                      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div>
+                          <div className="font-semibold text-gray-900">Transaction · {row.label}</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.type} · {shortDate(row.transaction_date)} · {Number(row.amount).toLocaleString('fr-FR')} DT</div>
+                        </div>
+                        <OrphanClubPicker recordKey={`orphan:club_transactions:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_transactions', row.id)} />
+                      </div>
+                    </article>
+                  ))}
+                  {orphanDocuments.map((row) => (
+                    <article key={`document:${row.id}`} className="rounded-xl border border-amber-200 bg-white p-4 sm:p-5">
+                      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div>
+                          <div className="font-semibold text-gray-900">Document · {row.title}</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.category} · {shortDate(row.created_at)}</div>
+                        </div>
+                        <OrphanClubPicker recordKey={`orphan:club_documents:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_documents', row.id)} />
+                      </div>
+                    </article>
+                  ))}
+                  {orphanPlans.map((row) => (
+                    <article key={`plan:${row.id}`} className="rounded-xl border border-amber-200 bg-white p-4 sm:p-5">
+                      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+                        <div>
+                          <div className="font-semibold text-gray-900">Plan d’abonnement · {row.name}</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.billing_cycle} · {Number(row.amount).toLocaleString('fr-FR')} DT · {shortDate(row.created_at)}</div>
+                        </div>
+                        <OrphanClubPicker recordKey={`orphan:club_subscription_plans:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_subscription_plans', row.id)} />
+                      </div>
+                    </article>
+                  ))}
+                </>
+              )}
+            </Section>
             <Section title="Demandes d’inscription sans club vérifié" count={publicRegistrations.length}>
               {publicRegistrations.length === 0 ? <EmptySection>Aucune demande à rattacher.</EmptySection> : publicRegistrations.map((row) => (
                 <article key={row.id} className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
