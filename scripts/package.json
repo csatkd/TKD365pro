@@ -15,6 +15,7 @@
     "test:athlete-portal-submission": "tsx --test ./tests/athlete-portal-submission.test.mjs",
     "test:api-route-access": "tsx --experimental-test-module-mocks --test ./tests/api-route-access.test.mjs",
     "test:api-club-isolation": "tsx --experimental-test-module-mocks --test ./tests/api-club-isolation.test.mjs",
+    "test:supabase-query-extraction": "tsx --test ./tests/supabase-query-extraction.test.mjs",
     "check:supabase-weigh-in-sync": "tsx ./src/check-supabase-weigh-in-sync.ts",
     "check:toast-api": "tsx ./src/check-toast-api.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"

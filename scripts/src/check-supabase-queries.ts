@@ -93,7 +93,7 @@ function literal(node: ts.Expression | undefined): string | undefined {
  * including branches of ternaries (`c ? 'a' : 'b'`) and fallbacks (`x || 'a'`, `x ?? 'a'`).
  * Null is skipped because PostgREST `eq.null` parses "null" as a string rather than SQL NULL.
  */
-function extractStaticLiterals(node: ts.Expression | undefined, out: string[] = []): string[] {
+export function extractStaticLiterals(node: ts.Expression | undefined, out: string[] = []): string[] {
   if (!node) return out;
   const n = unwrap(node);
   if (n.kind === ts.SyntaxKind.NullKeyword) return out;
@@ -190,7 +190,7 @@ function findLocalVariableDeclaration(name: string, useSite: ts.Node): ts.Variab
   return undefined;
 }
 
-function extractWritePayload(
+export function extractWritePayload(
   node: ts.Expression | undefined,
   useSite: ts.Node,
   cols: string[] = [],
@@ -480,7 +480,9 @@ async function main() {
   process.exit(fresh.length > 0 ? 1 : 0);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(2);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(2);
+  });
+}
