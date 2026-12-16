@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import { TaekwondoBeltIcon } from '@/components/TaekwondoIcons';
 import { Award, Search, CheckCircle2, XCircle, AlertCircle, Send, Loader2, Star, ClipboardList, Trophy, Users, Lock, Check, Clock } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -441,7 +442,7 @@ export default function BeltExamResultsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#1e3a5f] to-[#2d5a8e] flex items-center justify-center shadow-lg">
-              <ClipboardList size={22} className="text-white" />
+              <TaekwondoBeltIcon width={25} height={25} className="text-white" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-800">Résultats d'Examens de Ceinture</h1>

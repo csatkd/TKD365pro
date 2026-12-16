@@ -4,6 +4,11 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import {
+  TaekwondoBoardBreakIcon,
+  TaekwondoKickIcon,
+  TaekwondoPoomsaeIcon,
+} from '@/components/TaekwondoIcons';
 import { Trophy, Plus, Save, Trash2, RefreshCw, Search, ChevronDown, CheckCircle2, X, Swords, Star, Zap, ArrowUp, ArrowDown, Minus, Crown, Users, Target, Award } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -106,9 +111,9 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const DISC_CONFIG: Record<Discipline, { color: string; bg: string; icon: React.ReactNode; label: string }> = {
-  Kyorugi: { color: 'text-red-600', bg: 'bg-red-50 border-red-200', icon: <Swords size={16} />, label: 'Kyorugi — Combat' },
-  Poomsae: { color: 'text-violet-600', bg: 'bg-violet-50 border-violet-200', icon: <Star size={16} />, label: 'Poomsae — Formes' },
-  Casse:   { color: 'text-amber-600', bg: 'bg-amber-50 border-amber-200', icon: <Zap size={16} />, label: 'Casse — Destruction' },
+  Kyorugi: { color: 'text-red-600', bg: 'bg-red-50 border-red-200', icon: <TaekwondoKickIcon width={18} height={18} />, label: 'Kyorugi — Combat' },
+  Poomsae: { color: 'text-violet-600', bg: 'bg-violet-50 border-violet-200', icon: <TaekwondoPoomsaeIcon width={18} height={18} />, label: 'Poomsae — Formes' },
+  Casse:   { color: 'text-amber-600', bg: 'bg-amber-50 border-amber-200', icon: <TaekwondoBoardBreakIcon width={18} height={18} />, label: 'Casse — Destruction' },
 };
 
 function RankDelta({ delta }: { delta: number }) {

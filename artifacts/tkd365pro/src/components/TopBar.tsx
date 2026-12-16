@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import AppLogo from '@/components/ui/AppLogo';
+import { TaekwondoKickIcon } from '@/components/TaekwondoIcons';
 import { Bell, Search, Menu, X, Shield, LogOut, User, ChevronDown, CheckCheck, LayoutGrid, ChevronRight, Home, Trophy, Calendar, Users, Settings, BarChart2, Wrench, Star, Building2,  } from 'lucide-react';
 import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
@@ -893,6 +894,9 @@ export default function TopBar() {
               aria-label="TKD365 pro — Accueil"
             >
               <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={34} />
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+                <TaekwondoKickIcon className="h-6 w-6" />
+              </span>
               <span className="font-display font-800 text-xl tracking-tight text-gradient-og hidden sm:block group-hover:opacity-80 transition-opacity">
                 TKD365 pro
               </span>
@@ -1247,6 +1251,9 @@ export default function TopBar() {
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-navy-100 bg-white shrink-0">
               <Link href="/home-dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
                 <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={30} />
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+                  <TaekwondoKickIcon className="h-6 w-6" />
+                </span>
                 <span className="font-display font-800 text-lg tracking-tight text-gradient-og">TKD365 pro</span>
               </Link>
               <button

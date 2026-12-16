@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import AppLogo from '@/components/ui/AppLogo';
-import { Trophy, Award, BookOpen, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
+import { TaekwondoBeltIcon, TaekwondoKickIcon, TaekwondoPoomsaeIcon } from '@/components/TaekwondoIcons';
 import { getLoginBackgroundUrl } from '@/lib/loginBackground';
 
 
 const features = [
-{ id: 'feat-comp', icon: Trophy, label: 'Compétitions Kyorugi, Poomsae, Casse et Classement National' },
-{ id: 'feat-grade', icon: Award, label: 'Passages de grades certifiés (Keup, Poom, Dan)' },
-{ id: 'feat-form', icon: BookOpen, label: 'Formations coachs, arbitres, instructeurs & maîtres de salles' },
+{ id: 'feat-comp', icon: TaekwondoKickIcon, label: 'Compétitions Kyorugi, Poomsae, Casse et Classement National' },
+{ id: 'feat-grade', icon: TaekwondoBeltIcon, label: 'Passages de grades certifiés (Keup, Poom, Dan)' },
+{ id: 'feat-form', icon: TaekwondoPoomsaeIcon, label: 'Formations coachs, arbitres, instructeurs & maîtres de salles' },
 { id: 'feat-clubs', icon: Users, label: 'Clubs, Ligues, Pôles, Centres de haute performance & Fédérations' }];
 
 
@@ -48,6 +49,7 @@ export default function BrandPanel() {
           {/* Logo row */}
           <div className="flex items-center gap-3 mb-5">
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={40} />
+            <TaekwondoKickIcon size={28} className="text-primary-300" />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
               <p className="text-xs text-navy-200 mt-0.5">Précision & Contrôle</p>
@@ -108,6 +110,7 @@ export default function BrandPanel() {
           {/* Logo */}
           <div className="flex items-center gap-3 mb-12">
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={44} />
+            <TaekwondoKickIcon size={32} className="text-primary-300" />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
               <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie</p>
