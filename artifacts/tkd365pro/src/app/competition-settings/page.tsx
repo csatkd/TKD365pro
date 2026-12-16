@@ -360,7 +360,7 @@ function RuleModal({ rule, competitionId, onClose, onSaved }: {
         title: form.title.trim(),
         description: form.description.trim() || null,
         is_mandatory: form.is_mandatory,
-        order_index: parseInt(form.order_index) || 0,
+        sort_order: parseInt(form.order_index) || 0,
         updated_at: new Date().toISOString(),
       };
       if (rule) {

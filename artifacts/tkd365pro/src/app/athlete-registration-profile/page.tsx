@@ -256,12 +256,12 @@ export default function AthleteRegistrationProfile() {
       // Upsert athlete profile
       const athletePayload = {
         user_id: user.id,
-        full_name: profile.full_name.trim(),
+        name: profile.full_name.trim(),
         club_id: profile.club_id || null,
         belt_id: profile.belt_id || null,
         gender: profile.gender || null,
-        birth_date: profile.birth_date || null,
-        weight_kg: profile.weight_kg ? parseFloat(profile.weight_kg) : null,
+        date_of_birth: profile.birth_date || null,
+        weight: profile.weight_kg ? parseFloat(profile.weight_kg) : null,
         phone: profile.phone || null,
         emergency_contact: profile.emergency_contact || null,
       };

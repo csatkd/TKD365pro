@@ -230,19 +230,18 @@ function CompetitionModal({ comp, onClose, onSaved }: {
     try {
       const payload: Record<string, unknown> = {
         name: form.name.trim(),
-        discipline: form.discipline,
+        comp_type: form.discipline,
         level: form.level,
         date_start: form.date_start,
         date_end: form.date_end || null,
         registration_deadline: form.registration_deadline || null,
-        venue: form.venue.trim() || null,
+        location: form.venue.trim() || null,
         city: form.city.trim() || null,
         organizer: form.organizer.trim() || null,
         status: form.status,
-        max_participants: form.max_participants ? parseInt(form.max_participants) : null,
+        capacity: form.max_participants ? parseInt(form.max_participants) : null,
         contact_email: form.contact_email.trim() || null,
         contact_phone: form.contact_phone.trim() || null,
-        description: form.description.trim() || null,
         updated_at: new Date().toISOString(),
       };
       if (comp) {

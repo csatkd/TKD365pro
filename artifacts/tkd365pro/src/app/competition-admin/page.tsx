@@ -172,9 +172,8 @@ function CompetitionModal({ comp, onClose, onSaved }: {
       date_end: form.date_end,
       location: form.location.trim(),
       status: form.status,
-      max_participants: form.max_participants ? parseInt(form.max_participants) : null,
+      capacity: form.max_participants ? parseInt(form.max_participants) : null,
       registration_deadline: form.registration_deadline || null,
-      description: form.description.trim() || null,
     };
     const { error } = comp
       ? await supabase.from('competitions').update(payload).eq('id', comp.id)
@@ -314,13 +313,12 @@ function CategoryModal({ cat, competitions, onClose, onSaved }: {
     const payload = {
       competition_id: form.competition_id,
       name: form.name.trim(),
-      discipline: form.discipline,
+      comp_type: form.discipline,
       gender: form.gender,
       age_group: form.age_group,
-      weight_class: form.weight_class.trim() || null,
+      weight_label: form.weight_class.trim() || null,
       max_participants: form.max_participants ? parseInt(form.max_participants) : null,
-      entry_fee: form.entry_fee ? parseFloat(form.entry_fee) : null,
-      bracket_format: form.bracket_format,
+      bracket_type: form.bracket_format,
       is_active: form.is_active,
     };
     const { error } = cat

@@ -89,7 +89,7 @@ interface EventRegistration {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const EVENT_TYPES = ['Compétition', 'Stage', 'Examen', 'Formation', 'Cérémonie', 'Autre'];
+const EVENT_TYPES = ['Kyorugi', 'Poomsae', 'Casse'];
 const COMP_TYPES = ['Kyorugi', 'Poomsae', 'Casse', 'Mixte'];
 const DISCIPLINES = ['Kyorugi', 'Poomsae', 'Casse', 'Mixte'];
 const GENDERS = ['M', 'F', 'Mixte'];
@@ -239,7 +239,7 @@ function EventsTab() {
   useRealtimeBrackets({ onRegistrationChange: load, onCompetitionChange: load });
 
   const openCreate = () => {
-    setForm({ event_type: 'Compétition', status: 'brouillon', is_public: false });
+    setForm({ event_type: 'Kyorugi', status: 'brouillon', is_public: false });
     setModal({ open: true, event: null });
   };
 
@@ -264,15 +264,13 @@ function EventsTab() {
     setSaving(true);
     const payload = {
       title: form.title.trim(),
-      event_type: form.event_type ?? 'Compétition',
-      start_date: form.start_date,
-      end_date: form.end_date,
-      location: form.location?.trim() || null,
-      description: form.description?.trim() || null,
-      is_public: form.is_public ?? false,
-      status: form.status ?? 'brouillon',
+      event_type: form.event_type ?? 'Kyorugi',
+      date_start: form.start_date,
+      date_end: form.end_date,
+      venue: form.location?.trim() || null,
+      event_status: form.status ?? 'brouillon',
       registration_deadline: form.registration_deadline || null,
-      max_participants: form.max_participants ? Number(form.max_participants) : null,
+      participant_limit: form.max_participants ? Number(form.max_participants) : null,
     };
     const { error } = modal.event
       ? await supabase.from('tkd_events').update(payload).eq('id', modal.event.id)
@@ -529,10 +527,9 @@ function CompetitionsTab() {
       date_start: form.date_start,
       date_end: form.date_end,
       location: form.location?.trim() || null,
-      status: form.status ?? 'brouillon',
-      max_participants: form.max_participants ? Number(form.max_participants) : null,
+      status: form.status === 'brouillon' ? 'à venir' : form.status ?? 'à venir',
+      capacity: form.max_participants ? Number(form.max_participants) : null,
       registration_deadline: form.registration_deadline || null,
-      description: form.description?.trim() || null,
     };
     const { error } = modal.comp
       ? await supabase.from('competitions').update(payload).eq('id', modal.comp.id)
@@ -746,13 +743,12 @@ function CategoriesTab() {
     const payload = {
       competition_id: form.competition_id,
       name: form.name.trim(),
-      discipline: form.discipline ?? 'Kyorugi',
+      comp_type: form.discipline ?? 'Kyorugi',
       gender: form.gender ?? 'M',
       age_group: form.age_group ?? 'Senior',
-      weight_class: form.weight_class?.trim() || null,
+      weight_label: form.weight_class?.trim() || null,
       max_participants: form.max_participants ? Number(form.max_participants) : null,
-      entry_fee: form.entry_fee ? Number(form.entry_fee) : null,
-      bracket_format: form.bracket_format?.trim() || null,
+      bracket_type: form.bracket_format?.trim() || null,
       is_active: form.is_active ?? true,
     };
     const { error } = modal.cat

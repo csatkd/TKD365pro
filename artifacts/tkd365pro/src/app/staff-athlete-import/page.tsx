@@ -60,6 +60,12 @@ type ActiveTab = 'csv_import' | 'bulk_approval' | 'category_reassign';
 const REQUIRED_FIELDS = ['name', 'license_no', 'club', 'belt', 'category', 'gender'];
 const VALID_BELTS = ['blanche', 'jaune', 'orange', 'verte', 'bleue', 'rouge', '1dan', '2dan', '3dan', '4dan', '5dan', '6dan'];
 const VALID_GENDERS = ['M', 'F', 'male', 'female', 'homme', 'femme'];
+const DB_STATUS_BY_APPROVAL = { pending: 'inactif', approved: 'actif', rejected: 'suspendu' } as const;
+const APPROVAL_BY_DB_STATUS: Record<string, string> = {
+  inactif: 'pending',
+  actif: 'approved',
+  suspendu: 'rejected',
+};
 
 function parseCSV(text: string): { headers: string[]; rows: Record<string, string>[] } {
   const lines = text.trim().split('\n').filter(Boolean);
@@ -281,10 +287,10 @@ export default function StaffAthleteImportPage() {
         belt: row.belt,
         category: row.category,
         gender: row.gender,
-        birth_date: row.birth_date || null,
+        date_of_birth: row.birth_date || null,
         email: row.email || null,
         phone: row.phone || null,
-        approval_status: 'pending',
+        status: 'inactif',
       };
 
       if (row.status === 'conflict' && row.existingId) {
@@ -324,13 +330,20 @@ export default function StaffAthleteImportPage() {
 
   const loadBulkAthletes = useCallback(async () => {
     setBulkLoading(true);
-    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, approval_status:status').order('name');
-    if (bulkFilter !== 'all') query.eq('approval_status', bulkFilter);
+    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, status').order('name');
+    if (bulkFilter !== 'all') {
+      const dbStatus = DB_STATUS_BY_APPROVAL[bulkFilter as keyof typeof DB_STATUS_BY_APPROVAL] ?? bulkFilter;
+      query.eq('status', dbStatus);
+    }
     const { data, error } = await query.limit(200);
     if (error) {
       showToast('Erreur lors du chargement des athlètes.', 'error');
     } else {
-      setBulkAthletes((data || []).map((a: Omit<BulkAthlete, 'selected'>) => ({ ...a, selected: false })));
+      setBulkAthletes((data || []).map((a) => ({
+        ...a,
+        approval_status: APPROVAL_BY_DB_STATUS[a.status] ?? a.status,
+        selected: false,
+      })));
     }
     setBulkLoading(false);
   }, [supabase, bulkFilter, showToast]);
@@ -373,13 +386,17 @@ export default function StaffAthleteImportPage() {
 
   const loadReassignAthletes = useCallback(async () => {
     setReassignLoading(true);
-    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, approval_status:status').order('name').limit(300);
+    const query = supabase.from('athletes').select('id, name, license_no, club, belt, category, status').order('name').limit(300);
     if (reassignFilter) query.eq('category', reassignFilter);
     const { data, error } = await query;
     if (error) {
       showToast('Erreur lors du chargement.', 'error');
     } else {
-      setReassignAthletes((data || []).map((a: Omit<BulkAthlete, 'selected'>) => ({ ...a, selected: false })));
+      setReassignAthletes((data || []).map((a) => ({
+        ...a,
+        approval_status: APPROVAL_BY_DB_STATUS[a.status] ?? a.status,
+        selected: false,
+      })));
     }
     setReassignLoading(false);
   }, [supabase, reassignFilter, showToast]);

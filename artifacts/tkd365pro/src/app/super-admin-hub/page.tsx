@@ -202,10 +202,7 @@ function AthleteModal({ athlete, onClose, onSaved }: AthleteModalProps) {
         full_name: form.fullName.trim(),
         email: form.email.trim().toLowerCase(),
         phone: form.phone.trim() || null,
-        grade: form.grade || null,
-        weight: form.weight ? parseFloat(form.weight) : null,
         birth_date: form.birthDate || null,
-        gender: form.gender,
         is_active: form.isActive,
         updated_at: new Date().toISOString(),
       };
@@ -368,7 +365,6 @@ function CoachModal({ coach, onClose, onSaved }: CoachModalProps) {
         full_name: form.fullName.trim(),
         email: form.email.trim().toLowerCase(),
         phone: form.phone.trim() || null,
-        grade: form.grade || null,
         is_active: form.isActive,
         updated_at: new Date().toISOString(),
       };

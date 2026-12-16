@@ -203,9 +203,8 @@ function CompetitionModal({ comp, onClose, onSaved }: { comp: Competition | null
       city: form.city.trim() || null,
       level: form.level || null,
       organizer: form.organizer.trim() || null,
-      max_participants: form.max_participants ? parseInt(form.max_participants) : null,
+      capacity: form.max_participants ? parseInt(form.max_participants) : null,
       status: form.status,
-      description: form.description.trim() || null,
     };
     const { error } = comp
       ? await supabase.from('competitions').update(payload).eq('id', comp.id)

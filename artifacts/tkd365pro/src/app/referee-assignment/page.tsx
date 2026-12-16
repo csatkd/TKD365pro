@@ -145,13 +145,12 @@ export default function RefereeAssignmentPage() {
     setSaving(true);
     const payload = {
       competition_id: editingAssignment.competition_id || selectedComp || null,
-      referee_name: editingAssignment.referee_name || '',
-      referee_role: editingAssignment.referee_role || '',
+      referee_role: editingAssignment.referee_role || 'arbitre_central',
       tatami_number: editingAssignment.tatami_number || null,
-      session_label: editingAssignment.session_label || '',
-      assignment_status: editingAssignment.assignment_status || 'assigned',
-      rotation_order: editingAssignment.rotation_order || 1,
-      notes: editingAssignment.notes || '',
+      assignment_status: editingAssignment.assignment_status || 'pending',
+      notes: [editingAssignment.referee_name, editingAssignment.session_label, editingAssignment.notes]
+        .filter(Boolean)
+        .join(' · '),
     };
 
     if (!isOnline && !editingAssignment.id) {

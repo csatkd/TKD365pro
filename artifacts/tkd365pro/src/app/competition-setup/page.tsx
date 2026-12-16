@@ -683,7 +683,6 @@ export default function CompetitionSetupPage() {
     try {
       const payload = {
         name: form.name.trim(),
-        type: form.discipline,
         comp_type: form.discipline,
         level: form.level,
         date_start: form.dateStart || null,
@@ -691,9 +690,7 @@ export default function CompetitionSetupPage() {
         registration_deadline: form.registrationDeadline || null,
         location: form.venue.trim() || null,
         city: form.city.trim() || null,
-        address: form.address.trim() || null,
         organizer: form.organizer.trim() || null,
-        description: form.description.trim() || null,
         capacity: form.globalCapacity ? parseInt(form.globalCapacity) : null,
         status: toDbStatus(form.status),
         is_public: form.isPublic,
@@ -702,9 +699,6 @@ export default function CompetitionSetupPage() {
         require_medical_cert: form.requireMedicalCert,
         require_licence: form.requireLicence,
         require_federal_insurance: form.requireFederalInsurance,
-        allow_late_registration: form.lateRegistrationAllowed,
-        late_registration_deadline: form.lateRegistrationAllowed && form.lateRegistrationDeadline
-          ? form.lateRegistrationDeadline : null,
         created_by: profile?.id ?? null,
       };
 
@@ -793,7 +787,6 @@ export default function CompetitionSetupPage() {
         }
         const payload = {
           name: form.name.trim(),
-          type: form.discipline,
           comp_type: form.discipline,
           level: form.level,
           date_start: form.dateStart || null,
@@ -801,9 +794,7 @@ export default function CompetitionSetupPage() {
           registration_deadline: form.registrationDeadline || null,
           location: form.venue.trim() || null,
           city: form.city.trim() || null,
-          address: form.address.trim() || null,
           organizer: form.organizer.trim() || null,
-          description: form.description.trim() || null,
           capacity: form.globalCapacity ? parseInt(form.globalCapacity) : null,
           status: toDbStatus(newStatus),
           is_public: newStatus === 'open' ? true : form.isPublic,
@@ -812,9 +803,6 @@ export default function CompetitionSetupPage() {
           require_medical_cert: form.requireMedicalCert,
           require_licence: form.requireLicence,
           require_federal_insurance: form.requireFederalInsurance,
-          allow_late_registration: form.lateRegistrationAllowed,
-          late_registration_deadline: form.lateRegistrationAllowed && form.lateRegistrationDeadline
-            ? form.lateRegistrationDeadline : null,
           created_by: profile?.id ?? null,
         };
         const { data: comp, error: compErr } = await supabase

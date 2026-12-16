@@ -384,7 +384,6 @@ export default function BoutScoresRecorderPage() {
         category: boutForm.category,
         stage: boutForm.stage,
         match_number: boutForm.match_number,
-        tatami_number: boutForm.tatami_number,
         athlete_red_name: boutForm.red_athlete,
         athlete_red_club: boutForm.red_club,
         athlete_blue_name: boutForm.blue_athlete,
@@ -395,9 +394,7 @@ export default function BoutScoresRecorderPage() {
         penalties_blue: boutForm.blue_penalties,
         winner_side: boutForm.winner_side,
         winner_name: boutForm.winner_name,
-        decision_type: boutForm.decision_type,
-        submitted_by: boutForm.referee_name || user?.email || 'Arbitre',
-        bout_status: boutForm.bout_status,
+        submitted_by: user?.id || null,
         notes: boutForm.notes,
         is_final: boutForm.is_final,
       };
@@ -448,14 +445,13 @@ export default function BoutScoresRecorderPage() {
     try {
       const payload = {
         competition_id: selectedCompId,
-        discipline: medalForm.discipline,
-        category: medalForm.category,
+        category_name: medalForm.category,
         athlete_name: medalForm.athlete_name,
-        club_name: medalForm.club_name,
-        rank: medalForm.rank,
-        final_score: medalForm.final_score,
-        published_by: medalForm.assigned_by || user?.email || 'Staff',
-        published_at: new Date().toISOString(),
+        athlete_club: medalForm.club_name,
+        final_rank: medalForm.rank,
+        total_score: medalForm.final_score,
+        recorded_by: user?.id || null,
+        recorded_at: new Date().toISOString(),
       };
       const { error } = await supabase.from('competition_final_results').insert(payload);
       if (error) throw error;

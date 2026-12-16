@@ -70,6 +70,15 @@ const BELT_OPTIONS = [
   '1er Dan', '2e Dan', '3e Dan', '4e Dan', '5e Dan', '6e Dan',
 ];
 
+function toBeltId(belt: string): string {
+  return belt.toLowerCase().trim().replace(/\s+/g, '').replace(/^([1-9])(?:er|e)?dan$/, '$1dan');
+}
+
+function toBeltLabel(belt: string): string {
+  const beltId = toBeltId(belt);
+  return BELT_OPTIONS.find((option) => toBeltId(option) === beltId) ?? belt;
+}
+
 const statusConfig: Record<AthleteStatus, { label: string; color: string; bg: string; icon: React.ElementType }> = {
   actif:    { label: 'Actif',    color: 'text-green-700', bg: 'bg-green-50 border border-green-200', icon: CheckCircle2 },
   inactif:  { label: 'Inactif',  color: 'text-navy-500',  bg: 'bg-slate-100 border border-slate-200', icon: Clock },
@@ -187,7 +196,10 @@ export default function AthleteManagementPage() {
     setLoading(true);
     const { data, error } = await supabase.from('athletes').select('*').order('name');
     if (error) addToast({ type: 'error', message: error.message });
-    else setAthletes((data as Athlete[]) || []);
+    else setAthletes(((data as Athlete[]) || []).map((athlete) => ({
+      ...athlete,
+      belt: toBeltLabel(athlete.belt),
+    })));
     setLoading(false);
   }, []);
 
@@ -220,7 +232,7 @@ export default function AthleteManagementPage() {
       license_no: registerForm.license_no.trim(),
       club: registerForm.club.trim(),
       ligue: registerForm.ligue.trim(),
-      belt: registerForm.belt,
+      belt: toBeltId(registerForm.belt),
       status: registerForm.status,
       age,
       gender: registerForm.gender,
@@ -262,7 +274,7 @@ export default function AthleteManagementPage() {
       license_no: editForm.license_no.trim(),
       club: editForm.club.trim(),
       ligue: editForm.ligue.trim(),
-      belt: editForm.belt,
+      belt: toBeltId(editForm.belt),
       status: editForm.status,
       age,
       gender: editForm.gender,
@@ -322,7 +334,7 @@ export default function AthleteManagementPage() {
         license_no: row.license_no || '',
         club: row.club || '',
         ligue: row.ligue || '',
-        belt: row.belt || 'Blanche',
+        belt: row.belt ? toBeltId(row.belt) : 'blanche',
         status: (row.status || 'actif') as AthleteStatus,
         age,
         gender,

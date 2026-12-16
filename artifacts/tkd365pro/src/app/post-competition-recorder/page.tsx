@@ -367,17 +367,34 @@ export default function PostCompetitionRecorderPage() {
       addToast('Veuillez remplir les champs obligatoires', 'error'); return;
     }
     setSaving(true);
+    const { data: registration, error: registrationError } = await supabase
+      .from('poomsae_registrations')
+      .select('id')
+      .eq('competition_id', poomsaeForm.competition_id)
+      .eq('athlete_name', poomsaeForm.athlete_name)
+      .eq('club_name', poomsaeForm.athlete_club)
+      .limit(1)
+      .maybeSingle();
+    if (registrationError || !registration) {
+      addToast(registrationError?.message || 'Inscription Poomsae introuvable pour cet athlète et ce club.', 'error');
+      setSaving(false);
+      return;
+    }
+    const scoreAccuracy = Number(poomsaeForm.accuracy_score) || 0;
+    const scorePresentation = Number(poomsaeForm.presentation_score) || 0;
+    const scoreTotal = scoreAccuracy + scorePresentation;
     const payload = {
+      registration_id: registration.id,
       competition_id: poomsaeForm.competition_id,
-      category: poomsaeForm.category,
-      stage: poomsaeForm.stage,
-      athlete_name: poomsaeForm.athlete_name,
-      club: poomsaeForm.athlete_club,
-      presentation_score: poomsaeForm.presentation_score,
-      accuracy_score: poomsaeForm.accuracy_score,
-      final_rank: poomsaeForm.final_rank || null,
-      medal: poomsaeForm.medal || null,
-      notes: poomsaeForm.notes,
+      round_number: 1,
+      score_accuracy: scoreAccuracy,
+      score_presentation: scorePresentation,
+      score_total: scoreTotal,
+      deductions: 0,
+      final_score: scoreTotal,
+      rank_position: poomsaeForm.final_rank || null,
+      judge_notes: poomsaeForm.notes,
+      recorded_by: user?.id || null,
     };
     const { error } = editingId
       ? await supabase.from('poomsae_scores').update(payload).eq('id', editingId)

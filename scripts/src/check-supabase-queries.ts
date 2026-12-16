@@ -147,23 +147,76 @@ function objectKeys(node: ts.Expression | undefined): string[] {
   return keys;
 }
 
+function directVariableDeclarations(scope: ts.Node): ts.VariableDeclaration[] {
+  const declarations: ts.VariableDeclaration[] = [];
+  const addStatement = (statement: ts.Statement) => {
+    if (ts.isVariableStatement(statement)) declarations.push(...statement.declarationList.declarations);
+  };
+
+  if (ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope)) {
+    scope.statements.forEach(addStatement);
+  } else if (ts.isCaseBlock(scope)) {
+    for (const clause of scope.clauses) clause.statements.forEach(addStatement);
+  } else if (
+    ts.isForStatement(scope) ||
+    ts.isForInStatement(scope) ||
+    ts.isForOfStatement(scope)
+  ) {
+    const initializer = scope.initializer;
+    if (initializer && ts.isVariableDeclarationList(initializer)) {
+      declarations.push(...initializer.declarations);
+    }
+  }
+  return declarations;
+}
+
+function findLocalVariableDeclaration(name: string, useSite: ts.Node): ts.VariableDeclaration | undefined {
+  for (let scope: ts.Node | undefined = useSite.parent; scope; scope = scope.parent) {
+    if (
+      ts.isSourceFile(scope) ||
+      ts.isBlock(scope) ||
+      ts.isModuleBlock(scope) ||
+      ts.isCaseBlock(scope) ||
+      ts.isForStatement(scope) ||
+      ts.isForInStatement(scope) ||
+      ts.isForOfStatement(scope)
+    ) {
+      const declaration = directVariableDeclarations(scope).find(
+        (item) => ts.isIdentifier(item.name) && item.name.text === name,
+      );
+      if (declaration) return declaration;
+    }
+  }
+  return undefined;
+}
+
 function extractWritePayload(
   node: ts.Expression | undefined,
+  useSite: ts.Node,
   cols: string[] = [],
   literalValues: [string, string][] = [],
+  seen = new Set<ts.VariableDeclaration>(),
 ): { cols: string[]; literalValues: [string, string][] } {
   if (!node) return { cols, literalValues };
-  const n = unwrap(node);
+  let n = unwrap(node);
+  if (ts.isIdentifier(n)) {
+    const declaration = findLocalVariableDeclaration(n.text, useSite);
+    if (!declaration?.initializer || seen.has(declaration)) return { cols, literalValues };
+    seen.add(declaration);
+    return extractWritePayload(declaration.initializer, declaration, cols, literalValues, seen);
+  }
   if (ts.isArrayLiteralExpression(n)) {
     for (const el of n.elements) {
       if (ts.isSpreadElement(el)) continue;
-      extractWritePayload(el as ts.Expression, cols, literalValues);
+      extractWritePayload(el as ts.Expression, useSite, cols, literalValues, seen);
     }
     return { cols, literalValues };
   }
   if (!ts.isObjectLiteralExpression(n)) return { cols, literalValues };
   for (const p of n.properties) {
-    if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+    if (ts.isSpreadAssignment(p)) {
+      extractWritePayload(p.expression, useSite, cols, literalValues, seen);
+    } else if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
       const key = p.name.text;
       cols.push(key);
       for (const val of extractStaticLiterals(p.initializer)) {
@@ -204,7 +257,7 @@ function buildProbe(table: string, fromCall: ts.CallExpression): Probe {
       const s = str(a0);
       select = s !== undefined ? cleanSelect(s) : "*";
     } else if (method === "insert" || method === "update" || method === "upsert") {
-      const { cols, literalValues } = extractWritePayload(a0);
+      const { cols, literalValues } = extractWritePayload(a0, call);
       writtenCols.push(...cols);
       for (const [c, v] of literalValues) {
         filters.push([c, `eq.${v}`]);

@@ -542,13 +542,13 @@ export default function FederationAdminDashboard() {
     if (!compForm.name.trim()) { showToast('Nom requis', 'error'); return; }
     const payload = {
       name: compForm.name.trim(),
-      competition_type: compForm.competition_type,
+      comp_type: compForm.competition_type,
       status: compForm.status,
       date_start: compForm.date_start || null,
       date_end: compForm.date_end || null,
       location: compForm.location || null,
       city: compForm.city || null,
-      max_participants: parseInt(compForm.max_participants) || 0,
+      capacity: parseInt(compForm.max_participants) || 0,
     };
     setLoading(true);
     if (compModal.editing) {
