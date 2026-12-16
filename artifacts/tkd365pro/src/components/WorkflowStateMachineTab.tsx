@@ -10,6 +10,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { PHASE_ORDER, PHASE_CONFIG, CompetitionPhase, CompetitionWorkflowStats, evaluateGuards, GuardCheck } from '@/lib/competitionStateMachine';
 import Icon from '@/components/ui/AppIcon';
+import { ROLE_LABELS, type AppRole } from '@/lib/rolePermissions';
 
 
 // ─── Icon map ─────────────────────────────────────────────────────────────────
@@ -231,6 +232,12 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
     ? entry.to_step
     : 'draft') as CompetitionPhase;
   const isForced = entry.metadata?.forced === true || entry.metadata?.phase_transition === true;
+  const forcedByRole = typeof entry.metadata?.forced_by_role === 'string'
+    ? entry.metadata.forced_by_role.trim()
+    : '';
+  const forcedRoleLabel = forcedByRole
+    ? ROLE_LABELS[forcedByRole as AppRole] ?? forcedByRole
+    : null;
 
   return (
     <div className="flex items-start gap-3 py-2.5 border-b border-slate-100 last:border-0">
@@ -244,7 +251,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           <PhaseBadge phase={toPhase} />
           {isForced && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-600 border border-red-200">
-              <Shield className="w-3 h-3" />Forcé
+              <Shield className="w-3 h-3" />Forcé{forcedRoleLabel && ` · ${forcedRoleLabel}`}
             </span>
           )}
         </div>
