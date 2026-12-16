@@ -34,13 +34,28 @@ interface Athlete {
   status: string;
 }
 
+type CheckinRole = 'athlete' | 'coach' | 'officiel';
+
+interface CheckinHolder {
+  id: string | null;
+  name: string;
+  license_no: string | null;
+  club: string | null;
+  belt: string | null;
+  status: string | null;
+  holder_role: CheckinRole;
+  badge_id: string | null;
+}
+
 interface CheckinRecord {
   id: string;
   athlete_id: string | null;
   athlete_name: string;
-  license_no: string;
+  license_no: string | null;
   club: string | null;
   belt: string | null;
+  holder_role: CheckinRole;
+  badge_id: string | null;
   checkin_method: string;
   checkin_at: string;
   checkout_at: string | null;
@@ -95,7 +110,7 @@ export default function EventCheckinPage() {
   const [searchLoading, setSearchLoading] = useState(false);
 
   // Verification modal
-  const [verifyAthlete, setVerifyAthlete] = useState<Athlete | null>(null);
+  const [verifyHolder, setVerifyHolder] = useState<CheckinHolder | null>(null);
   const [verifyMethod, setVerifyMethod] = useState<'qr' | 'manual'>('manual');
   const [verifyLoading, setVerifyLoading] = useState(false);
   const [verifyNotes, setVerifyNotes] = useState('');
@@ -187,10 +202,11 @@ export default function EventCheckinPage() {
       // Un QR de licence peut contenir directement le numéro.
     }
 
+    let scannedBadgeId: string | null = null;
     if (badgeToken || (!licenseNo && !athleteId)) {
       const { data: badge, error: badgeError } = await supabase
         .from('accreditation_badges')
-        .select('access_level, athlete_license, is_active, valid_from, valid_until')
+        .select('id, access_level, holder_name, athlete_license, club_name, is_active, valid_from, valid_until')
         .eq('qr_token', badgeToken || raw)
         .maybeSingle();
       if (badgeError) {
@@ -198,21 +214,40 @@ export default function EventCheckinPage() {
         return;
       }
       if (badge) {
-        if (badge.access_level !== 'athlete') {
-          toastError('Ce QR ne correspond pas à un badge d’athlète.');
+        if (!['athlete', 'coach', 'officiel'].includes(badge.access_level)) {
+          toastError('Seuls les badges d’athlète, de coach et d’officiel peuvent être pointés ici.');
           return;
         }
         if (!badge.is_active) {
-          toastError('Ce badge d’athlète est désactivé.');
+          toastError('Ce badge est désactivé.');
           return;
         }
         const now = Date.now();
         if (new Date(badge.valid_from).getTime() > now) {
-          toastError('Ce badge d’athlète n’est pas encore valide.');
+          toastError('Ce badge n’est pas encore valide.');
           return;
         }
         if (badge.valid_until && new Date(badge.valid_until).getTime() < now) {
-          toastError('Ce badge d’athlète a expiré.');
+          toastError('Ce badge a expiré.');
+          return;
+        }
+        scannedBadgeId = badge.id;
+        if (badge.access_level === 'coach' || badge.access_level === 'officiel') {
+          if (!badge.holder_name?.trim()) {
+            toastError('Ce badge ne contient pas de nom de titulaire.');
+            return;
+          }
+          setVerifyHolder({
+            id: null,
+            name: badge.holder_name,
+            license_no: null,
+            club: badge.club_name,
+            belt: null,
+            status: null,
+            holder_role: badge.access_level,
+            badge_id: badge.id,
+          });
+          setVerifyMethod('qr');
           return;
         }
         licenseNo = badge.athlete_license || '';
@@ -256,7 +291,16 @@ export default function EventCheckinPage() {
       toastError(`${data.name} n’est pas actif et ne peut pas être pointé.`);
       return;
     }
-    setVerifyAthlete(data);
+    setVerifyHolder({
+      id: data.id,
+      name: data.name,
+      license_no: data.license_no,
+      club: data.club,
+      belt: data.belt,
+      status: data.status,
+      holder_role: 'athlete',
+      badge_id: scannedBadgeId,
+    });
     setVerifyMethod('qr');
   }, [stopScanner, supabase, toastError]);
 
@@ -344,20 +388,23 @@ export default function EventCheckinPage() {
 
   // ─── Check-in Submission ─────────────────────────────────────────────────────
 
-  const handleCheckin = async (athlete: Athlete, method: 'qr' | 'manual') => {
+  const handleCheckin = async (holder: CheckinHolder, method: 'qr' | 'manual') => {
     if (!selectedEvent) {
       toastError("Veuillez sélectionner un événement d'abord.");
       return;
     }
     setVerifyLoading(true);
     try {
-      const { data: activeCheckin, error: duplicateCheckError } = await supabase
+      let duplicateQuery = supabase
         .from('event_checkins')
         .select('id')
         .eq('event_id', selectedEvent.id)
-        .eq('license_no', athlete.license_no)
         .eq('session_label', sessionLabel)
-        .is('checkout_at', null)
+        .is('checkout_at', null);
+      duplicateQuery = holder.holder_role === 'athlete'
+        ? duplicateQuery.eq('license_no', holder.license_no || '')
+        : duplicateQuery.eq('badge_id', holder.badge_id || '');
+      const { data: activeCheckin, error: duplicateCheckError } = await duplicateQuery
         .limit(1)
         .maybeSingle();
       if (duplicateCheckError) {
@@ -365,19 +412,21 @@ export default function EventCheckinPage() {
         return;
       }
       if (activeCheckin) {
-        toastError(`${athlete.name} est déjà présent(e) pour la session « ${sessionLabel} ».`);
-        setVerifyAthlete(null);
+        toastError(`${holder.name} est déjà présent(e) pour la session « ${sessionLabel} ».`);
+        setVerifyHolder(null);
         setVerifyNotes('');
         return;
       }
 
       const { error } = await supabase.from('event_checkins').insert({
         event_id: selectedEvent.id,
-        athlete_id: athlete.id,
-        license_no: athlete.license_no,
-        athlete_name: athlete.name,
-        club: athlete.club,
-        belt: athlete.belt,
+        athlete_id: holder.id,
+        license_no: holder.license_no,
+        athlete_name: holder.name,
+        club: holder.club,
+        belt: holder.belt,
+        holder_role: holder.holder_role,
+        badge_id: holder.badge_id,
         checkin_method: method,
         checkin_at: new Date().toISOString(),
         session_label: sessionLabel,
@@ -386,8 +435,8 @@ export default function EventCheckinPage() {
       });
       if (error) {
         if (error.code === '23505') {
-          toastError(`${athlete.name} vient d’être enregistré(e) depuis un autre poste pour la session « ${sessionLabel} ».`);
-          setVerifyAthlete(null);
+          toastError(`${holder.name} vient d’être enregistré(e) depuis un autre poste pour la session « ${sessionLabel} ».`);
+          setVerifyHolder(null);
           setVerifyNotes('');
           loadCheckins();
           return;
@@ -395,8 +444,8 @@ export default function EventCheckinPage() {
         toastError('Erreur lors de l\'enregistrement: ' + error.message);
         return;
       }
-      toastSuccess(`${athlete.name} enregistré(e) — ${sessionLabel}`);
-      setVerifyAthlete(null);
+      toastSuccess(`${holder.name} enregistré(e) — ${sessionLabel}`);
+      setVerifyHolder(null);
       setVerifyNotes('');
       setManualQuery('');
       setSearchResults([]);
@@ -676,7 +725,16 @@ export default function EventCheckinPage() {
                           onClick={() => {
                             stopScanner();
                             setVerifyMethod('manual');
-                            setVerifyAthlete(athlete);
+                            setVerifyHolder({
+                              id: athlete.id,
+                              name: athlete.name,
+                              license_no: athlete.license_no,
+                              club: athlete.club,
+                              belt: athlete.belt,
+                              status: athlete.status,
+                              holder_role: 'athlete',
+                              badge_id: null,
+                            });
                           }}
                           className="px-2.5 py-1 bg-primary-600 text-white text-xs rounded-lg hover:bg-primary-700 transition-colors"
                         >
@@ -737,7 +795,7 @@ export default function EventCheckinPage() {
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 border-b border-gray-100">
                     <tr>
-                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Athlète</th>
+                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Titulaire</th>
                       <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden sm:table-cell">Licence</th>
                       <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide hidden md:table-cell">Club</th>
                       <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 uppercase tracking-wide">Session</th>
@@ -757,6 +815,9 @@ export default function EventCheckinPage() {
                             </div>
                             <div>
                               <p className="font-medium text-gray-900">{c.athlete_name}</p>
+                              <span data-testid={`text-holder-role-${c.id}`} className="text-xs text-gray-500">
+                                {c.holder_role === 'coach' ? 'Coach' : c.holder_role === 'officiel' ? 'Officiel' : 'Athlète'}
+                              </span>
                               {c.belt && (
                                 <span className={`text-xs px-1.5 py-0.5 rounded-full ${BELT_COLORS[c.belt] || 'bg-gray-100 text-gray-600'}`}>
                                   {c.belt}
@@ -766,7 +827,9 @@ export default function EventCheckinPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3 text-gray-500 hidden sm:table-cell">
-                          <span className="flex items-center gap-1"><Hash className="w-3 h-3" />{c.license_no}</span>
+                          {c.license_no ? (
+                            <span className="flex items-center gap-1"><Hash className="w-3 h-3" />{c.license_no}</span>
+                          ) : '—'}
                         </td>
                         <td className="px-4 py-3 text-gray-500 hidden md:table-cell">{c.club || '—'}</td>
                         <td className="px-4 py-3">
@@ -825,14 +888,14 @@ export default function EventCheckinPage() {
       </div>
 
       {/* ── Verification Modal ── */}
-      {verifyAthlete && (
+      {verifyHolder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
             <div className="bg-primary-600 px-6 py-4 flex items-center justify-between">
               <h3 className="text-white font-semibold flex items-center gap-2">
-                <UserCheck className="w-5 h-5" /> Vérification Athlète
+                <UserCheck className="w-5 h-5" /> Vérification {verifyHolder.holder_role === 'coach' ? 'Coach' : verifyHolder.holder_role === 'officiel' ? 'Officiel' : 'Athlète'}
               </h3>
-              <button onClick={() => { setVerifyAthlete(null); setVerifyNotes(''); }} className="text-primary-200 hover:text-white transition-colors">
+              <button onClick={() => { setVerifyHolder(null); setVerifyNotes(''); }} className="text-primary-200 hover:text-white transition-colors">
                 <XCircle className="w-5 h-5" />
               </button>
             </div>
@@ -843,28 +906,37 @@ export default function EventCheckinPage() {
                   <User className="w-7 h-7 text-primary-600" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xl font-bold text-gray-900">{verifyAthlete.name}</h4>
+                  <h4 className="text-xl font-bold text-gray-900">{verifyHolder.name}</h4>
                   <div className="flex flex-wrap gap-2 mt-1">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${BELT_COLORS[verifyAthlete.belt] || 'bg-gray-100 text-gray-600'}`}>
-                      {verifyAthlete.belt}
+                    <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-indigo-100 text-indigo-700">
+                      {verifyHolder.holder_role === 'coach' ? 'Coach' : verifyHolder.holder_role === 'officiel' ? 'Officiel' : 'Athlète'}
                     </span>
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                      verifyAthlete.status === 'actif' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    }`}>
-                      {verifyAthlete.status}
-                    </span>
+                    {verifyHolder.belt && (
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${BELT_COLORS[verifyHolder.belt] || 'bg-gray-100 text-gray-600'}`}>
+                        {verifyHolder.belt}
+                      </span>
+                    )}
+                    {verifyHolder.status && (
+                      <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
+                        verifyHolder.status === 'actif' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                      }`}>
+                        {verifyHolder.status}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 bg-gray-50 rounded-xl p-4">
+              <div className={`grid ${verifyHolder.license_no ? 'grid-cols-2' : 'grid-cols-1'} gap-3 bg-gray-50 rounded-xl p-4`}>
+                {verifyHolder.license_no && (
                 <div>
                   <p className="text-xs text-gray-500 flex items-center gap-1 mb-0.5"><Hash className="w-3 h-3" />Licence</p>
-                  <p className="text-sm font-semibold text-gray-900">{verifyAthlete.license_no}</p>
+                  <p className="text-sm font-semibold text-gray-900">{verifyHolder.license_no}</p>
                 </div>
+                )}
                 <div>
                   <p className="text-xs text-gray-500 flex items-center gap-1 mb-0.5"><Building2 className="w-3 h-3" />Club</p>
-                  <p className="text-sm font-semibold text-gray-900">{verifyAthlete.club || '—'}</p>
+                  <p className="text-sm font-semibold text-gray-900">{verifyHolder.club || '—'}</p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 flex items-center gap-1 mb-0.5"><Award className="w-3 h-3" />Session</p>
@@ -876,10 +948,10 @@ export default function EventCheckinPage() {
                 </div>
               </div>
 
-              {verifyAthlete.status !== 'actif' && (
+              {verifyHolder.holder_role === 'athlete' && verifyHolder.status !== 'actif' && (
                 <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                   <AlertCircle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                  <p className="text-sm text-amber-700">Athlète non actif — statut: <strong>{verifyAthlete.status}</strong></p>
+                  <p className="text-sm text-amber-700">Athlète non actif — statut: <strong>{verifyHolder.status}</strong></p>
                 </div>
               )}
 
@@ -896,13 +968,13 @@ export default function EventCheckinPage() {
 
               <div className="flex gap-3 pt-2">
                 <button
-                  onClick={() => { setVerifyAthlete(null); setVerifyNotes(''); }}
+                  onClick={() => { setVerifyHolder(null); setVerifyNotes(''); }}
                   className="flex-1 px-4 py-2.5 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors"
                 >
                   Annuler
                 </button>
                 <button
-                  onClick={() => handleCheckin(verifyAthlete, verifyMethod)}
+                  onClick={() => handleCheckin(verifyHolder, verifyMethod)}
                   disabled={verifyLoading}
                   className="flex-1 px-4 py-2.5 bg-primary-600 text-white rounded-xl font-semibold hover:bg-primary-700 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
                 >
