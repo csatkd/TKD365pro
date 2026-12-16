@@ -359,6 +359,17 @@ if (result.error || result.status !== 0) {
 
 const checks = stdout.trim().split(/\r?\n/).filter(Boolean);
 const failed = checks.filter((line) => line.startsWith("FAIL|"));
+const expectedChecks = [
+  "passed weigh-in updates competition entry",
+  "passed weigh-in assigns Kyorugi category",
+  "failed weigh-in rejects competition entry",
+  "absent weigh-in rejects competition entry",
+  "empty-license weigh-in matches competition entry by athlete id",
+  "empty-license weigh-in matches Kyorugi entry by athlete id",
+  "all weigh-in test rows rolled back",
+];
+const observedLabels = new Set(checks.map((line) => line.split("|", 2)[1]));
+const missingChecks = expectedChecks.filter((label) => !observedLabels.has(label));
 const triggerFailureNotices = stderr
   .split(/\r?\n/)
   .filter((line) => /NOTICE:\s*(?:fn_sync_weigh_in_to_registration failed|Auto bracket assignment failed)/i.test(line))
@@ -372,6 +383,12 @@ for (const line of checks) {
 if (triggerFailureNotices.length) {
   console.error("Weigh-in trigger failure NOTICE:");
   for (const notice of triggerFailureNotices) console.error(notice);
+  process.exitCode = 1;
+}
+
+if (missingChecks.length) {
+  console.error("Required weigh-in sync checks were missing:");
+  for (const label of missingChecks) console.error(`- ${label}`);
   process.exitCode = 1;
 }
 
