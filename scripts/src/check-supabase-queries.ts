@@ -31,7 +31,7 @@ import ts from "typescript";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC_DIR = path.join(ROOT, "artifacts/tkd365pro/src");
 const BASELINE_PATH = path.join(ROOT, "scripts/supabase-query-baseline.json");
-const CONCURRENCY = 8;
+const CONCURRENCY = 2;
 // `.from()` receivers that are not Supabase tables (storage buckets, typed arrays…).
 const NON_DB_RECEIVERS = new Set(["Array", "Buffer", "Uint8Array", "Int8Array", "Set", "Map", "Object", "storage"]);
 
@@ -411,6 +411,22 @@ async function main() {
       }
     }),
   );
+
+  // Retry canceled probes after the main batch, when the database is no longer
+  // handling the full audit workload. Persistent timeouts remain visible.
+  const timedOut = entries.filter((entry) => entry.result?.code === "57014");
+  if (timedOut.length > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 750));
+    let retryIndex = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, timedOut.length) }, async () => {
+        while (retryIndex < timedOut.length) {
+          const entry = timedOut[retryIndex++];
+          entry.result = await runProbe(baseUrl, key, entry.probe);
+        }
+      }),
+    );
+  }
 
   const failures = entries
     .filter((e) => e.result)

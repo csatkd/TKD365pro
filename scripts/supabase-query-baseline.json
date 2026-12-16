@@ -5,5 +5,12 @@
     "code": "PGRST205",
     "message": "Could not find the table 'public.federation_club_assignment_audit' in the schema cache",
     "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-record-linking/page.tsx",
+    "table": "federation_record_link_audit",
+    "code": "42501",
+    "message": "permission denied for table federation_record_link_audit",
+    "count": 1
   }
 ]

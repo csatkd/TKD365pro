@@ -1,7 +1,9 @@
 // @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
+import { randomInt } from 'node:crypto';
 import { getSiteUrl } from '../../../requestContext';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { logger } from '../../../../lib/logger';
 
 // POST /api/staff/send-verification
 // Body: { staffId: string; email: string; staffName: string }
@@ -9,30 +11,27 @@ export async function POST(req: NextRequest) {
   try {
     const { staffId, email, staffName } = await req.json();
 
-    if (!staffId || !email) {
+    if (!staffId || typeof email !== 'string' || !email.trim()) {
       return NextResponse.json({ success: false, error: 'staffId and email are required' }, { status: 400 });
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(staffId))) {
+      return NextResponse.json({ success: false, error: 'Invalid staffId' }, { status: 400 });
     }
 
     const supabase = await createClient();
 
     // Generate a 6-digit numeric token
-    const token = Math.floor(100000 + Math.random() * 900000).toString();
+    const token = randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-    // Upsert verification record (one active token per staff member)
-    const { error: dbError } = await supabase
-      .from('staff_email_verifications')
-      .upsert(
-        {
-          staff_id: staffId,
-          email,
-          token,
-          verified_at: null,
-          expires_at: expiresAt,
-          created_at: new Date().toISOString(),
-        },
-        { onConflict: 'staff_id' }
-      );
+    // The database function atomically invalidates older codes and inserts this
+    // one while serializing concurrent sends for the same staff member.
+    const { error: dbError } = await supabase.rpc('issue_staff_email_verification', {
+      p_staff_id: staffId,
+      p_email: email.trim(),
+      p_token: token,
+      p_expires_at: expiresAt,
+    });
 
     if (dbError) throw dbError;
 
@@ -62,7 +61,7 @@ export async function POST(req: NextRequest) {
 
     if (emailError) {
       // Non-fatal: token is stored, email may be retried
-      console.error('Email send error:', emailError.message);
+      logger.warn('Staff verification email delivery failed');
       return NextResponse.json({
         success: true,
         emailSent: false,

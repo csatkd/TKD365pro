@@ -242,6 +242,11 @@ function EmailVerificationContent() {
         });
         const result = await res.json();
         if (!result.success) throw new Error(result.error || 'Échec de l\'envoi');
+        if (result.emailSent === false) {
+          setOtp(Array(OTP_LENGTH).fill(''));
+          toast.error(result.warning || "Le code a été renouvelé, mais l'e-mail n'a pas pu être envoyé. Réessayez.");
+          return;
+        }
 
         toast.success('Nouveau code envoyé !', {
           description: `Vérifiez votre boîte e-mail : ${email}`,
