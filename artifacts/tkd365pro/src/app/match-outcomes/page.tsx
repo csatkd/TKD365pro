@@ -358,7 +358,7 @@ export default function MatchOutcomesPage() {
       </head>
       <body>
         <h1>🥋 Résultats des Matchs</h1>
-        <p class="subtitle">TKD365 — Exporté le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} — ${filtered.length} résultat(s)</p>
+        <p class="subtitle">TKD365 — Exporté le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — ${filtered.length} résultat(s)</p>
         <table>
           <thead>
             <tr>

@@ -92,7 +92,7 @@ function daysUntil(dateStr: string | null): number | null {
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '—';
-  return new Date(dateStr).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return new Date(dateStr).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 // ─── Belt Badge ───────────────────────────────────────────────────────────────
@@ -1151,7 +1151,7 @@ function RenewalPaymentModal({ athlete, onClose, onRenewed, addToast }: RenewalP
               <div className="flex justify-between">
                 <span className="text-gray-500">Valide jusqu&apos;au</span>
                 <span className="font-semibold text-green-700">
-                  {new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                  {new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                 </span>
               </div>
             </div>

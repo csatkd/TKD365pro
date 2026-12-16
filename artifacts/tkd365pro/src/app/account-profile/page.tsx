@@ -174,11 +174,11 @@ export default function AccountProfilePage() {
     if (hrs < 24) return `il y a ${hrs}h`;
     const days = Math.floor(hrs / 24);
     if (days < 30) return `il y a ${days}j`;
-    return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
   function formatDate(iso: string) {
-    return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
+    return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
   }
 
   function getDeviceIcon(ua?: string) {

@@ -678,7 +678,7 @@ export default function PublicCompetitionResultsPage() {
                   <div className="font-semibold text-gray-800 text-sm leading-tight mb-1">{comp.name}</div>
                   <div className="flex items-center gap-1 text-xs text-gray-500 mb-1.5">
                     <Calendar size={11} />
-                    {comp.date_start ? new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
+                    {comp.date_start ? new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                   </div>
                   {comp.city && (
                     <div className="flex items-center gap-1 text-xs text-gray-400">

@@ -91,7 +91,7 @@ function getWeekDates(date: Date): Date[] {
 
 function formatDateFR(dateStr: string): string {
   const d = new Date(dateStr + 'T00:00:00');
-  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+  return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 // ─── Event Pill ───────────────────────────────────────────────────────────────

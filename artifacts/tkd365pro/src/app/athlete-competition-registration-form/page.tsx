@@ -108,7 +108,7 @@ const STEP_ORDER: Step[] = ['competition', 'discipline', 'category', 'documents'
 
 function formatDate(d: string) {
   if (!d) return '—';
-  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 // ─── File Upload Card ─────────────────────────────────────────────────────────

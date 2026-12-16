@@ -500,7 +500,7 @@ export default function AthleteCompetitionSelfRegistration() {
                       <h3 className="font-semibold text-slate-900">{b.competitionName}</h3>
                       <p className="text-sm text-slate-500 mt-0.5">{b.categoryName} — {b.weightCategory}</p>
                       <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5" />{b.competitionDate ? new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(b.competitionDate)) : '—'}
+                        <Calendar className="w-3.5 h-3.5" />{b.competitionDate ? new Date(b.competitionDate).toLocaleDateString('fr-FR') : '—'}
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-green-50 text-green-700">
@@ -527,7 +527,7 @@ export default function AthleteCompetitionSelfRegistration() {
                   </div>
                   {(b.matchDate || b.matchTime || b.ringNumber !== null) && (
                     <div className="flex items-center gap-4 mt-3 text-xs text-slate-500 flex-wrap">
-                      {b.matchDate && <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(b.matchDate))}</span>}
+                      {b.matchDate && <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{new Date(b.matchDate).toLocaleDateString('fr-FR')}</span>}
                       {b.matchTime && <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{b.matchTime}</span>}
                       {b.ringNumber !== null && <span className="flex items-center gap-1"><LayoutGrid className="w-3.5 h-3.5" />Tatami {b.ringNumber}</span>}
                     </div>
@@ -564,7 +564,7 @@ export default function AthleteCompetitionSelfRegistration() {
                           <p className="text-sm text-slate-500 mt-0.5">{reg.category_name || reg.weight_category || 'Catégorie non définie'}</p>
                           <div className="flex items-center gap-3 mt-2 flex-wrap">
                             <span className="flex items-center gap-1 text-xs text-slate-500">
-                              <Calendar className="w-3.5 h-3.5" />{reg.competition_date ? new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(reg.competition_date)) : '—'}
+                              <Calendar className="w-3.5 h-3.5" />{reg.competition_date ? new Date(reg.competition_date).toLocaleDateString('fr-FR') : '—'}
                             </span>
                             <span className="flex items-center gap-1 text-xs text-slate-500">
                               <MapPin className="w-3.5 h-3.5" />{reg.location || '—'}
@@ -679,7 +679,7 @@ export default function AthleteCompetitionSelfRegistration() {
                                   <div className="flex items-center gap-4 mt-2 flex-wrap">
                                     <span className="flex items-center gap-1.5 text-sm text-slate-500">
                                       <Calendar className="w-4 h-4 text-slate-400" />
-                                      {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(comp.date_start))}
+                                      {new Date(comp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                                     </span>
                                     <span className="flex items-center gap-1.5 text-sm text-slate-500">
                                       <MapPin className="w-4 h-4 text-slate-400" />{comp.venue}, {comp.city}
@@ -739,7 +739,7 @@ export default function AthleteCompetitionSelfRegistration() {
                     </div>
                     <div>
                       <h2 className="font-semibold text-slate-900">{selectedComp.name}</h2>
-                      <p className="text-sm text-slate-500">{new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(selectedComp.date_start))} — {selectedComp.venue}, {selectedComp.city}</p>
+                      <p className="text-sm text-slate-500">{new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} — {selectedComp.venue}, {selectedComp.city}</p>
                     </div>
                   </div>
                 </div>
@@ -887,7 +887,7 @@ export default function AthleteCompetitionSelfRegistration() {
                         </div>
                         <div>
                           <p className="text-slate-500">Date</p>
-                          <p className="font-medium text-slate-900">{new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(selectedComp.date_start))}</p>
+                          <p className="font-medium text-slate-900">{new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
                         </div>
                         <div>
                           <p className="text-slate-500">Lieu</p>

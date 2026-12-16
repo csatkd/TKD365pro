@@ -68,7 +68,7 @@ const SEVERITY_CONFIG = {
 function formatTs(ts: string) {
   const d = new Date(ts);
   return {
-    date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+    date: d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
     time: d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
   };
 }

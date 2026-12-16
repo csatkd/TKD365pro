@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
             if (!dryRun) {
               const formattedExpiry = expiryDate.toLocaleDateString('fr-FR', {
                 day: '2-digit',
-                month: '2-digit',
+                month: 'long',
                 year: 'numeric',
               });
 
@@ -211,7 +211,7 @@ export async function POST(req: NextRequest) {
             if (!dryRun) {
               const formattedExpiry = expiryDate.toLocaleDateString('fr-FR', {
                 day: '2-digit',
-                month: '2-digit',
+                month: 'long',
                 year: 'numeric',
               });
 

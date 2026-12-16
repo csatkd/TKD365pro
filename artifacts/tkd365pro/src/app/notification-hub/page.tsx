@@ -387,7 +387,7 @@ function DetailPanel({ notif, onClose, onArchive, onUnarchive, viewMode }: Detai
         <h2 className="text-base font-bold text-gray-900 leading-snug">{notif.title}</h2>
         <p className="text-xs text-gray-400 mt-1 flex items-center gap-1">
           <Clock size={11} />
-          {timeAgo(notif.createdAt)} · {new Date(notif.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+          {timeAgo(notif.createdAt)} · {new Date(notif.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
         </p>
       </div>
       <div className="p-5 space-y-4">

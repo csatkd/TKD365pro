@@ -690,7 +690,7 @@ export default function PostMatchFeedbackPage() {
                               </div>
                               <div className="flex-1">
                                 <p className={`text-xs font-medium ${step.done ? 'text-slate-800' : 'text-slate-400'}`}>{step.label}</p>
-                                {step.date && <p className="text-xs text-slate-400">{new Date(step.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</p>}
+                                {step.date && <p className="text-xs text-slate-400">{new Date(step.date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>}
                               </div>
                             </div>
                           ))}

@@ -479,7 +479,7 @@ export default function StageCertificatesPage() {
                                         </td>
                                         <td className="px-4 py-3 text-xs text-slate-500">
                                           {cert.sent_at
-                                            ? new Date(cert.sent_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                                            ? new Date(cert.sent_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
                                             : '—'}
                                         </td>
                                         <td className="px-4 py-3">

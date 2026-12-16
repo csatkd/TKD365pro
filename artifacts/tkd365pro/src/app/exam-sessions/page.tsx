@@ -855,7 +855,7 @@ export default function ExamSessionsPage() {
                       <p className="text-sm text-slate-500 mb-3">{selectedSession.description}</p>
                     )}
                     <div className="flex flex-wrap gap-4 text-sm text-slate-600">
-                      <span className="flex items-center gap-1.5"><Calendar size={14} className="text-indigo-400" />{new Date(selectedSession.exam_date).toLocaleDateString('fr-FR', { year: 'numeric', month: '2-digit', day: '2-digit' })}{selectedSession.exam_time && ` à ${selectedSession.exam_time}`}</span>
+                      <span className="flex items-center gap-1.5"><Calendar size={14} className="text-indigo-400" />{new Date(selectedSession.exam_date).toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}{selectedSession.exam_time && ` à ${selectedSession.exam_time}`}</span>
                       {selectedSession.location && <span className="flex items-center gap-1.5"><MapPin size={14} className="text-indigo-400" />{selectedSession.location}</span>}
                       <span className="flex items-center gap-1.5"><Users size={14} className="text-indigo-400" />{selectedSession.candidate_count || 0} / {selectedSession.max_candidates} candidats</span>
                       <span className="flex items-center gap-1.5"><Clock size={14} className="text-indigo-400" />Délai min. : {selectedSession.min_months_since_last_exam} mois</span>

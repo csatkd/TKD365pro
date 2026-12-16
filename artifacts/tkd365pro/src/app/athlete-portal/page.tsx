@@ -204,7 +204,7 @@ const MEDAL_COLORS: Record<string, { bg: string; text: string; border: string; l
 
 const formatDate = (d: string | null | undefined) => {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 const formatEventType = (t: string) => {

@@ -57,7 +57,7 @@ function fmt(n: number): string {
 
 function fmtDate(d: string | null): string {
   if (!d) return '—';
-  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function escapeCSV(val: unknown): string {
@@ -106,7 +106,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
 <body>
   <h1>${title}</h1>
   <h2>Vue Admin — Réconciliation Paiements par Compétition</h2>
-  <p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — TKD365 Pro</p>
+  <p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — TKD365 Pro</p>
   <table>
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>

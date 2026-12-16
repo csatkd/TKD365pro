@@ -718,7 +718,7 @@ function CreateModal({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         formationTitle: form.title.trim(),
         formationType:  form.type,
         startDate:      form.startDate
-          ? new Date(form.startDate).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+          ? new Date(form.startDate).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
           : form.startDate,
         location:       form.location.trim(),
         instructor:     form.instructor.trim(),

@@ -476,7 +476,7 @@ export default function FederationDirectorAppealsPage() {
         selectedDispute.competition_id,
         'hearing_scheduled',
         `Audience planifiée`,
-        `Date : ${new Date(form.hearing_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
+        `Date : ${new Date(form.hearing_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}`,
         { hearing_date: form.hearing_date }
       );
 
@@ -655,7 +655,7 @@ export default function FederationDirectorAppealsPage() {
     return matchSearch && matchTarget && matchTab;
   });
 
-  const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const fmtFull = (iso: string) => `${fmt(iso)} à ${fmtTime(iso)}`;
 

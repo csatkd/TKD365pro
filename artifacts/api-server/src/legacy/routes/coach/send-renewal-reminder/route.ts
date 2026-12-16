@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     const typeLabel = expiryType === 'licence' ? 'licence' : 'assurance';
     const formattedExpiry = new Date(expiryDate).toLocaleDateString('fr-FR', {
       day: '2-digit',
-      month: '2-digit',
+      month: 'long',
       year: 'numeric',
     });
 

@@ -185,13 +185,13 @@ export async function POST(req: NextRequest) {
     if (competition.discipline) details['Discipline'] = competition.discipline;
     if (competition.start_date) {
       details['Date de compétition'] = new Date(competition.start_date).toLocaleDateString('fr-FR', {
-        day: '2-digit', month: '2-digit', year: 'numeric',
+        day: '2-digit', month: 'long', year: 'numeric',
       });
     }
     if (competition.location) details['Lieu'] = competition.location;
     if (competition.registration_deadline && toPhase === 'open') {
       details['Date limite d\'inscription'] = new Date(competition.registration_deadline).toLocaleDateString('fr-FR', {
-        day: '2-digit', month: '2-digit', year: 'numeric',
+        day: '2-digit', month: 'long', year: 'numeric',
       });
     }
     if (notes) details['Note'] = notes;

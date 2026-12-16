@@ -100,7 +100,7 @@ function generatePDFContent(
   competitionCity: string | null,
   filterDiscipline: Discipline,
 ): string {
-  const dateStr = competitionDate ? new Date(competitionDate).toLocaleDateString('fr-FR', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '';
+  const dateStr = competitionDate ? new Date(competitionDate).toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
   const disciplineLabel = filterDiscipline === 'all' ? 'Toutes Disciplines' : filterDiscipline;
 
   const medalRow = (row: StandingRow | null, medalType: 'gold' | 'silver' | 'bronze') => {
@@ -215,7 +215,7 @@ function generatePDFContent(
 
       <!-- Footer -->
       <div style="margin-top:32px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
-        <span>Généré le ${new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+        <span>Généré le ${new Date().toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
         <span>TKD365 Pro — Classements Officiels</span>
         <span>Document officiel — Ne pas modifier</span>
       </div>

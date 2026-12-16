@@ -666,7 +666,7 @@ export default function NotificationsPage() {
                                 <span className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-600 bg-navy-100 text-navy-600">
                                   <Clock size={11} />
                                   {new Date(notif.createdAt).toLocaleDateString('fr-FR', {
-                                    day: '2-digit', month: '2-digit', year: 'numeric',
+                                    day: '2-digit', month: 'long', year: 'numeric',
                                     hour: '2-digit', minute: '2-digit',
                                   })}
                                 </span>

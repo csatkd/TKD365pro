@@ -546,7 +546,7 @@ export default function AthleteIndividualRecordPage() {
                                   {entry.competition_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar size={10} />
-                                      {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(entry.competition_date))}
+                                      {new Date(entry.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                                     </span>
                                   )}
                                   {entry.category && <span>{entry.category}</span>}
@@ -698,7 +698,7 @@ export default function AthleteIndividualRecordPage() {
                                   {entry.exam_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar size={10} />
-                                      {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(entry.exam_date))}
+                                      {new Date(entry.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                                     </span>
                                   )}
                                   {entry.certified_by && <span>Certifié par : {entry.certified_by}</span>}
@@ -789,7 +789,7 @@ export default function AthleteIndividualRecordPage() {
                                   {r.last_competition_date && (
                                     <span className="flex items-center gap-1">
                                       <Calendar size={10} />
-                                      {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(r.last_competition_date))}
+                                      {new Date(r.last_competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                                     </span>
                                   )}
                                 </div>

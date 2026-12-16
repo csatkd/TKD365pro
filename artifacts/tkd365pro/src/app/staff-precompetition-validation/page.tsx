@@ -396,7 +396,7 @@ export default function StaffPrecompetitionValidation() {
                       className={`w-full text-left px-4 py-3 text-sm hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 ${c.id === selectedCompetitionId ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-700'}`}
                     >
                       <div className="font-medium">{c.name}</div>
-                      <div className="text-xs text-slate-400 mt-0.5">{c.date_start ? new Date(c.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : ''} · {c.status}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">{c.date_start ? new Date(c.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''} · {c.status}</div>
                     </button>
                   ))}
                 </div>

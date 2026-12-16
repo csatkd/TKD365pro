@@ -213,7 +213,7 @@ function buildSchedulePDF(comp: Competition, scheduleRows: ScheduleRow[]): strin
     ${tables}
     <div class="footer">
       <div class="footer-left">${FED_BRAND.website}<br/>Document officiel — Ne pas reproduire sans autorisation</div>
-      <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
+      <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
   </body></html>`;
@@ -260,7 +260,7 @@ function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
     ${tables}
     <div class="footer">
       <div class="footer-left">${FED_BRAND.website}<br/>Brackets générés automatiquement — Seeding par grade & catégorie</div>
-      <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
+      <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
   </body></html>`;
@@ -312,7 +312,7 @@ function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): strin
     ${tables}
     <div class="footer">
       <div class="footer-left">${FED_BRAND.website}<br/>Classement officiel — Seeding par grade & catégorie</div>
-      <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</div>
+      <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
   </body></html>`;

@@ -158,13 +158,13 @@ const STAFF_ROLES: FederationRole[] = ['federation', 'ligue', 'club', 'coach', '
 
 function fmtDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   } catch { return iso; }
 }
 
 function fmtDateTime(iso: string): string {
   try {
-    return new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   } catch { return iso; }
 }
 

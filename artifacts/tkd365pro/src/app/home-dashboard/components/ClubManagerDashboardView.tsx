@@ -35,7 +35,7 @@ const typeColors: Record<string, string> = {
 function formatDate(d: string | null): string {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
   } catch {
     return d;
   }

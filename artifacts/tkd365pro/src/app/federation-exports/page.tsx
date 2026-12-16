@@ -261,7 +261,7 @@ function downloadPDF(
     </div>
     <div class="header-right">
       TKD365 — Fédération<br/>
-      Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+      Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
     </div>
   </div>
   <table>

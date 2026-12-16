@@ -621,7 +621,7 @@ export default function CompetitionRegistrationSubmission() {
                                   <div className="flex items-center gap-4 mt-2 flex-wrap">
                                     <span className="flex items-center gap-1.5 text-sm text-slate-500">
                                       <Calendar className="w-4 h-4 text-slate-400" />
-                                      {new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                      {new Date(comp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                                     </span>
                                     <span className="flex items-center gap-1.5 text-sm text-slate-500">
                                       <MapPin className="w-4 h-4 text-slate-400" />{comp.venue}, {comp.city}
@@ -741,7 +741,7 @@ export default function CompetitionRegistrationSubmission() {
                       </div>
                       <div>
                         <p className="font-semibold text-slate-900 text-sm">{selectedComp.name}</p>
-                        <p className="text-xs text-slate-500">{new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</p>
+                        <p className="text-xs text-slate-500">{new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                       </div>
                     </div>
                     {activeAthlete && (
@@ -1048,7 +1048,7 @@ export default function CompetitionRegistrationSubmission() {
                       <div className="grid sm:grid-cols-2 gap-3 text-sm">
                         <div><p className="text-slate-500">Nom</p><p className="font-medium text-slate-900">{selectedComp.name}</p></div>
                         <div><p className="text-slate-500">Discipline</p><p className="font-medium text-slate-900">{selectedComp.comp_type}</p></div>
-                        <div><p className="text-slate-500">Date</p><p className="font-medium text-slate-900">{new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</p></div>
+                        <div><p className="text-slate-500">Date</p><p className="font-medium text-slate-900">{new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
                         <div><p className="text-slate-500">Lieu</p><p className="font-medium text-slate-900">{selectedComp.venue}, {selectedComp.city}</p></div>
                       </div>
                     </div>

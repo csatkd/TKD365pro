@@ -135,7 +135,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   const tableRows = rows.map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`).join('');
   const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>${title}</title>
   <style>body{font-family:Arial,sans-serif;font-size:10px;margin:20px;color:#1e293b}h1{font-size:15px;margin-bottom:4px}p.meta{font-size:9px;color:#64748b;margin-bottom:14px}table{width:100%;border-collapse:collapse}th{background:#f1f5f9;text-align:left;padding:5px 7px;border:1px solid #cbd5e1;font-size:9px;text-transform:uppercase;letter-spacing:.05em}td{padding:4px 7px;border:1px solid #e2e8f0}tr:nth-child(even) td{background:#f8fafc}@media print{body{margin:0}}</style>
-  </head><body><h1>${title}</h1><p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })} — TKD365</p>
+  </head><body><h1>${title}</h1><p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365</p>
   <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table>
   <script>window.onload=()=>{window.print()}<\/script></body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
@@ -794,7 +794,7 @@ export default function CompetitionPaymentManagementPage() {
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                                   <span className="flex items-center gap-1 text-xs text-slate-500">
                                     <CalendarDays className="w-3.5 h-3.5" />
-                                    {comp.competition_date ? new Date(comp.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'}
+                                    {comp.competition_date ? new Date(comp.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : '—'}
                                   </span>
                                   <span className="flex items-center gap-1 text-xs text-slate-500">
                                     <Building2 className="w-3.5 h-3.5" />

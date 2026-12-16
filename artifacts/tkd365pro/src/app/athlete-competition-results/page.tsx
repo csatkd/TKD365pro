@@ -105,8 +105,8 @@ function generateCertificateHTML(cert: CertificateLog): string {
   const medal = cert.medal ? MEDAL_CONFIG[cert.medal as keyof typeof MEDAL_CONFIG] : null;
   const rankSuffix = cert.final_rank === 1 ? 'er' : 'ème';
   const dateStr = cert.sent_at
-    ? new Date(cert.sent_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    : new Date(cert.queued_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    ? new Date(cert.sent_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+    : new Date(cert.queued_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -563,7 +563,7 @@ export default function AthleteCompetitionResultsPage() {
                               <div className="flex items-center gap-3 mt-0.5">
                                 <span className="flex items-center gap-1 text-xs text-slate-500">
                                   <Calendar className="w-3 h-3" />
-                                  {new Date(meta.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                  {new Date(meta.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                                 </span>
                                 {meta.competition_city && (
                                   <span className="flex items-center gap-1 text-xs text-slate-500">
@@ -782,7 +782,7 @@ export default function AthleteCompetitionResultsPage() {
                                 <div className="font-medium text-navy-900 text-sm">{h.competition_name}</div>
                                 {h.competition_date && (
                                   <div className="text-xs text-slate-400">
-                                    {new Date(h.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                    {new Date(h.competition_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                                   </div>
                                 )}
                               </td>

@@ -521,7 +521,7 @@ export default function PersonalAccountPage() {
                         <p className="text-sm font-medium text-slate-700">
                           {profile?.createdAt
                             ? new Date(profile.createdAt).toLocaleDateString('fr-FR', {
-                                day: '2-digit', month: '2-digit', year: 'numeric',
+                                day: 'numeric', month: 'long', year: 'numeric',
                               })
                             : '—'}
                         </p>
@@ -813,7 +813,7 @@ export default function PersonalAccountPage() {
                         <p className="text-sm font-semibold text-slate-800">
                           {affiliationData?.joinedAt
                             ? new Date(affiliationData.joinedAt).toLocaleDateString('fr-FR', {
-                                day: '2-digit', month: '2-digit', year: 'numeric',
+                                day: 'numeric', month: 'long', year: 'numeric',
                               })
                             : '—'}
                         </p>

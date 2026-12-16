@@ -89,7 +89,7 @@ const RENEWAL_LABELS: Record<string, string> = {
 function formatDate(d: string | null | undefined) {
   if (!d) return '—';
   try {
-    return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d));
+    return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   } catch {
     return d;
   }
@@ -99,7 +99,7 @@ function formatDateTime(d: string | null | undefined) {
   if (!d) return '—';
   try {
     return new Date(d).toLocaleString('fr-FR', {
-      day: '2-digit', month: '2-digit', year: 'numeric',
+      day: '2-digit', month: 'short', year: 'numeric',
       hour: '2-digit', minute: '2-digit',
     });
   } catch {

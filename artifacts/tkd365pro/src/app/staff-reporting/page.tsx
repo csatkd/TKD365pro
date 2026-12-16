@@ -69,7 +69,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
 </head>
 <body>
   <h1>${title}</h1>
-  <p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}${dateRange ? ` — Période : ${dateRange}` : ''} — TKD365</p>
+  <p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}${dateRange ? ` — Période : ${dateRange}` : ''} — TKD365</p>
   <table>
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>

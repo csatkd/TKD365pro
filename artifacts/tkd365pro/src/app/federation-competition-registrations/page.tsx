@@ -504,7 +504,7 @@ export default function FederationCompetitionRegistrationsPage() {
                 </div>
                 <div className="flex items-center gap-1 text-xs text-gray-500">
                   <CalendarDays size={11} />
-                  <span>{new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}</span>
+                  <span>{new Date(comp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
                   <span className="mx-1">·</span>
                   <Building2 size={11} />
                   <span>{comp.city}</span>

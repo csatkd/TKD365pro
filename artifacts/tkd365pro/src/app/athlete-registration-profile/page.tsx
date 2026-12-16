@@ -334,7 +334,7 @@ export default function AthleteRegistrationProfile() {
   const formatDate = (d: string) => {
     if (!d) return '—';
     const dt = new Date(d);
-    return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return dt.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   // ─── Render ───────────────────────────────────────────────────────────────

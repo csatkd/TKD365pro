@@ -619,7 +619,7 @@ function ConflictsPanel({ session, conflicts, onResolve, onRefresh, refreshing }
                   <p className="text-xs text-slate-700 mt-0.5">{conflict.description}</p>
                   {conflict.conflict_date && (
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Date : {new Date(conflict.conflict_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                      Date : {new Date(conflict.conflict_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                     </p>
                   )}
                 </div>
@@ -987,7 +987,7 @@ export default function ExamPlannerToolsPage() {
                         </div>
                         <div className="flex items-center gap-3 mt-1 flex-wrap">
                           <span className="flex items-center gap-1 text-xs text-slate-500">
-                            <Calendar size={11} /> {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                            <Calendar size={11} /> {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                           </span>
                           {session.location && <span className="flex items-center gap-1 text-xs text-slate-500"><MapPin size={11} /> {session.location}</span>}
                           <span className="flex items-center gap-1 text-xs text-slate-500">
@@ -1055,7 +1055,7 @@ export default function ExamPlannerToolsPage() {
                           </div>
                           <div className="flex items-center gap-3 mt-1 flex-wrap">
                             <span className="flex items-center gap-1 text-xs text-slate-500">
-                              <Calendar size={11} /> {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                              <Calendar size={11} /> {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                             </span>
                             {session.location && <span className="flex items-center gap-1 text-xs text-slate-500"><MapPin size={11} /> {session.location}</span>}
                           </div>

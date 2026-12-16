@@ -92,7 +92,7 @@ async function exportToPDF(competition: Competition, standings: CategoryStanding
   doc.setFont('helvetica', 'normal');
   doc.text(competition.name, pageW / 2, 21, { align: 'center' });
   doc.setFontSize(9);
-  const dateStr = new Date(competition.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const dateStr = new Date(competition.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
   doc.text(`${dateStr}${competition.city ? ' — ' + competition.city : ''}`, pageW / 2, 28, { align: 'center' });
 
   // ── Medal summary bar ──

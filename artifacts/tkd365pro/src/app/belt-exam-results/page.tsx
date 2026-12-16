@@ -526,7 +526,7 @@ export default function BeltExamResultsPage() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-400 mt-1">
-                          {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                          {new Date(session.exam_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                           {session.location ? ` — ${session.location}` : ''}
                         </p>
                       </button>
@@ -777,7 +777,7 @@ export default function BeltExamResultsPage() {
                     {selectedSession.results_published && selectedSession.results_published_at && (
                       <div className="p-4 border-t border-slate-100 bg-emerald-50/50 flex items-center gap-2 text-xs text-emerald-700">
                         <CheckCircle2 size={14} />
-                        Résultats publiés le {new Date(selectedSession.results_published_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        Résultats publiés le {new Date(selectedSession.results_published_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </div>
                     )}
                   </div>

@@ -638,7 +638,7 @@ export default function StaffRegistrationReviewPage() {
                           </div>
                           {entry.weigh_in_at && (
                             <p className="text-xs text-gray-400 mt-2">
-                              Pesée effectuée le {new Date(entry.weigh_in_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              Pesée effectuée le {new Date(entry.weigh_in_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                             </p>
                           )}
                         </div>
@@ -769,7 +769,7 @@ export default function StaffRegistrationReviewPage() {
                       {/* Already reviewed info */}
                       {!isPending && entry.reviewed_at && (
                         <p className="text-xs text-gray-400">
-                          Décision prise le {new Date(entry.reviewed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                          Décision prise le {new Date(entry.reviewed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                         </p>
                       )}
                     </div>

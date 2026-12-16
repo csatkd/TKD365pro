@@ -77,7 +77,7 @@ const STATUS_CONFIG = {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function formatDate(iso: string) {
   const d = new Date(iso);
-  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 function formatTime(iso: string) {
   const d = new Date(iso);
@@ -85,7 +85,7 @@ function formatTime(iso: string) {
 }
 function formatFull(iso: string) {
   const d = new Date(iso);
-  return d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();

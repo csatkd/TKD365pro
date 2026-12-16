@@ -706,7 +706,7 @@ export default function KyorugiFinalResultsPage() {
                 <div>
                   <p className="font-semibold text-slate-800">{activeComp.name}</p>
                   <p className="text-xs text-slate-500">
-                    {new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(activeComp.date_start))}
+                    {new Date(activeComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                     {activeComp.city ? ` — ${activeComp.city}` : ''}
                   </p>
                 </div>

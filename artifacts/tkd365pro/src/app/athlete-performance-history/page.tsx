@@ -118,7 +118,7 @@ const STATUS_CONFIG: Record<string, { label: string; icon: React.ReactNode; cls:
 
 function fmt(d: string | null | undefined) {
   if (!d) return '—';
-  try { return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(d)); }
+  try { return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }); }
   catch { return d; }
 }
 

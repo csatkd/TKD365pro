@@ -40,7 +40,7 @@ function buildLicenseCertificateHtml(params: {
 }): string {
   const { fullName, licenceNo, targetBelt, clubName, examDate, sessionTitle, location, siteUrl } = params;
   const formattedDate = new Date(examDate).toLocaleDateString('fr-FR', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
+    day: '2-digit', month: 'long', year: 'numeric',
   });
   const year = new Date().getFullYear();
 

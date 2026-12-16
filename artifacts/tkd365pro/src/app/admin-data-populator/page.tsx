@@ -527,7 +527,7 @@ export default function AdminDataPopulatorPage() {
               ) : (
                 runLogs.map((log) => {
                   const d = new Date(log.created_at);
-                  const dateStr = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                  const dateStr = d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
                   const timeStr = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
                   return (
                     <div key={log.id} className="flex items-center gap-4 px-5 py-3 hover:bg-gray-50 transition-colors">

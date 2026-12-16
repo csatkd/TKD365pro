@@ -701,7 +701,7 @@ export default function EnrolledAthletesOverviewPage() {
                         </td>
                         <td className="px-4 py-3 text-xs text-slate-400">
                           {new Date(athlete.enrolled_at).toLocaleDateString('fr-FR', {
-                            day: '2-digit', month: '2-digit', year: 'numeric'
+                            day: '2-digit', month: 'short', year: 'numeric'
                           })}
                         </td>
                       </tr>

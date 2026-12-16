@@ -122,7 +122,7 @@ function getFirstDayOfMonth(year: number, month: number) {
 }
 function formatDateFR(dateStr: string): string {
   let d = new Date(dateStr + 'T00:00:00');
-  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 function formatDateShort(dateStr: string): string {
   let d = new Date(dateStr + 'T00:00:00');

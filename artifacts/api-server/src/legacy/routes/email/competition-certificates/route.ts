@@ -61,8 +61,8 @@ function buildCertificateHtml(params: {
 
   const year = new Date().getFullYear();
   const formattedDate = competitionDate
-    ? new Date(competitionDate).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    : new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    ? new Date(competitionDate).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+    : new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 
   const medalCfg = medal ? MEDAL_LABELS[medal] : null;
 

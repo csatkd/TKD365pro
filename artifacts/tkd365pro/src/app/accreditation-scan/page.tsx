@@ -55,7 +55,7 @@ const ACCESS_LABELS: Record<AccessLevel, string> = {
   volontaire: 'Volontaire', media: 'Média', vip: 'VIP', jury: 'Jury',
 };
 const BADGE_FIELDS = 'id, holder_name, holder_email, access_level, competition_id, competition_name, is_active, valid_from, valid_until, zone_access, scan_count, last_scanned_at, notes, category_name, tatami_number, schedule_time, athlete_license, club_name';
-const dateTime = (value: string) => new Intl.DateTimeFormat('fr-CI', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(value));
+const dateTime = (value: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 export default function AccreditationScanPage() {
   const { user } = useAuth();

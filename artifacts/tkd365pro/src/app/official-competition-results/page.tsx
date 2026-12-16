@@ -501,7 +501,7 @@ export default function OfficialCompetitionResultsPage() {
                 <p className="text-slate-400 text-xs uppercase tracking-widest font-semibold mb-1">Résultats Officiels</p>
                 <h2 className="text-xl font-bold" style={{ fontFamily: 'DM Sans, sans-serif' }}>{activeComp.name}</h2>
                 <p className="text-slate-300 text-sm mt-0.5">
-                  {new Date(activeComp.date_start).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                  {new Date(activeComp.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                   {activeComp.city && ` · ${activeComp.city}`}
                 </p>
               </div>
