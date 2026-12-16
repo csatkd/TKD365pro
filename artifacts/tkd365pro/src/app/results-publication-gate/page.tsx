@@ -1303,7 +1303,7 @@ export default function ResultsPublicationGatePage() {
                                   </td>
                                   <td className="px-4 py-3 text-xs text-gray-500">
                                     {entry.sent_at
-                                      ? new Date(entry.sent_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                                      ? new Date(entry.sent_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
                                       : <span className="text-gray-300">—</span>}
                                   </td>
                                 </tr>

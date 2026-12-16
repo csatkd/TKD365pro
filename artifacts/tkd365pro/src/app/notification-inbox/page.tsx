@@ -145,7 +145,7 @@ function timeAgo(iso: string): string {
   const days = Math.floor(hrs / 24);
   if (days === 1) return 'hier';
   if (days < 7)   return `il y a ${days} jours`;
-  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function formatFullDate(iso: string): string {

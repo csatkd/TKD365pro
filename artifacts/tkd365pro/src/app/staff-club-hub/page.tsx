@@ -938,7 +938,7 @@ export default function StaffClubHubPage() {
                             <div className="flex items-center gap-2">
                               <span className="text-xs px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full">{msg.channel}</span>
                               <span className="text-xs text-slate-400">
-                                {new Date(msg.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                {new Date(msg.created_at).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               </span>
                             </div>
                           </div>

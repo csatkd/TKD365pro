@@ -102,7 +102,7 @@ function fmtDate(d: string | null | undefined): string {
 function fmtDateTime(d: string | null | undefined): string {
   if (!d) return '—';
   try {
-    return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   } catch {
     return d;
   }

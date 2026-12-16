@@ -88,7 +88,7 @@ function formatTime(dateStr: string): string {
   if (diffMins < 60) return `${diffMins}min`;
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return 'Hier';
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function getConversationName(conv: Conversation, currentUserId: string): string {
@@ -556,7 +556,7 @@ function ThreadView({ conversation, currentUserId, onBack, onArchive, onNewMessa
                   <div className="flex items-center gap-3 my-2">
                     <div className="flex-1 h-px bg-slate-100" />
                     <span className="text-xs text-slate-400 font-medium px-2">
-                      {new Date(msg.created_at).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                      {new Date(msg.created_at).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
                     </span>
                     <div className="flex-1 h-px bg-slate-100" />
                   </div>

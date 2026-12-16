@@ -804,7 +804,7 @@ export default function AthleteCompetitionResultsPage() {
                                 </div>
                               </td>
                               <td className="py-3 px-3 text-right text-xs text-slate-400">
-                                {new Date(h.snapshot_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                                {new Date(h.snapshot_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                               </td>
                             </tr>
                           );

@@ -847,13 +847,13 @@ export default function TiragesAuSortPage() {
                             {draw?.generatedAt && (
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3 h-3" />
-                                {new Date(draw.generatedAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                {new Date(draw.generatedAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               </span>
                             )}
                             {draw?.publishedAt && (
                               <span className="flex items-center gap-1 text-green-600">
                                 <Globe className="w-3 h-3" />
-                                Publié {new Date(draw.publishedAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                Publié {new Date(draw.publishedAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                               </span>
                             )}
                           </div>

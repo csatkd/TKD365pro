@@ -1089,11 +1089,11 @@ function BatchSchedulingPanel({ templates }: { templates: CredentialTemplate[] }
 
                     <div className="flex items-center gap-3 mt-2 flex-wrap">
                       <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                        <Calendar size={9} /> Prochain: {new Date(job.next_run).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        <Calendar size={9} /> Prochain: {new Date(job.next_run).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </span>
                       {job.last_run && (
                         <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                          <Clock size={9} /> Dernier: {new Date(job.last_run).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                          <Clock size={9} /> Dernier: {new Date(job.last_run).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                         </span>
                       )}
                       <span className="text-[10px] text-gray-400 flex items-center gap-1">
@@ -1267,7 +1267,7 @@ function BatchSchedulingPanel({ templates }: { templates: CredentialTemplate[] }
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-gray-800 truncate">{log.job}</p>
                   <p className="text-[10px] text-gray-400">
-                    {new Date(log.time).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    {new Date(log.time).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                     {' · '}{log.count} doc(s) · {log.mode === 'email' ? 'Email' : 'Téléchargement'} · {log.duration}
                   </p>
                 </div>

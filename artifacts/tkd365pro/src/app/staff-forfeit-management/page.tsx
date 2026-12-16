@@ -827,7 +827,7 @@ export default function StaffForfeitManagement() {
                         {/* Actions */}
                         <div className="flex flex-col items-end gap-2 flex-shrink-0">
                           <span className="text-xs text-slate-400">
-                            {new Date(forfeit.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                            {new Date(forfeit.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                           <div className="flex items-center gap-1.5">
                             {!forfeit.bracket_advanced && forfeit.opponent_name && (

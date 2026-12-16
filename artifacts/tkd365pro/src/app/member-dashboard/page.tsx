@@ -103,7 +103,7 @@ function fmtDate(d: string | null | undefined): string {
 
 function fmtDateTime(d: string | null | undefined): string {
   if (!d) return '—';
-  return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 const REG_STATUS: Record<string, { label: string; bg: string; icon: React.ReactNode }> = {
@@ -778,7 +778,7 @@ export default function MemberDashboardPage() {
                               {new Date(a.time_slot_start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                             </div>
                             <div className="text-xs text-gray-400">
-                              {new Date(a.time_slot_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                              {new Date(a.time_slot_start).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                             </div>
                           </>
                         ) : (

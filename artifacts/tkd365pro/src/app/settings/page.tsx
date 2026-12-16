@@ -175,7 +175,13 @@ export default function PersonalSettingsPage() {
       setNotif((prev) => ({ ...prev, ...prefs }));
       if (prefs.theme) setTheme(prefs.theme);
       if (prefs.email_optin) setEmailOptin((prev) => ({ ...prev, ...prefs.email_optin }));
-      if (prefs.export_defaults) setExportDefaults((prev) => ({ ...prev, ...prefs.export_defaults }));
+      if (prefs.export_defaults) {
+        setExportDefaults((prev) => ({
+          ...prev,
+          ...prefs.export_defaults,
+          date_format: 'DD/MM/YYYY',
+        }));
+      }
     }
   }, [profile]);
 
@@ -857,11 +863,9 @@ export default function PersonalSettingsPage() {
                   {/* Date format */}
                   <div>
                     <label className="block text-xs font-700 uppercase tracking-widest text-navy-400 mb-3">Format de date</label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 gap-2.5 max-w-xs">
                       {[
                         { value: 'DD/MM/YYYY', label: 'JJ/MM/AAAA', example: '16/04/2026' },
-                        { value: 'MM/DD/YYYY', label: 'MM/JJ/AAAA', example: '04/16/2026' },
-                        { value: 'YYYY-MM-DD', label: 'ISO 8601', example: '2026-04-16' },
                       ].map((df) => (
                         <button
                           key={df.value}

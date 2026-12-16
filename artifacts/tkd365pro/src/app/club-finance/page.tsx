@@ -549,7 +549,7 @@ export default function ClubFinancePage() {
                           return (
                             <tr key={tx.id} className="hover:bg-slate-50 transition-colors">
                               <td className="px-6 py-3 text-slate-600 whitespace-nowrap">
-                                {new Date(tx.transaction_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
+                                {new Date(tx.transaction_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}
                               </td>
                               <td className="px-4 py-3 text-slate-800 font-medium max-w-xs truncate">{tx.label}</td>
                               <td className="px-4 py-3">

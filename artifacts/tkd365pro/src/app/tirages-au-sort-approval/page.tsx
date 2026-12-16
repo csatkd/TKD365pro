@@ -386,7 +386,7 @@ function DrawCard({
                     <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
                       <p className="text-xs text-slate-400 mb-0.5">Date de révision</p>
                       <p className="text-sm font-semibold text-slate-700">
-                        {new Date(item.reviewed_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        {new Date(item.reviewed_at).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </p>
                     </div>
                   )}

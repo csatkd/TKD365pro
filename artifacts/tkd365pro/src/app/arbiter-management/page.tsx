@@ -344,8 +344,8 @@ function AvailabilityCalendar({
                       ) : <span className="text-slate-400 text-xs">—</span>}
                     </td>
                     <td className="py-3 px-3 text-slate-600 text-xs">{comp?.name ?? '—'}</td>
-                    <td className="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">{new Date(slot.date_start).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-                    <td className="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">{new Date(slot.date_end).toLocaleString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td className="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">{new Date(slot.date_start).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td className="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">{new Date(slot.date_end).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
                     <td className="py-3 px-3"><AvailabilityBadge status={slot.status} /></td>
                     <td className="py-3 px-3">
                       <button onClick={() => onDeleteSlot(slot.id)} className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors">

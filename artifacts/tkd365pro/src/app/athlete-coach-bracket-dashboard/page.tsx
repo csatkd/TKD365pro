@@ -986,7 +986,7 @@ function MatchRow({ match: m, showResult = false }: { match: ScheduledMatch; sho
             <span>Ring {m.ring_number}</span>
           </div>
           <p className="text-xs font-semibold text-slate-600">{fmtTime(m.match_time)}</p>
-          <p className="text-xs text-slate-400">{m.match_date ? new Date(m.match_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }) : '—'}</p>
+          <p className="text-xs text-slate-400">{m.match_date ? new Date(m.match_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}</p>
         </div>
       </div>
     </div>

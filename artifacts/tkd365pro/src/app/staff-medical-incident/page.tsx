@@ -772,7 +772,7 @@ export default function StaffMedicalIncidentPage() {
                         </div>
                         <div className="text-right flex-shrink-0">
                           <p className="text-xs text-slate-400">
-                            {new Date(incident.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}
+                            {new Date(incident.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                           </p>
                           <p className="text-xs text-slate-400">
                             {new Date(incident.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}

@@ -99,7 +99,7 @@ function formatTime(dateStr: string): string {
   if (diffMins < 60) return `${diffMins}min`;
   if (diffHours < 24) return `${diffHours}h`;
   if (diffDays === 1) return 'Hier';
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+    return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 function formatFullTime(dateStr: string): string {
@@ -604,7 +604,7 @@ export default function FederationDirectMessagingPage() {
   // Group messages by date
   const groupedMessages: { date: string; messages: Message[] }[] = [];
   messages.forEach((msg) => {
-    const dateKey = new Date(msg.created_at).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const dateKey = new Date(msg.created_at).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const last = groupedMessages[groupedMessages.length - 1];
     if (last && last.date === dateKey) {
       last.messages.push(msg);

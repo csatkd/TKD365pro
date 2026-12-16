@@ -121,7 +121,7 @@ function formatTime(dateStr: string): string {
   if (diffMins < 60) return `il y a ${diffMins}min`;
   if (diffHours < 24) return `il y a ${diffHours}h`;
   if (diffDays === 1) return 'Hier';
-  return date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function getInitials(name: string): string {

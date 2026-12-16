@@ -140,7 +140,7 @@ function ItemModal({ item, onClose }: { item: CalendarItem; onClose: () => void 
             <span>
               {formatDateFR(item.date)}
               {item.endDate && item.endDate !== item.date && (
-                <> — {new Date(item.endDate + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</>
+                <> — {new Date(item.endDate + 'T00:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</>
               )}
             </span>
           </div>

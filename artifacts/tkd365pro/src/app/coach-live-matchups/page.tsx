@@ -680,7 +680,7 @@ export default function CoachLiveMatchupsPage() {
             {selectedComp && (
               <div className="flex items-center gap-1.5 text-xs text-slate-400 shrink-0">
                 <Calendar size={11} />
-                {selectedComp.date_start ? new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : ''}
+                {selectedComp.date_start ? new Date(selectedComp.date_start).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : ''}
               </div>
             )}
           </div>

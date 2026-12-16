@@ -639,7 +639,7 @@ export default function AthleteComprehensiveProfilePage() {
                             <div className={`w-2 h-2 rounded-full shrink-0 ${a.attended ? 'bg-green-500' : 'bg-red-400'}`} />
                             <div className="flex-1 min-w-0">
                               <p className="text-xs font-500 text-navy-700 truncate">{sessionData?.title ?? 'Séance'}</p>
-                              <p className="text-[10px] text-slate-400">{sessionData?.session_type ?? ''} · {new Date(a.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}</p>
+                              <p className="text-[10px] text-slate-400">{sessionData?.session_type ?? ''} · {new Date(a.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
                             </div>
                             {a.attended && perfCfg && (
                               <span className={`text-[10px] font-600 px-1.5 py-0.5 rounded-full ${perfCfg.bg} ${perfCfg.color}`}>

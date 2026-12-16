@@ -148,7 +148,7 @@ function timeSince(iso: string) {
   if (diff < 60) return `il y a ${diff}s`;
   if (diff < 3600) return `il y a ${Math.floor(diff / 60)}min`;
   if (diff < 86400) return `il y a ${Math.floor(diff / 3600)}h`;
-  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────

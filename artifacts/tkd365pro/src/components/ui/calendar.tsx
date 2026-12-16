@@ -36,7 +36,7 @@ function Calendar({
       captionLayout={captionLayout}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString('default', { month: 'short' }),
+          date.toLocaleString('fr-FR', { month: 'short' }),
         ...formatters,
       }}
       classNames={{
