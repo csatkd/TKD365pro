@@ -111,9 +111,6 @@ const DISPLAY_SETTINGS_KEYS = [
   { key: 'comp_display_show_participants', label: 'Afficher la liste des participants', type: 'boolean', desc: 'Rendre la liste des participants visible au public' },
   { key: 'comp_display_show_schedule', label: 'Afficher le programme', type: 'boolean', desc: 'Publier le programme des combats/passages' },
   { key: 'comp_display_logo_on_scoreboard', label: 'Logo sur le tableau d\'affichage', type: 'boolean', desc: 'Afficher le logo de la fédération sur le scoreboard' },
-  { key: 'comp_display_club_logos_scoreboard', label: 'Logos des clubs sur les scoreboards', type: 'boolean', desc: 'Afficher ou masquer les logos des clubs sur les tableaux de score' },
-  { key: 'comp_display_club_logos_palmares', label: 'Logos des clubs sur les palmarès', type: 'boolean', desc: 'Afficher ou masquer les logos des clubs dans les palmarès' },
-  { key: 'comp_display_club_logos_rankings', label: 'Logos des clubs sur les classements', type: 'boolean', desc: 'Afficher ou masquer les logos des clubs dans les classements' },
   { key: 'comp_display_theme', label: 'Thème d\'affichage', type: 'select', desc: 'Thème visuel pour les écrans publics', options: ['Classique', 'Moderne', 'Sombre', 'Fédération'] },
   { key: 'comp_display_lang', label: 'Langue d\'affichage par défaut', type: 'select', desc: 'Langue principale pour les affichages publics', options: ['Français', 'Arabe', 'Anglais', 'Bilingue FR/AR'] },
 ];
@@ -483,10 +480,7 @@ export default function CompetitionSettingsPage() {
         if (!(s.key in map)) map[s.key] = s.type === 'boolean' ? 'false' : s.type === 'number' ? '0' : '';
       });
       DISPLAY_SETTINGS_KEYS.forEach(s => {
-        if (!(s.key in map)) {
-          const defaultValue = s.key.startsWith('comp_display_club_logos_') ? 'true' : 'false';
-          map[s.key] = s.type === 'boolean' ? defaultValue : s.type === 'select' ? (s.options?.[0] || '') : '';
-        }
+        if (!(s.key in map)) map[s.key] = s.type === 'boolean' ? 'false' : s.type === 'select' ? (s.options?.[0] || '') : '';
       });
       setSettings(map);
       setSettingsIds(idMap);
@@ -746,9 +740,6 @@ export default function CompetitionSettingsPage() {
                       { label: 'Scores en direct', active: settings['comp_display_show_scores'] === 'true' },
                       { label: 'Classements', active: settings['comp_display_show_rankings'] === 'true' },
                       { label: 'Participants', active: settings['comp_display_show_participants'] === 'true' },
-                      { label: 'Logos scoreboard', active: settings['comp_display_club_logos_scoreboard'] === 'true' },
-                      { label: 'Logos palmarès', active: settings['comp_display_club_logos_palmares'] === 'true' },
-                      { label: 'Logos classements', active: settings['comp_display_club_logos_rankings'] === 'true' },
                     ].map(item => (
                       <div key={item.label} className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-600 ${item.active ? 'bg-green-50 border-green-200 text-green-700' : 'bg-navy-50 border-navy-200 text-navy-500'}`}>
                         {item.active ? <CheckCircle2 size={12} /> : <X size={12} />}

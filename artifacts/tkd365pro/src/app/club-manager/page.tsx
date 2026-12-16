@@ -1,12 +1,11 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import { Users, DollarSign, ClipboardList, BarChart2, Search, RefreshCw, CheckCircle2, Clock, XCircle, TrendingUp, Shield, Filter, Building2, Pencil, Save, X, Plus, Trash2, Phone, Mail, MapPin, Calendar, Award, FileText, Upload } from 'lucide-react';
+import { Users, DollarSign, ClipboardList, BarChart2, Search, RefreshCw, CheckCircle2, Clock, XCircle, TrendingUp, Shield, Filter, Building2, Pencil, Save, X, Plus, Trash2, Phone, Mail, MapPin, Calendar, Award, FileText,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import ClubLogo from '@/components/ClubLogo';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
@@ -176,7 +175,6 @@ export default function ClubManagerPage() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileDraft, setProfileDraft] = useState<Partial<ClubProfile>>({});
   const [savingProfile, setSavingProfile] = useState(false);
-  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   // Members
   const [members, setMembers] = useState<ClubMember[]>([]);
@@ -202,18 +200,12 @@ export default function ClubManagerPage() {
 
   const fetchClubProfile = useCallback(async () => {
     if (!profile?.clubId) {
-      if (profile?.role === 'club') {
-        setClubProfile(null);
-        return;
-      }
       // Try to find club by user profile
-      if (profile?.role === 'ligue' && !profile.ligueId) {
-        setClubProfile(null);
-        return;
-      }
-      let clubQuery = supabase.from('clubs').select('*');
-      if (profile?.role === 'ligue') clubQuery = clubQuery.eq('ligue_id', profile.ligueId);
-      const { data } = await clubQuery.order('name').limit(1).maybeSingle();
+      const { data } = await supabase
+        .from('clubs')
+        .select('*')
+        .limit(1)
+        .single();
       if (data) setClubProfile(data as ClubProfile);
       return;
     }
@@ -224,7 +216,7 @@ export default function ClubManagerPage() {
       .single();
     if (error && error.code !== 'PGRST116') addToast({ type: 'error', message: error.message });
     if (data) setClubProfile(data as ClubProfile);
-  }, [profile?.clubId, profile?.ligueId, profile?.role]);
+  }, [profile?.clubId]);
 
   const fetchMembers = useCallback(async () => {
     const query = supabase
@@ -374,60 +366,6 @@ export default function ClubManagerPage() {
       addToast({ type: 'success', message: 'Profil du club mis à jour' });
       setEditingProfile(false);
       fetchClubProfile();
-    }
-  };
-
-  const uploadClubLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !clubProfile?.id) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 3 * 1024 * 1024 || file.size === 0) {
-      addToast({ type: 'error', message: 'Choisissez un logo PNG, JPEG ou WebP de 3 Mo maximum.' });
-      return;
-    }
-
-    setUploadingLogo(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error('Votre session a expiré. Reconnectez-vous.');
-      const response = await fetch(`/api/storage/club-logos/${clubProfile.id}`, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          'Content-Type': file.type,
-        },
-        body: file,
-      });
-      const savedLogo = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(savedLogo.error || 'Le logo n’a pas pu être enregistré.');
-
-      setClubProfile(current => current ? { ...current, logo_url: savedLogo.objectPath } : current);
-      addToast({ type: 'success', message: 'Logo du club mis à jour.' });
-    } catch (error: any) {
-      addToast({ type: 'error', message: error?.message || 'Erreur lors du téléversement du logo.' });
-    } finally {
-      setUploadingLogo(false);
-    }
-  };
-
-  const removeClubLogo = async () => {
-    if (!clubProfile?.id || !window.confirm('Retirer le logo de ce club ?')) return;
-    setUploadingLogo(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error('Votre session a expiré. Reconnectez-vous.');
-      const response = await fetch(`/api/storage/club-logos/${clubProfile.id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || 'Le logo n’a pas pu être retiré.');
-      setClubProfile(current => current ? { ...current, logo_url: null } : current);
-      addToast({ type: 'success', message: 'Logo du club retiré.' });
-    } catch (error: any) {
-      addToast({ type: 'error', message: error?.message || 'Erreur lors du retrait du logo.' });
-    } finally {
-      setUploadingLogo(false);
     }
   };
 
@@ -689,31 +627,29 @@ export default function ClubManagerPage() {
                   <p className="text-navy-400 text-sm mt-1">Votre compte n'est pas encore associé à un club.</p>
                 </div>
               ) : editingProfile ? (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {[
-                      { label: 'Nom du Club', field: 'name' as const, type: 'text' },
-                      { label: 'Ville', field: 'city' as const, type: 'text' },
-                      { label: 'Région / Ligue', field: 'region' as const, type: 'text' },
-                      { label: 'Adresse', field: 'address' as const, type: 'text' },
-                      { label: 'Téléphone', field: 'phone' as const, type: 'text' },
-                      { label: 'Email', field: 'email' as const, type: 'email' },
-                      { label: 'Site Web', field: 'website' as const, type: 'url' },
-                      { label: 'Année de Fondation', field: 'founded_year' as const, type: 'number' },
-                      { label: 'Président', field: 'president_name' as const, type: 'text' },
-                      { label: 'Entraîneur Principal', field: 'coach_name' as const, type: 'text' },
-                      { label: 'Statut', field: 'status' as const, type: 'text' },
-                      { label: 'N° Licence', field: 'license_number' as const, type: 'text' },
-                    ].map(({ label, field, type }) => (
-                      <div key={field}>
-                        <label className="block text-xs font-600 text-navy-600 mb-1.5">{label}</label>
-                        <input type={type}
-                          value={(profileDraft[field] as string) || ''}
-                          onChange={e => setProfileDraft(p => ({ ...p, [field]: type === 'number' ? parseInt(e.target.value) || null : e.target.value }))}
-                          className={inputClass} />
-                      </div>
-                    ))}
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {[
+                    { label: 'Nom du Club', field: 'name' as const, type: 'text' },
+                    { label: 'Ville', field: 'city' as const, type: 'text' },
+                    { label: 'Région / Ligue', field: 'region' as const, type: 'text' },
+                    { label: 'Adresse', field: 'address' as const, type: 'text' },
+                    { label: 'Téléphone', field: 'phone' as const, type: 'text' },
+                    { label: 'Email', field: 'email' as const, type: 'email' },
+                    { label: 'Site Web', field: 'website' as const, type: 'url' },
+                    { label: 'Année de Fondation', field: 'founded_year' as const, type: 'number' },
+                    { label: 'Président', field: 'president_name' as const, type: 'text' },
+                    { label: 'Entraîneur Principal', field: 'coach_name' as const, type: 'text' },
+                    { label: 'Statut', field: 'status' as const, type: 'text' },
+                    { label: 'N° Licence', field: 'license_number' as const, type: 'text' },
+                  ].map(({ label, field, type }) => (
+                    <div key={field}>
+                      <label className="block text-xs font-600 text-navy-600 mb-1.5">{label}</label>
+                      <input type={type}
+                        value={(profileDraft[field] as string) || ''}
+                        onChange={e => setProfileDraft(p => ({ ...p, [field]: type === 'number' ? parseInt(e.target.value) || null : e.target.value }))}
+                        className={inputClass} />
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -739,41 +675,6 @@ export default function ClubManagerPage() {
                       <p className="text-sm font-600 text-navy-800">{value || '—'}</p>
                     </div>
                   ))}
-                </div>
-              )}
-
-              {clubProfile && (
-                <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-navy-100 bg-navy-50/50 p-4">
-                  <ClubLogo
-                    logoUrl={clubProfile.logo_url}
-                    clubName={clubProfile.name}
-                    className="h-16 w-16 text-navy-400 bg-white"
-                  />
-                  <div className="min-w-[180px] flex-1">
-                    <p className="text-sm font-700 text-navy-800">Logo du club</p>
-                    <p className="mt-1 text-xs text-navy-500">PNG, JPEG ou WebP — 3 Mo maximum. Il sera visible sur les écrans activés.</p>
-                  </div>
-                  <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary-600 px-3 py-2 text-sm font-600 text-white hover:bg-primary-700 ${uploadingLogo ? 'pointer-events-none opacity-60' : ''}`}>
-                    <Upload size={14} />
-                    {uploadingLogo ? 'Traitement...' : clubProfile.logo_url ? 'Changer' : 'Ajouter'}
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      className="sr-only"
-                      disabled={uploadingLogo}
-                      onChange={uploadClubLogo}
-                    />
-                  </label>
-                  {clubProfile.logo_url && (
-                    <button
-                      type="button"
-                      onClick={removeClubLogo}
-                      disabled={uploadingLogo}
-                      className="inline-flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm font-600 text-red-700 hover:bg-red-50 disabled:opacity-60"
-                    >
-                      <Trash2 size={14} /> Retirer
-                    </button>
-                  )}
                 </div>
               )}
 

@@ -3,8 +3,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy, RefreshCw, Filter, Zap, Users, Award } from 'lucide-react';
-import ClubLogo from '@/components/ClubLogo';
-import { findClubLogoByName, useClubLogoDirectory, useClubLogoDisplay } from '@/hooks/useClubLogoDisplay';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -74,8 +72,6 @@ function LiveDot({ active }: { active: boolean }) {
 
 export default function ClubMedalLeaderboardPage() {
   const supabase = createClient();
-  const showClubLogos = useClubLogoDisplay('palmares');
-  const clubLogos = useClubLogoDirectory();
   const mountedRef = useRef(true);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
@@ -450,10 +446,7 @@ export default function ClubMedalLeaderboardPage() {
                         <RankBadge rank={entry.rank_position} />
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          {showClubLogos && <ClubLogo logoUrl={(entry.club_id && clubLogos.byId[entry.club_id]) || findClubLogoByName(clubLogos, entry.club_name)} clubName={entry.club_name} className="h-8 w-8 text-gray-400" />}
-                          <div className="font-semibold text-gray-900">{entry.club_name}</div>
-                        </div>
+                        <div className="font-semibold text-gray-900">{entry.club_name}</div>
                       </td>
                       <td className="px-3 py-3 text-center">
                         <span className={`text-lg font-bold ${entry.gold_medals > 0 ? 'text-yellow-600' : 'text-gray-300'}`}>
@@ -496,8 +489,7 @@ export default function ClubMedalLeaderboardPage() {
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <RankBadge rank={entry.rank_position} />
-                    {showClubLogos && <ClubLogo logoUrl={(entry.club_id && clubLogos.byId[entry.club_id]) || findClubLogoByName(clubLogos, entry.club_name)} clubName={entry.club_name} className="h-10 w-10 text-gray-400" />}
-                    <div className="min-w-0">
+                    <div>
                       <div className="font-semibold text-gray-900">{entry.club_name}</div>
                       <div className="text-xs text-gray-500">{entry.athletes_count} athlète{entry.athletes_count > 1 ? 's' : ''} · {entry.total_points} pts</div>
                     </div>

@@ -3,8 +3,6 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Monitor, RefreshCw, Zap, Maximize2, Minimize2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useDebouncedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
-import ClubLogo from '@/components/ClubLogo';
-import { findClubLogoByName, useClubLogoDirectory, useClubLogoDisplay } from '@/hooks/useClubLogoDisplay';
 
 interface TatamiSession {
   id: string;
@@ -36,8 +34,6 @@ const CACHE_KEY = 'tatami_sessions';
 
 export default function ScoreboardPage() {
   const supabase = createClient();
-  const showClubLogos = useClubLogoDisplay('scoreboard');
-  const clubLogos = useClubLogoDirectory();
   const [sessions, setSessions] = useState<TatamiSession[]>(() => getCachedTable<TatamiSession>(CACHE_KEY) ?? []);
   const [selectedTatami, setSelectedTatami] = useState<string>('all');
   const [loading, setLoading] = useState(false);
@@ -190,10 +186,7 @@ export default function ScoreboardPage() {
                   <div className="text-center">
                     <div className="text-red-400 text-sm font-800 uppercase tracking-widest mb-3">🔴 ROUGE</div>
                     <div className="text-white font-700 text-2xl mb-1 truncate">{session.red_athlete || 'Athlète Rouge'}</div>
-                    <div className="mb-6 flex flex-col items-center gap-2 text-white/40">
-                      {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(clubLogos, session.red_club)} clubName={session.red_club || 'Club Rouge'} className="h-10 w-10 text-white/60" />}
-                      <span className="text-base">{session.red_club}</span>
-                    </div>
+                    <div className="text-white/40 text-base mb-6">{session.red_club}</div>
                     <div className={`text-9xl font-900 font-mono leading-none ${redLeads ? 'text-red-300' : 'text-white'}`}>{session.red_score}</div>
                     {session.red_gam_jeom > 0 && (
                       <div className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-900/50 border border-red-500/30">
@@ -225,10 +218,7 @@ export default function ScoreboardPage() {
                   <div className="text-center">
                     <div className="text-blue-400 text-sm font-800 uppercase tracking-widest mb-3">🔵 BLEU</div>
                     <div className="text-white font-700 text-2xl mb-1 truncate">{session.blue_athlete || 'Athlète Bleu'}</div>
-                    <div className="mb-6 flex flex-col items-center gap-2 text-white/40">
-                      {showClubLogos && <ClubLogo logoUrl={findClubLogoByName(clubLogos, session.blue_club)} clubName={session.blue_club || 'Club Bleu'} className="h-10 w-10 text-white/60" />}
-                      <span className="text-base">{session.blue_club}</span>
-                    </div>
+                    <div className="text-white/40 text-base mb-6">{session.blue_club}</div>
                     <div className={`text-9xl font-900 font-mono leading-none ${blueLeads ? 'text-blue-300' : 'text-white'}`}>{session.blue_score}</div>
                     {session.blue_gam_jeom > 0 && (
                       <div className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-900/50 border border-blue-500/30">
