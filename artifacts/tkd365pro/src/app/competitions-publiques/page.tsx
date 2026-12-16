@@ -87,7 +87,7 @@ const liveStreams: LiveStream[] = [
 
 const typeConfig: Record<CompType, { icon: React.ElementType; color: string; bg: string; border: string; accent: string; label: string }> = {
   Kyorugi: { icon: Swords,  color: 'text-orange-700', bg: 'bg-orange-50',  border: 'border-orange-200', accent: 'bg-orange-500', label: 'Kyorugi' },
-  Poomsae: { icon: Star,    color: 'text-navy-700',   bg: 'bg-navy-50',    border: 'border-navy-200',   accent: 'bg-navy-600',   label: 'Poomsae' },
+  Poomsae: { icon: Star,    color: 'text-purple-700', bg: 'bg-purple-50',  border: 'border-purple-200', accent: 'bg-purple-500', label: 'Poomsae' },
   Casse:   { icon: Layers,  color: 'text-green-700',  bg: 'bg-green-50',   border: 'border-green-200',  accent: 'bg-green-600',  label: 'Casse' },
 };
 
@@ -416,7 +416,7 @@ function ScoreboardOverlay() {
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-0">
               {/* Red */}
               <div className={`px-3 py-3 text-center ${redLeads ? 'bg-red-950/60' : 'bg-red-950/20'}`}>
-                <div className="text-red-400 text-xs font-700 uppercase tracking-wider mb-1">Rouge</div>
+                <div className="text-red-400 text-xs font-700 uppercase tracking-wider mb-1">🔴 Rouge</div>
                 <div className="text-white text-xs font-600 truncate mb-1">{session.red_athlete || '—'}</div>
                 <div className={`text-4xl font-900 font-mono leading-none ${redLeads ? 'text-red-300' : 'text-white'}`}>
                   {session.red_score}
@@ -438,7 +438,7 @@ function ScoreboardOverlay() {
 
               {/* Blue */}
               <div className={`px-3 py-3 text-center ${blueLeads ? 'bg-blue-950/60' : 'bg-blue-950/20'}`}>
-                <div className="text-blue-400 text-xs font-700 uppercase tracking-wider mb-1">Bleu</div>
+                <div className="text-blue-400 text-xs font-700 uppercase tracking-wider mb-1">🔵 Bleu</div>
                 <div className="text-white text-xs font-600 truncate mb-1">{session.blue_athlete || '—'}</div>
                 <div className={`text-4xl font-900 font-mono leading-none ${blueLeads ? 'text-blue-300' : 'text-white'}`}>
                   {session.blue_score}
@@ -604,7 +604,7 @@ export default function CompetitionsPubliquesPage() {
 
   if (dbLoading) {
     return (
-      <div className="min-h-screen fitkd-page">
+      <div className="min-h-screen bg-slate-50">
         <TopBar />
         <div className="flex items-center justify-center h-64 gap-2 text-slate-400">
           <div className="w-6 h-6 border-2 border-slate-200 border-t-orange-500 rounded-full animate-spin" />
@@ -615,7 +615,7 @@ export default function CompetitionsPubliquesPage() {
   }
 
   return (
-    <div className="min-h-screen fitkd-page">
+    <div className="min-h-screen bg-slate-50">
       <TopBar />
 
       {/* Hero */}

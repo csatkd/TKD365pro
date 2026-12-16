@@ -355,14 +355,14 @@ export default function StaffPrecompetitionValidation() {
 
   if (guardLoading) {
     return (
-      <div className="min-h-screen fitkd-page flex items-center justify-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen fitkd-page">
+    <div className="min-h-screen bg-slate-50">
       <TopBar />
 
       {/* Toast */}
@@ -378,12 +378,12 @@ export default function StaffPrecompetitionValidation() {
         </div>
       )}
 
-      <div className="max-w-4xl mx-auto px-4 py-8 fitkd-enter">
+      <div className="max-w-4xl mx-auto px-4 py-8">
 
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl gradient-navy flex items-center justify-center shadow">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow">
               <ClipboardList className="w-5 h-5 text-white" />
             </div>
             <div>
@@ -408,7 +408,7 @@ export default function StaffPrecompetitionValidation() {
             <div className="relative">
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
-                className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 hover:border-primary-400 transition-colors"
+                className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 hover:border-blue-400 transition-colors"
               >
                 <span className="font-medium">
                   {selectedCompetition ? selectedCompetition.name : 'Sélectionner une compétition'}
@@ -421,7 +421,7 @@ export default function StaffPrecompetitionValidation() {
                     <button
                       key={c.id}
                       onClick={() => { setSelectedCompetitionId(c.id); setShowDropdown(false); setValidated(false); setGoNoGo(null); setChecks(prev => prev.map(ch => ({ ...ch, status: 'idle' as CheckStatus, detail: 'Sélectionnez une compétition pour vérifier' }))); }}
-                      className={`w-full text-left px-4 py-3 text-sm hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 ${c.id === selectedCompetitionId ? 'bg-orange-50 text-orange-800 font-medium' : 'text-slate-700'}`}
+                      className={`w-full text-left px-4 py-3 text-sm hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 ${c.id === selectedCompetitionId ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-700'}`}
                     >
                       <div className="font-medium">{c.name}</div>
                       <div className="text-xs text-slate-400 mt-0.5">{c.date_start ? new Date(c.date_start).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''} · {c.status}</div>
@@ -435,7 +435,7 @@ export default function StaffPrecompetitionValidation() {
           <button
             onClick={runValidation}
             disabled={validating || !selectedCompetitionId}
-            className="mt-4 w-full flex items-center justify-center gap-2 px-5 py-3 gradient-orange text-white rounded-xl font-semibold text-sm hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
+            className="mt-4 w-full flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
           >
             {validating ? (
               <><Loader2 className="w-4 h-4 animate-spin" /> Vérification en cours...</>
@@ -564,9 +564,9 @@ export default function StaffPrecompetitionValidation() {
         </div>
 
         {/* Info Footer */}
-        <div className="mt-6 bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
-          <Info className="w-4 h-4 text-emerald-700 mt-0.5 flex-shrink-0" />
-          <p className="text-xs text-emerald-800">
+        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3">
+          <Info className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
+          <p className="text-xs text-blue-700">
             Cette checklist vérifie en temps réel l'état de préparation de la compétition sélectionnée.
             Un statut <strong>GO</strong> indique que tous les prérequis critiques sont satisfaits.
             Les avertissements (<strong>Attention</strong>) n'empêchent pas le démarrage mais doivent être surveillés.
