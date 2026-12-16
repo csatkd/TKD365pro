@@ -1516,6 +1516,131 @@ BEGIN
   IF NOT blocked THEN RAISE EXCEPTION 'Federal staff changed an audit row'; END IF;
 END $$;
 SELECT 'PASS|federal record-link history cannot be edited';
+
+-- Federal club assignments must be recorded by the trigger, visible only to
+-- federation/league staff, and immutable even for a privileged SQL session.
+UPDATE public.user_profiles
+SET club_id = :'club_a_id'
+WHERE id = :'club_user_b';
+SELECT CASE WHEN count(*) = 1
+  THEN 'PASS|federation club assignment records actor and before-after clubs'
+  ELSE 'FAIL|federation club assignment records actor and before-after clubs' END
+FROM public.federation_club_assignment_audit
+WHERE target_user_id = :'club_user_b'
+  AND actor_id = :'federation_user'
+  AND actor_role = 'federation'
+  AND old_club_id = :'club_b_id'
+  AND new_club_id = :'club_a_id'
+  AND changed_at IS NOT NULL;
+
+SELECT set_config('rls.assignment_audit_target', :'club_user_b', true) AS setting \gset
+SELECT set_config('rls.assignment_test_other_club', :'club_b_id', true) AS setting \gset
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_b', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0
+  THEN 'PASS|club account cannot read its own assignment history'
+  ELSE 'FAIL|club account cannot read its own assignment history' END
+FROM public.federation_club_assignment_audit
+WHERE target_user_id = :'club_user_b';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.federation_club_assignment_audit (
+      actor_id, actor_name, actor_role, target_user_id, target_user_name
+    )
+    VALUES (
+      current_setting('rls.assignment_audit_target')::uuid,
+      'RLS forged actor',
+      'federation',
+      current_setting('rls.assignment_audit_target')::uuid,
+      'RLS forged target'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted a federal club assignment audit row'; END IF;
+END $$;
+SELECT 'PASS|club account cannot insert assignment history';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.federation_club_assignment_audit
+    SET actor_name = 'RLS forged'
+    WHERE target_user_id = current_setting('rls.assignment_audit_target')::uuid;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club changed a federal club assignment audit row'; END IF;
+END $$;
+SELECT 'PASS|club account cannot update assignment history';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    DELETE FROM public.federation_club_assignment_audit
+    WHERE target_user_id = current_setting('rls.assignment_audit_target')::uuid;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club deleted a federal club assignment audit row'; END IF;
+END $$;
+SELECT 'PASS|club account cannot delete assignment history';
+
+RESET ROLE;
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.federation_club_assignment_audit
+    SET actor_name = 'RLS owner tamper'
+    WHERE target_user_id = current_setting('rls.assignment_audit_target')::uuid;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Privileged session changed immutable assignment history'; END IF;
+END $$;
+SELECT 'PASS|assignment history rejects privileged updates';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    DELETE FROM public.federation_club_assignment_audit
+    WHERE target_user_id = current_setting('rls.assignment_audit_target')::uuid;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Privileged session deleted immutable assignment history'; END IF;
+END $$;
+SELECT 'PASS|assignment history rejects privileged deletions';
+
+ALTER TABLE public.federation_club_assignment_audit
+  DROP CONSTRAINT IF EXISTS rls_assignment_audit_test_reject_write;
+ALTER TABLE public.federation_club_assignment_audit
+  ADD CONSTRAINT rls_assignment_audit_test_reject_write
+  CHECK (target_user_id <> :'club_user_b') NOT VALID;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.user_profiles
+    SET club_id = current_setting('rls.assignment_test_other_club')::uuid
+    WHERE id = current_setting('rls.assignment_audit_target')::uuid;
+  EXCEPTION WHEN check_violation THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Profile update succeeded after its audit insert failed'; END IF;
+END $$;
+SELECT CASE WHEN count(*) = 1
+  THEN 'PASS|failed assignment audit rolls back the profile change'
+  ELSE 'FAIL|failed assignment audit rolls back the profile change' END
+FROM public.user_profiles
+WHERE id = :'club_user_b'
+  AND club_id = :'club_a_id';
+RESET ROLE;
+ALTER TABLE public.federation_club_assignment_audit
+  DROP CONSTRAINT rls_assignment_audit_test_reject_write;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+
 WITH changed AS (
   UPDATE public.medical_incidents SET medical_notes = medical_notes WHERE id = :'medical_incident_id' RETURNING id
 )
@@ -1552,6 +1677,11 @@ const recordLinkMigrationFile = readFileSync(recordLinkMigrationPath, "utf8");
 const recordLinkMigrationSql = recordLinkMigrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1");
+const clubAssignmentMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261216_audit_federal_club_assignments.sql", import.meta.url));
+const clubAssignmentMigrationFile = readFileSync(clubAssignmentMigrationPath, "utf8");
+const clubAssignmentMigrationSql = clubAssignmentMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1");
 const accreditationMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261214_scope_accreditation_badge_access.sql", import.meta.url));
 const accreditationMigrationFile = readFileSync(accreditationMigrationPath, "utf8");
 const accreditationMigrationSql = accreditationMigrationFile
@@ -1563,6 +1693,8 @@ if (
   || !migrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !recordLinkMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !recordLinkMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !clubAssignmentMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !clubAssignmentMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !accreditationMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !accreditationMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !testSql.includes(testIdentityMarker)
@@ -1572,7 +1704,7 @@ if (
 }
 const sql = testSql.replace(
   testIdentityMarker,
-  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n\n${testIdentityMarker}`,
+  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n\n${testIdentityMarker}`,
 );
 
 const result = spawnSync(
