@@ -761,7 +761,9 @@ export default function FederationLeagueClubAdminPage() {
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          <Globe size={18} className="text-blue-600" />
+                          {ligue.logo_url
+                            ? <img src={ligue.logo_url} alt={`Logo ${ligue.name}`} className="h-full w-full rounded-xl bg-white object-contain" />
+                            : <Globe size={18} className="text-blue-600" />}
                         </div>
                         <div>
                           <h3 className="font-semibold text-slate-800 text-sm leading-tight">{ligue.name}</h3>
@@ -835,7 +837,16 @@ export default function FederationLeagueClubAdminPage() {
                     const clubsInLigue = clubs.filter(c => c.ligue_id === ligue.id).length;
                     return (
                       <tr key={ligue.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="px-4 py-3 font-medium text-slate-800">{ligue.name}</td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-blue-50 flex items-center justify-center">
+                              {ligue.logo_url
+                                ? <img src={ligue.logo_url} alt={`Logo ${ligue.name}`} className="h-full w-full object-contain" />
+                                : <Globe size={14} className="text-blue-500" />}
+                            </div>
+                            <span className="font-medium text-slate-800">{ligue.name}</span>
+                          </div>
+                        </td>
                         <td className="px-4 py-3 font-mono text-slate-500 text-xs">{ligue.code}</td>
                         <td className="px-4 py-3 text-slate-600">{ligue.district || '—'}</td>
                         <td className="px-4 py-3 text-slate-600">{ligue.region || '—'}</td>

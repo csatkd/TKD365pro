@@ -552,6 +552,11 @@ export default function ClubsPage() {
                             >
                               {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                             </button>
+                            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-blue-100 bg-white flex items-center justify-center">
+                              {ligue.logo_url
+                                ? <img src={ligue.logo_url} alt={`Logo ${ligue.name}`} className="h-full w-full object-contain" />
+                                : <Globe size={18} className="text-blue-500" />}
+                            </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <h3 className="font-700 text-navy-800 text-base">{ligue.name}</h3>

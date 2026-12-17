@@ -1036,7 +1036,9 @@ export default function SuperAdminClubsPage() {
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
                                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${l.status === 'actif' ? 'bg-blue-500' : 'bg-navy-200'}`}>
-                                  <Globe size={16} className="text-white" />
+                                  {l.logo_url
+                                    ? <img src={l.logo_url} alt={`Logo ${l.name}`} className="h-full w-full rounded-xl bg-white object-contain" />
+                                    : <Globe size={16} className="text-white" />}
                                 </div>
                                 <div>
                                   <p className="text-sm font-600 text-navy-800">{l.name}</p>
@@ -1097,7 +1099,9 @@ export default function SuperAdminClubsPage() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${l.status === 'actif' ? 'bg-blue-500' : 'bg-navy-200'}`}>
-                              <Globe size={16} className="text-white" />
+                              {l.logo_url
+                                ? <img src={l.logo_url} alt={`Logo ${l.name}`} className="h-full w-full rounded-xl bg-white object-contain" />
+                                : <Globe size={16} className="text-white" />}
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-600 text-navy-800 truncate">{l.name}</p>
