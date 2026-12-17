@@ -319,7 +319,7 @@ export default function TKD365LandingPage() {
               <Link href="/sign-up-login-screen" className="text-sm text-white/70 hover:text-white transition-colors font-medium px-4 py-2">
                 Connexion
               </Link>
-              <Link href="/sign-up-login-screen" className="text-sm font-semibold bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-xl transition-all duration-200 shadow-lg shadow-orange-500/25">
+              <Link href="/sign-up-login-screen?mode=signup" className="text-sm font-semibold bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded-xl transition-all duration-200 shadow-lg shadow-orange-500/25">
                 Inscription
               </Link>
             </div>
@@ -356,7 +356,7 @@ export default function TKD365LandingPage() {
               <Link href="/sign-up-login-screen" className="text-center text-sm text-white/70 hover:text-white py-2 px-3 rounded-lg hover:bg-white/5 transition-colors font-medium">
                 Connexion
               </Link>
-              <Link href="/sign-up-login-screen" className="text-center text-sm font-semibold bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-xl transition-colors">
+              <Link href="/sign-up-login-screen?mode=signup" className="text-center text-sm font-semibold bg-orange-500 hover:bg-orange-600 text-white px-5 py-2.5 rounded-xl transition-colors">
                 Inscription
               </Link>
             </div>
@@ -523,7 +523,7 @@ export default function TKD365LandingPage() {
                 return (
                   <Link
                     key={event.id}
-                    href="/event-checkout"
+                    href={`/events-publics?eventId=${encodeURIComponent(event.id)}`}
                     className="group relative rounded-2xl overflow-hidden cursor-pointer block"
                     aria-label={`S'inscrire à ${event.title}`}
                   >
@@ -684,7 +684,7 @@ export default function TKD365LandingPage() {
                 ))}
               </div>
 
-              <Link href="/sign-up-login-screen" className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold px-7 py-3 rounded-xl transition-colors shadow-lg shadow-green-600/20 text-sm">
+              <Link href="/sign-up-login-screen?mode=signup" className="inline-flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold px-7 py-3 rounded-xl transition-colors shadow-lg shadow-green-600/20 text-sm">
                 Rejoindre la plateforme
                 <ArrowRight className="w-4 h-4" />
               </Link>
@@ -764,7 +764,7 @@ export default function TKD365LandingPage() {
             Organisez vos compétitions et activités, gérez les inscriptions et suivez les résultats sur une seule plateforme.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/sign-up-login-screen" className="inline-flex items-center justify-center gap-2 bg-white text-orange-600 font-bold px-8 py-3.5 rounded-xl hover:bg-white/90 transition-colors shadow-xl text-sm">
+            <Link href="/sign-up-login-screen?mode=signup" className="inline-flex items-center justify-center gap-2 bg-white text-orange-600 font-bold px-8 py-3.5 rounded-xl hover:bg-white/90 transition-colors shadow-xl text-sm">
               Créer un compte
               <ArrowRight className="w-4 h-4" />
             </Link>

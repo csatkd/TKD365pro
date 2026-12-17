@@ -1,8 +1,9 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useSearchParams } from '@/lib/next-compat/navigation';
 import { Calendar, MapPin, Users, Search, X, Swords, Star, Layers, Clock, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, Send, User, Phone, Mail, Building2, Award, Filter, Eye, ArrowRight, CalendarDays, Info, GraduationCap, Tv, Trophy } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -755,16 +756,19 @@ function EventDetailPanel({ event, onClose, onRegister }: {event: TkdEvent;onClo
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function PublicEventsPage() {
+  const searchParams = useSearchParams();
+  const requestedEventId = searchParams.get('eventId')?.trim() ?? '';
   const [events, setEvents] = useState<TkdEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<EventType | ''>('');
   const [filterLevel, setFilterLevel] = useState<EventLevel | ''>('');
-  const [filterStatus, setFilterStatus] = useState<EventStatus | ''>('publié');
+  const [filterStatus, setFilterStatus] = useState<EventStatus | ''>(requestedEventId ? '' : 'publié');
   const [showFilters, setShowFilters] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<TkdEvent | null>(null);
   const [detailEvent, setDetailEvent] = useState<TkdEvent | null>(null);
   const [toast, setToast] = useState<{message: string;type: 'success' | 'error';} | null>(null);
+  const requestedEventHandled = useRef(false);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
@@ -791,6 +795,23 @@ export default function PublicEventsPage() {
   }, [filterStatus, filterType, filterLevel]);
 
   useEffect(() => {fetchEvents();}, [fetchEvents]);
+
+  useEffect(() => {
+    if (loading || !requestedEventId || requestedEventHandled.current) return;
+    requestedEventHandled.current = true;
+    const requestedEvent = events.find((event) => event.id === requestedEventId);
+    if (requestedEvent) {
+      const spotsLeft = requestedEvent.participant_limit - (requestedEvent.participants_count || 0);
+      const canRegister =
+        requestedEvent.event_status === 'publié' &&
+        !isDeadlinePassed(requestedEvent.registration_deadline) &&
+        spotsLeft > 0;
+      if (canRegister) setSelectedEvent(requestedEvent);
+      else setDetailEvent(requestedEvent);
+    } else {
+      setToast({ message: 'Cet événement est introuvable ou n’est plus disponible.', type: 'error' });
+    }
+  }, [events, loading, requestedEventId]);
 
   const filtered = events.filter((e) => {
     if (!search.trim()) return true;

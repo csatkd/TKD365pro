@@ -367,6 +367,10 @@ export const ATHLETE_ALLOWED_PREFIXES = [
 const GATE_EXEMPT = ['/email-verification', '/complete-profile', '/sign-up-login-screen', '/auth/'];
 
 export function isProtectedPath(pathname: string): boolean {
+  // The public event catalogue is distinct from the authenticated /events workspace.
+  if (pathname === '/events-publics' || pathname.startsWith('/events-publics/')) {
+    return false;
+  }
   if (
     pathname === '/athlete-profiles-publiques' ||
     pathname.startsWith('/athlete-profiles-publiques/')

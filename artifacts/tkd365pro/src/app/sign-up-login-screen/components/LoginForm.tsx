@@ -87,6 +87,7 @@ export default function LoginForm() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlError = params.get('error');
+    if (params.get('mode') === 'signup') setFormMode('signup');
     setReturnPath(getSafeReturnPath(params.get('redirect')));
     if (urlError) {
       setLoginError(decodeURIComponent(urlError));
