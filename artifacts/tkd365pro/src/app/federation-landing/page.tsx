@@ -25,6 +25,7 @@ interface LiveEvent {
   spots: number;
   registered: number;
   color: string;
+  isFallback?: boolean;
 }
 
 interface RankedAthlete {
@@ -64,10 +65,10 @@ function formatCount(n: number): string {
 // ─── Static fallback data ─────────────────────────────────────────────────────
 
 const FALLBACK_EVENTS: LiveEvent[] = [
-{ id: 'e1', title: 'Championnat National Kyorugi 2026', type: 'Kyorugi', date: '10–12 Avr 2026', city: 'Abidjan', venue: 'Palais des Sports de Treichville', level: 'National', spots: 320, registered: 284, color: 'from-orange-500 to-red-600' },
-{ id: 'e2', title: 'Open International Poomsae — Abidjan 2026', type: 'Poomsae', date: '11–13 Avr 2026', city: 'Abidjan', venue: 'Salle Omnisports de Cocody', level: 'International', spots: 200, registered: 156, color: 'from-purple-500 to-indigo-600' },
-{ id: 'e3', title: 'Stage National Arbitres & Juges', type: 'Formation', date: '17–18 Mai 2026', city: 'Abidjan', venue: 'Centre Sportif National', level: 'National', spots: 50, registered: 34, color: 'from-teal-500 to-green-600' },
-{ id: 'e4', title: 'Coupe des Ligues — Kyorugi Bouaké', type: 'Kyorugi', date: '2–3 Mai 2026', city: 'Bouaké', venue: 'Salle Municipale de Bouaké', level: 'Régional', spots: 160, registered: 98, color: 'from-amber-500 to-orange-600' }];
+{ id: 'e1', title: 'Championnat National Kyorugi 2026', type: 'Kyorugi', date: '10–12 Avr 2026', city: 'Abidjan', venue: 'Palais des Sports de Treichville', level: 'National', spots: 320, registered: 284, color: 'from-orange-500 to-red-600', isFallback: true },
+{ id: 'e2', title: 'Open International Poomsae — Abidjan 2026', type: 'Poomsae', date: '11–13 Avr 2026', city: 'Abidjan', venue: 'Salle Omnisports de Cocody', level: 'International', spots: 200, registered: 156, color: 'from-purple-500 to-indigo-600', isFallback: true },
+{ id: 'e3', title: 'Stage National Arbitres & Juges', type: 'Formation', date: '17–18 Mai 2026', city: 'Abidjan', venue: 'Centre Sportif National', level: 'National', spots: 50, registered: 34, color: 'from-teal-500 to-green-600', isFallback: true },
+{ id: 'e4', title: 'Coupe des Ligues — Kyorugi Bouaké', type: 'Kyorugi', date: '2–3 Mai 2026', city: 'Bouaké', venue: 'Salle Municipale de Bouaké', level: 'Régional', spots: 160, registered: 98, color: 'from-amber-500 to-orange-600', isFallback: true }];
 
 
 const FALLBACK_LEADERBOARD: RankedAthlete[] = [
@@ -336,7 +337,7 @@ export default function FederationLandingPage() {
             <Link href="/sign-up-login-screen" className="px-4 py-2 text-sm font-600 text-slate-600 hover:text-orange-600 transition-colors hidden sm:block">
               Connexion
             </Link>
-            <Link href="/sign-up-login-screen" className="px-4 py-2 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all active:scale-95 shadow-sm">
+            <Link href="/sign-up-login-screen?mode=signup" className="px-4 py-2 rounded-xl gradient-orange text-white text-sm font-700 hover:opacity-90 transition-all active:scale-95 shadow-sm">
               S'inscrire
             </Link>
           </div>
@@ -368,7 +369,7 @@ export default function FederationLandingPage() {
               Rejoignez {loadingStats ? '...' : stats.athletes} athlètes, {loadingStats ? '...' : stats.clubs} clubs et des centaines de compétitions nationales et internationales. Gérez vos licences, suivez vos performances et progressez avec les meilleurs.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/sign-up-login-screen" className="flex items-center gap-2 px-6 py-3 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-orange-500/25">
+              <Link href="/sign-up-login-screen?mode=signup" className="flex items-center gap-2 px-6 py-3 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-orange-500/25">
                 Rejoindre la fédération <ArrowRight size={16} />
               </Link>
               <a href="#events" className="flex items-center gap-2 px-6 py-3 rounded-xl bg-white/10 border border-white/20 text-white font-600 hover:bg-white/20 transition-all">
@@ -440,8 +441,8 @@ export default function FederationLandingPage() {
                             <div className={`h-full bg-gradient-to-r ${event.color} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
                           </div>
                         </div>}
-                      <Link href="/event-checkout" className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 text-xs font-600 text-slate-600 hover:text-orange-600 transition-all duration-200 active:scale-95">
-                        S'inscrire <ArrowRight size={12} />
+                      <Link href={event.isFallback ? '/events-publics' : `/events-publics?eventId=${encodeURIComponent(event.id)}`} className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 text-xs font-600 text-slate-600 hover:text-orange-600 transition-all duration-200 active:scale-95">
+                        {event.isFallback ? 'Voir les événements' : "S'inscrire"} <ArrowRight size={12} />
                       </Link>
                     </div>
                   </div>;})}
@@ -497,7 +498,7 @@ export default function FederationLandingPage() {
 
             })
             }
-              <Link href="/results-rankings" className="flex items-center justify-center gap-2 mt-4 py-2.5 rounded-xl border border-slate-200 text-sm font-600 text-slate-500 hover:text-orange-600 hover:border-orange-200 transition-all">
+              <Link href="/public-results" className="flex items-center justify-center gap-2 mt-4 py-2.5 rounded-xl border border-slate-200 text-sm font-600 text-slate-500 hover:text-orange-600 hover:border-orange-200 transition-all">
                 Classement complet <ChevronRight size={14} />
               </Link>
             </div>
@@ -520,7 +521,7 @@ export default function FederationLandingPage() {
                   </div>
               )}
               </div>
-              <Link href="/sign-up-login-screen" className="flex items-center justify-center gap-2 py-3 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95">
+              <Link href="/sign-up-login-screen?mode=signup" className="flex items-center justify-center gap-2 py-3 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95">
                 Créer mon compte athlète <ArrowRight size={16} />
               </Link>
             </div>
@@ -603,7 +604,7 @@ export default function FederationLandingPage() {
             Créez votre compte, obtenez votre licence officielle et participez aux compétitions nationales dès aujourd'hui.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/sign-up-login-screen" className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-orange-500/25">
+            <Link href="/sign-up-login-screen?mode=signup" className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-orange-500/25">
               Créer un compte <ArrowRight size={16} />
             </Link>
             <Link href="/events-publics" className="w-full sm:w-auto flex items-center justify-center gap-2 px-8 py-3.5 rounded-xl bg-white/10 border border-white/20 text-white font-600 hover:bg-white/20 transition-all">
@@ -625,7 +626,7 @@ export default function FederationLandingPage() {
             </div>
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
               <Link href="/events-publics" className="text-xs text-slate-400 hover:text-white transition-colors">Événements</Link>
-              <Link href="/results-rankings" className="text-xs text-slate-400 hover:text-white transition-colors">Classements</Link>
+              <Link href="/public-results" className="text-xs text-slate-400 hover:text-white transition-colors">Classements</Link>
               <Link href="/clubs-directory" className="text-xs text-slate-400 hover:text-white transition-colors">Clubs</Link>
               <Link href="/sign-up-login-screen" className="text-xs text-slate-400 hover:text-white transition-colors">Connexion</Link>
             </div>

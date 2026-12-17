@@ -286,7 +286,7 @@ export default function TKD365LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <div className="flex items-center gap-3">
+            <Link href="/tkd365-landing" aria-label="Accueil TKD365 pro" className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl gradient-orange flex items-center justify-center shadow-lg">
                 <Swords className="w-5 h-5 text-white" />
               </div>
@@ -294,7 +294,7 @@ export default function TKD365LandingPage() {
                 <span className="text-lg font-bold text-white">TKD</span>
                 <span className="text-lg font-bold text-orange-400">365 pro</span>
               </div>
-            </div>
+            </Link>
 
             {/* Desktop Nav */}
             <div className="hidden md:flex items-center gap-6">
@@ -794,7 +794,7 @@ export default function TKD365LandingPage() {
             <div className="flex flex-wrap items-center justify-center gap-6 text-xs text-white/40">
               <Link href="/federation-landing" className="hover:text-white/70 transition-colors">Page Fédération</Link>
               <Link href="/events-publics" className="hover:text-white/70 transition-colors">Événements</Link>
-              <Link href="/results-rankings" className="hover:text-white/70 transition-colors">Classements</Link>
+              <Link href="/public-results" className="hover:text-white/70 transition-colors">Classements</Link>
               <Link href="/clubs-directory" className="hover:text-white/70 transition-colors">Clubs</Link>
               <Link href="/sign-up-login-screen" className="hover:text-white/70 transition-colors">Connexion</Link>
             </div>
