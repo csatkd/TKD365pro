@@ -15,7 +15,7 @@ interface CredentialTemplate {
   id: string;
   name: string;
   template_type: CredentialDocumentType;
-  format: 'A6' | 'A4';
+  format: 'A6' | 'A4' | 'CR80';
   target_roles: string[];
   layout_config: any;
   background_color: string;
@@ -34,7 +34,7 @@ interface CredentialTemplate {
 interface TemplateFormData {
   name: string;
   template_type: CredentialDocumentType;
-  format: 'A6' | 'A4';
+  format: 'A6' | 'A4' | 'CR80';
   target_roles: string[];
   background_color: string;
   accent_color: string;
@@ -81,7 +81,7 @@ interface GenerationJob {
 const TEMPLATE_TYPES = [
   { value: 'accreditation', label: 'Accréditation', format: 'A6', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'Format A6 (105×148mm) — Athlètes, Coachs, Comité, Bénévoles, VIP' },
   { value: 'badge', label: 'Badge', format: 'A6', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Format A6 (105×148mm) — Compétiteurs, Officiels' },
-  { value: 'license', label: 'Licence', format: 'A6', color: 'bg-slate-50 text-slate-700 border-slate-200', desc: 'Format A6 — Identité sportive, discipline, grade et validité' },
+  { value: 'license', label: 'Licence', format: 'CR80', color: 'bg-slate-50 text-slate-700 border-slate-200', desc: 'Carte CR80 (85,6 × 54 mm) — Recto verso' },
   { value: 'certificate', label: 'Certificat', format: 'A4', color: 'bg-green-50 text-green-700 border-green-200', desc: 'Format A4 (210×297mm) — Participation, Récompense, Grade' },
 ];
 
@@ -120,9 +120,9 @@ const EMPTY_FORM: TemplateFormData = {
 };
 
 const LICENSE_TEMPLATE_PRESET: TemplateFormData = {
-  name: 'Licence fédérale — A6',
+  name: 'Licence fédérale — CR80 recto verso',
   template_type: 'license',
-  format: 'A6',
+  format: 'CR80',
   target_roles: ['athlete'],
   background_color: '#FFFFFF',
   accent_color: '#1e3a5f',
@@ -226,7 +226,78 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
 
   const previewStyle: React.CSSProperties = isA4
     ? { width: '210mm', minHeight: '297mm', maxWidth: '100%' }
-    : { width: '105mm', minHeight: '148mm', maxWidth: '100%' };
+    : isLicense
+      ? { width: '85.6mm', minHeight: '54mm', maxWidth: '100%' }
+      : { width: '105mm', minHeight: '148mm', maxWidth: '100%' };
+
+  if (isLicense) {
+    const cardStyle: React.CSSProperties = {
+      width: '85.6mm',
+      height: '54mm',
+      maxWidth: '100%',
+      backgroundColor: template.background_color,
+      borderColor: template.accent_color,
+      fontFamily: 'Arial, sans-serif',
+    };
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+        <div>
+          <p className="mb-1 text-[10px] font-bold tracking-widest text-slate-500">RECTO</p>
+          <div className="relative mx-auto overflow-hidden rounded-xl border shadow-lg" style={cardStyle}>
+            <div className="h-1.5 w-full" style={{ backgroundColor: template.accent_color }} />
+            <div className="flex items-center gap-2 px-3 pt-2">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[8px] font-black text-white" style={{ backgroundColor: template.accent_color }}>TKD</div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[8px] font-bold uppercase tracking-wide" style={{ color: template.accent_color }}>{template.header_text || COUNTRY_PROFILE.federation.name}</p>
+                <p className="text-[7px] font-semibold tracking-widest text-slate-500">LICENCE SPORTIVE</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 px-3 pt-2">
+              {template.show_photo && <div className="flex h-10 w-8 shrink-0 items-center justify-center rounded border text-[6px] text-slate-400" style={{ borderColor: template.accent_color }}>PHOTO</div>}
+              <div className="min-w-0">
+                <p className="truncate text-[11px] font-black uppercase text-slate-900">{sampleData.full_name || 'Ahmed Ben Ali'}</p>
+                <p className="font-mono text-[8px] font-bold" style={{ color: template.accent_color }}>N° {sampleData.license_number || 'TKD-2026-001'}</p>
+                <span className="inline-block rounded-full px-2 py-0.5 text-[6px] font-bold uppercase text-white" style={{ backgroundColor: template.accent_color }}>{sampleData.license_status || 'Active'}</span>
+              </div>
+            </div>
+            <div className="absolute bottom-2 left-3 right-3 flex justify-between gap-1 border-t border-slate-200 pt-1 text-[6px] font-bold text-slate-600">
+              <span className="truncate">{sampleData.discipline || 'Taekwondo'}</span>
+              <span className="truncate">{sampleData.belt_grade || sampleData.category || 'Grade'}</span>
+              <span className="truncate">{sampleData.club || 'Club'}</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p className="mb-1 text-[10px] font-bold tracking-widest text-slate-500">VERSO</p>
+          <div className="relative mx-auto overflow-hidden rounded-xl border shadow-lg" style={cardStyle}>
+            <div className="h-1.5 w-full" style={{ backgroundColor: template.accent_color }} />
+            <div className="flex items-center justify-between border-b px-3 py-2" style={{ borderColor: `${template.accent_color}33` }}>
+              <p className="text-[8px] font-bold uppercase tracking-wide" style={{ color: template.accent_color }}>Informations du titulaire</p>
+              <span className="font-mono text-[7px] font-bold text-slate-500">{sampleData.license_number || 'TKD-2026-001'}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-3 pt-2 text-[7px]">
+              {[
+                ['Club', sampleData.club || 'Club affilié'],
+                ['Discipline', sampleData.discipline || 'Kyorugi'],
+                ['Grade', sampleData.belt_grade || 'Ceinture noire'],
+                ['Catégorie', sampleData.category || '-68kg Senior'],
+                ['Genre', sampleData.gender || 'Masculin'],
+                ['Émise le', sampleData.date || '15 Mai 2026'],
+                ['Valide jusqu’au', sampleData.valid_until || '31 décembre 2026'],
+                ['Statut', sampleData.license_status || 'Active'],
+              ].map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <span className="block uppercase tracking-wide text-slate-400">{label}</span>
+                  <strong className="block truncate text-slate-700">{value}</strong>
+                </div>
+              ))}
+            </div>
+            <p className="absolute bottom-1 left-3 right-3 truncate border-t border-slate-200 pt-1 text-center text-[5px] text-slate-500">{template.footer_text || 'Document officiel — Présenter en cas de contrôle.'}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -593,7 +664,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
               <option value="">— Choisir un modèle actif —</option>
               {templates.filter((t) => t.is_active).map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({t.template_type} · {t.format})
+                  {t.name} ({t.template_type} · {t.template_type === 'license' ? 'CR80 recto verso' : t.format})
                 </option>
               ))}
             </select>
@@ -604,7 +675,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-primary-800 truncate">{selectedTemplate.name}</p>
-                  <p className="text-[10px] text-primary-600">{selectedTemplate.format} · {selectedTemplate.target_roles.length} rôles cibles</p>
+                  <p className="text-[10px] text-primary-600">{selectedTemplate.template_type === 'license' ? 'CR80 · recto verso' : selectedTemplate.format} · {selectedTemplate.target_roles.length} rôles cibles</p>
                 </div>
                 <CheckCircle2 size={14} className="text-primary-600 flex-shrink-0" />
               </div>
@@ -1384,7 +1455,7 @@ export default function AdminTemplatesPage() {
     setForm({
       name: tpl.name,
       template_type: tpl.template_type,
-      format: tpl.format,
+      format: tpl.template_type === 'license' ? 'CR80' : tpl.format,
       target_roles: tpl.target_roles,
       background_color: tpl.background_color,
       accent_color: tpl.accent_color,
@@ -1406,7 +1477,7 @@ export default function AdminTemplatesPage() {
       const payload = {
         name: form.name.trim(),
         template_type: form.template_type,
-        format: form.template_type === 'certificate' ? 'A4' : 'A6',
+        format: form.template_type === 'certificate' ? 'A4' : form.template_type === 'license' ? 'CR80' : 'A6',
         target_roles: form.target_roles,
         background_color: form.background_color,
         accent_color: form.accent_color,
@@ -1491,7 +1562,7 @@ export default function AdminTemplatesPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900">Modèles de Documents</h1>
-              <p className="text-sm text-gray-500">Accréditations, licences et badges (A6), certificats (A4)</p>
+              <p className="text-sm text-gray-500">Licences CR80 recto verso, accréditations et badges A6, certificats A4</p>
             </div>
             <span className="ml-2 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full border border-red-200">
               SUPER ADMIN
@@ -1624,7 +1695,7 @@ export default function AdminTemplatesPage() {
                               <h3 className="font-semibold text-gray-900 text-sm truncate">{tpl.name}</h3>
                               <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${tc.color}`}>{tc.label}</span>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200 font-medium">{tpl.format}</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200 font-medium">{tpl.template_type === 'license' ? 'CR80 · recto verso' : tpl.format}</span>
                                 {tpl.is_default && (
                                   <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-50 text-yellow-700 border border-yellow-200 font-medium flex items-center gap-0.5">
                                     <Star size={8} /> Défaut
@@ -1785,9 +1856,9 @@ export default function AdminTemplatesPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Aperçu en temps réel</label>
                 <div className="bg-gray-100 rounded-xl p-4 flex justify-center overflow-auto">
-                  <div style={{ transform: 'scale(0.5)', transformOrigin: 'top center', marginBottom: form.template_type === 'certificate' ? '-148mm' : '-74mm' }}>
+                  <div style={{ transform: 'scale(0.5)', transformOrigin: 'top center', marginBottom: form.template_type === 'certificate' ? '-148mm' : form.template_type === 'license' ? '-33mm' : '-74mm' }}>
                     <TemplatePreview
-                      template={{ ...form, id: '', format: form.template_type === 'certificate' ? 'A4' : 'A6', logo_url: null, is_default: false, created_at: '' } as CredentialTemplate}
+                      template={{ ...form, id: '', format: form.template_type === 'certificate' ? 'A4' : form.template_type === 'license' ? 'CR80' : 'A6', logo_url: null, is_default: false, created_at: '' } as CredentialTemplate}
                       sampleData={sampleData}
                     />
                   </div>
@@ -1811,7 +1882,7 @@ export default function AdminTemplatesPage() {
             <div className="flex items-center justify-between p-4 border-b border-gray-200 sticky top-0 bg-white z-10">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-gray-900">Aperçu — {previewTemplate.name}</h2>
-                <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full border border-gray-200">Format {previewTemplate.format}</span>
+                <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full border border-gray-200">{previewTemplate.template_type === 'license' ? 'CR80 · recto verso' : `Format ${previewTemplate.format}`}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => window.print()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">

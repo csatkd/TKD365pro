@@ -9,7 +9,7 @@ export interface CredentialDocumentTemplate {
   id?: string;
   name: string;
   template_type: CredentialDocumentType;
-  format: 'A6' | 'A4';
+  format: 'A6' | 'A4' | 'CR80';
   background_color: string;
   accent_color: string;
   header_text: string | null;
@@ -66,33 +66,75 @@ function formatPrintDate(value: string | null | undefined): string {
     : date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
 }
 
+function renderLicenseCardSide(
+  template: CredentialDocumentTemplate,
+  recipient: CredentialDocumentRecipient,
+  side: 'front' | 'back',
+): string {
+  const isFront = side === 'front';
+  const gender = recipient.gender === 'M' ? 'Masculin' : recipient.gender === 'F' ? 'Féminin' : recipient.gender;
+  const backDetails = [
+    ['Club', recipient.club],
+    ['Discipline', recipient.discipline],
+    ['Grade', recipient.belt_grade],
+    ['Catégorie', recipient.category],
+    ['Genre', gender],
+    ['Émise le', recipient.date],
+    ['Valide jusqu’au', formatPrintDate(recipient.valid_until)],
+  ].filter(([, value]) => Boolean(value && value !== '—'));
+  const detailRows = backDetails
+    .map(([label, value]) => `<div class="license-field"><span class="license-label">${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`)
+    .join('');
+
+  return `<section class="credential-page license-face license-${side}">
+    <div class="license-card-header">
+      <div class="license-mark">TKD</div>
+      <div class="license-organization">
+        <strong>${escapeHtml(template.header_text || COUNTRY_PROFILE.federation.name)}</strong>
+        <span>${isFront ? 'LICENCE SPORTIVE' : 'INFORMATIONS DU TITULAIRE'}</span>
+      </div>
+      <span class="license-side-label">${isFront ? 'RECTO' : 'VERSO'}</span>
+    </div>
+    ${isFront ? `
+      <div class="license-front-main">
+        ${template.show_photo ? '<div class="license-photo" aria-label="Photo du titulaire">PHOTO</div>' : ''}
+        <div class="license-person">
+          <strong class="license-person-name">${escapeHtml(recipient.full_name)}</strong>
+          <span class="license-number">N° ${escapeHtml(recipient.license_number)}</span>
+          <span class="license-status">${escapeHtml(recipient.license_status || recipient.role)}</span>
+        </div>
+      </div>
+      <div class="license-front-meta">
+        <span>${escapeHtml(recipient.discipline || 'Taekwondo')}</span>
+        <span>${escapeHtml(recipient.belt_grade || recipient.category || '—')}</span>
+        ${recipient.club && recipient.club !== '—' ? `<span>${escapeHtml(recipient.club)}</span>` : ''}
+      </div>
+    ` : `
+      <div class="license-back-content">
+        <div class="license-back-number">N° ${escapeHtml(recipient.license_number)}</div>
+        <div class="license-back-grid">${detailRows}</div>
+        <p class="license-back-note">${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</p>
+      </div>
+    `}
+    ${isFront ? `<div class="license-front-footer">${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</div>` : ''}
+  </section>`;
+}
+
 function renderCredentialPage(template: CredentialDocumentTemplate, recipient: CredentialDocumentRecipient): string {
+  if (template.template_type === 'license') {
+    return `${renderLicenseCardSide(template, recipient, 'front')}${renderLicenseCardSide(template, recipient, 'back')}`;
+  }
+
   const isA4 = template.format === 'A4';
   const isCertificate = template.template_type === 'certificate';
-  const isLicense = template.template_type === 'license';
-  const accentColor = safeColor(template.accent_color, '#1e3a5f');
-  const backgroundColor = safeColor(template.background_color, '#FFFFFF');
-  const qrMarkup = template.show_qr_code && !isCertificate && !isLicense && recipient.qr_token
+  const qrMarkup = template.show_qr_code && !isCertificate && recipient.qr_token
     ? renderToStaticMarkup(React.createElement(QRCodeSVG, { value: recipient.qr_token, size: 72, level: 'M' }))
     : '';
-  const width = isA4 ? '210mm' : '105mm';
-  const height = isA4 ? '297mm' : '148mm';
-  const details = isLicense
-    ? [
-        ['Club', recipient.club],
-        ['Discipline', recipient.discipline],
-        ['Grade', recipient.belt_grade],
-        ['Catégorie', recipient.category],
-        ['Genre', recipient.gender === 'M' ? 'Masculin' : recipient.gender === 'F' ? 'Féminin' : recipient.gender],
-        ['Émise le', recipient.date],
-        ['Valide jusqu’au', formatPrintDate(recipient.valid_until)],
-        ['Statut', recipient.license_status],
-      ]
-    : [
-        ['Club', recipient.club],
-        [isCertificate ? 'Événement' : 'Catégorie', isCertificate ? recipient.event : recipient.category],
-        ...(isCertificate ? [['Date', recipient.date] as [string, string]] : []),
-      ];
+  const details = [
+    ['Club', recipient.club],
+    [isCertificate ? 'Événement' : 'Catégorie', isCertificate ? recipient.event : recipient.category],
+    ...(isCertificate ? [['Date', recipient.date] as [string, string]] : []),
+  ];
   const detailRows = details
     .filter(([, value]) => Boolean(value && value !== '—'))
     .map(([label, value]) => `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`)
@@ -111,9 +153,8 @@ function renderCredentialPage(template: CredentialDocumentTemplate, recipient: C
       <div class="name">${escapeHtml(recipient.full_name)}</div>
       <span class="role-badge">${escapeHtml(recipient.role)}</span>
     </div>
-    ${isLicense ? `<div class="license-number">N° ${escapeHtml(recipient.license_number)}</div>` : ''}
     <table class="details">${detailRows}
-      ${!isLicense ? `<tr><td>N° Licence</td><td>${escapeHtml(recipient.license_number)}</td></tr>` : ''}
+      <tr><td>N° Licence</td><td>${escapeHtml(recipient.license_number)}</td></tr>
     </table>
     ${isCertificate ? `<div class="cert-text">Certifie que la personne susmentionnée a participé à un événement officiel de ${escapeHtml(COUNTRY_PROFILE.federation.name)}.</div>` : ''}
     ${qrMarkup ? `<div class="qr-box" aria-label="QR de vérification">${qrMarkup}</div>` : ''}
@@ -128,10 +169,11 @@ function renderCredentialPage(template: CredentialDocumentTemplate, recipient: C
 
 function credentialStyles(template: CredentialDocumentTemplate): string {
   const isA4 = template.format === 'A4';
+  const isCard = template.template_type === 'license' || template.format === 'CR80';
   const accentColor = safeColor(template.accent_color, '#1e3a5f');
   const backgroundColor = safeColor(template.background_color, '#FFFFFF');
-  const width = isA4 ? '210mm' : '105mm';
-  const height = isA4 ? '297mm' : '148mm';
+  const width = isA4 ? '210mm' : isCard ? '85.6mm' : '105mm';
+  const height = isA4 ? '297mm' : isCard ? '54mm' : '148mm';
 
   return `
     @page { size: ${width} ${height}; margin: 0; }
@@ -163,6 +205,29 @@ function credentialStyles(template: CredentialDocumentTemplate): string {
     .sig-line { width: ${isA4 ? '80px' : '50px'}; border-bottom: 1px solid #9ca3af; margin: 0 auto 4px; }
     .sig-label { font-size: ${isA4 ? '8px' : '7px'}; color: #6b7280; }
     .footer-text { text-align: center; font-size: ${isA4 ? '8px' : '7px'}; color: #6b7280; padding: ${isA4 ? '0 8px 8px' : '0 4px 4px'}; }
+    .license-face { padding: 3mm; border: 0.3mm solid ${accentColor}; border-radius: 2mm; display: flex; flex-direction: column; color: #172033; font-family: Arial, sans-serif; }
+    .license-card-header { display: flex; align-items: center; gap: 2mm; padding-bottom: 1.5mm; border-bottom: 0.25mm solid ${accentColor}55; }
+    .license-mark { width: 7mm; height: 7mm; flex: 0 0 7mm; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: ${accentColor}; color: #fff; font-size: 6pt; font-weight: 900; }
+    .license-organization { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 0.5mm; }
+    .license-organization strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: ${accentColor}; font-size: 6.5pt; text-transform: uppercase; letter-spacing: 0.25mm; }
+    .license-organization span, .license-side-label { color: #64748b; font-size: 5pt; font-weight: 700; letter-spacing: 0.3mm; }
+    .license-side-label { padding: 1mm 1.5mm; border: 0.2mm solid ${accentColor}55; border-radius: 1mm; }
+    .license-front-main { display: flex; align-items: center; gap: 2mm; flex: 1; min-height: 0; padding: 2mm 0 1mm; }
+    .license-photo { width: 12mm; height: 16mm; flex: 0 0 12mm; display: flex; align-items: center; justify-content: center; border: 0.3mm solid ${accentColor}; border-radius: 1mm; background: #f1f5f9; color: #64748b; font-size: 5pt; font-weight: 700; }
+    .license-person { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1mm; }
+    .license-person-name { max-width: 100%; overflow-wrap: anywhere; color: #111827; font-size: 10pt; line-height: 1.05; text-transform: uppercase; }
+    .license-number { color: ${accentColor}; font-family: monospace; font-size: 7pt; font-weight: 700; }
+    .license-status { padding: 0.6mm 1.5mm; border-radius: 2mm; background: ${accentColor}; color: #fff; font-size: 5pt; font-weight: 700; text-transform: uppercase; }
+    .license-front-meta { display: flex; justify-content: space-between; gap: 1mm; border-top: 0.2mm solid #e2e8f0; padding-top: 1mm; color: #334155; font-size: 5.5pt; font-weight: 700; }
+    .license-front-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .license-front-footer { margin-top: 1mm; color: #64748b; font-size: 4.5pt; text-align: center; }
+    .license-back-content { display: flex; flex-direction: column; flex: 1; min-height: 0; padding-top: 1.5mm; }
+    .license-back-number { margin-bottom: 1mm; color: ${accentColor}; font-family: monospace; font-size: 6pt; font-weight: 700; }
+    .license-back-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3mm; row-gap: 1mm; }
+    .license-field { min-width: 0; display: flex; flex-direction: column; gap: 0.2mm; }
+    .license-label { color: #64748b; font-size: 4.5pt; text-transform: uppercase; letter-spacing: 0.15mm; }
+    .license-field strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #1e293b; font-size: 5.5pt; }
+    .license-back-note { margin: auto 0 0; padding-top: 1mm; border-top: 0.2mm solid #e2e8f0; color: #64748b; font-size: 4.5pt; text-align: center; }
     @media screen { .credential-page { margin: 12px auto; box-shadow: 0 2px 16px #0002; } }
   `;
 }

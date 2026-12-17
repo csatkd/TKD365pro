@@ -251,11 +251,14 @@ function LicensePrintModal({ license, onClose }: { license: LicenseRecord; onClo
             </p>
           )}
           {selectedTemplate ? (
-            <iframe
-              title={`Aperçu de la licence — ${selectedTemplate.name}`}
-              srcDoc={generateCredentialHTML(selectedTemplate, recipient)}
-              className="h-72 w-full rounded-xl border border-gray-200 bg-gray-50"
-            />
+            <>
+              <p className="text-center text-[11px] text-gray-500">Deux faces CR80 — choisissez l’impression recto verso dans les paramètres d’impression.</p>
+              <iframe
+                title={`Aperçu recto verso de la licence — ${selectedTemplate.name}`}
+                srcDoc={generateCredentialHTML(selectedTemplate, recipient)}
+                className="h-[480px] w-full rounded-xl border border-gray-200 bg-gray-50"
+              />
+            </>
           ) : (
             !loadingTemplates && templates.length > 0 && (
               <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Sélectionnez un modèle pour afficher l’aperçu.</p>
@@ -268,7 +271,7 @@ function LicensePrintModal({ license, onClose }: { license: LicenseRecord; onClo
           </button>
           <button onClick={handlePrint} disabled={!selectedTemplate || loadingTemplates} className="flex-1 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 px-4 py-2.5 rounded-xl transition-colors disabled:cursor-not-allowed disabled:opacity-50">
             <Printer className="w-4 h-4" />
-            Imprimer / PDF
+            Imprimer recto verso / PDF
           </button>
         </div>
       </div>
