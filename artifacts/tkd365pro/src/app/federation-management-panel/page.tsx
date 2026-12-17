@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { normalizeExternalUrl } from '@/lib/externalUrl';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
 import { Users, Shield, Trophy, BookOpen, BarChart2, Search, RefreshCw, Download, Plus, Edit2, Trash2, Eye, CheckCircle2, XCircle, Clock, FileText, Settings, Star, TrendingUp, Globe, Lock, Tag, Activity, Award, UserCheck, UserX, Crown, Layers, Target, Zap, X, Save, AlertTriangle, Mail, User, Building2, MapPin, Copy, Calendar, AlignLeft, Upload, Link as LinkIcon, Filter } from 'lucide-react';
 
@@ -1227,6 +1228,11 @@ function ResourceFormModal({
       setError('Le titre est obligatoire.');
       return;
     }
+    const externalUrl = normalizeExternalUrl(form.external_url);
+    if (form.external_url.trim() && !externalUrl) {
+      setError('Saisissez une adresse web valide en HTTP ou HTTPS.');
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -1242,7 +1248,7 @@ function ResourceFormModal({
         description: form.description.trim() || null,
         resource_type: form.resource_type,
         category: form.category,
-        external_url: form.external_url.trim() || null,
+        external_url: externalUrl,
         is_public: form.is_public,
         version: form.version.trim() || '1.0',
         tags: tagsArray,
@@ -1517,6 +1523,7 @@ function ViewResourceModal({
     if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
     return `${(bytes / 1048576).toFixed(1)} MB`;
   };
+  const externalUrl = normalizeExternalUrl(resource.external_url);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -1564,9 +1571,9 @@ function ViewResourceModal({
             </div>
           )}
 
-          {resource.external_url && (
+          {externalUrl && (
             <a
-              href={resource.external_url}
+              href={externalUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 text-sm text-primary hover:underline"
@@ -1837,7 +1844,12 @@ export default function FederationManagementPanel() {
 
   const handleDownloadResource = (res: ResourceItem) => {
     if (res.external_url) {
-      window.open(res.external_url, '_blank');
+      const externalUrl = normalizeExternalUrl(res.external_url);
+      if (!externalUrl) {
+        addToast({ type: 'error', message: 'Le lien externe de cette ressource est invalide.' });
+        return;
+      }
+      window.open(externalUrl, '_blank', 'noopener,noreferrer');
     } else {
       addToast({ type: 'success', message: `Téléchargement de "${res.title}" démarré` });
     }

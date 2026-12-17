@@ -281,7 +281,7 @@ function buildCertificateHtml(p: CertificateParams): string {
         <tr>
           <td style="background:linear-gradient(135deg,#1e3a5f 0%,#2d5a8e 100%);padding:14px 40px;text-align:center">
             <p style="margin:0;font-size:10px;color:#93c5fd;font-family:Arial,sans-serif;letter-spacing:2px">N° ATTESTATION : ${p.certificateNumber}</p>
-            <p style="margin:4px 0 0;font-size:10px;color:#64748b;font-family:Arial,sans-serif">© ${year} TKD365 — tkd365.pro — Document officiel généré automatiquement</p>
+            <p style="margin:4px 0 0;font-size:10px;color:#64748b;font-family:Arial,sans-serif">© ${year} TKD365 Pro — Document officiel généré automatiquement</p>
           </td>
         </tr>
       </table>

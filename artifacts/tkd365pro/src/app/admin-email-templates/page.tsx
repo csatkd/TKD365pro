@@ -2,6 +2,7 @@
 import React, { useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { getSiteUrl } from '@/lib/siteUrl';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Mail, Eye, Edit2, Save, RefreshCw, ChevronDown, Copy, Plus, Trash2, Tag, AlertCircle } from 'lucide-react';
 
@@ -52,7 +53,7 @@ const PLACEHOLDERS: Placeholder[] = [
   { key: '{{category}}', label: 'Catégorie', example: '-68kg Senior' },
   { key: '{{grade}}', label: 'Grade / Ceinture', example: 'Ceinture Noire 1er Dan' },
   { key: '{{assignedRole}}', label: 'Rôle assigné', example: 'Arbitre Central' },
-  { key: '{{loginUrl}}', label: 'Lien de connexion', example: 'https://tkdplatfor6426.builtwithrocket.new' },
+  { key: '{{loginUrl}}', label: 'Lien de connexion', example: getSiteUrl('/sign-up-login-screen') },
   { key: '{{tempPassword}}', label: 'Mot de passe temporaire', example: 'TKD@2026!' },
   { key: '{{federationName}}', label: 'Nom de la fédération', example: COUNTRY_PROFILE.federation.name },
   { key: '{{currentYear}}', label: 'Année courante', example: '2026' },

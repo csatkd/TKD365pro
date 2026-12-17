@@ -1,6 +1,7 @@
 // @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { getSiteUrl } from '../../../requestContext';
 
 // POST /api/email/competition-notification
 // Mode 1 (default): announce a new competition
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
         ...(athleteEmail ? { recipientEmail: athleteEmail } : {}),
         recipientName: athleteName,
         ctaLabel: 'Voir les résultats officiels',
-        ctaUrl: 'https://tkd365.pro/official-competition-results',
+        ctaUrl: getSiteUrl('/official-competition-results'),
       };
 
       const { data, error } = await supabase.functions.invoke('send-email-alert', {
@@ -103,7 +104,7 @@ export async function POST(req: NextRequest) {
       },
       ...(recipientEmail ? { recipientEmail } : {}),
       ...(recipientName ? { recipientName } : {}),
-      ctaLabel: 'Voir les compétitions',ctaUrl: 'https://tkd365.pro/competitions-publiques',
+      ctaLabel: 'Voir les compétitions',ctaUrl: getSiteUrl('/competitions-publiques'),
     };
 
     const { data, error } = await supabase.functions.invoke('send-email-alert', {

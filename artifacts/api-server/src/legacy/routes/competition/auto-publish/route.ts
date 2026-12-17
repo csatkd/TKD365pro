@@ -1,6 +1,7 @@
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { getSiteUrl } from '../../../requestContext';
 import {
   dispatchClubMedalDeliveries,
   ensureClubMedalDeliveryJournal,
@@ -243,7 +244,7 @@ export async function POST(req: NextRequest) {
             recipientEmail: profile.email,
             recipientName: profile.full_name ?? clubName,
             ctaLabel: 'Voir les résultats',
-            ctaUrl: 'https://tkd365.pro/official-competition-results',
+            ctaUrl: getSiteUrl('/official-competition-results'),
           } : null,
         };
       });

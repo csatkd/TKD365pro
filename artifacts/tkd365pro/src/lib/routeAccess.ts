@@ -405,10 +405,15 @@ export function resolveRedirect(
   pathname: string,
   user: GuardUser | null,
   profile: GuardProfile | null,
+  search = '',
 ): string | null {
   const isProtected = isProtectedPath(pathname);
 
-  if (!user) return isProtected ? '/sign-up-login-screen' : null;
+  if (!user) {
+    if (!isProtected) return null;
+    const returnTo = `${pathname}${search}`;
+    return `/sign-up-login-screen?redirect=${encodeURIComponent(returnTo)}`;
+  }
 
   if (pathname === '/sign-up-login-screen') return dashboardForUser(user);
 

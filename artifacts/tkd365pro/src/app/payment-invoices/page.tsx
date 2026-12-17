@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import {
-  Search, RefreshCw, Plus, Pencil, Eye, Trash2, Link2, Copy, CheckCircle2,
+  Search, RefreshCw, Plus, Pencil, Eye, Trash2, CheckCircle2,
   Clock, AlertCircle, Ban, DollarSign, TrendingUp, FileText, X,
   Download, CreditCard, Building2, User, ChevronLeft, ChevronRight, Smartphone
 } from 'lucide-react';
@@ -105,11 +105,6 @@ function formatDate(d?: string | null) {
 
 function formatAmount(n: number) {
   return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
-}
-
-function generatePaymentLink(invoiceId: string): string {
-  const base = typeof window !== 'undefined' ? window.location.origin : 'https://tkdplatfor6426.builtwithrocket.new';
-  return `${base}/event-checkout?invoice=${invoiceId}&ref=${Date.now().toString(36)}`;
 }
 
 // ─── Mobile Money Badge ────────────────────────────────────────────────────────
@@ -274,20 +269,6 @@ function InvoiceModal({ mode, invoice, events, athletes, clubs, onClose, onSave 
       }
     }
     onSave();
-  };
-
-  const handleGenerateLink = () => {
-    if (!invoice?.id && mode === 'create') {
-      addToast('warning', 'Sauvegardez d\'abord la facture pour générer un lien.');
-      return;
-    }
-    const link = generatePaymentLink(invoice?.id ?? 'new');
-    set('payment_link', link);
-  };
-
-  const handleCopyLink = () => {
-    if (!form.payment_link) return;
-    navigator.clipboard.writeText(form.payment_link).then(() => addToast('success', 'Lien copié !'));
   };
 
   return (
@@ -536,34 +517,15 @@ function InvoiceModal({ mode, invoice, events, athletes, clubs, onClose, onSave 
             </div>
           )}
 
-          {/* Lien de paiement */}
+          {/* Liens de paiement désactivés */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Lien de paiement</label>
-            <div className="flex gap-2">
-              {isView ? (
-                form.payment_link ? (
-                  <div className="flex-1 flex items-center gap-2">
-                    <span className="flex-1 text-xs text-blue-600 truncate bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">{form.payment_link}</span>
-                    <button onClick={handleCopyLink} className="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200">
-                      <Copy size={14} />
-                    </button>
-                  </div>
-                ) : <p className="text-gray-400 text-sm">Aucun lien généré</p>
-              ) : (
-                <>
-                  <input value={form.payment_link} onChange={e => set('payment_link', e.target.value)}
-                    className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                    placeholder="https://..." />
-                  <button onClick={handleGenerateLink}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-primary-600 text-white rounded-lg text-sm hover:bg-primary-700 whitespace-nowrap">
-                    <Link2 size={14} /> Générer
-                  </button>
-                  {form.payment_link && (
-                    <button onClick={handleCopyLink} className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 text-gray-600">
-                      <Copy size={14} />
-                    </button>
-                  )}
-                </>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Liens de paiement en ligne</label>
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+              <p>La génération et le partage de liens de paiement sont désactivés. Enregistrez le règlement dans cette facture après vérification.</p>
+              {form.payment_link && (
+                <p className="mt-1 text-xs text-amber-800">
+                  Une ancienne valeur est conservée dans la facture, mais elle est masquée et ne peut plus être copiée depuis l’application.
+                </p>
               )}
             </div>
           </div>

@@ -220,7 +220,7 @@ export default function PssInterfacePage() {
               <ul className="space-y-1.5 text-navy-600">
                 <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Système officiel World Taekwondo pour compétitions G1-G4 et Championnats</li>
                 <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Nécessite une licence KPNP et un accès au serveur central WT</li>
-                <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>API endpoint: https://api.worldtaekwondo.org/pss/v2/</li>
+                <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Adresse de l’API à obtenir auprès de World Taekwondo ou de KPNP selon votre licence</li>
                 <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Authentification par token Bearer (fourni par WT)</li>
                 <li className="flex items-start gap-2"><span className="text-red-500 mt-0.5">•</span>Polling recommandé: 500ms pour les données en temps réel</li>
               </ul>

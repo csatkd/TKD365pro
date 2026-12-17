@@ -5,6 +5,7 @@ import { Image, Type, Users, Megaphone, Plus, Pencil, Trash2, Save, X, Eye, EyeO
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Icon from '@/components/ui/AppIcon';
+import { normalizeExternalUrl } from '@/lib/externalUrl';
 
 
 type LandingTab = 'content' | 'partners' | 'ads';
@@ -120,11 +121,17 @@ export default function LandingAdminPage() {
   // ── Partner CRUD ──────────────────────────────────────────────────────────
   const savePartner = async () => {
     if (!editingPartner) return;
+    const websiteInput = editingPartner.website_url?.trim() ?? '';
+    const websiteUrl = normalizeExternalUrl(websiteInput);
+    if (websiteInput && !websiteUrl) {
+      toastError('Saisissez une adresse web valide en HTTP ou HTTPS.');
+      return;
+    }
     setSaving(true);
     const payload = {
       name: editingPartner.name || '',
       logo_url: editingPartner.logo_url || null,
-      website_url: editingPartner.website_url || null,
+      website_url: websiteUrl,
       partner_type: editingPartner.partner_type || 'partner',
       is_active: editingPartner.is_active ?? true,
       sort_order: editingPartner.sort_order ?? 0,
@@ -442,7 +449,9 @@ export default function LandingAdminPage() {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {partners.map((p) => (
+              {partners.map((p) => {
+                const websiteUrl = normalizeExternalUrl(p.website_url);
+                return (
                 <div key={p.id} className={`bg-white rounded-xl border p-4 ${p.is_active ? 'border-navy-100' : 'border-navy-100 opacity-60'}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
@@ -463,14 +472,15 @@ export default function LandingAdminPage() {
                       <button onClick={() => deletePartner(p.id)} className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-colors"><Trash2 size={13} /></button>
                     </div>
                   </div>
-                  {p.website_url && (
-                    <a href={p.website_url} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                  {websiteUrl && (
+                    <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-1 text-xs text-blue-600 hover:underline">
                       <Globe size={11} />{p.website_url}
                     </a>
                   )}
                   {!p.is_active && <p className="mt-1 text-xs text-gray-400">Masqué de la bannière</p>}
                 </div>
-              ))}
+                );
+              })}
               {partners.length === 0 && !loading && (
                 <div className="sm:col-span-2 lg:col-span-3 bg-white rounded-xl border border-navy-100 p-8 text-center text-sm text-navy-400">
                   Aucun partenaire. Ajoutez des logos pour la bannière défilante.

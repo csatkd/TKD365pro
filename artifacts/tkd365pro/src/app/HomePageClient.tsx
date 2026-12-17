@@ -4,6 +4,7 @@ import Link from '@/lib/next-compat/link';
 import Script from '@/lib/next-compat/script';
 import { createClient } from '@/lib/supabase/client';
 import { COUNTRY_PROFILE, formatDateCI, formatNumberCI } from '@/lib/countryProfile';
+import { getSiteBaseUrl } from '@/lib/siteUrl';
 import { Calendar, MapPin, ChevronRight, Swords, Star, Layers, Trophy, Users, Shield, Archive, BarChart2, FileText, Bell, ArrowRight, Activity, Award } from 'lucide-react';
 
 
@@ -81,7 +82,7 @@ const quickLinks = [
   { label: 'Notifications', href: '/notification-feed', icon: Bell, color: 'bg-pink-600', desc: 'Fil d\'actualité' },
 ];
 
-const siteUrl = import.meta.env.VITE_SITE_URL || COUNTRY_PROFILE.federation.website;
+const siteUrl = getSiteBaseUrl();
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 

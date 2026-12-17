@@ -16,6 +16,8 @@ export default function RouteGuard({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     let cancelled = false;
     const check = async () => {
+      const currentPath = window.location.pathname;
+      const currentSearch = window.location.search;
       const supabase = createClient();
       let user: (GuardUser & { id: string }) | null = null;
       try {
@@ -26,7 +28,7 @@ export default function RouteGuard({ children }: { children: React.ReactNode }) 
       }
 
       let profile: GuardProfile | null = null;
-      if (user && isProtectedPath(location)) {
+      if (user && isProtectedPath(currentPath)) {
         if (profileCache.current?.userId === user.id) {
           profile = profileCache.current.profile;
         } else {
@@ -46,8 +48,8 @@ export default function RouteGuard({ children }: { children: React.ReactNode }) 
       }
 
       if (cancelled) return;
-      const target = resolveRedirect(location, user, profile);
-      if (target && target.split('?')[0] !== location) {
+      const target = resolveRedirect(currentPath, user, profile, currentSearch);
+      if (target && target.split('?')[0] !== currentPath) {
         setLocation(target, { replace: true });
       } else {
         setAllowedPath(location);

@@ -241,7 +241,7 @@ function buildLicenseCertificateHtml(params: {
         <tr>
           <td style="padding:16px 32px;border-top:1px solid #e2e8f0;text-align:center;background:#f8fafc">
             <p style="margin:0;font-size:11px;color:#94a3b8">Cet email a été envoyé automatiquement par TKD365 Platform.</p>
-            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© ${year} Fédération Ivoirienne de Taekwondo — <a href="${siteUrl}" style="color:#3b82f6;text-decoration:none">tkd365.pro</a></p>
+            <p style="margin:4px 0 0;font-size:11px;color:#94a3b8">© ${year} Fédération Ivoirienne de Taekwondo — <a href="${siteUrl}" style="color:#3b82f6;text-decoration:none">TKD365 Pro</a></p>
           </td>
         </tr>
       </table>

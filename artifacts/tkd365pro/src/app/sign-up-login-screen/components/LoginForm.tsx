@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { alertNewRegistration } from '@/lib/emailAlerts';
+import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import SuperAdminPanel from './SuperAdminPanel';
 
 // Available roles for self-registration
@@ -33,11 +34,28 @@ const ROLE_DASHBOARD_MAP: Record<string, string> = {
 
 type FormMode = 'login' | 'signup' | 'reset';
 
+function getSafeReturnPath(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
+
+  try {
+    const url = new URL(value, window.location.origin);
+    if (
+      url.origin !== window.location.origin ||
+      url.pathname === '/sign-up-login-screen' ||
+      url.pathname.startsWith('/sign-up-login-screen/')
+    ) return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
+}
+
 export default function LoginForm() {
   const [formMode, setFormMode] = useState<FormMode>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [returnPath, setReturnPath] = useState<string | null>(null);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [identifierError, setIdentifierError] = useState('');
@@ -69,6 +87,7 @@ export default function LoginForm() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlError = params.get('error');
+    setReturnPath(getSafeReturnPath(params.get('redirect')));
     if (urlError) {
       setLoginError(decodeURIComponent(urlError));
     }
@@ -196,6 +215,7 @@ export default function LoginForm() {
       if (userId) {
         destination = await resolveDashboard(userId);
       }
+      if (returnPath) destination = returnPath;
 
       // If super admin, fetch profile and offer panel before redirect
       if (isSuperAdmin && userId) {
@@ -792,7 +812,7 @@ export default function LoginForm() {
             <div className="mt-8 text-center">
               <p className="text-xs text-navy-600">
                 Problème de connexion ?{' '}
-                <a href="mailto:admin@tkd365.pro" className="text-primary-700 font-600 hover:text-primary-800 transition-colors underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
+                <a href={`mailto:${COUNTRY_PROFILE.federation.email}`} className="text-primary-700 font-600 hover:text-primary-800 transition-colors underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
                   Contacter l&apos;administrateur
                 </a>
               </p>

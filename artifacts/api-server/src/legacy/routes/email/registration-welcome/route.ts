@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
         'Rôle':          `${roleLabel}`,
         ...(clubName ? { 'Club': clubName } : {}),
         'Statut':        'En attente de validation',
-        'Plateforme':    'TKD365 — tkd365.pro',
+        'Plateforme':    'TKD365 Pro',
       },
       recipientEmail: memberEmail,
       recipientName:  memberName,

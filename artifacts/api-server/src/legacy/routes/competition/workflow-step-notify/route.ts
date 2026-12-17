@@ -2,6 +2,7 @@
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { getSiteUrl } from '../../../requestContext';
 import { dispatchClubMedalDeliveries, ensureClubMedalDeliveryJournal } from '../club-medal-deliveries';
 
 /**
@@ -40,7 +41,7 @@ const STEP_MESSAGES: Record<WorkflowStep, StepConfig> = {
     emailTitle: (name) => `📋 Inscriptions ouvertes — ${name}`,
     emailBody: (name) => `Les inscriptions pour la compétition "${name}" sont maintenant ouvertes sur la plateforme TKD365. Connectez-vous pour inscrire vos athlètes avant la date limite.`,
     ctaLabel: 'Voir les inscriptions',
-    ctaUrl: 'https://tkd365.pro/competition-enrollment',
+    ctaUrl: '/competition-enrollment',
     details: (name) => ({
       'Compétition': name,
       'Étape': 'Ouverture des inscriptions',
@@ -56,7 +57,7 @@ const STEP_MESSAGES: Record<WorkflowStep, StepConfig> = {
     emailTitle: (name) => `✅ Paiement validé — ${name}`,
     emailBody: (name) => `Votre paiement d'inscription pour la compétition "${name}" a été validé par le staff fédéral. Vous êtes officiellement inscrit(e) et votre dossier est complet.`,
     ctaLabel: 'Voir mon inscription',
-    ctaUrl: 'https://tkd365.pro/athlete-competition-hub',
+    ctaUrl: '/athlete-competition-hub',
     details: (name) => ({
       'Compétition': name,
       'Étape': 'Validation des paiements',
@@ -72,7 +73,7 @@ const STEP_MESSAGES: Record<WorkflowStep, StepConfig> = {
     emailTitle: (name) => `🎲 Tirages au sort — ${name}`,
     emailBody: (name) => `Les tirages au sort pour la compétition "${name}" ont été générés et publiés. Consultez votre tableau de compétition pour connaître vos adversaires et votre position dans le bracket.`,
     ctaLabel: 'Voir les tableaux',
-    ctaUrl: 'https://tkd365.pro/kyorugi-bracket-public',
+    ctaUrl: '/kyorugi-bracket-public',
     details: (name) => ({
       'Compétition': name,
       'Étape': 'Tirages au sort',
@@ -88,7 +89,7 @@ const STEP_MESSAGES: Record<WorkflowStep, StepConfig> = {
     emailTitle: (name) => `📅 Planning des tatamis — ${name}`,
     emailBody: (name) => `Le planning des tatamis pour la compétition "${name}" est maintenant disponible. Vérifiez vos créneaux de passage et préparez-vous en conséquence.`,
     ctaLabel: 'Voir le planning',
-    ctaUrl: 'https://tkd365.pro/live-tatami-dashboard',
+    ctaUrl: '/live-tatami-dashboard',
     details: (name) => ({
       'Compétition': name,
       'Étape': 'Planification des tatamis',
@@ -104,7 +105,7 @@ const STEP_MESSAGES: Record<WorkflowStep, StepConfig> = {
     emailTitle: (name) => `⚔️ Compétition en cours — ${name}`,
     emailBody: (name) => `La compétition "${name}" est en cours. La saisie des scores est active sur tous les tatamis. Les résultats officiels seront publiés à la fin de la compétition.`,
     ctaLabel: 'Suivre en direct',
-    ctaUrl: 'https://tkd365.pro/live-leaderboard',
+    ctaUrl: '/live-leaderboard',
     details: (name) => ({
       'Compétition': name,
       'Étape': 'Saisie des scores',
@@ -120,7 +121,7 @@ const STEP_MESSAGES: Record<WorkflowStep, StepConfig> = {
     emailTitle: (name) => `🏆 Résultats officiels — ${name}`,
     emailBody: (name) => `Les résultats officiels de la compétition "${name}" ont été publiés par la fédération. Consultez votre classement et vos points de ranking sur la plateforme TKD365.`,
     ctaLabel: 'Voir les résultats',
-    ctaUrl: 'https://tkd365.pro/official-competition-results',
+    ctaUrl: '/official-competition-results',
     details: (name) => ({
       'Compétition': name,
       'Étape': 'Publication des résultats',
@@ -259,7 +260,7 @@ export async function POST(req: NextRequest) {
               recipientEmail,
               recipientName: e.athlete_name ?? 'Athlète',
               ctaLabel: stepConfig.ctaLabel,
-              ctaUrl: stepConfig.ctaUrl,
+              ctaUrl: getSiteUrl(stepConfig.ctaUrl),
             },
           })
           .then(() => { emailsSentCount++; })
@@ -461,7 +462,7 @@ export async function POST(req: NextRequest) {
             recipientEmail: manager.email,
             recipientName: manager.full_name ?? clubName,
             ctaLabel: stepConfig.ctaLabel,
-            ctaUrl: stepConfig.ctaUrl,
+            ctaUrl: getSiteUrl(stepConfig.ctaUrl),
           } : null,
         };
       });
@@ -549,7 +550,7 @@ export async function POST(req: NextRequest) {
                 recipientEmail: manager.email,
                 recipientName: manager.full_name ?? clubName,
                 ctaLabel: stepConfig.ctaLabel,
-                ctaUrl: stepConfig.ctaUrl,
+                ctaUrl: getSiteUrl(stepConfig.ctaUrl),
               },
             })
             .then(({ error }) => {

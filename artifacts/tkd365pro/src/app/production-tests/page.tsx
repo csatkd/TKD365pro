@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { getSiteBaseUrl } from '@/lib/siteUrl';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface TestResult {
@@ -84,9 +85,9 @@ export default function ProductionTestsPage() {
         label: 'Variables d\'environnement',
         icon: '🔑',
         tests: [
-          { name: 'NEXT_PUBLIC_SUPABASE_URL', status: 'idle', message: '' },
-          { name: 'NEXT_PUBLIC_SUPABASE_ANON_KEY', status: 'idle', message: '' },
-          { name: 'NEXT_PUBLIC_SITE_URL', status: 'idle', message: '' },
+          { name: 'VITE_SUPABASE_URL', status: 'idle', message: '' },
+          { name: 'VITE_SUPABASE_ANON_KEY', status: 'idle', message: '' },
+          { name: 'VITE_SITE_URL', status: 'idle', message: '' },
           { name: 'RESEND_API_KEY (via /api/email/test)', status: 'idle', message: '' },
           { name: 'FROM_EMAIL', status: 'idle', message: '' },
           { name: 'ANTHROPIC_API_KEY', status: 'idle', message: '' },
@@ -261,9 +262,9 @@ export default function ProductionTestsPage() {
     });
 
     const siteUrl = import.meta.env.VITE_SITE_URL;
-    updateTest(cat, 'NEXT_PUBLIC_SITE_URL', {
+    updateTest(cat, 'VITE_SITE_URL', {
       status: siteUrl && siteUrl.startsWith('https://') ? 'pass' : 'warn',
-      message: siteUrl ?? 'Non configuré — utiliser https://tkdplatfor6426.builtwithrocket.new',
+      message: siteUrl ?? `Non configuré — adresse active : ${getSiteBaseUrl()}`,
     });
 
     // Test Resend via API route
@@ -346,7 +347,7 @@ export default function ProductionTestsPage() {
     updateTest(cat, 'Callback OAuth (/auth/callback)', {
       status: 'warn',
       message: 'Configurer dans Supabase Dashboard → Auth → URL Configuration',
-      detail: `Site URL: ${import.meta.env.VITE_SITE_URL ?? 'https://tkdplatfor6426.builtwithrocket.new'}\nRedirect: ${import.meta.env.VITE_SITE_URL ?? 'https://tkdplatfor6426.builtwithrocket.new'}/**`,
+      detail: `Site URL: ${getSiteBaseUrl()}\nRedirect: ${getSiteBaseUrl()}/**`,
     });
   }
 
@@ -982,8 +983,8 @@ export default function ProductionTestsPage() {
             <h3 className="text-sm font-bold text-amber-800 mb-3">📋 Configuration Supabase Dashboard requise</h3>
             <div className="space-y-2 text-xs text-amber-700">
               <p>1. <strong>Authentication → URL Configuration</strong></p>
-              <p className="ml-4">• Site URL : <code className="bg-amber-100 px-1 rounded">https://tkdplatfor6426.builtwithrocket.new</code></p>
-              <p className="ml-4">• Redirect URLs : <code className="bg-amber-100 px-1 rounded">https://tkdplatfor6426.builtwithrocket.new/**</code></p>
+              <p className="ml-4">• Site URL : <code className="bg-amber-100 px-1 rounded">{getSiteBaseUrl()}</code></p>
+              <p className="ml-4">• Redirect URLs : <code className="bg-amber-100 px-1 rounded">{getSiteBaseUrl()}/**</code></p>
               <p>2. <strong>Authentication → Email</strong> → Activer la confirmation d&apos;email</p>
               <p>3. <strong>Database → Extensions</strong> → Vérifier que <code className="bg-amber-100 px-1 rounded">pg_cron</code> est activé</p>
               <p>4. <strong>Edge Functions</strong> → Déployer <code className="bg-amber-100 px-1 rounded">send-email-alert</code></p>

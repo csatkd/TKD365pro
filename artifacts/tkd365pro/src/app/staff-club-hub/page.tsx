@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { normalizeExternalUrl } from '@/lib/externalUrl';
 import Icon from '../../components/ui/AppIcon';
 
 
@@ -341,6 +342,11 @@ export default function StaffClubHubPage() {
 
   const saveClub = async () => {
     if (!editingClub) return;
+    const websiteUrl = normalizeExternalUrl(clubDraft.website);
+    if (clubDraft.website?.trim() && !websiteUrl) {
+      addToast({ type: 'error', message: 'Saisissez une adresse web valide en HTTP ou HTTPS.' });
+      return;
+    }
     const { error } = await supabase.from('clubs').update({
       name: clubDraft.name,
       city: clubDraft.city,
@@ -348,7 +354,7 @@ export default function StaffClubHubPage() {
       address: clubDraft.address,
       phone: clubDraft.phone,
       email: clubDraft.email,
-      website: clubDraft.website,
+      website: websiteUrl,
       president_name: clubDraft.president_name,
     }).eq('id', editingClub);
     if (error) { addToast({ type: 'error', message: 'Erreur mise à jour club' }); return; }
@@ -757,7 +763,9 @@ export default function StaffClubHubPage() {
                   <div className="flex justify-center py-12"><div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" /></div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredClubs.map(club => (
+                    {filteredClubs.map(club => {
+                      const websiteUrl = normalizeExternalUrl(club.website);
+                      return (
                       <div key={club.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 hover:border-blue-200 transition-colors">
                         <div className="flex items-center gap-3 mb-3">
                           <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center flex-shrink-0">
@@ -787,8 +795,8 @@ export default function StaffClubHubPage() {
                               <span>{club.address}</span>
                             </div>
                           )}
-                          {club.website && (
-                            <a href={club.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs text-blue-600 hover:underline">
+                          {websiteUrl && (
+                            <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-xs text-blue-600 hover:underline">
                               <Globe className="w-3.5 h-3.5 flex-shrink-0" />
                               <span className="truncate">{club.website}</span>
                             </a>
@@ -807,7 +815,8 @@ export default function StaffClubHubPage() {
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                     {filteredClubs.length === 0 && (
                       <div className="col-span-3 text-center py-12 text-slate-400">
                         <Phone className="w-10 h-10 mx-auto mb-3 opacity-30" />

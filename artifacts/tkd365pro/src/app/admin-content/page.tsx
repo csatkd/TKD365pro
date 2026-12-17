@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { logContentPublished } from '@/lib/auditLogger';
+import { getSiteUrl } from '@/lib/siteUrl';
 import { FileText, Image, Calendar, Film, Eye, Save, Upload, Plus, Trash2, Globe, Lock, Clock, Edit3, X, Monitor, Smartphone, LayoutGrid, Link2, Building2, Users, Layers, MessageSquare, UserCheck, CheckCircle, Send } from 'lucide-react';
 
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
@@ -89,7 +90,7 @@ function LivePreview({ content, device }: {content: ContentItem;device: PreviewD
           <div className="w-3 h-3 rounded-full bg-green-400" />
         </div>
         <div className="flex-1 bg-white rounded-md px-3 py-1 text-xs text-gray-400 border border-gray-200 truncate">
-          tkdplatfor6426.builtwithrocket.new/federation-profile
+          {getSiteUrl('/federation-profile').replace(/^https?:\/\//, '')}
         </div>
       </div>
       <div className={`p-4 ${isMobile ? 'text-sm' : ''}`}>

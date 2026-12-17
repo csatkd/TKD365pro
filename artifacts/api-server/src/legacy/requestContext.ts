@@ -13,9 +13,11 @@ export interface LegacyRequestContext {
 
 export const requestContext = new AsyncLocalStorage<LegacyRequestContext>();
 
-/** Base URL used in emails/links. SITE_URL wins; otherwise the request's own origin. */
-export function getSiteUrl(): string {
+const PUBLISHED_SITE_URL = 'https://tkd-365-pro.replit.app';
+
+/** Base URL used in emails/links. SITE_URL wins, then request origin, then the published site. */
+export function getSiteUrl(pathname = ''): string {
   const configured = process.env.SITE_URL?.replace(/\/$/, '');
-  if (configured) return configured;
-  return requestContext.getStore()?.origin ?? '';
+  const baseUrl = configured || requestContext.getStore()?.origin || PUBLISHED_SITE_URL;
+  return pathname ? new URL(pathname, `${baseUrl}/`).toString() : baseUrl;
 }

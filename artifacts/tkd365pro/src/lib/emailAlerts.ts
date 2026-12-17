@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/client';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { getSiteUrl } from '@/lib/siteUrl';
 
 export type AlertType =
   | 'federation_event' |'formation_registration' |'designation_assignment' |'schedule_change'
@@ -427,7 +428,7 @@ export function alertCompetitionRegistrationConfirmation(params: {
     recipientEmail: params.athleteEmail,
     recipientName:  params.athleteName,
     ctaLabel: 'Voir mes inscriptions',
-    ctaUrl: 'https://tkdplatfor6426.builtwithrocket.new/event-showcase',
+    ctaUrl: getSiteUrl('/event-showcase'),
   });
 }
 
@@ -470,7 +471,7 @@ export function alertDossierApproved(params: {
     complianceBreakdown: params.complianceBreakdown,
     nextSteps,
     ctaLabel: 'Accéder à mon espace club',
-    ctaUrl: 'https://tkd365.pro/club-overview',
+    ctaUrl: getSiteUrl('/club-overview'),
   });
 }
 
@@ -513,7 +514,7 @@ export function alertDossierRejected(params: {
     complianceBreakdown: params.complianceBreakdown,
     nextSteps,
     ctaLabel: 'Corriger mon dossier',
-    ctaUrl: 'https://tkd365.pro/club-competition-registration',
+    ctaUrl: getSiteUrl('/club-competition-registration'),
   });
 }
 
@@ -545,7 +546,7 @@ export function alertBracketApproved(params: {
     recipientEmail: params.recipientEmail,
     recipientName:  params.recipientName,
     ctaLabel: 'Voir les résultats',
-    ctaUrl: 'https://tkd365.pro/competition-results',
+    ctaUrl: getSiteUrl('/competition-results'),
   });
 }
 
@@ -575,7 +576,7 @@ export function alertBracketRejected(params: {
     recipientEmail: params.recipientEmail,
     recipientName:  params.recipientName,
     ctaLabel: 'Accéder à la validation',
-    ctaUrl: 'https://tkd365.pro/bracket-approval-gate',
+    ctaUrl: getSiteUrl('/bracket-approval-gate'),
   });
 }
 
@@ -606,7 +607,7 @@ export function alertCompetitionNotification(params: {
     recipientEmail: params.recipientEmail,
     recipientName:  params.recipientName,
     ctaLabel: 'Voir les compétitions',
-    ctaUrl: 'https://tkd365.pro/competitions-publiques',
+    ctaUrl: getSiteUrl('/competitions-publiques'),
   });
 }
 
@@ -622,7 +623,6 @@ export function alertEmailConfirmation(params: {
   memberRole?: string;
   verificationUrl?: string;
 }) {
-  const siteUrl = typeof window !== 'undefined' ? window.location.origin : 'https://tkd365.pro';
   return sendEmailAlert({
     alertType: 'email_confirmation',
     subject: `[TKD365] ✉️ Confirmez votre adresse e-mail`,
@@ -631,7 +631,7 @@ export function alertEmailConfirmation(params: {
     recipientEmail: params.memberEmail,
     recipientName: params.memberName,
     memberRole: params.memberRole,
-    verificationUrl: params.verificationUrl ?? `${siteUrl}/auth/callback`,
+    verificationUrl: params.verificationUrl ?? getSiteUrl('/auth/callback'),
     ctaLabel: 'Confirmer mon adresse e-mail',
     ctaUrl: params.verificationUrl ?? `${siteUrl}/auth/callback`,
   } as any);
