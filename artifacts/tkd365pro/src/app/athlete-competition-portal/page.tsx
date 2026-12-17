@@ -1051,7 +1051,7 @@ export default function AthleteCompetitionPortalPage() {
                   className="mt-0.5 w-4 h-4 rounded border-navy-300 text-primary-600 focus:ring-primary-500"
                 />
                 <span className="text-sm text-navy-700">
-                  Je certifie que les informations fournies sont exactes, que je possède les documents requis, et j'accepte le règlement de la compétition et les conditions d'inscription de la Fédération TKD365.
+                  Je certifie que les informations fournies sont exactes, que je possède les documents requis, et j'accepte le règlement de la compétition et les conditions d'inscription de la Fédération sur TKD365 pro.
                 </span>
               </label>
             </div>

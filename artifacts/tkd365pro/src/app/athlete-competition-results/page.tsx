@@ -161,7 +161,7 @@ function generateCertificateHTML(cert: CertificateLog): string {
     </div>
   </div>
   <div class="footer">
-    <div class="footer-left">Émis le ${dateStr} — TKD365 Pro</div>
+    <div class="footer-left">Émis le ${dateStr} — TKD365 pro</div>
     <div class="seal">🏅</div>
   </div>
 </div>

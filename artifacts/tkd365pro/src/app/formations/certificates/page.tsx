@@ -537,7 +537,7 @@ export default function StageCertificatesPage() {
               {/* Certificate preview card */}
               <div className="border-4 border-slate-800 rounded-lg overflow-hidden">
                 <div className="bg-gradient-to-r from-slate-800 to-blue-900 px-6 py-4 text-center">
-                  <p className="text-white font-black text-xl tracking-widest">🥋 TKD365</p>
+                  <p className="text-white font-black text-xl tracking-widest">🥋 TKD365 pro</p>
                   <p className="text-blue-300 text-xs tracking-widest mt-1">{COUNTRY_PROFILE.federation.name.toUpperCase()}</p>
                 </div>
                 <div className="bg-amber-50 px-6 py-3 text-center border-b border-amber-200">

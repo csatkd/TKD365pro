@@ -789,7 +789,7 @@ export default function PersonalProfilePage() {
                       <div className="flex items-start gap-2">
                         <Shield size={16} className="text-amber-600 mt-0.5 flex-shrink-0" />
                         <p className="text-xs text-amber-700">
-                          Ces paramètres contrôlent la visibilité de votre profil et de vos données sur la plateforme TKD365.
+                          Ces paramètres contrôlent la visibilité de votre profil et de vos données sur TKD365 pro.
                           Les paramètres disponibles varient selon votre rôle ({roleInfo?.label}).
                         </p>
                       </div>

@@ -837,7 +837,7 @@ export default function EventShowcasePage() {
             <div className="w-10 h-10 bg-primary-500 rounded-xl flex items-center justify-center">
               <Trophy size={20} className="text-white" />
             </div>
-            <span className="text-primary-400 text-sm font-semibold uppercase tracking-widest">Compétitions TKD365</span>
+            <span className="text-primary-400 text-sm font-semibold uppercase tracking-widest">Compétitions TKD365 pro</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold text-white mb-3 leading-tight">
             Calendrier des Compétitions
@@ -997,7 +997,7 @@ export default function EventShowcasePage() {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Shield size={14} className="text-primary-500" />
-            <span className="text-xs text-primary-600 font-medium">Portail officiel TKD365</span>
+            <span className="text-xs text-primary-600 font-medium">Portail officiel TKD365 pro</span>
           </div>
         </div>
       </div>

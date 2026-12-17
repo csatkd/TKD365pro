@@ -109,7 +109,7 @@ function buildPdfHtml(title: string, subtitle: string, headers: string[], rows: 
 <h1>${title}</h1><p class="sub">${subtitle}</p>
 <table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
 <tbody>${tableRows}</tbody></table>
-<div class="footer">Généré par TKD365 — ${new Date().toLocaleString('fr-FR')}</div>
+<div class="footer">Généré par TKD365 pro — ${new Date().toLocaleString('fr-FR')}</div>
 </body></html>`;
 }
 

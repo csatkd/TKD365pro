@@ -568,7 +568,7 @@ function SystemConfigTab() {
     <div className="space-y-4">
       <div>
         <h3 className="text-sm font-semibold text-gray-700">Configuration du système</h3>
-        <p className="text-xs text-gray-400 mt-0.5">Paramètres globaux de la plateforme TKD365</p>
+        <p className="text-xs text-gray-400 mt-0.5">Paramètres globaux de TKD365 pro</p>
       </div>
 
       {/* Category Tabs */}

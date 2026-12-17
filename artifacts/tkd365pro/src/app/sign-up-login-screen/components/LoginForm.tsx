@@ -818,7 +818,7 @@ export default function LoginForm() {
               </p>
               <p className="text-xs text-navy-600 mt-3">
                 <Link href="/tkd365-landing" className="hover:text-navy-800 transition-colors underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
-                  ← Retour à l’accueil TKD365 Pro
+                  ← Retour à l’accueil TKD365 pro
                 </Link>
               </p>
               <div className="mt-5 pt-4 border-t border-navy-100">

@@ -584,7 +584,7 @@ export default function ProductionTestsPage() {
       const tkdCache = cacheKeys.find((k) => k.startsWith('tkd365'));
       updateTest(cat, 'Cache statique (sw.js)', {
         status: tkdCache ? 'pass' : 'warn',
-        message: tkdCache ? `Cache actif: ${tkdCache}` : 'Aucun cache TKD365 trouvé — rechargez la page',
+        message: tkdCache ? `Cache actif: ${tkdCache}` : 'Aucun cache TKD365 pro trouvé — rechargez la page',
       });
     } catch {
       updateTest(cat, 'Cache statique (sw.js)', { status: 'warn', message: 'API Cache non accessible' });
@@ -863,7 +863,7 @@ export default function ProductionTestsPage() {
         <div className="max-w-6xl mx-auto">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
-              <h1 className="text-2xl font-bold">🧪 Tests Production — TKD365 Pro</h1>
+              <h1 className="text-2xl font-bold">🧪 Tests Production — TKD365 pro</h1>
               <p className="text-slate-400 text-sm mt-1">
                 Vérification end-to-end des flux critiques avant mise en production
               </p>

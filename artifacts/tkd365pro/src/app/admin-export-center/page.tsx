@@ -66,14 +66,14 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: R
     <h1>${title}</h1>
     <div class="subtitle">${subtitle} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
   </div>
-  <span class="badge">TKD365 Fédération</span>
+  <span class="badge">TKD365 pro — Fédération</span>
 </div>
 <table>
   <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
   <tbody>${tableRows}</tbody>
 </table>
 <div class="footer">
-  <span>TKD365 — Document Officiel Fédéral — Confidentiel</span>
+  <span>TKD365 pro — Document Officiel Fédéral — Confidentiel</span>
   <span>Imprimé le ${new Date().toLocaleDateString('fr-FR')}</span>
 </div>
 <script>window.onload=()=>{window.print();}<\/script>
@@ -685,7 +685,7 @@ export default function AdminExportCenterPage() {
           <div>
             <p className="text-sm font-700 text-primary-800 mb-1">Usage des exports</p>
             <p className="text-xs text-primary-700 leading-relaxed">
-              Les exports CSV sont destinés à l'analyse dans Excel/Google Sheets et aux systèmes fédéraux. Les exports PDF sont formatés pour l'impression officielle, les archives fédérales et la distribution aux coaches. Tous les documents sont marqués <strong>TKD365 Fédération — Confidentiel</strong>.
+              Les exports CSV sont destinés à l'analyse dans Excel/Google Sheets et aux systèmes fédéraux. Les exports PDF sont formatés pour l'impression officielle, les archives fédérales et la distribution aux coaches. Tous les documents sont marqués <strong>TKD365 pro — Fédération — Confidentiel</strong>.
             </p>
           </div>
         </div>

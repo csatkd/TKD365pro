@@ -372,7 +372,7 @@ export default function AthleteRegistrationPortalPage() {
       alertEventRegistrationConfirmation({
         registrantName: form.full_name.trim(),
         registrantEmail: form.email.trim(),
-        eventName: selectedComp?.name || 'Compétition TKD365',
+        eventName: selectedComp?.name || 'Compétition TKD365 pro',
         eventType: disciplineLabel,
         eventDate: selectedComp?.date_start || 'À confirmer',
         eventLocation: selectedComp ? `${selectedComp.venue}, ${selectedComp.city}` : COUNTRY_PROFILE.name,
@@ -410,7 +410,7 @@ export default function AthleteRegistrationPortalPage() {
           <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center">
             <Shield size={16} className="text-white" />
           </div>
-          <span className="text-white font-bold text-base tracking-tight">TKD365</span>
+          <span className="text-white font-bold text-base tracking-tight">TKD365 pro</span>
         </Link>
         <Link href="/sign-up-login-screen" className="text-sm text-gray-400 hover:text-white transition-colors flex items-center gap-1.5">
           Déjà membre ? <span className="text-red-400 font-semibold">Se connecter</span>

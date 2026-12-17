@@ -310,7 +310,7 @@ function SignupSection({ clubs }: { clubs: Club[] }) {
       alertEventRegistrationConfirmation({
         registrantName: form.full_name.trim(),
         registrantEmail: form.email.trim(),
-        eventName: `Inscription Fédération TKD365 — ${roleLabel}`,
+        eventName: `Inscription Fédération TKD365 pro — ${roleLabel}`,
         eventType: roleLabel,
         eventDate: 'À confirmer par l\'administration',
         eventLocation: COUNTRY_PROFILE.name,
@@ -348,7 +348,7 @@ function SignupSection({ clubs }: { clubs: Club[] }) {
       <div className="bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden">
         <div className="bg-gradient-to-r from-primary-600 to-primary-700 px-6 py-5">
           <h2 className="text-lg font-semibold text-white">Formulaire d'inscription</h2>
-          <p className="text-primary-100 text-sm mt-0.5">Rejoignez la communauté TKD365 — sans accès fédération requis</p>
+          <p className="text-primary-100 text-sm mt-0.5">Rejoignez la communauté TKD365 pro — sans accès fédération requis</p>
         </div>
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {error && (
@@ -849,7 +849,7 @@ export default function PublicRegistrationPortal() {
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold mb-3 leading-tight">
-            Portail d'Inscription TKD365
+            Portail d'Inscription TKD365 pro
           </h1>
           <p className="text-white/70 text-sm sm:text-base max-w-xl leading-relaxed">
             Inscrivez-vous en tant qu'athlète ou coach, consultez les compétitions à venir, et rejoignez le roster d'un club — sans compte fédération.

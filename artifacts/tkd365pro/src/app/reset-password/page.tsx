@@ -440,7 +440,7 @@ export default function ResetPasswordPage() {
           </div>
         </div>
         <p className="relative z-10 text-xs text-navy-400">
-          © {new Date().getFullYear()} TKD365 Pro — Tous droits réservés
+          © {new Date().getFullYear()} TKD365 pro — Tous droits réservés
         </p>
       </div>
 

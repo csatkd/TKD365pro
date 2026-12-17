@@ -474,7 +474,7 @@ function ReportCustomizerPanel({
               rows={3}
               className="w-full text-xs border border-navy-200 rounded-xl px-3 py-2 bg-white text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"
             />
-            <p className="text-[10px] text-navy-400">Laissez vide pour le texte par défaut TKD365 Pro</p>
+            <p className="text-[10px] text-navy-400">Laissez vide pour le texte par défaut TKD365 pro</p>
           </div>
 
           {/* Discipline Filters */}

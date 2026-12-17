@@ -122,7 +122,7 @@ export default function ScoreboardPage() {
       <div className="bg-navy-950 border-b border-white/10 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Monitor size={18} className="text-primary-400" />
-          <span className="text-white font-700 text-lg">TKD365 — Tableau d'Affichage</span>
+          <span className="text-white font-700 text-lg">TKD365 pro — Tableau d'Affichage</span>
           {pssConnected && (
             <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 text-xs font-600 border border-cyan-500/30">
               <Zap size={10} />PSS Daedo {lastPssUpdate && <span className="opacity-70">· {lastPssUpdate}</span>}

@@ -645,7 +645,7 @@ export default function PublicResultsPage() {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded">
             <AppLogo size={32} />
-            <span className="text-sm font-semibold text-slate-900">TKD365 Pro</span>
+            <span className="text-sm font-semibold text-slate-900">TKD365 pro</span>
           </Link>
           <Link
             href="/sign-up-login-screen"
@@ -980,7 +980,7 @@ export default function PublicResultsPage() {
 
       <footer className="border-t border-slate-200 bg-white mt-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-400 text-center">
-          Résultats officiels publiés par la fédération · TKD365 Pro
+          Résultats officiels publiés par la fédération · TKD365 pro
         </div>
       </footer>
     </div>

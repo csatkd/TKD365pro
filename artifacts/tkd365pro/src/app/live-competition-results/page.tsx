@@ -125,7 +125,7 @@ function exportCSV(
   rows.push(['Catégories', categories || '—']);
   rows.push(['Version des règles', 'WT Rules 2024 — Fédération Nationale de Taekwondo']);
   rows.push(['Date d\'export', exportDate]);
-  rows.push(['Généré par', 'TKD365 Pro — Archivage Fédéral']);
+  rows.push(['Généré par', 'TKD365 pro — Archivage Fédéral']);
   rows.push([]);
 
   // ── Section 1: Rankings ────────────────────────────────────────────────────
@@ -356,7 +356,7 @@ function exportPDF(
   </div>
 </div>
 
-<div class="footer">Document généré le ${exportDate} · TKD365 Pro · Archivage fédéral</div>
+<div class="footer">Document généré le ${exportDate} · TKD365 pro · Archivage fédéral</div>
 </body>
 </html>`;
 

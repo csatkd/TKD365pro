@@ -1,5 +1,5 @@
 /**
- * Centralized role-based permissions for TKD365.
+ * Centralized role-based permissions for TKD365 pro.
  *
  * Roles: super_admin (isSuperAdmin flag), federation, ligue, club, coach, arbitre, maitre, athlete
  * Spectator = unauthenticated user (null role)

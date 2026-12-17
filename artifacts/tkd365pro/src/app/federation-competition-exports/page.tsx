@@ -123,7 +123,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
       <div class="sub">${subtitle ?? ''}</div>
     </div>
     <div class="header-right">
-      TKD365 — Fédération<br/>
+      TKD365 pro — Fédération<br/>
       Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
     </div>
   </div>
@@ -132,7 +132,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>
   </table>
-  <div class="footer">TKD365 Fédération — ${rows.length} enregistrement(s) — Document confidentiel — ${new Date().toLocaleDateString('fr-FR')}</div>
+  <div class="footer">TKD365 pro — Fédération — ${rows.length} enregistrement(s) — Document confidentiel — ${new Date().toLocaleDateString('fr-FR')}</div>
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;
@@ -459,7 +459,7 @@ export default function FederationCompetitionExportsPage() {
       setCsvStatus('loading');
       const csv = rowsToCSV(headers, exportRows as Record<string, unknown>[]);
       const compName = selectedComp?.name?.replace(/\s+/g, '_') ?? 'competition';
-      downloadCSV(`TKD365_${label.replace(/\s+/g, '_')}_${compName}_${new Date().toISOString().slice(0, 10)}.csv`, csv);
+      downloadCSV(`TKD365_pro_${label.replace(/\s+/g, '_')}_${compName}_${new Date().toISOString().slice(0, 10)}.csv`, csv);
       setCsvStatus('done');
       showToast(`Export CSV généré avec succès (${exportRows.length} lignes)`, 'success');
       setTimeout(() => setCsvStatus('idle'), 3000);

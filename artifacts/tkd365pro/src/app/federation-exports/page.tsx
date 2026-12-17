@@ -260,7 +260,7 @@ function downloadPDF(
       <div class="sub">${subtitle ?? ''}</div>
     </div>
     <div class="header-right">
-      TKD365 — Fédération<br/>
+      TKD365 pro — Fédération<br/>
       Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
     </div>
   </div>
@@ -269,7 +269,7 @@ function downloadPDF(
     <tbody>${tableRows}</tbody>
   </table>
   ${sigBlock}
-  <div class="footer">Document confidentiel — TKD365 Fédération — ${new Date().toLocaleDateString('fr-FR')}</div>
+  <div class="footer">Document confidentiel — TKD365 pro — Fédération — ${new Date().toLocaleDateString('fr-FR')}</div>
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;

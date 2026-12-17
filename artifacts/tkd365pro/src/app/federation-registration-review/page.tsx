@@ -91,7 +91,7 @@ function downloadLicensePDF(reg: PublicRegistration, licenseNumber: string, issu
 <html lang="fr">
 <head>
 <meta charset="UTF-8"/>
-<title>Licence TKD365 — ${reg.full_name}</title>
+<title>Licence TKD365 pro — ${reg.full_name}</title>
 <style>
   body { font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f5f5f5; }
   .card { width: 600px; margin: 40px auto; background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.12); }
@@ -111,7 +111,7 @@ function downloadLicensePDF(reg: PublicRegistration, licenseNumber: string, issu
 <body>
 <div class="card">
   <div class="header">
-    <h1>TKD365</h1>
+    <h1>TKD365 pro</h1>
     <p>Fédération Nationale de Taekwondo</p>
     <div class="badge">LICENCE OFFICIELLE</div>
   </div>
@@ -138,7 +138,7 @@ function downloadLicensePDF(reg: PublicRegistration, licenseNumber: string, issu
     </div>
     <div style="text-align:center;"><span class="valid">✓ LICENCE VALIDE</span></div>
   </div>
-  <div class="footer">TKD365 — Fédération Nationale de Taekwondo · Document officiel généré le ${formatDate(new Date().toISOString())}</div>
+  <div class="footer">TKD365 pro — Fédération Nationale de Taekwondo · Document officiel généré le ${formatDate(new Date().toISOString())}</div>
 </div>
 </body>
 </html>`;
@@ -147,7 +147,7 @@ function downloadLicensePDF(reg: PublicRegistration, licenseNumber: string, issu
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `licence_tkd365_${reg.full_name.replace(/\s+/g, '_').toLowerCase()}_${licenseNumber}.html`;
+  a.download = `licence_tkd365_pro_${reg.full_name.replace(/\s+/g, '_').toLowerCase()}_${licenseNumber}.html`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

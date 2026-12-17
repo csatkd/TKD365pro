@@ -167,7 +167,7 @@ async function exportToPDF(competition: Competition, standings: CategoryStanding
     doc.setTextColor(148, 163, 184);
     doc.setFont('helvetica', 'normal');
     doc.text(
-      `Généré le ${new Date().toLocaleString('fr-FR')} — TKD365 Plateforme Fédérale`,
+      `Généré le ${new Date().toLocaleString('fr-FR')} — TKD365 pro · Plateforme fédérale`,
       10,
       doc.internal.pageSize.getHeight() - 8
     );

@@ -229,7 +229,7 @@ export async function exportStandings(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  doc.text('TKD365 Pro', 14, 11);
+  doc.text('TKD365 pro', 14, 11);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(11);
   doc.text(`${meta.competitionName} — ${table.title}`, 14, 19);
@@ -251,7 +251,7 @@ export async function exportStandings(
       const pageH = doc.internal.pageSize.getHeight();
       doc.setFontSize(7);
       doc.setTextColor(100, 116, 139);
-      doc.text('TKD365 Pro — Document officiel pour archives fédérales', 14, pageH - 6);
+      doc.text('TKD365 pro — Document officiel pour archives fédérales', 14, pageH - 6);
     },
   });
 

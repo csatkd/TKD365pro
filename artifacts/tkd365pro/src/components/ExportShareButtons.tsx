@@ -57,7 +57,7 @@ function buildClipboardText(
   });
 
   lines.push('');
-  lines.push('— TKD365 Pro — Document officiel');
+  lines.push('— TKD365 pro — Document officiel');
   return lines.join('\n');
 }
 
@@ -98,7 +98,7 @@ export default function ExportShareButtons({
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(15);
       doc.setFont('helvetica', 'bold');
-      doc.text('TKD365 Pro', 14, 12);
+      doc.text('TKD365 pro', 14, 12);
 
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
@@ -148,7 +148,7 @@ export default function ExportShareButtons({
       doc.setFontSize(7);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        'TKD365 Pro — Document officiel généré automatiquement. Valide pour archives fédérales.',
+        'TKD365 pro — Document officiel généré automatiquement. Valide pour archives fédérales.',
         14,
         pageH - 4,
       );

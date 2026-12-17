@@ -122,10 +122,10 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: s
   </head><body>
   <div class="header">
     <div><h1>${title}</h1><div class="subtitle">${subtitle}</div></div>
-    <div class="meta">Généré le ${now}<br/>TKD365 — Fédération</div>
+    <div class="meta">Généré le ${now}<br/>TKD365 pro — Fédération</div>
   </div>
   <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table>
-  <div class="footer"><span>TKD365 — Rapport Fédéral Officiel</span><span>Total : ${rows.length} enregistrement(s)</span></div>
+  <div class="footer"><span>TKD365 pro — Rapport Fédéral Officiel</span><span>Total : ${rows.length} enregistrement(s)</span></div>
   </body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

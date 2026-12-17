@@ -711,7 +711,7 @@ export default function PersonalSettingsPage() {
                           <User size={14} className="text-white" />
                         </div>
                         <div>
-                          <p className={`text-sm font-700 ${theme === 'dark' ? 'text-white' : 'text-navy-900'}`}>TKD365 Platform</p>
+                          <p className={`text-sm font-700 ${theme === 'dark' ? 'text-white' : 'text-navy-900'}`}>TKD365 pro</p>
                           <p className={`text-xs ${theme === 'dark' ? 'text-gray-400' : 'text-navy-500'}`}>Tableau de bord</p>
                         </div>
                       </div>
@@ -766,7 +766,7 @@ export default function PersonalSettingsPage() {
                     <div className="space-y-2">
                       {[
                         { key: 'marketing_emails' as const, label: 'Emails marketing', desc: 'Promotions et offres spéciales de la fédération' },
-                        { key: 'newsletter' as const, label: 'Newsletter', desc: 'Actualités et informations mensuelles TKD365' },
+                        { key: 'newsletter' as const, label: 'Newsletter', desc: 'Actualités et informations mensuelles de TKD365 pro' },
                         { key: 'partner_offers' as const, label: 'Offres partenaires', desc: 'Offres exclusives de nos partenaires officiels' },
                       ].map((item) => (
                         <div key={item.key} className="flex items-center justify-between p-3.5 rounded-xl border border-navy-100 hover:border-navy-200 transition-colors">

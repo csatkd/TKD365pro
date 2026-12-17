@@ -342,7 +342,7 @@ export default function MatchOutcomesPage() {
       <html lang="fr">
       <head>
         <meta charset="UTF-8"/>
-        <title>Résultats des Matchs — TKD365</title>
+        <title>Résultats des Matchs — TKD365 pro</title>
         <style>
           body { font-family: Arial, sans-serif; font-size: 11px; color: #1e293b; margin: 20px; }
           h1 { font-size: 18px; color: #1e293b; margin-bottom: 4px; }
@@ -358,7 +358,7 @@ export default function MatchOutcomesPage() {
       </head>
       <body>
         <h1>🥋 Résultats des Matchs</h1>
-        <p class="subtitle">TKD365 — Exporté le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — ${filtered.length} résultat(s)</p>
+        <p class="subtitle">TKD365 pro — Exporté le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — ${filtered.length} résultat(s)</p>
         <table>
           <thead>
             <tr>
@@ -377,7 +377,7 @@ export default function MatchOutcomesPage() {
           </thead>
           <tbody>${tableRows}</tbody>
         </table>
-        <div class="footer">TKD365 — ${COUNTRY_PROFILE.federation.name}</div>
+        <div class="footer">TKD365 pro — ${COUNTRY_PROFILE.federation.name}</div>
         <script>window.onload = () => { window.print(); }</script>
       </body>
       </html>

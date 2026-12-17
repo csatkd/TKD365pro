@@ -317,7 +317,7 @@ export default function EnrolledAthletesOverviewPage() {
     const selected = athletes.filter(a => selectedIds.has(a.id));
     const emails = selected.map(a => a.athlete_email).filter(Boolean).join(',');
     if (emails) {
-      window.open(`mailto:${emails}?subject=Information Compétition TKD365`);
+      window.open(`mailto:${emails}?subject=Information Compétition TKD365 pro`);
     } else {
       showToast('Aucun email disponible pour la sélection', 'error');
     }

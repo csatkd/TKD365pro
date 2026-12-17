@@ -5,7 +5,7 @@ const STATIC_ASSETS = [
   '/manifest.json',
 ];
 
-const OFFLINE_HTML = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hors ligne — TKD365</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1b3d;font-family:system-ui,sans-serif;padding:24px}.c{background:#fff;border-radius:16px;padding:40px;max-width:420px;text-align:center}h1{font-size:22px;margin:0 0 12px;color:#0f172a}p{color:#64748b;font-size:14px;line-height:1.5;margin:0 0 24px}button{width:100%;padding:12px;border:0;border-radius:12px;background:#0f1b3d;color:#fff;font-weight:600;font-size:14px;cursor:pointer}</style></head><body><div class="c"><h1>Mode Hors-ligne</h1><p>Vous êtes actuellement hors-ligne. Reconnectez-vous à internet pour accéder à toutes les fonctionnalités.</p><button onclick="location.reload()">Réessayer</button></div></body></html>';
+const OFFLINE_HTML = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hors ligne — TKD365 pro</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f1b3d;font-family:system-ui,sans-serif;padding:24px}.c{background:#fff;border-radius:16px;padding:40px;max-width:420px;text-align:center}h1{font-size:22px;margin:0 0 12px;color:#0f172a}p{color:#64748b;font-size:14px;line-height:1.5;margin:0 0 24px}button{width:100%;padding:12px;border:0;border-radius:12px;background:#0f1b3d;color:#fff;font-weight:600;font-size:14px;cursor:pointer}</style></head><body><div class="c"><h1>Mode Hors-ligne</h1><p>Vous êtes actuellement hors-ligne. Reconnectez-vous à internet pour accéder à toutes les fonctionnalités.</p><button onclick="location.reload()">Réessayer</button></div></body></html>';
 
 function offlineResponse() {
   return new Response(OFFLINE_HTML, {
@@ -49,7 +49,7 @@ self.addEventListener('message', (event) => {
 
 // Push: show notification when a push event is received
 self.addEventListener('push', (event) => {
-  let data = { title: 'TKD365 — Nouveau message', body: 'Vous avez reçu un nouveau message.', url: '/messagerie' };
+  let data = { title: 'TKD365 pro — Nouveau message', body: 'Vous avez reçu un nouveau message.', url: '/messagerie' };
   try {
     if (event.data) {
       const parsed = event.data.json();

@@ -74,13 +74,13 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
 <body>
   <div class="header">
     <h1>${title}</h1>
-    <div class="subtitle">${subtitle ?? ''} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 Fédération</div>
+    <div class="subtitle">${subtitle ?? ''} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro — Fédération</div>
   </div>
   <table>
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>
   </table>
-  <div class="footer">TKD365 — Rapport Fédéral Agrégé — Confidentiel</div>
+  <div class="footer">TKD365 pro — Rapport Fédéral Agrégé — Confidentiel</div>
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;

@@ -823,7 +823,7 @@ export default function AccountManagementPage() {
                           <div>
                             <p className="text-xs font-600 text-primary-600 uppercase tracking-wider mb-1">Code TKD principal</p>
                             <p className="text-2xl font-800 text-navy-900 font-mono tracking-widest">{profile.tkdCode}</p>
-                            <p className="text-xs text-navy-500 mt-1">Utilisez ce code pour vous connecter à la plateforme TKD365</p>
+                            <p className="text-xs text-navy-500 mt-1">Utilisez ce code pour vous connecter à TKD365 pro</p>
                           </div>
                           <button
                             onClick={() => copyToClipboard(profile.tkdCode!, 'main-tkd')}

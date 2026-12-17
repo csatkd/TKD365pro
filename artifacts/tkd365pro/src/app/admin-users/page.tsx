@@ -158,7 +158,7 @@ function InviteModal({ onClose, onSuccess }: InviteModalProps) {
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Bienvenue sur la plateforme TKD365..."
+              placeholder="Bienvenue sur la plateforme TKD365 pro..."
               rows={3}
               className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 transition-all resize-none"
             />

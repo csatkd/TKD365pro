@@ -106,7 +106,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
 <body>
   <h1>${title}</h1>
   <h2>Vue Admin — Réconciliation Paiements par Compétition</h2>
-  <p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — TKD365 Pro</p>
+  <p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} — TKD365 pro</p>
   <table>
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>

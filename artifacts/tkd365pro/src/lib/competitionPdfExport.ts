@@ -75,7 +75,7 @@ const LABELS = {
     wins: 'V', losses: 'D', totalScore: 'Score Total', bracketStatus: 'Statut Bracket', projection: 'Projection',
     projectedPodium: 'Podium projeté',
     gold: '🥇 1er — Or', silver: '🥈 2e — Argent', bronze: '🥉 3e — Bronze',
-    footerDefault: 'TKD365 Pro — Document officiel généré automatiquement. Valide pour archives fédérales.',
+    footerDefault: 'TKD365 pro — Document officiel généré automatiquement. Valide pour archives fédérales.',
     page: 'Page',
     allDisciplines: 'Toutes disciplines',
     podiumProjected: 'Podiums projetés',
@@ -112,7 +112,7 @@ const LABELS = {
     wins: 'W', losses: 'L', totalScore: 'Total Score', bracketStatus: 'Bracket Status', projection: 'Projection',
     projectedPodium: 'Projected Podium',
     gold: '🥇 1st — Gold', silver: '🥈 2nd — Silver', bronze: '🥉 3rd — Bronze',
-    footerDefault: 'TKD365 Pro — Automatically generated official document. Valid for federal archives.',
+    footerDefault: 'TKD365 pro — Automatically generated official document. Valid for federal archives.',
     page: 'Page',
     allDisciplines: 'All disciplines',
     podiumProjected: 'Projected podiums',
@@ -202,7 +202,7 @@ async function addPdfHeader(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('TKD365 Pro', 14, 13);
+  doc.text('TKD365 pro', 14, 13);
 
   doc.setFontSize(11);
   doc.setFont('helvetica', 'normal');
@@ -629,7 +629,7 @@ export async function exportCompleteFederationRecordPDF(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(28);
   doc.setFont('helvetica', 'bold');
-  doc.text('TKD365 Pro', pageW / 2, 60, { align: 'center' });
+  doc.text('TKD365 pro', pageW / 2, 60, { align: 'center' });
 
   doc.setFontSize(18);
   doc.setFont('helvetica', 'normal');

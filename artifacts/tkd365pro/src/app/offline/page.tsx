@@ -32,7 +32,7 @@ export default function OfflinePage() {
           </Link>
         </div>
         <p className="text-xs text-slate-400 mt-6">
-          TKD365 — Mode hors-ligne activé pour les salles de compétition
+          TKD365 pro — Mode hors-ligne activé pour les salles de compétition
         </p>
       </div>
     </div>

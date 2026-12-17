@@ -72,7 +72,7 @@ const DEFAULT_BRANDING: BrandingConfig = {
   federationName: COUNTRY_PROFILE.federation.name,
   primaryColor: '#1e3a5f',
   accentColor: '#f97316',
-  logoText: 'TKD365',
+  logoText: 'TKD365 pro',
   footerText: 'Ce certificat est délivré en reconnaissance des accomplissements exceptionnels dans la pratique du Taekwondo.',
   signatureTitle: 'Président de la Fédération',
   signatureName: '',

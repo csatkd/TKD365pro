@@ -408,7 +408,7 @@ export function alertCompetitionRegistrationConfirmation(params: {
 }) {
   return sendEmailAlert({
     alertType: 'competition_registration_confirmation',
-    subject: `[TKD365] Confirmation d'inscription — ${params.confirmationCode}`,
+    subject: `[TKD365 pro] Confirmation d'inscription — ${params.confirmationCode}`,
     title: 'Inscription compétition confirmée',
     body: `Votre inscription à la compétition a bien été reçue. Conservez votre code TKD ci-dessous — il vous sera demandé lors de la vérification sur place.`,
     details: {
@@ -593,9 +593,9 @@ export function alertCompetitionNotification(params: {
 }) {
   return sendEmailAlert({
     alertType: 'federation_event',
-    subject: `[TKD365] Nouvelle compétition : ${params.competitionName}`,
+    subject: `[TKD365 pro] Nouvelle compétition : ${params.competitionName}`,
     title: 'Nouvelle compétition annoncée',
-    body: `Une nouvelle compétition vient d'être publiée sur la plateforme TKD365. Consultez les détails ci-dessous et inscrivez-vous avant la date limite.`,
+    body: `Une nouvelle compétition vient d'être publiée sur la plateforme TKD365 pro. Consultez les détails ci-dessous et inscrivez-vous avant la date limite.`,
     details: {
       'Compétition':  params.competitionName,
       'Type':         params.competitionType,
@@ -625,9 +625,9 @@ export function alertEmailConfirmation(params: {
 }) {
   return sendEmailAlert({
     alertType: 'email_confirmation',
-    subject: `[TKD365] ✉️ Confirmez votre adresse e-mail`,
+    subject: `[TKD365 pro] ✉️ Confirmez votre adresse e-mail`,
     title: 'Confirmation d\'adresse e-mail',
-    body: `Bonjour ${params.memberName},\n\nMerci de vous être inscrit(e) sur la plateforme TKD365. Veuillez confirmer votre adresse e-mail pour activer votre compte.`,
+    body: `Bonjour ${params.memberName},\n\nMerci de vous être inscrit(e) sur la plateforme TKD365 pro. Veuillez confirmer votre adresse e-mail pour activer votre compte.`,
     recipientEmail: params.memberEmail,
     recipientName: params.memberName,
     memberRole: params.memberRole,

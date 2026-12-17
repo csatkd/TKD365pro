@@ -462,7 +462,7 @@ export default function PaymentReconciliationPage() {
         reference: String(e.confirmation_code ?? `REF-${i + 1}`),
         entity_name: String(e.athlete_full_name ?? ''),
         entity_type: e.entry_type === 'club' ? 'club' : 'athlete',
-        competition_name: 'Compétition TKD365',
+        competition_name: 'Compétition TKD365 pro',
         category: String(e.category_name ?? ''),
         amount_due: Number(e.entry_fee ?? 0),
         amount_paid: (e.payment_status as string) === 'paid' ? Number(e.entry_fee ?? 0) : 0,

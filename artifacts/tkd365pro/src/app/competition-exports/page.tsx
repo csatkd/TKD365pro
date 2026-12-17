@@ -93,7 +93,7 @@ function downloadExcel(filename: string, title: string, headers: string[], rows:
 </head>
 <body>
 <h2 style="font-family:Arial;color:#1e3a5f;margin-bottom:4px;">${title}</h2>
-<p style="font-family:Arial;font-size:11px;color:#64748b;margin-bottom:12px;">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365</p>
+<p style="font-family:Arial;font-size:11px;color:#64748b;margin-bottom:12px;">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro</p>
 <table style="border-collapse:collapse;font-family:Arial;font-size:11px;width:100%;">
   <thead><tr>${headerRow}</tr></thead>
   <tbody>${bodyRows}</tbody>
@@ -121,7 +121,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   @media print{body{margin:0;}}
 </style></head><body>
 <h1>${title}</h1>
-<p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}${dateRange ? ` — Période : ${dateRange}` : ''} — TKD365</p>
+<p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}${dateRange ? ` — Période : ${dateRange}` : ''} — TKD365 pro</p>
 <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
 <tbody>${tableRows}</tbody></table>
 <script>window.onload=()=>{window.print();}<\/script>
@@ -136,7 +136,7 @@ function printAthleteCards(roster: RosterEntry[], competition: string) {
   const cards = roster.map((a) => `
     <div class="card">
       <div class="card-header">
-        <span class="discipline">TKD365</span>
+        <span class="discipline">TKD365 pro</span>
         <span class="comp">${competition || 'Compétition TKD'}</span>
       </div>
       <div class="card-body">
@@ -560,7 +560,7 @@ export default function CompetitionExportsPage() {
   @media print{body{margin:0;}}
 </style></head><body>
 <h1>${title}</h1>
-<p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365</p>
+<p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro</p>
 <table>
   <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
   <tbody>${data.map((s) => `<tr>

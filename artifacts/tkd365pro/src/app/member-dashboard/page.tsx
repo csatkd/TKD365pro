@@ -174,7 +174,7 @@ function generateCertHTML(cert: CertificateLog): string {
 <div class="detail-item"><div class="detail-val">${cert.event_type}</div><div class="detail-key">Discipline</div></div>
 <div class="detail-item"><div class="detail-val">${dateStr}</div><div class="detail-key">Date</div></div>
 </div></div>
-<div class="footer"><div class="footer-left">Certificat généré par TKD365 Pro — ${dateStr}</div><div class="seal">🏅</div></div>
+<div class="footer"><div class="footer-left">Certificat généré par TKD365 pro — ${dateStr}</div><div class="seal">🏅</div></div>
 </div></body></html>`;
 }
 

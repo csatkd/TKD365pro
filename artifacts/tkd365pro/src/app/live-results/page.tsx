@@ -257,7 +257,7 @@ export default function LiveResultsPage() {
                 <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
                 <span className="text-red-400 text-xs font-700 uppercase tracking-wide">En Direct</span>
               </div>
-              <span className="hidden sm:block text-white/30 text-sm">TKD365 — Résultats Publics</span>
+              <span className="hidden sm:block text-white/30 text-sm">TKD365 pro — Résultats Publics</span>
             </div>
 
             {/* Stats row */}
@@ -681,7 +681,7 @@ export default function LiveResultsPage() {
 
       {/* ── Footer ─────────────────────────────────────────────────────────── */}
       <footer className="border-t border-white/[0.06] mt-12 py-6 text-center">
-        <p className="text-white/20 text-xs">TKD365 · Résultats en temps réel · Diffusion publique</p>
+        <p className="text-white/20 text-xs">TKD365 pro · Résultats en temps réel · Diffusion publique</p>
       </footer>
     </div>
   );

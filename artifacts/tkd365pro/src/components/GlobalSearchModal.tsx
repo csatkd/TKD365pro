@@ -270,7 +270,7 @@ export default function GlobalSearchModal({ isOpen, onClose }: GlobalSearchModal
         {/* Footer hint */}
         <div className="px-4 py-2.5 border-t border-navy-100 flex items-center justify-between">
           <span className="text-xs text-navy-400">
-            {hasResults ? `${results.length} résultat${results.length > 1 ? 's' : ''}` : 'Recherche globale TKD365'}
+            {hasResults ? `${results.length} résultat${results.length > 1 ? 's' : ''}` : 'Recherche globale TKD365 pro'}
           </span>
           <span className="text-xs text-navy-300">Esc pour fermer</span>
         </div>

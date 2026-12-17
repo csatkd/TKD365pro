@@ -98,7 +98,7 @@ function downloadPDF(title: string, headers: string[], rows: string[][], filenam
   const tableRows = rows.map((r) => `<tr>${r.map((c) => `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:11px;">${c}</td>`).join('')}</tr>`).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title>
   <style>body{font-family:DM Sans,sans-serif;margin:32px;color:#1e293b;}h1{font-size:20px;margin-bottom:4px;}p.meta{font-size:12px;color:#64748b;margin-bottom:20px;}table{width:100%;border-collapse:collapse;}th{background:#1e3a5f;color:#fff;padding:8px 10px;font-size:11px;text-align:left;}tr:nth-child(even){background:#f8fafc;}</style>
-  </head><body><h1>${title}</h1><p class="meta">Généré le ${now} — TKD365 Admin Export</p>
+  </head><body><h1>${title}</h1><p class="meta">Généré le ${now} — TKD365 pro · Export administrateur</p>
   <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

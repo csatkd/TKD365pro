@@ -69,7 +69,7 @@ export function removeToast(id: string) {
   emitChange();
 }
 
-// Support every calling style already used across TKD365 Pro.
+// Support every calling style already used across TKD365 pro.
 export function addToast(
   first: ToastType | string | { type?: ToastType; message: string },
   second?: ToastType | string

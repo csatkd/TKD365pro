@@ -135,7 +135,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   const tableRows = rows.map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`).join('');
   const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>${title}</title>
   <style>body{font-family:Arial,sans-serif;font-size:10px;margin:20px;color:#1e293b}h1{font-size:15px;margin-bottom:4px}p.meta{font-size:9px;color:#64748b;margin-bottom:14px}table{width:100%;border-collapse:collapse}th{background:#f1f5f9;text-align:left;padding:5px 7px;border:1px solid #cbd5e1;font-size:9px;text-transform:uppercase;letter-spacing:.05em}td{padding:4px 7px;border:1px solid #e2e8f0}tr:nth-child(even) td{background:#f8fafc}@media print{body{margin:0}}</style>
-  </head><body><h1>${title}</h1><p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365</p>
+  </head><body><h1>${title}</h1><p class="meta">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro</p>
   <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table>
   <script>window.onload=()=>{window.print()}<\/script></body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
@@ -622,7 +622,7 @@ export default function CompetitionPaymentManagementPage() {
     if (format === 'csv') {
       downloadCSV(`reconciliation-competitions-${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(headers, exportRows));
     } else {
-      downloadPDF('Réconciliation Revenus par Compétition — TKD365', headers, exportRows);
+      downloadPDF('Réconciliation Revenus par Compétition — TKD365 pro', headers, exportRows);
     }
     setTimeout(() => setExportLoading(false), 600);
   };
