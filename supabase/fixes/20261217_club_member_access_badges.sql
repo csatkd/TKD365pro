@@ -4,6 +4,11 @@
 
 BEGIN;
 
+-- Existing club-logo consumers rely on this nullable URL; this keeps the badge
+-- flow self-contained when the earlier logo-column fix has not been applied.
+ALTER TABLE public.clubs
+  ADD COLUMN IF NOT EXISTS logo_url text;
+
 CREATE OR REPLACE FUNCTION public.ap_club_badge_current_club_id()
 RETURNS uuid
 LANGUAGE sql
