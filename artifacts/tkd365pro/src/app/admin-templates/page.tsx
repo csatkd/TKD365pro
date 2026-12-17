@@ -119,6 +119,21 @@ const EMPTY_FORM: TemplateFormData = {
   is_active: true,
 };
 
+const LICENSE_TEMPLATE_PRESET: TemplateFormData = {
+  name: 'Licence fédérale — A6',
+  template_type: 'license',
+  format: 'A6',
+  target_roles: ['athlete'],
+  background_color: '#FFFFFF',
+  accent_color: '#1e3a5f',
+  header_text: COUNTRY_PROFILE.federation.name,
+  footer_text: 'Licence fédérale — Présentation obligatoire lors des contrôles',
+  show_photo: false,
+  show_qr_code: false,
+  show_barcode: false,
+  is_active: true,
+};
+
 const DATA_FIELDS = [
   { key: 'full_name', label: 'Nom complet', example: 'Ahmed Ben Ali' },
   { key: 'role', label: 'Rôle', example: 'Athlète' },
@@ -1358,6 +1373,13 @@ export default function AdminTemplatesPage() {
     setShowForm(true);
   }
 
+  function openLicensePreset() {
+    setForm({ ...LICENSE_TEMPLATE_PRESET });
+    setEditingId(null);
+    setShowForm(true);
+    toastSuccess('Préréglage Licence chargé. Vérifiez les informations puis enregistrez le modèle.');
+  }
+
   function openEdit(tpl: CredentialTemplate) {
     setForm({
       name: tpl.name,
@@ -1485,13 +1507,22 @@ export default function AdminTemplatesPage() {
               Actualiser
             </button>
             {activeTab === 'templates' && (
-              <button
-                onClick={openCreate}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-all shadow-sm"
-              >
-                <Plus size={14} />
-                Nouveau modèle
-              </button>
+              <>
+                <button
+                  onClick={openLicensePreset}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-all"
+                >
+                  <FileText size={14} />
+                  Préréglage Licence
+                </button>
+                <button
+                  onClick={openCreate}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold bg-primary-600 text-white hover:bg-primary-700 transition-all shadow-sm"
+                >
+                  <Plus size={14} />
+                  Nouveau modèle
+                </button>
+              </>
             )}
           </div>
         </div>
