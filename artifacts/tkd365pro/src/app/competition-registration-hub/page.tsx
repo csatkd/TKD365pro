@@ -8,6 +8,7 @@ import { useClubGuard } from '@/hooks/useClubGuard';
 import type { FederationRole } from '@/contexts/AuthContext';
 import { Trophy, Users, Building2, UserCheck, Plus, Search, X, Save, RefreshCw, Edit2, Trash2, Calendar, MapPin, Phone, Mail, UserPlus, ToggleLeft, ToggleRight } from 'lucide-react';
 import { validateCompetitionForm, validateMemberForm, validateClubForm } from '@/lib/validation';
+import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -85,6 +86,7 @@ interface Club {
   phone: string | null;
   email: string | null;
   address: string | null;
+  logo_url: string | null;
   status: EntityStatus;
   created_at: string;
 }
@@ -97,6 +99,7 @@ interface ClubForm {
   phone: string;
   email: string;
   address: string;
+  logo_url: string;
   status: EntityStatus;
 }
 
@@ -150,7 +153,7 @@ const EMPTY_ATHLETE: AthleteForm = {
 };
 
 const EMPTY_CLUB: ClubForm = {
-  name: '', code: '', ligue_id: '', president: '', phone: '', email: '', address: '', status: 'actif',
+  name: '', code: '', ligue_id: '', president: '', phone: '', email: '', address: '', logo_url: '', status: 'actif',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -512,7 +515,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
   const [form, setForm] = useState<ClubForm>(club ? {
     name: club.name, code: club.code, ligue_id: club.ligue_id || '',
     president: club.president || '', phone: club.phone || '',
-    email: club.email || '', address: club.address || '', status: club.status,
+    email: club.email || '', address: club.address || '', logo_url: club.logo_url || '', status: club.status,
   } : EMPTY_CLUB);
 
   const set = (k: keyof ClubForm, v: string) => {
@@ -523,6 +526,17 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
   const handleSave = async () => {
     const { valid, errors } = validateClubForm({ name: form.name, code: form.code, phone: form.phone, email: form.email });
     if (!valid) { setFormErrors(errors); error('Veuillez corriger les erreurs dans le formulaire.'); return; }
+    const logoUrl = form.logo_url.trim();
+    if (!club && !logoUrl) {
+      setFormErrors({ logo_url: 'Le logo est obligatoire pour créer un club.' });
+      error('Ajoutez le logo du club avant de continuer.');
+      return;
+    }
+    if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
+      setFormErrors({ logo_url: 'Saisissez une URL d’image HTTP ou HTTPS valide.' });
+      error('Le lien du logo doit être une URL HTTP ou HTTPS valide.');
+      return;
+    }
     setFormErrors({});
     setSaving(true);
     try {
@@ -530,7 +544,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
         name: form.name.trim(), code: form.code.trim().toUpperCase(),
         ligue_id: form.ligue_id || null, president: form.president.trim() || null,
         phone: form.phone.trim() || null, email: form.email.trim() || null,
-        address: form.address.trim() || null, status: form.status,
+        address: form.address.trim() || null, logo_url: logoUrl || null, status: form.status,
         updated_at: new Date().toISOString(),
       };
       if (club) {
@@ -608,6 +622,16 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
               <InputField label="Adresse">
                 <input value={form.address} onChange={e => set('address', e.target.value)} className={fieldCls('address')} placeholder="Adresse complète..." />
               </InputField>
+            </div>
+            <div className="sm:col-span-2">
+              <OrganizationLogoField
+                entityType="club"
+                value={form.logo_url}
+                onChange={value => set('logo_url', value)}
+                required={!club}
+                error={formErrors.logo_url}
+                disabled={saving}
+              />
             </div>
           </div>
         </div>
@@ -700,7 +724,7 @@ export default function CompetitionRegistrationHub() {
     try {
       const { data, error } = await supabase
         .from('clubs')
-        .select('id, name, code, ligue_id, president, phone, email, address, status, created_at')
+        .select('id, name, code, ligue_id, president, phone, email, address, logo_url, status, created_at')
         .order('name', { ascending: true })
         .limit(200);
       if (error) throw error;
@@ -1007,7 +1031,13 @@ export default function CompetitionRegistrationHub() {
                         {filteredClubs.map(club => (
                           <div key={club.id} className="border border-navy-100 rounded-xl p-4 hover:border-secondary-200 hover:shadow-sm transition-all bg-white group">
                             <div className="flex items-start justify-between gap-2">
-                              <div className="flex-1 min-w-0">
+                              <div className="flex flex-1 min-w-0 items-start gap-3">
+                                <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-navy-100 bg-secondary-50 flex items-center justify-center">
+                                  {club.logo_url
+                                    ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full object-contain" />
+                                    : <Building2 size={16} className="text-secondary-600" />}
+                                </div>
+                                <div className="min-w-0">
                                 <div className="flex items-center gap-2 mb-1">
                                   <span className="text-xs font-700 text-navy-400 font-mono">{club.code}</span>
                                   <StatusBadge status={club.status} type="entity" />
@@ -1017,6 +1047,7 @@ export default function CompetitionRegistrationHub() {
                                 <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-navy-400">
                                   {club.phone && <span className="flex items-center gap-1"><Phone size={10} />{club.phone}</span>}
                                   {club.email && <span className="flex items-center gap-1 truncate"><Mail size={10} />{club.email}</span>}
+                                </div>
                                 </div>
                               </div>
                               <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">

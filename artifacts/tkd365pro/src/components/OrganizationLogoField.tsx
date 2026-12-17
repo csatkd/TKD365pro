@@ -2,7 +2,10 @@ import { useId, useState } from 'react';
 import { ImagePlus, Link2, LoaderCircle, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
-interface LigueLogoFieldProps {
+export type OrganizationType = 'club' | 'ligue';
+
+interface OrganizationLogoFieldProps {
+  entityType: OrganizationType;
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
@@ -17,7 +20,7 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/webp': 'webp',
 };
 
-export function isValidLigueLogoUrl(value: string): boolean {
+export function isValidOrganizationLogoUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' || url.protocol === 'http:';
@@ -26,16 +29,18 @@ export function isValidLigueLogoUrl(value: string): boolean {
   }
 }
 
-export default function LigueLogoField({
+export default function OrganizationLogoField({
+  entityType,
   value,
   onChange,
   required = false,
   error,
   disabled = false,
-}: LigueLogoFieldProps) {
+}: OrganizationLogoFieldProps) {
   const inputId = useId();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const entityLabel = entityType === 'club' ? 'du club' : 'de la ligue';
 
   async function uploadLogo(file?: File) {
     if (!file) return;
@@ -54,7 +59,7 @@ export default function LigueLogoField({
     setUploading(true);
     try {
       const supabase = createClient();
-      const path = `league-logos/${crypto.randomUUID()}.${extension}`;
+      const path = `${entityType}-logos/${crypto.randomUUID()}.${extension}`;
       const { error: uploadError } = await supabase.storage
         .from('id-photos')
         .upload(path, file, {
@@ -77,13 +82,13 @@ export default function LigueLogoField({
   return (
     <div className="space-y-2">
       <label htmlFor={`${inputId}-url`} className="block text-xs font-600 text-navy-700">
-        Logo de la ligue {required && <span className="text-red-500">*</span>}
+        Logo {entityLabel} {required && <span className="text-red-500">*</span>}
       </label>
       <div className="rounded-xl border border-navy-200 p-3 space-y-3">
         <div className="flex items-center gap-3">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-navy-100 bg-navy-50 flex items-center justify-center">
-            {value && isValidLigueLogoUrl(value) ? (
-              <img src={value} alt="Aperçu du logo de la ligue" className="h-full w-full object-contain" />
+            {value && isValidOrganizationLogoUrl(value) ? (
+              <img src={value} alt={`Aperçu du logo ${entityLabel}`} className="h-full w-full object-contain" />
             ) : (
               <ImagePlus size={22} className="text-navy-300" aria-hidden="true" />
             )}

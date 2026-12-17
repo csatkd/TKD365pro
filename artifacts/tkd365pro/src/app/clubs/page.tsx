@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
-import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
+import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -33,6 +33,7 @@ interface ClubEntry {
   address: string;
   president: string;
   founded: string;
+  logo_url: string | null;
   disciplines: string[];
 }
 
@@ -189,6 +190,7 @@ export default function ClubsPage() {
         address: r.address || '',
         president: r.president || '',
         founded: r.founded || '',
+        logo_url: r.logo_url || null,
         disciplines: r.disciplines || [],
       })));
     }
@@ -759,7 +761,13 @@ function ClubCard({ club, perms, compact = false, onView, onEdit, onArchive, onM
   return (
     <div className="bg-white border border-navy-100 rounded-xl p-4 hover:border-primary-200 hover:shadow-md transition-all duration-200 group">
       <div className="flex items-start justify-between gap-2 mb-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-navy-100 bg-primary-50 flex items-center justify-center">
+            {club.logo_url
+              ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full object-contain" />
+              : <Building2 size={16} className="text-primary-600" />}
+          </div>
+          <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-700 text-navy-800 text-sm leading-tight">{club.name}</h3>
             <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 ${sc.bg} ${sc.color}`}>
@@ -767,6 +775,7 @@ function ClubCard({ club, perms, compact = false, onView, onEdit, onArchive, onM
             </span>
           </div>
           <p className="text-xs text-navy-400 mt-0.5">{club.code}{club.founded ? ` · Fondé ${club.founded}` : ''}</p>
+        </div>
         </div>
         <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
           <button onClick={onView} className="p-1.5 rounded-lg hover:bg-primary-50 text-primary-600 transition-colors" title="Voir">
@@ -842,7 +851,9 @@ function ClubRow({ club, perms, onView, onEdit, onArchive, onManage }: ClubCardP
   return (
     <div className="flex items-center gap-4 bg-white border border-navy-100 rounded-xl px-4 py-3 hover:border-primary-200 hover:shadow-sm transition-all group">
       <div className="w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center shrink-0">
-        <Building2 size={15} className="text-primary-600" />
+        {club.logo_url
+          ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full rounded-lg object-contain" />
+          : <Building2 size={15} className="text-primary-600" />}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
@@ -1103,8 +1114,8 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Le nom est requis.';
     if (!form.code.trim()) errs.code = 'Le code est requis.';
-    if (!isClub && !form.logo_url.trim()) errs.logo_url = 'Le logo est obligatoire pour créer une ligue.';
-    else if (!isClub && !isValidLigueLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
+    if (!form.logo_url.trim()) errs.logo_url = `Le logo est obligatoire pour créer un ${isClub ? 'club' : 'ligue'}.`;
+    else if (!isValidOrganizationLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Email invalide.';
     }
@@ -1130,6 +1141,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
         email: form.email.trim(),
         address: form.address.trim(),
         status: 'actif',
+        logo_url: form.logo_url.trim(),
       });
       err = insertErr;
     } else {
@@ -1205,8 +1217,8 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
               <input type="text" list="ci-regions" value={form.region} onChange={e => setForm(f => ({ ...f, region: e.target.value }))} placeholder="Région" className={inputClass('region')} />
             </div>
           )}
-          {!isClub && (
-            <LigueLogoField
+          <OrganizationLogoField
+            entityType={isClub ? 'club' : 'ligue'}
               value={form.logo_url}
               onChange={value => {
                 setForm(f => ({ ...f, logo_url: value }));
@@ -1215,8 +1227,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
               required
               error={fieldErrors.logo_url}
               disabled={saving}
-            />
-          )}
+          />
           <div>
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Président</label>
             <input type="text" value={form.president} onChange={e => setForm(f => ({ ...f, president: e.target.value }))} placeholder="Nom du président" className={inputClass('president')} />
@@ -1260,6 +1271,7 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
     email: club.email,
     address: club.address,
     president: club.president,
+    logo_url: club.logo_url || '',
   });
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1267,6 +1279,7 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
   function validate(): boolean {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Le nom est requis.';
+    if (form.logo_url.trim() && !isValidOrganizationLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Email invalide.';
     }
@@ -1286,6 +1299,7 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
         email: form.email.trim(),
         address: form.address.trim(),
         president: form.president.trim(),
+        logo_url: form.logo_url.trim() || null,
       })
       .eq('id', club.id);
     setSaving(false);
@@ -1387,6 +1401,16 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
                   <label className="block text-xs font-600 text-navy-500 mb-1">Président</label>
                   <input value={form.president} onChange={e => setForm(f => ({ ...f, president: e.target.value }))} className={inputClass('president')} />
                 </div>
+                <OrganizationLogoField
+                  entityType="club"
+                  value={form.logo_url}
+                  onChange={value => {
+                    setForm(f => ({ ...f, logo_url: value }));
+                    setFieldErrors(fe => ({ ...fe, logo_url: '' }));
+                  }}
+                  error={fieldErrors.logo_url}
+                  disabled={saving}
+                />
               </div>
               <div className="border-t border-navy-100 pt-4 flex gap-2">
                 <button onClick={onClose} disabled={saving} className="flex-1 py-2 rounded-lg text-sm font-600 text-navy-600 hover:bg-navy-50 border border-navy-200 transition-colors disabled:opacity-50">Annuler</button>
@@ -1422,7 +1446,7 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
   function validate(): boolean {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Le nom est requis.';
-    if (form.logo_url.trim() && !isValidLigueLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
+    if (form.logo_url.trim() && !isValidOrganizationLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Email invalide.';
     }
@@ -1501,7 +1525,8 @@ function ManageLigueModal({ ligue, onClose, onSaved }: { ligue: LigueEntry; onCl
             <label className="block text-xs font-600 text-navy-500 mb-1">Président</label>
             <input value={form.president} onChange={e => setForm(f => ({ ...f, president: e.target.value }))} className={inputClass('president')} />
           </div>
-          <LigueLogoField
+          <OrganizationLogoField
+            entityType="ligue"
             value={form.logo_url}
             onChange={value => {
               setForm(f => ({ ...f, logo_url: value }));

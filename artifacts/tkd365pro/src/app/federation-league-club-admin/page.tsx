@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Plus, Search, RefreshCw, X, Save, Edit3, Trash2, Building2, Globe, MapPin, CheckCircle2, XCircle, AlertCircle, Shield, BarChart2, ArrowRight, Layers, User, LayoutGrid, List,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
-import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
+import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -45,6 +45,7 @@ interface Club {
   phone: string;
   email: string;
   address: string;
+  logo_url: string | null;
   status: EntityStatus;
   members_count: number;
   athletes_count: number;
@@ -62,7 +63,7 @@ const EMPTY_LIGUE = {
 
 const EMPTY_CLUB = {
   name: '', code: '', ligue_id: '', district: '', city: '', capacity_quota: '',
-  president: '', phone: '', email: '', address: '', status: 'actif' as EntityStatus,
+  president: '', phone: '', email: '', address: '', logo_url: '', status: 'actif' as EntityStatus,
   disciplines: [] as string[],
 };
 
@@ -120,7 +121,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
       toastError('Le logo est obligatoire pour créer une ligue.');
       return;
     }
-    if (logoUrl && !isValidLigueLogoUrl(logoUrl)) {
+    if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       toastError('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
     }
@@ -242,7 +243,8 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
                 placeholder="Description optionnelle..." />
             </div>
             <div className="col-span-2">
-              <LigueLogoField
+              <OrganizationLogoField
+                entityType="ligue"
                 value={form.logo_url}
                 onChange={value => set('logo_url', value)}
                 required={!ligue}
@@ -283,7 +285,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
     club
       ? { name: club.name, code: club.code, ligue_id: club.ligue_id ?? '', district: club.district ?? '',
           city: club.city ?? '', capacity_quota: String(club.capacity_quota ?? 0), president: club.president,
-          phone: club.phone ?? '', email: club.email ?? '', address: club.address ?? '',
+          phone: club.phone ?? '', email: club.email ?? '', address: club.address ?? '', logo_url: club.logo_url ?? '',
           status: club.status, disciplines: club.disciplines ?? [] }
       : { ...EMPTY_CLUB }
   );
@@ -302,6 +304,15 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
       toastError('Nom et code sont requis');
       return;
     }
+    const logoUrl = form.logo_url.trim();
+    if (!club && !logoUrl) {
+      toastError('Le logo est obligatoire pour créer un club.');
+      return;
+    }
+    if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
+      toastError('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
+      return;
+    }
     setSaving(true);
     const selectedLigue = ligues.find(l => l.id === form.ligue_id);
     const payload = {
@@ -316,6 +327,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
       phone: form.phone.trim(),
       email: form.email.trim(),
       address: form.address.trim(),
+      logo_url: logoUrl || null,
       status: form.status,
       disciplines: form.disciplines,
       updated_at: new Date().toISOString(),
@@ -422,6 +434,15 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
               <input value={form.address} onChange={e => set('address', e.target.value)}
                 className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-500/30 focus:border-green-400"
                 placeholder="Adresse complète" />
+            </div>
+            <div className="col-span-2">
+              <OrganizationLogoField
+                entityType="club"
+                value={form.logo_url}
+                onChange={value => set('logo_url', value)}
+                required={!club}
+                disabled={saving}
+              />
             </div>
             <div className="col-span-2">
               <label className="block text-xs font-medium text-slate-600 mb-1.5">Disciplines</label>
@@ -893,7 +914,9 @@ export default function FederationLeagueClubAdminPage() {
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0">
-                          <Building2 size={18} className="text-green-600" />
+                          {club.logo_url
+                            ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full rounded-xl object-contain bg-white" />
+                            : <Building2 size={18} className="text-green-600" />}
                         </div>
                         <div>
                           <h3 className="font-semibold text-slate-800 text-sm leading-tight">{club.name}</h3>

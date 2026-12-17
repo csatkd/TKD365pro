@@ -12,6 +12,7 @@ interface ClubRecord {
   code: string | null;
   city: string | null;
   ligue_name: string | null;
+  logo_url: string | null;
 }
 
 export default function ClubsDirectoryPage() {
@@ -26,7 +27,7 @@ export default function ClubsDirectoryPage() {
     async function loadClubs() {
       const { data, error } = await createClient()
         .from('clubs')
-        .select('id,name,code,city,ligue_name')
+        .select('id,name,code,city,ligue_name,logo_url')
         .eq('status', 'actif')
         .order('name');
 
@@ -114,8 +115,17 @@ export default function ClubsDirectoryPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredClubs.map((club) => (
               <li key={club.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="font-semibold text-slate-900">{club.name}</h2>
-                {club.code && <p className="mt-1 text-xs text-slate-500">Code : {club.code}</p>}
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                    {club.logo_url
+                      ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full object-contain" />
+                      : <Building2 size={18} className="text-slate-400" />}
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-slate-900">{club.name}</h2>
+                    {club.code && <p className="mt-1 text-xs text-slate-500">Code : {club.code}</p>}
+                  </div>
+                </div>
                 <div className="mt-4 space-y-2 text-sm text-slate-600">
                   {club.city && (
                     <p className="flex items-center gap-2"><MapPin size={15} />{club.city}</p>

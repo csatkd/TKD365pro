@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Building2, Plus, Search, X, RefreshCw, Edit2, Ban, CheckCircle2, Save, ChevronDown, Filter, Users, Phone, Mail, MapPin, Globe, Shield, Bookmark, BookmarkCheck, Link2 } from 'lucide-react';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
-import LigueLogoField, { isValidLigueLogoUrl } from '@/components/LigueLogoField';
+import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -28,6 +28,7 @@ interface Club {
   phone: string;
   email: string;
   address: string;
+  logo_url: string | null;
   founded: string;
   disciplines: string[];
   createdAt: string;
@@ -57,6 +58,7 @@ interface ClubFormData {
   phone: string;
   email: string;
   address: string;
+  logo_url: string;
   founded: string;
   disciplines: string[];
   status: EntityStatus;
@@ -126,6 +128,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
     phone: club?.phone || '',
     email: club?.email || '',
     address: club?.address || '',
+    logo_url: club?.logo_url || '',
     founded: club?.founded || '',
     disciplines: club?.disciplines || [],
     status: club?.status || 'actif',
@@ -145,6 +148,15 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
       error('Le nom et le code sont requis.');
       return;
     }
+    const logoUrl = form.logo_url.trim();
+    if (!isEdit && !logoUrl) {
+      error('Le logo est obligatoire pour créer un club.');
+      return;
+    }
+    if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
+      error('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
+      return;
+    }
     setSaving(true);
     try {
       const selectedLigue = ligues.find((l) => l.id === form.ligueId);
@@ -157,6 +169,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
         phone: form.phone.trim(),
         email: form.email.trim(),
         address: form.address.trim(),
+        logo_url: logoUrl || null,
         founded: form.founded.trim(),
         disciplines: form.disciplines,
         status: form.status,
@@ -217,6 +230,15 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
                   <option value="">— Aucune ligue —</option>
                   {ligues.map((l) => <option key={l.id} value={l.id}>{l.name} ({l.code})</option>)}
                 </select>
+              </div>
+              <div className="sm:col-span-2">
+                <OrganizationLogoField
+                  entityType="club"
+                  value={form.logo_url}
+                  onChange={(value) => setForm((current) => ({ ...current, logo_url: value }))}
+                  required={!isEdit}
+                  disabled={saving}
+                />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-700 mb-1.5">Fondé en</label>
@@ -342,7 +364,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
       error('Le logo est obligatoire pour créer une ligue.');
       return;
     }
-    if (logoUrl && !isValidLigueLogoUrl(logoUrl)) {
+    if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       error('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
     }
@@ -455,7 +477,8 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
               })}
             </div>
           </div>
-          <LigueLogoField
+          <OrganizationLogoField
+            entityType="ligue"
             value={form.logo_url}
             onChange={(value) => setForm((current) => ({ ...current, logo_url: value }))}
             required={!isEdit}
@@ -557,6 +580,7 @@ export default function SuperAdminClubsPage() {
         phone: c.phone || '',
         email: c.email || '',
         address: c.address || '',
+        logo_url: c.logo_url || null,
         founded: c.founded || '',
         disciplines: c.disciplines || [],
         createdAt: c.created_at,
@@ -890,7 +914,9 @@ export default function SuperAdminClubsPage() {
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
                                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${c.status === 'actif' ? 'gradient-orange' : 'bg-navy-200'}`}>
-                                  <Building2 size={16} className="text-white" />
+                                  {c.logo_url
+                                    ? <img src={c.logo_url} alt={`Logo ${c.name}`} className="h-full w-full rounded-xl object-contain bg-white" />
+                                    : <Building2 size={16} className="text-white" />}
                                 </div>
                                 <div className="min-w-0">
                                   <p className="text-sm font-600 text-navy-800 truncate">{c.name}</p>
@@ -965,7 +991,9 @@ export default function SuperAdminClubsPage() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${c.status === 'actif' ? 'gradient-orange' : 'bg-navy-200'}`}>
-                              <Building2 size={16} className="text-white" />
+                              {c.logo_url
+                                ? <img src={c.logo_url} alt={`Logo ${c.name}`} className="h-full w-full rounded-xl object-contain bg-white" />
+                                : <Building2 size={16} className="text-white" />}
                             </div>
                             <div className="min-w-0">
                               <p className="text-sm font-600 text-navy-800 truncate">{c.name}</p>
