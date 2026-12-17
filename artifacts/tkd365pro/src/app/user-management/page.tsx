@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Users, Plus, Edit2, Trash2, X, Save, Search, Shield, CheckCircle2, Clock, UserCheck, UserX, Mail, Phone, Building2, Lock, Unlock, RefreshCw, ChevronDown, Eye, EyeOff, Key, AlertCircle,  } from 'lucide-react';
@@ -526,7 +527,7 @@ export default function UserManagementPage() {
                   <input
                     type="text"
                     value={form.full_name}
-                    onChange={(e) => setForm({ ...form, full_name: e.target.value })}
+                    onChange={(e) => setForm({ ...form, full_name: uppercasePersonName(e.target.value) })}
                     placeholder="Prénom Nom"
                     className={`w-full px-3 py-2.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-300 ${formErrors.full_name ? 'border-red-400' : 'border-navy-200'}`}
                   />

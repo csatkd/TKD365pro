@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { Users, Search, Plus, RefreshCw, Pencil, Trash2, X, Save, Upload, Download, CheckCircle2, AlertCircle, Clock, TrendingUp, Shield, BarChart2, UserPlus, FileText, Activity, Star } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -230,7 +231,7 @@ export default function AthleteManagementPage() {
     setSaving(true);
     const age = parseInt(registerForm.age) || 0;
     const payload = {
-      name: registerForm.name.trim(),
+      name: uppercasePersonName(registerForm.name.trim()),
       license_no: registerForm.license_no.trim(),
       club: registerForm.club.trim(),
       ligue: registerForm.ligue.trim(),
@@ -240,7 +241,7 @@ export default function AthleteManagementPage() {
       gender: registerForm.gender,
       weight: registerForm.weight,
       category: computeCategory(age, registerForm.gender, registerForm.weight),
-      coach: registerForm.coach.trim(),
+      coach: uppercasePersonName(registerForm.coach.trim()),
       phone: registerForm.phone.trim(),
       join_date: registerForm.join_date,
     };
@@ -272,7 +273,7 @@ export default function AthleteManagementPage() {
     setSaving(true);
     const age = parseInt(editForm.age) || 0;
     const payload = {
-      name: editForm.name.trim(),
+      name: uppercasePersonName(editForm.name.trim()),
       license_no: editForm.license_no.trim(),
       club: editForm.club.trim(),
       ligue: editForm.ligue.trim(),
@@ -282,7 +283,7 @@ export default function AthleteManagementPage() {
       gender: editForm.gender,
       weight: editForm.weight,
       category: computeCategory(age, editForm.gender, editForm.weight),
-      coach: editForm.coach.trim(),
+      coach: uppercasePersonName(editForm.coach.trim()),
       phone: editForm.phone.trim(),
       join_date: editForm.join_date,
     };
@@ -332,7 +333,7 @@ export default function AthleteManagementPage() {
       const age = parseInt(row.age || '0') || 0;
       const gender = (row.gender || 'H') as Gender;
       const payload = {
-        name: row.name || '',
+        name: uppercasePersonName(row.name || ''),
         license_no: row.license_no || '',
         club: row.club || '',
         ligue: row.ligue || '',
@@ -342,7 +343,7 @@ export default function AthleteManagementPage() {
         gender,
         weight: row.weight || '',
         category: computeCategory(age, gender, row.weight || ''),
-        coach: row.coach || '',
+        coach: uppercasePersonName(row.coach || ''),
         phone: row.phone || '',
         join_date: row.join_date || new Date().toISOString().split('T')[0],
       };
@@ -418,7 +419,7 @@ export default function AthleteManagementPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className={labelClass}>Nom complet *</label>
-            <input className={inputClass} placeholder="Prénom Nom" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+            <input className={inputClass} placeholder="Prénom Nom" value={form.name} onChange={e => setForm(f => ({ ...f, name: uppercasePersonName(e.target.value) }))} />
           </div>
           <div>
             <label className={labelClass}>N° Licence</label>
@@ -477,7 +478,7 @@ export default function AthleteManagementPage() {
           </div>
           <div>
             <label className={labelClass}>Coach</label>
-            <input className={inputClass} placeholder="Nom du coach" value={form.coach} onChange={e => setForm(f => ({ ...f, coach: e.target.value }))} />
+            <input className={inputClass} placeholder="Nom du coach" value={form.coach} onChange={e => setForm(f => ({ ...f, coach: uppercasePersonName(e.target.value) }))} />
           </div>
           <div>
             <label className={labelClass}>Date d'inscription</label>

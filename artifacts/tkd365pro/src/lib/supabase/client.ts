@@ -1,5 +1,6 @@
 import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { uppercasePersonNamesInPayload } from '@/lib/normalizePersonName';
 
 const PFX = 'sb_';
 const STALE_FLAG_KEY = '__sb_session_stale__';
@@ -163,6 +164,14 @@ function patchFetch() {
       : (input as Request).url;
     if (token && (url.startsWith('/') || url.startsWith(window.location.origin))) {
       init = { ...(init || {}), headers: { ...(init?.headers || {}), 'x-sb-token': token } };
+    }
+    if (typeof init?.body === 'string') {
+      try {
+        const payload = JSON.parse(init.body);
+        init = { ...init, body: JSON.stringify(uppercasePersonNamesInPayload(payload, url)) };
+      } catch {
+        // Leave non-JSON request bodies unchanged.
+      }
     }
     return orig(input, init);
   };

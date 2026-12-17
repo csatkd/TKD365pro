@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import EntityVisual from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -181,7 +182,7 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
     setSaving(true);
     try {
       const payload = {
-        name: form.name.trim(),
+        name: uppercasePersonName(form.name.trim()),
         license_no: form.license_no.trim(),
         club: form.club.trim(),
         ligue: form.ligue.trim(),
@@ -191,7 +192,7 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
         gender: form.gender,
         weight: form.weight.trim(),
         category: form.category.trim(),
-        coach: form.coach.trim(),
+        coach: uppercasePersonName(form.coach.trim()),
         phone: form.phone.trim(),
         email: form.email.trim(),
         join_date: form.join_date || null,
@@ -237,7 +238,10 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
       <input
         type={type}
         value={form[key] as string}
-        onChange={e => setForm(p => ({ ...p, [key]: e.target.value }))}
+        onChange={e => setForm(p => ({
+          ...p,
+          [key]: key === 'name' || key === 'coach' ? uppercasePersonName(e.target.value) : e.target.value,
+        }))}
         placeholder={opts?.placeholder}
         className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 ${errors[key] ? 'border-red-400 bg-red-50' : 'border-slate-200 bg-white'}`}
       />

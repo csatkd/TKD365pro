@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -278,7 +279,7 @@ export default function FederationOfficialProfilesPage() {
     const { error } = await supabase
       .from('judge_profiles')
       .update({
-        full_name: editForm.full_name,
+        full_name: uppercasePersonName(editForm.full_name),
         email: editForm.email || null,
         phone: editForm.phone || null,
         city: editForm.city || null,
@@ -312,7 +313,7 @@ export default function FederationOfficialProfilesPage() {
     const { error } = await supabase
       .from('judge_profiles')
       .insert({
-        full_name: addForm.full_name,
+        full_name: uppercasePersonName(addForm.full_name),
         email: addForm.email || null,
         phone: addForm.phone || null,
         city: addForm.city || null,
@@ -776,7 +777,7 @@ function InfoItem({ icon: Icon, label, value }: { icon: React.ElementType; label
 
 function OfficialEditForm({ form, onChange }: { form: EditForm; onChange: (f: EditForm) => void }) {
   const set = (key: keyof EditForm, value: string | number | boolean) =>
-    onChange({ ...form, [key]: value });
+    onChange({ ...form, [key]: key === 'full_name' && typeof value === 'string' ? uppercasePersonName(value) : value });
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

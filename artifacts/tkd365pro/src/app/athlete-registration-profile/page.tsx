@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -256,7 +257,7 @@ export default function AthleteRegistrationProfile() {
       // Upsert athlete profile
       const athletePayload = {
         user_id: user.id,
-        name: profile.full_name.trim(),
+        name: uppercasePersonName(profile.full_name.trim()),
         club_id: profile.club_id || null,
         belt_id: profile.belt_id || null,
         gender: profile.gender || null,
@@ -410,7 +411,7 @@ export default function AthleteRegistrationProfile() {
                     <input
                       type="text"
                       value={profile.full_name}
-                      onChange={e => setProfile(p => ({ ...p, full_name: e.target.value }))}
+                      onChange={e => setProfile(p => ({ ...p, full_name: uppercasePersonName(e.target.value) }))}
                       placeholder="Prénom Nom"
                       className={`w-full pl-10 pr-4 py-2.5 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-gray-900/20 ${profileErrors.full_name ? 'border-red-300 bg-red-50' : 'border-gray-200 bg-gray-50'}`}
                     />

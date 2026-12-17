@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createClient, resetClient, clearAllAuthStorage, markSessionStale, hasValidStoredTokens, clearStaleFlag } from '@/lib/supabase/client';
 import type { FeaturePermissions } from '@/lib/rolePermissions';
 import { getPermissions } from '@/lib/rolePermissions';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 
 export type FederationRole = 'federation' | 'ligue' | 'club' | 'coach' | 'arbitre' | 'maitre' | 'athlete';
 
@@ -176,7 +177,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return {
         id: data.id,
         email: data.email,
-        fullName: data.full_name,
+        fullName: uppercasePersonName(data.full_name),
         tkdCode: data.tkd_code,
         role: data.role as FederationRole,
         ligueId: data.ligue_id,

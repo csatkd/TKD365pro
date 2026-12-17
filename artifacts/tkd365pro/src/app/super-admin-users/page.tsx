@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
@@ -105,7 +106,7 @@ function EditModal({ user, onClose, onSuccess }: EditModalProps) {
       const { error: dbErr } = await supabase
         .from('user_profiles')
         .update({
-          full_name: form.fullName.trim(),
+          full_name: uppercasePersonName(form.fullName.trim()),
           role: form.role,
           phone: form.phone.trim() || null,
           club_id: form.clubId.trim() || null,
@@ -154,7 +155,7 @@ function EditModal({ user, onClose, onSuccess }: EditModalProps) {
             <input
               type="text"
               value={form.fullName}
-              onChange={(e) => setForm((p) => ({ ...p, fullName: e.target.value }))}
+              onChange={(e) => setForm((p) => ({ ...p, fullName: uppercasePersonName(e.target.value) }))}
               className="w-full px-3.5 py-3 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 transition-all"
             />
           </div>

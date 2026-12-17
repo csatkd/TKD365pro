@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { Database, Search, X, Save, RefreshCw, Pencil, Hash, Users, CheckCircle2, AlertCircle, Clock, LayoutGrid, List, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -97,7 +98,7 @@ export default function AthleteDatabasePage() {
     setSaving(true);
     const autoCategory = computeCategory(editingAthlete.age || 0, editingAthlete.gender || 'H', editingAthlete.weight || '', editingAthlete.belt || '');
     const payload = {
-      name: editingAthlete.name || '',
+      name: uppercasePersonName(editingAthlete.name || ''),
       license_no: editingAthlete.license_no || '',
       club: editingAthlete.club || '',
       ligue: editingAthlete.ligue || '',
@@ -107,7 +108,7 @@ export default function AthleteDatabasePage() {
       gender: editingAthlete.gender || 'H',
       weight: editingAthlete.weight || '',
       category: autoCategory,
-      coach: editingAthlete.coach || '',
+      coach: uppercasePersonName(editingAthlete.coach || ''),
       phone: editingAthlete.phone || '',
       join_date: editingAthlete.join_date || new Date().toISOString().split('T')[0],
     };
@@ -370,7 +371,7 @@ export default function AthleteDatabasePage() {
             <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom complet *</label>
-                <input value={editingAthlete.name || ''} onChange={e => setEditingAthlete(p => ({ ...p, name: e.target.value }))} className={inputClass} placeholder="Prénom Nom" />
+                <input value={editingAthlete.name || ''} onChange={e => setEditingAthlete(p => ({ ...p, name: uppercasePersonName(e.target.value) }))} className={inputClass} placeholder="Prénom Nom" />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">N° Licence / Passeport fédéral</label>
@@ -422,7 +423,7 @@ export default function AthleteDatabasePage() {
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Coach</label>
-                <input value={editingAthlete.coach || ''} onChange={e => setEditingAthlete(p => ({ ...p, coach: e.target.value }))} className={inputClass} placeholder="Nom du coach" />
+                <input value={editingAthlete.coach || ''} onChange={e => setEditingAthlete(p => ({ ...p, coach: uppercasePersonName(e.target.value) }))} className={inputClass} placeholder="Nom du coach" />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Téléphone</label>

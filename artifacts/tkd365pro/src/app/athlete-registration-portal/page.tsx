@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { alertEventRegistrationConfirmation } from '@/lib/emailAlerts';
 import { COUNTRY_PROFILE, formatCurrencyXOF, formatDateCI } from '@/lib/countryProfile';
 import {
@@ -309,7 +310,7 @@ export default function AthleteRegistrationPortalPage() {
         .from('public_registrations')
         .insert({
           role: 'athlete',
-          full_name: form.full_name.trim(),
+          full_name: uppercasePersonName(form.full_name.trim()),
           email: form.email.trim(),
           phone: form.phone.trim() || null,
           date_of_birth: form.date_of_birth || null,
@@ -336,7 +337,7 @@ export default function AthleteRegistrationPortalPage() {
         .insert({
           competition_id: form.competition_id,
           entry_type: 'athlete',
-          athlete_full_name: form.full_name.trim(),
+          athlete_full_name: uppercasePersonName(form.full_name.trim()),
           athlete_license_no: form.license_no.trim() || null,
           athlete_birth_date: form.date_of_birth || null,
           athlete_gender: form.gender || null,
@@ -533,7 +534,7 @@ export default function AthleteRegistrationPortalPage() {
                     <label className="block text-xs font-semibold text-gray-600 mb-1.5">Nom complet <span className="text-red-500">*</span></label>
                     <div className="relative">
                       <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                      <input value={form.full_name} onChange={e => set('full_name', e.target.value)}
+                      <input value={form.full_name} onChange={e => set('full_name', uppercasePersonName(e.target.value))}
                         className={`${inp('full_name')} pl-10`} placeholder="Prénom Nom" />
                     </div>
                     <FieldError msg={errors.full_name} />

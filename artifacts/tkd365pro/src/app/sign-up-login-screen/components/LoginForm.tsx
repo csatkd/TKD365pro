@@ -6,6 +6,7 @@ import Link from '@/lib/next-compat/link';
 import { useRouter } from '@/lib/next-compat/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { alertNewRegistration } from '@/lib/emailAlerts';
 import SuperAdminPanel from './SuperAdminPanel';
 
@@ -270,7 +271,7 @@ export default function LoginForm() {
         password: signUpPassword,
         options: {
           data: {
-            full_name: signUpFullName.trim(),
+            full_name: uppercasePersonName(signUpFullName.trim()),
             role: signUpRole,
             is_super_admin: false,
           },
@@ -501,7 +502,7 @@ export default function LoginForm() {
                   placeholder="Nom Prénom"
                   autoComplete="name"
                   value={signUpFullName}
-                  onChange={(e) => { setSignUpFullName(e.target.value); setSignUpError(''); }}
+                  onChange={(e) => { setSignUpFullName(uppercasePersonName(e.target.value)); setSignUpError(''); }}
                   className="w-full px-4 py-3 rounded-xl border border-navy-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 focus-visible:outline-none text-sm text-navy-800 bg-white transition-all duration-150"
                   aria-required="true"
                 />

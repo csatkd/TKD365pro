@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -488,7 +489,7 @@ export default function UserProfilePage() {
                         <input
                           type="text"
                           value={profileForm.full_name}
-                          onChange={(e) => { setProfileForm((p) => ({ ...p, full_name: e.target.value })); setProfileFormErrors(fe => ({ ...fe, full_name: '' })); }}
+                          onChange={(e) => { setProfileForm((p) => ({ ...p, full_name: uppercasePersonName(e.target.value) })); setProfileFormErrors(fe => ({ ...fe, full_name: '' })); }}
                           placeholder="Votre nom complet"
                           className={`w-full pl-9 pr-4 py-2.5 rounded-xl border bg-background text-sm text-navy-800 placeholder-navy-400 focus:outline-none focus:ring-2 transition ${profileFormErrors.full_name ? 'border-red-400 focus:ring-red-300' : 'border-border focus:ring-primary-300 focus:border-primary-400'}`}
                         />

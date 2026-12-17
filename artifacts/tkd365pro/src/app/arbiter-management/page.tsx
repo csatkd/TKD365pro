@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { Shield, Plus, Search, X, CheckCircle2, AlertCircle, Edit2, Trash2, Loader2, RefreshCw, Star, Calendar, Users, ClipboardList, MapPin, Clock, BarChart2, Check, XCircle, AlertTriangle, Filter } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -592,7 +593,7 @@ function ArbiterFormModal({ arbiter, onClose, onSave }: { arbiter: Partial<Arbit
     setSaving(true); setError('');
     try {
       const payload = {
-        full_name: form.full_name.trim(),
+        full_name: uppercasePersonName(form.full_name.trim()),
         email: form.email || null,
         phone: form.phone || null,
         license_no: form.license_no || null,
@@ -638,7 +639,7 @@ function ArbiterFormModal({ arbiter, onClose, onSave }: { arbiter: Partial<Arbit
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">Nom complet *</label>
-              <input type="text" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))}
+              <input type="text" value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: uppercasePersonName(e.target.value) }))}
                 placeholder="Prénom Nom" className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/20 focus:border-[#1e3a5f]" />
             </div>
             <div>

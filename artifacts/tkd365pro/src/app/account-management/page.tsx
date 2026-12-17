@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
+import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -456,7 +457,7 @@ export default function AccountManagementPage() {
                     <input
                       type="text"
                       value={profileForm.fullName}
-                      onChange={(e) => setProfileForm((p) => ({ ...p, fullName: e.target.value }))}
+                      onChange={(e) => setProfileForm((p) => ({ ...p, fullName: uppercasePersonName(e.target.value) }))}
                       className="w-full border border-navy-200 rounded-xl px-4 py-3 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 min-h-[48px]"
                       placeholder="Votre nom complet"
                     />
