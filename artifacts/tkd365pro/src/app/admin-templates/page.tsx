@@ -79,10 +79,10 @@ interface GenerationJob {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const TEMPLATE_TYPES = [
-  { value: 'accreditation', label: 'Accréditation', format: 'A6', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'Format A6 (105×148mm) — Athlètes, Coachs, Comité, Bénévoles, VIP' },
-  { value: 'badge', label: 'Badge', format: 'A6', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Format A6 (105×148mm) — Compétiteurs, Officiels' },
-  { value: 'license', label: 'Licence', format: 'CR80', color: 'bg-slate-50 text-slate-700 border-slate-200', desc: 'Carte CR80 (85,6 × 54 mm) — Recto verso' },
-  { value: 'certificate', label: 'Certificat', format: 'A4', color: 'bg-green-50 text-green-700 border-green-200', desc: 'Format A4 (210×297mm) — Participation, Récompense, Grade' },
+  { value: 'accreditation', label: 'Accréditation', format: 'A6', displayFormat: 'A6 · recto verso', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'A6 (105×148 mm), recto verso — Athlètes, Coachs, Comité, Bénévoles, VIP' },
+  { value: 'badge', label: 'Badge', format: 'A6', displayFormat: 'A6 · recto verso', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'A6 (105×148 mm), recto verso — Compétiteurs, Officiels' },
+  { value: 'license', label: 'Licence', format: 'CR80', displayFormat: 'CR80 · recto verso', color: 'bg-slate-50 text-slate-700 border-slate-200', desc: 'Carte CR80 (85,6 × 54 mm) — Recto verso' },
+  { value: 'certificate', label: 'Certificat', format: 'A4', displayFormat: 'A4', color: 'bg-green-50 text-green-700 border-green-200', desc: 'Format A4 (210×297mm) — Participation, Récompense, Grade' },
 ];
 
 const TARGET_ROLES = [
@@ -293,6 +293,97 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
               ))}
             </div>
             <p className="absolute bottom-1 left-3 right-3 truncate border-t border-slate-200 pt-1 text-center text-[5px] text-slate-500">{template.footer_text || 'Document officiel — Présenter en cas de contrôle.'}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isDuplexCredential = template.template_type === 'accreditation' || template.template_type === 'badge';
+  if (isDuplexCredential) {
+    const faceStyle: React.CSSProperties = {
+      width: '105mm',
+      height: '148mm',
+      maxWidth: '100%',
+      backgroundColor: template.background_color,
+      fontFamily: 'Georgia, serif',
+    };
+    const qrPreview = <QRCodeSVG value="TKD365-APERÇU" size={68} level="M" />;
+    return (
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+        <div>
+          <p className="mb-1 text-[10px] font-bold tracking-widest text-slate-500">RECTO</p>
+          <div className="relative mx-auto overflow-hidden rounded-xl border border-gray-200 shadow-lg" style={faceStyle}>
+            <div className="h-3 w-full" style={{ backgroundColor: template.accent_color }} />
+            <div className="border-b px-6 pt-4 pb-2 text-center" style={{ borderColor: `${template.accent_color}33` }}>
+              <div className="mb-1 flex items-center justify-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: template.accent_color }}>TKD</div>
+                <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: template.accent_color }}>{template.header_text || COUNTRY_PROFILE.federation.name}</p>
+              </div>
+              <p className="text-[8px] uppercase tracking-wider text-gray-500">{documentTitle} — RECTO</p>
+            </div>
+            <div className="flex flex-col items-center gap-3 px-6 py-4">
+              {template.show_photo && (
+                <div className="flex h-20 w-16 items-center justify-center rounded-xl border-2 bg-gray-100" style={{ borderColor: template.accent_color }}>
+                  <Users size={24} className="text-gray-300" />
+                </div>
+              )}
+              <div className="text-center">
+                <p className="text-sm font-bold text-gray-900">{sampleData.full_name || 'Ahmed Ben Ali'}</p>
+                <span className="mt-1 inline-block rounded-full px-3 py-0.5 text-[9px] font-bold uppercase text-white" style={{ backgroundColor: template.accent_color }}>
+                  {sampleData.role || 'Athlète'}
+                </span>
+              </div>
+              <div className="w-full space-y-1.5">
+                {[
+                  ['Club', sampleData.club || '[Nom du club affilié]'],
+                  ['Catégorie', sampleData.category || '-68kg Senior'],
+                  ['N° Licence', sampleData.license_number || 'TKD-2026-001'],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex justify-between border-b border-gray-100 pb-1 text-[9px]">
+                    <span className="uppercase tracking-wider text-gray-400">{label}</span>
+                    <span className="font-semibold text-gray-700">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="absolute bottom-0 left-0 right-0">
+              <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.footer_text || 'Document officiel — Non transférable'}</p>
+              <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
+            </div>
+          </div>
+        </div>
+        <div>
+          <p className="mb-1 text-[10px] font-bold tracking-widest text-slate-500">VERSO</p>
+          <div className="relative mx-auto overflow-hidden rounded-xl border border-gray-200 shadow-lg" style={faceStyle}>
+            <div className="h-3 w-full" style={{ backgroundColor: template.accent_color }} />
+            <div className="border-b px-6 pt-4 pb-2 text-center" style={{ borderColor: `${template.accent_color}33` }}>
+              <p className="text-[9px] font-bold uppercase tracking-widest" style={{ color: template.accent_color }}>{template.header_text || COUNTRY_PROFILE.federation.name}</p>
+              <p className="mt-1 text-[8px] uppercase tracking-wider text-gray-500">{documentTitle} — VERSO</p>
+            </div>
+            <div className="flex flex-col items-center gap-2 px-6 py-4">
+              <p className="text-center text-xs font-bold text-gray-900">{sampleData.full_name || 'Ahmed Ben Ali'}</p>
+              <div className="w-full space-y-1.5">
+                {[
+                  ['Rôle', sampleData.role || 'Athlète'],
+                  ['Club', sampleData.club || '[Nom du club affilié]'],
+                  ['Catégorie', sampleData.category || '-68kg Senior'],
+                  ['N° Licence', sampleData.license_number || 'TKD-2026-001'],
+                  ['Événement', sampleData.event || 'Événement fédéral'],
+                  ['Date', sampleData.date || '15 Mai 2026'],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex justify-between border-b border-gray-100 pb-1 text-[8px]">
+                    <span className="uppercase tracking-wider text-gray-400">{label}</span>
+                    <span className="font-semibold text-gray-700">{value}</span>
+                  </div>
+                ))}
+              </div>
+              {template.show_qr_code && <div className="rounded border border-gray-200 bg-white p-1">{qrPreview}</div>}
+            </div>
+            <div className="absolute bottom-0 left-0 right-0">
+              <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.show_qr_code ? 'QR de vérification au verso' : (template.footer_text || 'Document officiel — Non transférable')}</p>
+              <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
+            </div>
           </div>
         </div>
       </div>
@@ -664,7 +755,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
               <option value="">— Choisir un modèle actif —</option>
               {templates.filter((t) => t.is_active).map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name} ({t.template_type} · {t.template_type === 'license' ? 'CR80 recto verso' : t.format})
+                  {t.name} ({t.template_type} · {t.template_type === 'license' ? 'CR80 recto verso' : t.template_type === 'accreditation' || t.template_type === 'badge' ? `${t.format} recto verso` : t.format})
                 </option>
               ))}
             </select>
@@ -675,7 +766,14 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-semibold text-primary-800 truncate">{selectedTemplate.name}</p>
-                  <p className="text-[10px] text-primary-600">{selectedTemplate.template_type === 'license' ? 'CR80 · recto verso' : selectedTemplate.format} · {selectedTemplate.target_roles.length} rôles cibles</p>
+              <p className="text-[10px] text-primary-600">
+                {selectedTemplate.template_type === 'license'
+                  ? 'CR80 · recto verso'
+                  : selectedTemplate.template_type === 'accreditation' || selectedTemplate.template_type === 'badge'
+                    ? `${selectedTemplate.format} · recto verso`
+                    : selectedTemplate.format}
+                {' · '}{selectedTemplate.target_roles.length} rôles cibles
+              </p>
                 </div>
                 <CheckCircle2 size={14} className="text-primary-600 flex-shrink-0" />
               </div>
@@ -683,7 +781,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
             {selectedTemplate?.show_qr_code && selectedTemplate.template_type !== 'certificate' && (
               <div className="mt-3 space-y-3 rounded-xl border border-primary-100 bg-primary-50/60 p-3">
                 <p className="text-xs font-semibold text-primary-800">
-                  Chaque document émettra un QR individuel vérifiable au scan.
+                  Chaque document émettra un QR individuel vérifiable au scan, imprimé au verso.
                 </p>
                 <label className="block text-[11px] font-medium text-gray-700">
                   Compétition associée
@@ -730,6 +828,11 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
                   <span className="mt-1 block font-normal text-gray-500">Laisser vide pour autoriser toutes les zones.</span>
                 </label>
               </div>
+            )}
+            {selectedTemplate && ['accreditation', 'badge', 'license'].includes(selectedTemplate.template_type) && (
+              <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                Chaque document comporte un recto et un verso. Activez l’impression recto verso dans les paramètres de l’imprimante.
+              </p>
             )}
           </div>
 
@@ -1418,6 +1521,24 @@ export default function AdminTemplatesPage() {
     event: 'Championnat National 2026',
     license_number: 'TKD-2026-001',
   };
+  const previewRecipient: RecipientRecord = {
+    id: 'preview',
+    full_name: sampleData.full_name,
+    role: sampleData.role,
+    club: sampleData.club,
+    category: sampleData.category,
+    email: '',
+    date: sampleData.date,
+    event: sampleData.event,
+    license_number: sampleData.license_number,
+    club_id: null,
+    qr_token: 'TKD365-APERÇU',
+    discipline: sampleData.discipline,
+    belt_grade: sampleData.belt_grade,
+    gender: sampleData.gender,
+    license_status: sampleData.license_status,
+    valid_until: sampleData.valid_until,
+  };
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -1562,7 +1683,7 @@ export default function AdminTemplatesPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900">Modèles de Documents</h1>
-              <p className="text-sm text-gray-500">Licences CR80 recto verso, accréditations et badges A6, certificats A4</p>
+              <p className="text-sm text-gray-500">Licences CR80, accréditations et badges A6 recto verso; certificats A4</p>
             </div>
             <span className="ml-2 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full border border-red-200">
               SUPER ADMIN
@@ -1695,7 +1816,9 @@ export default function AdminTemplatesPage() {
                               <h3 className="font-semibold text-gray-900 text-sm truncate">{tpl.name}</h3>
                               <div className="flex items-center gap-1.5 mt-0.5">
                                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${tc.color}`}>{tc.label}</span>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200 font-medium">{tpl.template_type === 'license' ? 'CR80 · recto verso' : tpl.format}</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200 font-medium">
+                                  {tpl.template_type === 'license' ? 'CR80 · recto verso' : tpl.template_type === 'accreditation' || tpl.template_type === 'badge' ? `${tpl.format} · recto verso` : tpl.format}
+                                </span>
                                 {tpl.is_default && (
                                   <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-yellow-50 text-yellow-700 border border-yellow-200 font-medium flex items-center gap-0.5">
                                     <Star size={8} /> Défaut
@@ -1791,7 +1914,7 @@ export default function AdminTemplatesPage() {
                       {type.value === 'license' && <FileText size={16} />}
                       {type.value === 'certificate' && <Award size={16} />}
                       <span>{type.label}</span>
-                      <span className="text-[10px] text-gray-400">{type.format}</span>
+                      <span className="text-[10px] text-gray-400">{type.displayFormat}</span>
                     </button>
                   ))}
                 </div>
@@ -1882,26 +2005,20 @@ export default function AdminTemplatesPage() {
             <div className="flex items-center justify-between p-4 border-b border-gray-200 sticky top-0 bg-white z-10">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-gray-900">Aperçu — {previewTemplate.name}</h2>
-                <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full border border-gray-200">{previewTemplate.template_type === 'license' ? 'CR80 · recto verso' : `Format ${previewTemplate.format}`}</span>
+                <span className="text-xs px-2 py-0.5 bg-gray-100 text-gray-600 rounded-full border border-gray-200">
+                  {previewTemplate.template_type === 'license'
+                    ? 'CR80 · recto verso'
+                    : previewTemplate.template_type === 'accreditation' || previewTemplate.template_type === 'badge'
+                      ? `${previewTemplate.format} · recto verso`
+                      : `Format ${previewTemplate.format}`}
+                </span>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => window.print()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">
-                  <Printer size={13} /> Imprimer
+                <button onClick={() => downloadCredentialPDF(previewTemplate, previewRecipient)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">
+                  <Printer size={13} /> Imprimer{previewTemplate.template_type === 'certificate' ? '' : ' recto verso'}
                 </button>
                 <button
-                  onClick={() => downloadCredentialPDF(previewTemplate, {
-                    id: 'preview',
-                    full_name: sampleData.full_name || 'Exemple',
-                    role: sampleData.role || 'Athlète',
-                    club: sampleData.club || '—',
-                    club_id: null,
-                    category: sampleData.category || '—',
-                    email: '',
-                    date: sampleData.date || new Date().toLocaleDateString('fr-FR'),
-                    event: sampleData.event || '—',
-                    license_number: sampleData.license_number || '—',
-                    qr_token: 'TKD365-APERÇU',
-                  })}
+                  onClick={() => downloadCredentialPDF(previewTemplate, previewRecipient)}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 transition-all"
                 >
                   <Download size={13} /> Télécharger
@@ -1913,7 +2030,11 @@ export default function AdminTemplatesPage() {
               <TemplatePreview template={previewTemplate} sampleData={sampleData} />
             </div>
             <div className="p-4 border-t border-gray-200 bg-gray-50 rounded-b-2xl">
-              <p className="text-xs text-gray-500 text-center">Aperçu avec données d&apos;exemple — Les données réelles seront utilisées lors de la génération</p>
+              <p className="text-xs text-gray-500 text-center">
+                Aperçu avec données d&apos;exemple — {previewTemplate.template_type === 'certificate'
+                  ? 'Le certificat reste sur une seule face.'
+                  : 'L’impression produit un recto et un verso; activez le recto verso sur l’imprimante.'}
+              </p>
             </div>
           </div>
         </div>

@@ -120,41 +120,52 @@ function renderLicenseCardSide(
   </section>`;
 }
 
-function renderCredentialPage(template: CredentialDocumentTemplate, recipient: CredentialDocumentRecipient): string {
-  if (template.template_type === 'license') {
-    return `${renderLicenseCardSide(template, recipient, 'front')}${renderLicenseCardSide(template, recipient, 'back')}`;
-  }
-
-  const isA4 = template.format === 'A4';
+function renderCredentialFace(
+  template: CredentialDocumentTemplate,
+  recipient: CredentialDocumentRecipient,
+  side: 'front' | 'back',
+): string {
+  const isFront = side === 'front';
+  const isDuplex = template.template_type === 'accreditation' || template.template_type === 'badge';
+  const isBack = isDuplex && !isFront;
   const isCertificate = template.template_type === 'certificate';
-  const qrMarkup = template.show_qr_code && !isCertificate && recipient.qr_token
+  const qrMarkup = template.show_qr_code && !isCertificate && recipient.qr_token && (!isDuplex || isBack)
     ? renderToStaticMarkup(React.createElement(QRCodeSVG, { value: recipient.qr_token, size: 72, level: 'M' }))
     : '';
-  const details = [
-    ['Club', recipient.club],
-    [isCertificate ? 'Événement' : 'Catégorie', isCertificate ? recipient.event : recipient.category],
-    ...(isCertificate ? [['Date', recipient.date] as [string, string]] : []),
-  ];
+  const details = isBack
+    ? [
+        ['Rôle', recipient.role],
+        ['Club', recipient.club],
+        ['Catégorie', recipient.category],
+        ['N° Licence', recipient.license_number],
+        ['Événement', recipient.event],
+        ['Date', recipient.date],
+      ]
+    : [
+        ['Club', recipient.club],
+        [isCertificate ? 'Événement' : 'Catégorie', isCertificate ? recipient.event : recipient.category],
+        ...(isCertificate ? [['Date', recipient.date] as [string, string]] : []),
+      ];
   const detailRows = details
     .filter(([, value]) => Boolean(value && value !== '—'))
     .map(([label, value]) => `<tr><td>${escapeHtml(label)}</td><td>${escapeHtml(value)}</td></tr>`)
     .join('');
 
-  return `<section class="credential-page">
+  return `<section class="credential-page ${isBack ? 'credential-back' : ''}">
   <div class="accent-bar"></div>
   <div class="header">
     <div class="org-badge">TKD</div>
     <div class="org-name">${escapeHtml(template.header_text || COUNTRY_PROFILE.federation.name)}</div>
-    <div class="doc-type">${documentLabel(template.template_type)}</div>
+    <div class="doc-type">${documentLabel(template.template_type)}${isDuplex ? ` — ${isFront ? 'RECTO' : 'VERSO'}` : ''}</div>
   </div>
   <div class="content">
-    ${template.show_photo ? '<div class="photo-box" aria-label="Photo du titulaire">👤</div>' : ''}
+    ${template.show_photo && isFront ? '<div class="photo-box" aria-label="Photo du titulaire">👤</div>' : ''}
     <div class="identity">
       <div class="name">${escapeHtml(recipient.full_name)}</div>
       <span class="role-badge">${escapeHtml(recipient.role)}</span>
     </div>
     <table class="details">${detailRows}
-      <tr><td>N° Licence</td><td>${escapeHtml(recipient.license_number)}</td></tr>
+      ${isFront ? `<tr><td>N° Licence</td><td>${escapeHtml(recipient.license_number)}</td></tr>` : ''}
     </table>
     ${isCertificate ? `<div class="cert-text">Certifie que la personne susmentionnée a participé à un événement officiel de ${escapeHtml(COUNTRY_PROFILE.federation.name)}.</div>` : ''}
     ${qrMarkup ? `<div class="qr-box" aria-label="QR de vérification">${qrMarkup}</div>` : ''}
@@ -165,6 +176,16 @@ function renderCredentialPage(template: CredentialDocumentTemplate, recipient: C
     <div class="accent-bar"></div>
   </div>
 </section>`;
+}
+
+function renderCredentialPage(template: CredentialDocumentTemplate, recipient: CredentialDocumentRecipient): string {
+  if (template.template_type === 'license') {
+    return `${renderLicenseCardSide(template, recipient, 'front')}${renderLicenseCardSide(template, recipient, 'back')}`;
+  }
+  if (template.template_type === 'accreditation' || template.template_type === 'badge') {
+    return `${renderCredentialFace(template, recipient, 'front')}${renderCredentialFace(template, recipient, 'back')}`;
+  }
+  return renderCredentialFace(template, recipient, 'front');
 }
 
 function credentialStyles(template: CredentialDocumentTemplate): string {
@@ -196,6 +217,10 @@ function credentialStyles(template: CredentialDocumentTemplate): string {
     .details td { padding: ${isA4 ? '6px 0' : '3px 0'}; font-size: ${isA4 ? '10px' : '8px'}; border-bottom: 1px solid #e5e7eb; }
     .details td:first-child { color: #6b7280; text-transform: uppercase; letter-spacing: 1px; width: 40%; }
     .details td:last-child { font-weight: 600; color: #374151; text-align: right; }
+    .credential-back .content { gap: 8px; padding-top: 12px; }
+    .credential-back .details { margin-top: 2px; }
+    .credential-back .qr-box { width: 60px; height: 60px; }
+    .credential-back .qr-box svg { width: 56px; height: 56px; }
     .cert-text { font-size: ${isA4 ? '11px' : '9px'}; color: #6b7280; font-style: italic; text-align: center; line-height: 1.6; padding: 0 20px; margin-top: 8px; }
     .qr-box { width: 76px; height: 76px; background: #fff; display: flex; align-items: center; justify-content: center; }
     .qr-box svg { width: 72px; height: 72px; }
