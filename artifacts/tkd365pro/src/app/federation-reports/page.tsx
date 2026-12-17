@@ -227,7 +227,7 @@ export default function FederationReportsPage() {
             license: athlete?.license_no ?? '—',
             club: athlete?.club ?? '—',
             competition: competition?.name ?? '—',
-            amount: `${Number(p.amount_verified ?? p.amount_declared ?? 0).toLocaleString('fr-FR')} ${p.currency ?? 'TND'}`,
+            amount: `${Number(p.amount_verified ?? p.amount_declared ?? 0).toLocaleString('fr-CI')} ${p.currency ?? 'XOF'}`,
             method: p.payment_method ?? '—',
             reference: p.reference_number ?? '—',
             date: p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '—',

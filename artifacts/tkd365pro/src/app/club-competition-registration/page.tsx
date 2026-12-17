@@ -177,7 +177,7 @@ const defaultDossierForm: DossierFormData = {
 const defaultRegistrantForm: RegistrantFormData = {
   full_name: '', license_no: '', gender: 'H', birth_date: '', belt_grade: 'Blanche',
   weight: '', category_id: '', category_name: '', age_group: '', registrant_role: 'compétiteur',
-  medical_cert_valid: false, passport_no: '', nationality: 'TUN', fee_amount: '0', notes: '',
+  medical_cert_valid: false, passport_no: '', nationality: 'CIV', fee_amount: '0', notes: '',
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -309,7 +309,7 @@ export default function ClubCompetitionRegistrationPage() {
       registrant_role: r.registrant_role as RegistrantRole,
       medical_cert_valid: r.medical_cert_valid,
       passport_no: r.passport_no,
-      nationality: r.nationality || 'TUN',
+      nationality: r.nationality || 'CIV',
       reg_status: r.reg_status as DossierStatus,
       fee_amount: r.fee_amount || 0,
       notes: r.notes,
@@ -449,7 +449,7 @@ export default function ClubCompetitionRegistrationPage() {
       registrant_role: registrantForm.registrant_role,
       medical_cert_valid: registrantForm.medical_cert_valid,
       passport_no: registrantForm.passport_no || null,
-      nationality: registrantForm.nationality || 'TUN',
+      nationality: registrantForm.nationality || 'CIV',
       fee_amount: parseFloat(registrantForm.fee_amount) || 0,
       notes: registrantForm.notes || null,
     };
@@ -1095,7 +1095,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                                         registrant_role: r.registrant_role,
                                         medical_cert_valid: r.medical_cert_valid,
                                         passport_no: r.passport_no || '',
-                                        nationality: r.nationality || 'TUN',
+                                        nationality: r.nationality || 'CIV',
                                         fee_amount: r.fee_amount.toString(),
                                         notes: r.notes || '',
                                       });
@@ -1822,7 +1822,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                   <label className="block text-xs font-600 text-navy-600 mb-1.5">Nationalité</label>
                   <input
                     type="text"
-                    placeholder="TUN"
+                    placeholder="CIV"
                     value={registrantForm.nationality}
                     onChange={e => setRegistrantForm(f => ({ ...f, nationality: e.target.value }))}
                     className={inputClass()}

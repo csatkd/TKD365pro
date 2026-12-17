@@ -214,7 +214,7 @@ function CategoryRow({
 
         {/* Entry Fee */}
         <div>
-          <label className="text-xs font-600 text-gray-500 mb-1 block">Frais d'inscription (DT)</label>
+          <label className="text-xs font-600 text-gray-500 mb-1 block">Frais d'inscription (FCFA)</label>
           <input
             type="number" min="0" step="0.5"
             value={cat.entryFee}
@@ -603,7 +603,7 @@ export default function CompetitionDefinitionPage() {
                 {[
                   { label: 'Catégories', value: form.categories.length, icon: <Tag className="w-4 h-4" /> },
                   { label: 'Formats uniques', value: new Set(form.categories.map(c => c.bracketFormat)).size, icon: <GitBranch className="w-4 h-4" /> },
-                  { label: 'Frais min', value: form.categories.filter(c => c.entryFee).length > 0 ? `${Math.min(...form.categories.filter(c => c.entryFee).map(c => parseFloat(c.entryFee)))} DT` : '—', icon: <DollarSign className="w-4 h-4" /> },
+                  { label: 'Frais min', value: form.categories.filter(c => c.entryFee).length > 0 ? `${Math.min(...form.categories.filter(c => c.entryFee).map(c => parseFloat(c.entryFee)))} FCFA` : '—', icon: <DollarSign className="w-4 h-4" /> },
                   { label: 'Capacité totale', value: form.categories.filter(c => c.maxParticipants).reduce((s, c) => s + parseInt(c.maxParticipants || '0'), 0) || '—', icon: <Users className="w-4 h-4" /> },
                 ].map(stat => (
                   <div key={stat.label} className="bg-gray-50 rounded-xl p-3 flex items-center gap-3">

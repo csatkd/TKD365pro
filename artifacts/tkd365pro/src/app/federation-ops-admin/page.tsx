@@ -349,8 +349,8 @@ export default function FederationOpsAdminPage() {
                     <tr key={fee.id} className="hover:bg-navy-50/50 transition-colors">
                       <td className="px-4 py-3 text-sm font-600 text-navy-800">{fee.label}</td>
                       <td className="px-4 py-3 text-xs text-navy-500">{fee.fee_type}</td>
-                      <td className="px-4 py-3 text-sm font-700 text-navy-800">{fee.amount_due} DT</td>
-                      <td className="px-4 py-3 text-sm text-green-700 font-600">{fee.amount_paid} DT</td>
+                      <td className="px-4 py-3 text-sm font-700 text-navy-800">{fee.amount_due} FCFA</td>
+                      <td className="px-4 py-3 text-sm text-green-700 font-600">{fee.amount_paid} FCFA</td>
                       <td className="px-4 py-3">
                         <span className={`px-2 py-0.5 rounded-full text-xs font-600 ${fee.payment_status === 'payé' ? 'bg-green-100 text-green-700' : fee.payment_status === 'en_attente' ? 'bg-yellow-100 text-yellow-700' : 'bg-gray-100 text-gray-600'}`}>
                           {fee.payment_status}

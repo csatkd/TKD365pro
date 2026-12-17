@@ -633,7 +633,7 @@ export default function AthleteRegistrationPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`text-xs font-600 ${pc.color}`}>{pc.label}</span>
-                        {reg.fee_amount > 0 && <div className="text-xs text-navy-400">{reg.fee_amount} DT</div>}
+                        {reg.fee_amount > 0 && <div className="text-xs text-navy-400">{reg.fee_amount} FCFA</div>}
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-600 ${sc.bg} ${sc.color}`}>
@@ -884,7 +884,7 @@ export default function AthleteRegistrationPage() {
 
               {/* Fee Amount */}
               <div>
-                <label className="block text-xs font-600 text-navy-600 mb-1.5">Montant des frais (DT)</label>
+                <label className="block text-xs font-600 text-navy-600 mb-1.5">Montant des frais (FCFA)</label>
                 <input
                   type="number"
                   min={0}

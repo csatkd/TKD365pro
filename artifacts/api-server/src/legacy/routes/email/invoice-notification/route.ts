@@ -42,10 +42,10 @@ export async function POST(req: NextRequest) {
     const supabase = await createClient();
     const siteUrl = getSiteUrl();
 
-    const formattedAmount = new Intl.NumberFormat('fr-TN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount) + ' DT';
+    const formattedAmount = new Intl.NumberFormat('fr-CI', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(amount) + ' FCFA';
 
     const formattedDueDate = new Date(dueDate).toLocaleDateString('fr-FR', {
       day: '2-digit',

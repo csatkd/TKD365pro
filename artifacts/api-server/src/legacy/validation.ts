@@ -439,7 +439,7 @@ export function isLigueCode(value: string): boolean {
 
 /**
  * Club code: 2-5 uppercase letters optionally followed by dash + 1-4 alphanumeric chars
- * Examples: CLB-01, TKD-TUN, CLUB1
+ * Examples: CLB-01, TKD-CIV, CLUB1
  */
 export function isClubCode(value: string): boolean {
   return /^[A-Z]{2,5}(-[A-Z0-9]{1,4})?$/i.test(value.trim());
@@ -596,7 +596,7 @@ export function validateClubForm(data: ClubFormData): ValidationResult {
   if (!code) {
     errors.code = 'Le code est obligatoire';
   } else if (!isClubCode(code)) {
-    errors.code = 'Format de code invalide (ex: CLB-01, TKD-TUN)';
+    errors.code = 'Format de code invalide (ex: CLB-01, TKD-CIV)';
   }
 
   if (data.phone && data.phone.trim() && !isPhone(data.phone)) {

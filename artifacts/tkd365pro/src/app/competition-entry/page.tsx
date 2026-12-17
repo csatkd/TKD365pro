@@ -77,7 +77,7 @@ const STEPS = ['Compétition', 'Informations', 'Paiement', 'Confirmation'];
 
 const BELT_OPTIONS = ['Blanche', 'Jaune', 'Orange', 'Verte', 'Bleue', 'Rouge', '1er Dan', '2e Dan', '3e Dan', '4e Dan', '5e Dan', '6e Dan'];
 const PAYMENT_METHODS = ['Virement bancaire', 'Espèces', 'Chèque', 'Carte bancaire'];
-const NATIONALITIES = ['TUN', 'ALG', 'MAR', 'LIB', 'EGY', 'FRA', 'BEL', 'Autre'];
+const NATIONALITIES = ['CIV', 'TUN', 'ALG', 'MAR', 'LIB', 'EGY', 'FRA', 'BEL', 'Autre'];
 
 const DISCIPLINE_COLORS: Record<string, string> = {
   Kyorugi: 'bg-orange-50 border-orange-200 text-orange-700',
@@ -115,7 +115,7 @@ const defaultForm: EntryForm = {
   athlete_gender: 'M',
   athlete_belt_grade: 'Blanche',
   athlete_weight: '',
-  athlete_nationality: 'TUN',
+  athlete_nationality: 'CIV',
   club_name: '',
   club_contact_name: '',
   club_contact_email: '',
@@ -764,7 +764,7 @@ export default function CompetitionEntryPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-orange-600 font-600">Montant à régler</p>
-                    <p className="text-2xl font-800 text-orange-700">{entryFee > 0 ? `${entryFee} DT` : 'Gratuit'}</p>
+                    <p className="text-2xl font-800 text-orange-700">{entryFee > 0 ? `${entryFee} FCFA` : 'Gratuit'}</p>
                   </div>
                   <div className="text-right text-xs text-orange-600">
                     <p className="font-600">{selectedComp?.name}</p>
@@ -857,7 +857,7 @@ export default function CompetitionEntryPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Frais</span>
-                    <span className="font-600 text-slate-800">{confirmation.entry_fee > 0 ? `${confirmation.entry_fee} DT` : 'Gratuit'}</span>
+                    <span className="font-600 text-slate-800">{confirmation.entry_fee > 0 ? `${confirmation.entry_fee} FCFA` : 'Gratuit'}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500">Statut inscription</span>

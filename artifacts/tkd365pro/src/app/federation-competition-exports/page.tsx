@@ -42,7 +42,7 @@ interface PaymentRow {
   'Licence': string;
   'Club': string;
   'Catégorie': string;
-  'Montant (DT)': string;
+  'Montant (FCFA)': string;
   'Statut Paiement': string;
   'Méthode': string;
   'Date Paiement': string;
@@ -62,7 +62,7 @@ interface ParticipationRow {
 }
 
 const ROSTER_HEADERS = ['#', 'Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Genre', 'Ceinture', 'Statut Inscription', 'Statut Paiement'];
-const PAYMENT_HEADERS = ['Athlète', 'Licence', 'Club', 'Catégorie', 'Montant (DT)', 'Statut Paiement', 'Méthode', 'Date Paiement', 'Référence'];
+const PAYMENT_HEADERS = ['Athlète', 'Licence', 'Club', 'Catégorie', 'Montant (FCFA)', 'Statut Paiement', 'Méthode', 'Date Paiement', 'Référence'];
 const PARTICIPATION_HEADERS = ['Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Présent', 'Heure Pointage', 'Résultat', 'Médaille'];
 
 // ─── CSV / PDF Helpers ────────────────────────────────────────────────────────
@@ -217,13 +217,13 @@ function PaymentKPIs({ rows, failed }: { rows: PaymentRow[] | null; failed: bool
   const paid = (rows ?? []).filter((r) => r['Statut Paiement'] === 'Payé');
   const pending = (rows ?? []).filter((r) => r['Statut Paiement'] === 'En attente');
   const refunded = (rows ?? []).filter((r) => r['Statut Paiement'] === 'Remboursé');
-  const totalAmount = paid.reduce((sum, r) => sum + parseFloat(r['Montant (DT)'] || '0'), 0);
+  const totalAmount = paid.reduce((sum, r) => sum + parseFloat(r['Montant (FCFA)'] || '0'), 0);
   const missing = failed || rows === null;
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
       {[
-        { label: 'Total Encaissé', value: missing ? '—' : `${totalAmount.toFixed(2)} DT`, sub: missing ? 'indisponible' : `${paid.length} paiements`, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+        { label: 'Total Encaissé', value: missing ? '—' : `${totalAmount.toFixed(2)} FCFA`, sub: missing ? 'indisponible' : `${paid.length} paiements`, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
         { label: 'En Attente', value: missing ? '—' : `${pending.length}`, sub: 'paiements', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
         { label: 'Remboursés', value: missing ? '—' : `${refunded.length}`, sub: 'dossiers', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
         { label: 'Total Inscrits', value: missing ? '—' : `${rows.length}`, sub: 'athlètes', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
@@ -385,7 +385,7 @@ export default function FederationCompetitionExportsPage() {
             'Licence': '—',
             'Club': '—',
             'Catégorie': '—',
-            'Montant (DT)': Number(p.total_amount ?? 0).toFixed(2),
+            'Montant (FCFA)': Number(p.total_amount ?? 0).toFixed(2),
             'Statut Paiement': payMap[p.invoice_status] ?? (p.invoice_status ?? 'En attente'),
             'Méthode': p.payment_method ?? '—',
             'Date Paiement': p.payment_date ? new Date(p.payment_date).toLocaleDateString('fr-FR') : '—',

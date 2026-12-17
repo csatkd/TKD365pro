@@ -404,7 +404,7 @@ export default function CoachTeamDashboardPage() {
             },
             {
               label: 'Frais en Attente',
-              value: `${pendingFees.toFixed(0)} DT`,
+              value: `${pendingFees.toFixed(0)} FCFA`,
               icon: CreditCard,
               color: pendingFees > 0 ? 'text-amber-600' : 'text-green-600',
               bg: pendingFees > 0 ? 'bg-amber-100' : 'bg-green-100',
@@ -651,7 +651,7 @@ export default function CoachTeamDashboardPage() {
                         {balance > 0 && (
                           <span className="hidden sm:inline-flex items-center gap-1 text-xs font-700 text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">
                             <DollarSign size={11} />
-                            {balance.toFixed(0)} DT
+                            {balance.toFixed(0)} FCFA
                           </span>
                         )}
                         {isExpanded ? <ChevronDown size={16} className="text-navy-400" /> : <ChevronRight size={16} className="text-navy-400" />}
@@ -665,16 +665,16 @@ export default function CoachTeamDashboardPage() {
                         <div className="px-6 py-3 bg-navy-50/60 flex flex-wrap gap-6 text-sm">
                           <div>
                             <span className="text-navy-400 text-xs">Total frais</span>
-                            <p className="font-700 text-navy-800">{dossier.totalFee.toFixed(2)} DT</p>
+                            <p className="font-700 text-navy-800">{dossier.totalFee.toFixed(2)} FCFA</p>
                           </div>
                           <div>
                             <span className="text-navy-400 text-xs">Payé</span>
-                            <p className="font-700 text-green-700">{dossier.amountPaid.toFixed(2)} DT</p>
+                            <p className="font-700 text-green-700">{dossier.amountPaid.toFixed(2)} FCFA</p>
                           </div>
                           <div>
                             <span className="text-navy-400 text-xs">Solde</span>
                             <p className={`font-700 ${balance > 0 ? 'text-amber-700' : 'text-green-700'}`}>
-                              {balance.toFixed(2)} DT
+                              {balance.toFixed(2)} FCFA
                             </p>
                           </div>
                           {dossier.contactName && (
@@ -731,7 +731,7 @@ export default function CoachTeamDashboardPage() {
                                       )}
                                     </td>
                                     <td className="px-4 py-3 font-600 text-navy-700 text-xs">
-                                      {reg.feeAmount.toFixed(2)} DT
+                                      {reg.feeAmount.toFixed(2)} FCFA
                                     </td>
                                     <td className="px-4 py-3">
                                       <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-600 ${
@@ -771,13 +771,13 @@ export default function CoachTeamDashboardPage() {
                 <span className="text-navy-500">
                   Total dû:{' '}
                   <span className="font-700 text-navy-800">
-                    {filteredFees.reduce((s, f) => s + f.amountDue, 0).toFixed(2)} DT
+                    {filteredFees.reduce((s, f) => s + f.amountDue, 0).toFixed(2)} FCFA
                   </span>
                 </span>
                 <span className="text-navy-500">
                   Payé:{' '}
                   <span className="font-700 text-green-700">
-                    {filteredFees.reduce((s, f) => s + f.amountPaid, 0).toFixed(2)} DT
+                    {filteredFees.reduce((s, f) => s + f.amountPaid, 0).toFixed(2)} FCFA
                   </span>
                 </span>
               </div>
@@ -820,10 +820,10 @@ export default function CoachTeamDashboardPage() {
                             {fee.athleteName ?? fee.clubName ?? '—'}
                           </td>
                           <td className="px-4 py-4 text-navy-500 text-xs">{fee.eventTitle ?? '—'}</td>
-                          <td className="px-4 py-4 text-right font-600 text-navy-800">{fee.amountDue.toFixed(2)} DT</td>
-                          <td className="px-4 py-4 text-right font-600 text-green-700">{fee.amountPaid.toFixed(2)} DT</td>
+                          <td className="px-4 py-4 text-right font-600 text-navy-800">{fee.amountDue.toFixed(2)} FCFA</td>
+                          <td className="px-4 py-4 text-right font-600 text-green-700">{fee.amountPaid.toFixed(2)} FCFA</td>
                           <td className={`px-4 py-4 text-right font-700 ${balance > 0 ? 'text-amber-700' : 'text-green-700'}`}>
-                            {balance.toFixed(2)} DT
+                            {balance.toFixed(2)} FCFA
                           </td>
                           <td className="px-4 py-4 text-navy-500 text-xs">
                             {fee.dueDate ? new Date(fee.dueDate).toLocaleDateString('fr-FR') : '—'}

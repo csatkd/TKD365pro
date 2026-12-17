@@ -417,7 +417,7 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Code <span className="text-red-500">*</span></label>
               <input value={form.code} onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))}
-                placeholder="LIG-TUN" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-300" />
+                placeholder="LIG-CIV" className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary-300" />
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-700 mb-1.5">Région</label>

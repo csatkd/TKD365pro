@@ -284,7 +284,7 @@ export default function OversightDashboardPage() {
         },
         {
           label: 'Recettes collectées',
-          value: `${totalPaid.toLocaleString('fr-TN')} DT`,
+          value: `${totalPaid.toLocaleString('fr-CI')} FCFA`,
           sub: `Taux de recouvrement: ${collectionRate || 68}%`,
           icon: <DollarSign size={20} />,
           color: 'text-green-600 bg-green-50',
@@ -359,7 +359,7 @@ export default function OversightDashboardPage() {
         {/* Last refresh */}
         <div className="flex items-center justify-end gap-1.5 text-xs text-navy-400">
           <Clock size={12} />
-          Dernière mise à jour: {lastRefresh.toLocaleTimeString('fr-TN')}
+          Dernière mise à jour: {lastRefresh.toLocaleTimeString('fr-CI')}
         </div>
 
         {/* Summary KPIs */}
@@ -422,7 +422,7 @@ export default function OversightDashboardPage() {
           <div className="xl:col-span-3 bg-white rounded-xl border border-navy-100 card-shadow p-4 sm:p-6">
             <div className="mb-5">
               <h2 className="text-base font-700 text-navy-800">Recouvrement des frais par club</h2>
-              <p className="text-xs text-navy-400 mt-0.5">Montants dus vs perçus (DT)</p>
+              <p className="text-xs text-navy-400 mt-0.5">Montants dus vs perçus (FCFA)</p>
             </div>
             {loading ? (
               <div className="h-64 bg-navy-50 rounded-xl animate-pulse" />
@@ -433,8 +433,8 @@ export default function OversightDashboardPage() {
                   <XAxis dataKey="club" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} angle={-30} textAnchor="end" interval={0} />
                   <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="totalDue" name="Dû (DT)" fill="#e2e8f0" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="totalPaid" name="Perçu (DT)" fill="#F97316" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalDue" name="Dû (FCFA)" fill="#e2e8f0" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="totalPaid" name="Perçu (FCFA)" fill="#F97316" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}
@@ -466,7 +466,7 @@ export default function OversightDashboardPage() {
                         <Cell key={i} fill={COLORS[i % COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(v: any) => `${Number(v).toLocaleString('fr-TN')} DT`} />
+                    <Tooltip formatter={(v: any) => `${Number(v).toLocaleString('fr-CI')} FCFA`} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="space-y-2 mt-2">
@@ -476,7 +476,7 @@ export default function OversightDashboardPage() {
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                         <span className="text-navy-600 truncate max-w-[130px]">{c.category}</span>
                       </div>
-                      <span className="font-600 text-navy-700 shrink-0 ml-2">{c.amount.toLocaleString('fr-TN')} DT</span>
+                      <span className="font-600 text-navy-700 shrink-0 ml-2">{c.amount.toLocaleString('fr-CI')} FCFA</span>
                     </div>
                   ))}
                 </div>
@@ -584,8 +584,8 @@ export default function OversightDashboardPage() {
                   {feesByClub.map((c, i) => (
                     <tr key={i} className="border-b border-navy-50 hover:bg-navy-50/50 transition-colors">
                       <td className="py-3 px-3 sm:px-4 font-500 text-navy-700">{c.club}</td>
-                      <td className="py-3 px-3 sm:px-4 text-right text-navy-600">{c.totalDue.toLocaleString('fr-TN')} DT</td>
-                      <td className="py-3 px-3 sm:px-4 text-right font-600 text-green-600">{c.totalPaid.toLocaleString('fr-TN')} DT</td>
+                      <td className="py-3 px-3 sm:px-4 text-right text-navy-600">{c.totalDue.toLocaleString('fr-CI')} FCFA</td>
+                      <td className="py-3 px-3 sm:px-4 text-right font-600 text-green-600">{c.totalPaid.toLocaleString('fr-CI')} FCFA</td>
                       <td className="py-3 px-3 sm:px-4 text-right text-amber-600 hidden sm:table-cell">{c.pending}</td>
                       <td className="py-3 px-3 sm:px-4 text-right">
                         <span className={`font-700 ${c.rate >= 80 ? 'text-green-600' : c.rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>

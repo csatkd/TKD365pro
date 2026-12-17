@@ -446,7 +446,7 @@ export default function AthleteSelfServicePage() {
                                 {paymentCfg.label}
                                 {entry.entry_fee != null && entry.entry_fee > 0 && (
                                   <span className="text-[hsl(var(--muted-foreground))] font-normal ml-1">
-                                    ({entry.entry_fee} DT)
+                                    ({entry.entry_fee} FCFA)
                                   </span>
                                 )}
                               </span>

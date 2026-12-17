@@ -111,7 +111,7 @@ const defaultInvoiceForm: InvoiceFormData = {
 };
 
 const formatAmount = (n: number) =>
-  new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' DT';
+  new Intl.NumberFormat('fr-CI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' FCFA';
 
 const formatDate = (d: string) =>
   new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -708,7 +708,7 @@ export default function ClubSubscriptionBillingPage() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Montant (DT) <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Montant (FCFA) <span className="text-red-500">*</span></label>
                   <input
                     type="number"
                     min="0"
@@ -829,7 +829,7 @@ export default function ClubSubscriptionBillingPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Montant (DT) <span className="text-red-500">*</span></label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Montant (FCFA) <span className="text-red-500">*</span></label>
                   <input
                     type="number"
                     min="0"

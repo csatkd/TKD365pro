@@ -142,7 +142,7 @@ function formatDate(iso: string | null) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-function formatAmount(amount: number | null, currency = 'TND') {
+function formatAmount(amount: number | null, currency = 'XOF') {
   if (amount == null) return '—';
   return `${amount.toFixed(2)} ${currency}`;
 }
@@ -434,7 +434,7 @@ export default function FederationPaymentAdminPage() {
         verifier_id: user?.id ?? null,
         payment_method: newVerifForm.payment_method,
         amount_declared: parseFloat(newVerifForm.amount_declared),
-        currency: 'TND',
+        currency: 'XOF',
         reference_number: newVerifForm.reference_number || null,
         payer_name: newVerifForm.payer_name,
         payer_phone: newVerifForm.payer_phone || null,
@@ -1169,7 +1169,7 @@ export default function FederationPaymentAdminPage() {
               </div>
               {verifyModal.action === 'verify' && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Montant vérifié (TND)</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Montant vérifié (FCFA)</label>
                   <input
                     type="number"
                     value={verifyForm.amount_verified}
@@ -1374,7 +1374,7 @@ export default function FederationPaymentAdminPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Montant (TND) *</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">Montant (FCFA) *</label>
                   <input
                     type="number"
                     value={newVerifForm.amount_declared}

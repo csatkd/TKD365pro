@@ -109,7 +109,7 @@ const defaultForm: TransactionFormData = {
 };
 
 const formatAmount = (n: number) =>
-  new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' DT';
+  new Intl.NumberFormat('fr-CI', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' FCFA';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -660,7 +660,7 @@ export default function ClubFinancePage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Montant (DT) *</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">Montant (FCFA) *</label>
                   <input
                     type="number"
                     min="0"

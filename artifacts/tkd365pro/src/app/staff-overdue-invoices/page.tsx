@@ -70,7 +70,7 @@ const channelConfig: Record<ReminderChannel, { label: string; icon: React.Elemen
 };
 
 const formatAmount = (n: number) =>
-  new Intl.NumberFormat('fr-TN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' DT';
+  new Intl.NumberFormat('fr-CI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' FCFA';
 
 const formatDate = (d: string) =>
   new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });

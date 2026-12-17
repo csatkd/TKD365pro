@@ -90,7 +90,7 @@ interface RegistrationEntry {
 const BELT_GRADES = ['Blanche', 'Jaune', 'Orange', 'Verte', 'Bleue', 'Rouge', 'Noire 1er Dan', 'Noire 2e Dan', 'Noire 3e Dan', 'Noire 4e Dan+'];
 const GENDERS = [{ value: 'M', label: 'Masculin' }, { value: 'F', label: 'Féminin' }];
 const PAYMENT_METHODS = ['Virement bancaire', 'Espèces', 'Mobile Money', 'Chèque'];
-const NATIONALITIES = ['TUN', 'ALG', 'MAR', 'EGY', 'LIB', 'JOR', 'SAU', 'UAE', 'FRA', 'Autre'];
+const NATIONALITIES = ['CIV', 'TUN', 'ALG', 'MAR', 'EGY', 'LIB', 'JOR', 'SAU', 'UAE', 'FRA', 'Autre'];
 
 const COMP_TYPE_COLORS: Record<CompType, string> = {
   Kyorugi: 'bg-red-100 text-red-700 border-red-200',
@@ -130,7 +130,7 @@ const EMPTY_FORM: RegistrationForm = {
   athlete_gender: 'M',
   athlete_belt_grade: '',
   athlete_weight: '',
-  athlete_nationality: 'TUN',
+  athlete_nationality: 'CIV',
   club_name: '',
   category_id: '',
   category_name: '',
@@ -196,7 +196,7 @@ function CompetitionCard({
           </div>
           {comp.entry_fee != null && comp.entry_fee > 0 && (
             <div className="text-right shrink-0">
-              <div className="text-lg font-bold text-slate-800">{comp.entry_fee} DT</div>
+              <div className="text-lg font-bold text-slate-800">{comp.entry_fee} FCFA</div>
               <div className="text-xs text-slate-500">frais d'entrée</div>
             </div>
           )}
@@ -944,7 +944,7 @@ export default function PublicAthletePortalPage() {
                       <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
                         <CreditCard className="w-4 h-4 text-red-500" /> Paiement
                         {selectedComp?.entry_fee != null && selectedComp.entry_fee > 0 && (
-                          <span className="ml-auto text-base font-bold text-slate-800">{selectedComp.entry_fee} DT</span>
+                          <span className="ml-auto text-base font-bold text-slate-800">{selectedComp.entry_fee} FCFA</span>
                         )}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

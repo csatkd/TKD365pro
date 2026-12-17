@@ -583,7 +583,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
               {formErrors.name && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-full bg-red-500 text-white text-center leading-3 text-[9px] font-bold">!</span>{formErrors.name}</p>}
             </div>
             <div>
-              <InputField label="Code" required hint="Ex: CLB-01, TKD-TUN">
+              <InputField label="Code" required hint="Ex: CLB-01, TKD-CIV">
                 <input value={form.code} onChange={e => set('code', e.target.value)} className={`${fieldCls('code')} uppercase`} placeholder="CLB-01" />
               </InputField>
               {formErrors.code && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-full bg-red-500 text-white text-center leading-3 text-[9px] font-bold">!</span>{formErrors.code}</p>}
