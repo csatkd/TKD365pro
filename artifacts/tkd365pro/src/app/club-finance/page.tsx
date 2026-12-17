@@ -2,9 +2,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth, type FederationRole } from '@/contexts/AuthContext';
+import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Wallet, PiggyBank, Plus, X, Save, ChevronDown, CheckCircle2, Clock, XCircle, Loader2, RefreshCw, ArrowUpRight, ArrowDownRight, DollarSign, Users, Filter } from 'lucide-react';
+import { Wallet, PiggyBank, Plus, X, Save, ChevronDown, CheckCircle2, Clock, XCircle, Loader2, RefreshCw, ArrowUpRight, ArrowDownRight, DollarSign, Users, Filter, Pencil, Trash2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -62,7 +63,17 @@ interface TransactionFormData {
   notes: string;
 }
 
+interface BudgetFormData {
+  month: number;
+  category: BudgetCategory;
+  label: string;
+  allocated_amount: string;
+  notes: string;
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
+
+const CLUB_FINANCE_ROLES: FederationRole[] = ['club', 'federation', 'ligue'];
 
 const MONTHS_FR = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -89,8 +100,8 @@ const statusConfig: Record<TransactionStatus, { label: string; color: string; bg
 
 const categoryLabels: Record<BudgetCategory, string> = {
   cotisations:  'Cotisations',
-  competitions: 'Compétitions',
-  formations:   'Formations',
+  competitions: 'Activités sportives du club',
+  formations:   'Formation interne du club',
   equipements:  'Équipements',
   location:     'Location',
   administratif:'Administratif',
@@ -108,13 +119,22 @@ const defaultForm: TransactionFormData = {
   notes: '',
 };
 
+const defaultBudgetForm = (): BudgetFormData => ({
+  month: new Date().getMonth() + 1,
+  category: 'administratif',
+  label: '',
+  allocated_amount: '',
+  notes: '',
+});
+
 const formatAmount = (n: number) =>
   new Intl.NumberFormat('fr-CI', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' FCFA';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ClubFinancePage() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
+  const { isAuthorized, isLoading: accessLoading } = useClubGuard(CLUB_FINANCE_ROLES);
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 
@@ -129,6 +149,10 @@ export default function ClubFinancePage() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState<TransactionFormData>(defaultForm);
   const [saving, setSaving] = useState(false);
+  const [showBudgetForm, setShowBudgetForm] = useState(false);
+  const [budgetFormTarget, setBudgetFormTarget] = useState<ClubBudget | null>(null);
+  const [budgetForm, setBudgetForm] = useState<BudgetFormData>(defaultBudgetForm);
+  const [savingBudget, setSavingBudget] = useState(false);
   const [filterType, setFilterType] = useState<TransactionType | 'all'>('all');
   const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'budgets'>('overview');
 
@@ -163,7 +187,9 @@ export default function ClubFinancePage() {
     }
   }, [selectedYear]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    if (isAuthorized) void fetchData();
+  }, [fetchData, isAuthorized]);
 
   // ─── Computed Values ───────────────────────────────────────────────────────
 
@@ -175,7 +201,7 @@ export default function ClubFinancePage() {
   }, [transactions, selectedMonth, filterType]);
 
   const summary = useMemo(() => {
-    const confirmed = transactions.filter(t => t.status !== 'annule');
+    const confirmed = transactions.filter(t => t.status === 'confirme');
     const totalRevenu = confirmed.filter(t => INCOME_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
     const totalDepense = confirmed.filter(t => EXPENSE_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
     const totalCotisations = confirmed.filter(t => t.type === 'cotisation').reduce((s, t) => s + t.amount, 0);
@@ -187,7 +213,7 @@ export default function ClubFinancePage() {
   const monthlyBreakdown = useMemo((): MonthlyBreakdown[] => {
     return MONTHS_FR.map((label, idx) => {
       const m = idx + 1;
-      const monthTx = transactions.filter(t => t.month === m && t.status !== 'annule');
+      const monthTx = transactions.filter(t => t.month === m && t.status === 'confirme');
       const revenus = monthTx.filter(t => INCOME_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
       const depenses = monthTx.filter(t => EXPENSE_TYPES.includes(t.type)).reduce((s, t) => s + t.amount, 0);
       const cotisations = monthTx.filter(t => t.type === 'cotisation').reduce((s, t) => s + t.amount, 0);
@@ -201,7 +227,7 @@ export default function ClubFinancePage() {
       formations: { revenus: 0, depenses: 0 }, equipements: { revenus: 0, depenses: 0 },
       location: { revenus: 0, depenses: 0 }, administratif: { revenus: 0, depenses: 0 }, autre: { revenus: 0, depenses: 0 },
     };
-    transactions.filter(t => t.status !== 'annule').forEach(t => {
+    transactions.filter(t => t.status === 'confirme').forEach(t => {
       if (INCOME_TYPES.includes(t.type)) cats[t.category].revenus += t.amount;
       else cats[t.category].depenses += t.amount;
     });
@@ -256,6 +282,73 @@ export default function ClubFinancePage() {
     fetchData();
   };
 
+  const openBudgetForm = (budget?: ClubBudget) => {
+    setBudgetFormTarget(budget ?? null);
+    setShowBudgetForm(true);
+    setBudgetForm(budget ? {
+      month: budget.month,
+      category: budget.category,
+      label: budget.label,
+      allocated_amount: String(budget.allocated_amount),
+      notes: budget.notes ?? '',
+    } : defaultBudgetForm());
+  };
+
+  const handleSaveBudget = async () => {
+    const amount = Number(budgetForm.allocated_amount);
+    if (!budgetForm.label.trim()) {
+      addToast('Le libellé du budget est requis.', 'error');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      addToast('Le montant du budget doit être supérieur à zéro.', 'error');
+      return;
+    }
+
+    setSavingBudget(true);
+    try {
+      const payload = {
+        year: selectedYear,
+        month: budgetForm.month,
+        category: budgetForm.category,
+        label: budgetForm.label.trim(),
+        allocated_amount: amount,
+        notes: budgetForm.notes.trim() || null,
+      };
+      const result = budgetFormTarget
+        ? await supabase.from('club_budgets').update(payload).eq('id', budgetFormTarget.id)
+        : await supabase.from('club_budgets').insert({ ...payload, created_by: user?.id ?? null });
+      if (result.error) throw result.error;
+      addToast(budgetFormTarget ? 'Budget mis à jour.' : 'Budget créé.', 'success');
+      setBudgetFormTarget(null);
+      setShowBudgetForm(false);
+      await fetchData();
+    } catch (err: unknown) {
+      addToast(err instanceof Error ? err.message : 'Impossible d’enregistrer le budget.', 'error');
+    } finally {
+      setSavingBudget(false);
+    }
+  };
+
+  const handleDeleteBudget = async (budget: ClubBudget) => {
+    if (!window.confirm(`Supprimer le budget « ${budget.label} » ?`)) return;
+    const { error } = await supabase.from('club_budgets').delete().eq('id', budget.id);
+    if (error) {
+      addToast(error.message, 'error');
+      return;
+    }
+    addToast('Budget supprimé.', 'success');
+    await fetchData();
+  };
+
+  if (accessLoading || !isAuthorized) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-blue-600" aria-label="Vérification des accès" />
+      </div>
+    );
+  }
+
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -268,8 +361,8 @@ export default function ClubFinancePage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Finance Club</h1>
-            <p className="text-slate-500 text-sm mt-1">Cotisations · Budgets · Revenus & Dépenses</p>
+            <h1 className="text-2xl font-bold text-slate-900">Comptabilité autonome du club</h1>
+            <p className="text-slate-500 text-sm mt-1">Registre interne · Cotisations · Recettes · Dépenses · Budgets</p>
           </div>
           <div className="flex items-center gap-3">
             {/* Year selector */}
@@ -297,6 +390,10 @@ export default function ClubFinancePage() {
           </div>
         </div>
 
+        <div className="mb-6 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          Ce registre concerne uniquement les finances internes de votre club. Les frais d’inscription et paiements des compétitions, événements et autres activités restent gérés séparément.
+        </div>
+
         {loading ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
@@ -315,7 +412,7 @@ export default function ClubFinancePage() {
                 <p className={`text-2xl font-bold ${summary.solde >= 0 ? 'text-green-700' : 'text-red-700'}`}>
                   {formatAmount(summary.solde)}
                 </p>
-                <p className="text-xs text-slate-400 mt-1">Revenus − Dépenses</p>
+                <p className="text-xs text-slate-400 mt-1">Opérations confirmées uniquement</p>
               </div>
 
               <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
@@ -342,14 +439,14 @@ export default function ClubFinancePage() {
 
               <div className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Cotisations</span>
+                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Cotisations confirmées</span>
                   <div className="p-2 bg-violet-100 rounded-xl">
                     <Users className="w-4 h-4 text-violet-600" />
                   </div>
                 </div>
                 <p className="text-2xl font-bold text-slate-900">{formatAmount(summary.totalCotisations)}</p>
                 {summary.pending > 0 && (
-                  <p className="text-xs text-amber-600 mt-1 font-medium">{formatAmount(summary.pending)} en attente</p>
+                  <p className="text-xs text-amber-600 mt-1 font-medium">{formatAmount(summary.pending)} en opérations en attente</p>
                 )}
               </div>
             </div>
@@ -588,13 +685,22 @@ export default function ClubFinancePage() {
             {/* ── Budgets Tab ── */}
             {activeTab === 'budgets' && (
               <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100">
+                <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-base font-semibold text-slate-800">Budgets alloués {selectedYear}</h2>
+                  <button
+                    onClick={() => openBudgetForm()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+                  >
+                    <Plus className="h-4 w-4" /> Nouveau budget
+                  </button>
                 </div>
                 {budgets.length === 0 ? (
                   <div className="py-16 text-center text-slate-400">
                     <PiggyBank className="w-10 h-10 mx-auto mb-3 opacity-30" />
                     <p className="text-sm">Aucun budget défini pour {selectedYear}</p>
+                    <button onClick={() => openBudgetForm()} className="mt-4 text-sm font-medium text-blue-700 hover:text-blue-900">
+                      Créer le premier budget
+                    </button>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
@@ -605,6 +711,7 @@ export default function ClubFinancePage() {
                           <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Libellé</th>
                           <th className="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Catégorie</th>
                           <th className="text-right px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Montant alloué</th>
+                          <th className="px-4 py-3"></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-50">
@@ -618,6 +725,22 @@ export default function ClubFinancePage() {
                               </span>
                             </td>
                             <td className="px-6 py-3 text-right font-semibold text-slate-800">{formatAmount(b.allocated_amount)}</td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                onClick={() => openBudgetForm(b)}
+                                className="rounded-lg p-2 text-slate-400 hover:bg-blue-50 hover:text-blue-700"
+                                aria-label={`Modifier le budget ${b.label}`}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => void handleDeleteBudget(b)}
+                                className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                aria-label={`Supprimer le budget ${b.label}`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -627,6 +750,7 @@ export default function ClubFinancePage() {
                           <td className="px-6 py-3 text-right font-bold text-slate-900">
                             {formatAmount(budgets.reduce((s, b) => s + b.allocated_amount, 0))}
                           </td>
+                          <td></td>
                         </tr>
                       </tfoot>
                     </table>
@@ -754,6 +878,100 @@ export default function ClubFinancePage() {
                 className="flex items-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors disabled:opacity-60"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Enregistrer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBudgetForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="club-budget-form-title"
+            className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h2 id="club-budget-form-title" className="text-base font-semibold text-slate-800">
+                {budgetFormTarget ? 'Modifier le budget' : 'Nouveau budget du club'}
+              </h2>
+              <button
+                onClick={() => setShowBudgetForm(false)}
+                className="rounded-lg p-1.5 transition-colors hover:bg-slate-100"
+                aria-label="Fermer"
+              >
+                <X className="h-5 w-5 text-slate-500" />
+              </button>
+            </div>
+            <div className="space-y-4 px-6 py-5">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600">Mois</label>
+                  <select
+                    value={budgetForm.month}
+                    onChange={e => setBudgetForm(form => ({ ...form, month: Number(e.target.value) }))}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    {MONTHS_FR.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-600">Montant (FCFA)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputMode="decimal"
+                    value={budgetForm.allocated_amount}
+                    onChange={e => setBudgetForm(form => ({ ...form, allocated_amount: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">Libellé *</label>
+                <input
+                  value={budgetForm.label}
+                  onChange={e => setBudgetForm(form => ({ ...form, label: e.target.value }))}
+                  placeholder="Ex. fonctionnement du club"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">Catégorie</label>
+                <select
+                  value={budgetForm.category}
+                  onChange={e => setBudgetForm(form => ({ ...form, category: e.target.value as BudgetCategory }))}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {Object.entries(categoryLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">Notes</label>
+                <textarea
+                  rows={3}
+                  value={budgetForm.notes}
+                  onChange={e => setBudgetForm(form => ({ ...form, notes: e.target.value }))}
+                  className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+              <button
+                onClick={() => setShowBudgetForm(false)}
+                className="rounded-xl px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={() => void handleSaveBudget()}
+                disabled={savingBudget}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {savingBudget ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Enregistrer
               </button>
             </div>

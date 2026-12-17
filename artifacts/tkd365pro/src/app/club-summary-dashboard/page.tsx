@@ -437,7 +437,7 @@ export default function ClubSummaryDashboardPage() {
                 { href: '/club-agenda', label: 'Agenda', icon: Calendar, color: 'text-purple-600', bg: 'bg-purple-50' },
                 { href: '/club-documents', label: 'Documents', icon: FileText, color: 'text-blue-600', bg: 'bg-blue-50' },
                 { href: '/club-dashboard', label: 'Membres', icon: Users, color: 'text-green-600', bg: 'bg-green-50' },
-                { href: '/club-finance', label: 'Finance', icon: Wallet, color: 'text-amber-600', bg: 'bg-amber-50' },
+                { href: '/club-finance', label: 'Comptabilité du club', icon: Wallet, color: 'text-amber-600', bg: 'bg-amber-50' },
               ].map(link => {
                 const Icon = link.icon;
                 return (

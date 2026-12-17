@@ -132,7 +132,7 @@ const navLinks = [
   { label: '✦ Tableau de Bord Personnel Gestionnaire Club — Athlètes Inscrits, Statistiques, Pipeline d\'Inscription & Calendrier Compétitions Équipe', href: '/club-manager-personal-dashboard', key: 'nav-club-manager-personal-dashboard' },
   { label: '✦ Interface Gestionnaire Club — Athlètes Affiliés, Roster, Compétitions, Tatamis & Revenus', href: '/club-manager-interface', key: 'nav-club-manager-interface' },
   { label: 'Gestion des Membres du Club', href: '/club-members-management', key: 'nav-club-members-management' },
-  { label: 'Finance Club — Cotisations & Budget', href: '/club-finance', key: 'nav-club-finance' },
+  { label: 'Comptabilité autonome du club', href: '/club-finance', key: 'nav-club-finance' },
   { label: 'Abonnements & Facturation Club', href: '/club-subscription-billing', key: 'nav-club-subscription-billing' },
   { label: 'Recouvrement — Factures en Retard', href: '/staff-overdue-invoices', key: 'nav-staff-overdue-invoices' },
   { label: 'Agenda du Club — Planning & Événements', href: '/club-agenda', key: 'nav-club-agenda' },

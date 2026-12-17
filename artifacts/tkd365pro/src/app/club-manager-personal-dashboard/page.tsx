@@ -821,7 +821,7 @@ export default function ClubManagerPersonalDashboardPage() {
                       { label: 'Gestion des membres',      href: '/club-members-management',      icon: Users,    color: 'text-blue-600',    bg: 'bg-blue-50 hover:bg-blue-100 border-blue-200' },
                       { label: 'Inscriptions compétition', href: '/club-competition-registration', icon: Trophy,   color: 'text-primary-600', bg: 'bg-primary-50 hover:bg-primary-100 border-primary-200' },
                       { label: 'Athlètes inscrits',        href: '/enrolled-athletes-overview',   icon: Award,    color: 'text-green-600',   bg: 'bg-green-50 hover:bg-green-100 border-green-200' },
-                      { label: 'Finance club',             href: '/club-finance',                 icon: BarChart2, color: 'text-amber-600',  bg: 'bg-amber-50 hover:bg-amber-100 border-amber-200' },
+                      { label: 'Comptabilité autonome',    href: '/club-finance',                 icon: BarChart2, color: 'text-amber-600',  bg: 'bg-amber-50 hover:bg-amber-100 border-amber-200' },
                       { label: 'Agenda du club',           href: '/club-agenda',                  icon: Calendar, color: 'text-purple-600',  bg: 'bg-purple-50 hover:bg-purple-100 border-purple-200' },
                       { label: 'Documents du club',        href: '/club-documents',               icon: Shield,   color: 'text-gray-600',    bg: 'bg-gray-50 hover:bg-gray-100 border-gray-200' },
                     ].map(action => {
