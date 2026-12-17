@@ -242,8 +242,11 @@ export default function ClubFinancePage() {
     if (!formData.label.trim() || !formData.amount) {
       addToast('Libellé et montant requis', 'error'); return;
     }
-    const amt = parseFloat(formData.amount);
-    if (isNaN(amt) || amt <= 0) { addToast('Montant invalide', 'error'); return; }
+    const amt = Number(formData.amount);
+    if (!Number.isFinite(amt) || !Number.isInteger(amt) || amt <= 0) {
+      addToast('Saisissez un montant entier en FCFA, supérieur à zéro.', 'error');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -289,7 +292,7 @@ export default function ClubFinancePage() {
       month: budget.month,
       category: budget.category,
       label: budget.label,
-      allocated_amount: String(budget.allocated_amount),
+      allocated_amount: String(Math.round(budget.allocated_amount)),
       notes: budget.notes ?? '',
     } : defaultBudgetForm());
   };
@@ -300,8 +303,8 @@ export default function ClubFinancePage() {
       addToast('Le libellé du budget est requis.', 'error');
       return;
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
-      addToast('Le montant du budget doit être supérieur à zéro.', 'error');
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount <= 0) {
+      addToast('Le budget doit être un montant entier en FCFA, supérieur à zéro.', 'error');
       return;
     }
 
@@ -787,11 +790,15 @@ export default function ClubFinancePage() {
                   <label className="block text-xs font-semibold text-slate-600 mb-1.5">Montant (FCFA) *</label>
                   <input
                     type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0.00"
+                    min="1"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="0"
                     value={formData.amount}
-                    onChange={e => setFormData(p => ({ ...p, amount: e.target.value }))}
+                    onChange={e => {
+                      const amount = e.target.value;
+                      if (/^\d*$/.test(amount)) setFormData(p => ({ ...p, amount }));
+                    }}
                     className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -923,9 +930,12 @@ export default function ClubFinancePage() {
                     type="number"
                     min="1"
                     step="1"
-                    inputMode="decimal"
+                    inputMode="numeric"
                     value={budgetForm.allocated_amount}
-                    onChange={e => setBudgetForm(form => ({ ...form, allocated_amount: e.target.value }))}
+                    onChange={e => {
+                      const amount = e.target.value;
+                      if (/^\d*$/.test(amount)) setBudgetForm(form => ({ ...form, allocated_amount: amount }));
+                    }}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
