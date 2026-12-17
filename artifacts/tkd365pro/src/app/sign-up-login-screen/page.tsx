@@ -1,6 +1,6 @@
-import React, { Suspense } from 'react';
-import LoginForm from './components/LoginForm';
-import BrandPanel from './components/BrandPanel';
+import React, { Suspense } from "react";
+import LoginForm from "./components/LoginForm";
+import BrandPanel from "./components/BrandPanel";
 
 export default function SignUpLoginPage() {
   return (
@@ -15,7 +15,13 @@ export default function SignUpLoginPage() {
       <div className="min-h-screen flex flex-col lg:flex-row">
         <BrandPanel />
         <main id="main-content" className="flex-1 flex flex-col">
-          <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" /></div>}>
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center">
+                <div className="w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
+              </div>
+            }
+          >
             <LoginForm />
           </Suspense>
         </main>

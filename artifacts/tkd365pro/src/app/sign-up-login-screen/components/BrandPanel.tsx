@@ -49,7 +49,6 @@ export default function BrandPanel() {
           {/* Logo row */}
           <div className="flex items-center gap-3 mb-5">
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={40} />
-            <TaekwondoKickIcon size={28} className="text-primary-300" />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
               <p className="text-xs text-navy-200 mt-0.5">Précision & Contrôle</p>
@@ -58,7 +57,7 @@ export default function BrandPanel() {
 
           {/* Hero text */}
           <h1 className="text-2xl sm:text-3xl font-800 leading-tight mb-2 text-white font-semibold text-center">
-            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif<br />&nbsp;et autres activités</span> de Taekwondo avec professionnalisme
+            Gérez sans stress votre <span className="block text-gradient-orange">fédération, ligue, club, centre, évènement sportif<br />&nbsp;et autres activités de</span> Taekwondo avec professionnalisme
           </h1>
           <p className="text-navy-200 text-sm leading-relaxed mb-5 max-w-md">[ Compétitions, Passages de grades, Formations, Certifications, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
 
@@ -110,7 +109,6 @@ export default function BrandPanel() {
           {/* Logo */}
           <div className="flex items-center gap-3 mb-12">
             <AppLogo src="/assets/images/tkd365-pro_logo-1787957938428.jpg" size={44} />
-            <TaekwondoKickIcon size={32} className="text-primary-300" />
             <div>
               <span className="font-800 text-xl text-white tracking-tight font-bold">TKD365 pro</span>
               <p className="text-xs text-navy-200 mt-0.5">Taekwondo & Technologie</p>
