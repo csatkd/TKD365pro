@@ -246,7 +246,7 @@ const navLinks = [
   { label: 'Panneau de Contrôle Admin', href: '/admin-control-panel', key: 'nav-admin-control-panel' },
   { label: 'Tableau de Bord Analytique', href: '/analytics-dashboard', key: 'nav-analytics-dashboard' },
   { label: 'Tableau de Bord IA — Performance', href: '/ai-performance-dashboard', key: 'nav-ai-performance-dashboard' },
-  { label: 'Modèles Accréditations & Certificats', href: '/admin-templates', key: 'nav-admin-templates' },
+  { label: 'Modèles Accréditations, Licences & Badges', href: '/admin-templates', key: 'nav-admin-templates' },
   { label: 'Profil Fédération', href: '/federation-profile', key: 'nav-federation-profile' },
   { label: 'Annuaire des Clubs', href: '/clubs-directory', key: 'nav-clubs-directory' },
   { label: 'Gestion du Contenu', href: '/admin-content', key: 'nav-admin-content' },

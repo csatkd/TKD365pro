@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
+import { generateCredentialHTML, printCredentialDocument, type CredentialDocumentRecipient, type CredentialDocumentTemplate } from '@/lib/credentialDocuments';
 import { Shield, Search, Download, Printer, RefreshCw, Filter, CheckCircle, XCircle, Clock, AlertTriangle, ChevronDown, FileText, Award, ArrowLeft } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -155,57 +156,64 @@ function LicenseCard({ license, onReprint }: { license: LicenseRecord; onReprint
 
 // ─── Print/Export Modal ───────────────────────────────────────────────────────
 function LicensePrintModal({ license, onClose }: { license: LicenseRecord; onClose: () => void }) {
+  const [templates, setTemplates] = useState<(CredentialDocumentTemplate & { is_default?: boolean })[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [loadingTemplates, setLoadingTemplates] = useState(true);
+  const [templateError, setTemplateError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await createClient()
+        .from('credential_templates')
+        .select('*')
+        .eq('template_type', 'license')
+        .eq('is_active', true)
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (cancelled) return;
+      if (error) {
+        setTemplateError('Impossible de charger les modèles de licence.');
+      } else {
+        const activeTemplates = (data ?? []) as typeof templates;
+        setTemplates(activeTemplates);
+        setSelectedTemplateId(activeTemplates.find((template) => template.is_default)?.id ?? activeTemplates[0]?.id ?? '');
+      }
+      setLoadingTemplates(false);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const selectedTemplate = templates.find((template) => template.id === selectedTemplateId);
+  const statusLabels: Record<LicenseRecord['license_status'], string> = {
+    active: 'Active',
+    suspended: 'Suspendue',
+    expired: 'Expirée',
+    revoked: 'Révoquée',
+  };
+  const recipient: CredentialDocumentRecipient = {
+    id: license.id,
+    full_name: license.athlete_name,
+    role: statusLabels[license.license_status],
+    club: license.club_name ?? '—',
+    category: license.category ?? '—',
+    email: license.athlete_email ?? '',
+    date: formatDate(license.issued_at),
+    event: 'Licence fédérale',
+    license_number: license.license_number,
+    club_id: null,
+    discipline: license.discipline,
+    belt_grade: license.belt_grade,
+    gender: license.gender,
+    license_status: statusLabels[license.license_status],
+    valid_until: license.valid_until,
+  };
+
   const handlePrint = () => {
-    const printContent = document.getElementById('license-print-content');
-    if (!printContent) return;
-    const w = window.open('', '_blank');
-    if (!w) return;
-    w.document.write(`
-      <html><head><title>Licence TKD — ${license.license_number}</title>
-      <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #fff; }
-        .card { border: 3px solid #1e293b; border-radius: 16px; overflow: hidden; max-width: 600px; margin: 0 auto; }
-        .header { background: linear-gradient(135deg, #1e293b, #334155); color: white; padding: 20px 24px; display: flex; justify-content: space-between; align-items: center; }
-        .logo { font-size: 24px; font-weight: 900; } .logo span { color: #fb923c; }
-        .license-num { font-family: monospace; font-size: 13px; color: #fb923c; font-weight: bold; }
-        .body { padding: 24px; }
-        .name { font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 4px; }
-        .email { font-size: 12px; color: #64748b; margin-bottom: 16px; }
-        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
-        .field label { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; display: block; }
-        .field span { font-size: 13px; font-weight: 700; color: #1e293b; }
-        .dates { background: #f8fafc; border-radius: 10px; padding: 12px 16px; display: flex; justify-content: space-between; }
-        .status { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; background: #dcfce7; color: #16a34a; border: 1px solid #bbf7d0; }
-        .footer { background: #f1f5f9; padding: 12px 24px; font-size: 10px; color: #94a3b8; text-align: center; }
-      </style></head><body>
-      <div class="card">
-        <div class="header">
-          <div class="logo">TKD<span>365</span><div style="font-size:10px;font-weight:400;color:#94a3b8;margin-top:2px">Fédération Nationale de Taekwondo</div></div>
-          <div style="text-align:right"><div style="font-size:10px;color:#94a3b8;margin-bottom:4px">N° LICENCE</div><div class="license-num">${license.license_number}</div></div>
-        </div>
-        <div class="body">
-          <div class="name">${license.athlete_name}</div>
-          <div class="email">${license.athlete_email}</div>
-          <div class="grid">
-            ${license.club_name ? `<div class="field"><label>Club</label><span>${license.club_name}</span></div>` : ''}
-            ${license.discipline ? `<div class="field"><label>Discipline</label><span>${license.discipline}</span></div>` : ''}
-            ${license.belt_grade ? `<div class="field"><label>Grade</label><span>${license.belt_grade}</span></div>` : ''}
-            ${license.category ? `<div class="field"><label>Catégorie</label><span>${license.category}</span></div>` : ''}
-            ${license.gender ? `<div class="field"><label>Genre</label><span>${license.gender === 'M' ? 'Masculin' : 'Féminin'}</span></div>` : ''}
-          </div>
-          <div class="dates">
-            <div class="field"><label>Date d'émission</label><span>${formatDate(license.issued_at)}</span></div>
-            <div class="field" style="text-align:right"><label>Valide jusqu'au</label><span>${formatDate(license.valid_until)}</span></div>
-          </div>
-          <div style="margin-top:12px"><span class="status">✓ ${license.license_status === 'active' ? 'LICENCE ACTIVE' : license.license_status.toUpperCase()}</span></div>
-        </div>
-        <div class="footer">Document officiel — TKD365 · Généré le ${new Date().toLocaleDateString('fr-FR')} · Archives fédérales</div>
-      </div>
-      </body></html>
-    `);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { w.print(); }, 300);
+    if (!selectedTemplate) return;
+    if (!printCredentialDocument(selectedTemplate, recipient)) {
+      setTemplateError('Le navigateur a bloqué la fenêtre d’impression. Autorisez les fenêtres contextuelles puis réessayez.');
+    }
   };
 
   return (
@@ -217,25 +225,48 @@ function LicensePrintModal({ license, onClose }: { license: LicenseRecord; onClo
             <XCircle className="w-5 h-5" />
           </button>
         </div>
-        <div id="license-print-content" className="p-5 space-y-3">
-          <div className="bg-slate-800 rounded-xl p-4 text-center">
-            <div className="text-white font-black text-xl">TKD<span className="text-orange-400">365</span></div>
-            <div className="text-orange-300 font-mono text-sm mt-1">{license.license_number}</div>
-          </div>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-gray-500">Athlète</span><span className="font-semibold text-gray-900">{license.athlete_name}</span></div>
-            {license.club_name && <div className="flex justify-between"><span className="text-gray-500">Club</span><span className="font-semibold text-gray-900">{license.club_name}</span></div>}
-            {license.discipline && <div className="flex justify-between"><span className="text-gray-500">Discipline</span><span className="font-semibold text-gray-900">{license.discipline}</span></div>}
-            {license.belt_grade && <div className="flex justify-between"><span className="text-gray-500">Grade</span><span className="font-semibold text-gray-900">{license.belt_grade}</span></div>}
-            <div className="flex justify-between"><span className="text-gray-500">Émise le</span><span className="font-semibold text-gray-900">{formatDate(license.issued_at)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500">Valide jusqu'au</span><span className="font-semibold text-gray-900">{formatDate(license.valid_until)}</span></div>
-          </div>
+        <div className="p-5 space-y-3">
+          <label className="block text-xs font-semibold text-gray-600">
+            Modèle officiel
+            <select
+              value={selectedTemplateId}
+              onChange={(event) => setSelectedTemplateId(event.target.value)}
+              disabled={loadingTemplates || templates.length === 0}
+              className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 disabled:bg-gray-100"
+            >
+              {loadingTemplates && <option value="">Chargement des modèles…</option>}
+              {!loadingTemplates && templates.length === 0 && <option value="">Aucun modèle de licence actif</option>}
+              {templates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}{template.is_default ? ' · Par défaut' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          {templateError && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{templateError}</p>}
+          {!loadingTemplates && templates.length === 0 && (
+            <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">
+              Créez et activez un modèle « Licence » dans la gestion des modèles pour imprimer ce document.
+              {' '}<Link href="/admin-templates" className="font-semibold underline">Ouvrir les modèles</Link>
+            </p>
+          )}
+          {selectedTemplate ? (
+            <iframe
+              title={`Aperçu de la licence — ${selectedTemplate.name}`}
+              srcDoc={generateCredentialHTML(selectedTemplate, recipient)}
+              className="h-72 w-full rounded-xl border border-gray-200 bg-gray-50"
+            />
+          ) : (
+            !loadingTemplates && templates.length > 0 && (
+              <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">Sélectionnez un modèle pour afficher l’aperçu.</p>
+            )
+          )}
         </div>
         <div className="flex gap-3 p-5 border-t border-gray-100">
           <button onClick={onClose} className="flex-1 text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 px-4 py-2.5 rounded-xl transition-colors">
             Fermer
           </button>
-          <button onClick={handlePrint} className="flex-1 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 px-4 py-2.5 rounded-xl transition-colors">
+          <button onClick={handlePrint} disabled={!selectedTemplate || loadingTemplates} className="flex-1 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 px-4 py-2.5 rounded-xl transition-colors disabled:cursor-not-allowed disabled:opacity-50">
             <Printer className="w-4 h-4" />
             Imprimer / PDF
           </button>

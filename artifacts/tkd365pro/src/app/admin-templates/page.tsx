@@ -1,10 +1,10 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { generateCredentialBatchHTML, generateCredentialHTML, type CredentialDocumentRecipient, type CredentialDocumentTemplate, type CredentialDocumentType } from '@/lib/credentialDocuments';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { CreditCard, Award, Plus, Edit2, Trash2, Eye, Save, X, RefreshCw, Printer, Check, AlertCircle, Users, Tag, ToggleLeft, ToggleRight, Star, Layers, Download, Mail, FileText, Zap, ChevronDown, ChevronUp, Settings2, Database, Play, CheckCircle2, Calendar, Clock, Repeat, Bell, BarChart2, Pause, StopCircle, AlarmClock, Send } from 'lucide-react';
@@ -14,7 +14,7 @@ import { CreditCard, Award, Plus, Edit2, Trash2, Eye, Save, X, RefreshCw, Printe
 interface CredentialTemplate {
   id: string;
   name: string;
-  template_type: 'accreditation' | 'badge' | 'certificate';
+  template_type: CredentialDocumentType;
   format: 'A6' | 'A4';
   target_roles: string[];
   layout_config: any;
@@ -33,7 +33,7 @@ interface CredentialTemplate {
 
 interface TemplateFormData {
   name: string;
-  template_type: 'accreditation' | 'badge' | 'certificate';
+  template_type: CredentialDocumentType;
   format: 'A6' | 'A4';
   target_roles: string[];
   background_color: string;
@@ -58,6 +58,11 @@ interface RecipientRecord {
   license_number: string;
   club_id: string | null;
   qr_token?: string;
+  discipline?: string | null;
+  belt_grade?: string | null;
+  gender?: string | null;
+  license_status?: string | null;
+  valid_until?: string | null;
 }
 
 interface GenerationJob {
@@ -76,6 +81,7 @@ interface GenerationJob {
 const TEMPLATE_TYPES = [
   { value: 'accreditation', label: 'Accréditation', format: 'A6', color: 'bg-blue-50 text-blue-700 border-blue-200', desc: 'Format A6 (105×148mm) — Athlètes, Coachs, Comité, Bénévoles, VIP' },
   { value: 'badge', label: 'Badge', format: 'A6', color: 'bg-amber-50 text-amber-700 border-amber-200', desc: 'Format A6 (105×148mm) — Compétiteurs, Officiels' },
+  { value: 'license', label: 'Licence', format: 'A6', color: 'bg-slate-50 text-slate-700 border-slate-200', desc: 'Format A6 — Identité sportive, discipline, grade et validité' },
   { value: 'certificate', label: 'Certificat', format: 'A4', color: 'bg-green-50 text-green-700 border-green-200', desc: 'Format A4 (210×297mm) — Participation, Récompense, Grade' },
 ];
 
@@ -122,6 +128,8 @@ const DATA_FIELDS = [
   { key: 'date', label: 'Date', example: '15 Mai 2026' },
   { key: 'event', label: 'Événement', example: 'Championnat National 2026' },
   { key: 'license_number', label: 'N° Licence', example: 'TKD-2026-001' },
+  { key: 'valid_until', label: 'Validité', example: '31 décembre 2026' },
+  { key: 'license_status', label: 'Statut', example: 'Active' },
 ];
 
 // ─── Scheduling Types ─────────────────────────────────────────────────────────
@@ -160,82 +168,8 @@ interface ExportQueueItem {
 
 // ─── PDF Generation Utility ───────────────────────────────────────────────────
 
-function generateCredentialHTML(template: CredentialTemplate, recipient: RecipientRecord): string {
-  const isA4 = template.format === 'A4';
-  const isCert = template.template_type === 'certificate';
-  const qrMarkup = template.show_qr_code && !isCert && recipient.qr_token
-    ? renderToStaticMarkup(React.createElement(QRCodeSVG, { value: recipient.qr_token, size: 72, level: 'M' }))
-    : '';
-  const width = isA4 ? '210mm' : '105mm';
-  const height = isA4 ? '297mm' : '148mm';
-
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="UTF-8">
-<style>
-  @page { size: ${width} ${height}; margin: 0; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { width: ${width}; height: ${height}; font-family: Georgia, serif; background: ${template.background_color}; overflow: hidden; }
-  .accent-bar { height: ${isA4 ? '8px' : '5px'}; background: ${template.accent_color}; width: 100%; }
-  .header { padding: ${isA4 ? '20px 30px 15px' : '12px 20px 10px'}; text-align: center; border-bottom: 1px solid ${template.accent_color}33; }
-  .org-badge { width: ${isA4 ? '40px' : '28px'}; height: ${isA4 ? '40px' : '28px'}; border-radius: 50%; background: ${template.accent_color}; color: white; display: inline-flex; align-items: center; justify-content: center; font-size: ${isA4 ? '11px' : '8px'}; font-weight: bold; margin-bottom: 6px; }
-  .org-name { font-size: ${isA4 ? '11px' : '8px'}; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; color: ${template.accent_color}; }
-  .doc-type { font-size: ${isA4 ? '9px' : '7px'}; text-transform: uppercase; letter-spacing: 2px; color: #9ca3af; margin-top: 4px; }
-  .body { padding: ${isA4 ? '30px' : '16px'}; display: flex; flex-direction: column; align-items: center; gap: ${isA4 ? '16px' : '10px'}; }
-  .photo-box { width: ${isA4 ? '90px' : '60px'}; height: ${isA4 ? '110px' : '75px'}; border: 2px solid ${template.accent_color}; border-radius: 8px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; color: #d1d5db; font-size: ${isA4 ? '32px' : '22px'}; }
-  .name { font-size: ${isA4 ? '22px' : '14px'}; font-weight: bold; color: #111827; text-align: center; }
-  .role-badge { background: ${template.accent_color}; color: white; padding: ${isA4 ? '4px 14px' : '2px 10px'}; border-radius: 20px; font-size: ${isA4 ? '10px' : '8px'}; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; display: inline-block; }
-  .details { width: 100%; border-collapse: collapse; margin-top: ${isA4 ? '12px' : '6px'}; }
-  .details td { padding: ${isA4 ? '6px 0' : '3px 0'}; font-size: ${isA4 ? '10px' : '8px'}; border-bottom: 1px solid #f3f4f6; }
-  .details td:first-child { color: #9ca3af; text-transform: uppercase; letter-spacing: 1px; width: 40%; }
-  .details td:last-child { font-weight: 600; color: #374151; text-align: right; }
-  .cert-text { font-size: ${isA4 ? '11px' : '9px'}; color: #6b7280; font-style: italic; text-align: center; line-height: 1.6; padding: 0 20px; margin-top: 8px; }
-  .qr-box { width: 76px; height: 76px; background: #fff; display: flex; align-items: center; justify-content: center; }
-  .qr-box svg { width: 72px; height: 72px; }
-  .footer { position: absolute; bottom: 0; left: 0; right: 0; }
-  .sig-row { display: flex; justify-content: space-around; padding: ${isA4 ? '0 30px 12px' : '0 16px 8px'}; }
-  .sig-item { text-align: center; }
-  .sig-line { width: ${isA4 ? '80px' : '50px'}; border-bottom: 1px solid #9ca3af; margin: 0 auto 4px; }
-  .sig-label { font-size: ${isA4 ? '8px' : '7px'}; color: #9ca3af; }
-  .footer-text { text-align: center; font-size: ${isA4 ? '8px' : '7px'}; color: #9ca3af; padding-bottom: ${isA4 ? '8px' : '4px'}; }
-  .license { font-size: ${isA4 ? '8px' : '7px'}; color: #9ca3af; text-align: center; padding-bottom: 4px; }
-</style>
-</head>
-<body>
-  <div class="accent-bar"></div>
-  <div class="header">
-    <div class="org-badge">TKD</div>
-    <div class="org-name">${template.header_text || COUNTRY_PROFILE.federation.name}</div>
-    <div class="doc-type">${isCert ? 'CERTIFICAT OFFICIEL' : template.template_type === 'accreditation' ? 'ACCRÉDITATION OFFICIELLE' : 'BADGE OFFICIEL'}</div>
-  </div>
-  <div class="body">
-    ${template.show_photo ? '<div class="photo-box">👤</div>' : ''}
-    <div style="text-align:center">
-      <div class="name">${recipient.full_name}</div>
-      <span class="role-badge">${recipient.role}</span>
-    </div>
-    <table class="details">
-      <tr><td>Club</td><td>${recipient.club}</td></tr>
-      <tr><td>${isCert ? 'Événement' : 'Catégorie'}</td><td>${isCert ? recipient.event : recipient.category}</td></tr>
-      ${isCert ? '<tr><td>Date</td><td>' + recipient.date + '</td></tr>' : ''}
-      <tr><td>N° Licence</td><td>${recipient.license_number}</td></tr>
-    </table>
-    ${isCert ? `<div class="cert-text">Certifie que la personne susmentionnée a participé à un événement officiel de ${COUNTRY_PROFILE.federation.name}.</div>` : ''}
-    ${qrMarkup ? `<div class="qr-box" aria-label="QR d’accréditation">${qrMarkup}</div>` : ''}
-  </div>
-  <div class="footer">
-    ${isCert ? '<div class="sig-row"><div class="sig-item"><div class="sig-line"></div><div class="sig-label">Président</div></div><div class="sig-item"><div class="sig-line"></div><div class="sig-label">Secrétaire Général</div></div></div>' : ''}
-    <div class="license">${recipient.license_number}</div>
-    <div class="footer-text">${template.footer_text || 'Document officiel — Non transférable'}</div>
-    <div class="accent-bar"></div>
-  </div>
-</body>
-</html>`;
-}
-
 function downloadCredentialPDF(template: CredentialTemplate, recipient: RecipientRecord) {
-  const html = generateCredentialHTML(template, recipient);
+  const html = generateCredentialHTML(template as CredentialDocumentTemplate, recipient as CredentialDocumentRecipient);
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const win = window.open(url, '_blank');
@@ -251,7 +185,7 @@ function downloadCredentialPDF(template: CredentialTemplate, recipient: Recipien
 }
 
 function downloadBatchHTML(template: CredentialTemplate, recipients: RecipientRecord[]) {
-  const pages = recipients.map((r) => generateCredentialHTML(template, r)).join('\n<div style="page-break-after:always"></div>\n');
+  const pages = generateCredentialBatchHTML(template as CredentialDocumentTemplate, recipients as CredentialDocumentRecipient[]);
   const blob = new Blob([pages], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -266,6 +200,14 @@ function downloadBatchHTML(template: CredentialTemplate, recipients: RecipientRe
 function TemplatePreview({ template, sampleData }: { template: CredentialTemplate | TemplateFormData; sampleData: Record<string, string> }) {
   const isA4 = template.format === 'A4';
   const isCert = template.template_type === 'certificate';
+  const isLicense = template.template_type === 'license';
+  const documentTitle = template.template_type === 'accreditation'
+    ? 'ACCRÉDITATION OFFICIELLE'
+    : template.template_type === 'badge'
+      ? 'BADGE OFFICIEL'
+      : isLicense
+        ? 'LICENCE SPORTIVE OFFICIELLE'
+        : 'CERTIFICAT OFFICIEL';
 
   const previewStyle: React.CSSProperties = isA4
     ? { width: '210mm', minHeight: '297mm', maxWidth: '100%' }
@@ -287,7 +229,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
           </p>
         </div>
         <p className="text-[8px] text-gray-500 uppercase tracking-wider">
-          {template.template_type === 'accreditation' ? 'ACCRÉDITATION OFFICIELLE' : template.template_type === 'badge' ? 'BADGE OFFICIEL' : 'CERTIFICAT OFFICIEL'}
+          {documentTitle}
         </p>
       </div>
       <div className={`px-6 ${isCert ? 'py-8' : 'py-4'} flex flex-col items-center gap-3`}>
@@ -299,13 +241,23 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
         <div className="text-center">
           <p className={`font-bold text-gray-900 ${isCert ? 'text-lg' : 'text-sm'}`}>{sampleData.full_name || 'Ahmed Ben Ali'}</p>
           <div className="mt-1 px-3 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider text-white inline-block" style={{ backgroundColor: template.accent_color }}>
-            {sampleData.role || 'Athlète'}
+            {isLicense ? (sampleData.license_status || 'Active') : (sampleData.role || 'Athlète')}
           </div>
         </div>
         <div className="w-full space-y-1.5">
           {[
             { label: 'Club', value: sampleData.club || '[Nom du club affilié]' },
-            { label: isCert ? 'Événement' : 'Catégorie', value: sampleData.category || '-68kg Senior' },
+            ...(isLicense ? [
+              { label: 'N° Licence', value: sampleData.license_number || 'TKD-2026-001' },
+              { label: 'Discipline', value: sampleData.discipline || 'Kyorugi' },
+              { label: 'Grade', value: sampleData.belt_grade || 'Ceinture noire' },
+              { label: 'Catégorie', value: sampleData.category || '-68kg Senior' },
+              { label: 'Genre', value: sampleData.gender || 'Masculin' },
+              { label: 'Émise le', value: sampleData.date || '15 Mai 2026' },
+              { label: 'Validité', value: sampleData.valid_until || '31 décembre 2026' },
+            ] : [
+              { label: isCert ? 'Événement' : 'Catégorie', value: sampleData.category || '-68kg Senior' },
+            ]),
             ...(isCert ? [{ label: 'Date', value: sampleData.date || '15 Mai 2026' }] : []),
           ].map((item) => (
             <div key={item.label} className="flex justify-between items-center text-[9px] border-b border-gray-100 pb-1">
@@ -321,7 +273,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
             </p>
           </div>
         )}
-        {template.show_qr_code && !isCert && (
+        {template.show_qr_code && !isCert && !isLicense && (
           <div className="mt-1 rounded border border-gray-200 bg-white p-1">
             <QRCodeSVG value="TKD365-APERÇU" size={48} level="M" />
           </div>
@@ -354,6 +306,8 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [recipients, setRecipients] = useState<RecipientRecord[]>([]);
   const [selectedRecipients, setSelectedRecipients] = useState<Set<string>>(new Set());
+  const [loadingRecipients, setLoadingRecipients] = useState(true);
+  const [recipientError, setRecipientError] = useState('');
   const [competitions, setCompetitions] = useState<{ id: string; name: string }[]>([]);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState('');
   const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10));
@@ -363,31 +317,79 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
 
   useEffect(() => {
     let cancelled = false;
-    const supabase = createClient();
     void (async () => {
-      const { data, error } = await supabase
-        .from('athletes')
-        .select('id, name, club, club_id, category, email, license_no, created_at')
-        .order('name')
-        .limit(200);
-      if (cancelled || error) return;
-      setRecipients(
-        (data ?? []).map((a: any) => ({
-          id: String(a.id),
-          full_name: a.name ?? '',
+      setLoadingRecipients(true);
+      setRecipientError('');
+      setSelectedRecipients(new Set());
+      setRecipients([]);
+      try {
+        const supabase = createClient();
+        const documentType = templates.find((template) => template.id === selectedTemplateId)?.template_type;
+        if (documentType === 'license') {
+          const { data, error } = await supabase
+            .from('license_registry')
+            .select('id, athlete_name, athlete_email, license_number, discipline, category, belt_grade, club_name, gender, issued_at, valid_until, license_status')
+            .order('issued_at', { ascending: false })
+            .limit(200);
+          if (error) throw error;
+          if (cancelled) return;
+          const statusLabels: Record<string, string> = {
+            active: 'Active',
+            suspended: 'Suspendue',
+            expired: 'Expirée',
+            revoked: 'Révoquée',
+          };
+          setRecipients((data ?? []).map((license: any) => ({
+            id: String(license.id),
+            full_name: license.athlete_name ?? '',
+            role: statusLabels[license.license_status] ?? license.license_status ?? 'Licence',
+            club: license.club_name ?? '—',
+            category: license.category ?? '—',
+            email: license.athlete_email ?? '',
+            date: license.issued_at
+              ? new Date(license.issued_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })
+              : '—',
+            event: 'Licence fédérale',
+            license_number: license.license_number ?? '—',
+            club_id: null,
+            discipline: license.discipline,
+            belt_grade: license.belt_grade,
+            gender: license.gender,
+            license_status: statusLabels[license.license_status] ?? license.license_status,
+            valid_until: license.valid_until,
+          })));
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from('athletes')
+          .select('id, name, club, club_id, category, email, license_no, created_at')
+          .order('name')
+          .limit(200);
+        if (error) throw error;
+        if (cancelled) return;
+        setRecipients((data ?? []).map((athlete: any) => ({
+          id: String(athlete.id),
+          full_name: athlete.name ?? '',
           role: 'Athlète',
-          club: a.club ?? '—',
-          category: a.category ?? '—',
-          email: a.email ?? '',
+          club: athlete.club ?? '—',
+          category: athlete.category ?? '—',
+          email: athlete.email ?? '',
           date: new Date().toLocaleDateString('fr-FR'),
           event: 'Événement fédéral',
-          license_number: a.license_no ?? '—',
-          club_id: a.club_id ?? null,
-        })),
-      );
+          license_number: athlete.license_no ?? '—',
+          club_id: athlete.club_id ?? null,
+        })));
+      } catch (error) {
+        if (!cancelled) {
+          setRecipientError(error instanceof Error ? error.message : 'Impossible de charger les destinataires.');
+        }
+      } finally {
+        if (!cancelled) setLoadingRecipients(false);
+      }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [selectedTemplateId, templates]);
 
   useEffect(() => {
     let cancelled = false;
@@ -717,7 +719,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
           <div className="flex items-center gap-2 mb-2">
             <input
               type="text"
-              placeholder="Filtrer par rôle..."
+              placeholder={selectedTemplate?.template_type === 'license' ? 'Filtrer par statut...' : 'Filtrer par rôle...'}
               value={filterRole}
               onChange={(e) => setFilterRole(e.target.value)}
               className="flex-1 px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs focus:ring-1 focus:ring-primary-400"
@@ -731,7 +733,15 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
           </div>
 
           <div className="border border-gray-200 rounded-xl overflow-hidden max-h-64 overflow-y-auto">
-            {filteredRecipients.map((r, idx) => (
+            {loadingRecipients ? (
+              <p className="px-3 py-6 text-center text-xs text-gray-500">Chargement des destinataires…</p>
+            ) : recipientError ? (
+              <p role="alert" className="px-3 py-6 text-center text-xs text-red-700">{recipientError}</p>
+            ) : filteredRecipients.length === 0 ? (
+              <p className="px-3 py-6 text-center text-xs text-gray-500">
+                {selectedTemplate?.template_type === 'license' ? 'Aucune licence trouvée.' : 'Aucun athlète trouvé.'}
+              </p>
+            ) : filteredRecipients.map((r, idx) => (
               <label
                 key={r.id}
                 className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${selectedRecipients.has(r.id) ? 'bg-primary-50' : 'hover:bg-gray-50'} ${idx > 0 ? 'border-t border-gray-100' : ''}`}
@@ -754,7 +764,9 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
             ))}
           </div>
           <p className="text-[10px] text-gray-400 mt-1.5 text-center">
-            Les destinataires proviennent des dossiers d’athlètes disponibles.
+            {selectedTemplate?.template_type === 'license'
+              ? 'Les destinataires proviennent du registre fédéral des licences.'
+              : 'Les destinataires proviennent des dossiers d’athlètes disponibles.'}
           </p>
         </div>
       </div>
@@ -1311,6 +1323,11 @@ export default function AdminTemplatesPage() {
     role: 'Athlète',
     club: '[Nom du club affilié]',
     category: '-68kg Senior',
+    discipline: 'Kyorugi',
+    belt_grade: 'Ceinture noire',
+    gender: 'Masculin',
+    license_status: 'Active',
+    valid_until: '31 décembre 2026',
     date: '15 Mai 2026',
     event: 'Championnat National 2026',
     license_number: 'TKD-2026-001',
@@ -1435,6 +1452,7 @@ export default function AdminTemplatesPage() {
   const typeConfig: Record<string, { color: string; label: string }> = {
     accreditation: { color: 'bg-blue-50 text-blue-700 border-blue-200', label: 'Accréditation' },
     badge: { color: 'bg-amber-50 text-amber-700 border-amber-200', label: 'Badge' },
+    license: { color: 'bg-slate-50 text-slate-700 border-slate-200', label: 'Licence' },
     certificate: { color: 'bg-green-50 text-green-700 border-green-200', label: 'Certificat' },
   };
 
@@ -1451,7 +1469,7 @@ export default function AdminTemplatesPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-900">Modèles de Documents</h1>
-              <p className="text-sm text-gray-500">Accréditations (A6), Badges (A6) et Certificats (A4)</p>
+              <p className="text-sm text-gray-500">Accréditations, licences et badges (A6), certificats (A4)</p>
             </div>
             <span className="ml-2 px-2 py-0.5 bg-red-100 text-red-700 text-xs font-bold rounded-full border border-red-200">
               SUPER ADMIN
@@ -1503,7 +1521,7 @@ export default function AdminTemplatesPage() {
           <BatchSchedulingPanel templates={templates} />
         ) : (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
               {TEMPLATE_TYPES.map((type) => {
                 const count = templates.filter((t) => t.template_type === type.value).length;
                 return (
@@ -1511,6 +1529,7 @@ export default function AdminTemplatesPage() {
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${type.color}`}>
                       {type.value === 'accreditation' && <CreditCard size={14} />}
                       {type.value === 'badge' && <Tag size={14} />}
+                      {type.value === 'license' && <FileText size={14} />}
                       {type.value === 'certificate' && <Award size={14} />}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -1535,6 +1554,7 @@ export default function AdminTemplatesPage() {
                   {tab.value === 'all' && <Layers size={13} />}
                   {tab.value === 'accreditation' && <CreditCard size={13} />}
                   {tab.value === 'badge' && <Tag size={13} />}
+                  {tab.value === 'license' && <FileText size={13} />}
                   {tab.value === 'certificate' && <Award size={13} />}
                   {tab.label}
                 </button>
@@ -1566,6 +1586,7 @@ export default function AdminTemplatesPage() {
                             <div className={`w-8 h-8 rounded-lg flex items-center justify-center border flex-shrink-0 ${tc.color}`}>
                               {tpl.template_type === 'accreditation' && <CreditCard size={14} />}
                               {tpl.template_type === 'badge' && <Tag size={14} />}
+                              {tpl.template_type === 'license' && <FileText size={14} />}
                               {tpl.template_type === 'certificate' && <Award size={14} />}
                             </div>
                             <div className="min-w-0">
@@ -1660,11 +1681,12 @@ export default function AdminTemplatesPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Type de document</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {TEMPLATE_TYPES.map((type) => (
                     <button key={type.value} onClick={() => setForm((p) => ({ ...p, template_type: type.value as any, format: type.format as any }))} className={`flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 text-xs font-medium transition-all ${form.template_type === type.value ? 'border-primary-500 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}>
                       {type.value === 'accreditation' && <CreditCard size={16} />}
                       {type.value === 'badge' && <Tag size={16} />}
+                      {type.value === 'license' && <FileText size={16} />}
                       {type.value === 'certificate' && <Award size={16} />}
                       <span>{type.label}</span>
                       <span className="text-[10px] text-gray-400">{type.format}</span>
@@ -1721,7 +1743,7 @@ export default function AdminTemplatesPage() {
                     { key: 'show_qr_code', label: '📱 QR Code de vérification' },
                     { key: 'show_barcode', label: '📊 Code-barres' },
                     { key: 'is_active', label: '✅ Modèle actif' },
-                  ].map((opt) => (
+                  ].filter((opt) => form.template_type !== 'license' || opt.key !== 'show_qr_code').map((opt) => (
                     <label key={opt.key} className="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg border border-gray-200 hover:bg-gray-50">
                       <input type="checkbox" checked={form[opt.key as keyof TemplateFormData] as boolean} onChange={(e) => setForm((p) => ({ ...p, [opt.key]: e.target.checked }))} className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
                       <span className="text-sm text-gray-700">{opt.label}</span>
