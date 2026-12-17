@@ -84,11 +84,11 @@ const typeColors: Record<string, string> = {
   'Passage de Grade': 'bg-amber-100 text-amber-700 border-amber-200',
 };
 
-const stats = [
-  { value: '12 847', label: 'Athlètes licenciés', icon: <Users className="w-5 h-5" /> },
-  { value: '847', label: 'Clubs affiliés', icon: <Shield className="w-5 h-5" /> },
-  { value: '320+', label: 'Événements/an', icon: <Calendar className="w-5 h-5" /> },
-  { value: '48', label: 'Ligues couvertes', icon: <MapPin className="w-5 h-5" /> },
+const proofPoints = [
+  { value: '4 disciplines', label: 'Kyorugi · Poomsae · Casse · Démonstration' },
+  { value: 'Inscriptions', label: 'Dossiers, frais et validations' },
+  { value: 'Suivi en direct', label: 'Scores, tableaux et résultats' },
+  { value: 'Côte d’Ivoire', label: 'Fédération, ligues et clubs' },
 ];
 
 const modules = [
@@ -103,7 +103,7 @@ const modules = [
   {
     icon: <Users className="w-6 h-6" />,
     title: 'Portail d\'Inscription',
-    description: 'Inscription en ligne pour clubs et athlètes. Suivi des droits d\'inscription, paiements et validation. Base de données centralisée avec licence, certificat médical, grade, photo ID.',
+    description: 'Inscription en ligne pour clubs et athlètes, avec suivi des frais, paiements et validations. Gestion des licences, certificats médicaux, grades et pièces justificatives.',
     tag: 'Inscriptions',
     color: 'bg-blue-50 border-blue-100',
     iconBg: 'bg-blue-100 text-blue-600',
@@ -151,7 +151,7 @@ const modules = [
   {
     icon: <Radio className="w-6 h-6" />,
     title: 'Diffusion en Direct',
-    description: 'Publication des résultats et tableaux de progression sur le web ou application mobile. Suivi en temps réel pour le public et les médias.',
+    description: 'Publication des résultats et tableaux de progression sur le web, avec suivi en temps réel pour le public et les médias.',
     tag: 'Broadcast',
     color: 'bg-indigo-50 border-indigo-100',
     iconBg: 'bg-indigo-100 text-indigo-600',
@@ -182,8 +182,8 @@ const modules = [
   },
   {
     icon: <Wifi className="w-6 h-6" />,
-    title: 'Intégration PSS Daedo & KPNP',
-    description: 'Interfaçage avec les systèmes PSS Daedo et KPNP pour récupération automatique des données de combat et scoring en direct.',
+    title: 'Scoring manuel et PSS',
+    description: 'Saisie manuelle des scores ou réception des données via webhook Daedo/KPNP lorsque l’équipement est configuré.',
     tag: 'PSS / KPNP',
     color: 'bg-orange-50 border-orange-100',
     iconBg: 'bg-orange-100 text-orange-600',
@@ -191,22 +191,23 @@ const modules = [
 ];
 
 const highlights = [
-  { icon: <Database className="w-5 h-5" />, text: 'Base de données centralisée — licence, passeport fédéral, certificat médical, grade, photo ID' },
+  { icon: <Database className="w-5 h-5" />, text: 'Dossiers des athlètes — licences, certificats médicaux, grades et pièces justificatives' },
   { icon: <Target className="w-5 h-5" />, text: 'Catégorisation automatique par âge, sexe, poids (Kyorugi) ou grade (Poomsae)' },
-  { icon: <Activity className="w-5 h-5" />, text: 'Scoring en direct sur chaque tatami avec intégration PSS Daedo et KPNP' },
+  { icon: <Activity className="w-5 h-5" />, text: 'Scores affichés en direct par tatami, avec saisie manuelle ou flux PSS lorsqu’il est configuré' },
   { icon: <Trophy className="w-5 h-5" />, text: 'Classements en temps réel — meilleure équipe, club, athlète' },
   { icon: <Shield className="w-5 h-5" />, text: 'Gestion des rôles : athlètes, coaches, arbitres, officiels, administrateurs' },
   { icon: <Clock className="w-5 h-5" />, text: 'Tableau d\'affichage public avec Gam-jeom, chronomètre et avertissements' },
 ];
 
-const FALLBACK_EVENTS: UpcomingEvent[] = [];
+const INITIAL_EVENTS: UpcomingEvent[] = [];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function TKD365LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>(FALLBACK_EVENTS);
-  const [eventsLoading, setEventsLoading] = useState(false);
+  const [upcomingEvents, setUpcomingEvents] = useState<UpcomingEvent[]>(INITIAL_EVENTS);
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState(false);
   const [mounted, setMounted] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
 
@@ -223,6 +224,7 @@ export default function TKD365LandingPage() {
   useEffect(() => {
     async function fetchEvents() {
       try {
+        setEventsError(false);
         const supabase = createClient();
         const today = new Date().toISOString().slice(0, 10);
         const { data, error } = await supabase
@@ -257,10 +259,10 @@ export default function TKD365LandingPage() {
           });
           setUpcomingEvents(mapped);
         }
-        // If no data, fallback events remain
+        // Keep the list empty so the page can show its no-events state.
       } catch (err) {
-        console.error('Failed to fetch events from Supabase, using fallback data:', err);
-        // Fallback events already set as initial state
+        console.error('Failed to fetch upcoming events from Supabase:', err);
+        setEventsError(true);
       } finally {
         setEventsLoading(false);
       }
@@ -376,7 +378,7 @@ export default function TKD365LandingPage() {
             <div className="space-y-8">
               <div className="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 rounded-full px-4 py-1.5">
                 <div className="w-2 h-2 rounded-full bg-orange-400 animate-pulse" />
-                <span className="text-xs font-semibold text-orange-300 tracking-wide uppercase">Plateforme officielle de gestion tout en un</span>
+                <span className="text-xs font-semibold text-orange-300 tracking-wide uppercase">Plateforme de gestion du taekwondo ivoirien</span>
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-tight tracking-tight">
@@ -388,7 +390,7 @@ export default function TKD365LandingPage() {
               </h1>
 
               <p className="text-lg text-white/60 leading-relaxed max-w-lg">
-                TKD365 pro centralise la gestion complète de vos compétitions Kyorugi, Poomsae, Casse et Démonstration — des inscriptions au scoring en direct, des brackets aux classements finaux.
+                TKD365 pro accompagne les fédérations, ligues et clubs en Côte d’Ivoire dans la gestion des compétitions, des inscriptions, du suivi des athlètes et de la publication des résultats.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4">
@@ -402,12 +404,12 @@ export default function TKD365LandingPage() {
                 </button>
               </div>
 
-              {/* Mini stats */}
+              {/* Key capabilities */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
-                {stats.map((s, i) => (
-                  <div key={i} className="text-center">
-                    <div className="text-2xl font-bold text-white">{s.value}</div>
-                    <div className="text-xs text-white/40 mt-0.5">{s.label}</div>
+                {proofPoints.map((point) => (
+                  <div key={point.value} className="text-center">
+                    <div className="text-sm sm:text-base font-bold text-white">{point.value}</div>
+                    <div className="text-xs text-white/40 mt-0.5">{point.label}</div>
                   </div>
                 ))}
               </div>
@@ -416,7 +418,7 @@ export default function TKD365LandingPage() {
             {/* Right — Feature cards mosaic */}
             <div className="hidden lg:grid grid-cols-2 gap-4">
               {[
-                { icon: <Swords className="w-6 h-6 text-orange-400" />, title: 'Kyorugi Live', desc: 'Scoring PSS Daedo & KPNP', bg: 'bg-orange-500/10 border-orange-500/20' },
+                { icon: <Swords className="w-6 h-6 text-orange-400" />, title: 'Kyorugi Live', desc: 'Saisie manuelle ou flux PSS configuré', bg: 'bg-orange-500/10 border-orange-500/20' },
                 { icon: <Star className="w-6 h-6 text-purple-400" />, title: 'Poomsae', desc: 'Notation & classements', bg: 'bg-purple-500/10 border-purple-500/20' },
                 { icon: <GitBranch className="w-6 h-6 text-blue-400" />, title: 'Brackets Auto', desc: 'Élimination, Round Robin', bg: 'bg-blue-500/10 border-blue-500/20' },
                 { icon: <QrCode className="w-6 h-6 text-green-400" />, title: 'QR Présences', desc: 'Scan badge athlète', bg: 'bg-green-500/10 border-green-500/20' },
@@ -478,9 +480,9 @@ export default function TKD365LandingPage() {
                 <span className="text-xs font-semibold text-white/60 uppercase tracking-wide">Prochains événements</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
-                Compétitions & Formations
+                Compétitions, formations & activités
               </h2>
-              <p className="text-white/50 mt-2 text-sm">Kyorugi · Poomsae · Casse · Démonstration · Passages de Grade</p>
+              <p className="text-white/50 mt-2 text-sm">Kyorugi · Poomsae · Casse · Démonstration · Passages de grade · Activités</p>
             </div>
             <Link href="/events-publics" className="inline-flex items-center gap-2 text-sm text-orange-400 hover:text-orange-300 font-semibold transition-colors shrink-0">
               Tous les événements
@@ -501,6 +503,18 @@ export default function TKD365LandingPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : upcomingEvents.length === 0 ? (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-6 py-12 text-center">
+              <p className="text-sm text-white/60">
+                {eventsError
+                  ? 'Les événements ne sont pas disponibles pour le moment.'
+                  : 'Aucun événement publié à venir pour le moment.'}
+              </p>
+              <Link href="/events-publics" className="inline-flex items-center gap-2 mt-4 text-sm font-semibold text-orange-400 hover:text-orange-300">
+                Consulter les événements
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -649,16 +663,16 @@ export default function TKD365LandingPage() {
                   <span className="text-gradient-og">réinventée</span>
                 </h2>
                 <p className="text-white/60 leading-relaxed text-base">
-                  TKD365 pro est la plateforme numérique de référence pour les fédérations, ligues et clubs de taekwondo. Conçue pour répondre aux exigences des compétitions officielles — du niveau régional à l'international — elle intègre l'ensemble du cycle de vie d'un événement sportif.
+                  TKD365 pro centralise la gestion des compétitions de taekwondo, des inscriptions à la publication des résultats. La plateforme accompagne les fédérations, ligues et clubs dans le suivi des athlètes, des formations et des passages de grade.
                 </p>
               </div>
 
               <div className="space-y-4">
                 {[
-                  { title: 'Gestion des Inscriptions', desc: 'Portail en ligne pour clubs et athlètes, avec suivi des paiements et validation des droits d\'inscription.' },
-                  { title: 'Base de Données Centralisée', desc: 'Numéro de licence, passeport fédéral, certificat médical, grade, photo ID et pièce d\'identité stockés de manière sécurisée.' },
+                  { title: 'Gestion des Inscriptions', desc: 'Portail en ligne pour clubs et athlètes, avec suivi des inscriptions, frais et validations.' },
+                  { title: 'Dossiers des Athlètes', desc: 'Gestion des licences, certificats médicaux, grades et pièces justificatives.' },
                   { title: 'Gestion des Catégories', desc: 'Division automatique par âge, sexe et poids pour le Kyorugi, ou par grade pour le Poomsae.' },
-                  { title: 'Intégration PSS Daedo & KPNP', desc: 'Récupération automatique des données de combat pour un scoring en direct sans saisie manuelle.' },
+                  { title: 'Scoring manuel et PSS', desc: 'Saisie manuelle ou réception des scores PSS lorsque l’équipement est configuré.' },
                 ].map((item, i) => (
                   <div key={i} className="flex items-start gap-3">
                     <CheckCircle className="w-5 h-5 text-green-400 shrink-0 mt-0.5" />
@@ -682,8 +696,8 @@ export default function TKD365LandingPage() {
                 {/* Scoreboard header */}
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
-                    <span className="text-xs font-bold text-white/60 uppercase tracking-wide">Live — Tatami 1</span>
+                    <div className="w-2 h-2 rounded-full bg-slate-400" />
+                    <span className="text-xs font-bold text-white/60 uppercase tracking-wide">Exemple de tableau — Tatami 1</span>
                   </div>
                   <span className="text-xs text-white/40">Kyorugi — -68kg Hommes</span>
                 </div>
@@ -697,8 +711,8 @@ export default function TKD365LandingPage() {
                 {/* Scores */}
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { name: 'S. DELI', country: 'CIV', score: 12, gamjeom: 1, color: 'bg-blue-600' },
-                    { name: 'D. HERVE', country: 'CIV', score: 8, gamjeom: 0, color: 'bg-red-600' },
+                    { name: 'ATHLÈTE A', country: 'CIV', score: 12, gamjeom: 1, color: 'bg-blue-600' },
+                    { name: 'ATHLÈTE B', country: 'CIV', score: 8, gamjeom: 0, color: 'bg-red-600' },
                   ].map((fighter, i) => (
                     <div key={i} className={`${fighter.color} rounded-2xl p-4 text-center space-y-1`}>
                       <div className="text-xs font-bold text-white/80">{fighter.country}</div>
@@ -716,8 +730,8 @@ export default function TKD365LandingPage() {
                 {/* Status bar */}
                 <div className="flex items-center justify-between text-xs text-white/40 pt-1 border-t border-white/5">
                   <span className="flex items-center gap-1.5">
-                    <Wifi className="w-3.5 h-3.5 text-green-400" />
-                    PSS Daedo connecté
+                    <Monitor className="w-3.5 h-3.5 text-white/40" />
+                    Données de démonstration
                   </span>
                   <span>Quart de finale</span>
                 </div>
@@ -725,7 +739,7 @@ export default function TKD365LandingPage() {
 
               {/* Floating badge */}
               <div className="absolute -top-4 -right-4 bg-orange-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-lg shadow-orange-500/30 rotate-3">
-                Temps réel
+                Aperçu
               </div>
             </div>
           </div>
@@ -744,10 +758,10 @@ export default function TKD365LandingPage() {
             <span className="text-xs font-semibold text-white/80 uppercase tracking-wide">Rejoignez TKD365 pro</span>
           </div>
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white leading-tight">
-            Prêt à digitaliser votre fédération ?
+            Prêt à digitaliser vos activités de taekwondo ?
           </h2>
           <p className="text-white/80 text-base max-w-xl mx-auto leading-relaxed">
-            Rejoignez les fédérations et clubs qui font confiance à TKD365 pro pour organiser leurs compétitions, gérer leurs athlètes et diffuser leurs résultats en temps réel.
+            Organisez vos compétitions et activités, gérez les inscriptions et suivez les résultats sur une seule plateforme.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/sign-up-login-screen" className="inline-flex items-center justify-center gap-2 bg-white text-orange-600 font-bold px-8 py-3.5 rounded-xl hover:bg-white/90 transition-colors shadow-xl text-sm">
@@ -786,7 +800,7 @@ export default function TKD365LandingPage() {
             </div>
 
             <div className="text-xs text-white/20">
-              © 2026 TKD365 pro. Tous droits réservés.
+              © {new Date().getFullYear()} TKD365 pro. Tous droits réservés.
             </div>
           </div>
         </div>
