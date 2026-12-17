@@ -463,6 +463,12 @@ export default function ClubMembersManagementPage() {
             )}
             {view === 'list' && (
               <>
+                <a
+                  href="/club-access-badges"
+                  className="flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100"
+                >
+                  <CreditCard className="h-4 w-4" /> Badges d’accès
+                </a>
                 <button
                   onClick={() => { setCsvRows([]); setCsvFileName(''); setView('csv'); }}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-navy-200 text-navy-600 text-sm font-medium hover:bg-navy-100 transition-colors"

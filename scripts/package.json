@@ -11,6 +11,7 @@
     "check:supabase-competition-security": "tsx ./src/check-supabase-competition-security.ts",
     "check:supabase-competition-notifications": "tsx ./src/check-supabase-competition-notifications.ts",
     "test:competition-lifecycle": "tsx --experimental-test-module-mocks --test ./tests/competition-*.test.mjs",
+    "test:club-member-badges": "tsx --test ./tests/club-member-badges.test.mjs",
     "test:export-guards": "tsx --experimental-test-module-mocks --test ./tests/export-guards.test.mjs",
     "test:toast-api": "tsx --test ./tests/toast-api.test.mjs",
     "test:athlete-portal-submission": "tsx --test ./tests/athlete-portal-submission.test.mjs",

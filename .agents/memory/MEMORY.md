@@ -10,5 +10,5 @@
 - [Federal ranking RPC schema](federal-ranking-rpc-schema.md) — test database-owned ranking functions against live result-table columns; frontend query audits cannot catch stored SQL drift.
 - [SheetJS vulnerability status](xlsx-security.md) — the official CDN release 0.20.3 is beyond both affected ranges; this app uses it for exports.
 - [Federal link audit](federal-link-audit.md) — treat confirming a prefilled club as an audited link; derive actor and time in PostgreSQL.
-- [Event badge scope](event-badge-scope.md) — generic TKD events currently have no verified link to the competitions referenced by badges.
+- [Event badge scope](event-badge-scope.md) — event accreditations and club membership access badges use separate flows and trusted relationships.
 - [Uppercase person names](uppercase-person-names.md) — normalize people’s names on write without changing organization or competition names.

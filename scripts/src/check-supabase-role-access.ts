@@ -1660,6 +1660,133 @@ WITH changed AS (
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation can validate dossier documents' ELSE 'FAIL|federation can validate dossier documents' END FROM changed;
 
 RESET ROLE;
+
+-- Club membership access badges use a dedicated table and a database-checked scan.
+UPDATE public.user_profiles
+SET is_active = true
+WHERE id IN (:'club_user_a1', :'club_user_b');
+
+INSERT INTO public.club_member_badge_designs (club_id, background_color, accent_color)
+VALUES
+  (:'club_a_id', '#FFFFFF', '#17365D'),
+  (:'club_b_id', '#F8FAFC', '#0F766E')
+ON CONFLICT (club_id) DO UPDATE
+SET background_color = EXCLUDED.background_color,
+    accent_color = EXCLUDED.accent_color;
+
+INSERT INTO public.club_member_access_badges (member_id, club_id, qr_token, created_by)
+VALUES (:'member_a_id', :'club_a_id', gen_random_uuid(), :'club_user_a1')
+RETURNING id AS club_access_badge_a_id, qr_token AS club_access_badge_a_token \gset
+INSERT INTO public.club_member_access_badges (member_id, club_id, qr_token, created_by)
+VALUES (:'member_b_id', :'club_b_id', gen_random_uuid(), :'club_user_b')
+RETURNING id AS club_access_badge_b_id, qr_token AS club_access_badge_b_token \gset
+INSERT INTO public.club_member_access_badge_scans (
+  club_id, holder_name, gate_name, decision, reason, scanned_by
+)
+VALUES (:'club_b_id', 'Private club B access scan', 'RLS Gate B', 'denied', 'RLS fixture', :'club_user_b');
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can read its own access badge'
+  ELSE 'FAIL|club can read its own access badge' END
+FROM public.club_member_access_badges WHERE id = :'club_access_badge_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club access badge'
+  ELSE 'FAIL|club cannot read another club access badge' END
+FROM public.club_member_access_badges WHERE id = :'club_access_badge_b_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club can read its own badge design'
+  ELSE 'FAIL|club can read its own badge design' END
+FROM public.club_member_badge_designs WHERE club_id = :'club_a_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club badge design'
+  ELSE 'FAIL|club cannot read another club badge design' END
+FROM public.club_member_badge_designs WHERE club_id = :'club_b_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot read another club scan history'
+  ELSE 'FAIL|club cannot read another club scan history' END
+FROM public.club_member_access_badge_scans WHERE club_id = :'club_b_id';
+WITH active_scan AS (
+  SELECT public.ap_check_club_member_access_badge(:'club_access_badge_a_token', 'RLS gate') AS result
+)
+SELECT CASE WHEN result->>'decision' = 'granted'
+  THEN 'PASS|active member QR grants access'
+  ELSE 'FAIL|active member QR grants access' END FROM active_scan;
+WITH other_scan AS (
+  SELECT public.ap_check_club_member_access_badge(:'club_access_badge_b_token', 'RLS gate') AS result
+)
+SELECT CASE WHEN result->>'decision' = 'denied'
+    AND result->>'holder_name' IS NULL
+  THEN 'PASS|another club QR is denied without disclosing member identity'
+  ELSE 'FAIL|another club QR is denied without disclosing member identity' END FROM other_scan;
+WITH invalid_scan AS (
+  SELECT public.ap_check_club_member_access_badge('not-a-uuid', 'RLS gate') AS result
+)
+SELECT CASE WHEN result->>'decision' = 'denied'
+  THEN 'PASS|invalid QR token is denied'
+  ELSE 'FAIL|invalid QR token is denied' END FROM invalid_scan;
+SELECT set_config('rls.club_badge_other_club', :'club_b_id', true) AS configured \gset
+SELECT set_config('rls.club_badge_other_member', :'member_b_id', true) AS configured \gset
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.club_member_access_badges (member_id, club_id, qr_token)
+    VALUES (
+      current_setting('rls.club_badge_other_member')::uuid,
+      current_setting('rls.club_badge_other_club')::uuid,
+      gen_random_uuid()
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club issued a badge for another club'; END IF;
+END $$;
+SELECT 'PASS|club cannot issue a badge for another club';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.club_member_access_badge_scans (
+      club_id, holder_name, gate_name, decision, reason
+    )
+    VALUES (
+      current_setting('rls.club_badge_other_club')::uuid,
+      'Forged direct scan',
+      'RLS gate',
+      'granted',
+      'forged'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club inserted a scan log outside the verifier'; END IF;
+END $$;
+SELECT 'PASS|club cannot write scan history outside the verifier';
+
+WITH changed AS (
+  UPDATE public.club_member_access_badges SET is_active = false
+  WHERE id = :'club_access_badge_b_id' RETURNING id
+)
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|club cannot revoke another club badge'
+  ELSE 'FAIL|club cannot revoke another club badge' END FROM changed;
+UPDATE public.club_members SET member_status = 'suspendu'
+WHERE id = :'member_a_id';
+WITH status_scan AS (
+  SELECT public.ap_check_club_member_access_badge(:'club_access_badge_a_token', 'RLS gate') AS result
+)
+SELECT CASE WHEN result->>'decision' = 'denied'
+  THEN 'PASS|member status change revokes access immediately'
+  ELSE 'FAIL|member status change revokes access immediately' END FROM status_scan;
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'athlete_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|non-club account cannot read club access badges'
+  ELSE 'FAIL|non-club account cannot read club access badges' END
+FROM public.club_member_access_badges;
+WITH athlete_scan AS (
+  SELECT public.ap_check_club_member_access_badge(:'club_access_badge_a_token', 'RLS gate') AS result
+)
+SELECT CASE WHEN result->>'decision' = 'denied'
+  THEN 'PASS|non-club account cannot scan club access badges'
+  ELSE 'FAIL|non-club account cannot scan club access badges' END FROM athlete_scan;
+RESET ROLE;
+
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|legacy audit log insert rule for inactive staff is removed' ELSE 'FAIL|legacy audit log insert rule for inactive staff is removed' END
 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'audit_logs' AND policyname = 'audit_logs_staff_insert';
 
@@ -1687,6 +1814,12 @@ const accreditationMigrationFile = readFileSync(accreditationMigrationPath, "utf
 const accreditationMigrationSql = accreditationMigrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1");
+const clubMemberBadgeMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261217_club_member_access_badges.sql", import.meta.url));
+const clubMemberBadgeMigrationFile = readFileSync(clubMemberBadgeMigrationPath, "utf8");
+const clubMemberBadgeMigrationSql = clubMemberBadgeMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1")
+  .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
 const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
 if (
   !migrationFile.match(/(^|\n)BEGIN;\s*/i)
@@ -1697,6 +1830,8 @@ if (
   || !clubAssignmentMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !accreditationMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !accreditationMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !clubMemberBadgeMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !clubMemberBadgeMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !testSql.includes(testIdentityMarker)
 ) {
   console.error("Could not prepare the access migrations for their rollback test.");
@@ -1704,7 +1839,7 @@ if (
 }
 const sql = testSql.replace(
   testIdentityMarker,
-  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n\n${testIdentityMarker}`,
+  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n\n${testIdentityMarker}`,
 );
 
 const result = spawnSync(

@@ -47,6 +47,8 @@ export const PROTECTED_ROUTES = [
   '/club-manager',
   '/club-dashboard',
   '/club-overview',
+  '/club-access-badges',
+  '/club-access-scan',
   '/club-competition-registration',
   '/operations-dashboard',
   '/live-match-dashboard',
