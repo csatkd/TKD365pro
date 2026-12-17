@@ -104,7 +104,7 @@ export default function BrandPanel() {
             Taekwondo avec professionnalisme
           </h1>
           <p className="text-navy-200 text-sm leading-relaxed mb-5 w-full max-w-full">
-            [ Compétitions, Evaluations, Formations, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
+            [ Le tout sur une seule plateforme innovante, fiable et évolutive. ]
           </p>
 
           {/* Stats row */}
@@ -191,7 +191,7 @@ export default function BrandPanel() {
               Taekwondo avec professionnalisme
             </h1>
             <p className="text-navy-200 text-base leading-relaxed w-full max-w-2xl text-justify">
-              [ Compétitions, Evaluations, Formations, Training Camp et autres activités. Tout en une seule plateforme officielle, fiable et évolutive. ]
+              [ Le tout sur une seule plateforme innovante, fiable et évolutive. ]
             </p>
           </div>
 
