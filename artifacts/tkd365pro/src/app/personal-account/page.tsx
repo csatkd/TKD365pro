@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -345,20 +346,12 @@ export default function PersonalAccountPage() {
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
               <div className="flex flex-col items-center text-center">
                 <div className="relative mb-3">
-                  {profileForm.avatarUrl ? (
-                    <img
-                      src={profileForm.avatarUrl}
-                      alt={`Photo de profil de ${profileForm.fullName}`}
-                      className="w-20 h-20 rounded-full object-cover border-2 border-slate-100"
-                    />
-                  ) : (
-                    <div
-                      className="w-20 h-20 rounded-full flex items-center justify-center text-white text-2xl font-bold"
-                      style={{ backgroundColor: '#1e3a5f' }}
-                    >
-                      {profileForm.fullName?.charAt(0)?.toUpperCase() || '?'}
-                    </div>
-                  )}
+                  <EntityVisual
+                    kind={getEntityVisualKind(profile?.role)}
+                    name={profileForm.fullName || ''}
+                    imageUrl={profileForm.avatarUrl}
+                    className="h-20 w-20 border-2 border-slate-100"
+                  />
                   <div className="absolute -bottom-1 -right-1 w-7 h-7 bg-white border border-slate-200 rounded-full flex items-center justify-center shadow-sm">
                     <Camera size={13} className="text-slate-500" />
                   </div>

@@ -4,6 +4,7 @@ import Link from '@/lib/next-compat/link';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { Search, Filter, User, Scale, Trophy, TrendingUp, MapPin, ChevronDown, ChevronUp, X, Star, Medal, Calendar, Swords, Layers, Zap, Eye, Building2, Users } from 'lucide-react';
+import EntityVisual from '@/components/EntityVisual';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -98,21 +99,7 @@ function AthleteCard({ athlete }: { athlete: PublicAthlete }) {
       <div className="p-5">
         <div className="flex items-start gap-4">
           {/* Avatar */}
-          <div className="flex-shrink-0">
-            {athlete.profile_photo_url ? (
-              <img
-                src={athlete.profile_photo_url}
-                alt={`Photo de profil de ${athlete.name}, athlète de taekwondo`}
-                className="w-14 h-14 rounded-xl object-cover border-2 border-slate-100"
-              />
-            ) : (
-              <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary-500 to-secondary-600 flex items-center justify-center border-2 border-slate-100">
-                <span className="text-white font-700 text-lg">
-                  {athlete.name.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-          </div>
+          <EntityVisual kind="athlete" name={athlete.name} imageUrl={athlete.profile_photo_url} className="h-14 w-14 shrink-0 border-2 border-slate-100" shape="square" />
 
           {/* Info */}
           <div className="flex-1 min-w-0">

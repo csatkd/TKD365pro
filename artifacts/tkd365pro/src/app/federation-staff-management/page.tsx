@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -564,9 +565,7 @@ export default function FederationStaffManagementPage() {
                     <div key={staff.id} className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
                       {/* Row */}
                       <div className="flex items-center gap-4 p-4">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center flex-shrink-0">
-                          <span className="text-sm font-bold text-slate-600">{staff.full_name.charAt(0).toUpperCase()}</span>
-                        </div>
+                        <EntityVisual kind={getEntityVisualKind(staff.role)} name={staff.full_name} className="h-10 w-10 shrink-0" shape="circle" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-slate-900 text-sm">{staff.full_name}</span>
@@ -895,9 +894,7 @@ export default function FederationStaffManagementPage() {
                         <tr key={u.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-slate-200 to-slate-300 flex items-center justify-center flex-shrink-0">
-                                <span className="text-xs font-bold text-slate-600">{u.full_name.charAt(0).toUpperCase()}</span>
-                              </div>
+                              <EntityVisual kind={getEntityVisualKind(u.role)} name={u.full_name} className="h-8 w-8 shrink-0" shape="circle" />
                               <div>
                                 <div className="font-medium text-slate-900">{u.full_name}</div>
                                 <div className="text-xs text-slate-400">{u.email}</div>

@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -669,9 +670,7 @@ function AthleteRow({ athlete, onEdit, onDelete, onCredentials, onBeltHistory }:
     <tr className="hover:bg-slate-50 transition-colors group">
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-secondary-600 flex items-center justify-center flex-shrink-0">
-            <span className="text-white font-bold text-xs">{athlete.name.charAt(0).toUpperCase()}</span>
-          </div>
+          <EntityVisual kind="athlete" name={athlete.name} className="h-8 w-8 shrink-0" shape="square" />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-800 truncate">{athlete.name}</p>
             <div className="flex items-center gap-1 mt-0.5">

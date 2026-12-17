@@ -7,6 +7,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Plus, Search, RefreshCw, X, Save, Edit3, Trash2, Building2, Globe, MapPin, CheckCircle2, XCircle, AlertCircle, Shield, BarChart2, ArrowRight, Layers, User, LayoutGrid, List,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
+import EntityVisual from '@/components/EntityVisual';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -117,10 +118,6 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
       return;
     }
     const logoUrl = form.logo_url.trim();
-    if (!ligue && !logoUrl) {
-      toastError('Le logo est obligatoire pour créer une ligue.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       toastError('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
@@ -247,7 +244,6 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
                 entityType="ligue"
                 value={form.logo_url}
                 onChange={value => set('logo_url', value)}
-                required={!ligue}
                 disabled={saving}
               />
             </div>
@@ -305,10 +301,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
       return;
     }
     const logoUrl = form.logo_url.trim();
-    if (!club && !logoUrl) {
-      toastError('Le logo est obligatoire pour créer un club.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       toastError('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
@@ -327,7 +319,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
       phone: form.phone.trim(),
       email: form.email.trim(),
       address: form.address.trim(),
-      logo_url: logoUrl || null,
+      ...(logoUrl ? { logo_url: logoUrl } : {}),
       status: form.status,
       disciplines: form.disciplines,
       updated_at: new Date().toISOString(),
@@ -440,7 +432,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
                 entityType="club"
                 value={form.logo_url}
                 onChange={value => set('logo_url', value)}
-                required={!club}
                 disabled={saving}
               />
             </div>
@@ -781,11 +772,7 @@ export default function FederationLeagueClubAdminPage() {
                   <div key={ligue.id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-md transition-shadow">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center flex-shrink-0">
-                          {ligue.logo_url
-                            ? <img src={ligue.logo_url} alt={`Logo ${ligue.name}`} className="h-full w-full rounded-xl bg-white object-contain" />
-                            : <Globe size={18} className="text-blue-600" />}
-                        </div>
+                        <EntityVisual kind="league" name={ligue.name} imageUrl={ligue.logo_url} className="h-10 w-10 shrink-0" />
                         <div>
                           <h3 className="font-semibold text-slate-800 text-sm leading-tight">{ligue.name}</h3>
                           <span className="text-xs font-mono text-slate-400">{ligue.code}</span>
@@ -860,11 +847,7 @@ export default function FederationLeagueClubAdminPage() {
                       <tr key={ligue.id} className="hover:bg-slate-50 transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <div className="h-8 w-8 shrink-0 overflow-hidden rounded-lg border border-slate-100 bg-blue-50 flex items-center justify-center">
-                              {ligue.logo_url
-                                ? <img src={ligue.logo_url} alt={`Logo ${ligue.name}`} className="h-full w-full object-contain" />
-                                : <Globe size={14} className="text-blue-500" />}
-                            </div>
+                            <EntityVisual kind="league" name={ligue.name} imageUrl={ligue.logo_url} className="h-8 w-8 shrink-0" shape="square" />
                             <span className="font-medium text-slate-800">{ligue.name}</span>
                           </div>
                         </td>
@@ -913,11 +896,7 @@ export default function FederationLeagueClubAdminPage() {
                   <div key={club.id} className="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-md transition-shadow">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center flex-shrink-0">
-                          {club.logo_url
-                            ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full rounded-xl object-contain bg-white" />
-                            : <Building2 size={18} className="text-green-600" />}
-                        </div>
+                        <EntityVisual kind="club" name={club.name} imageUrl={club.logo_url} className="h-10 w-10 shrink-0" />
                         <div>
                           <h3 className="font-semibold text-slate-800 text-sm leading-tight">{club.name}</h3>
                           <span className="text-xs font-mono text-slate-400">{club.code}</span>

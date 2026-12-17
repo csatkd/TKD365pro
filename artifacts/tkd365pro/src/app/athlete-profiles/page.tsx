@@ -7,6 +7,7 @@ import { Search, X, Filter, User, Building2, Trophy, ChevronDown, ChevronUp, Med
 import Icon from '@/components/ui/AppIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
+import EntityVisual from '@/components/EntityVisual';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -137,21 +138,7 @@ function AthleteCard({ athlete, showApproval, showContact }: { athlete: Athlete;
       <div className="p-5">
         <div className="flex items-start gap-3">
           {/* Avatar */}
-          <div className="flex-shrink-0">
-            {athlete.profile_photo_url ? (
-              <img
-                src={athlete.profile_photo_url}
-                alt={`Photo de ${athlete.name}`}
-                className="w-12 h-12 rounded-xl object-cover border-2 border-slate-100"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-secondary-600 flex items-center justify-center border-2 border-slate-100">
-                <span className="text-white font-700 text-base">
-                  {athlete.name.charAt(0).toUpperCase()}
-                </span>
-              </div>
-            )}
-          </div>
+          <EntityVisual kind="athlete" name={athlete.name} imageUrl={athlete.profile_photo_url} className="h-12 w-12 shrink-0 border-2 border-slate-100" shape="square" />
 
           {/* Info */}
           <div className="flex-1 min-w-0">

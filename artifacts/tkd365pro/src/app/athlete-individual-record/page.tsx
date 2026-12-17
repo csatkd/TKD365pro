@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { User, Search, Trophy, Award, BarChart2, TrendingUp, Calendar, Shield, MapPin, ChevronDown, Star, Medal, Target, ArrowUp, ArrowDown, Minus, Filter, Loader2, Activity, Zap, CheckCircle2, Clock, Hash } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis } from 'recharts';
+import EntityVisual from '@/components/EntityVisual';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -382,19 +383,7 @@ export default function AthleteIndividualRecordPage() {
               <div className="bg-gradient-to-r from-navy-900 via-navy-800 to-navy-700 px-6 py-5">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   {/* Avatar */}
-                  <div className="shrink-0">
-                    {selectedAthlete.profile_photo_url ? (
-                      <img
-                        src={selectedAthlete.profile_photo_url}
-                        alt={`Photo de profil de ${selectedAthlete.name}`}
-                        className="w-16 h-16 rounded-2xl object-cover border-2 border-white/20"
-                      />
-                    ) : (
-                      <div className="w-16 h-16 rounded-2xl bg-white/10 border-2 border-white/20 flex items-center justify-center text-white text-2xl font-700">
-                        {selectedAthlete.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
+                  <EntityVisual kind="athlete" name={selectedAthlete.name} imageUrl={selectedAthlete.profile_photo_url} className="h-16 w-16 shrink-0 border-2 border-white/20" shape="square" />
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">

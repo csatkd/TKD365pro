@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
@@ -22,6 +23,7 @@ interface Athlete {
   age: number | null;
   gender: string | null;
   category: string | null;
+  profile_photo_url?: string | null;
 }
 
 interface BeltHistoryEntry {
@@ -375,9 +377,7 @@ export default function AthleteComprehensiveProfilePage() {
             {/* ── Athlete Identity Card ── */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center text-white text-xl font-700 shrink-0">
-                  {selectedAthlete.name.charAt(0).toUpperCase()}
-                </div>
+                <EntityVisual kind="athlete" name={selectedAthlete.name} imageUrl={selectedAthlete.profile_photo_url} className="h-14 w-14 shrink-0" shape="square" />
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
                     <h2 className="text-lg font-700 text-navy-900">{selectedAthlete.name}</h2>

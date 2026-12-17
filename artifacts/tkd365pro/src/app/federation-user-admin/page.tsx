@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -428,9 +429,7 @@ function EditRoleModal({ user, clubs, onClose, onSuccess }: EditRoleModalProps) 
         <div className="p-6 space-y-5">
           {/* User info */}
           <div className="flex items-center gap-3 p-3.5 bg-navy-50 rounded-xl">
-            <div className="w-10 h-10 rounded-full gradient-orange flex items-center justify-center text-white font-700 text-sm shrink-0">
-              {(user.fullName || 'U').charAt(0).toUpperCase()}
-            </div>
+            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName || ''} className="h-10 w-10 shrink-0" shape="circle" />
             <div>
               <p className="font-600 text-navy-800 text-sm">{user.fullName}</p>
               <p className="text-xs text-navy-400">{user.tkdCode ? `Code: ${user.tkdCode}` : user.email}</p>
@@ -776,9 +775,7 @@ function PermissionsModal({ user, overrides, onClose, onSuccess }: PermissionsMo
 
         <div className="p-6 space-y-4">
           <div className="flex items-center gap-3 p-3 bg-navy-50 rounded-xl">
-            <div className="w-8 h-8 rounded-full gradient-orange flex items-center justify-center text-white text-xs font-700 shrink-0">
-              {(user.fullName || 'U').charAt(0).toUpperCase()}
-            </div>
+            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName || ''} className="h-8 w-8 shrink-0" shape="circle" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-600 text-navy-800 truncate">{user.fullName}</p>
               <p className="text-xs text-navy-400 truncate">{user.email}</p>
@@ -1138,9 +1135,7 @@ export default function FederationUserAdminPage() {
                           <tr key={user.id} className="hover:bg-navy-50/30 transition-colors">
                             <td className="px-4 py-3">
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-full gradient-orange flex items-center justify-center text-white text-xs font-700 shrink-0">
-                                  {(user.fullName || 'U').charAt(0).toUpperCase()}
-                                </div>
+                                <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName || ''} className="h-8 w-8 shrink-0" shape="circle" />
                                 <div className="min-w-0">
                                   <p className="font-600 text-navy-800 text-sm truncate max-w-[160px]">{user.fullName}</p>
                                   <p className="text-xs text-navy-400 truncate max-w-[160px]">{user.email}</p>
@@ -1299,9 +1294,7 @@ export default function FederationUserAdminPage() {
                             return (
                               <div key={user.id} className="flex items-center justify-between px-4 py-2.5 hover:bg-navy-50/30 transition-colors">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-7 h-7 rounded-full gradient-orange flex items-center justify-center text-white text-xs font-700 shrink-0">
-                                    {(user.fullName || 'U').charAt(0).toUpperCase()}
-                                  </div>
+                                  <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName || ''} className="h-7 w-7 shrink-0" shape="circle" />
                                   <div>
                                     <p className="text-sm font-600 text-navy-800">{user.fullName}</p>
                                     <p className="text-xs text-navy-400">{user.email}</p>

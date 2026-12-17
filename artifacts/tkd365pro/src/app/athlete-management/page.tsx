@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { Users, Search, Plus, RefreshCw, Pencil, Trash2, X, Save, Upload, Download, CheckCircle2, AlertCircle, Clock, TrendingUp, Shield, BarChart2, UserPlus, FileText, Activity, Star } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,6 +32,7 @@ interface Athlete {
   coach: string;
   phone: string;
   join_date: string;
+  profile_photo_url?: string | null;
 }
 
 interface PerformanceMetric {
@@ -656,8 +658,13 @@ export default function AthleteManagementPage() {
                       return (
                         <tr key={a.id} className="hover:bg-slate-50 transition-colors">
                           <td className="px-4 py-3">
-                            <div className="font-semibold text-navy-800">{a.name}</div>
-                            <div className="text-xs text-navy-400">{a.gender === 'H' ? 'Homme' : 'Femme'} · {a.age} ans · {a.weight ? `${a.weight} kg` : '—'}</div>
+                            <div className="flex items-center gap-2.5">
+                              <EntityVisual kind="athlete" name={a.name} imageUrl={a.profile_photo_url} className="h-8 w-8 shrink-0" shape="square" />
+                              <div>
+                                <div className="font-semibold text-navy-800">{a.name}</div>
+                                <div className="text-xs text-navy-400">{a.gender === 'H' ? 'Homme' : 'Femme'} · {a.age} ans · {a.weight ? `${a.weight} kg` : '—'}</div>
+                              </div>
+                            </div>
                           </td>
                           <td className="px-4 py-3 text-navy-600 font-mono text-xs">{a.license_no || '—'}</td>
                           <td className="px-4 py-3">
@@ -835,9 +842,12 @@ export default function AthleteManagementPage() {
                   return (
                     <div key={a.id} className="bg-white rounded-2xl border border-navy-100 shadow-sm p-5 hover:shadow-md transition-shadow">
                       <div className="flex items-start justify-between mb-4">
-                        <div>
+                        <div className="flex items-center gap-3">
+                          <EntityVisual kind="athlete" name={a.name} imageUrl={a.profile_photo_url} className="h-10 w-10 shrink-0" shape="square" />
+                          <div>
                           <h3 className="font-bold text-navy-800 text-sm">{a.name}</h3>
                           <p className="text-xs text-navy-400 mt-0.5">{a.club || '—'} · {a.category || '—'}</p>
+                          </div>
                         </div>
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold ${beltClass}`}>
                           {a.belt || '—'}

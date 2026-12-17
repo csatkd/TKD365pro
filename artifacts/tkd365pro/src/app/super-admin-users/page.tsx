@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
@@ -141,9 +142,7 @@ function EditModal({ user, onClose, onSuccess }: EditModalProps) {
         <div className="p-5 space-y-4">
           {/* User identity */}
           <div className="flex items-center gap-3 p-3 bg-navy-50 rounded-xl">
-            <div className="w-10 h-10 rounded-full gradient-orange flex items-center justify-center text-white font-700 shrink-0">
-              {user.fullName.charAt(0).toUpperCase()}
-            </div>
+            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName} className="h-10 w-10 shrink-0" shape="circle" />
             <div>
               <p className="text-sm font-600 text-navy-800">{user.email}</p>
               {user.tkdCode && <p className="text-xs font-mono text-navy-500">{user.tkdCode}</p>}
@@ -490,9 +489,7 @@ export default function SuperAdminUsersPage() {
                         <tr key={u.id} className="hover:bg-navy-50/40 transition-colors">
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full gradient-orange flex items-center justify-center text-white font-700 text-sm shrink-0">
-                                {u.fullName.charAt(0).toUpperCase()}
-                              </div>
+                                <EntityVisual kind={getEntityVisualKind(u.role)} name={u.fullName} className="h-9 w-9 shrink-0" shape="circle" />
                               <div>
                                 <p className="text-sm font-600 text-navy-800 flex items-center gap-1.5">
                                   {u.fullName}
@@ -558,9 +555,7 @@ export default function SuperAdminUsersPage() {
                   return (
                     <div key={u.id} className="p-4">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-full gradient-orange flex items-center justify-center text-white font-700 text-sm shrink-0">
-                          {u.fullName.charAt(0).toUpperCase()}
-                        </div>
+                        <EntityVisual kind={getEntityVisualKind(u.role)} name={u.fullName} className="h-10 w-10 shrink-0" shape="circle" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <p className="text-sm font-600 text-navy-800">{u.fullName}</p>

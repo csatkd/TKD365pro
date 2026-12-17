@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -375,9 +376,12 @@ export default function AccountManagementPage() {
             <div className="bg-white rounded-2xl border border-navy-100 p-5 card-shadow-sm">
               <div className="flex flex-col items-center text-center gap-3">
                 <div className="relative">
-                  <div className="w-20 h-20 rounded-2xl gradient-orange flex items-center justify-center text-white text-3xl font-800 shadow-lg">
-                    {profile?.fullName?.charAt(0)?.toUpperCase() || '?'}
-                  </div>
+                  <EntityVisual
+                    kind={getEntityVisualKind(profile?.role)}
+                    name={profile?.fullName || ''}
+                    className="h-20 w-20 rounded-2xl shadow-lg"
+                    shape="square"
+                  />
                   <button className="absolute -bottom-1 -right-1 w-7 h-7 bg-white border-2 border-navy-100 rounded-lg flex items-center justify-center shadow-sm hover:bg-navy-50 transition-colors">
                     <Camera size={12} className="text-navy-500" />
                   </button>

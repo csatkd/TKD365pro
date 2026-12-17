@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { Search, X, RotateCcw, User, Building2, Star, Scale, Hash, Trophy, ChevronDown, Swords, Layers, Zap, CheckCircle2, Clock, AlertCircle, Users, MapPin, Filter, ShieldCheck, ShieldAlert, ShieldX, Eye, FileText, CreditCard, Stethoscope, Award, ChevronRight, XCircle } from 'lucide-react';
 import Icon from '../../components/ui/AppIcon';
+import EntityVisual from '@/components/EntityVisual';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -199,19 +200,7 @@ function ProfileModal({ athlete, onClose }: { athlete: Athlete; onClose: () => v
         <div className="p-6 space-y-6">
           {/* Identity */}
           <div className="flex items-start gap-4">
-            <div className="flex-shrink-0">
-              {athlete.profile_photo_url ? (
-                <img
-                  src={athlete.profile_photo_url}
-                  alt={`Photo de ${athlete.name}`}
-                  className="w-20 h-20 rounded-2xl object-cover border-2 border-slate-100"
-                />
-              ) : (
-                <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary-500 to-secondary-600 flex items-center justify-center border-2 border-slate-100">
-                  <span className="text-white font-bold text-2xl">{athlete.name.charAt(0).toUpperCase()}</span>
-                </div>
-              )}
-            </div>
+            <EntityVisual kind="athlete" name={athlete.name} imageUrl={athlete.profile_photo_url} className="h-20 w-20 shrink-0 border-2 border-slate-100" shape="square" />
             <div className="flex-1 min-w-0">
               <h3 className="text-xl font-bold text-slate-900">{athlete.name}</h3>
               <div className="flex items-center gap-1.5 mt-1">
@@ -365,19 +354,7 @@ function AthleteCard({
       <div className="p-5 flex-1">
         <div className="flex items-start gap-3">
           {/* Avatar */}
-          <div className="flex-shrink-0">
-            {athlete.profile_photo_url ? (
-              <img
-                src={athlete.profile_photo_url}
-                alt={`Photo de ${athlete.name}`}
-                className="w-12 h-12 rounded-xl object-cover border-2 border-slate-100"
-              />
-            ) : (
-              <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-secondary-600 flex items-center justify-center border-2 border-slate-100">
-                <span className="text-white font-bold text-base">{athlete.name.charAt(0).toUpperCase()}</span>
-              </div>
-            )}
-          </div>
+          <EntityVisual kind="athlete" name={athlete.name} imageUrl={athlete.profile_photo_url} className="h-12 w-12 shrink-0 border-2 border-slate-100" shape="square" />
 
           {/* Info */}
           <div className="flex-1 min-w-0">

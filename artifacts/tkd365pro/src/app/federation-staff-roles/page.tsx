@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -792,9 +793,7 @@ export default function FederationStaffRolesPage() {
                     return (
                       <div key={s.id} className="border border-[hsl(var(--border))] rounded-xl overflow-hidden">
                         <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 bg-white hover:bg-navy-50/40 transition-colors">
-                          <div className="w-8 sm:w-9 h-8 sm:h-9 rounded-full gradient-orange flex items-center justify-center shrink-0">
-                            <span className="text-white text-xs font-700">{s.full_name.charAt(0).toUpperCase()}</span>
-                          </div>
+                          <EntityVisual kind={getEntityVisualKind(s.role)} name={s.full_name} className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" shape="circle" />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                               <p className="text-sm font-700 text-navy-800 truncate">{s.full_name}</p>

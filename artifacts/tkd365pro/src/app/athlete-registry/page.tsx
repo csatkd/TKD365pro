@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -175,9 +176,7 @@ function AthleteDetailModal({ detail, onClose, showContact }: {
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-white">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow">
-              {athlete.name.charAt(0).toUpperCase()}
-            </div>
+            <EntityVisual kind="athlete" name={athlete.name} imageUrl={athlete.profile_photo_url} className="h-12 w-12 shrink-0 shadow" shape="circle" />
             <div>
               <h2 className="text-lg font-bold text-slate-900">{athlete.name}</h2>
               <div className="flex items-center gap-2 mt-0.5">
@@ -872,9 +871,7 @@ export default function AthleteRegistryPage() {
                       {/* Athlete */}
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white font-bold text-sm shrink-0">
-                            {athlete.name.charAt(0).toUpperCase()}
-                          </div>
+                          <EntityVisual kind="athlete" name={athlete.name} imageUrl={athlete.profile_photo_url} className="h-9 w-9 shrink-0" shape="circle" />
                           <div>
                             <p className="font-semibold text-slate-900">{athlete.name}</p>
                             <p className="text-xs text-slate-400 font-mono">{athlete.license_no}</p>

@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -577,9 +578,7 @@ function JudgeCard({ judge, expanded, editing, editForm, saving, onToggleExpand,
     <div className={`bg-[#161b22] border rounded-xl overflow-hidden transition-all ${expanded ? 'border-violet-500/40' : 'border-white/8 hover:border-white/15'}`}>
       {/* Card Header */}
       <div className="flex items-center gap-4 p-4 cursor-pointer" onClick={onToggleExpand}>
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-violet-500/30 to-indigo-600/30 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
-          <span className="text-sm font-bold text-violet-300">{judge.full_name.charAt(0).toUpperCase()}</span>
-        </div>
+        <EntityVisual kind="official" name={judge.full_name} className="h-10 w-10 shrink-0 border border-violet-500/20" shape="circle" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-white text-sm">{judge.full_name}</span>
@@ -705,9 +704,7 @@ function RefereeCard({ referee, expanded, onToggleExpand, onUpdateAvailability }
   return (
     <div className={`bg-[#161b22] border rounded-xl overflow-hidden transition-all ${expanded ? 'border-indigo-500/40' : 'border-white/8 hover:border-white/15'}`}>
       <div className="flex items-center gap-4 p-4 cursor-pointer" onClick={onToggleExpand}>
-        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500/30 to-blue-600/30 border border-indigo-500/20 flex items-center justify-center flex-shrink-0">
-          <span className="text-sm font-bold text-indigo-300">{name.charAt(0).toUpperCase()}</span>
-        </div>
+        <EntityVisual kind="referee" name={name} className="h-10 w-10 shrink-0 border border-indigo-500/20" shape="circle" />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-semibold text-white text-sm">{name}</span>

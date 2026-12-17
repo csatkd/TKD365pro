@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -620,9 +621,7 @@ export default function FederationStaffPage() {
                       <tr key={staff.id} className="hover:bg-navy-50/40 transition-colors">
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full gradient-orange flex items-center justify-center text-white text-sm font-700 shrink-0">
-                              {staff.full_name.charAt(0).toUpperCase()}
-                            </div>
+                            <EntityVisual kind={getEntityVisualKind(staff.role)} name={staff.full_name} className="h-9 w-9 shrink-0" shape="circle" />
                             <div>
                               <p className="text-sm font-600 text-navy-800">{staff.full_name}</p>
                               <p className="text-xs text-navy-400">{staff.position}</p>

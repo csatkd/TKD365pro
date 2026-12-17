@@ -9,6 +9,7 @@ import type { FederationRole } from '@/contexts/AuthContext';
 import { Trophy, Users, Building2, UserCheck, Plus, Search, X, Save, RefreshCw, Edit2, Trash2, Calendar, MapPin, Phone, Mail, UserPlus, ToggleLeft, ToggleRight } from 'lucide-react';
 import { validateCompetitionForm, validateMemberForm, validateClubForm } from '@/lib/validation';
 import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
+import EntityVisual from '@/components/EntityVisual';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -527,11 +528,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
     const { valid, errors } = validateClubForm({ name: form.name, code: form.code, phone: form.phone, email: form.email });
     if (!valid) { setFormErrors(errors); error('Veuillez corriger les erreurs dans le formulaire.'); return; }
     const logoUrl = form.logo_url.trim();
-    if (!club && !logoUrl) {
-      setFormErrors({ logo_url: 'Le logo est obligatoire pour créer un club.' });
-      error('Ajoutez le logo du club avant de continuer.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       setFormErrors({ logo_url: 'Saisissez une URL d’image HTTP ou HTTPS valide.' });
       error('Le lien du logo doit être une URL HTTP ou HTTPS valide.');
@@ -544,7 +540,9 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
         name: form.name.trim(), code: form.code.trim().toUpperCase(),
         ligue_id: form.ligue_id || null, president: form.president.trim() || null,
         phone: form.phone.trim() || null, email: form.email.trim() || null,
-        address: form.address.trim() || null, logo_url: logoUrl || null, status: form.status,
+        address: form.address.trim() || null,
+        ...(logoUrl ? { logo_url: logoUrl } : {}),
+        status: form.status,
         updated_at: new Date().toISOString(),
       };
       if (club) {
@@ -628,7 +626,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: {
                 entityType="club"
                 value={form.logo_url}
                 onChange={value => set('logo_url', value)}
-                required={!club}
                 error={formErrors.logo_url}
                 disabled={saving}
               />
@@ -722,13 +719,27 @@ export default function CompetitionRegistrationHub() {
   const fetchClubs = useCallback(async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const resultWithLogo = await supabase
         .from('clubs')
         .select('id, name, code, ligue_id, president, phone, email, address, logo_url, status, created_at')
         .order('name', { ascending: true })
         .limit(200);
+      const missingLogoColumn = resultWithLogo.error &&
+        (resultWithLogo.error.code === '42703' ||
+          (resultWithLogo.error.message.includes('logo_url') && /column|schema cache|does not exist/i.test(resultWithLogo.error.message)));
+      let error = resultWithLogo.error;
+      let clubsData = (resultWithLogo.data || []) as Club[];
+      if (missingLogoColumn) {
+        const resultWithoutLogo = await supabase
+          .from('clubs')
+          .select('id, name, code, ligue_id, president, phone, email, address, status, created_at')
+          .order('name', { ascending: true })
+          .limit(200);
+        error = resultWithoutLogo.error;
+        clubsData = (resultWithoutLogo.data || []) as Club[];
+      }
       if (error) throw error;
-      setClubs(data || []);
+      setClubs(clubsData);
     } catch (e: any) { toastError(e?.message || 'Erreur chargement clubs'); }
     finally { setLoading(false); }
   }, []);
@@ -1032,11 +1043,7 @@ export default function CompetitionRegistrationHub() {
                           <div key={club.id} className="border border-navy-100 rounded-xl p-4 hover:border-secondary-200 hover:shadow-sm transition-all bg-white group">
                             <div className="flex items-start justify-between gap-2">
                               <div className="flex flex-1 min-w-0 items-start gap-3">
-                                <div className="w-10 h-10 shrink-0 overflow-hidden rounded-xl border border-navy-100 bg-secondary-50 flex items-center justify-center">
-                                  {club.logo_url
-                                    ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full object-contain" />
-                                    : <Building2 size={16} className="text-secondary-600" />}
-                                </div>
+                                <EntityVisual kind="club" name={club.name} imageUrl={club.logo_url} className="h-10 w-10 shrink-0 border border-navy-100 bg-secondary-50" />
                                 <div className="min-w-0">
                                 <div className="flex items-center gap-2 mb-1">
                                   <span className="text-xs font-700 text-navy-400 font-mono">{club.code}</span>

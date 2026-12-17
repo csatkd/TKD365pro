@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import OrganizationLogoField from '@/components/OrganizationLogoField';
+import EntityVisual from '@/components/EntityVisual';
 import { Users, DollarSign, ClipboardList, BarChart2, Search, RefreshCw, CheckCircle2, Clock, XCircle, TrendingUp, Shield, Filter, Building2, Pencil, Save, X, Plus, Trash2, Phone, Mail, MapPin, Calendar, Award, FileText,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -356,7 +357,7 @@ export default function ClubManagerPage() {
         phone: profileDraft.phone,
         email: profileDraft.email,
         website: profileDraft.website,
-        logo_url: profileDraft.logo_url || null,
+        ...(profileDraft.logo_url ? { logo_url: profileDraft.logo_url } : {}),
         founded_year: profileDraft.founded_year,
         president_name: profileDraft.president_name,
         coach_name: profileDraft.coach_name,
@@ -601,8 +602,8 @@ export default function ClubManagerPage() {
             <div className="p-4 sm:p-6">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="text-base font-700 text-navy-800 flex items-center gap-2">
-                  {clubProfile?.logo_url
-                    ? <img src={clubProfile.logo_url} alt={`Logo ${clubProfile.name}`} className="h-7 w-7 rounded-lg border border-navy-100 object-contain" />
+                  {clubProfile
+                    ? <EntityVisual kind="club" name={clubProfile.name} imageUrl={clubProfile.logo_url} className="h-7 w-7 border border-navy-100" />
                     : <Building2 size={16} className="text-primary-500" />}
                   Profil du Club
                 </h2>

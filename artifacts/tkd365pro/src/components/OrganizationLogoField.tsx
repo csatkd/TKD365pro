@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
-import { ImagePlus, Link2, LoaderCircle, Upload } from 'lucide-react';
+import { Link2, LoaderCircle, Upload } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import EntityVisual from '@/components/EntityVisual';
 
 export type OrganizationType = 'club' | 'ligue';
 
@@ -87,11 +88,12 @@ export default function OrganizationLogoField({
       <div className="rounded-xl border border-navy-200 p-3 space-y-3">
         <div className="flex items-center gap-3">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-navy-100 bg-navy-50 flex items-center justify-center">
-            {value && isValidOrganizationLogoUrl(value) ? (
-              <img src={value} alt={`Aperçu du logo ${entityLabel}`} className="h-full w-full object-contain" />
-            ) : (
-              <ImagePlus size={22} className="text-navy-300" aria-hidden="true" />
-            )}
+            <EntityVisual
+              kind={entityType === 'club' ? 'club' : 'league'}
+              name={entityType === 'club' ? 'Club' : 'Ligue'}
+              imageUrl={isValidOrganizationLogoUrl(value) ? value : null}
+              className="h-full w-full"
+            />
           </div>
           <div className="min-w-0 flex-1">
             <label

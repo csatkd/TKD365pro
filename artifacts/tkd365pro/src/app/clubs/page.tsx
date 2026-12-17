@@ -8,6 +8,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
+import EntityVisual from '@/components/EntityVisual';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -554,11 +555,7 @@ export default function ClubsPage() {
                             >
                               {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                             </button>
-                            <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-blue-100 bg-white flex items-center justify-center">
-                              {ligue.logo_url
-                                ? <img src={ligue.logo_url} alt={`Logo ${ligue.name}`} className="h-full w-full object-contain" />
-                                : <Globe size={18} className="text-blue-500" />}
-                            </div>
+                            <EntityVisual kind="league" name={ligue.name} imageUrl={ligue.logo_url} className="h-10 w-10 shrink-0 border border-blue-100 bg-white" />
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <h3 className="font-700 text-navy-800 text-base">{ligue.name}</h3>
@@ -762,11 +759,7 @@ function ClubCard({ club, perms, compact = false, onView, onEdit, onArchive, onM
     <div className="bg-white border border-navy-100 rounded-xl p-4 hover:border-primary-200 hover:shadow-md transition-all duration-200 group">
       <div className="flex items-start justify-between gap-2 mb-3">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-navy-100 bg-primary-50 flex items-center justify-center">
-            {club.logo_url
-              ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full object-contain" />
-              : <Building2 size={16} className="text-primary-600" />}
-          </div>
+          <EntityVisual kind="club" name={club.name} imageUrl={club.logo_url} className="h-10 w-10 shrink-0" />
           <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-700 text-navy-800 text-sm leading-tight">{club.name}</h3>
@@ -850,11 +843,7 @@ function ClubRow({ club, perms, onView, onEdit, onArchive, onManage }: ClubCardP
 
   return (
     <div className="flex items-center gap-4 bg-white border border-navy-100 rounded-xl px-4 py-3 hover:border-primary-200 hover:shadow-sm transition-all group">
-      <div className="w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center shrink-0">
-        {club.logo_url
-          ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full rounded-lg object-contain" />
-          : <Building2 size={15} className="text-primary-600" />}
-      </div>
+      <EntityVisual kind="club" name={club.name} imageUrl={club.logo_url} className="h-8 w-8 rounded-lg" shape="square" />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-600 text-navy-800 text-sm">{club.name}</span>
@@ -1114,8 +1103,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Le nom est requis.';
     if (!form.code.trim()) errs.code = 'Le code est requis.';
-    if (!form.logo_url.trim()) errs.logo_url = `Le logo est obligatoire pour créer un ${isClub ? 'club' : 'ligue'}.`;
-    else if (!isValidOrganizationLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
+    if (form.logo_url.trim() && !isValidOrganizationLogoUrl(form.logo_url.trim())) errs.logo_url = 'Saisissez une URL d’image HTTP ou HTTPS valide.';
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       errs.email = 'Email invalide.';
     }
@@ -1141,7 +1129,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
         email: form.email.trim(),
         address: form.address.trim(),
         status: 'actif',
-        logo_url: form.logo_url.trim(),
+        ...(form.logo_url.trim() ? { logo_url: form.logo_url.trim() } : {}),
       });
       err = insertErr;
     } else {
@@ -1154,7 +1142,7 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
         email: form.email.trim(),
         address: form.address.trim(),
         status: 'actif',
-        logo_url: form.logo_url.trim(),
+        logo_url: form.logo_url.trim() || null,
       });
       err = insertErr;
     }
@@ -1224,7 +1212,6 @@ function CreateModal({ level, ligues, onClose, onSaved }: {
                 setForm(f => ({ ...f, logo_url: value }));
                 setFieldErrors(fe => ({ ...fe, logo_url: '' }));
               }}
-              required
               error={fieldErrors.logo_url}
               disabled={saving}
           />
@@ -1299,7 +1286,7 @@ function ManageClubModal({ club, onClose, onSaved }: { club: ClubEntry; onClose:
         email: form.email.trim(),
         address: form.address.trim(),
         president: form.president.trim(),
-        logo_url: form.logo_url.trim() || null,
+        ...(form.logo_url.trim() ? { logo_url: form.logo_url.trim() } : {}),
       })
       .eq('id', club.id);
     setSaving(false);

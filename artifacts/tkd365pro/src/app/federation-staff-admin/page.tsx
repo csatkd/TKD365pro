@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -450,9 +451,7 @@ function AccountsTab() {
               <div key={acc.id} className="bg-white rounded-xl border border-navy-100 overflow-hidden">
                 <div className="flex items-center gap-3 px-4 py-3">
                   {/* Avatar */}
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-100 to-primary-200 flex items-center justify-center flex-shrink-0">
-                    <span className="text-sm font-700 text-primary-700">{acc.full_name?.charAt(0)?.toUpperCase() || '?'}</span>
-                  </div>
+                  <EntityVisual kind={getEntityVisualKind(acc.role)} name={acc.full_name || ''} className="h-9 w-9 shrink-0" shape="circle" />
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">

@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
@@ -740,11 +741,7 @@ export default function SuperAdminStaffPage() {
                   <div key={account.id} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_120px_100px_100px_120px] gap-4 px-5 py-4 hover:bg-navy-50/20 transition-colors items-center">
                     {/* Name / Email */}
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-primary-100 flex items-center justify-center flex-shrink-0">
-                        <span className="text-sm font-700 text-primary-700">
-                          {account.fullName.charAt(0).toUpperCase()}
-                        </span>
-                      </div>
+                      <EntityVisual kind={getEntityVisualKind(account.role)} name={account.fullName} className="h-9 w-9 shrink-0" shape="square" />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="text-sm font-700 text-navy-800 truncate">{account.fullName}</p>

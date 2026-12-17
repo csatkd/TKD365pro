@@ -5,6 +5,7 @@ import { Building2, ExternalLink, MapPin, Search } from 'lucide-react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import EntityVisual from '@/components/EntityVisual';
 
 interface ClubRecord {
   id: string;
@@ -12,7 +13,7 @@ interface ClubRecord {
   code: string | null;
   city: string | null;
   ligue_name: string | null;
-  logo_url: string | null;
+  logo_url?: string | null;
 }
 
 export default function ClubsDirectoryPage() {
@@ -25,17 +26,32 @@ export default function ClubsDirectoryPage() {
     let active = true;
 
     async function loadClubs() {
-      const { data, error } = await createClient()
+      const supabase = createClient();
+      const resultWithLogo = await supabase
         .from('clubs')
         .select('id,name,code,city,ligue_name,logo_url')
         .eq('status', 'actif')
         .order('name');
+      const missingLogoColumn = resultWithLogo.error &&
+        (resultWithLogo.error.code === '42703' ||
+          (resultWithLogo.error.message.includes('logo_url') && /column|schema cache|does not exist/i.test(resultWithLogo.error.message)));
+      let error = resultWithLogo.error;
+      let clubsData = (resultWithLogo.data ?? []) as ClubRecord[];
+      if (missingLogoColumn) {
+        const resultWithoutLogo = await supabase
+          .from('clubs')
+          .select('id,name,code,city,ligue_name')
+          .eq('status', 'actif')
+          .order('name');
+        error = resultWithoutLogo.error;
+        clubsData = (resultWithoutLogo.data ?? []) as ClubRecord[];
+      }
 
       if (!active) return;
       if (error) {
         setFailed(true);
       } else {
-        setClubs((data ?? []) as ClubRecord[]);
+        setClubs(clubsData);
       }
       setLoading(false);
     }
@@ -116,11 +132,7 @@ export default function ClubsDirectoryPage() {
             {filteredClubs.map((club) => (
               <li key={club.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                    {club.logo_url
-                      ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full object-contain" />
-                      : <Building2 size={18} className="text-slate-400" />}
-                  </div>
+                  <EntityVisual kind="club" name={club.name} imageUrl={club.logo_url} className="h-12 w-12 shrink-0 border border-slate-200 bg-slate-50" />
                   <div className="min-w-0">
                     <h2 className="font-semibold text-slate-900">{club.name}</h2>
                     {club.code && <p className="mt-1 text-xs text-slate-500">Code : {club.code}</p>}

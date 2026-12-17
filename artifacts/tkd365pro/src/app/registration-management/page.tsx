@@ -10,6 +10,7 @@ import { Building2, Users, MapPin, Plus, Search, X, Save, RefreshCw, Edit2, Chec
 import Icon from '@/components/ui/AppIcon';
 import { validateLigueForm, validateClubForm, validateMemberForm } from '@/lib/validation';
 import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ interface Athlete {
   club_name?: string;
   ligue_id: string | null;
   ligue_name?: string;
+  avatar_url?: string | null;
   is_active: boolean;
   created_at: string;
 }
@@ -161,11 +163,6 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
     const { valid, errors } = validateLigueForm({ name: form.name, code: form.code, phone: form.phone, email: form.email });
     if (!valid) { setFormErrors(errors); error('Veuillez corriger les erreurs dans le formulaire.'); return; }
     const logoUrl = form.logo_url.trim();
-    if (!ligue && !logoUrl) {
-      setFormErrors({ logo_url: 'Le logo est obligatoire pour créer une ligue.' });
-      error('Ajoutez le logo de la ligue avant de continuer.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       setFormErrors({ logo_url: 'Saisissez une URL d’image HTTP ou HTTPS valide.' });
       error('Le lien du logo doit être une URL HTTP ou HTTPS valide.');
@@ -249,7 +246,6 @@ function LigueModal({ ligue, onClose, onSaved }: { ligue: Ligue | null; onClose:
                 entityType="ligue"
                 value={form.logo_url}
                 onChange={value => set('logo_url', value)}
-                required={!ligue}
                 error={formErrors.logo_url}
                 disabled={saving}
               />
@@ -298,11 +294,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: { club: Club | null; ligu
     const { valid, errors } = validateClubForm({ name: form.name, code: form.code, phone: form.phone, email: form.email, founded: form.founded });
     if (!valid) { setFormErrors(errors); error('Veuillez corriger les erreurs dans le formulaire.'); return; }
     const logoUrl = form.logo_url.trim();
-    if (!club && !logoUrl) {
-      setFormErrors({ logo_url: 'Le logo est obligatoire pour créer un club.' });
-      error('Ajoutez le logo du club avant de continuer.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       setFormErrors({ logo_url: 'Saisissez une URL d’image HTTP ou HTTPS valide.' });
       error('Le lien du logo doit être une URL HTTP ou HTTPS valide.');
@@ -316,7 +307,8 @@ function ClubModal({ club, ligues, onClose, onSaved }: { club: Club | null; ligu
         name: form.name.trim(), code: form.code.trim().toUpperCase(),
         ligue_id: form.ligue_id || null, ligue_name: selectedLigue?.name || '',
         president: form.president.trim(), phone: form.phone.trim(),
-        email: form.email.trim(), address: form.address.trim(), logo_url: logoUrl || null,
+        email: form.email.trim(), address: form.address.trim(),
+        ...(logoUrl ? { logo_url: logoUrl } : {}),
         founded: form.founded.trim(), disciplines: form.disciplines,
         status: form.status, updated_at: new Date().toISOString(),
       };
@@ -391,7 +383,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: { club: Club | null; ligu
                 entityType="club"
                 value={form.logo_url}
                 onChange={value => set('logo_url', value)}
-                required={!club}
                 error={formErrors.logo_url}
                 disabled={saving}
               />
@@ -800,9 +791,7 @@ export default function RegistrationManagementPage() {
                   <div key={ligue.id} className="bg-white rounded-xl border border-navy-100 p-5 hover:shadow-md transition-shadow">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-                          <MapPin size={16} className="text-blue-600" />
-                        </div>
+                        <EntityVisual kind="league" name={ligue.name} imageUrl={ligue.logo_url} className="h-9 w-9 shrink-0" shape="square" />
                         <div>
                           <h3 className="text-sm font-700 text-navy-900 leading-tight">{ligue.name}</h3>
                           <span className="text-xs text-navy-400 font-500">{ligue.code}</span>
@@ -846,11 +835,7 @@ export default function RegistrationManagementPage() {
                   <div key={club.id} className="bg-white rounded-xl border border-navy-100 p-5 hover:shadow-md transition-shadow">
                     <div className="flex items-start justify-between mb-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-9 h-9 rounded-lg bg-secondary-100 flex items-center justify-center shrink-0">
-                          {club.logo_url
-                            ? <img src={club.logo_url} alt={`Logo ${club.name}`} className="h-full w-full rounded-lg object-contain bg-white" />
-                            : <Building2 size={16} className="text-secondary-600" />}
-                        </div>
+                        <EntityVisual kind="club" name={club.name} imageUrl={club.logo_url} className="h-9 w-9 shrink-0" shape="square" />
                         <div>
                           <h3 className="text-sm font-700 text-navy-900 leading-tight">{club.name}</h3>
                           <span className="text-xs text-navy-400 font-500">{club.code}</span>
@@ -909,9 +894,12 @@ export default function RegistrationManagementPage() {
                     {filteredAthletes.map(athlete => (
                       <tr key={athlete.id} className="hover:bg-navy-50/50 transition-colors">
                         <td className="px-4 py-3">
-                          <div>
-                            <p className="font-600 text-navy-900 text-sm">{athlete.full_name}</p>
-                            <p className="text-xs text-navy-400">{athlete.email}</p>
+                          <div className="flex items-center gap-2.5">
+                            <EntityVisual kind={getEntityVisualKind(athlete.role)} name={athlete.full_name} imageUrl={athlete.avatar_url} className="h-8 w-8 shrink-0" shape="circle" />
+                            <div>
+                              <p className="font-600 text-navy-900 text-sm">{athlete.full_name}</p>
+                              <p className="text-xs text-navy-400">{athlete.email}</p>
+                            </div>
                           </div>
                         </td>
                         <td className="px-4 py-3 hidden sm:table-cell">

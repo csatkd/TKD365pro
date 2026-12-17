@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -469,9 +470,7 @@ export default function FederationStaffAccountManagementPage() {
                       {/* Row */}
                       <div className="flex items-center gap-3 px-4 py-3">
                         {/* Avatar */}
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold ${rc.bg} ${rc.color} border ${rc.border} flex-shrink-0`}>
-                          {account.full_name.charAt(0).toUpperCase()}
-                        </div>
+                        <EntityVisual kind={getEntityVisualKind(account.role)} name={account.full_name} className="h-9 w-9 shrink-0 border border-white" shape="circle" />
 
                         {/* Info */}
                         <div className="flex-1 min-w-0">

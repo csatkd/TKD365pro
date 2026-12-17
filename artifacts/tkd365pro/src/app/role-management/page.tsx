@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -178,9 +179,7 @@ function EditUserRoleModal({ user, onClose, onSuccess }: EditUserRoleModalProps)
         </div>
         <div className="p-6 space-y-4">
           <div className="flex items-center gap-3 p-3 bg-navy-50 rounded-xl">
-            <div className="w-9 h-9 rounded-full gradient-orange flex items-center justify-center text-white text-sm font-700 shrink-0">
-              {user.full_name?.charAt(0)?.toUpperCase() || '?'}
-            </div>
+            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.full_name || ''} className="h-9 w-9 shrink-0" shape="circle" />
             <div>
               <p className="text-sm font-600 text-navy-800">{user.full_name}</p>
               <p className="text-xs text-navy-400">{user.email}</p>
@@ -350,9 +349,7 @@ function RoleAssignmentForm({ users, onSuccess }: RoleAssignmentFormProps) {
           </select>
           {selectedUser && (
             <div className="mt-2 flex items-center gap-2 px-3 py-2 bg-primary-50 border border-primary-200 rounded-xl">
-              <div className="w-7 h-7 rounded-full gradient-orange flex items-center justify-center text-white text-xs font-700 shrink-0">
-                {selectedUser.full_name?.charAt(0)?.toUpperCase() || '?'}
-              </div>
+              <EntityVisual kind={getEntityVisualKind(selectedUser.role)} name={selectedUser.full_name || ''} className="h-7 w-7 shrink-0" shape="circle" />
               <div>
                 <p className="text-xs font-600 text-navy-800">{selectedUser.full_name}</p>
                 <p className="text-xs text-navy-500">Rôle actuel : <span className="font-600">{ROLE_OPTIONS.find(r => r.value === selectedUser.role)?.label}</span></p>
@@ -1033,9 +1030,7 @@ export default function RoleManagementPage() {
                           <tr key={u.id} className="border-b border-navy-50 hover:bg-navy-50/30 transition-colors">
                             <td className="px-6 py-3.5">
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-full gradient-orange flex items-center justify-center text-white text-xs font-700 shrink-0">
-                                  {u.full_name?.charAt(0)?.toUpperCase() || '?'}
-                                </div>
+                                <EntityVisual kind={getEntityVisualKind(u.role)} name={u.full_name || ''} className="h-8 w-8 shrink-0" shape="circle" />
                                 <div>
                                   <p className="text-sm font-600 text-navy-800">{u.full_name}</p>
                                   <p className="text-xs text-navy-400">{u.email}</p>

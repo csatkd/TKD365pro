@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -229,9 +230,7 @@ function EditRoleModal({ user, onClose, onSuccess }: EditRoleModalProps) {
         </div>
         <div className="p-6 space-y-4">
           <div className="flex items-center gap-3 p-3 bg-navy-50 rounded-xl">
-            <div className="w-9 h-9 rounded-full gradient-orange flex items-center justify-center text-white text-sm font-700 shrink-0">
-              {user.fullName.charAt(0).toUpperCase()}
-            </div>
+            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName} className="h-9 w-9 shrink-0" shape="circle" />
             <div>
               <p className="text-sm font-600 text-navy-800">{user.fullName}</p>
               <p className="text-xs text-navy-400">{user.email}</p>
@@ -556,9 +555,7 @@ export default function AdminUsersPage() {
                       <tr key={user.id} className="hover:bg-navy-50/40 transition-colors group">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full gradient-orange flex items-center justify-center text-white text-xs font-700 shrink-0">
-                              {user.fullName.charAt(0).toUpperCase()}
-                            </div>
+                            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.fullName} className="h-8 w-8 shrink-0" shape="circle" />
                             <div>
                               <p className="font-600 text-navy-800 leading-tight">{user.fullName}</p>
                               <p className="text-xs text-navy-400">{user.email}</p>

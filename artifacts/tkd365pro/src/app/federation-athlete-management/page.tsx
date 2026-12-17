@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { Users, Plus, Pencil, Trash2, Eye, Search, X, Save, CheckCircle2, Clock, AlertCircle, Shield, Calendar, Hash, Award, Download, RefreshCw, UserCheck, BarChart2, ChevronDown, ShieldCheck, ShieldX, ShieldAlert, FileText, CheckSquare, Square, Minus, AlertTriangle, Ban, RotateCcw, SlidersHorizontal, Building2, ClipboardList, TrendingUp, XCircle, Smartphone, CreditCard, RotateCw  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -173,9 +174,7 @@ function AthleteDetailModal({ athlete, onClose, onEdit, onDelete, onRenew }: Det
         {/* Header */}
         <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
-              {athlete.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-            </div>
+            <EntityVisual kind="athlete" name={athlete.name} className="h-11 w-11 shrink-0" shape="square" />
             <div>
               <h2 className="text-base font-bold text-gray-900">{athlete.name}</h2>
               <div className="flex items-center gap-2 mt-0.5 flex-wrap">
@@ -1549,9 +1548,7 @@ export default function FederationAthleteManagementPage() {
                         {/* Athlete */}
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-white font-bold text-xs shrink-0">
-                              {athlete.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-                            </div>
+                            <EntityVisual kind="athlete" name={athlete.name} className="h-9 w-9 shrink-0" shape="square" />
                             <div>
                               <p className="text-sm font-semibold text-gray-900">{athlete.name}</p>
                               <p className="text-xs text-gray-400 font-mono">{athlete.licenseNo || '—'}</p>

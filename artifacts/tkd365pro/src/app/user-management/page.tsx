@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Users, Plus, Edit2, Trash2, X, Save, Search, Shield, CheckCircle2, Clock, UserCheck, UserX, Mail, Phone, Building2, Lock, Unlock, RefreshCw, ChevronDown, Eye, EyeOff, Key, AlertCircle,  } from 'lucide-react';
@@ -451,9 +452,7 @@ export default function UserManagementPage() {
                       <tr key={user.id} className="border-b border-navy-50 hover:bg-navy-50/40 transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-700 text-sm shrink-0">
-                              {user.full_name?.charAt(0)?.toUpperCase() ?? '?'}
-                            </div>
+                            <EntityVisual kind={getEntityVisualKind(user.role)} name={user.full_name || ''} className="h-8 w-8 shrink-0" shape="circle" />
                             <div>
                               <div className="font-600 text-navy-800">{user.full_name ?? '—'}</div>
                               <div className="text-xs text-navy-400 sm:hidden">{user.email}</div>

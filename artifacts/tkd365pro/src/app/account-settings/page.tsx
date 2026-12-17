@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -355,7 +356,6 @@ export default function AccountSettingsPage() {
 
   const roleKey = profile?.role || 'athlete';
   const roleColor = ROLE_COLORS[roleKey] || ROLE_COLORS.athlete;
-  const initials = profile?.fullName?.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() || '?';
 
   const SaveButton = ({ onClick }: { onClick: () => void }) => (
     <button
@@ -396,9 +396,7 @@ export default function AccountSettingsPage() {
             {/* Avatar card */}
             <div className="bg-white rounded-2xl border border-navy-100 p-5 card-shadow-sm">
               <div className="flex flex-col items-center text-center gap-3">
-                <div className="w-16 h-16 rounded-full gradient-orange flex items-center justify-center text-white text-xl font-800 shrink-0">
-                  {initials}
-                </div>
+                <EntityVisual kind={getEntityVisualKind(roleKey)} name={profile?.fullName || ''} className="h-16 w-16 shrink-0" shape="circle" />
                 <div className="min-w-0 w-full">
                   <p className="text-sm font-700 text-navy-900 truncate">{profile?.fullName || '—'}</p>
                   <p className="text-xs text-navy-500 truncate mt-0.5">{profile?.email || user?.email || '—'}</p>

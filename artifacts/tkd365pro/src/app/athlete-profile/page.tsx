@@ -6,6 +6,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 
 import { User, Phone, Mail, MapPin, Shield, Award, Building2, Search, Save, Plus, Trash2, ChevronDown, ChevronUp, Calendar, AlertCircle, CheckCircle2, Edit2, X, ArrowLeftRight, Trophy, Target, BarChart2, Clock, Medal, TrendingUp, Camera, FileText, Upload, Download } from 'lucide-react';
+import EntityVisual from '@/components/EntityVisual';
 
 
 
@@ -1266,15 +1267,7 @@ export default function AthleteProfilePage() {
                         <p className="text-xs font-600 text-navy-500 uppercase tracking-wider mb-3">Photo de Profil</p>
                         <div className="flex items-start gap-4">
                           <div className="w-24 h-24 rounded-xl border-2 border-navy-200 overflow-hidden bg-navy-50 flex items-center justify-center shrink-0">
-                            {selectedAthlete.profile_photo_url ? (
-                              <img
-                                src={selectedAthlete.profile_photo_url}
-                                alt={`Photo de profil de ${selectedAthlete.name}`}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <User size={32} className="text-navy-300" />
-                            )}
+                            <EntityVisual kind="athlete" name={selectedAthlete.name} imageUrl={selectedAthlete.profile_photo_url} className="h-full w-full" shape="square" />
                           </div>
                           {canEdit && (
                             <div className="flex flex-col gap-2">

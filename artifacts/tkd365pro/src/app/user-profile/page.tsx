@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -378,17 +379,12 @@ export default function UserProfilePage() {
               {/* Avatar Card */}
               <div className="bg-white rounded-2xl border border-border p-6 flex flex-col items-center gap-4">
                 <div className="relative">
-                  <div className="w-24 h-24 rounded-full overflow-hidden bg-navy-100 flex items-center justify-center ring-4 ring-primary-100">
-                    {avatarPreview ? (
-                      <img
-                        src={avatarPreview}
-                        alt="Photo de profil de l'utilisateur"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <User size={40} className="text-navy-400" />
-                    )}
-                  </div>
+                  <EntityVisual
+                    kind={getEntityVisualKind(profile?.role)}
+                    name={profileForm.full_name || profile?.email || ''}
+                    imageUrl={avatarPreview}
+                    className="h-24 w-24 ring-4 ring-primary-100"
+                  />
                   <button
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingAvatar}

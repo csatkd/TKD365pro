@@ -7,6 +7,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Building2, Plus, Search, X, RefreshCw, Edit2, Ban, CheckCircle2, Save, ChevronDown, Filter, Users, Phone, Mail, MapPin, Globe, Shield, Bookmark, BookmarkCheck, Link2 } from 'lucide-react';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
 import OrganizationLogoField, { isValidOrganizationLogoUrl } from '@/components/OrganizationLogoField';
+import EntityVisual from '@/components/EntityVisual';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -149,10 +150,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
       return;
     }
     const logoUrl = form.logo_url.trim();
-    if (!isEdit && !logoUrl) {
-      error('Le logo est obligatoire pour créer un club.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       error('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
@@ -169,7 +166,7 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
         phone: form.phone.trim(),
         email: form.email.trim(),
         address: form.address.trim(),
-        logo_url: logoUrl || null,
+        ...(logoUrl ? { logo_url: logoUrl } : {}),
         founded: form.founded.trim(),
         disciplines: form.disciplines,
         status: form.status,
@@ -236,7 +233,6 @@ function ClubModal({ club, ligues, onClose, onSaved }: ClubModalProps) {
                   entityType="club"
                   value={form.logo_url}
                   onChange={(value) => setForm((current) => ({ ...current, logo_url: value }))}
-                  required={!isEdit}
                   disabled={saving}
                 />
               </div>
@@ -360,10 +356,6 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
       return;
     }
     const logoUrl = form.logo_url.trim();
-    if (!isEdit && !logoUrl) {
-      error('Le logo est obligatoire pour créer une ligue.');
-      return;
-    }
     if (logoUrl && !isValidOrganizationLogoUrl(logoUrl)) {
       error('Le logo doit être une image accessible par une URL HTTP ou HTTPS.');
       return;
@@ -481,7 +473,6 @@ function LigueModal({ ligue, onClose, onSaved }: LigueModalProps) {
             entityType="ligue"
             value={form.logo_url}
             onChange={(value) => setForm((current) => ({ ...current, logo_url: value }))}
-            required={!isEdit}
             disabled={saving}
           />
         </div>
@@ -913,11 +904,7 @@ export default function SuperAdminClubsPage() {
                           <tr key={c.id} className={`hover:bg-navy-50/40 transition-colors ${c.status !== 'actif' ? 'opacity-70' : ''}`}>
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
-                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${c.status === 'actif' ? 'gradient-orange' : 'bg-navy-200'}`}>
-                                  {c.logo_url
-                                    ? <img src={c.logo_url} alt={`Logo ${c.name}`} className="h-full w-full rounded-xl object-contain bg-white" />
-                                    : <Building2 size={16} className="text-white" />}
-                                </div>
+                                <EntityVisual kind="club" name={c.name} imageUrl={c.logo_url} className="h-9 w-9 shrink-0" />
                                 <div className="min-w-0">
                                   <p className="text-sm font-600 text-navy-800 truncate">{c.name}</p>
                                   <p className="text-xs font-mono text-navy-400">{c.code}</p>
@@ -990,11 +977,7 @@ export default function SuperAdminClubsPage() {
                       <div key={c.id} className={`p-4 ${c.status !== 'actif' ? 'opacity-70' : ''}`}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${c.status === 'actif' ? 'gradient-orange' : 'bg-navy-200'}`}>
-                              {c.logo_url
-                                ? <img src={c.logo_url} alt={`Logo ${c.name}`} className="h-full w-full rounded-xl object-contain bg-white" />
-                                : <Building2 size={16} className="text-white" />}
-                            </div>
+                            <EntityVisual kind="club" name={c.name} imageUrl={c.logo_url} className="h-10 w-10 shrink-0" />
                             <div className="min-w-0">
                               <p className="text-sm font-600 text-navy-800 truncate">{c.name}</p>
                               <p className="text-xs font-mono text-navy-400">{c.code}</p>
@@ -1063,11 +1046,7 @@ export default function SuperAdminClubsPage() {
                           <tr key={l.id} className={`hover:bg-navy-50/40 transition-colors ${l.status !== 'actif' ? 'opacity-70' : ''}`}>
                             <td className="px-5 py-4">
                               <div className="flex items-center gap-3">
-                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${l.status === 'actif' ? 'bg-blue-500' : 'bg-navy-200'}`}>
-                                  {l.logo_url
-                                    ? <img src={l.logo_url} alt={`Logo ${l.name}`} className="h-full w-full rounded-xl bg-white object-contain" />
-                                    : <Globe size={16} className="text-white" />}
-                                </div>
+                                <EntityVisual kind="league" name={l.name} imageUrl={l.logo_url} className="h-9 w-9 shrink-0" />
                                 <div>
                                   <p className="text-sm font-600 text-navy-800">{l.name}</p>
                                   <p className="text-xs font-mono text-navy-400">{l.code}</p>
@@ -1126,11 +1105,7 @@ export default function SuperAdminClubsPage() {
                       <div key={l.id} className={`p-4 ${l.status !== 'actif' ? 'opacity-70' : ''}`}>
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${l.status === 'actif' ? 'bg-blue-500' : 'bg-navy-200'}`}>
-                              {l.logo_url
-                                ? <img src={l.logo_url} alt={`Logo ${l.name}`} className="h-full w-full rounded-xl bg-white object-contain" />
-                                : <Globe size={16} className="text-white" />}
-                            </div>
+                            <EntityVisual kind="league" name={l.name} imageUrl={l.logo_url} className="h-10 w-10 shrink-0" />
                             <div className="min-w-0">
                               <p className="text-sm font-600 text-navy-800 truncate">{l.name}</p>
                               <p className="text-xs font-mono text-navy-400">{l.code} · {l.region}</p>

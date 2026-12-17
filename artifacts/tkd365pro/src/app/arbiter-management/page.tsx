@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import EntityVisual from '@/components/EntityVisual';
 import { Shield, Plus, Search, X, CheckCircle2, AlertCircle, Edit2, Trash2, Loader2, RefreshCw, Star, Calendar, Users, ClipboardList, MapPin, Clock, BarChart2, Check, XCircle, AlertTriangle, Filter } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -1310,9 +1311,7 @@ export default function ArbiterManagementPage() {
                             <div key={arbiter.id} className={`bg-slate-50 border rounded-2xl p-5 hover:shadow-sm transition-all ${hasActiveConflict ? 'border-red-300 bg-red-50' : 'border-slate-200 hover:border-[#1e3a5f]/30'}`}>
                               <div className="flex items-start justify-between mb-3">
                                 <div className="flex items-center gap-3">
-                                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1e3a5f] to-[#2d5a8e] flex items-center justify-center text-white font-bold text-sm">
-                                    {arbiter.full_name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
-                                  </div>
+                                  <EntityVisual kind="referee" name={arbiter.full_name} className="h-10 w-10 shrink-0" shape="square" />
                                   <div>
                                     <p className="font-semibold text-slate-800 text-sm">{arbiter.full_name}</p>
                                     {arbiter.certification_level && (
