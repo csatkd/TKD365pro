@@ -114,6 +114,16 @@ const STATUS_CONFIG = {
   cancelled: { label: 'Annulé', color: 'text-red-700', bg: 'bg-red-100', icon: X },
 };
 
+function getSlotStatusConfig(slot: MatchSlot) {
+  if (slot.slot_status === 'cancelled' && slot.notes?.startsWith('Double élimination —')) {
+    if (slot.notes.includes('non requise')) {
+      return { label: 'Finale non requise', color: 'text-slate-600', bg: 'bg-slate-100', icon: X };
+    }
+    return { label: 'En attente des résultats', color: 'text-amber-800', bg: 'bg-amber-100', icon: Clock };
+  }
+  return STATUS_CONFIG[slot.slot_status as keyof typeof STATUS_CONFIG] ?? STATUS_CONFIG.scheduled;
+}
+
 const TIME_SLOTS = Array.from({ length: 24 }, (_, h) =>
   Array.from({ length: 4 }, (_, q) => {
     const hour = String(h).padStart(2, '0');
@@ -859,7 +869,7 @@ export default function TatamiSchedulingPage() {
                               <div className="p-4 text-center text-xs text-gray-400">Aucun match planifié</div>
                             ) : (
                               slots.map(slot => {
-                                const sc = STATUS_CONFIG[slot.slot_status];
+                                const sc = getSlotStatusConfig(slot);
                                 return (
                                   <div key={slot.id} className={`p-3 ${slot.slot_status === 'in_progress' ? 'bg-amber-50' : ''}`}>
                                     <div className="flex items-start justify-between gap-2">
@@ -941,7 +951,7 @@ export default function TatamiSchedulingPage() {
                           </thead>
                           <tbody className="divide-y divide-gray-50">
                             {filteredSlots.map(slot => {
-                              const sc = STATUS_CONFIG[slot.slot_status];
+                              const sc = getSlotStatusConfig(slot);
                               const tc = TATAMI_CONFIGS.find(t => t.number === slot.tatami_number);
                               return (
                                 <tr key={slot.id} className="hover:bg-gray-50">

@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
+import { resolveBracketProgression, type MatchOutcomeRecord } from '@workspace/api-zod';
 import { Shuffle, Trophy, Users, ChevronDown, ChevronUp, Loader2, CheckCircle2, Clock, AlertTriangle, RotateCcw, Eye, GitBranch, Hash, Shield, Zap, Filter, Search, ChevronRight, Circle, Award, Send, Globe, CreditCard, XCircle } from 'lucide-react';
 import Link from '@/lib/next-compat/link';
 
@@ -60,6 +61,7 @@ interface BracketMatch {
   bracket_side?: 'winners' | 'losers' | 'grand_final';
   conditional_on_match_id?: string;
   conditional_winner_side?: 'red' | 'blue';
+  progression_status?: 'pending' | 'active' | 'not_required';
   winner?: string;
 }
 
@@ -145,6 +147,7 @@ export default function TiragesAuSortPage() {
   const [pendingPaymentsCount, setPendingPaymentsCount] = useState<number>(0);
   const [pendingPaymentsError, setPendingPaymentsError] = useState<string | null>(null);
   const [loadingPaymentCheck, setLoadingPaymentCheck] = useState(false);
+  const [retryingProgression, setRetryingProgression] = useState<string | null>(null);
 
   const workflowGuard = useWorkflowGuard(selectedCompId, ['enrollment', 'validation']);
 
@@ -216,6 +219,76 @@ export default function TiragesAuSortPage() {
       red_score: number | null; blue_score: number | null; winner_side: string | null;
     }>) || [];
 
+    const doubleBrackets = bracketList.filter(bracket =>
+      bracket.bracket_type === 'double_elimination' &&
+      Array.isArray(bracket.bracket_data?.rounds),
+    );
+    const bracketIds = doubleBrackets.map(bracket => bracket.id);
+    const progressionByBracket = new Map<string, Map<string, {
+      red: string | null;
+      blue: string | null;
+      winner?: 'red' | 'blue';
+      conditionalStatus?: 'pending' | 'active' | 'not_required';
+    }>>();
+    if (bracketIds.length) {
+      const { data: slots, error: slotsError } = await supabase
+        .from('tatami_match_slots')
+        .select('id, bracket_id, match_id, red_athlete, blue_athlete, slot_status')
+        .eq('competition_id', compId)
+        .in('bracket_id', bracketIds);
+      if (slotsError) {
+        addToast({ type: 'error', message: `Impossible de lire la progression des tableaux : ${slotsError.message}` });
+      } else if (slots?.length) {
+        const slotIds = slots.map(slot => slot.id);
+        const { data: scores, error: scoresError } = await supabase
+          .from('match_scores')
+          .select('id, winner_side')
+          .in('id', slotIds);
+        if (scoresError) {
+          addToast({ type: 'error', message: `Les résultats en direct ne sont pas disponibles : ${scoresError.message}` });
+        } else {
+          const winnerBySlot = new Map<string, 'red' | 'blue'>(
+            (scores ?? [])
+              .filter(score => score.winner_side === 'red' || score.winner_side === 'blue')
+              .map(score => [score.id, score.winner_side as 'red' | 'blue']),
+          );
+          for (const bracket of doubleBrackets) {
+            if (!bracket.bracket_data) continue;
+            const bracketSlots = slots.filter(slot => slot.bracket_id === bracket.id);
+            const outcomes: Record<string, MatchOutcomeRecord> = {};
+            const winnerByMatch = new Map<string, 'red' | 'blue'>();
+            for (const slot of bracketSlots) {
+              if (slot.slot_status !== 'completed') continue;
+              const winner = winnerBySlot.get(slot.id);
+              if (!winner || !slot.match_id) continue;
+              outcomes[slot.match_id] = {
+                winner_side: winner,
+                red_name: slot.red_athlete,
+                blue_name: slot.blue_athlete,
+              };
+              winnerByMatch.set(slot.match_id, winner);
+            }
+            const resolved = resolveBracketProgression(bracket.bracket_data, outcomes);
+            progressionByBracket.set(bracket.id, new Map(resolved.map(item => [
+              item.match.match_id,
+              {
+                red: item.red?.name ?? null,
+                blue: item.blue?.name ?? null,
+                winner: winnerByMatch.get(item.match.match_id),
+                ...(item.match.conditional_on_match_id ? {
+                  conditionalStatus: !item.condition_known
+                    ? 'pending'
+                    : item.active
+                      ? 'active'
+                      : 'not_required',
+                } : {}),
+              },
+            ])));
+          }
+        }
+      }
+    }
+
     setCategories(catList);
 
     const drawsMap: Record<string, CategoryDraw> = {};
@@ -230,10 +303,29 @@ export default function TiragesAuSortPage() {
       drawsMap[cat.id] = {
         categoryId: cat.id,
         categoryName: cat.name,
-        bracketType: (cat.bracket_type as BracketType) || 'single_elimination',
+        bracketType: (existing?.bracket_type as BracketType) || (cat.bracket_type as BracketType) || 'single_elimination',
         status,
         bracketId: existing?.id || null,
-        bracketData: existing?.bracket_data || null,
+        bracketData: existing?.bracket_data
+          ? {
+              ...existing.bracket_data,
+              rounds: existing.bracket_data.rounds.map(round => ({
+                ...round,
+                matches: round.matches.map(match => {
+                  const resolved = existing.id
+                    ? progressionByBracket.get(existing.id)?.get(match.match_id)
+                    : undefined;
+                  return resolved ? {
+                    ...match,
+                    red: resolved.red ?? match.red,
+                    blue: resolved.blue ?? match.blue,
+                    ...(resolved.winner ? { winner: resolved.winner } : {}),
+                    ...(resolved.conditionalStatus ? { progression_status: resolved.conditionalStatus } : {}),
+                  } : match;
+                }),
+              })),
+            }
+          : null,
         participantsCount: existing?.participants_count ?? 0,
         generatedAt: existing?.generated_at || null,
         approvalRequestId: existing?.approval_request_id || null,
@@ -245,6 +337,69 @@ export default function TiragesAuSortPage() {
     setCategoryDraws(drawsMap);
     setLoadingCats(false);
   }, []);
+
+  const retryProgression = useCallback(async (categoryId: string) => {
+    const draw = categoryDraws[categoryId];
+    if (!selectedCompId || !draw?.bracketId || retryingProgression) return;
+    setRetryingProgression(categoryId);
+    try {
+      const { data: slots, error: slotsError } = await supabase
+        .from('tatami_match_slots')
+        .select('id, match_id, category_name, round_name, red_athlete, blue_athlete, scheduled_time')
+        .eq('competition_id', selectedCompId)
+        .eq('bracket_id', draw.bracketId)
+        .eq('slot_status', 'completed')
+        .order('scheduled_time', { ascending: false });
+      if (slotsError) throw slotsError;
+      if (!slots?.length) {
+        addToast({ type: 'info', message: 'Aucun match terminé à recalculer pour ce tableau.' });
+        return;
+      }
+
+      const { data: scores, error: scoresError } = await supabase
+        .from('match_scores')
+        .select('id, winner_side')
+        .in('id', slots.map(slot => slot.id));
+      if (scoresError) throw scoresError;
+      const winners = new Map(
+        (scores ?? [])
+          .filter(score => score.winner_side === 'red' || score.winner_side === 'blue')
+          .map(score => [score.id, score.winner_side as 'red' | 'blue']),
+      );
+      const latest = slots.find(slot => winners.has(slot.id));
+      if (!latest) {
+        addToast({ type: 'info', message: 'Aucun résultat validé ne permet de reprendre la progression.' });
+        return;
+      }
+
+      const response = await fetch('/api/competition/auto-advance-bracket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          competition_id: selectedCompId,
+          bout_id: latest.id,
+          winner: winners.get(latest.id),
+          red_athlete_name: latest.red_athlete,
+          blue_athlete_name: latest.blue_athlete,
+          category_name: latest.category_name,
+          round_name: latest.round_name,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.success || !result?.advanced) {
+        throw new Error(result?.error || result?.message || 'La progression du tableau n’a pas pu être recalculée.');
+      }
+      addToast({ type: 'success', message: result.message || 'La progression du tableau a été recalculée.' });
+      await fetchCategories(selectedCompId);
+    } catch (error) {
+      addToast({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Impossible de recalculer la progression.',
+      });
+    } finally {
+      setRetryingProgression(null);
+    }
+  }, [addToast, categoryDraws, fetchCategories, retryingProgression, selectedCompId]);
 
   useEffect(() => { fetchCompetitions(); }, [fetchCompetitions]);
   useEffect(() => {
@@ -828,6 +983,18 @@ export default function TiragesAuSortPage() {
                               <Eye className="w-3.5 h-3.5" /> Voir
                             </button>
                           )}
+                          {draw?.status !== 'pending' && draw?.bracketType === 'double_elimination' && (
+                            <button
+                              onClick={() => retryProgression(cat.id)}
+                              disabled={retryingProgression !== null}
+                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-purple-700 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100 disabled:opacity-50 transition-colors"
+                            >
+                              {retryingProgression === cat.id
+                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                : <RotateCcw className="w-3.5 h-3.5" />}
+                              Réessayer la progression
+                            </button>
+                          )}
 
                           {/* Reset (only if not published) */}
                           {draw?.status === 'generated' && !draw.hasResults && (
@@ -1076,9 +1243,21 @@ function BracketView({ bracketData, bracketType, categoryName }: {
                         : 'text-slate-700 bg-slate-100'
                 }`}>{round.round_name}</span>
               </div>
-              {round.matches.some(match => match.conditional_on_match_id) && (
-                <p className="text-[10px] text-center text-purple-700">Jouée seulement si le tableau perdants gagne la grande finale</p>
-              )}
+              {round.matches.some(match => match.conditional_on_match_id) && (() => {
+                const reset = round.matches.find(match => match.conditional_on_match_id);
+                const status = reset?.progression_status;
+                return (
+                  <p className={`text-[10px] text-center ${
+                    status === 'not_required' ? 'text-slate-500' : 'text-purple-700'
+                  }`}>
+                    {status === 'not_required'
+                      ? 'Finale de remise non requise'
+                      : status === 'active'
+                        ? 'Finale de remise activée'
+                        : 'Jouée seulement si le tableau perdants gagne la grande finale'}
+                  </p>
+                );
+              })()}
               <div className="flex flex-col gap-3 mt-1">
                 {round.matches.map(m => (
                   <MatchCard key={m.match_id} match={m} compact />

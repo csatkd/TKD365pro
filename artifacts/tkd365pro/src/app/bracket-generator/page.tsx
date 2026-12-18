@@ -13,9 +13,11 @@ import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 import {
   generateBracketData as generateEngineBracket,
+  resolveBracketProgression,
   type BracketData,
   type BracketMatch,
   type BracketType,
+  type MatchOutcomeRecord,
   type Participant,
   type Round,
 } from '@workspace/api-zod';
@@ -120,9 +122,91 @@ export default function BracketGeneratorPage() {
         addToast({ type: 'error', message: error.message });
       }
     } else {
-      const typed = (data as Bracket[]) || [];
+      let typed = (data as Bracket[]) || [];
+      let liveResultsWarning = '';
+      const doubleBrackets = typed.filter(bracket =>
+        bracket.bracket_type === 'double_elimination' && bracket.bracket_data?.rounds?.length,
+      );
+      if (doubleBrackets.length && selectedComp) {
+        const ids = doubleBrackets.map(bracket => bracket.id);
+        const { data: slots, error: slotsError } = await supabase
+          .from('tatami_match_slots')
+          .select('id, bracket_id, match_id, red_athlete, blue_athlete, slot_status')
+          .eq('competition_id', selectedComp)
+          .in('bracket_id', ids);
+        if (slotsError) {
+          liveResultsWarning = 'Les résultats en direct n’ont pas pu être chargés.';
+        } else if (slots?.length) {
+          const { data: scores, error: scoreError } = await supabase
+            .from('match_scores')
+            .select('id, winner_side')
+            .in('id', slots.map(slot => slot.id));
+          if (scoreError) {
+            liveResultsWarning = 'Les résultats en direct n’ont pas pu être chargés.';
+          } else {
+            const winnerBySlot = new Map<string, 'red' | 'blue'>(
+              (scores ?? [])
+                .filter(score => score.winner_side === 'red' || score.winner_side === 'blue')
+                .map(score => [score.id, score.winner_side as 'red' | 'blue']),
+            );
+            const progressionByBracket = new Map<string, Map<string, {
+              red: string | null;
+              blue: string | null;
+              winner?: 'red' | 'blue';
+            }>>();
+            for (const bracket of doubleBrackets) {
+              if (!bracket.bracket_data) continue;
+              const outcomes: Record<string, MatchOutcomeRecord> = {};
+              const bracketSlots = slots.filter(slot => slot.bracket_id === bracket.id);
+              const winnerByMatch = new Map<string, 'red' | 'blue'>();
+              for (const slot of bracketSlots) {
+                if (slot.slot_status !== 'completed') continue;
+                const winner = winnerBySlot.get(slot.id);
+                if (!winner || !slot.match_id) continue;
+                outcomes[slot.match_id] = {
+                  winner_side: winner,
+                  red_name: slot.red_athlete,
+                  blue_name: slot.blue_athlete,
+                };
+                winnerByMatch.set(slot.match_id, winner);
+              }
+              const resolved = resolveBracketProgression(bracket.bracket_data, outcomes);
+              progressionByBracket.set(bracket.id, new Map(resolved.map(item => [
+                item.match.match_id,
+                {
+                  red: item.red?.name ?? null,
+                  blue: item.blue?.name ?? null,
+                  winner: winnerByMatch.get(item.match.match_id),
+                },
+              ])));
+            }
+            typed = typed.map(bracket => {
+              const progression = progressionByBracket.get(bracket.id);
+              if (!progression || !bracket.bracket_data) return bracket;
+              return {
+                ...bracket,
+                bracket_data: {
+                  ...bracket.bracket_data,
+                  rounds: bracket.bracket_data.rounds.map(round => ({
+                    ...round,
+                    matches: round.matches.map(match => {
+                      const result = progression.get(match.match_id);
+                      return result ? {
+                        ...match,
+                        red: result.red ?? match.red,
+                        blue: result.blue ?? match.blue,
+                        ...(result.winner ? { winner: result.winner } : {}),
+                      } : match;
+                    }),
+                  })),
+                },
+              };
+            });
+          }
+        }
+      }
       setBrackets(typed);
-      setOfflineWarning('');
+      setOfflineWarning(liveResultsWarning);
       if (selectedComp) {
         try {
           const savedAt = writeCompetitionSnapshot(user.id, 'bracket-generator', selectedComp, typed);
@@ -216,11 +300,19 @@ export default function BracketGeneratorPage() {
       addToast({ type: 'error', message: 'Choisissez un format pris en charge : élimination directe ou round robin.' });
       return;
     }
+    const selectedCompetition = competitions.find(c => c.id === (editingBracket.competition_id || selectedComp));
+    if (
+      editingBracket.bracket_type === 'double_elimination' &&
+      !selectedCompetition?.comp_type?.toLowerCase().includes('kyorugi')
+    ) {
+      addToast({ type: 'error', message: 'La double élimination avec progression automatique est réservée aux compétitions Kyorugi.' });
+      return;
+    }
 
     setSaving(true);
     const participants: Participant[] = participantLines.map((line, idx) => {
       const parts = line.split(',');
-      return { id: `p${idx}`, name: parts[0]?.trim() || `Athlète ${idx + 1}`, club: parts[1]?.trim() || '', seed: idx + 1 };
+      return { id: `p${idx}`, name: parts[0]?.trim() || `Athlète ${idx + 1}`, club: parts[1]?.trim() || '' };
     });
     const bracketData = participants.length > 0 ? generateBracket(participants, editingBracket.bracket_type || 'single_elimination') : null;
     const payload = {
@@ -275,6 +367,10 @@ export default function BracketGeneratorPage() {
   };
 
   const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all bg-white';
+  const selectedBracketCompetition = competitions.find(
+    c => c.id === (editingBracket?.competition_id || selectedComp),
+  );
+  const doubleEliminationAvailable = selectedBracketCompetition?.comp_type?.toLowerCase().includes('kyorugi') === true;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -474,12 +570,14 @@ export default function BracketGeneratorPage() {
                               <div key={match.match_id} className="flex items-center gap-2 bg-navy-50 rounded-xl p-3">
                                 <span className="text-xs text-navy-400 w-6 text-center font-600">{match.position}</span>
                                 <div className="flex-1 grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
-                                  <div className="bg-red-50 rounded-lg px-3 py-2 text-center">
+                                  <div className={`rounded-lg px-3 py-2 text-center ${match.winner === 'red' ? 'bg-red-100 ring-1 ring-red-300' : 'bg-red-50'}`}>
                                     <span className="text-xs font-600 text-red-700 truncate block">{match.red}</span>
+                                    {match.winner === 'red' && <span className="text-[10px] font-semibold text-red-600">Vainqueur</span>}
                                   </div>
                                   <span className="text-xs font-800 text-navy-400">VS</span>
-                                  <div className="bg-blue-50 rounded-lg px-3 py-2 text-center">
+                                  <div className={`rounded-lg px-3 py-2 text-center ${match.winner === 'blue' ? 'bg-blue-100 ring-1 ring-blue-300' : 'bg-blue-50'}`}>
                                     <span className="text-xs font-600 text-blue-700 truncate block">{match.blue}</span>
+                                    {match.winner === 'blue' && <span className="text-[10px] font-semibold text-blue-600">Vainqueur</span>}
                                   </div>
                                 </div>
                               </div>
@@ -527,12 +625,20 @@ export default function BracketGeneratorPage() {
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Type de tableau</label>
                 <select value={editingBracket.bracket_type || 'single_elimination'} onChange={e => setEditingBracket(p => ({ ...p, bracket_type: e.target.value as BracketType }))} className={inputClass}>
-                  {Object.entries(bracketTypeConfig).map(([key, cfg]) => (
-                    <option key={key} value={key} disabled={!cfg.supported}>
-                      {cfg.label}{cfg.supported ? '' : ' — bientôt disponible'}
-                    </option>
-                  ))}
+                  {Object.entries(bracketTypeConfig).map(([key, cfg]) => {
+                    const restrictedDouble = key === 'double_elimination' && !doubleEliminationAvailable;
+                    return (
+                      <option key={key} value={key} disabled={!cfg.supported || restrictedDouble}>
+                        {cfg.label}{restrictedDouble ? ' — Kyorugi seulement' : cfg.supported ? '' : ' — bientôt disponible'}
+                      </option>
+                    );
+                  })}
                 </select>
+                {!doubleEliminationAvailable && (
+                  <p className="mt-1 text-xs text-navy-500">
+                    La double élimination avec progression automatique est réservée aux compétitions Kyorugi.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">

@@ -41,28 +41,32 @@ async function advanceDoubleEliminationSlot(
     return null;
   }
 
-  try {
-    const response = await fetch('/api/competition/auto-advance-bracket', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        competition_id: competitionId,
-        bout_id: slot.id,
-        winner,
-        red_athlete_name: slot.red_athlete,
-        blue_athlete_name: slot.blue_athlete,
-        category_name: slot.category_name,
-        round_name: slot.round_name,
-      }),
-    });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.success) {
-      return result?.error || result?.message || 'Le tableau n’a pas avancé après l’enregistrement du score.';
+  let lastError = 'Le score est enregistré, mais la progression du tableau n’a pas pu être confirmée.';
+  for (const delayMs of [0, 350, 900]) {
+    if (delayMs) await new Promise(resolve => window.setTimeout(resolve, delayMs));
+    try {
+      const response = await fetch('/api/competition/auto-advance-bracket', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          competition_id: competitionId,
+          bout_id: slot.id,
+          winner,
+          red_athlete_name: slot.red_athlete,
+          blue_athlete_name: slot.blue_athlete,
+          category_name: slot.category_name,
+          round_name: slot.round_name,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && result?.success && result?.advanced) return null;
+      lastError = result?.error || result?.message || 'Le tableau n’a pas avancé après l’enregistrement du score.';
+      if (response.status < 500 && response.status !== 409) return lastError;
+    } catch {
+      lastError = 'Le score est enregistré, mais la progression du tableau n’a pas pu être confirmée.';
     }
-    return null;
-  } catch {
-    return 'Le score est enregistré, mais la progression du tableau n’a pas pu être confirmée. Réessayez la synchronisation.';
   }
+  return `${lastError} Réessayez la synchronisation.`;
 }
 
 class SlotScoreConflictError extends Error {

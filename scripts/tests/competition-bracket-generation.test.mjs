@@ -28,6 +28,7 @@ const scoringPage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/arbiter-score-submission/page.tsx"),
   "utf8",
 );
+const routeTable = readFileSync(path.join(root, "artifacts/api-server/src/legacy/routeTable.ts"), "utf8");
 
 test("Fisher–Yates can produce each permutation of four entrants exactly once", () => {
   const entrants = ["A", "B", "C", "D"];
@@ -166,10 +167,14 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(autoSeedRoute, /\.is\('bracket_data', null\)/);
   assert.match(autoSeedRoute, /write\.error\.code === '23505'/);
   assert.match(autoSeedRoute, /'double_elimination'/);
+  assert.match(drawPage, /double_elimination: .*supported: true/);
   assert.match(autoDistributeRoute, /progression_pending/);
+  assert.match(autoDistributeRoute, /slot_status: 'cancelled'/);
   assert.match(autoAdvanceRoute, /advanceDoubleElimination/);
-  assert.match(autoAdvanceRoute, /conditional_winner_side/);
+  assert.match(autoAdvanceRoute, /resolveBracketProgression/);
+  assert.match(autoAdvanceRoute, /Le score doit être enregistré et le créneau clôturé/);
   assert.match(scoringPage, /advanceDoubleEliminationSlot/);
+  assert.match(routeTable, /path: '\/competition\/auto-advance-bracket', mod: r3, policy: 'score_entry'/);
   assert.doesNotMatch(drawPage, /Ali Hassan|Club Olympique|function generateParticipants/);
   assert.match(drawPage, /\/api\/competition\/auto-seed-brackets/);
 });

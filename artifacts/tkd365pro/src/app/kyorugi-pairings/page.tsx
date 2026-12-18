@@ -469,6 +469,10 @@ export default function KyorugiPairingsPage() {
 
   // ── Generate pairings ──────────────────────────────────────────────────────
   const handleGenerate = async () => {
+    if (format === 'double_elimination') {
+      showToast('Pour une double élimination avec progression et finale conditionnelle, utilisez les tirages officiels.', 'error');
+      return;
+    }
     if (!selectedComp) { showToast('Sélectionnez une compétition', 'error'); return; }
     setGenerating(true);
     try {
@@ -612,7 +616,9 @@ export default function KyorugiPairingsPage() {
           <div className="mb-5">
             <label className="block text-xs font-600 text-gray-600 mb-2">Format de compétition</label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(Object.entries(FORMAT_CONFIG) as [MatchFormat, typeof FORMAT_CONFIG[MatchFormat]][]).map(([key, cfg]) => (
+              {(Object.entries(FORMAT_CONFIG) as [MatchFormat, typeof FORMAT_CONFIG[MatchFormat]][])
+                .filter(([key]) => key !== 'double_elimination')
+                .map(([key, cfg]) => (
                 <button
                   key={key}
                   onClick={() => setFormat(key)}
@@ -630,6 +636,10 @@ export default function KyorugiPairingsPage() {
                 </button>
               ))}
             </div>
+            <p className="mt-3 text-xs text-purple-700">
+              La double élimination avec progression automatique et finale de remise se gère dans les{' '}
+              <a href="/tirages-au-sort" className="font-semibold underline">tirages officiels</a>.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -471,6 +471,10 @@ export default function PoomsaePairingsPage() {
 
   // ── Generate pairings ──────────────────────────────────────────────────────
   const handleGenerate = async () => {
+    if (format === 'double_elimination') {
+      showToast('La double élimination automatique n’est pas activée pour la notation Poomsae.', 'error');
+      return;
+    }
     if (!selectedComp) { showToast('Sélectionnez une compétition', 'error'); return; }
     setGenerating(true);
     try {
@@ -639,7 +643,9 @@ export default function PoomsaePairingsPage() {
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-2">Format de bracket</label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(Object.keys(FORMAT_CONFIG) as PoomsaeFormat[]).map(f => {
+              {(Object.keys(FORMAT_CONFIG) as PoomsaeFormat[])
+                .filter(f => f !== 'double_elimination')
+                .map(f => {
                 const cfg = FORMAT_CONFIG[f];
                 const active = format === f;
                 return (
@@ -657,6 +663,9 @@ export default function PoomsaePairingsPage() {
                 );
               })}
             </div>
+            <p className="mt-3 text-xs text-amber-700">
+              La progression automatique par double élimination n’est pas disponible pour les passages individuels Poomsae.
+            </p>
           </div>
 
           {/* Time & duration */}

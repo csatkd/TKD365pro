@@ -479,6 +479,10 @@ export default function CassePairingsPage() {
 
   // ── Generate pairings ──────────────────────────────────────────────────────
   const handleGenerate = async () => {
+    if (format === 'double_elimination') {
+      showToast('La double élimination automatique n’est pas activée pour la notation Cassé.', 'error');
+      return;
+    }
     if (!selectedComp) { showToast('Sélectionnez une compétition', 'error'); return; }
     setGenerating(true);
     try {
@@ -668,7 +672,9 @@ export default function CassePairingsPage() {
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-2">Format de compétition</label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {(Object.entries(FORMAT_CONFIG) as [CasseFormat, typeof FORMAT_CONFIG[CasseFormat]][]).map(([key, cfg]) => (
+              {(Object.entries(FORMAT_CONFIG) as [CasseFormat, typeof FORMAT_CONFIG[CasseFormat]][])
+                .filter(([key]) => key !== 'double_elimination')
+                .map(([key, cfg]) => (
                 <button
                   key={key}
                   onClick={() => setFormat(key)}
@@ -684,6 +690,9 @@ export default function CassePairingsPage() {
                 </button>
               ))}
             </div>
+            <p className="mt-3 text-xs text-amber-700">
+              La progression automatique par double élimination n’est pas disponible pour les passages individuels Cassé.
+            </p>
           </div>
 
           {/* Actions */}

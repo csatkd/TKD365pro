@@ -195,11 +195,7 @@ function generateSingleElimination(participants: Participant[]): BracketData {
         blueSlot,
         'winners',
       );
-      const byeWinner = !redSlot
-        ? blueSlot?.participant?.name ?? null
-        : !blueSlot
-          ? redSlot.participant?.name ?? null
-          : null;
+      const byeWinner = !redSlot ? 'blue' : !blueSlot ? 'red' : null;
       match.winner = byeWinner;
       matches.push(match);
 
@@ -351,6 +347,11 @@ function generateDoubleElimination(participants: Participant[]): BracketData {
     loserRound += 1;
     return [...winners, ...carried];
   };
+
+  const firstWinnerRound = winnersRounds[0];
+  if (firstWinnerRound) {
+    appendRound(firstWinnerRound.round_name, 'winners', firstWinnerRound.matches);
+  }
 
   const consolidateLosers = (pool: BracketSlot[], targetCount: number): BracketSlot[] => {
     let current = pool;
