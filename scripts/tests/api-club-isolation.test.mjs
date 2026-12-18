@@ -138,6 +138,22 @@ test("coach renewal reminders are restricted to athletes linked to the caller's 
     assert.equal(insertedNotifications.length, 0);
   });
 
+  await t.test("refuses another club's athlete even if a stale roster row links them", async () => {
+    resetState({
+      roster: [{ coach_id: userA.id, athlete_id: athleteB.id, is_active: true }],
+    });
+
+    const response = await postReminder({
+      athleteId: athleteB.id,
+      athleteName: "Nom falsifié",
+      athleteEmail: "attacker@example.test",
+    });
+
+    assert.equal(response.status, 404);
+    assert.equal(emailInvocations.length, 0);
+    assert.equal(insertedNotifications.length, 0);
+  });
+
   await t.test("refuses an unlinked athlete even when the caller supplies an email", async () => {
     resetState({
       roster: [],
