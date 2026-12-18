@@ -379,7 +379,7 @@ export default function TKD365LandingPage() {
       </nav>
 
       {/* ── Hero ── */}
-      <section ref={heroRef} className="relative min-h-screen flex items-center pt-16 overflow-hidden">
+      <section ref={heroRef} className="relative min-h-[88vh] flex items-center pt-16 overflow-hidden">
         {/* Background layers */}
         <div className="absolute inset-0 bg-gradient-to-br from-[#0A0F1E] via-[#0D1530] to-[#0A0F1E]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(249,115,22,0.15),transparent_60%)]" />
@@ -388,10 +388,10 @@ export default function TKD365LandingPage() {
         {/* Grid pattern */}
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
             {/* Left */}
-            <div className="space-y-8">
+            <div className="space-y-6">
               <div className="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 rounded-full px-4 py-1.5">
                 <div className="w-2 h-2 rounded-full bg-orange-400 animate-pulse" />
                 <span className="text-xs font-semibold text-orange-300 tracking-wide uppercase">Plateforme de gestion du taekwondo ivoirien</span>
@@ -455,11 +455,11 @@ export default function TKD365LandingPage() {
       </section>
 
       {/* ── Features Strip ── */}
-      <section id="features" className="relative bg-[#0D1530] border-y border-white/5 py-20">
+      <section id="features" className="relative bg-[#0D1530] border-y border-white/5 py-14 md:py-16">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(249,115,22,0.08),transparent_70%)]" />
         <DecorativeMotif />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
+          <div className="text-center mb-10">
             <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 mb-4">
               <Zap className="w-3.5 h-3.5 text-orange-400" />
               <span className="text-xs font-semibold text-white/60 uppercase tracking-wide">Fonctionnalités clés</span>
@@ -487,11 +487,11 @@ export default function TKD365LandingPage() {
       </section>
 
       {/* ── Upcoming Events ── */}
-      <section id="events" className="relative py-24 bg-[#0A0F1E]">
+      <section id="events" className="relative py-16 md:py-20 bg-[#0A0F1E]">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_80%_50%,rgba(22,163,74,0.07),transparent_60%)]" />
         <DecorativeMotif />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
               <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 mb-4">
                 <Calendar className="w-3.5 h-3.5 text-green-400" />
@@ -510,7 +510,7 @@ export default function TKD365LandingPage() {
 
           {/* Event Posters Grid */}
           {eventsLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="rounded-2xl overflow-hidden animate-pulse">
                   <div className="h-64 bg-white/10" />
@@ -535,7 +535,7 @@ export default function TKD365LandingPage() {
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
               {upcomingEvents.map((event) => {
                 const pct = event.spots > 0 ? Math.round((event.registered / event.spots) * 100) : 0;
                 return (
@@ -624,11 +624,11 @@ export default function TKD365LandingPage() {
       </section>
 
       {/* ── Modules Grid ── */}
-      <section id="modules" className="relative py-24 bg-[#0D1530]">
+      <section id="modules" className="relative py-16 md:py-20 bg-[#0D1530]">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_50%,rgba(249,115,22,0.06),transparent_60%)]" />
         <DecorativeMotif />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-14">
+          <div className="text-center mb-10">
             <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 mb-4">
               <Settings className="w-3.5 h-3.5 text-orange-400" />
               <span className="text-xs font-semibold text-white/60 uppercase tracking-wide">Modules intégrés</span>
@@ -666,13 +666,13 @@ export default function TKD365LandingPage() {
       </section>
 
       {/* ── About / App Description ── */}
-      <section id="about" className="relative py-24 bg-[#0A0F1E]">
+      <section id="about" className="relative py-16 md:py-20 bg-[#0A0F1E]">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_60%_30%,rgba(22,163,74,0.08),transparent_60%)]" />
         <DecorativeMotif />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
             {/* Left */}
-            <div className="space-y-8">
+            <div className="space-y-6">
               <div>
                 <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 mb-4">
                   <Shield className="w-3.5 h-3.5 text-green-400" />
@@ -767,13 +767,13 @@ export default function TKD365LandingPage() {
       </section>
 
       {/* ── CTA Banner ── */}
-      <section className="relative py-20 overflow-hidden">
+      <section className="relative py-14 md:py-16 overflow-hidden">
         <div className="absolute inset-0 gradient-orange-green opacity-90" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_50%,rgba(0,0,0,0.3),transparent_70%)]" />
         <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
         <DecorativeMotif />
 
-        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
+        <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-5">
           <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-4 py-1.5">
             <Trophy className="w-3.5 h-3.5 text-white" />
             <span className="text-xs font-semibold text-white/80 uppercase tracking-wide">Rejoignez TKD365 pro</span>
@@ -798,7 +798,7 @@ export default function TKD365LandingPage() {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="relative bg-[#060B18] border-t border-white/5 py-12">
+      <footer className="relative bg-[#060B18] border-t border-white/5 py-10">
         <DecorativeMotif />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
