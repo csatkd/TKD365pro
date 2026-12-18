@@ -14,3 +14,4 @@
 - [Uppercase person names](uppercase-person-names.md) — normalize people’s names on write without changing organization or competition names.
 - [Offline competition data](offline-competition-data.md) — scope read caches to account and competition; retain unsynced actions across sign-out to prevent loss.
 - [PostgREST schema refresh](postgrest-schema-refresh.md) — schema-changing Supabase fixes should notify PostgREST after commit to avoid stale REST metadata.
+- [Grade exam histories](grade-exam-histories.md) — keep legacy belt exam sessions separate from the unified grade-passage workflow unless transfer is explicitly requested.
