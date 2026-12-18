@@ -48,7 +48,7 @@ CREATE INDEX IF NOT EXISTS idx_grade_passages_club_id
 CREATE UNIQUE INDEX IF NOT EXISTS idx_grade_passages_one_active_request_per_belt
   ON public.grade_passages(athlete_id, target_belt)
   WHERE athlete_id IS NOT NULL
-    AND exam_result::TEXT = 'en attente'
+    AND exam_result = 'en attente'::public.exam_result
     AND rejected_at IS NULL;
 
 CREATE OR REPLACE FUNCTION public.ap_grade_passage_current_club_id()

@@ -53,15 +53,23 @@ test("coach route access allows the request page without granting athlete submis
 test("club submissions use selected athlete records and a server-owned RPC", () => {
   const page = read("artifacts/tkd365pro/src/app/passage-grades/page.tsx");
   const sql = read("supabase/fixes/20261218_grade_passage_club_requests.sql");
+  const sessionSql = read("supabase/fixes/20261215_link_grade_passages_to_exam_sessions.sql");
   assert.match(page, /submit_grade_passage_request/);
   assert.match(page, /p_athlete_id: form\.athleteId/);
   assert.match(page, /\.eq\('club_id', clubId\)/);
+  assert.match(page, /approvalStatus/);
+  assert.match(page, /passage\.rejectionReason/);
   assert.doesNotMatch(page, /setActiveRole|onClick=\{\(\) => setActiveRole/);
   assert.match(sql, /AND club_id = v_club_id/);
   assert.match(sql, /v_profile\.role::TEXT NOT IN \('club', 'coach'\)/);
   assert.match(sql, /created_by/);
   assert.match(sql, /grade_passages_select_club_scope/);
+  assert.match(sql, /club_id = public\.ap_grade_passage_current_club_id\(\)/);
   assert.match(sql, /idx_grade_passages_one_active_request_per_belt/);
   assert.match(sql, /CREATE POLICY "grade_passages_update_staff_scope"/);
+  assert.match(sql, /candidate_name,\s*license_no,\s*club,\s*ligue,/);
+  assert.match(sql, /v_athlete\.name,\s*v_athlete\.license_no,\s*v_club\.name,/);
+  assert.match(sessionSql, /up\.role::TEXT IN \('federation', 'ligue', 'maitre'\)/);
   assert.doesNotMatch(sql, /CREATE POLICY "grade_passages_update_club/);
+  assert.doesNotMatch(sql, /USING\s*\(true\)/);
 });
