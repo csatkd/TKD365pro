@@ -369,10 +369,15 @@ export default function TKD365LandingPage() {
         <div className="absolute inset-0 bg-gradient-to-br from-[#0A0F1E] via-[#0D1530] to-[#0A0F1E]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(249,115,22,0.15),transparent_60%)]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_80%,rgba(22,163,74,0.1),transparent_60%)]" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[-30%] top-1/2 z-0 h-[78vw] w-[78vw] -translate-y-1/2 bg-contain bg-center bg-no-repeat opacity-[0.04] mix-blend-screen sm:right-[-18%] sm:h-[min(88vw,820px)] sm:w-[min(88vw,820px)] sm:opacity-[0.08]"
+          style={{ backgroundImage: "url('/assets/images/taekwondo-belt-watermark.webp')" }}
+        />
         {/* Grid pattern */}
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 lg:py-32">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             {/* Left */}
             <div className="space-y-8">
