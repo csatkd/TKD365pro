@@ -371,8 +371,13 @@ export default function TKD365LandingPage() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_70%_80%,rgba(22,163,74,0.1),transparent_60%)]" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-[-30%] top-1/2 z-0 h-[78vw] w-[78vw] -translate-y-1/2 bg-contain bg-center bg-no-repeat opacity-[0.04] mix-blend-screen sm:right-[-18%] sm:h-[min(88vw,820px)] sm:w-[min(88vw,820px)] sm:opacity-[0.08]"
-          style={{ backgroundImage: "url('/assets/images/taekwondo-belt-watermark.webp')" }}
+          className="pointer-events-none absolute inset-0 z-0 opacity-[0.045] mix-blend-screen md:opacity-[0.07]"
+          style={{
+            backgroundImage: "url('/assets/images/tkd365-watermark-contact-sheet.webp')",
+            backgroundRepeat: 'repeat',
+            backgroundSize: 'clamp(360px, 46vw, 720px) clamp(360px, 46vw, 720px)',
+            backgroundPosition: 'left top',
+          }}
         />
         {/* Grid pattern */}
         <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,0.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.5) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
