@@ -2,6 +2,7 @@
 import Link from '@/lib/next-compat/link';
 import React, { useState } from 'react';
 import TopBar from '@/components/TopBar';
+import RoleGettingStarted from '@/components/RoleGettingStarted';
 import HeroStats from './components/HeroStats';
 import EventsSection from './components/EventsSection';
 import ChartsRow from './components/ChartsRow';
@@ -215,6 +216,7 @@ export default function HomeDashboardPage() {
         broadcastCount={rtDashboard.activeBroadcastCount}
         broadcastTitle={rtDashboard.latestBroadcastTitle} />
 
+      <RoleGettingStarted />
 
       {/* Hero Banner */}
       <div className="gradient-navy relative overflow-hidden">

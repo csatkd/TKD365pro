@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import GlobalSearchModal from '@/components/GlobalSearchModal';
 import { getPermissions } from '@/lib/rolePermissions';
 import StaffNotificationPanel from '@/components/StaffNotificationPanel';
+import { RoleContextualTip } from '@/components/RoleGettingStarted';
 
 
 
@@ -1227,6 +1228,7 @@ export default function TopBar() {
           </div>
         </div>
       </header>
+      <RoleContextualTip pathname={pathname} />
 
       {/* ── Mobile Drawer ─────────────────────────────────────────────────── */}
       {mobileOpen && (

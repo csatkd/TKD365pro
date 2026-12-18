@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import RoleGettingStarted from '@/components/RoleGettingStarted';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -713,6 +714,7 @@ export default function FederationAdminDashboard() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
+      <RoleGettingStarted />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 py-6">

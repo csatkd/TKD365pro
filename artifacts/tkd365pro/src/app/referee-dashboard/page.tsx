@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import RoleGettingStarted from '@/components/RoleGettingStarted';
 import Icon from '@/components/ui/AppIcon';
 
 
@@ -319,6 +320,7 @@ export default function RefereeDashboardPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
+      <RoleGettingStarted />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       {/* Header */}

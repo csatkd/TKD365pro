@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import RoleGettingStarted from '@/components/RoleGettingStarted';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -363,6 +364,7 @@ export default function ClubDashboardPage() {
   return (
     <div className="min-h-screen bg-navy-50">
       <TopBar />
+      <RoleGettingStarted />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-screen-xl mx-auto px-4 lg:px-8 py-6 space-y-6">

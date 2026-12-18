@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
+import RoleGettingStarted from '@/components/RoleGettingStarted';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
@@ -421,6 +422,7 @@ export default function AthleteDashboardCanonical() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
+      <RoleGettingStarted />
 
       {/* Hero Banner */}
       <div className="gradient-navy relative overflow-hidden">
