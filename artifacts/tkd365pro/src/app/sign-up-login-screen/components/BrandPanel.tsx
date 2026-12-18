@@ -100,6 +100,11 @@ export default function BrandPanel() {
       {/* Mobile / Tablet top banner */}
       <div className="lg:hidden relative overflow-hidden gradient-navy py-8 px-4 sm:px-10">
         <div className="absolute inset-0" aria-hidden="true">
+          <img
+            src="/assets/images/taekwondo-team-watermark.webp"
+            alt=""
+            className="absolute inset-x-0 bottom-0 w-full h-full object-contain object-bottom opacity-[0.13] pointer-events-none"
+          />
           {loginBackground && (
             <div
               className="absolute inset-0 opacity-20"
@@ -170,6 +175,11 @@ export default function BrandPanel() {
         {/* Background gradient */}
         <div className="absolute inset-0 gradient-navy" aria-hidden="true" />
         <div className="absolute inset-0" aria-hidden="true">
+          <img
+            src="/assets/images/taekwondo-team-watermark.webp"
+            alt=""
+            className="absolute inset-x-0 bottom-0 w-full h-full object-contain object-bottom opacity-[0.13] pointer-events-none"
+          />
           {loginBackground && (
             <div
               className="absolute inset-0 opacity-20"
