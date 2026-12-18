@@ -2,43 +2,22 @@
   {
     "file": "artifacts/tkd365pro/src/app/club-access-badges/page.tsx",
     "table": "club_member_access_badges",
-    "code": "PGRST205",
-    "message": "Could not find the table 'public.club_member_access_badges' in the schema cache",
+    "code": "42501",
+    "message": "permission denied for table club_member_access_badges",
     "count": 4
   },
   {
     "file": "artifacts/tkd365pro/src/app/club-access-badges/page.tsx",
     "table": "club_member_badge_designs",
-    "code": "PGRST205",
-    "message": "Could not find the table 'public.club_member_badge_designs' in the schema cache",
+    "code": "42501",
+    "message": "permission denied for table club_member_badge_designs",
     "count": 2
-  },
-  {
-    "file": "artifacts/tkd365pro/src/app/club-access-badges/page.tsx",
-    "table": "clubs",
-    "code": "42703",
-    "message": "column clubs.logo_url does not exist",
-    "count": 1
   },
   {
     "file": "artifacts/tkd365pro/src/app/club-access-scan/page.tsx",
     "table": "club_member_access_badge_scans",
-    "code": "PGRST205",
-    "message": "Could not find the table 'public.club_member_access_badge_scans' in the schema cache",
-    "count": 1
-  },
-  {
-    "file": "artifacts/tkd365pro/src/app/clubs-directory/page.tsx",
-    "table": "clubs",
-    "code": "42703",
-    "message": "column clubs.logo_url does not exist",
-    "count": 1
-  },
-  {
-    "file": "artifacts/tkd365pro/src/app/competition-registration-hub/page.tsx",
-    "table": "clubs",
-    "code": "42703",
-    "message": "column clubs.logo_url does not exist",
+    "code": "42501",
+    "message": "permission denied for table club_member_access_badge_scans",
     "count": 1
   },
   {
