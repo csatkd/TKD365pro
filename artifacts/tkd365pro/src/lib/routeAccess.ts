@@ -227,6 +227,7 @@ export const PROTECTED_ROUTES = [
 ];
 
 export const COACH_ALLOWED_PREFIXES = [
+  '/passage-grades',
   '/coach-athlete-pool',
   '/coach-athlete-results',
   '/coach-athlete-matching',

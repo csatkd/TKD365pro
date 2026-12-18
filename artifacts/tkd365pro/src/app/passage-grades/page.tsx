@@ -13,11 +13,18 @@ import EventFilesSection from '@/components/EventFilesSection';
 import Icon from '@/components/ui/AppIcon';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import {
+  canAccessGradePassagePage,
+  GRADE_PASSAGE_GUARD_ROLES,
+  getGradePassagePermissions,
+  getGradePassageRoleLabel,
+  isOfficialGradePassageStaff,
+  type GradePassageRoleLabel,
+} from '@/lib/gradePassageAccess';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type RoleKey = 'Fédération' | 'Ligue' | 'Club' | 'Coach' | 'Arbitre' | 'Maître';
 type BeltCategory = 'couleur' | 'noire';
 type ExamResult = 'reçu' | 'ajourné' | 'absent' | 'en attente';
 type ApprovalStatus = 'approuvé' | 'en révision' | 'rejeté' | 'soumis';
@@ -75,25 +82,6 @@ const beltLevels: BeltLevel[] = [
 
 const getBelt = (id: string) => beltLevels.find((b) => b.id === id) ?? beltLevels[0];
 
-// ─── Role Permissions ─────────────────────────────────────────────────────────
-
-const rolePermissions: Record<RoleKey, {
-  canCreate: boolean;
-  canApprove: boolean;
-  canReject: boolean;
-  canView: boolean;
-  canEdit: boolean;
-  canRecordResult: boolean;
-  approvalLabel: string;
-}> = {
-  Fédération: { canCreate: true, canApprove: true, canReject: true, canView: true, canEdit: true, canRecordResult: true, approvalLabel: 'Validation fédérale' },
-  Ligue:      { canCreate: true, canApprove: true, canReject: true, canView: true, canEdit: true, canRecordResult: true, approvalLabel: 'Validation ligue' },
-  Club:       { canCreate: true, canApprove: false, canReject: false, canView: true, canEdit: false, canRecordResult: false, approvalLabel: 'Soumission club' },
-  Coach:      { canCreate: true, canApprove: false, canReject: false, canView: true, canEdit: false, canRecordResult: true, approvalLabel: 'Proposition coach' },
-  Arbitre:    { canCreate: false, canApprove: false, canReject: false, canView: true, canEdit: false, canRecordResult: true, approvalLabel: 'Lecture seule' },
-  Maître:     { canCreate: true, canApprove: true, canReject: false, canView: true, canEdit: true, canRecordResult: true, approvalLabel: 'Recommandation maître' },
-};
-
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const resultConfig: Record<ExamResult, { icon: React.ElementType; color: string; bg: string; border: string; label: string }> = {
@@ -110,7 +98,6 @@ const approvalConfig: Record<ApprovalStatus, { color: string; bg: string; border
   'soumis':      { color: 'text-blue-700',   bg: 'bg-blue-50',   border: 'border-blue-200',   label: 'Soumis' },
 };
 
-const ROLES: RoleKey[] = ['Fédération', 'Ligue', 'Club', 'Coach', 'Arbitre', 'Maître'];
 const BELT_CATEGORIES: { key: BeltCategory | 'all'; label: string }[] = [
   { key: 'all', label: 'Toutes' },
   { key: 'couleur', label: 'Ceintures de couleurs' },
@@ -154,7 +141,7 @@ function BeltBadge({ beltId, size = 'sm' }: { beltId: string; size?: 'xs' | 'sm'
 
 interface ModalProps {
   passage: GradePassage;
-  role: RoleKey;
+  role: GradePassageRoleLabel;
   onClose: () => void;
   onApprove: (id: string) => Promise<void>;
   onReject: (id: string, reason: string) => Promise<void>;
@@ -163,9 +150,10 @@ interface ModalProps {
 
 function CandidateModal({ passage, role, onClose, onApprove, onReject, onRecordResult }: ModalProps) {
   const { isSuperAdmin } = useAuth();
-  const perms = isSuperAdmin
-    ? { canCreate: true, canApprove: true, canReject: true, canView: true, canEdit: true, canRecordResult: true, approvalLabel: 'Super Administrateur' }
-    : rolePermissions[role];
+  const perms = getGradePassagePermissions(
+    ({ Fédération: 'federation', Ligue: 'ligue', Club: 'club', Coach: 'coach', Arbitre: 'arbitre', Maître: 'maitre' } as const)[role],
+    isSuperAdmin,
+  );
   const result = resultConfig[passage.examResult];
   const approval = approvalConfig[passage.approvalStatus];
   const ResultIcon = result.icon;
@@ -184,6 +172,10 @@ function CandidateModal({ passage, role, onClose, onApprove, onReject, onRecordR
 
   const handleReject = async () => {
     if (!showRejectInput) { setShowRejectInput(true); return; }
+    if (!rejectReason.trim()) {
+      setFieldErrors({ rejectionReason: 'Le motif de rejet est obligatoire.' });
+      return;
+    }
     setSaving(true);
     await onReject(passage.id, rejectReason);
     setSaving(false);
@@ -375,11 +367,17 @@ function CandidateModal({ passage, role, onClose, onApprove, onReject, onRecordR
                       <label className="block text-xs font-600 text-navy-600 mb-1.5">Motif de rejet</label>
                       <textarea
                         value={rejectReason}
-                        onChange={(e) => setRejectReason(e.target.value)}
+                        onChange={(e) => {
+                          setRejectReason(e.target.value);
+                          setFieldErrors((previous) => ({ ...previous, rejectionReason: '' }));
+                        }}
                         placeholder="Indiquer le motif du rejet..."
                         rows={2}
                         className="w-full px-3 py-2 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-red-400 transition-all resize-none"
                       />
+                      {fieldErrors.rejectionReason && (
+                        <p className="text-xs text-red-600 mt-1">{fieldErrors.rejectionReason}</p>
+                      )}
                     </div>
                   )}
                   <div className="flex items-center gap-2">
@@ -445,31 +443,91 @@ function CandidateModal({ passage, role, onClose, onApprove, onReject, onRecordR
 interface CreateModalProps {
   onClose: () => void;
   onCreated: () => void;
+  isClubSubmission: boolean;
+  clubId: string | null;
 }
 
-function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
+interface ClubAthleteOption {
+  id: string;
+  name: string;
+  license_no: string;
+  club_id: string | null;
+  belt: string | null;
+  age: number | null;
+  coach: string | null;
+  ligue: string | null;
+}
+
+function CreatePassageModal({ onClose, onCreated, isClubSubmission, clubId }: CreateModalProps) {
   const [form, setForm] = useState({
+    athleteId: '',
     candidateName: '',
     licenseNo: '',
     club: '',
     ligue: '',
     currentBelt: 'rouge',
-    targetBelt: '1dan',
+    targetBelt: isClubSubmission ? '' : '1dan',
     examDate: '',
     coach: '',
     age: '',
     notes: '',
   });
+  const [clubAthletes, setClubAthletes] = useState<ClubAthleteOption[]>([]);
+  const [athletesLoading, setAthletesLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    if (!isClubSubmission) return;
+    if (!clubId) {
+      setError('Ce compte n’est associé à aucun club. Contactez l’administrateur.');
+      setClubAthletes([]);
+      return;
+    }
+
+    let cancelled = false;
+    setAthletesLoading(true);
+    const loadClubAthletes = async () => {
+      try {
+        const { data, error: athletesError } = await createClient()
+          .from('athletes')
+          .select('id, name, license_no, club_id, belt, age, coach, ligue')
+          .eq('club_id', clubId)
+          .eq('status', 'actif')
+          .order('name', { ascending: true });
+        if (cancelled) return;
+        if (athletesError) {
+          setError(`Impossible de charger les athlètes du club : ${athletesError.message}`);
+          setClubAthletes([]);
+        } else {
+          setClubAthletes((data ?? []) as ClubAthleteOption[]);
+          setError(data?.length ? '' : 'Aucun athlète actif n’est rattaché à ce club.');
+        }
+      } catch (loadError: any) {
+        if (!cancelled) setError(loadError?.message ?? 'Impossible de charger les athlètes du club.');
+      } finally {
+        if (!cancelled) setAthletesLoading(false);
+      }
+    };
+    void loadClubAthletes();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isClubSubmission, clubId]);
+
   const handleSubmit = async () => {
     const errs: Record<string, string> = {};
-    if (!form.candidateName.trim()) errs.candidateName = 'Le nom du candidat est obligatoire.';
-    if (!form.licenseNo.trim()) errs.licenseNo = 'Le numéro de licence est obligatoire.';
+    if (isClubSubmission) {
+      if (!form.athleteId) errs.athleteId = 'Sélectionnez un athlète de votre club.';
+    } else {
+      if (!form.candidateName.trim()) errs.candidateName = 'Le nom du candidat est obligatoire.';
+      if (!form.licenseNo.trim()) errs.licenseNo = 'Le numéro de licence est obligatoire.';
+    }
+    if (!form.targetBelt) errs.targetBelt = 'Sélectionnez le grade demandé.';
     if (!form.examDate.trim()) errs.examDate = 'La date d\'examen est obligatoire.';
-    if (form.age && (isNaN(parseInt(form.age)) || parseInt(form.age) < 5 || parseInt(form.age) > 80)) {
+    if (!isClubSubmission && form.age && (isNaN(parseInt(form.age)) || parseInt(form.age) < 5 || parseInt(form.age) > 80)) {
       errs.age = 'L\'âge doit être entre 5 et 80 ans.';
     }
     if (Object.keys(errs).length > 0) {
@@ -482,31 +540,35 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
     setSaving(true);
     try {
       const supabase = createClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      const currentBeltObj = beltLevels.find((b) => b.id === form.currentBelt);
-      const targetBeltObj = beltLevels.find((b) => b.id === form.targetBelt);
-      const beltCategory = targetBeltObj?.category ?? 'couleur';
-
-      const { error: insertError } = await supabase.from('grade_passages').insert({
-        candidate_name: form.candidateName.trim(),
-        license_no: form.licenseNo.trim(),
-        club: form.club.trim(),
-        ligue: form.ligue.trim(),
-        current_belt: form.currentBelt,
-        target_belt: form.targetBelt,
-        belt_category: beltCategory,
-        exam_date: form.examDate.trim(),
-        coach: form.coach.trim(),
-        age: parseInt(form.age) || 0,
-        notes: form.notes.trim(),
-        exam_result: 'en attente',
-        created_by: user?.id ?? null,
-      });
-
-      if (insertError) {
-        setError(insertError.message);
-        setSaving(false);
-        return;
+      if (isClubSubmission) {
+        const { data: requestId, error: requestError } = await supabase.rpc('submit_grade_passage_request', {
+          p_athlete_id: form.athleteId,
+          p_target_belt: form.targetBelt,
+          p_exam_date: form.examDate,
+          p_notes: form.notes.trim(),
+        });
+        if (requestError) throw requestError;
+        if (!requestId) throw new Error('La demande n’a pas été confirmée par Supabase.');
+      } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        const targetBeltObj = beltLevels.find((b) => b.id === form.targetBelt);
+        const beltCategory = targetBeltObj?.category ?? 'couleur';
+        const { error: insertError } = await supabase.from('grade_passages').insert({
+          candidate_name: form.candidateName.trim(),
+          license_no: form.licenseNo.trim(),
+          club: form.club.trim(),
+          ligue: form.ligue.trim(),
+          current_belt: form.currentBelt,
+          target_belt: form.targetBelt,
+          belt_category: beltCategory,
+          exam_date: form.examDate.trim(),
+          coach: form.coach.trim(),
+          age: parseInt(form.age) || 0,
+          notes: form.notes.trim(),
+          exam_result: 'en attente',
+          created_by: user?.id ?? null,
+        });
+        if (insertError) throw insertError;
       }
       onCreated();
       onClose();
@@ -520,6 +582,7 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
     `w-full px-3.5 py-2.5 rounded-xl border text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:border-primary-400 transition-all ${
       fieldErrors[field] ? 'border-red-400 focus:ring-red-100 bg-red-50' : 'border-navy-200 focus:ring-primary-300'
     }`;
+  const selectedClubAthlete = clubAthletes.find((athlete) => athlete.id === form.athleteId);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-900/60 backdrop-blur-sm animate-fade-in">
@@ -529,7 +592,12 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
             <div className="p-2 rounded-xl bg-primary-100">
               <Plus size={18} className="text-primary-600" />
             </div>
-            <h2 className="text-base font-700 text-navy-800">Nouveau passage de grade</h2>
+            <div>
+              <h2 className="text-base font-700 text-navy-800">
+                {isClubSubmission ? 'Nouvelle demande de grade' : 'Nouveau passage de grade'}
+              </h2>
+              {isClubSubmission && <p className="text-xs text-navy-500">Choisissez un athlète déjà rattaché à votre club.</p>}
+            </div>
           </div>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-400 transition-colors">
             <X size={18} />
@@ -542,64 +610,116 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
             </div>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom du candidat <span className="text-red-500">*</span></label>
-              <input type="text" value={form.candidateName}
-                onChange={(e) => { setForm({ ...form, candidateName: e.target.value }); setFieldErrors(fe => ({ ...fe, candidateName: '' })); }}
-                placeholder="Prénom Nom" className={inputClass('candidateName')} />
-              {fieldErrors.candidateName && <p className="text-xs text-red-600 mt-1">{fieldErrors.candidateName}</p>}
-            </div>
-            <div className="col-span-2">
-              <label className="block text-xs font-600 text-navy-600 mb-1.5">N° de licence <span className="text-red-500">*</span></label>
-              <input type="text" value={form.licenseNo}
-                onChange={(e) => { setForm({ ...form, licenseNo: e.target.value }); setFieldErrors(fe => ({ ...fe, licenseNo: '' })); }}
-                placeholder="TKD-XXXX-XXXX" className={inputClass('licenseNo')} />
-              {fieldErrors.licenseNo && <p className="text-xs text-red-600 mt-1">{fieldErrors.licenseNo}</p>}
-            </div>
-            <div>
-              <label className="block text-xs font-600 text-navy-600 mb-1.5">Club</label>
-              <input type="text" value={form.club} onChange={(e) => setForm({ ...form, club: e.target.value })} placeholder="Nom du club" className={inputClass('club')} />
-            </div>
-            <div>
-              <label className="block text-xs font-600 text-navy-600 mb-1.5">Ligue</label>
-              <input type="text" value={form.ligue} onChange={(e) => setForm({ ...form, ligue: e.target.value })} placeholder="Ligue" className={inputClass('ligue')} />
-            </div>
+            {isClubSubmission ? (
+              <>
+                <div className="col-span-2">
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">
+                    Athlète du club <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={form.athleteId}
+                    onChange={(event) => {
+                      setForm((current) => ({ ...current, athleteId: event.target.value }));
+                      setFieldErrors((previous) => ({ ...previous, athleteId: '' }));
+                    }}
+                    disabled={athletesLoading || !clubId || clubAthletes.length === 0}
+                    className={`${inputClass('athleteId')} bg-white disabled:opacity-60`}
+                  >
+                    <option value="">
+                      {athletesLoading ? 'Chargement des athlètes…' : 'Sélectionner un athlète'}
+                    </option>
+                    {clubAthletes.map((athlete) => (
+                      <option key={athlete.id} value={athlete.id}>
+                        {athlete.name} · {athlete.license_no}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.athleteId && <p className="text-xs text-red-600 mt-1">{fieldErrors.athleteId}</p>}
+                </div>
+                {selectedClubAthlete && (
+                  <div className="col-span-2 rounded-xl border border-navy-100 bg-navy-50 p-3 text-xs text-navy-600">
+                    <div className="flex flex-wrap gap-x-5 gap-y-1">
+                      <span><strong>Licence :</strong> {selectedClubAthlete.license_no}</span>
+                      <span><strong>Ceinture actuelle :</strong> {getBelt(selectedClubAthlete.belt ?? '').label}</span>
+                      {selectedClubAthlete.age != null && <span><strong>Âge :</strong> {selectedClubAthlete.age} ans</span>}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="col-span-2">
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom du candidat <span className="text-red-500">*</span></label>
+                  <input type="text" value={form.candidateName}
+                    onChange={(e) => { setForm({ ...form, candidateName: e.target.value }); setFieldErrors(fe => ({ ...fe, candidateName: '' })); }}
+                    placeholder="Prénom Nom" className={inputClass('candidateName')} />
+                  {fieldErrors.candidateName && <p className="text-xs text-red-600 mt-1">{fieldErrors.candidateName}</p>}
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">N° de licence <span className="text-red-500">*</span></label>
+                  <input type="text" value={form.licenseNo}
+                    onChange={(e) => { setForm({ ...form, licenseNo: e.target.value }); setFieldErrors(fe => ({ ...fe, licenseNo: '' })); }}
+                    placeholder="TKD-XXXX-XXXX" className={inputClass('licenseNo')} />
+                  {fieldErrors.licenseNo && <p className="text-xs text-red-600 mt-1">{fieldErrors.licenseNo}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Club</label>
+                  <input type="text" value={form.club} onChange={(e) => setForm({ ...form, club: e.target.value })} placeholder="Nom du club" className={inputClass('club')} />
+                </div>
+                <div>
+                  <label className="block text-xs font-600 text-navy-600 mb-1.5">Ligue</label>
+                  <input type="text" value={form.ligue} onChange={(e) => setForm({ ...form, ligue: e.target.value })} placeholder="Ligue" className={inputClass('ligue')} />
+                </div>
+              </>
+            )}
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Ceinture actuelle</label>
-              <div className="relative">
-                <select value={form.currentBelt} onChange={(e) => setForm({ ...form, currentBelt: e.target.value })} className="w-full appearance-none px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 bg-white transition-all">
-                  {beltLevels.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
-                </select>
-                <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
-              </div>
+              {isClubSubmission && selectedClubAthlete ? (
+                <div className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 bg-navy-50 text-sm text-navy-700">
+                  {getBelt(selectedClubAthlete.belt ?? '').label}
+                </div>
+              ) : isClubSubmission ? (
+                <div className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 bg-navy-50 text-sm text-navy-400">
+                  Sélectionnez d’abord un athlète
+                </div>
+              ) : (
+                <div className="relative">
+                  <select value={form.currentBelt} onChange={(e) => setForm({ ...form, currentBelt: e.target.value })} className="w-full appearance-none px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 bg-white transition-all">
+                    {beltLevels.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+                  </select>
+                  <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Ceinture visée</label>
               <div className="relative">
-                <select value={form.targetBelt} onChange={(e) => setForm({ ...form, targetBelt: e.target.value })} className="w-full appearance-none px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 bg-white transition-all">
+                <select value={form.targetBelt} onChange={(e) => { setForm({ ...form, targetBelt: e.target.value }); setFieldErrors((previous) => ({ ...previous, targetBelt: '' })); }} className={`w-full appearance-none px-3.5 py-2.5 rounded-xl border text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 bg-white transition-all ${fieldErrors.targetBelt ? 'border-red-400' : 'border-navy-200'}`}>
+                  {isClubSubmission && <option value="">Choisir un grade</option>}
                   {beltLevels.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
                 </select>
                 <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
               </div>
+              {fieldErrors.targetBelt && <p className="text-xs text-red-600 mt-1">{fieldErrors.targetBelt}</p>}
             </div>
             <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Date d&apos;examen <span className="text-red-500">*</span></label>
-              <input type="text" value={form.examDate}
+              <input type={isClubSubmission ? 'date' : 'text'} value={form.examDate}
                 onChange={(e) => { setForm({ ...form, examDate: e.target.value }); setFieldErrors(fe => ({ ...fe, examDate: '' })); }}
                 placeholder="Ex: 15 Avr 2026" className={inputClass('examDate')} />
               {fieldErrors.examDate && <p className="text-xs text-red-600 mt-1">{fieldErrors.examDate}</p>}
             </div>
-            <div>
+            {!isClubSubmission && <div>
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Âge</label>
               <input type="number" value={form.age}
                 onChange={(e) => { setForm({ ...form, age: e.target.value }); setFieldErrors(fe => ({ ...fe, age: '' })); }}
                 placeholder="Âge" min={5} max={80} className={inputClass('age')} />
               {fieldErrors.age && <p className="text-xs text-red-600 mt-1">{fieldErrors.age}</p>}
-            </div>
-            <div className="col-span-2">
+            </div>}
+            {!isClubSubmission && <div className="col-span-2">
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Coach / Maître</label>
               <input type="text" value={form.coach} onChange={(e) => setForm({ ...form, coach: e.target.value })} placeholder="Nom du coach ou maître" className={inputClass('coach')} />
-            </div>
+            </div>}
             <div className="col-span-2">
               <label className="block text-xs font-600 text-navy-600 mb-1.5">Notes / Observations</label>
               <textarea value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Observations sur le candidat..." rows={2} className="w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all resize-none" />
@@ -609,7 +729,8 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
         <div className="px-6 py-4 border-t border-navy-100 flex items-center justify-end gap-3 bg-navy-50/40">
           <button onClick={onClose} className="px-4 py-2 rounded-xl border border-navy-200 text-sm font-600 text-navy-600 hover:bg-navy-100 transition-all">Annuler</button>
           <button onClick={handleSubmit} disabled={saving} className="flex items-center gap-2 px-5 py-2 rounded-xl gradient-orange text-white text-sm font-600 hover:opacity-90 transition-all active:scale-95 disabled:opacity-60">
-            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Soumettre
+            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+            {isClubSubmission ? 'Soumettre la demande' : 'Soumettre'}
           </button>
         </div>
       </div>
@@ -620,7 +741,6 @@ function CreatePassageModal({ onClose, onCreated }: CreateModalProps) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function PassageGradesPage() {
-  const [activeRole, setActiveRole] = useState<RoleKey>('Fédération');
   const [beltFilter, setBeltFilter] = useState<BeltCategory | 'all'>('all');
   const [resultFilter, setResultFilter] = useState<ExamResult | 'all'>('all');
   const [approvalFilter, setApprovalFilter] = useState<ApprovalStatus | 'all'>('all');
@@ -630,12 +750,17 @@ export default function PassageGradesPage() {
   const [error, setError] = useState('');
   const [selectedPassage, setSelectedPassage] = useState<GradePassage | null>(null);
   const [showCreate, setShowCreate] = useState(false);
-  const { isSuperAdmin } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
-
-  const perms = isSuperAdmin
-    ? { canCreate: true, canApprove: true, canReject: true, canView: true, canEdit: true, canRecordResult: true, approvalLabel: 'Super Administrateur' }
-    : rolePermissions[activeRole];
+  const { isSuperAdmin, profile } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(GRADE_PASSAGE_GUARD_ROLES);
+  const activeRole = getGradePassageRoleLabel(profile?.role, isSuperAdmin);
+  const isOfficialStaff = isOfficialGradePassageStaff(profile?.role, isSuperAdmin);
+  const hasGradePassageScope = isAuthorized && canAccessGradePassagePage({
+    role: profile?.role,
+    isActive: profile?.isActive === true,
+    clubId: profile?.clubId,
+    isSuperAdmin,
+  });
+  const perms = getGradePassagePermissions(profile?.role, isSuperAdmin);
 
   // ─── Data Fetching ──────────────────────────────────────────────────────────
 
@@ -657,7 +782,7 @@ export default function PassageGradesPage() {
         const linkedSessionByPassage = new Map<string, string>();
         let relationshipWarning = '';
         const gradePassageIds = gradePassageRows.map((row: any) => row.id);
-        if (gradePassageIds.length > 0) {
+        if (isOfficialStaff && gradePassageIds.length > 0) {
           const { data: candidateLinks, error: linksError } = await supabase
             .from('exam_session_candidates')
             .select('grade_passage_id, session_id')
@@ -721,9 +846,11 @@ export default function PassageGradesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [isOfficialStaff]);
 
-  useEffect(() => { fetchPassages(); }, [fetchPassages]);
+  useEffect(() => {
+    if (hasGradePassageScope) fetchPassages();
+  }, [fetchPassages, hasGradePassageScope]);
 
   // ─── Actions ────────────────────────────────────────────────────────────────
 
@@ -820,6 +947,38 @@ export default function PassageGradesPage() {
   const noires = passages.filter((p) => p.beltCategory === 'noire').length;
   const enRevision = passages.filter((p) => p.approvalStatus === 'en révision' || p.approvalStatus === 'soumis').length;
 
+  if (guardLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-navy-50/30">
+        <div className="flex items-center gap-3 text-sm text-navy-500">
+          <Loader2 size={18} className="animate-spin text-primary-500" />
+          Vérification des droits…
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-navy-50/30 px-4">
+        <p className="rounded-xl border border-navy-200 bg-white p-5 text-sm text-navy-600">
+          Votre compte ne peut pas consulter les demandes de grade.
+        </p>
+      </div>
+    );
+  }
+
+  if (!hasGradePassageScope) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-navy-50/30 px-4">
+        <p className="max-w-lg rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+          Votre compte club ou coach doit être rattaché à un club actif pour accéder aux demandes de ses athlètes.
+          Contactez l’administrateur si ce rattachement est manquant.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-navy-50/30">
       <TopBar />
@@ -838,12 +997,14 @@ export default function PassageGradesPage() {
             <p className="text-sm text-navy-500 ml-11">Workflow d'approbation, suivi des ceintures et enregistrement des résultats d'examen</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <a
-              href="/exam-sessions"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary-200 bg-primary-50 text-sm font-600 text-primary-700 hover:bg-primary-100 transition-all"
-            >
-              <Calendar size={15} /> Sessions d’examen
-            </a>
+            {isOfficialStaff && (
+              <a
+                href="/exam-sessions"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary-200 bg-primary-50 text-sm font-600 text-primary-700 hover:bg-primary-100 transition-all"
+              >
+                <Calendar size={15} /> Sessions d’examen
+              </a>
+            )}
             <button
               onClick={fetchPassages}
               disabled={loading}
@@ -862,21 +1023,10 @@ export default function PassageGradesPage() {
           </div>
         </div>
 
-        {/* Role Selector */}
-        <div className="flex items-center gap-2 flex-wrap mb-6">
-          <span className="text-xs font-600 text-navy-500 mr-1">Rôle :</span>
-          {ROLES.map((role) => (
-            <button
-              key={role}
-              onClick={() => setActiveRole(role)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-600 border transition-all ${
-                activeRole === role
-                  ? 'bg-primary-600 text-white border-primary-600' :'bg-white text-navy-600 border-navy-200 hover:border-primary-300 hover:text-primary-600'
-              }`}
-            >
-              {role}
-            </button>
-          ))}
+        <div className="mb-6">
+          <span className="inline-flex items-center gap-2 rounded-full border border-navy-200 bg-white px-3.5 py-1.5 text-xs font-600 text-navy-600">
+            <Shield size={13} className="text-primary-500" /> Espace : {activeRole}
+          </span>
         </div>
 
         {/* Stats Row */}
@@ -1152,6 +1302,8 @@ export default function PassageGradesPage() {
         <CreatePassageModal
           onClose={() => setShowCreate(false)}
           onCreated={fetchPassages}
+          isClubSubmission={profile?.role === 'club' || profile?.role === 'coach'}
+          clubId={profile?.clubId ?? null}
         />
       )}
     </div>
