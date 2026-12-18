@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useAuth } from '@/contexts/AuthContext';
-import { Award, CheckCircle2, XCircle, Clock, Save, RefreshCw, Plus, Trash2, AlertTriangle, Users, ClipboardList, History, Trophy, Minus, Check, X, EyeOff, Zap,  } from 'lucide-react';
+import { Award, CheckCircle2, XCircle, Clock, Save, RefreshCw, Plus, Trash2, AlertTriangle, Users, ClipboardList, History, Trophy, Minus, Check, X, EyeOff, Zap, Send } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -216,6 +216,7 @@ export default function ExamGradeScoringPage() {
   const [showAudit, setShowAudit] = useState(false);
   const [showRankings, setShowRankings] = useState(true);
   const [publishingResults, setPublishingResults] = useState(false);
+  const [sendingCertificates, setSendingCertificates] = useState(false);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
   const [loadingScores, setLoadingScores] = useState(false);
@@ -439,6 +440,39 @@ export default function ExamGradeScoringPage() {
     setAuditTrail(data ?? []);
   }
 
+  async function deliverGradeCertificates(sessionId: string) {
+    const response = await fetch('/api/email/exam-approval-certificates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data) {
+      throw new Error(data?.error || 'Les certificats n’ont pas pu être envoyés.');
+    }
+    return {
+      sent: Number(data.sent ?? 0),
+      failed: Number(data.failed ?? 0),
+      skipped: Number(data.skipped ?? 0),
+    };
+  }
+
+  async function retryGradeCertificates() {
+    if (!selectedSession || sendingCertificates) return;
+    setSendingCertificates(true);
+    try {
+      const result = await deliverGradeCertificates(selectedSession.id);
+      showToast(
+        `${result.sent} certificat(s) envoyé(s), ${result.skipped} ignoré(s) ou déjà traité(s)${result.failed ? `, ${result.failed} échec(s)` : ''}`,
+        result.failed ? 'error' : 'success',
+      );
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Échec de l’envoi des certificats.', 'error');
+    } finally {
+      setSendingCertificates(false);
+    }
+  }
+
   // ── Score entry mutations ──────────────────────────────────────────────────
 
   function addJudgeRow() {
@@ -644,7 +678,42 @@ export default function ExamGradeScoringPage() {
     if (result?.already_published) {
       showToast('Les résultats de cette session sont déjà publiés');
     } else {
-      showToast(`${result?.published_count ?? 0} résultat(s) publié(s) · ${result?.promoted_count ?? 0} ceinture(s) mise(s) à jour`);
+      setSendingCertificates(true);
+      const deliveryMessages: string[] = [];
+      let deliveryFailed = false;
+      try {
+        const emailResponse = await fetch('/api/email/belt-exam-results', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: selectedSession.id }),
+        });
+        const emailResult = await emailResponse.json().catch(() => null);
+        if (!emailResponse.ok || !emailResult?.success || emailResult.failed > 0) {
+          deliveryFailed = true;
+          deliveryMessages.push(`notifications : ${emailResult?.sent ?? 0} envoyée(s), ${emailResult?.failed ?? 'en erreur'}`);
+        } else {
+          deliveryMessages.push(`${emailResult.sent ?? 0} notification(s) envoyée(s)`);
+        }
+      } catch {
+        deliveryFailed = true;
+        deliveryMessages.push('notifications non confirmées');
+      }
+
+      try {
+        const certificateResult = await deliverGradeCertificates(selectedSession.id);
+        if (certificateResult.failed > 0) deliveryFailed = true;
+        deliveryMessages.push(`${certificateResult.sent} certificat(s) envoyé(s), ${certificateResult.failed} échec(s), ${certificateResult.skipped} ignoré(s) ou déjà traité(s)`);
+      } catch {
+        deliveryFailed = true;
+        deliveryMessages.push('certificats non confirmés');
+      } finally {
+        setSendingCertificates(false);
+      }
+
+      showToast(
+        `${result?.published_count ?? 0} résultat(s) publié(s) · ${result?.promoted_count ?? 0} ceinture(s) mise(s) à jour · ${deliveryMessages.join(' · ')}`,
+        deliveryFailed ? 'error' : 'success',
+      );
     }
     const completedSession = { ...selectedSession, workflow_status: 'terminée', scoring_open: false };
     setSelectedSession(completedSession);
@@ -758,9 +827,19 @@ export default function ExamGradeScoringPage() {
               </p>
             </div>
             {resultsPublished ? (
-              <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-800">
-                <CheckCircle2 size={15} /> Publiés
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-800">
+                  <CheckCircle2 size={15} /> Publiés
+                </span>
+                <button
+                  onClick={retryGradeCertificates}
+                  disabled={sendingCertificates}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                >
+                  {sendingCertificates ? <RefreshCw size={13} className="animate-spin" /> : <Send size={13} />}
+                  Renvoyer les certificats manquants
+                </button>
+              </div>
             ) : (
               <button
                 onClick={handlePublishResults}

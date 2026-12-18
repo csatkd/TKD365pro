@@ -112,17 +112,6 @@ interface SessionCandidateCountRow {
   session_id: string;
 }
 
-interface CandidateCertificateRow {
-  id: string;
-  full_name: string;
-  email: string | null;
-  current_belt: string | null;
-  licence_no: string | null;
-  club_name: string | null;
-  date_of_birth: string | null;
-  eligibility_status: string | null;
-}
-
 interface ApprovedGradePassage {
   id: string;
   candidate_name: string;
@@ -583,82 +572,46 @@ export default function ExamSessionsPage() {
     if (!selectedSession) return;
     setSaving(true);
     const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase
+    const { data: approvedSession, error } = await supabase
       .from('exam_sessions')
       .update({ workflow_status: 'approuvée', approved_by: user?.id, approved_at: new Date().toISOString() })
-      .eq('id', selectedSession.id);
-    if (!error) {
-      await supabase.from('exam_session_approvals').insert({
+      .eq('id', selectedSession.id)
+      .eq('workflow_status', 'en_attente_approbation')
+      .select('id')
+      .maybeSingle();
+    if (!error && !approvedSession) {
+      setSaving(false);
+      showToast('La session a changé depuis son chargement. Actualisez la liste avant de réessayer.', 'error');
+      return;
+    }
+    if (!error && approvedSession) {
+      const { error: approvalLogError } = await supabase.from('exam_session_approvals').insert({
         session_id: selectedSession.id,
         reviewer_id: user?.id,
         decision: 'approuvé',
         comment: approvalComment || null,
         reviewed_at: new Date().toISOString(),
       });
-
-      // ── Auto-generate & email license + belt grade certificates ──────────
-      try {
-        // Fetch latest candidates for this session
-        const { data: sessionCandidates } = await supabase
-          .from('exam_session_candidates')
-          .select('id, full_name, email, current_belt, licence_no, club_name, date_of_birth')
-          .eq('session_id', selectedSession.id);
-
-        const eligibleCandidates = ((sessionCandidates ?? []) as CandidateCertificateRow[]).filter(
-          (c) => c.email && c.eligibility_status !== 'inéligible'
+      if (approvalLogError) {
+        const { data: rolledBackSession, error: rollbackError } = await supabase
+          .from('exam_sessions')
+          .update({ workflow_status: 'en_attente_approbation', approved_by: null, approved_at: null })
+          .eq('id', selectedSession.id)
+          .eq('workflow_status', 'approuvée')
+          .select('id')
+          .maybeSingle();
+        setSaving(false);
+        showToast(
+          rollbackError
+            ? `L’approbation n’a pas été journalisée et le retour arrière a échoué : ${rollbackError.message}`
+            : !rolledBackSession
+              ? 'Le journal d’approbation a échoué et la session a changé. Vérifiez son état avant de poursuivre.'
+              : 'L’approbation a été annulée, car son journal n’a pas pu être enregistré.',
+          'error',
         );
-
-        if (eligibleCandidates.length > 0) {
-          // Fetch belt label
-          const { data: beltData } = await supabase
-            .from('belt_config')
-            .select('label')
-            .eq('belt_id', selectedSession.target_belt_id)
-            .single();
-
-          const targetBeltLabel = beltData?.label ?? selectedSession.belt_category;
-
-          const certPayload = {
-            sessionId: selectedSession.id,
-            sessionTitle: selectedSession.title,
-            examDate: selectedSession.exam_date,
-            examTime: selectedSession.exam_time,
-            location: selectedSession.location,
-            targetBelt: targetBeltLabel,
-            targetBeltId: selectedSession.target_belt_id,
-            candidates: eligibleCandidates.map((c) => ({
-              id: c.id,
-              fullName: c.full_name,
-              email: c.email,
-              currentBelt: c.current_belt,
-              licenceNo: c.licence_no,
-              clubName: c.club_name,
-              dateOfBirth: c.date_of_birth,
-            })),
-          };
-
-          const certRes = await fetch('/api/email/exam-approval-certificates', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(certPayload),
-          });
-
-          const certData = await certRes.json();
-          if (certData.success) {
-            showToast(
-              `Session approuvée — ${certData.sent} certificat(s) envoyé(s) par email`,
-              'success'
-            );
-          } else {
-            showToast('Session approuvée — envoi des certificats échoué', 'info');
-          }
-        } else {
-          showToast('Session approuvée — notation autorisée', 'success');
-        }
-      } catch {
-        // Don't block approval if email sending fails
-        showToast('Session approuvée — notation autorisée', 'success');
+        return;
       }
+      showToast('Session approuvée — vous pouvez ouvrir la notation', 'success');
     }
     setSaving(false);
     if (error) { showToast(error.message, 'error'); return; }

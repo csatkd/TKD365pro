@@ -838,6 +838,12 @@ export default function PassageGradesPage() {
             <p className="text-sm text-navy-500 ml-11">Workflow d'approbation, suivi des ceintures et enregistrement des résultats d'examen</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="/exam-sessions"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-primary-200 bg-primary-50 text-sm font-600 text-primary-700 hover:bg-primary-100 transition-all"
+            >
+              <Calendar size={15} /> Sessions d’examen
+            </a>
             <button
               onClick={fetchPassages}
               disabled={loading}

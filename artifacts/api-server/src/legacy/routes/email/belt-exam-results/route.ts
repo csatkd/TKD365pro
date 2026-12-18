@@ -25,17 +25,82 @@ import { createClient } from '../../../supabaseServer';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const {
-      sessionId,
-      sessionTitle,
-      examDate,
-      examTime,
-      location,
-      targetBelt,
-      targetBeltId,
-      candidates,
-    } = body;
+    const sessionId = typeof body?.sessionId === 'string' ? body.sessionId : '';
+    let emailDetails = {
+      sessionTitle: body?.sessionTitle,
+      examDate: body?.examDate,
+      examTime: body?.examTime,
+      location: body?.location,
+      targetBelt: body?.targetBelt,
+      candidates: Array.isArray(body?.candidates) ? body.candidates : [],
+    };
 
+    if (sessionId) {
+      const supabase = await createClient();
+      const { data: session, error: sessionError } = await supabase
+        .from('exam_sessions')
+        .select('id, title, exam_date, exam_time, location, target_belt_id, workflow_status')
+        .eq('id', sessionId)
+        .maybeSingle();
+      if (sessionError) throw sessionError;
+
+      if (session) {
+        if (session.workflow_status !== 'terminée') {
+          return NextResponse.json(
+            { success: false, error: 'Les résultats doivent être publiés avant l’envoi des notifications.' },
+            { status: 409 },
+          );
+        }
+
+        const { data: rankings, error: rankingsError } = await supabase
+          .from('exam_final_rankings')
+          .select('candidate_id, overall_score, decision, published')
+          .eq('session_id', sessionId)
+          .eq('published', true);
+        if (rankingsError) throw rankingsError;
+        const validRankings = (rankings ?? []).filter(row =>
+          ['réussi', 'échoué', 'absent'].includes(row.decision)
+        );
+        const candidateIds = [...new Set(validRankings.map(row => row.candidate_id).filter(Boolean))];
+        const { data: candidateRows, error: candidatesError } = candidateIds.length
+          ? await supabase
+              .from('exam_session_candidates')
+              .select('id, full_name, email, current_belt')
+              .eq('session_id', sessionId)
+              .in('id', candidateIds)
+          : { data: [], error: null };
+        if (candidatesError) throw candidatesError;
+        const candidatesById = new Map((candidateRows ?? []).map(candidate => [candidate.id, candidate]));
+        const { data: belt, error: beltError } = await supabase
+          .from('belt_config')
+          .select('label')
+          .eq('belt_id', session.target_belt_id)
+          .maybeSingle();
+        if (beltError) throw beltError;
+
+        emailDetails = {
+          sessionTitle: session.title,
+          examDate: session.exam_date,
+          examTime: session.exam_time,
+          location: session.location,
+          targetBelt: belt?.label ?? session.target_belt_id,
+          candidates: validRankings.map(row => {
+            const candidate = candidatesById.get(row.candidate_id);
+            if (!candidate) return null;
+            return {
+              id: candidate.id,
+              fullName: candidate.full_name,
+              email: candidate.email,
+              currentBelt: candidate.current_belt,
+              decision: row.decision === 'réussi' ? 'reçu' : row.decision === 'échoué' ? 'ajourné' : 'absent',
+              score: row.overall_score,
+            };
+          }).filter(Boolean),
+        };
+      }
+    }
+
+    const { sessionTitle, examDate, examTime, location, targetBelt, candidates } = emailDetails;
     if (!sessionId || !sessionTitle || !examDate || !targetBelt || !candidates?.length) {
       return NextResponse.json(
         { success: false, error: 'sessionId, sessionTitle, examDate, targetBelt, and candidates are required' },
