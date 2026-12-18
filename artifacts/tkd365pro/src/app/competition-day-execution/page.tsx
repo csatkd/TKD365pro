@@ -4,7 +4,8 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
-import { Users, CheckCircle2, XCircle, Clock, Search, Trophy, Swords, Star, Zap, RefreshCw, UserCheck, UserX, LayoutGrid, List, CalendarDays, Loader2, Shield, X } from 'lucide-react';
+import { Users, CheckCircle2, XCircle, Clock, Search, Trophy, Swords, Star, Zap, RefreshCw, UserCheck, UserX, LayoutGrid, List, CalendarDays, Loader2, Shield, X, Wifi, WifiOff, CloudUpload, AlertTriangle } from 'lucide-react';
+import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 import {
   mapCompetitionDayParticipants,
   mapCompetitionDaySlots,
@@ -33,6 +34,46 @@ interface Competition {
   comp_type?: string;
   venue?: string;
   city?: string;
+}
+
+type LocalAttendanceStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
+interface LocalAttendanceAction {
+  id: string;
+  userId: string;
+  competitionId: string;
+  participantId: string;
+  source: Participant['registration_source'];
+  discipline: Discipline;
+  status: CheckinStatus;
+  baseExists: boolean;
+  baseStatus: string | null;
+  baseMarkedAt: string | null;
+  createdAt: string;
+  state: LocalAttendanceStatus;
+  errorMessage?: string;
+}
+
+interface CompetitionDaySnapshotData {
+  competition: Competition;
+  participants: Participant[];
+  matches: BracketMatch[];
+  scheduledSlots: ScheduledMatchSlot[];
+}
+
+const ATTENDANCE_QUEUE_PREFIX = 'tkd365-competition-day-attendance-v1:';
+const attendanceQueueKey = (userId: string) => `${ATTENDANCE_QUEUE_PREFIX}${encodeURIComponent(userId)}`;
+const newAttendanceActionId = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
+  ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+
+class OfflineAttendanceConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OfflineAttendanceConflictError';
+  }
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -646,19 +687,73 @@ export default function CompetitionDayExecutionPage() {
   const [scheduledSlots, setScheduledSlots] = useState<ScheduledMatchSlot[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [snapshotInfo, setSnapshotInfo] = useState<{ savedAt: string; stale: boolean } | null>(null);
+  const [dataWarning, setDataWarning] = useState('');
+  const [attendanceQueue, setAttendanceQueue] = useState<LocalAttendanceAction[]>([]);
+  const [attendanceSyncing, setAttendanceSyncing] = useState(false);
   const dataRequestId = useRef(0);
+
+  useEffect(() => {
+    const online = () => setIsOnline(true);
+    const offline = () => setIsOnline(false);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setAttendanceQueue([]);
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(attendanceQueueKey(user.id));
+      const parsed = raw ? JSON.parse(raw) : [];
+      setAttendanceQueue(Array.isArray(parsed) ? parsed.filter((item: LocalAttendanceAction) => item?.userId === user.id) : []);
+    } catch {
+      setDataWarning('La file locale de pointage est illisible; aucune action n’a été supprimée.');
+      setAttendanceQueue([]);
+    }
+  }, [user?.id]);
+
+  const persistAttendanceQueue = (queue: LocalAttendanceAction[]) => {
+    if (!user?.id || queue.some(action => action.userId !== user.id)) {
+      throw new Error('La file de pointage ne correspond pas au compte connecté.');
+    }
+    try {
+      localStorage.setItem(attendanceQueueKey(user.id), JSON.stringify(queue));
+      setAttendanceQueue(queue);
+    } catch {
+      throw new Error('Le navigateur n’a pas pu conserver le pointage. Libérez de l’espace et réessayez.');
+    }
+  };
 
   // Load competitions from `competitions` table
   useEffect(() => {
     const loadCompetitions = async () => {
       setCompsLoading(true);
+      if (!user?.id) {
+        setCompsLoading(false);
+        return;
+      }
+      const applyList = (list: Competition[]) => {
+        setCompetitions(list);
+        const lastId = getLastCompetitionForUser(user.id);
+        const selected = list.find(item => item.id === lastId) ?? list[0];
+        if (selected) setSelectedComp(selected);
+      };
       try {
         const { data, error } = await supabase
           .from('competitions')
           .select('id, name, status, date_start, comp_type, venue, city')
           .order('date_start', { ascending: false })
           .limit(20);
-        if (!error && data && data.length > 0) {
+        if (error) throw error;
+        if (data && data.length > 0) {
           const mapped: Competition[] = data.map((c: any) => ({
             id: c.id,
             name: c.name,
@@ -668,17 +763,34 @@ export default function CompetitionDayExecutionPage() {
             venue: c.venue,
             city: c.city,
           }));
-          setCompetitions(mapped);
-          setSelectedComp(mapped[0]);
+          applyList(mapped);
+          try {
+            const savedAt = writeCompetitionSnapshot(user.id, 'competition-day-list', 'all', mapped);
+            setSnapshotInfo({ savedAt, stale: false });
+          } catch (cacheError) {
+            setDataWarning(cacheError instanceof Error ? cacheError.message : 'La liste ne sera pas disponible hors ligne.');
+          }
+        } else {
+          applyList([]);
         }
       } catch (err) {
         console.error('Failed to load competitions:', err);
+        const cached = readCompetitionSnapshot<Competition[]>(user.id, 'competition-day-list', 'all');
+        if (cached?.data?.length) {
+          applyList(cached.data);
+          setDataWarning(cached.stale
+            ? 'La liste des compétitions provient d’une copie âgée de plus de 24 h.'
+            : 'Mode hors ligne : liste des compétitions chargée depuis une copie locale.');
+        } else {
+          setCompetitions([]);
+          setDataWarning('Aucune copie locale des compétitions. Connectez-vous avant de continuer.');
+        }
       } finally {
         setCompsLoading(false);
       }
     };
     loadCompetitions();
-  }, []);
+  }, [user?.id]);
 
   const loadCompetitionData = useCallback(async () => {
     if (!selectedComp) {
@@ -692,6 +804,7 @@ export default function CompetitionDayExecutionPage() {
 
     const requestId = ++dataRequestId.current;
     setDataLoading(true);
+    setDataWarning('');
     try {
       const [
         entriesResult,
@@ -771,10 +884,8 @@ export default function CompetitionDayExecutionPage() {
       });
       const kyorugiMatches = mapKyorugiMatches(kyorugiMatchesResult.data ?? [], categories);
       const scoringMatches = mapScoringBouts(bouts, poomsaeScores, casseScores);
-
-      setParticipants(participants);
-      setMatches([...kyorugiMatches, ...scoringMatches]);
-      setScheduledSlots(mapCompetitionDaySlots(slotsResult.data ?? [], categories));
+      const matches = [...kyorugiMatches, ...scoringMatches];
+      const slots = mapCompetitionDaySlots(slotsResult.data ?? [], categories);
 
       const loadIssues = [
         entriesResult.error && `inscriptions compétition (${entriesResult.error.message})`,
@@ -787,22 +898,84 @@ export default function CompetitionDayExecutionPage() {
         ...scoreLoadErrors.map((message) => `détails des scores (${message})`),
       ].filter(Boolean);
       if (loadIssues.length > 0) {
+        const cached = readCompetitionSnapshot<CompetitionDaySnapshotData>(user?.id ?? '', 'competition-day-data', selectedComp.id);
+        if (cached) {
+          const data = cached.data;
+          setParticipants(data.participants);
+          setMatches(data.matches);
+          setScheduledSlots(data.scheduledSlots);
+          setSnapshotInfo({ savedAt: cached.savedAt, stale: cached.stale });
+          setLastRefresh(new Date(cached.savedAt));
+          setDataWarning(`Données en cache${cached.stale ? ' âgées de plus de 24 h' : ''}; actualisation serveur incomplète.`);
+          return false;
+        }
+        setParticipants(participants);
+        setMatches(matches);
+        setScheduledSlots(slots);
+        setSnapshotInfo(null);
+        setDataWarning(`Chargement incomplet : ${loadIssues.join(' ; ')}. Ces données ne sont pas considérées comme une copie fiable.`);
         toastError(`Chargement partiel : ${loadIssues.join(' ; ')}`);
+        return false;
       }
-      setLastRefresh(new Date());
-      return loadIssues.length === 0;
+      const pendingByParticipant = new Map<string, LocalAttendanceAction>();
+      attendanceQueue
+        .filter(action => action.userId === user?.id && action.competitionId === selectedComp.id && action.state !== 'synced')
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .forEach(action => pendingByParticipant.set(`${action.source}:${action.participantId}:${action.discipline}`, action));
+      const visibleParticipants = participants.map(participant => {
+        const action = pendingByParticipant.get(`${participant.registration_source}:${participant.id}:${participant.discipline}`);
+        return action ? {
+          ...participant,
+          checkin_status: action.status,
+          checkin_time: action.status === 'checked_in'
+            ? new Date(action.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+            : undefined,
+        } : participant;
+      });
+      const snapshot: CompetitionDaySnapshotData = {
+        competition: selectedComp,
+        participants: visibleParticipants,
+        matches,
+        scheduledSlots: slots,
+      };
+      setParticipants(visibleParticipants);
+      setMatches(matches);
+      setScheduledSlots(slots);
+      try {
+        const savedAt = writeCompetitionSnapshot(user?.id ?? '', 'competition-day-data', selectedComp.id, snapshot);
+        setSnapshotInfo({ savedAt, stale: false });
+        setLastRefresh(new Date(savedAt));
+      } catch (cacheError) {
+        setSnapshotInfo(null);
+        setDataWarning(cacheError instanceof Error ? cacheError.message : 'Les données ne seront pas disponibles hors ligne.');
+      }
+      return true;
     } catch (err) {
       if (requestId !== dataRequestId.current) return false;
       console.error('Failed to load competition day data:', err);
-      setParticipants([]);
-      setMatches([]);
-      setScheduledSlots([]);
-      toastError('Impossible de charger les données du jour J.');
+      const cached = selectedComp && user?.id
+        ? readCompetitionSnapshot<CompetitionDaySnapshotData>(user.id, 'competition-day-data', selectedComp.id)
+        : null;
+      if (cached) {
+        setParticipants(cached.data.participants);
+        setMatches(cached.data.matches);
+        setScheduledSlots(cached.data.scheduledSlots);
+        setSnapshotInfo({ savedAt: cached.savedAt, stale: cached.stale });
+        setLastRefresh(new Date(cached.savedAt));
+        setDataWarning(`Mode hors ligne : copie ${cached.stale ? 'ancienne' : 'locale'} chargée. Vérifiez l’heure de dernière actualisation.`);
+      } else {
+        setParticipants([]);
+        setMatches([]);
+        setScheduledSlots([]);
+        setSnapshotInfo(null);
+        setDataWarning('Impossible de charger les données du jour J; aucune copie locale exploitable n’est disponible.');
+        toastError('Impossible de charger les données du jour J.');
+      }
       return false;
     } finally {
       if (requestId === dataRequestId.current) setDataLoading(false);
     }
-  }, [selectedComp, supabase, toastError]);
+  }, [selectedComp, supabase, toastError, attendanceQueue, user?.id]);
 
   useEffect(() => {
     void loadCompetitionData();
@@ -811,6 +984,115 @@ export default function CompetitionDayExecutionPage() {
   const handleRefresh = useCallback(async () => {
     if (await loadCompetitionData()) toastSuccess('Données actualisées');
   }, [loadCompetitionData, toastSuccess]);
+
+  const syncOneAttendanceAction = useCallback(async (action: LocalAttendanceAction) => {
+    let lookup = supabase
+      .from('competition_attendance')
+      .select('id, attendance_status, marked_at')
+      .eq('competition_id', action.competitionId)
+      .eq('discipline', action.discipline);
+    lookup = action.source === 'kyorugi_registrations'
+      ? lookup.eq('kyorugi_registration_id', action.participantId).is('entry_id', null)
+      : lookup.eq('entry_id', action.participantId).is('kyorugi_registration_id', null);
+    const { data: current, error: lookupError } = await lookup.maybeSingle();
+    if (lookupError) throw lookupError;
+    if (current?.attendance_status === action.status) return;
+
+    const same = (left: unknown, right: unknown) =>
+      (left == null && right == null) || String(left) === String(right);
+    const baseMatches = current
+      ? action.baseExists
+        && same(current.attendance_status, action.baseStatus)
+        && same(current.marked_at, action.baseMarkedAt)
+      : !action.baseExists;
+    if (!baseMatches) {
+      throw new OfflineAttendanceConflictError('Le pointage du participant a changé sur le serveur. La valeur locale reste conservée.');
+    }
+
+    const payload = {
+      competition_id: action.competitionId,
+      entry_id: action.source === 'kyorugi_registrations' ? null : action.participantId,
+      kyorugi_registration_id: action.source === 'kyorugi_registrations' ? action.participantId : null,
+      discipline: action.discipline,
+      attendance_status: action.status,
+      marked_at: action.createdAt,
+      marked_by: action.userId,
+    };
+    if (!current) {
+      const { error } = await supabase.from('competition_attendance').insert(payload);
+      if (error) {
+        let verify = supabase
+          .from('competition_attendance')
+          .select('attendance_status')
+          .eq('competition_id', action.competitionId)
+          .eq('discipline', action.discipline);
+        verify = action.source === 'kyorugi_registrations'
+          ? verify.eq('kyorugi_registration_id', action.participantId).is('entry_id', null)
+          : verify.eq('entry_id', action.participantId).is('kyorugi_registration_id', null);
+        const { data: afterError, error: verifyError } = await verify.maybeSingle();
+        if (verifyError) throw verifyError;
+        if (afterError?.attendance_status === action.status) return;
+        throw new OfflineAttendanceConflictError(`Le pointage n’a pas été créé : ${error.message}`);
+      }
+      return;
+    }
+
+    let update = supabase.from('competition_attendance').update(payload).eq('id', current.id);
+    update = current.attendance_status == null
+      ? update.is('attendance_status', null)
+      : update.eq('attendance_status', current.attendance_status);
+    update = current.marked_at == null
+      ? update.is('marked_at', null)
+      : update.eq('marked_at', current.marked_at);
+    const { data: updated, error } = await update.select('id').maybeSingle();
+    if (error) throw error;
+    if (!updated) throw new OfflineAttendanceConflictError('Le pointage a changé pendant la synchronisation. La valeur locale reste conservée.');
+  }, [supabase]);
+
+  const syncAttendanceQueue = useCallback(async () => {
+    if (!isOnline || !user?.id || attendanceSyncing || attendanceQueue.every(action => action.state !== 'pending' && action.state !== 'failed')) return;
+    setAttendanceSyncing(true);
+    let updated = [...attendanceQueue];
+    let successCount = 0;
+    let conflicts = 0;
+    try {
+      for (const action of attendanceQueue) {
+        if (action.state !== 'pending' && action.state !== 'failed') continue;
+        updated = updated.map(item => item.id === action.id ? { ...item, state: 'syncing', errorMessage: undefined } : item);
+        persistAttendanceQueue(updated);
+        try {
+          await syncOneAttendanceAction(action);
+          updated = updated.map(item => item.id === action.id ? { ...item, state: 'synced', errorMessage: undefined } : item);
+          successCount += 1;
+        } catch (error) {
+          const conflict = error instanceof OfflineAttendanceConflictError;
+          updated = updated.map(item => item.id === action.id
+            ? { ...item, state: conflict ? 'conflict' : 'failed', errorMessage: error instanceof Error ? error.message : 'Échec de synchronisation.' }
+            : item);
+          if (conflict) conflicts += 1;
+          if (!navigator.onLine) break;
+        }
+        persistAttendanceQueue(updated);
+      }
+    } catch (error) {
+      toastError(error instanceof Error ? error.message : 'La file de pointage ne peut pas être mise à jour.');
+    } finally {
+      setAttendanceSyncing(false);
+    }
+    if (successCount > 0) {
+      toastSuccess(`${successCount} pointage(s) synchronisé(s)`);
+      await loadCompetitionData();
+    }
+    if (conflicts > 0) toastError(`${conflicts} conflit(s) de pointage conservé(s) pour vérification.`);
+  }, [isOnline, user?.id, attendanceSyncing, attendanceQueue, syncOneAttendanceAction, toastError, toastSuccess, loadCompetitionData]);
+
+  useEffect(() => {
+    if (isOnline && attendanceQueue.some(action => action.state === 'pending' || action.state === 'failed')) {
+      void syncAttendanceQueue();
+    }
+    // Queue length catches new work but avoids retry loops for an unchanged failed action.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline, attendanceQueue.length, user?.id]);
 
   const handleUpdateCheckin = useCallback(async (id: string, status: CheckinStatus) => {
     const p = participants.find(x => x.id === id);
@@ -823,43 +1105,92 @@ export default function CompetitionDayExecutionPage() {
       return;
     }
 
-    const isLegacyKyorugiRegistration = p.registration_source === 'kyorugi_registrations';
-    const attendancePayload = {
-      competition_id: selectedComp.id,
-      entry_id: isLegacyKyorugiRegistration ? null : p.id,
-      kyorugi_registration_id: isLegacyKyorugiRegistration ? p.id : null,
+    const action: LocalAttendanceAction = {
+      id: newAttendanceActionId(),
+      userId: user.id,
+      competitionId: selectedComp.id,
+      participantId: p.id,
+      source: p.registration_source,
       discipline: p.discipline,
-      attendance_status: status,
-      marked_at: now.toISOString(),
-      marked_by: user.id,
+      status,
+      baseExists: p.attendance_record_exists ?? false,
+      baseStatus: p.server_checkin_status ?? null,
+      baseMarkedAt: p.server_marked_at ?? null,
+      createdAt: now.toISOString(),
+      state: 'pending',
     };
-    const onConflict = isLegacyKyorugiRegistration
-      ? 'competition_id,kyorugi_registration_id,discipline'
-      : 'competition_id,entry_id,discipline';
-    try {
-      const { error: saveError } = await supabase
-        .from('competition_attendance')
-        .upsert(attendancePayload, { onConflict });
-      if (saveError) throw saveError;
-    } catch (err: any) {
-      console.error('Failed to save competition attendance:', err);
-      const schemaMissing = err?.code === 'PGRST205' || err?.code === '42P01';
-      toastError(schemaMissing
-        ? 'La table de présence n’est pas encore installée dans Supabase.'
-        : `Impossible d’enregistrer le statut de présence : ${err?.message || 'erreur inconnue'}`);
+    const applyLocal = (state: LocalAttendanceStatus, errorMessage?: string) => {
+      const updatedQueue = [...attendanceQueue, { ...action, state, errorMessage }];
+      try {
+        persistAttendanceQueue(updatedQueue);
+      } catch (error) {
+        toastError(error instanceof Error ? error.message : 'Impossible de conserver le pointage hors ligne.');
+        return false;
+      }
+      const updatedParticipants = participants.map(participant => participant.id === id
+        ? { ...participant, checkin_status: status, checkin_time: status === 'checked_in' ? timeStr : undefined }
+        : participant);
+      setParticipants(updatedParticipants);
+      try {
+        const snapshot: CompetitionDaySnapshotData = {
+          competition: selectedComp,
+          participants: updatedParticipants,
+          matches,
+          scheduledSlots,
+        };
+        const savedAt = writeCompetitionSnapshot(user.id, 'competition-day-data', selectedComp.id, snapshot);
+        setSnapshotInfo({ savedAt, stale: false });
+        setLastRefresh(new Date(savedAt));
+      } catch (error) {
+        setDataWarning(error instanceof Error ? error.message : 'Le pointage local ne survivra pas au rechargement.');
+      }
+      return true;
+    };
+
+    if (!isOnline) {
+      if (applyLocal('pending')) toastSuccess(`${p.name} — pointage conservé sur cet appareil.`);
       return;
     }
-
-    setParticipants(prev => prev.map(x =>
-      x.id === id
-        ? { ...x, checkin_status: status, checkin_time: status === 'checked_in' ? timeStr : undefined }
-        : x
-    ));
-
-    if (status === 'checked_in') toastSuccess(`${p.name} pointé avec succès`);
-    else if (status === 'absent') toastSuccess(`${p.name} marqué absent`);
-    else if (status === 'pending') toastSuccess(`Statut de ${p.name} réinitialisé`);
-  }, [participants, selectedComp, user, supabase, toastSuccess, toastError]);
+    try {
+      await syncOneAttendanceAction(action);
+      const updatedParticipants = participants.map(participant => participant.id === id
+        ? {
+          ...participant,
+          checkin_status: status,
+          checkin_time: status === 'checked_in' ? timeStr : undefined,
+          attendance_record_exists: true,
+          server_checkin_status: status,
+          server_marked_at: now.toISOString(),
+        }
+        : participant);
+      setParticipants(updatedParticipants);
+      try {
+        const snapshot: CompetitionDaySnapshotData = { competition: selectedComp, participants: updatedParticipants, matches, scheduledSlots };
+        const savedAt = writeCompetitionSnapshot(user.id, 'competition-day-data', selectedComp.id, snapshot);
+        setSnapshotInfo({ savedAt, stale: false });
+        setLastRefresh(new Date(savedAt));
+      } catch (error) {
+        setDataWarning(error instanceof Error ? error.message : 'Le pointage ne sera pas disponible hors ligne après rechargement.');
+      }
+      if (status === 'checked_in') toastSuccess(`${p.name} pointé avec succès`);
+      else if (status === 'absent') toastSuccess(`${p.name} marqué absent`);
+      else if (status === 'pending') toastSuccess(`Statut de ${p.name} réinitialisé`);
+    } catch (error: any) {
+      const networkFailure = !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed/i.test(String(error?.message ?? ''));
+      if (networkFailure) {
+        if (applyLocal('pending')) toastSuccess(`${p.name} — pointage en attente de synchronisation.`);
+        return;
+      }
+      if (error instanceof OfflineAttendanceConflictError) {
+        if (applyLocal('conflict', error.message)) toastError(error.message);
+        return;
+      }
+      const schemaMissing = error?.code === 'PGRST205' || error?.code === '42P01';
+      toastError(schemaMissing
+        ? 'La table de présence n’est pas encore installée dans Supabase.'
+        : `Impossible d’enregistrer le statut de présence : ${error?.message || 'erreur inconnue'}`);
+    }
+  }, [participants, selectedComp, user, isOnline, attendanceQueue, matches, scheduledSlots, syncOneAttendanceAction, toastSuccess, toastError]);
 
   const tabs: { key: ActiveTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { key: 'roster', label: 'Roster Participants', icon: <Users size={15} />, count: participants.length },
@@ -879,8 +1210,12 @@ export default function CompetitionDayExecutionPage() {
             <p className="text-sm text-navy-500 mt-1">Roster, pointage et tableaux en temps réel</p>
           </div>
           <div className="flex items-center gap-3">
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-700 ${isOnline ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+              {isOnline ? <Wifi size={13} /> : <WifiOff size={13} />}
+              {isOnline ? 'En ligne' : 'Hors ligne'}
+            </span>
             <span className="text-xs text-navy-400 font-600">
-              Actualisé à {lastRefresh.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              {snapshotInfo ? `Copie : ${lastRefresh.toLocaleString('fr-FR')}` : 'Aucune copie locale'}
             </span>
             <button
               onClick={handleRefresh}
@@ -890,6 +1225,44 @@ export default function CompetitionDayExecutionPage() {
             </button>
           </div>
         </div>
+
+        {(dataWarning || snapshotInfo?.stale || !isOnline || attendanceQueue.some(action => action.state !== 'synced')) && (
+          <div className={`mb-5 rounded-xl border p-4 ${dataWarning || snapshotInfo?.stale || !isOnline || attendanceQueue.some(action => action.state === 'conflict' || action.state === 'failed') ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2">
+                {!isOnline ? <WifiOff size={16} className="mt-0.5 shrink-0" /> : dataWarning || snapshotInfo?.stale ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <CloudUpload size={16} className="mt-0.5 shrink-0" />}
+                <div>
+                  <p className="text-sm font-bold">
+                    {!isOnline ? 'Mode hors ligne' : snapshotInfo?.stale ? 'Données en cache anciennes' : dataWarning ? 'Données non confirmées' : 'Pointages à synchroniser'}
+                  </p>
+                  {snapshotInfo && <p className="text-xs mt-0.5">Dernière copie : {new Date(snapshotInfo.savedAt).toLocaleString('fr-FR')}{snapshotInfo.stale ? ' — plus de 24 h' : ''}.</p>}
+                  {dataWarning && <p className="text-xs mt-0.5">{dataWarning}</p>}
+                  {attendanceQueue.some(action => action.state !== 'synced') && (
+                    <p className="text-xs mt-0.5">
+                      {attendanceQueue.filter(action => action.state !== 'synced').length} pointage(s) local(aux), dont {attendanceQueue.filter(action => action.state === 'conflict').length} conflit(s).
+                      {' '}Les valeurs serveur ne sont jamais remplacées automatiquement en cas de conflit.
+                    </p>
+                  )}
+                </div>
+              </div>
+              {isOnline && attendanceQueue.some(action => action.state === 'pending' || action.state === 'failed') && (
+                <button onClick={() => void syncAttendanceQueue()} disabled={attendanceSyncing}
+                  className="inline-flex items-center gap-2 rounded-lg bg-navy-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                  <CloudUpload size={14} /> {attendanceSyncing ? 'Synchronisation…' : 'Synchroniser'}
+                </button>
+              )}
+            </div>
+            {attendanceQueue.some(action => action.state === 'conflict' || action.state === 'failed') && (
+              <div className="mt-3 space-y-1 border-t border-amber-200 pt-2">
+                {attendanceQueue.filter(action => action.state === 'conflict' || action.state === 'failed').map(action => (
+                  <p key={action.id} className="text-xs">
+                    {action.state === 'conflict' ? 'Conflit' : 'Échec'} · {action.discipline.toUpperCase()} · {new Date(action.createdAt).toLocaleString('fr-FR')} — {action.errorMessage}
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Competition Selector */}
         <div className="bg-white rounded-2xl border border-navy-100 p-4 mb-6">
@@ -910,6 +1283,10 @@ export default function CompetitionDayExecutionPage() {
                 onChange={e => {
                   const comp = competitions.find(c => c.id === e.target.value) || null;
                   setSelectedComp(comp);
+                  if (user?.id && comp) {
+                    try { setLastCompetitionForUser(user.id, comp.id); }
+                    catch (error) { setDataWarning(error instanceof Error ? error.message : 'La sélection ne sera pas conservée hors ligne.'); }
+                  }
                 }}
                 className="flex-1 px-3 py-2 text-sm border border-navy-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white font-600 text-navy-700"
               >
@@ -921,9 +1298,9 @@ export default function CompetitionDayExecutionPage() {
             )}
             {selectedComp && (
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-green-50 text-green-700 border border-green-200 rounded-full text-xs font-700">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                  En direct
+                <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-700 ${snapshotInfo ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
+                  <span className={`w-1.5 h-1.5 rounded-full ${snapshotInfo ? 'bg-green-500' : 'bg-amber-500'}`} />
+                  {snapshotInfo ? (snapshotInfo.stale ? 'Copie ancienne' : isOnline ? 'Données en cache' : 'Copie hors ligne') : 'Données non confirmées'}
                 </span>
               </div>
             )}

@@ -11,7 +11,7 @@ import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff,
 import {
   enqueueScore, getQueue, updateQueuedScore, clearSyncedScores, cachePairings, readCachedPairingsRecord,
   cacheCompetitions, readCachedCompetitions, isNetworkError, createOfflineActionId,
-  OfflineScoreConflictError, QueuedScore,
+  hasUnassignedLegacyScoreQueue, adoptUnassignedLegacyScoreQueue, OfflineScoreConflictError, QueuedScore,
 } from '@/lib/offlineScoreQueue';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -678,6 +678,7 @@ export default function ArbitreLiveScoringPage() {
   const [pendingCount, setPendingCount] = useState(0);
   const [queuedScores, setQueuedScores] = useState<QueuedScore[]>([]);
   const [cachedPairingsAt, setCachedPairingsAt] = useState<string | null>(null);
+  const [hasLegacyQueue, setHasLegacyQueue] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
 
@@ -702,6 +703,7 @@ export default function ArbitreLiveScoringPage() {
   useEffect(() => {
     setIsOnline(navigator.onLine);
     refreshPending();
+    setHasLegacyQueue(hasUnassignedLegacyScoreQueue());
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
@@ -832,7 +834,9 @@ export default function ArbitreLiveScoringPage() {
       && (patch.winner_name === undefined || sameValue(current.winner_name, patch.winner_name))
       && (patch.score_athlete1 === undefined || sameValue(current.score_athlete1, patch.score_athlete1))
       && (patch.score_athlete2 === undefined || sameValue(current.score_athlete2, patch.score_athlete2));
-    if (targetMatches) return;
+    if (targetMatches) {
+      throw new OfflineScoreConflictError('Un résultat identique existe déjà sur le serveur; sa provenance doit être vérifiée avant de clôturer cette action.');
+    }
 
     const baseMatches = sameValue(current.status, pairing.status)
       && sameValue(current.winner_name, pairing.winner_name)
@@ -857,6 +861,51 @@ export default function ArbitreLiveScoringPage() {
     if (error) throw error;
     if (!updated) {
       throw new OfflineScoreConflictError('Le résultat du combat a changé pendant la synchronisation. Le score local reste conservé.');
+    }
+  };
+
+  const ensurePairingCanWrite = async (
+    kind: Discipline,
+    actionId: string,
+    pairing: MatchPairing | null,
+    patch: {
+      status: 'in_progress' | 'completed';
+      winner_name?: string | null;
+      score_athlete1?: string;
+      score_athlete2?: string;
+    },
+  ) => {
+    if (!pairing) return;
+    const { data: actionBout, error: boutError } = await supabase
+      .from('referee_bouts')
+      .select('id')
+      .eq('id', actionId)
+      .maybeSingle();
+    if (boutError) throw boutError;
+
+    const { data: current, error } = await supabase
+      .from(PAIRING_TABLE[kind])
+      .select('id, status, winner_name, score_athlete1, score_athlete2, athlete1_name, athlete2_name')
+      .eq('id', pairing.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!current) throw new OfflineScoreConflictError('Le combat n’existe plus. Le score local reste conservé.');
+
+    const sameValue = (left: unknown, right: unknown) => String(left ?? '') === String(right ?? '');
+    const targetMatches = sameValue(current.status, patch.status)
+      && (patch.winner_name === undefined || sameValue(current.winner_name, patch.winner_name))
+      && (patch.score_athlete1 === undefined || sameValue(current.score_athlete1, patch.score_athlete1))
+      && (patch.score_athlete2 === undefined || sameValue(current.score_athlete2, patch.score_athlete2));
+    if (targetMatches && actionBout?.id) return;
+
+    const baseMatches = sameValue(current.status, pairing.status)
+      && sameValue(current.winner_name, pairing.winner_name)
+      && sameValue(current.score_athlete1, pairing.score_red)
+      && sameValue(current.score_athlete2, pairing.score_blue)
+      && sameValue(current.athlete1_name, pairing.athlete_red)
+      && sameValue(current.athlete2_name, pairing.athlete_blue);
+    if (!baseMatches) {
+      throw new OfflineScoreConflictError('Un résultat plus récent existe pour ce combat. Le score local reste conservé pour vérification.');
     }
   };
 
@@ -928,7 +977,7 @@ export default function ArbitreLiveScoringPage() {
       .sort();
     if (
       existing.length !== rows.length
-      || normalizeRows(existing as Record<string, unknown>[]).join('\u001e')
+      || normalizeRows(existing as unknown as Record<string, unknown>[]).join('\u001e')
         !== normalizeRows(rows).join('\u001e')
     ) {
       throw new OfflineScoreConflictError('Des scores différents existent déjà pour ce combat. Aucun score n’a été remplacé.');
@@ -959,6 +1008,17 @@ export default function ArbitreLiveScoringPage() {
 
   // Persist helpers: each one is self-contained so queued items can be replayed later
   const persistKyorugi = async (actionId: string, competitionId: string, pairing: MatchPairing | null, state: KyorugiState) => {
+    const winnerName = pairing
+      ? state.winner === 'red' ? pairing.athlete_red
+        : state.winner === 'blue' ? pairing.athlete_blue : null
+      : null;
+    const pairingPatch = {
+      status: 'completed' as const,
+      winner_name: winnerName ?? null,
+      score_athlete1: String(state.red_score),
+      score_athlete2: String(state.blue_score),
+    };
+    await ensurePairingCanWrite('kyorugi', actionId, pairing, pairingPatch);
     await createBout(actionId, 'kyorugi', competitionId, pairing, {
       red_athlete_name: pairing?.athlete_red || null,
       blue_athlete_name: pairing?.athlete_blue || null,
@@ -972,18 +1032,25 @@ export default function ArbitreLiveScoringPage() {
       notes: [`Round ${state.round}`, DECISION_LABELS[state.decision], state.notes].filter(Boolean).join(' — '),
     });
     if (pairing) {
-      const winnerName = state.winner === 'red' ? pairing.athlete_red
-        : state.winner === 'blue' ? pairing.athlete_blue : null;
-      await publishPairingResult('kyorugi', pairing, {
-        status: 'completed',
-        winner_name: winnerName ?? null,
-        score_athlete1: String(state.red_score),
-        score_athlete2: String(state.blue_score),
-      });
+      await publishPairingResult('kyorugi', pairing, pairingPatch);
     }
   };
 
   const persistPoomsae = async (actionId: string, competitionId: string, pairing: MatchPairing | null, scores: PoomsaeScore[]) => {
+    const totalFor = (name?: string) => {
+      const match = scores.find(s => s.athlete_name.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
+      return match ? match.accuracy + match.presentation - match.deduction : null;
+    };
+    const t1 = pairing ? totalFor(pairing.athlete_red) : null;
+    const t2 = pairing ? totalFor(pairing.athlete_blue) : null;
+    const both = t1 !== null && t2 !== null;
+    const pairingPatch = {
+      status: both ? 'completed' as const : 'in_progress' as const,
+      winner_name: both && pairing ? pickWinner(t1, t2, pairing) : null,
+      score_athlete1: t1 !== null ? t1.toFixed(2) : undefined,
+      score_athlete2: t2 !== null ? t2.toFixed(2) : undefined,
+    };
+    await ensurePairingCanWrite('poomsae', actionId, pairing, pairingPatch);
     const boutId = await createBout(actionId, 'poomsae', competitionId, pairing, {});
     const rows = scores.map(s => ({
       bout_id: boutId,
@@ -995,31 +1062,29 @@ export default function ArbitreLiveScoringPage() {
       deduction: s.deduction,
       judge_name: officialName,
     }));
-    await ensureScoreRows(
-      'referee_poomsae_scores',
-      boutId,
-      rows,
-      ['athlete_name', 'athlete_club', 'poomsae_name', 'accuracy_score', 'presentation_score', 'deduction', 'judge_name'],
-    );
-
+    await ensureScoreRows('referee_poomsae_scores', boutId, rows, [
+      'athlete_name', 'athlete_club', 'poomsae_name', 'accuracy_score', 'presentation_score', 'deduction', 'judge_name',
+    ]);
     if (pairing) {
-      const totalFor = (name?: string) => {
-        const match = scores.find(s => s.athlete_name.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
-        return match ? match.accuracy + match.presentation - match.deduction : null;
-      };
-      const t1 = totalFor(pairing.athlete_red);
-      const t2 = totalFor(pairing.athlete_blue);
-      const both = t1 !== null && t2 !== null;
-      await publishPairingResult('poomsae', pairing, {
-        status: both ? 'completed' : 'in_progress',
-        winner_name: both ? pickWinner(t1, t2, pairing) : null,
-        score_athlete1: t1 !== null ? t1.toFixed(2) : undefined,
-        score_athlete2: t2 !== null ? t2.toFixed(2) : undefined,
-      });
+      await publishPairingResult('poomsae', pairing, pairingPatch);
     }
   };
 
   const persistCasse = async (actionId: string, competitionId: string, pairing: MatchPairing | null, attempts: CasseAttempt[]) => {
+    const totalFor = (name?: string) => {
+      const match = attempts.find(a => a.athlete_name.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
+      return match ? match.power_score + match.technique_score : null;
+    };
+    const t1 = pairing ? totalFor(pairing.athlete_red) : null;
+    const t2 = pairing ? totalFor(pairing.athlete_blue) : null;
+    const both = t1 !== null && t2 !== null;
+    const pairingPatch = {
+      status: both ? 'completed' as const : 'in_progress' as const,
+      winner_name: both && pairing ? pickWinner(t1, t2, pairing) : null,
+      score_athlete1: t1 !== null ? t1.toFixed(2) : undefined,
+      score_athlete2: t2 !== null ? t2.toFixed(2) : undefined,
+    };
+    await ensurePairingCanWrite('casse', actionId, pairing, pairingPatch);
     const boutId = await createBout(actionId, 'casse', competitionId, pairing, {});
     const rows = attempts.map(a => ({
       bout_id: boutId,
@@ -1031,27 +1096,11 @@ export default function ArbitreLiveScoringPage() {
       judge_name: officialName,
       notes: a.notes || null,
     }));
-    await ensureScoreRows(
-      'referee_casse_scores',
-      boutId,
-      rows,
-      ['athlete_name', 'athlete_club', 'technique_name', 'power_score', 'technique_score', 'judge_name', 'notes'],
-    );
-
+    await ensureScoreRows('referee_casse_scores', boutId, rows, [
+      'athlete_name', 'athlete_club', 'technique_name', 'power_score', 'technique_score', 'judge_name', 'notes',
+    ]);
     if (pairing) {
-      const totalFor = (name?: string) => {
-        const match = attempts.find(a => a.athlete_name.trim().toLowerCase() === (name ?? '').trim().toLowerCase());
-        return match ? match.power_score + match.technique_score : null;
-      };
-      const t1 = totalFor(pairing.athlete_red);
-      const t2 = totalFor(pairing.athlete_blue);
-      const both = t1 !== null && t2 !== null;
-      await publishPairingResult('casse', pairing, {
-        status: both ? 'completed' : 'in_progress',
-        winner_name: both ? pickWinner(t1, t2, pairing) : null,
-        score_athlete1: t1 !== null ? t1.toFixed(2) : undefined,
-        score_athlete2: t2 !== null ? t2.toFixed(2) : undefined,
-      });
+      await publishPairingResult('casse', pairing, pairingPatch);
     }
   };
 
@@ -1081,43 +1130,48 @@ export default function ArbitreLiveScoringPage() {
     let synced = 0;
     let conflicts = 0;
     let failures = 0;
-    for (const item of queue as QueuedScore[]) {
-      if (item.status === 'synced' || item.status === 'conflict') continue;
-      try {
-        updateQueuedScore(user.id, item.id, {
-          status: 'syncing',
-          attempts: item.attempts + 1,
-          errorMessage: undefined,
-        });
-      } catch (storageError) {
-        showToast(storageError instanceof Error ? storageError.message : 'Impossible de mettre à jour la file locale.', 'error');
-        break;
+    try {
+      for (const item of queue as QueuedScore[]) {
+        if (item.status === 'synced' || item.status === 'conflict') continue;
+        try {
+          updateQueuedScore(user.id, item.id, {
+            status: 'syncing',
+            attempts: item.attempts + 1,
+            errorMessage: undefined,
+          });
+        } catch (storageError) {
+          showToast(storageError instanceof Error ? storageError.message : 'Impossible de mettre à jour la file locale.', 'error');
+          break;
+        }
+        try {
+          await persistItem({
+            actionId: item.id,
+            kind: item.kind,
+            competitionId: item.competitionId,
+            pairing: (item.pairing as MatchPairing | null) ?? null,
+            payload: item.payload,
+          });
+          updateQueuedScore(user.id, item.id, { status: 'synced', errorMessage: undefined });
+          synced += 1;
+        } catch (err) {
+          const conflict = err instanceof OfflineScoreConflictError;
+          const message = err instanceof Error ? err.message : 'Échec de synchronisation.';
+          updateQueuedScore(user.id, item.id, {
+            status: conflict ? 'conflict' : 'failed',
+            errorMessage: message,
+          });
+          if (conflict) conflicts += 1;
+          else failures += 1;
+          if (isNetworkError(err)) break;
+        }
       }
-      try {
-        await persistItem({
-          actionId: item.id,
-          kind: item.kind,
-          competitionId: item.competitionId,
-          pairing: (item.pairing as MatchPairing | null) ?? null,
-          payload: item.payload,
-        });
-        updateQueuedScore(user.id, item.id, { status: 'synced', errorMessage: undefined });
-        synced += 1;
-      } catch (err) {
-        const conflict = err instanceof OfflineScoreConflictError;
-        const message = err instanceof Error ? err.message : 'Échec de synchronisation.';
-        updateQueuedScore(user.id, item.id, {
-          status: conflict ? 'conflict' : 'failed',
-          errorMessage: message,
-        });
-        if (conflict) conflicts += 1;
-        else failures += 1;
-        if (isNetworkError(err)) break;
-      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Impossible de mettre à jour la file locale.', 'error');
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+      refreshPending();
     }
-    syncingRef.current = false;
-    setSyncing(false);
-    refreshPending();
     if (synced > 0) {
       showToast(`${synced} score(s) synchronisé(s)`, 'success');
       fetchPairings(true);
@@ -1244,6 +1298,30 @@ export default function ArbitreLiveScoringPage() {
 
         <ActiveCompetitionBadge />
 
+        {hasLegacyQueue && user?.id && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-amber-900">
+            <p className="text-xs">
+              Une ancienne file de scores n’est pas liée à un compte. Elle ne sera pas envoyée automatiquement.
+            </p>
+            <button
+              onClick={() => {
+                if (!window.confirm('Confirmez-vous que ces anciens scores appartiennent à votre compte ? Ils seront rattachés à votre compte et synchronisables.')) return;
+                try {
+                  const count = adoptUnassignedLegacyScoreQueue(user.id);
+                  setHasLegacyQueue(false);
+                  refreshPending();
+                  showToast(`${count} ancien(s) score(s) rattaché(s) à votre compte.`, 'success');
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : 'Impossible de récupérer l’ancienne file.', 'error');
+                }
+              }}
+              className="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-bold text-amber-900"
+            >
+              Rattacher à mon compte
+            </button>
+          </div>
+        )}
+
         {/* Offline / pending sync banner */}
         {(!isOnline || pendingCount > 0) && (
           <div className={`flex items-center gap-3 p-3.5 rounded-2xl border ${!isOnline ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
@@ -1257,7 +1335,7 @@ export default function ArbitreLiveScoringPage() {
                   ? `${pendingCount} action(s) de score conservée(s) sur cet appareil. Les conflits ne sont jamais remplacés automatiquement.`
                   : 'Vous pouvez saisir un score; il sera conservé localement jusqu’au retour du réseau.'}
                 {!isOnline && cachedPairingsAt && (
-                  <> Combats mis en cache le {new Date(cachedPairingsAt).toLocaleString('fr-FR')}.</>
+                  <> Combats mis en cache le {new Date(cachedPairingsAt).toLocaleString('fr-FR')}{Date.now() - Date.parse(cachedPairingsAt) > 24 * 60 * 60 * 1000 ? ' (copie ancienne)' : ''}.</>
                 )}
               </p>
             </div>

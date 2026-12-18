@@ -7,9 +7,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { validateBracketForm } from '@/lib/validation';
-import { useDebouncedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
+import { useDebouncedRealtimeSync } from '@/hooks/useRealtimeSync';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
+import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 
 type BracketType = 'single_elimination' | 'double_elimination' | 'repechage' | 'round_robin' | 'pool_play';
 
@@ -66,17 +67,7 @@ const bracketTypeConfig: Record<BracketType, { label: string; color: string; bg:
   pool_play:          { label: 'Poules',              color: 'text-amber-700', bg: 'bg-amber-50', description: 'Phase de poules puis élimination directe' },
 };
 
-const OFFLINE_KEY = 'tkd365_offline_brackets';
-const BRACKETS_CACHE_KEY = 'bracket_generator_brackets';
-
-function loadOfflineQueue(): Partial<Bracket>[] {
-  if (typeof window === 'undefined') return [];
-  try { return JSON.parse(localStorage.getItem(OFFLINE_KEY) || '[]'); } catch { return []; }
-}
-function saveOfflineQueue(items: Partial<Bracket>[]) {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(OFFLINE_KEY, JSON.stringify(items));
-}
+const LEGACY_OFFLINE_KEY = 'tkd365_offline_brackets';
 
 function generateBracket(participants: Participant[], type: BracketType): BracketData {
   const shuffled = [...participants].sort(() => Math.random() - 0.5);
@@ -122,7 +113,7 @@ export default function BracketGeneratorPage() {
   const { isAuthorized, isLoading: guardLoading } = useBracketWriteGuard();
   const { toasts, addToast, removeToast } = useToast();
 
-  const [brackets, setBrackets] = useState<Bracket[]>(() => getCachedTable<Bracket>(BRACKETS_CACHE_KEY) ?? []);
+  const [brackets, setBrackets] = useState<Bracket[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<string>('');
   const [loading, setLoading] = useState(false);
@@ -135,64 +126,68 @@ export default function BracketGeneratorPage() {
   const [activeRoundIndex, setActiveRoundIndex] = useState<Record<string, number>>({});
   const [isOnline, setIsOnline] = useState(true);
   const [offlineQueue, setOfflineQueue] = useState<Partial<Bracket>[]>([]);
+  const [snapshotInfo, setSnapshotInfo] = useState<{ savedAt: string; stale: boolean } | null>(null);
+  const [offlineWarning, setOfflineWarning] = useState('');
   const touchStartX = useRef<number | null>(null);
 
   const workflowGuard = useWorkflowGuard(selectedComp, ['enrollment', 'validation']);
 
   useEffect(() => {
-    const handleOnline = () => { setIsOnline(true); syncOfflineQueue(); };
+    const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     setIsOnline(navigator.onLine);
-    setOfflineQueue(loadOfflineQueue());
+    try {
+      const legacy = JSON.parse(localStorage.getItem(LEGACY_OFFLINE_KEY) || '[]');
+      setOfflineQueue(Array.isArray(legacy) ? legacy : []);
+    } catch {
+      setOfflineWarning('Une ancienne file de tableaux est illisible; elle est conservée sur cet appareil.');
+    }
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
 
-  const syncOfflineQueue = useCallback(async () => {
-    const queue = loadOfflineQueue();
-    if (queue.length === 0) return;
-    let synced = 0;
-    const remaining: Partial<Bracket>[] = [];
-    for (const item of queue) {
-      const { error } = await supabase.from('competition_brackets').insert({
-        competition_id: item.competition_id || null,
-        category_name: item.category_name || '',
-        bracket_type: item.bracket_type || 'single_elimination',
-        bracket_data: item.bracket_data || null,
-        participants_count: item.participants_count || 0,
-        is_generated: item.is_generated || false,
-        generated_at: item.generated_at || null,
-        generated_by: user?.id || null,
-        notes: item.notes || '',
-      });
-      if (!error) synced++;
-      else remaining.push(item);
-    }
-    saveOfflineQueue(remaining);
-    setOfflineQueue(remaining);
-    if (synced > 0) {
-      addToast({ type: 'success', message: `${synced} tableau(x) synchronisé(s)` });
-      fetchData();
-    }
-  }, [user?.id]);
-
   const fetchData = useCallback(async () => {
+    if (!user?.id) return;
     setLoading(true);
     const query = supabase.from('competition_brackets').select('*').order('created_at', { ascending: false });
     if (selectedComp) query.eq('competition_id', selectedComp);
     const { data, error } = await query;
-    if (error) addToast({ type: 'error', message: error.message });
-    else {
+    if (error) {
+      const cached = selectedComp
+        ? readCompetitionSnapshot<Bracket[]>(user.id, 'bracket-generator', selectedComp)
+        : null;
+      if (cached) {
+        setBrackets(cached.data);
+        setSnapshotInfo({ savedAt: cached.savedAt, stale: cached.stale });
+        setOfflineWarning(`Tableaux en cache${cached.stale ? ' anciens de plus de 24 h' : ''}; le serveur n’a pas confirmé l’actualisation.`);
+      } else {
+        setBrackets([]);
+        setSnapshotInfo(null);
+        setOfflineWarning('Aucune copie locale des tableaux pour cette compétition.');
+        addToast({ type: 'error', message: error.message });
+      }
+    } else {
       const typed = (data as Bracket[]) || [];
       setBrackets(typed);
-      setCachedTable<Bracket>(BRACKETS_CACHE_KEY, typed);
+      setOfflineWarning('');
+      if (selectedComp) {
+        try {
+          const savedAt = writeCompetitionSnapshot(user.id, 'bracket-generator', selectedComp, typed);
+          setSnapshotInfo({ savedAt, stale: false });
+        } catch (cacheError) {
+          setSnapshotInfo(null);
+          setOfflineWarning(cacheError instanceof Error ? cacheError.message : 'Les tableaux ne seront pas disponibles hors ligne.');
+        }
+      } else {
+        setSnapshotInfo(null);
+      }
     }
     setLoading(false);
-  }, [selectedComp]);
+  }, [selectedComp, user?.id, supabase]);
 
   // Debounced realtime: bracket INSERT/UPDATE/DELETE — 400 ms window to batch
   // concurrent bracket generation events (e.g. bulk seeding)
@@ -214,18 +209,41 @@ export default function BracketGeneratorPage() {
       });
       // Filter by selected competition if active
       const filtered = selectedComp ? next.filter(b => b.competition_id === selectedComp) : next;
-      setCachedTable<Bracket>(BRACKETS_CACHE_KEY, filtered);
+      if (selectedComp && user?.id) {
+        try { writeCompetitionSnapshot(user.id, 'bracket-generator', selectedComp, filtered); } catch {}
+      }
       return filtered;
     });
   }, 400);
 
   useEffect(() => {
     const fetchComps = async () => {
-      const { data } = await supabase.from('competitions').select('id, name, comp_type').order('date_start', { ascending: false });
-      if (data) setCompetitions(data as Competition[]);
+      if (!user?.id) return;
+      const { data, error } = await supabase.from('competitions').select('id, name, comp_type').order('date_start', { ascending: false });
+      if (!error && data) {
+        const list = data as Competition[];
+        setCompetitions(list);
+        try { writeCompetitionSnapshot(user.id, 'bracket-generator-competitions', 'all', list); } catch {}
+        const saved = getLastCompetitionForUser(user.id);
+        const next = list.find(comp => comp.id === saved) ?? list[0];
+        if (next) setSelectedComp(prev => prev || next.id);
+      } else {
+        const cached = readCompetitionSnapshot<Competition[]>(user.id, 'bracket-generator-competitions', 'all')
+          ?? readCompetitionSnapshot<Competition[]>(user.id, 'competition-day-list', 'all');
+        if (cached?.data) {
+          setCompetitions(cached.data);
+          const saved = getLastCompetitionForUser(user.id);
+          const next = cached.data.find(comp => comp.id === saved) ?? cached.data[0];
+          if (next) setSelectedComp(prev => prev || next.id);
+          setOfflineWarning(`Liste des compétitions en cache${cached.stale ? ' ancienne de plus de 24 h' : ''}.`);
+        } else {
+          setCompetitions([]);
+          setOfflineWarning('Aucune copie locale des compétitions.');
+        }
+      }
     };
-    fetchComps();
-  }, []);
+    void fetchComps();
+  }, [user?.id]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -264,21 +282,9 @@ export default function BracketGeneratorPage() {
       notes: editingBracket.notes || '',
     };
 
-    if (!isOnline && !editingBracket.id) {
-      const offlineItem: Partial<Bracket> = {
-        ...payload,
-        competition_id: payload.competition_id ?? undefined,
-        id: `offline_${Date.now()}`,
-        created_at: new Date().toISOString(),
-      };
-      const queue: Partial<Bracket>[] = [...loadOfflineQueue(), offlineItem];
-      saveOfflineQueue(queue);
-      setOfflineQueue(queue);
+    if (!isOnline) {
       setSaving(false);
-      addToast({ type: 'warning', message: 'Tableau sauvegardé hors-ligne' });
-      setShowModal(false);
-      setEditingBracket(null);
-      setParticipantsText('');
+      addToast({ type: 'error', message: 'La création de tableaux est désactivée hors ligne pour éviter les doublons et les conflits. Les tableaux déjà chargés restent consultables.' });
       return;
     }
 
@@ -342,19 +348,19 @@ export default function BracketGeneratorPage() {
                 {isOnline ? <Wifi size={12} /> : <WifiOff size={12} />}
                 {isOnline ? 'En ligne' : 'Hors-ligne'}
               </span>
-              {offlineQueue.length > 0 && (
-                <button onClick={syncOfflineQueue}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-600 bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30">
-                  <AlertTriangle size={12} />{offlineQueue.length} en attente
-                </button>
-              )}
-              <select value={selectedComp} onChange={e => setSelectedComp(e.target.value)}
+              <select value={selectedComp} onChange={e => {
+                setSelectedComp(e.target.value);
+                if (user?.id && e.target.value) {
+                  try { setLastCompetitionForUser(user.id, e.target.value); } catch {}
+                }
+              }}
                 className="px-3 py-2 rounded-xl border border-white/20 bg-white/10 text-white text-sm focus:outline-none min-w-[180px] sm:min-w-[200px]">
                 <option value="">Toutes les compétitions</option>
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-navy-800 bg-white">{c.name}</option>)}
               </select>
-              <button onClick={() => { setEditingBracket({}); setParticipantsText(''); setShowModal(true); }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-500 text-white text-sm font-600 hover:bg-purple-600 transition-all min-h-[40px]">
+              <button onClick={() => { setEditingBracket({}); setParticipantsText(''); setShowModal(true); }} disabled={!isOnline}
+                title={!isOnline ? 'La création de tableaux nécessite une connexion' : 'Créer un tableau'}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-500 text-white text-sm font-600 hover:bg-purple-600 transition-all min-h-[40px] disabled:opacity-50 disabled:cursor-not-allowed">
                 <Shuffle size={14} /><span className="hidden sm:inline">Nouveau tableau</span><span className="sm:hidden">Nouveau</span>
               </button>
             </div>
@@ -373,6 +379,14 @@ export default function BracketGeneratorPage() {
       )}
 
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-6 space-y-4">
+        {(snapshotInfo || offlineWarning || !isOnline) && (
+          <div className={`rounded-xl border p-3.5 ${offlineWarning || snapshotInfo?.stale || !isOnline ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+            <p className="text-sm font-bold">{!isOnline ? 'Consultation hors ligne' : snapshotInfo?.stale ? 'Copie de tableaux ancienne' : 'Copie locale disponible'}</p>
+            {snapshotInfo && <p className="mt-0.5 text-xs">Dernière copie : {new Date(snapshotInfo.savedAt).toLocaleString('fr-FR')}{snapshotInfo.stale ? ' — plus de 24 h' : ''}.</p>}
+            {offlineWarning && <p className="mt-0.5 text-xs">{offlineWarning}</p>}
+            {!isOnline && <p className="mt-0.5 text-xs">Les nouveaux tableaux et modifications de compétition nécessitent une connexion; les données déjà chargées restent consultables.</p>}
+          </div>
+        )}
         {/* Bracket type reference — collapsible on mobile */}
         <details className="bg-white rounded-2xl border border-navy-100 overflow-hidden group">
           <summary className="px-5 py-4 cursor-pointer flex items-center justify-between font-700 text-navy-800 text-sm list-none min-h-[52px] hover:bg-navy-50 transition-colors">
@@ -389,24 +403,20 @@ export default function BracketGeneratorPage() {
           </div>
         </details>
 
-        {/* Offline Queue Banner */}
+        {/* Legacy queue: unscoped, not replayed automatically */}
         {offlineQueue.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
             <div className="flex items-center gap-2">
               <AlertTriangle size={16} className="text-amber-600 flex-shrink-0" />
-              <p className="text-sm text-amber-700 font-600">{offlineQueue.length} tableau(x) en attente de synchronisation</p>
+              <p className="text-sm text-amber-700 font-600">{offlineQueue.length} ancienne(s) préparation(s) de tableau non rattachée(s) à un compte. Non synchronisée(s) pour éviter les doublons; vérifiez-les avant toute recréation.</p>
             </div>
-            <button onClick={syncOfflineQueue} disabled={!isOnline}
-              className="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-600 hover:bg-amber-600 disabled:opacity-50 flex-shrink-0">
-              Synchroniser
-            </button>
           </div>
         )}
 
         {/* Brackets list */}
         {loading ? (
           <div className="bg-white rounded-2xl border border-navy-100 p-12 text-center text-navy-400">Chargement...</div>
-        ) : brackets.length === 0 && offlineQueue.length === 0 ? (
+        ) : brackets.length === 0 ? (
           <div className="bg-white rounded-2xl border border-navy-100 p-12 text-center">
             <GitBranch size={40} className="text-navy-200 mx-auto mb-3" />
             <p className="text-navy-500 font-600">Aucun tableau généré</p>
@@ -515,22 +525,6 @@ export default function BracketGeneratorPage() {
               );
             })}
 
-            {/* Offline queue items */}
-            {offlineQueue.map((b, idx) => {
-              const cfg = bracketTypeConfig[(b.bracket_type as BracketType) || 'single_elimination'];
-              return (
-                <div key={`offline_${idx}`} className="bg-amber-50 rounded-2xl border border-amber-200 p-4 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <WifiOff size={13} className="text-amber-600" />
-                      <p className="font-600 text-navy-800 text-sm">{b.category_name || 'Tableau sans nom'}</p>
-                      <span className={`px-2 py-0.5 rounded-lg text-xs font-600 ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
-                    </div>
-                    <p className="text-xs text-amber-600 mt-1">En attente de synchronisation</p>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
       </div>

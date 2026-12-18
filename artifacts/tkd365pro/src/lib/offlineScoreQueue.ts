@@ -79,7 +79,22 @@ function setStored<T>(key: string, value: T): void {
 
 export function getQueue(userId: string): QueuedScore[] {
   if (!userId) return [];
-  const queue = getStored<QueuedScore[]>(queueKey(userId), []);
+  if (typeof window === 'undefined') return [];
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(queueKey(userId));
+  } catch {
+    throw new Error('La file locale de scores est inaccessible; les actions ne sont pas supprimées.');
+  }
+  if (!raw) return [];
+  let queue: QueuedScore[];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) throw new Error('invalid queue');
+    queue = parsed;
+  } catch {
+    throw new Error('La file locale de scores est illisible; elle est conservée sur cet appareil.');
+  }
   return Array.isArray(queue)
     ? queue.filter((item) => item?.userId === userId && typeof item.id === 'string')
     : [];
@@ -218,7 +233,11 @@ export function adoptUnassignedLegacyScoreQueue(userId: string): number {
     }>>(LEGACY_QUEUE_KEY, []);
     if (!Array.isArray(legacy) || legacy.length === 0) return 0;
     const now = new Date().toISOString();
-    const migrated = legacy.map((item) => ({
+    const migrated = legacy.filter((item) =>
+      ['kyorugi', 'poomsae', 'casse'].includes(item.kind)
+      && typeof item.competitionId === 'string'
+      && item.competitionId.length > 0
+    ).map((item) => ({
       id: createOfflineActionId(),
       userId,
       kind: item.kind,
@@ -232,6 +251,7 @@ export function adoptUnassignedLegacyScoreQueue(userId: string): number {
       attempts: 0,
     }));
     saveQueue(userId, [...getQueue(userId), ...migrated]);
+    if (migrated.length === 0) return 0;
     window.localStorage.removeItem(LEGACY_QUEUE_KEY);
     window.localStorage.removeItem(LEGACY_COMPETITIONS_KEY);
     const keys: string[] = [];

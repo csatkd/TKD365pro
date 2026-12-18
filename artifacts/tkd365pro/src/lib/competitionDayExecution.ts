@@ -19,6 +19,9 @@ export interface CompetitionDayParticipant {
   license_no?: string;
   checkin_status: CompetitionDayCheckinStatus;
   checkin_time?: string;
+  attendance_record_exists?: boolean;
+  server_checkin_status?: string | null;
+  server_marked_at?: string | null;
 }
 
 export interface CompetitionDayMatch {
@@ -218,6 +221,9 @@ export function mapCompetitionDayParticipants({
       `${participant.registration_source}:${participant.id}:${participant.discipline}`,
     );
     const status = record?.attendance_status;
+    participant.attendance_record_exists = Boolean(record);
+    participant.server_checkin_status = record?.attendance_status ?? null;
+    participant.server_marked_at = record?.marked_at ?? null;
     if (status !== 'checked_in' && status !== 'absent' && status !== 'pending' && status !== 'withdrawn') continue;
     participant.checkin_status = status;
     participant.checkin_time = status === 'checked_in' && record?.marked_at

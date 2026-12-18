@@ -12,3 +12,4 @@
 - [Federal link audit](federal-link-audit.md) — treat confirming a prefilled club as an audited link; derive actor and time in PostgreSQL.
 - [Event badge scope](event-badge-scope.md) — event accreditations and club membership access badges use separate flows and trusted relationships.
 - [Uppercase person names](uppercase-person-names.md) — normalize people’s names on write without changing organization or competition names.
+- [Offline competition data](offline-competition-data.md) — scope read caches to account and competition; retain unsynced actions across sign-out to prevent loss.

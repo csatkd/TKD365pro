@@ -12,11 +12,11 @@ export default function ServiceWorkerRegistration() {
       return;
     }
 
-    // One-time recovery: delete all old caches (tkd365-v1/v2/v3) that may have
+    // One-time recovery: delete older caches that may have
     // poisoned /_next/ chunks from previous deploys.
     if ('caches' in window) {
       caches.keys()?.then((keys) => {
-        keys?.filter((k) => k?.startsWith('tkd365-') && k !== 'tkd365-v5')?.forEach((k) => caches.delete(k));
+        keys?.filter((k) => k?.startsWith('tkd365-') && k !== 'tkd365-v6')?.forEach((k) => caches.delete(k));
       });
     }
 

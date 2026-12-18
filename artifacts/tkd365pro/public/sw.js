@@ -1,5 +1,12 @@
-const CACHE_NAME = 'tkd365-v5';
-const SCORING_PATHS = ['/arbitre-live-scoring'];
+const CACHE_NAME = 'tkd365-v6';
+const OFFLINE_PAGE_PATHS = [
+  '/arbitre-live-scoring',
+  '/competition-day-execution',
+  '/unified-checkin',
+  '/competition-day-attendance',
+  '/tatami-scheduling',
+  '/arbiter-score-submission',
+];
 const STATIC_ASSETS = [
   '/assets/images/app_logo.png',
   '/manifest.json',
@@ -115,21 +122,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For navigation requests: network-first — fallback to cached scoring page, then /offline
+  // For navigation requests: network-first — fallback to a cached competition-day screen, then /offline.
   if (request.mode === 'navigate') {
-    const isScoringPage = SCORING_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'));
+    const isOfflinePage = OFFLINE_PAGE_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'));
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (isScoringPage && response.ok) {
+          if (isOfflinePage && response.ok) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(url.pathname, clone));
           }
           return response;
         })
         .catch(() => {
-          const scoringFallback = isScoringPage ? caches.match(url.pathname) : Promise.resolve(undefined);
-          return scoringFallback.then((scoringCached) => scoringCached || offlineResponse());
+          const pageFallback = isOfflinePage ? caches.match(url.pathname) : Promise.resolve(undefined);
+          return pageFallback.then((cachedPage) => cachedPage || offlineResponse());
         })
     );
     return;

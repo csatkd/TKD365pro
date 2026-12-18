@@ -8,6 +8,8 @@ import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Trophy, Flag, X, ChevronDown, Target, Crown, RotateCcw, Play, Pause, Send } from 'lucide-react';
+import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
+import { clearSyncedSlotScores, enqueueSlotScore, getQueuedSlotScores, updateQueuedSlotScore, type QueuedSlotScore } from '@/lib/offlineSlotScoreQueue';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type MatchType = 'kyorugi' | 'poomsae' | 'casse';
@@ -27,6 +29,13 @@ interface TatamiSlot {
   round_name: string;
   scheduled_time: string;
   slot_status: string;
+}
+
+class SlotScoreConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'SlotScoreConflictError';
+  }
 }
 
 // Kyorugi bout state
@@ -757,6 +766,11 @@ export default function ArbiterScoreSubmissionPage() {
   const [isOnline, setIsOnline] = useState(true);
   const [realtimePulse, setRealtimePulse] = useState(false);
   const [submittedCount, setSubmittedCount] = useState(0);
+  const [slotSnapshot, setSlotSnapshot] = useState<{ savedAt: string; stale: boolean } | null>(null);
+  const [offlineWarning, setOfflineWarning] = useState('');
+  const [queuedSlotScores, setQueuedSlotScores] = useState<QueuedSlotScore<TatamiSlot, KyorugiState>[]>([]);
+  const [syncingSlotScores, setSyncingSlotScores] = useState(false);
+  const syncingSlotScoresRef = useRef(false);
   const realtimeRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   // Online detection
@@ -769,11 +783,49 @@ export default function ArbiterScoreSubmissionPage() {
     return () => { window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline); };
   }, []);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setQueuedSlotScores([]);
+      return;
+    }
+    try {
+      setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
+    } catch (error) {
+      setOfflineWarning(error instanceof Error ? error.message : 'Impossible de lire la file locale des scores.');
+      setQueuedSlotScores([]);
+    }
+  }, [user?.id]);
+
   // Fetch competitions
   useEffect(() => {
-    supabase.from('competitions').select('id, name').order('date_start', { ascending: false })
-      .then(({ data }) => { if (data) setCompetitions(data as Competition[]); });
-  }, []);
+    if (!user?.id) return;
+    const loadCompetitions = async () => {
+      try {
+        const { data, error } = await supabase.from('competitions').select('id, name').order('date_start', { ascending: false });
+        if (error) throw error;
+        const list = (data ?? []) as Competition[];
+        setCompetitions(list);
+        try { writeCompetitionSnapshot(user.id, 'arbiter-score-competitions', 'all', list); }
+        catch (error) { setOfflineWarning(error instanceof Error ? error.message : 'La liste des compétitions ne sera pas disponible hors ligne.'); }
+        const preferred = activeCompetition?.id || getLastCompetitionForUser(user.id);
+        const selected = list.find(item => item.id === preferred) ?? list[0];
+        if (selected) setSelectedComp(selected.id);
+      } catch {
+        const cached = readCompetitionSnapshot<Competition[]>(user.id, 'arbiter-score-competitions', 'all');
+        if (cached?.data?.length) {
+          setCompetitions(cached.data);
+          const preferred = activeCompetition?.id || getLastCompetitionForUser(user.id);
+          const selected = cached.data.find(item => item.id === preferred) ?? cached.data[0];
+          setSelectedComp(selected.id);
+          setOfflineWarning(`Liste locale${cached.stale ? ' ancienne de plus de 24 h' : ''}.`);
+        } else {
+          setCompetitions([]);
+          setOfflineWarning('Aucune copie locale des compétitions.');
+        }
+      }
+    };
+    void loadCompetitions();
+  }, [user?.id]);
 
   // Sync active competition
   useEffect(() => {
@@ -784,19 +836,43 @@ export default function ArbiterScoreSubmissionPage() {
 
   // Fetch tatami slots
   const fetchSlots = useCallback(async () => {
-    if (!selectedComp) return;
+    if (!selectedComp || !user?.id) return;
     setLoading(true);
-    const { data, error } = await supabase
-      .from('tatami_match_slots')
-      .select('id, competition_id, tatami_number, category_name, match_id, red_athlete, blue_athlete, round_name, scheduled_time, slot_status')
-      .eq('competition_id', selectedComp)
-      .in('slot_status', ['scheduled', 'in_progress'])
-      .order('tatami_number')
-      .order('scheduled_time');
-    if (error) addToast({ type: 'error', message: error.message });
-    else setTatamiSlots((data as TatamiSlot[]) || []);
-    setLoading(false);
-  }, [selectedComp]);
+    try {
+      const { data, error } = await supabase
+        .from('tatami_match_slots')
+        .select('id, competition_id, tatami_number, category_name, match_id, red_athlete, blue_athlete, round_name, scheduled_time, slot_status')
+        .eq('competition_id', selectedComp)
+        .in('slot_status', ['scheduled', 'in_progress'])
+        .order('tatami_number')
+        .order('scheduled_time');
+      if (error) throw error;
+      const slots = (data as TatamiSlot[]) || [];
+      setTatamiSlots(slots);
+      try {
+        const savedAt = writeCompetitionSnapshot(user.id, 'arbiter-score-slots', selectedComp, slots);
+        setSlotSnapshot({ savedAt, stale: false });
+        setOfflineWarning('');
+      } catch (error) {
+        setSlotSnapshot(null);
+        setOfflineWarning(error instanceof Error ? error.message : 'Les affectations ne seront pas disponibles hors ligne.');
+      }
+    } catch (error) {
+      const cached = readCompetitionSnapshot<TatamiSlot[]>(user.id, 'arbiter-score-slots', selectedComp);
+      if (cached) {
+        setTatamiSlots(cached.data);
+        setSlotSnapshot({ savedAt: cached.savedAt, stale: cached.stale });
+        setOfflineWarning(`Mode hors ligne : affectations mises en cache${cached.stale ? ' depuis plus de 24 h' : ''}. Vérifiez leur validité.`);
+      } else {
+        setTatamiSlots([]);
+        setSlotSnapshot(null);
+        setOfflineWarning('Aucune copie locale des affectations pour cette compétition.');
+      }
+      if (navigator.onLine) addToast({ type: 'error', message: error instanceof Error ? error.message : 'Impossible de charger les affectations.' });
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedComp, user?.id]);
 
   useEffect(() => { fetchSlots(); }, [fetchSlots]);
 
@@ -823,6 +899,147 @@ export default function ArbiterScoreSubmissionPage() {
   const tatamiNumbers = [...new Set(tatamiSlots.map(s => s.tatami_number))].sort((a, b) => a - b);
   const filteredSlots = selectedTatami !== '' ? tatamiSlots.filter(s => s.tatami_number === selectedTatami) : tatamiSlots;
 
+  const persistKyorugiSlotScore = async (slot: TatamiSlot, state: KyorugiState, submittedAt: string) => {
+    const { data: existingValidation, error: validationLookupError } = await supabase
+      .from('match_result_validations')
+      .select('id, validation_status')
+      .eq('match_score_id', slot.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (validationLookupError) throw validationLookupError;
+    if (existingValidation) {
+      throw new SlotScoreConflictError('Ce score a déjà été transmis à la validation. La valeur validée n’a pas été modifiée.');
+    }
+
+    const { data: currentSlot, error: slotLookupError } = await supabase
+      .from('tatami_match_slots')
+      .select('id, slot_status')
+      .eq('id', slot.id)
+      .eq('competition_id', slot.competition_id)
+      .maybeSingle();
+    if (slotLookupError) throw slotLookupError;
+    if (!currentSlot) throw new SlotScoreConflictError('Ce créneau n’existe plus. Le score local reste conservé.');
+    if (currentSlot.slot_status !== slot.slot_status && currentSlot.slot_status !== 'completed') {
+      throw new SlotScoreConflictError('Le statut du créneau a changé sur le serveur. Le score local reste conservé.');
+    }
+
+    const resultNotes = [
+      `Décision: ${state.decision}`,
+      state.notes?.trim(),
+    ].filter(Boolean).join(' — ') || null;
+    const roundName = slot.round_name || `Round ${state.round}`;
+    const boutPayload = {
+      id: slot.id,
+      competition_id: slot.competition_id,
+      bout_type: 'kyorugi',
+      bout_status: 'completed',
+      tatami_number: slot.tatami_number,
+      tatami_name: `Tatami ${slot.tatami_number}`,
+      category_name: slot.category_name,
+      round_name: roundName,
+      red_athlete_name: slot.red_athlete,
+      blue_athlete_name: slot.blue_athlete,
+      red_score: state.red_score,
+      blue_score: state.blue_score,
+      red_gam_jeom: state.red_gam_jeom,
+      blue_gam_jeom: state.blue_gam_jeom,
+      winner: state.winner,
+      time_remaining_secs: state.time_remaining,
+      referee_id: user?.id ?? null,
+      referee_name: profile?.fullName ?? user?.email ?? null,
+      notes: resultNotes,
+      ended_at: submittedAt,
+    };
+    const matchScorePayload = {
+      id: slot.id,
+      round_id: null,
+      match_number: getSlotMatchNumber(slot.match_id),
+      athlete_red_name: slot.red_athlete,
+      athlete_blue_name: slot.blue_athlete,
+      athlete_red_club: null,
+      athlete_blue_club: null,
+      score_red: state.red_score,
+      score_blue: state.blue_score,
+      penalties_red: state.red_gam_jeom,
+      penalties_blue: state.blue_gam_jeom,
+      winner_side: state.winner === 'none' ? null : state.winner,
+      winner_athlete_id: null,
+      duration_seconds: Math.max(0, 120 - state.time_remaining),
+      notes: resultNotes,
+      recorded_by: user?.id ?? null,
+      competition_id: slot.competition_id,
+      bout_id: slot.id,
+      category_name: slot.category_name,
+      round_name: roundName,
+      tatami_number: slot.tatami_number,
+    };
+
+    const sameValue = (left: unknown, right: unknown) =>
+      (left == null && right == null) || String(left) === String(right);
+    const inspectExisting = async (table: 'referee_bouts' | 'match_scores', payload: Record<string, unknown>, fields: string[]) => {
+      const { data, error } = await supabase.from(table).select(fields.join(',')).eq('id', slot.id).maybeSingle();
+      if (error) throw error;
+      if (!data) return false;
+      const matches = fields.every(field => sameValue((data as any)[field], payload[field]));
+      if (!matches) {
+        throw new SlotScoreConflictError('Un score différent existe déjà pour ce créneau. Aucune donnée serveur n’a été remplacée.');
+      }
+      return true;
+    };
+
+    const boutExists = await inspectExisting('referee_bouts', boutPayload, [
+      'competition_id', 'red_score', 'blue_score', 'red_gam_jeom', 'blue_gam_jeom', 'winner',
+    ]);
+    const scoreExists = await inspectExisting('match_scores', matchScorePayload, [
+      'competition_id', 'score_red', 'score_blue', 'penalties_red', 'penalties_blue', 'winner_side',
+    ]);
+    if (currentSlot.slot_status === 'completed' && (!boutExists || !scoreExists)) {
+      throw new SlotScoreConflictError('Le créneau est déjà clôturé sans correspondance exacte des scores. Une vérification est nécessaire.');
+    }
+
+    const insertOrVerify = async (table: 'referee_bouts' | 'match_scores', payload: Record<string, unknown>, fields: string[]) => {
+      if (await inspectExisting(table, payload, fields)) return;
+      const { data, error } = await supabase.from(table).insert(payload).select('id').maybeSingle();
+      if (!error && data?.id) return;
+      const existingAfterError = await inspectExisting(table, payload, fields);
+      if (existingAfterError) return;
+      if (error) throw error;
+      throw new Error(`Supabase n’a pas confirmé l’enregistrement dans ${table}.`);
+    };
+
+    await insertOrVerify('referee_bouts', boutPayload, [
+      'competition_id', 'red_score', 'blue_score', 'red_gam_jeom', 'blue_gam_jeom', 'winner',
+    ]);
+    await insertOrVerify('match_scores', matchScorePayload, [
+      'competition_id', 'score_red', 'score_blue', 'penalties_red', 'penalties_blue', 'winner_side',
+    ]);
+
+    if (currentSlot.slot_status !== 'completed') {
+      const { data: updatedSlot, error: updateError } = await supabase
+        .from('tatami_match_slots')
+        .update({ slot_status: 'completed' })
+        .eq('id', slot.id)
+        .eq('competition_id', slot.competition_id)
+        .eq('slot_status', currentSlot.slot_status)
+        .select('id')
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!updatedSlot) {
+        const { data: afterUpdate, error: verifyError } = await supabase
+          .from('tatami_match_slots')
+          .select('slot_status')
+          .eq('id', slot.id)
+          .eq('competition_id', slot.competition_id)
+          .maybeSingle();
+        if (verifyError) throw verifyError;
+        if (afterUpdate?.slot_status !== 'completed') {
+          throw new SlotScoreConflictError('Le créneau a changé pendant l’enregistrement. Le score reste conservé pour vérification.');
+        }
+      }
+    }
+  };
+
   // Submit Kyorugi
   const handleKyorugiSubmit = async (state: KyorugiState) => {
     if (!selectedComp || !selectedSlot) {
@@ -832,123 +1049,123 @@ export default function ArbiterScoreSubmissionPage() {
 
     setSaving(true);
     try {
-      const { data: existingValidation, error: validationLookupError } = await supabase
-        .from('match_result_validations')
-        .select('id, validation_status')
-        .eq('match_score_id', selectedSlot.id)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (validationLookupError) throw validationLookupError;
-
-      if (existingValidation) {
-        const { data: updatedSlot, error: slotError } = await supabase
-          .from('tatami_match_slots')
-          .update({ slot_status: 'completed' })
-          .eq('id', selectedSlot.id)
-          .eq('competition_id', selectedComp)
-          .select('id')
-          .maybeSingle();
-        if (slotError || !updatedSlot) {
-          addToast({ type: 'error', message: `Ce match est déjà en validation, mais le créneau n'a pas pu être clôturé${slotError ? ` : ${slotError.message}` : '.'}` });
-        } else {
-          addToast({ type: 'info', message: 'Ce match a déjà été transmis à la validation; aucun doublon n’a été créé.' });
-          await fetchSlots();
-        }
+      if (!isOnline) {
+        if (!user?.id) throw new Error('Connectez-vous avant de conserver un score hors ligne.');
+        enqueueSlotScore({
+          id: selectedSlot.id,
+          userId: user.id,
+          competitionId: selectedComp,
+          slotId: selectedSlot.id,
+          slot: selectedSlot,
+          payload: state,
+          createdAt: new Date().toISOString(),
+        });
+        setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
+        addToast({ type: 'success', message: 'Score conservé sur cet appareil; il sera synchronisé au retour du réseau.' });
         return;
       }
-
-      const submittedAt = new Date().toISOString();
-      const resultNotes = [
-        `Décision: ${state.decision}`,
-        state.notes?.trim(),
-      ].filter(Boolean).join(' — ') || null;
-      const roundName = selectedSlot.round_name || `Round ${state.round}`;
-      // Reuse the stable slot UUID so retries update this bout and its score instead of duplicating them.
-      const boutPayload = {
-        id: selectedSlot.id,
-        competition_id: selectedComp,
-        bout_type: 'kyorugi',
-        bout_status: 'completed',
-        tatami_number: selectedSlot.tatami_number,
-        tatami_name: `Tatami ${selectedSlot.tatami_number}`,
-        category_name: selectedSlot.category_name,
-        round_name: roundName,
-        red_athlete_name: selectedSlot.red_athlete,
-        blue_athlete_name: selectedSlot.blue_athlete,
-        red_score: state.red_score,
-        blue_score: state.blue_score,
-        red_gam_jeom: state.red_gam_jeom,
-        blue_gam_jeom: state.blue_gam_jeom,
-        winner: state.winner,
-        time_remaining_secs: state.time_remaining,
-        referee_id: user?.id ?? null,
-        referee_name: profile?.fullName ?? user?.email ?? null,
-        notes: resultNotes,
-        ended_at: submittedAt,
-      };
-      const { error: boutError } = await supabase
-        .from('referee_bouts')
-        .upsert(boutPayload, { onConflict: 'id' });
-      if (boutError) throw boutError;
-
-      const matchScorePayload = {
-        id: selectedSlot.id,
-        round_id: null,
-        match_number: getSlotMatchNumber(selectedSlot.match_id),
-        athlete_red_name: selectedSlot.red_athlete,
-        athlete_blue_name: selectedSlot.blue_athlete,
-        athlete_red_club: null,
-        athlete_blue_club: null,
-        score_red: state.red_score,
-        score_blue: state.blue_score,
-        penalties_red: state.red_gam_jeom,
-        penalties_blue: state.blue_gam_jeom,
-        winner_side: state.winner === 'none' ? null : state.winner,
-        winner_athlete_id: null,
-        duration_seconds: Math.max(0, 120 - state.time_remaining),
-        notes: resultNotes,
-        recorded_by: user?.id ?? null,
-        competition_id: selectedComp,
-        bout_id: selectedSlot.id,
-        category_name: selectedSlot.category_name,
-        round_name: roundName,
-        tatami_number: selectedSlot.tatami_number,
-      };
-      const { error: scoreError } = await supabase
-        .from('match_scores')
-        .upsert(matchScorePayload, { onConflict: 'id' });
-      if (scoreError) {
-        throw new Error(`Le combat est enregistré côté arbitrage, mais le score n’apparaît pas dans le tableau de révision : ${scoreError.message}`);
-      }
-
-      const { data: updatedSlot, error: slotError } = await supabase
-        .from('tatami_match_slots')
-        .update({ slot_status: 'completed' })
-        .eq('id', selectedSlot.id)
-        .eq('competition_id', selectedComp)
-        .select('id')
-        .maybeSingle();
-
+      await persistKyorugiSlotScore(selectedSlot, state, new Date().toISOString());
       setSubmittedCount(c => c + 1);
-      if (slotError || !updatedSlot) {
-        addToast({
-          type: 'error',
-          message: `Score enregistré et prêt pour révision, mais le créneau n’a pas été clôturé${slotError ? ` : ${slotError.message}` : '.'}`,
-        });
-      } else {
-        addToast({ type: 'success', message: 'Score enregistré; il est disponible pour soumission à la révision.' });
-      }
+      addToast({ type: 'success', message: 'Score enregistré; il est disponible pour soumission à la révision.' });
       await fetchSlots();
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement du score.' });
+    } catch (err: any) {
+      const networkFailure = !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed/i.test(String(err?.message ?? ''));
+      if (networkFailure && user?.id && selectedSlot) {
+        try {
+          enqueueSlotScore({
+            id: selectedSlot.id,
+            userId: user.id,
+            competitionId: selectedComp,
+            slotId: selectedSlot.id,
+            slot: selectedSlot,
+            payload: state,
+            createdAt: new Date().toISOString(),
+          });
+          setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
+          addToast({ type: 'success', message: 'Réseau interrompu; le score a été conservé localement.' });
+        } catch (queueError) {
+          addToast({ type: 'error', message: queueError instanceof Error ? queueError.message : 'Impossible de conserver le score localement.' });
+        }
+      } else {
+        addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement du score.' });
+      }
     } finally {
       setSaving(false);
     }
   };
 
+  const syncQueuedSlotScores = useCallback(async (manual = false) => {
+    if (syncingSlotScoresRef.current || !isOnline || !user?.id) return;
+    let queue: QueuedSlotScore<TatamiSlot, KyorugiState>[];
+    try {
+      queue = getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id);
+    } catch (error) {
+      if (manual) addToast({ type: 'error', message: error instanceof Error ? error.message : 'Impossible de lire la file locale.' });
+      return;
+    }
+    const retryable = queue.filter(item => item.status === 'pending' || item.status === 'failed');
+    if (retryable.length === 0) return;
+
+    syncingSlotScoresRef.current = true;
+    setSyncingSlotScores(true);
+    let successCount = 0;
+    let conflictCount = 0;
+    try {
+      for (const item of retryable) {
+        updateQueuedSlotScore<TatamiSlot, KyorugiState>(user.id, item.slotId, {
+          status: 'syncing',
+          attempts: item.attempts + 1,
+          errorMessage: undefined,
+        });
+        setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
+        try {
+          await persistKyorugiSlotScore(item.slot, item.payload, item.createdAt);
+          updateQueuedSlotScore<TatamiSlot, KyorugiState>(user.id, item.slotId, { status: 'synced', errorMessage: undefined });
+          successCount += 1;
+        } catch (error) {
+          const conflict = error instanceof SlotScoreConflictError;
+          updateQueuedSlotScore<TatamiSlot, KyorugiState>(user.id, item.slotId, {
+            status: conflict ? 'conflict' : 'failed',
+            errorMessage: error instanceof Error ? error.message : 'Échec de synchronisation.',
+          });
+          if (conflict) conflictCount += 1;
+          if (!navigator.onLine) break;
+        }
+        setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
+      }
+    } catch (error) {
+      addToast({ type: 'error', message: error instanceof Error ? error.message : 'La file locale n’a pas pu être actualisée.' });
+    } finally {
+      syncingSlotScoresRef.current = false;
+      setSyncingSlotScores(false);
+    }
+
+    if (successCount > 0) {
+      addToast({ type: 'success', message: `${successCount} score(s) synchronisé(s).` });
+      await fetchSlots();
+    }
+    if (conflictCount > 0) {
+      addToast({ type: 'error', message: `${conflictCount} conflit(s) détecté(s); les résultats serveur n’ont pas été remplacés.` });
+    }
+    if (manual && successCount === 0 && conflictCount === 0) {
+      addToast({ type: 'error', message: 'Échec de synchronisation. Les scores restent conservés sur cet appareil.' });
+    }
+  }, [isOnline, user?.id, persistKyorugiSlotScore, fetchSlots]);
+
+  useEffect(() => {
+    if (isOnline && user?.id && queuedSlotScores.some(item => item.status === 'pending' || item.status === 'failed')) {
+      void syncQueuedSlotScores();
+    }
+    // Queue length triggers a retry for newly stored actions, not every status change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline, user?.id, queuedSlotScores.length]);
+
   // Submit Poomsae
   const handlePoomsaeSubmit = async (scores: PoomsaeAthleteScore[]) => {
+    if (!isOnline) {
+      addToast({ type: 'error', message: 'Cette saisie Poomsae ne peut pas être envoyée hors ligne ici. Utilisez la file de saisie scores, qui conserve les actions localement.' });
+      return;
+    }
     setSaving(true);
     // Create a bout record first
     const boutPayload = {
@@ -995,6 +1212,10 @@ export default function ArbiterScoreSubmissionPage() {
 
   // Submit Casse
   const handleCasseSubmit = async (attempts: CasseAttempt[]) => {
+    if (!isOnline) {
+      addToast({ type: 'error', message: 'Cette saisie Casse ne peut pas être envoyée hors ligne ici. Utilisez la file de saisie scores, qui conserve les actions localement.' });
+      return;
+    }
     setSaving(true);
     // Same flow as Poomsae: one referee_bouts row, then one referee_casse_scores row per attempt
     const total = (a?: CasseAttempt) => (a ? a.power_score + a.technique_score : 0);
@@ -1082,6 +1303,56 @@ export default function ArbiterScoreSubmissionPage() {
 
         <ActiveCompetitionBadge />
 
+        {(offlineWarning || slotSnapshot || !isOnline || queuedSlotScores.length > 0) && (
+          <div className={`rounded-xl border p-4 ${offlineWarning || slotSnapshot?.stale || !isOnline || queuedSlotScores.some(item => item.status === 'conflict' || item.status === 'failed') ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2">
+                {!isOnline ? <WifiOff size={16} className="mt-0.5 shrink-0" /> : offlineWarning || slotSnapshot?.stale ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={16} className="mt-0.5 shrink-0" />}
+                <div>
+                  <p className="text-sm font-bold">
+                    {!isOnline ? 'Mode hors ligne' : slotSnapshot?.stale ? 'Affectations en cache anciennes' : queuedSlotScores.length ? 'File de scores' : 'Affectations disponibles hors ligne'}
+                  </p>
+                  {slotSnapshot && <p className="mt-0.5 text-xs">Dernière copie : {new Date(slotSnapshot.savedAt).toLocaleString('fr-FR')}{slotSnapshot.stale ? ' — plus de 24 h' : ''}.</p>}
+                  {offlineWarning && <p className="mt-0.5 text-xs">{offlineWarning}</p>}
+                  {queuedSlotScores.length > 0 && (
+                    <p className="mt-0.5 text-xs">
+                      {queuedSlotScores.filter(item => item.status !== 'synced').length} action(s) non résolue(s); {queuedSlotScores.filter(item => item.status === 'conflict').length} conflit(s).
+                      {' '}Les scores validés ne sont jamais remplacés automatiquement.
+                    </p>
+                  )}
+                </div>
+              </div>
+              {isOnline && queuedSlotScores.some(item => item.status === 'pending' || item.status === 'failed') && (
+                <button onClick={() => void syncQueuedSlotScores(true)} disabled={syncingSlotScores}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#1e3a5f] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                  <RefreshCw size={13} className={syncingSlotScores ? 'animate-spin' : ''} />
+                  Synchroniser
+                </button>
+              )}
+            </div>
+            {queuedSlotScores.length > 0 && (
+              <div className="mt-3 space-y-1 border-t border-amber-200 pt-2">
+                {queuedSlotScores.map(item => (
+                  <p key={item.id} className="text-xs">
+                    {item.slot.category_name} · Tatami {item.slot.tatami_number} · {item.slot.red_athlete} / {item.slot.blue_athlete}
+                    {' — '}
+                    <strong>{item.status === 'synced' ? 'Synchronisé' : item.status === 'conflict' ? 'Conflit' : item.status === 'failed' ? 'Échec' : item.status === 'syncing' ? 'Synchronisation' : 'En attente'}</strong>
+                    {item.errorMessage ? ` · ${item.errorMessage}` : ''}
+                  </p>
+                ))}
+              </div>
+            )}
+            {queuedSlotScores.some(item => item.status === 'synced') && user?.id && (
+              <button onClick={() => {
+                clearSyncedSlotScores(user.id);
+                setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
+              }} className="mt-2 text-xs font-semibold underline underline-offset-2">
+                Effacer les scores synchronisés
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Competition selector */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-700">
@@ -1092,7 +1363,15 @@ export default function ArbiterScoreSubmissionPage() {
             <div>
               <label className="block text-xs font-semibold text-slate-500 mb-1">Compétition</label>
               <div className="relative">
-                <select value={selectedComp} onChange={e => { setSelectedComp(e.target.value); setSelectedSlot(null); setSelectedTatami(''); }}
+                <select value={selectedComp} onChange={e => {
+                  setSelectedComp(e.target.value);
+                  setSelectedSlot(null);
+                  setSelectedTatami('');
+                  if (user?.id && e.target.value) {
+                    try { setLastCompetitionForUser(user.id, e.target.value); }
+                    catch (error) { setOfflineWarning(error instanceof Error ? error.message : 'La sélection ne sera pas conservée hors ligne.'); }
+                  }
+                }}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white appearance-none focus:outline-none focus:ring-2 focus:ring-blue-300 pr-8">
                   <option value="">— Toutes les compétitions —</option>
                   {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}

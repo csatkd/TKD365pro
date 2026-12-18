@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,9 @@ const STATUS_CONFIG: Record<AttendanceStatus, { label: string; color: string; bg
   disqualified: { label: 'Disqualifié',   color: 'text-red-700',     bg: 'bg-red-50',      border: 'border-red-300',     icon: <AlertTriangle size={15} /> },
 };
 
+const applyDisciplineFilter = (rows: AthleteEntry[], filter: Discipline | 'all') =>
+  filter === 'all' ? rows : rows.filter(row => row.discipline === filter);
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function CompetitionDayAttendancePage() {
@@ -60,6 +64,8 @@ export default function CompetitionDayAttendancePage() {
   const [qrInput, setQrInput] = useState('');
   const [qrMode, setQrMode] = useState(false);
   const [online, setOnline] = useState(true);
+  const [snapshotInfo, setSnapshotInfo] = useState<{ savedAt: string; stale: boolean } | null>(null);
+  const [dataWarning, setDataWarning] = useState('');
   const [stats, setStats] = useState({ total: 0, present: 0, absent: 0, disqualified: 0 });
   const qrInputRef = useRef<HTMLInputElement>(null);
 
@@ -75,33 +81,55 @@ export default function CompetitionDayAttendancePage() {
   // ── Fetch competitions ─────────────────────────────────────────────────────
   useEffect(() => {
     const fetchCompetitions = async () => {
-      const { data } = await supabase
-        .from('competitions')
-        .select('id, name, date_start')
-        .order('date_start', { ascending: false })
-        .limit(20);
-      if (data) {
-        setCompetitions(data);
-        if (data.length > 0) setSelectedCompetition(data[0].id);
+      if (!user?.id) return;
+      try {
+        const { data, error } = await supabase
+          .from('competitions')
+          .select('id, name, date_start')
+          .order('date_start', { ascending: false })
+          .limit(20);
+        if (error) throw error;
+        const list = (data ?? []) as Competition[];
+        setCompetitions(list);
+        try { writeCompetitionSnapshot(user.id, 'competition-attendance-list', 'all', list); } catch {}
+        const preferred = getLastCompetitionForUser(user.id);
+        setSelectedCompetition(list.find(item => item.id === preferred)?.id ?? list[0]?.id ?? '');
+      } catch {
+        const cached = readCompetitionSnapshot<Competition[]>(user.id, 'competition-attendance-list', 'all')
+          ?? readCompetitionSnapshot<Competition[]>(user.id, 'competition-day-list', 'all')
+          ?? readCompetitionSnapshot<Competition[]>(user.id, 'unified-checkin-competitions', 'all');
+        if (cached?.data?.length) {
+          setCompetitions(cached.data);
+          const preferred = getLastCompetitionForUser(user.id);
+          setSelectedCompetition(cached.data.find(item => item.id === preferred)?.id ?? cached.data[0].id);
+          setSnapshotInfo({ savedAt: cached.savedAt, stale: cached.stale });
+          setDataWarning(`Liste locale${cached.stale ? ' ancienne de plus de 24 h' : ''}.`);
+        } else {
+          setCompetitions([]);
+          setDataWarning('Aucune copie locale des compétitions.');
+        }
       }
     };
-    fetchCompetitions();
-  }, []);
+    void fetchCompetitions();
+  }, [user?.id]);
 
   // ── Fetch entries ──────────────────────────────────────────────────────────
   const fetchEntries = useCallback(async () => {
-    if (!selectedCompetition) return;
+    if (!selectedCompetition || !user?.id) return;
     setLoading(true);
+    setDataWarning('');
     try {
       const results: AthleteEntry[] = [];
+      const issues: string[] = [];
 
       if (discipline === 'all' || discipline === 'kyorugi') {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('kyorugi_registrations')
           .select('id, competition_id, athlete_name, athlete_license, club_name, age_category, weight_category, belt_grade, registration_status, attendance_status, attendance_checked_at')
           .eq('competition_id', selectedCompetition)
           .in('registration_status', ['approved', 'pending'])
           .order('athlete_name');
+        if (error) issues.push(error.message);
         if (data) {
           results.push(...data.map(r => ({
             ...r,
@@ -112,12 +140,13 @@ export default function CompetitionDayAttendancePage() {
       }
 
       if (discipline === 'all' || discipline === 'poomsae') {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('poomsae_registrations')
           .select('id, competition_id, athlete_name, athlete_license, club_name, age_category, belt_grade, registration_status, attendance_status, attendance_checked_at, poomsae_pattern')
           .eq('competition_id', selectedCompetition)
           .in('registration_status', ['approved', 'pending'])
           .order('athlete_name');
+        if (error) issues.push(error.message);
         if (data) {
           results.push(...data.map(r => ({
             ...r,
@@ -127,12 +156,70 @@ export default function CompetitionDayAttendancePage() {
         }
       }
 
+      if (issues.length > 0) {
+        const cached = readCompetitionSnapshot<AthleteEntry[]>(
+          user.id,
+          'competition-attendance-entries',
+          `${selectedCompetition}:${discipline}`,
+        ) ?? readCompetitionSnapshot<AthleteEntry[]>(
+          user.id,
+          'unified-checkin-entries',
+          `${selectedCompetition}:${discipline}`,
+        ) ?? readCompetitionSnapshot<AthleteEntry[]>(
+          user.id,
+          'unified-checkin-entries',
+          `${selectedCompetition}:all`,
+        );
+        if (cached) {
+          const cachedEntries = applyDisciplineFilter(cached.data, discipline);
+          setEntries(cachedEntries);
+          computeStats(cachedEntries);
+          setSnapshotInfo({ savedAt: cached.savedAt, stale: cached.stale });
+          setDataWarning(`Inscriptions en cache${cached.stale ? ' anciennes de plus de 24 h' : ''}; le serveur n’a pas confirmé l’actualisation.`);
+          return;
+        }
+        setDataWarning(`Chargement incomplet : ${issues.join(' ; ')}. Aucune copie locale fiable.`);
+      }
       setEntries(results);
       computeStats(results);
+      if (issues.length === 0) {
+        try {
+          const savedAt = writeCompetitionSnapshot(user.id, 'competition-attendance-entries', `${selectedCompetition}:${discipline}`, results);
+          setSnapshotInfo({ savedAt, stale: false });
+        } catch (error) {
+          setSnapshotInfo(null);
+          setDataWarning(error instanceof Error ? error.message : 'Les inscriptions ne seront pas disponibles hors ligne.');
+        }
+      }
+    } catch {
+      const cached = readCompetitionSnapshot<AthleteEntry[]>(
+        user.id,
+        'competition-attendance-entries',
+        `${selectedCompetition}:${discipline}`,
+      ) ?? readCompetitionSnapshot<AthleteEntry[]>(
+        user.id,
+        'unified-checkin-entries',
+        `${selectedCompetition}:${discipline}`,
+      ) ?? readCompetitionSnapshot<AthleteEntry[]>(
+        user.id,
+        'unified-checkin-entries',
+        `${selectedCompetition}:all`,
+      );
+      if (cached) {
+        const cachedEntries = applyDisciplineFilter(cached.data, discipline);
+        setEntries(cachedEntries);
+        computeStats(cachedEntries);
+        setSnapshotInfo({ savedAt: cached.savedAt, stale: cached.stale });
+        setDataWarning(`Mode hors ligne : inscriptions chargées depuis une copie ${cached.stale ? 'ancienne' : 'locale'}.`);
+      } else {
+        setEntries([]);
+        setSnapshotInfo(null);
+        setDataWarning('Aucune copie locale des inscriptions n’est disponible.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [selectedCompetition, discipline]);
+  }, [selectedCompetition, discipline, user?.id, supabase]);
 
   useEffect(() => { fetchEntries(); }, [fetchEntries]);
 
@@ -147,6 +234,10 @@ export default function CompetitionDayAttendancePage() {
 
   // ── Update status ──────────────────────────────────────────────────────────
   const updateStatus = async (entry: AthleteEntry, newStatus: AttendanceStatus) => {
+    if (!online) {
+      addToast('Ce pointage en lecture seule doit être saisi dans Check-in Unifié pour être conservé hors ligne.', 'error');
+      return;
+    }
     setSubmitting(entry.id);
     try {
       const table = entry.discipline === 'kyorugi' ? 'kyorugi_registrations' : 'poomsae_registrations';
@@ -262,6 +353,15 @@ export default function CompetitionDayAttendancePage() {
           </div>
         </div>
 
+        {(snapshotInfo || dataWarning || !online) && (
+          <div className={`mb-5 rounded-xl border p-3.5 ${dataWarning || snapshotInfo?.stale || !online ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+            <p className="text-sm font-semibold">{!online ? 'Lecture hors ligne' : snapshotInfo?.stale ? 'Copie locale ancienne' : snapshotInfo ? 'Copie locale disponible' : 'Données non confirmées'}</p>
+            {snapshotInfo && <p className="mt-0.5 text-xs">Dernière copie : {new Date(snapshotInfo.savedAt).toLocaleString('fr-FR')}{snapshotInfo.stale ? ' — plus de 24 h' : ''}.</p>}
+            {dataWarning && <p className="mt-0.5 text-xs">{dataWarning}</p>}
+            {!online && <p className="mt-0.5 text-xs">Le pointage hors ligne est disponible dans Check-in Unifié; cet écran reste en lecture seule.</p>}
+          </div>
+        )}
+
         {/* ── Stats ── */}
         <div className="grid grid-cols-4 gap-3 mb-5">
           {[
@@ -284,7 +384,13 @@ export default function CompetitionDayAttendancePage() {
             <div className="relative flex-1 min-w-[200px]">
               <select
                 value={selectedCompetition}
-                onChange={e => setSelectedCompetition(e.target.value)}
+                onChange={e => {
+                  setSelectedCompetition(e.target.value);
+                  if (user?.id && e.target.value) {
+                    try { setLastCompetitionForUser(user.id, e.target.value); }
+                    catch (error) { setDataWarning(error instanceof Error ? error.message : 'La sélection ne sera pas conservée hors ligne.'); }
+                  }
+                }}
                 className="w-full appearance-none border border-slate-200 rounded-lg px-3 py-2 pr-8 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">— Sélectionner une compétition —</option>
@@ -324,7 +430,7 @@ export default function CompetitionDayAttendancePage() {
             {/* Refresh */}
             <button
               onClick={fetchEntries}
-              disabled={loading}
+              disabled={loading || !online}
               className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition-colors"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
@@ -473,8 +579,8 @@ export default function CompetitionDayAttendancePage() {
                             <button
                               key={s}
                               onClick={() => updateStatus(entry, s)}
-                              disabled={isBusy || isActive}
-                              title={c.label}
+                              disabled={isBusy || isActive || !online}
+                              title={!online ? 'Utilisez Check-in Unifié pour enregistrer hors ligne' : c.label}
                               className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
                                 isActive
                                   ? `${c.bg} ${c.color} ${c.border} cursor-default`

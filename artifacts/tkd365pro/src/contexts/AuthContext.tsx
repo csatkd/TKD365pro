@@ -5,6 +5,8 @@ import { createClient, resetClient, clearAllAuthStorage, markSessionStale, hasVa
 import type { FeaturePermissions } from '@/lib/rolePermissions';
 import { getPermissions } from '@/lib/rolePermissions';
 import { uppercasePersonName } from '@/lib/normalizePersonName';
+import { clearCompetitionSnapshotsForUser } from '@/lib/competitionOfflineStore';
+import { clearOfflineScoreCachesForUser } from '@/lib/offlineScoreQueue';
 
 export type FederationRole = 'federation' | 'ligue' | 'club' | 'coach' | 'arbitre' | 'maitre' | 'athlete';
 
@@ -200,6 +202,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     handlingAuthFailure.current = true;
     sessionFailed.current = true;
 
+    if (currentUserId.current) {
+      clearCompetitionSnapshotsForUser(currentUserId.current);
+      clearOfflineScoreCachesForUser(currentUserId.current);
+    }
     // Mark session stale BEFORE clearing — this disables autoRefreshToken on next client
     markSessionStale();
     clearAllAuthStorage();
@@ -354,6 +360,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       // Supabase emits SIGNED_OUT when a token refresh fails — treat it as auth failure
       if (event === 'SIGNED_OUT') {
+        if (currentUserId.current) {
+          clearCompetitionSnapshotsForUser(currentUserId.current);
+          clearOfflineScoreCachesForUser(currentUserId.current);
+        }
         // Mark stale to prevent any further token refresh attempts
         markSessionStale();
         clearAllAuthStorage();
@@ -442,6 +452,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   // Sign Out
   const signOut = async () => {
+    if (currentUserId.current) {
+      clearCompetitionSnapshotsForUser(currentUserId.current);
+      clearOfflineScoreCachesForUser(currentUserId.current);
+    }
     try {
       await getSupabase().auth.signOut();
     } catch {

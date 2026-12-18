@@ -118,6 +118,7 @@ const WEIGHIN_CONFIG: Record<WeighInStatus, { label: string; color: string; bg: 
 };
 
 const OFFLINE_KEY_PREFIX = 'tkd365-unified-checkin-offline-v2:';
+const LEGACY_OFFLINE_KEY = 'tkd365_unified_checkin_offline';
 
 function offlineQueueKey(userId: string): string {
   return `${OFFLINE_KEY_PREFIX}${encodeURIComponent(userId)}`;
@@ -171,6 +172,8 @@ export default function UnifiedCheckinPage() {
 
   // ── Offline queue ──────────────────────────────────────────────────────────
   const [offlineQueue, setOfflineQueue] = useState<OfflineAction[]>([]);
+  const [hasLegacyOfflineQueue, setHasLegacyOfflineQueue] = useState(false);
+  const [queueStorageError, setQueueStorageError] = useState(false);
   const [syncing, setSyncing] = useState(false);
 
   // ── Stats ──────────────────────────────────────────────────────────────────
@@ -190,19 +193,32 @@ export default function UnifiedCheckinPage() {
   useEffect(() => {
     if (!user?.id) {
       setOfflineQueue([]);
+      setQueueStorageError(false);
       return;
     }
+    let queueFailed = false;
     try {
       const raw = localStorage.getItem(offlineQueueKey(user.id));
       const stored = raw ? JSON.parse(raw) : [];
+      if (raw && !Array.isArray(stored)) throw new Error('invalid queue');
       setOfflineQueue(Array.isArray(stored) ? stored.filter((item: OfflineAction) => item?.userId === user.id) : []);
     } catch {
-      setDataWarning('La file locale est illisible; aucune action en attente n’a été supprimée.');
+      queueFailed = true;
+      setDataWarning('La file locale est illisible; aucune action en attente n’a été supprimée. Les nouvelles actions sont bloquées pour protéger les données.');
       setOfflineQueue([]);
+    }
+    setQueueStorageError(queueFailed);
+    try {
+      const legacyRaw = localStorage.getItem(LEGACY_OFFLINE_KEY);
+      const legacy = legacyRaw ? JSON.parse(legacyRaw) : [];
+      setHasLegacyOfflineQueue(Array.isArray(legacy) && legacy.some((item: { synced?: boolean }) => !item.synced));
+    } catch {
+      setDataWarning('Une ancienne file locale est illisible; elle n’a pas été supprimée.');
     }
   }, [user?.id]);
 
   const persistQueue = (queue: OfflineAction[]) => {
+    if (queueStorageError) throw new Error('La file locale existante est illisible et conservée. Les écritures sont suspendues pour éviter de perdre des actions.');
     if (!user?.id || queue.some(action => action.userId !== user.id)) {
       throw new Error('La file locale ne correspond pas au compte connecté.');
     }
@@ -221,6 +237,50 @@ export default function UnifiedCheckinPage() {
     } catch (error) {
       addToast(error instanceof Error ? error.message : 'Impossible de conserver cette action hors ligne.', 'error');
       return false;
+    }
+  };
+
+  const adoptLegacyOfflineQueue = () => {
+    if (queueStorageError) {
+      addToast('La file actuelle est illisible et conservée; impossible d’y rattacher d’anciennes actions.', 'error');
+      return;
+    }
+    if (!user?.id || !window.confirm('Les anciennes actions ne contiennent pas leur état serveur de référence. Les rattacher à ce compte peut les synchroniser seulement si le serveur n’a pas changé; les conflits resteront bloqués. Continuer ?')) return;
+    try {
+      const raw = localStorage.getItem(LEGACY_OFFLINE_KEY);
+      const legacy = raw ? JSON.parse(raw) : [];
+      const now = new Date().toISOString();
+      const migrated: OfflineAction[] = (Array.isArray(legacy) ? legacy : [])
+        .filter((item: { synced?: boolean; type?: string; competitionId?: string; entryId?: string }) =>
+          !item.synced && (item.type === 'checkin' || item.type === 'weighin') && item.competitionId && item.entryId,
+        )
+        .map((item: any) => ({
+          id: createActionId(),
+          userId: user.id,
+          type: item.type,
+          entryId: item.entryId,
+          athleteName: String(item.athleteName ?? 'Participant'),
+          athleteLicense: String(item.athleteLicense ?? ''),
+          competitionId: item.competitionId,
+          payload: item.payload ?? {},
+          timestamp: item.timestamp || now,
+          status: 'pending',
+          attempts: 0,
+          base: {
+            attendanceStatus: null,
+            attendanceCheckedAt: null,
+            weighInExists: false,
+            weighInStatus: null,
+            measuredWeight: null,
+            categoryConfirmed: null,
+          },
+        }));
+      persistQueue([...offlineQueue, ...migrated]);
+      localStorage.removeItem(LEGACY_OFFLINE_KEY);
+      setHasLegacyOfflineQueue(false);
+      addToast(`${migrated.length} ancienne(s) action(s) rattachée(s). Les conflits seront conservés sans écrasement.`, 'success');
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : 'Impossible de récupérer l’ancienne file; elle a été conservée.', 'error');
     }
   };
 
@@ -722,7 +782,7 @@ export default function UnifiedCheckinPage() {
             .eq('competition_id', action.competitionId)
             .eq('license_no', action.athleteLicense)
             .maybeSingle();
-          if (verifyError) throw error;
+          if (verifyError) throw verifyError;
           if (
             afterError
             && same(afterError.weigh_in_status, payload.weigh_in_status)
@@ -808,6 +868,7 @@ export default function UnifiedCheckinPage() {
   });
 
   const pendingSync = offlineQueue.filter(a => a.status !== 'synced').length;
+  const retryableSync = offlineQueue.some(a => a.status === 'pending' || a.status === 'failed');
 
   // ── Export CSV ─────────────────────────────────────────────────────────────
   const exportCSV = () => {
@@ -871,7 +932,7 @@ export default function UnifiedCheckinPage() {
               </span>
               {/* Pending sync badge */}
               {pendingSync > 0 && (
-                <button onClick={syncOfflineQueue} disabled={!online || syncing}
+                <button onClick={syncOfflineQueue} disabled={!online || syncing || !retryableSync}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-600 bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition-all disabled:opacity-50">
                   {syncing ? <Loader2 size={12} className="animate-spin" /> : <CloudUpload size={12} />}
                   {pendingSync} en attente
@@ -879,7 +940,14 @@ export default function UnifiedCheckinPage() {
               )}
               {/* Competition selector */}
               <div className="relative">
-                <select value={selectedComp} onChange={e => setSelectedComp(e.target.value)}
+                <select value={selectedComp} onChange={e => {
+                  const next = e.target.value;
+                  setSelectedComp(next);
+                  if (user?.id && next) {
+                    try { writeCompetitionSnapshot(user.id, 'unified-checkin-selection', 'active', next); }
+                    catch (error) { setDataWarning(error instanceof Error ? error.message : 'La sélection ne sera pas conservée hors ligne.'); }
+                  }
+                }}
                   className="appearance-none pl-3 pr-8 py-2 rounded-xl border border-white/20 bg-white/10 text-white text-sm focus:outline-none min-w-[220px]">
                   <option value="" className="text-navy-800 bg-white">— Compétition —</option>
                   {competitions.map(c => (
@@ -898,6 +966,22 @@ export default function UnifiedCheckinPage() {
       </div>
 
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-6 space-y-5">
+
+        {(snapshotState || dataWarning || !online) && (
+          <div className={`rounded-xl border px-4 py-3 text-sm ${dataWarning || snapshotState?.stale || !online ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>
+            <div className="flex items-start gap-2">
+              {!online ? <WifiOff size={16} className="mt-0.5 shrink-0" /> : snapshotState?.stale || dataWarning ? <AlertTriangle size={16} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={16} className="mt-0.5 shrink-0" />}
+              <div>
+                <p className="font-semibold">
+                  {!online ? 'Mode hors ligne' : snapshotState?.stale ? 'Copie locale ancienne' : snapshotState ? 'Copie locale prête' : 'Données non confirmées'}
+                </p>
+                {snapshotState && <p className="text-xs mt-0.5">Dernière copie : {new Date(snapshotState.savedAt).toLocaleString('fr-FR')}.</p>}
+                {dataWarning && <p className="text-xs mt-0.5">{dataWarning}</p>}
+                {!online && !snapshotState && <p className="text-xs mt-0.5">Aucune copie récente n’est disponible pour cette compétition.</p>}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── KPI Cards ── */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -1140,13 +1224,21 @@ export default function UnifiedCheckinPage() {
         {/* ── OFFLINE TAB ── */}
         {activeTab === 'offline' && (
           <div className="space-y-4">
+            {hasLegacyOfflineQueue && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+                <p className="text-xs">Une ancienne file de pointage n’est pas liée à un compte. Elle ne sera pas envoyée sans votre confirmation.</p>
+                <button onClick={adoptLegacyOfflineQueue} className="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-bold">
+                  Rattacher à mon compte
+                </button>
+              </div>
+            )}
             <div className="bg-white rounded-2xl border border-navy-100 p-5">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-sm font-700 text-navy-800">File de synchronisation offline</h3>
-                  <p className="text-xs text-navy-500 mt-0.5">{pendingSync} action(s) en attente · {offlineQueue.filter(a => a.synced).length} synchronisée(s)</p>
+                  <p className="text-xs text-navy-500 mt-0.5">{pendingSync} action(s) non résolue(s) · {offlineQueue.filter(a => a.status === 'synced').length} synchronisée(s) · {offlineQueue.filter(a => a.status === 'conflict').length} conflit(s)</p>
                 </div>
-                <button onClick={syncOfflineQueue} disabled={!online || syncing || pendingSync === 0}
+                <button onClick={syncOfflineQueue} disabled={!online || syncing || !retryableSync}
                   className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-sm font-600 hover:bg-primary-700 transition-all disabled:opacity-40">
                   {syncing ? <Loader2 size={14} className="animate-spin" /> : <CloudUpload size={14} />}
                   Synchroniser maintenant
@@ -1161,24 +1253,25 @@ export default function UnifiedCheckinPage() {
               ) : (
                 <div className="space-y-2">
                   {offlineQueue.map(action => (
-                    <div key={action.id} className={`flex items-center justify-between px-4 py-3 rounded-xl border ${action.synced ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
+                    <div key={action.id} className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border ${action.status === 'synced' ? 'bg-emerald-50 border-emerald-200' : action.status === 'conflict' ? 'bg-red-50 border-red-200' : action.status === 'failed' ? 'bg-orange-50 border-orange-200' : 'bg-amber-50 border-amber-200'}`}>
                       <div className="flex items-center gap-3">
-                        {action.type === 'checkin' ? <CheckCircle2 size={16} className={action.synced ? 'text-emerald-600' : 'text-amber-600'} /> : <Scale size={16} className={action.synced ? 'text-emerald-600' : 'text-amber-600'} />}
+                        {action.type === 'checkin' ? <CheckCircle2 size={16} className={action.status === 'synced' ? 'text-emerald-600' : action.status === 'conflict' || action.status === 'failed' ? 'text-red-600' : 'text-amber-600'} /> : <Scale size={16} className={action.status === 'synced' ? 'text-emerald-600' : action.status === 'conflict' || action.status === 'failed' ? 'text-red-600' : 'text-amber-600'} />}
                         <div>
                           <p className="text-sm font-600 text-navy-800">{action.athleteName}</p>
-                          <p className="text-xs text-navy-500">{action.type === 'checkin' ? 'Check-in' : 'Pesée'} · {action.athleteLicense} · {new Date(action.timestamp).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>
+                          <p className="text-xs text-navy-500">{action.type === 'checkin' ? 'Check-in' : 'Pesée'} · {action.athleteLicense} · {new Date(action.timestamp).toLocaleString('fr-FR')}</p>
+                          {action.errorMessage && <p className="mt-1 text-xs text-red-700">{action.errorMessage}</p>}
                         </div>
                       </div>
-                      <span className={`text-xs px-2.5 py-1 rounded-full font-600 ${action.synced ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
-                        {action.synced ? 'Synchronisé' : 'En attente'}
+                      <span className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-600 ${action.status === 'synced' ? 'bg-emerald-100 text-emerald-700' : action.status === 'conflict' ? 'bg-red-100 text-red-700' : action.status === 'failed' ? 'bg-orange-100 text-orange-700' : action.status === 'syncing' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'}`}>
+                        {action.status === 'synced' ? 'Synchronisé' : action.status === 'conflict' ? 'Conflit' : action.status === 'failed' ? 'Échec — réessayer' : action.status === 'syncing' ? 'Synchronisation' : 'En attente'}
                       </span>
                     </div>
                   ))}
                 </div>
               )}
 
-              {offlineQueue.some(a => a.synced) && (
-                <button onClick={() => persistQueue(offlineQueue.filter(a => !a.synced))}
+              {offlineQueue.some(a => a.status === 'synced') && (
+                <button onClick={() => persistQueue(offlineQueue.filter(a => a.status !== 'synced'))}
                   className="mt-3 text-xs text-navy-400 hover:text-navy-600 transition-colors">
                   Effacer les actions synchronisées
                 </button>
