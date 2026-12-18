@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
+const appRoot = join(workspaceRoot, "artifacts/tkd365pro/src/app");
+const [{ ROLE_GETTING_STARTED }, progress, { resolveRedirect }] = await Promise.all([
+  import("../../artifacts/tkd365pro/src/lib/roleGettingStarted.ts"),
+  import("../../artifacts/tkd365pro/src/lib/roleGettingStartedProgress.ts"),
+  import("../../artifacts/tkd365pro/src/lib/routeAccess.ts"),
+]);
+
+const expectedRoles = ["federation", "ligue", "club", "arbitre", "athlete"];
+const dashboardByRole = {
+  federation: "federation-admin-dashboard",
+  ligue: "federation-admin-dashboard",
+  club: "club-dashboard",
+  arbitre: "referee-dashboard",
+  athlete: "athlete-dashboard",
+};
+
+class MemoryStorage {
+  values = new Map();
+
+  getItem(key) {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key, value) {
+    this.values.set(key, value);
+  }
+}
+
+test("the five roles receive three distinct, reachable guide steps", () => {
+  assert.deepEqual(Object.keys(ROLE_GETTING_STARTED).sort(), [...expectedRoles].sort());
+
+  const routeNames = readdirSync(appRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(appRoot, entry.name, "page.tsx")))
+    .map((entry) => entry.name);
+  const routePaths = new Set(routeNames.map((name) => `/${name}`));
+
+  for (const role of expectedRoles) {
+    const guide = ROLE_GETTING_STARTED[role];
+    assert.ok(guide.label, `${role} needs a guide label`);
+    assert.ok(guide.introduction, `${role} needs an introduction`);
+    assert.equal(guide.steps.length, 3, `${role} must have exactly three steps`);
+    assert.equal(
+      new Set(guide.steps.map((step) => step.id)).size,
+      3,
+      `${role} step IDs must be unique`,
+    );
+
+    for (const step of guide.steps) {
+      assert.ok(step.title && step.description && step.tip, `${role}/${step.id} needs content`);
+      assert.ok(routePaths.has(step.href), `${role}/${step.id} links to missing page ${step.href}`);
+      assert.equal(
+        resolveRedirect(
+          step.href,
+          { email_confirmed_at: "2026-01-01", user_metadata: { role } },
+          { profile_completed_at: "2026-01-01" },
+        ),
+        null,
+        `${role} is redirected away from ${step.href}`,
+      );
+    }
+
+    const dashboard = readFileSync(
+      join(appRoot, dashboardByRole[role], "page.tsx"),
+      "utf8",
+    );
+    assert.match(dashboard, /<RoleGettingStarted\s*\/>/, `${role} dashboard must show its guide`);
+  }
+
+  const topBar = readFileSync(
+    join(workspaceRoot, "artifacts/tkd365pro/src/components/TopBar.tsx"),
+    "utf8",
+  );
+  assert.match(topBar, /<RoleContextualTip pathname=\{pathname\}\s*\/>/);
+});
+
+test("progress survives a reload and stays scoped to the account and role", () => {
+  const storage = new MemoryStorage();
+  const validStepIds = ["first", "second", "third"];
+
+  assert.equal(
+    progress.saveRoleGettingStartedProgress(storage, "account-a", "club", ["first", "third"]),
+    true,
+  );
+  assert.deepEqual(
+    progress.loadRoleGettingStartedProgress(storage, "account-a", "club", validStepIds),
+    { completedStepIds: ["first", "third"], storageAvailable: true },
+  );
+  assert.deepEqual(
+    progress.loadRoleGettingStartedProgress(storage, "account-b", "club", validStepIds),
+    { completedStepIds: [], storageAvailable: true },
+  );
+  assert.deepEqual(
+    progress.loadRoleGettingStartedProgress(storage, "account-a", "athlete", validStepIds),
+    { completedStepIds: [], storageAvailable: true },
+  );
+  assert.notEqual(
+    progress.getRoleGettingStartedStorageKey("account-a", "club"),
+    progress.getRoleGettingStartedStorageKey("account-b", "club"),
+  );
+  const accountAKey = progress.getRoleGettingStartedStorageKey("account-a", "club");
+  assert.equal(progress.isRoleGettingStartedProgressReady("account-a", "club", accountAKey), true);
+  assert.equal(progress.isRoleGettingStartedProgressReady("account-b", "club", accountAKey), false);
+  assert.equal(progress.isRoleGettingStartedProgressReady("account-a", "athlete", accountAKey), false);
+});
+
+test("invalid saved steps are discarded and unavailable storage is reported", () => {
+  const storage = new MemoryStorage();
+  const key = progress.getRoleGettingStartedStorageKey("account-a", "federation");
+  storage.setItem(key, JSON.stringify({ completedStepIds: ["staff", "removed-step", 42] }));
+
+  assert.deepEqual(
+    progress.loadRoleGettingStartedProgress(storage, "account-a", "federation", ["staff", "results"]),
+    { completedStepIds: ["staff"], storageAvailable: true },
+  );
+
+  const unavailableStorage = {
+    getItem() {
+      throw new Error("storage blocked");
+    },
+    setItem() {
+      throw new Error("storage blocked");
+    },
+  };
+  assert.deepEqual(
+    progress.loadRoleGettingStartedProgress(unavailableStorage, "account-a", "club", ["members"]),
+    { completedStepIds: [], storageAvailable: false },
+  );
+  assert.equal(
+    progress.saveRoleGettingStartedProgress(unavailableStorage, "account-a", "club", ["members"]),
+    false,
+  );
+});

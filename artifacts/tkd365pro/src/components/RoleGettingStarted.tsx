@@ -4,65 +4,78 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLE_GETTING_STARTED } from '@/lib/roleGettingStarted';
+import {
+  getRoleGettingStartedStorageKey,
+  isRoleGettingStartedProgressReady,
+  loadRoleGettingStartedProgress,
+  saveRoleGettingStartedProgress,
+} from '@/lib/roleGettingStartedProgress';
 import { ArrowRight, Check, ChevronDown, Circle, Lightbulb, RotateCcw } from 'lucide-react';
-
-interface SavedProgress {
-  completedStepIds: string[];
-}
-
-const progressKey = (userId: string, role: string) =>
-  `tkd365-role-getting-started-v1:${encodeURIComponent(userId)}:${encodeURIComponent(role)}`;
 
 export default function RoleGettingStarted() {
   const { profile } = useAuth();
+  const profileId = profile?.id;
   const role = profile?.role ?? '';
   const guide = ROLE_GETTING_STARTED[role];
+  const currentStorageKey = profileId && guide
+    ? getRoleGettingStartedStorageKey(profileId, role)
+    : null;
   const [completedStepIds, setCompletedStepIds] = useState<string[]>([]);
-  const [ready, setReady] = useState(false);
+  const [loadedStorageKey, setLoadedStorageKey] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [storageWarning, setStorageWarning] = useState('');
 
   useEffect(() => {
-    setReady(false);
+    setLoadedStorageKey(null);
     setStorageWarning('');
-    if (!profile?.id || !guide) {
+    if (!profileId || !guide || !currentStorageKey) {
       setCompletedStepIds([]);
-      setReady(true);
+      setCollapsed(false);
       return;
     }
     try {
-      const raw = window.localStorage.getItem(progressKey(profile.id, role));
-      const saved = raw ? JSON.parse(raw) as SavedProgress : { completedStepIds: [] };
-      const validIds = new Set(guide.steps.map(step => step.id));
-      const next = Array.isArray(saved.completedStepIds)
-        ? saved.completedStepIds.filter(id => validIds.has(id))
-        : [];
-      setCompletedStepIds(next);
-      setCollapsed(next.length >= guide.steps.length);
+      const loaded = loadRoleGettingStartedProgress(
+        window.localStorage,
+        profileId,
+        role,
+        guide.steps.map(step => step.id),
+      );
+      setCompletedStepIds(loaded.completedStepIds);
+      setCollapsed(loaded.completedStepIds.length >= guide.steps.length);
+      if (!loaded.storageAvailable) {
+        setStorageWarning('La progression ne peut pas être mémorisée sur cet appareil.');
+      }
     } catch {
       setCompletedStepIds([]);
+      setCollapsed(false);
       setStorageWarning('La progression ne peut pas être mémorisée sur cet appareil.');
-    } finally {
-      setReady(true);
     }
-  }, [profile?.id, role, guide]);
+    setLoadedStorageKey(currentStorageKey);
+  }, [profileId, role, guide, currentStorageKey]);
 
   const activeStep = useMemo(
     () => guide?.steps.find(step => !completedStepIds.includes(step.id)) ?? null,
     [guide, completedStepIds],
   );
 
-  if (!ready || !profile?.id || !guide) return null;
+  if (
+    !profileId ||
+    !guide ||
+    !currentStorageKey ||
+    !isRoleGettingStartedProgressReady(profileId, role, loadedStorageKey)
+  ) return null;
 
   const saveProgress = (next: string[]) => {
     setCompletedStepIds(next);
+    let saved = false;
     try {
-      window.localStorage.setItem(
-        progressKey(profile.id, role),
-        JSON.stringify({ completedStepIds: next }),
-      );
-      setStorageWarning('');
+      saved = saveRoleGettingStartedProgress(window.localStorage, profileId, role, next);
     } catch {
+      saved = false;
+    }
+    if (saved) {
+      setStorageWarning('');
+    } else {
       setStorageWarning('La progression reste visible jusqu’à la fermeture de cet écran, mais le navigateur n’a pas pu la sauvegarder.');
     }
   };
