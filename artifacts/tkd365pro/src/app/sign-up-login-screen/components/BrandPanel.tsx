@@ -126,7 +126,7 @@ export default function BrandPanel() {
         </div>
       </div>
       {/* Desktop side panel */}
-      <div className="hidden lg:flex lg:w-[52%] xl:w-[55%] flex-col justify-between relative overflow-hidden">
+      <div className="hidden lg:flex lg:w-[52%] xl:w-[55%] flex-col justify-start gap-6 relative overflow-hidden">
         {/* Background gradient */}
         <div className="absolute inset-0 gradient-navy" aria-hidden="true" />
         <div className="absolute inset-0" aria-hidden="true">
@@ -163,7 +163,7 @@ export default function BrandPanel() {
             />
           ))}
         </div>
-        <div className="relative z-10 p-10 xl:p-14">
+        <div className="relative z-10 pt-10 px-10 xl:pt-14 xl:px-14">
           {/* Logo */}
           <div className="flex items-center gap-3 mb-12">
             <AppLogo
@@ -197,7 +197,7 @@ export default function BrandPanel() {
 
           {/* Feature list */}
           <ul
-            className="space-y-3 mb-10"
+            className="space-y-3"
             aria-label="Fonctionnalités principales"
           >
             {features?.map((f) => {
