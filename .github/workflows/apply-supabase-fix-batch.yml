@@ -1,0 +1,108 @@
+name: Apply TKD365 Supabase fixes once
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Confirm that the protected Supabase production project is selected
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: tkd365-supabase-fix-batch
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: ${{ inputs.confirm_production }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: supabase-production
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out the approved revision
+        uses: actions/checkout@v4
+
+      - name: Ensure this batch has not already succeeded
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_RUN_ATTEMPT" != "1" ]]; then
+            echo "::error::This one-time workflow cannot be rerun. Start a new dispatch only if the previous run failed."
+            exit 1
+          fi
+
+          response="$(curl --fail --silent --show-error \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/apply-supabase-fix-batch.yml/runs?event=workflow_dispatch&status=completed&per_page=100")"
+
+          successful_runs="$(jq '[.workflow_runs[] | select(.conclusion == "success")] | length' <<<"$response")"
+          if [[ "$successful_runs" != "0" ]]; then
+            echo "::error::A successful one-time Supabase fix batch already exists."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client
+
+      - name: Validate the protected database connection
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
+            echo "::error::Add SUPABASE_DB_URL as a secret to the supabase-production GitHub environment."
+            exit 1
+          fi
+          psql "$SUPABASE_DB_URL" \
+            --no-psqlrc \
+            --set ON_ERROR_STOP=1 \
+            --command "SELECT current_database(), current_user;"
+
+      - name: Apply the approved SQL files in dependency order
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+
+          files=(
+            "supabase/fixes/20261213_fix_user_profiles_rls_recursion.sql"
+            "supabase/fixes/20261213_enforce_role_scoped_access.sql"
+            "supabase/fixes/20261214_scope_registration_payment_access.sql"
+            "supabase/fixes/20261216_audit_federal_club_assignments.sql"
+            "supabase/fixes/20261216_audit_federal_record_links.sql"
+            "supabase/fixes/20261217_add_club_logo_url.sql"
+            "supabase/fixes/20261217_add_ligue_logo_url.sql"
+            "supabase/fixes/20261217_club_member_access_badges.sql"
+          )
+
+          for file in "${files[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Required SQL file is missing: $file"
+              exit 1
+            fi
+
+            echo "::group::Applying $file"
+            psql "$SUPABASE_DB_URL" \
+              --no-psqlrc \
+              --set ON_ERROR_STOP=1 \
+              --file "$file"
+            echo "::endgroup::"
+          done
+
+          echo "All approved Supabase fix files completed."
