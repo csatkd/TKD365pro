@@ -74,3 +74,4 @@ CREATE POLICY leaderboard_require_official_publication_for_read
   );
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

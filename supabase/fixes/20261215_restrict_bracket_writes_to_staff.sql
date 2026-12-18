@@ -69,3 +69,4 @@ CREATE POLICY bracket_athlete_seeds_staff_write_delete
   USING (public.is_staff_user());
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

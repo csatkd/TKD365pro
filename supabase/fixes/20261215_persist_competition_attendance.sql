@@ -48,3 +48,4 @@ GRANT SELECT ON public.competition_attendance TO anon;
 GRANT SELECT, INSERT, UPDATE ON public.competition_attendance TO authenticated;
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

@@ -129,3 +129,4 @@ CREATE POLICY match_protests_restrict_delete
   USING (public.is_staff_user());
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

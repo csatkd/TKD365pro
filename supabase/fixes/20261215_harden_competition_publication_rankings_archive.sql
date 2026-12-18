@@ -386,3 +386,4 @@ GRANT EXECUTE ON FUNCTION public.snapshot_federation_ranking_points(uuid) TO aut
 GRANT EXECUTE ON FUNCTION public.refresh_athlete_federal_rankings() TO authenticated;
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

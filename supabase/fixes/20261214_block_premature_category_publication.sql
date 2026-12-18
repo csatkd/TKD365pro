@@ -83,3 +83,4 @@ CREATE TRIGGER trg_guard_leaderboard_publication_phase
   EXECUTE FUNCTION public.guard_competition_category_publication_phase();
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

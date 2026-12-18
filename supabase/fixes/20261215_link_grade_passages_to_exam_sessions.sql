@@ -532,3 +532,5 @@ CREATE TRIGGER trg_prevent_published_exam_ranking_changes
   BEFORE UPDATE OR DELETE ON public.exam_final_rankings
   FOR EACH ROW
   EXECUTE FUNCTION public.ap_prevent_published_exam_ranking_changes();
+
+NOTIFY pgrst, 'reload schema';

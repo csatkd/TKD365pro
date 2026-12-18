@@ -313,3 +313,4 @@ CREATE POLICY tatami_match_slots_score_entry_delete
   USING (public.is_staff_user());
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

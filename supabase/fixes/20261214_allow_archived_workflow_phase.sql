@@ -368,3 +368,4 @@ CREATE OR REPLACE VIEW public.national_rankings AS
   GROUP BY discipline, category, season, athlete_id, athlete_name, athlete_club;
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

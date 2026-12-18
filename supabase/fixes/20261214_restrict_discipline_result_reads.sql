@@ -171,3 +171,4 @@ AS
     );
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';
