@@ -9,8 +9,9 @@ import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Flag, X, Crown, RotateCcw, Play, Pause, Send, Layers, Activity, CloudOff, UploadCloud } from 'lucide-react';
 import {
-  enqueueScore, getQueue, removeFromQueue, cachePairings, readCachedPairings,
-  cacheCompetitions, readCachedCompetitions, isNetworkError, QueuedScore,
+  enqueueScore, getQueue, updateQueuedScore, clearSyncedScores, cachePairings, readCachedPairingsRecord,
+  cacheCompetitions, readCachedCompetitions, isNetworkError, createOfflineActionId,
+  OfflineScoreConflictError, QueuedScore,
 } from '@/lib/offlineScoreQueue';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -675,10 +676,27 @@ export default function ArbitreLiveScoringPage() {
   const [submittedCount, setSubmittedCount] = useState(0);
   const [showSuccess, setShowSuccess] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [queuedScores, setQueuedScores] = useState<QueuedScore[]>([]);
+  const [cachedPairingsAt, setCachedPairingsAt] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const syncingRef = useRef(false);
 
-  const refreshPending = useCallback(() => setPendingCount(getQueue().length), []);
+  const refreshPending = useCallback(() => {
+    if (!user?.id) {
+      setQueuedScores([]);
+      setPendingCount(0);
+      return;
+    }
+    try {
+      const queue = getQueue(user.id);
+      setQueuedScores(queue);
+      setPendingCount(queue.filter(item => item.status !== 'synced').length);
+    } catch (err) {
+      setQueuedScores([]);
+      setPendingCount(0);
+      showToast(err instanceof Error ? err.message : 'Impossible de lire les scores en attente.', 'error');
+    }
+  }, [user?.id, showToast]);
 
   // Online status
   useEffect(() => {
@@ -711,17 +729,22 @@ export default function ArbitreLiveScoringPage() {
           .limit(20);
         if (error) throw error;
         if (data) {
-          cacheCompetitions(data);
+          if (user?.id) {
+            try { cacheCompetitions(user.id, data); }
+            catch (cacheError) {
+              showToast(cacheError instanceof Error ? cacheError.message : 'Impossible de conserver les compétitions hors ligne.', 'error');
+            }
+          }
           applyList(data);
         }
       } catch {
-        applyList(readCachedCompetitions<Competition>());
+        applyList(user?.id ? readCachedCompetitions<Competition>(user.id) : []);
       } finally {
         setLoadingComps(false);
       }
     };
     load();
-  }, [activeCompetition]);
+  }, [activeCompetition, user?.id]);
 
   // Load pairings based on discipline + competition (real pairing columns)
   const fetchPairings = useCallback(async (silent = false) => {
@@ -742,16 +765,26 @@ export default function ArbitreLiveScoringPage() {
         .limit(200);
       if (error) throw error;
       const mapped = ((data ?? []) as PairingRow[]).map(r => mapPairingRow(r, discipline));
-      cachePairings(selectedCompId, discipline, mapped);
+      if (user?.id) {
+        try {
+          cachePairings(user.id, selectedCompId, discipline, mapped);
+          setCachedPairingsAt(new Date().toISOString());
+        } catch (cacheError) {
+          showToast(cacheError instanceof Error ? cacheError.message : 'Impossible de conserver les combats hors ligne.', 'error');
+        }
+      }
       applyPairings(mapped);
     } catch {
-      const cached = readCachedPairings<MatchPairing>(selectedCompId, discipline);
-      if (cached.length > 0) applyPairings(cached);
+      const cached = user?.id ? readCachedPairingsRecord<MatchPairing>(user.id, selectedCompId, discipline) : null;
+      if (cached) {
+        applyPairings(cached.pairings);
+        setCachedPairingsAt(cached.savedAt);
+      }
     } finally {
       if (!silent) setLoadingPairings(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [discipline, selectedCompId]);
+  }, [discipline, selectedCompId, user?.id, showToast]);
 
   useEffect(() => {
     setSelectedPairing(null);
@@ -785,22 +818,67 @@ export default function ArbitreLiveScoringPage() {
     }
   ) => {
     if (!pairing) return;
-    const { error } = await supabase
-      .from(PAIRING_TABLE[kind])
-      .update(patch)
-      .eq('id', pairing.id);
+    const table = PAIRING_TABLE[kind];
+    const { data: current, error: readError } = await supabase
+      .from(table)
+      .select('id, status, winner_name, score_athlete1, score_athlete2, athlete1_name, athlete2_name')
+      .eq('id', pairing.id)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (!current) throw new OfflineScoreConflictError('Le combat n’existe plus sur le serveur. Le score reste en attente de vérification.');
+
+    const sameValue = (left: unknown, right: unknown) => String(left ?? '') === String(right ?? '');
+    const targetMatches = sameValue(current.status, patch.status)
+      && (patch.winner_name === undefined || sameValue(current.winner_name, patch.winner_name))
+      && (patch.score_athlete1 === undefined || sameValue(current.score_athlete1, patch.score_athlete1))
+      && (patch.score_athlete2 === undefined || sameValue(current.score_athlete2, patch.score_athlete2));
+    if (targetMatches) return;
+
+    const baseMatches = sameValue(current.status, pairing.status)
+      && sameValue(current.winner_name, pairing.winner_name)
+      && sameValue(current.score_athlete1, pairing.score_red)
+      && sameValue(current.score_athlete2, pairing.score_blue)
+      && sameValue(current.athlete1_name, pairing.athlete_red)
+      && sameValue(current.athlete2_name, pairing.athlete_blue);
+    if (!baseMatches) {
+      throw new OfflineScoreConflictError('Un autre arbitre a modifié ce combat. Le score local a été conservé sans remplacer le résultat serveur.');
+    }
+
+    let update = supabase.from(table).update(patch).eq('id', pairing.id);
+    for (const [field, value] of [
+      ['status', current.status],
+      ['winner_name', current.winner_name],
+      ['score_athlete1', current.score_athlete1],
+      ['score_athlete2', current.score_athlete2],
+    ] as const) {
+      update = value == null ? update.is(field, null) : update.eq(field, value);
+    }
+    const { data: updated, error } = await update.select('id').maybeSingle();
     if (error) throw error;
+    if (!updated) {
+      throw new OfflineScoreConflictError('Le résultat du combat a changé pendant la synchronisation. Le score local reste conservé.');
+    }
   };
 
   const createBout = async (
+    actionId: string,
     boutType: Discipline,
     competitionId: string,
     pairing: MatchPairing | null,
     extra: Record<string, unknown>
   ): Promise<string> => {
+    const { data: existing, error: lookupError } = await supabase
+      .from('referee_bouts')
+      .select('id')
+      .eq('id', actionId)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    if (existing?.id) return String(existing.id);
+
     const { data, error } = await supabase
       .from('referee_bouts')
       .insert({
+        id: actionId,
         competition_id: competitionId || null,
         bout_type: boutType,
         bout_status: 'completed',
@@ -813,9 +891,48 @@ export default function ArbitreLiveScoringPage() {
         ...extra,
       })
       .select('id')
-      .single();
-    if (error) throw error;
+      .maybeSingle();
+    if (error) {
+      // A concurrent retry can insert the same action first; fetch it rather than creating a second bout.
+      const { data: retry, error: retryError } = await supabase
+        .from('referee_bouts')
+        .select('id')
+        .eq('id', actionId)
+        .maybeSingle();
+      if (retryError || !retry?.id) throw error;
+      return String(retry.id);
+    }
+    if (!data?.id) throw new Error('Supabase n’a confirmé aucun combat enregistré.');
     return (data as { id: string }).id;
+  };
+
+  const ensureScoreRows = async (
+    table: 'referee_poomsae_scores' | 'referee_casse_scores',
+    boutId: string,
+    rows: Record<string, unknown>[],
+    compareFields: string[],
+  ) => {
+    const { data: existing, error: lookupError } = await supabase
+      .from(table)
+      .select(compareFields.join(','))
+      .eq('bout_id', boutId);
+    if (lookupError) throw lookupError;
+    if (!existing || existing.length === 0) {
+      const { error } = await supabase.from(table).insert(rows);
+      if (error) throw error;
+      return;
+    }
+
+    const normalizeRows = (items: Record<string, unknown>[]) => items
+      .map((row) => compareFields.map((field) => String(row[field] ?? '')).join('\u001f'))
+      .sort();
+    if (
+      existing.length !== rows.length
+      || normalizeRows(existing as Record<string, unknown>[]).join('\u001e')
+        !== normalizeRows(rows).join('\u001e')
+    ) {
+      throw new OfflineScoreConflictError('Des scores différents existent déjà pour ce combat. Aucun score n’a été remplacé.');
+    }
   };
 
   const notifySuccess = (count: number, message: string) => {
@@ -841,8 +958,8 @@ export default function ArbitreLiveScoringPage() {
   };
 
   // Persist helpers: each one is self-contained so queued items can be replayed later
-  const persistKyorugi = async (competitionId: string, pairing: MatchPairing | null, state: KyorugiState) => {
-    await createBout('kyorugi', competitionId, pairing, {
+  const persistKyorugi = async (actionId: string, competitionId: string, pairing: MatchPairing | null, state: KyorugiState) => {
+    await createBout(actionId, 'kyorugi', competitionId, pairing, {
       red_athlete_name: pairing?.athlete_red || null,
       blue_athlete_name: pairing?.athlete_blue || null,
       red_club: pairing?.club || null,
@@ -866,8 +983,8 @@ export default function ArbitreLiveScoringPage() {
     }
   };
 
-  const persistPoomsae = async (competitionId: string, pairing: MatchPairing | null, scores: PoomsaeScore[]) => {
-    const boutId = await createBout('poomsae', competitionId, pairing, {});
+  const persistPoomsae = async (actionId: string, competitionId: string, pairing: MatchPairing | null, scores: PoomsaeScore[]) => {
+    const boutId = await createBout(actionId, 'poomsae', competitionId, pairing, {});
     const rows = scores.map(s => ({
       bout_id: boutId,
       athlete_name: s.athlete_name,
@@ -878,8 +995,12 @@ export default function ArbitreLiveScoringPage() {
       deduction: s.deduction,
       judge_name: officialName,
     }));
-    const { error } = await supabase.from('referee_poomsae_scores').insert(rows);
-    if (error) throw error;
+    await ensureScoreRows(
+      'referee_poomsae_scores',
+      boutId,
+      rows,
+      ['athlete_name', 'athlete_club', 'poomsae_name', 'accuracy_score', 'presentation_score', 'deduction', 'judge_name'],
+    );
 
     if (pairing) {
       const totalFor = (name?: string) => {
@@ -898,8 +1019,8 @@ export default function ArbitreLiveScoringPage() {
     }
   };
 
-  const persistCasse = async (competitionId: string, pairing: MatchPairing | null, attempts: CasseAttempt[]) => {
-    const boutId = await createBout('casse', competitionId, pairing, {});
+  const persistCasse = async (actionId: string, competitionId: string, pairing: MatchPairing | null, attempts: CasseAttempt[]) => {
+    const boutId = await createBout(actionId, 'casse', competitionId, pairing, {});
     const rows = attempts.map(a => ({
       bout_id: boutId,
       athlete_name: a.athlete_name,
@@ -910,8 +1031,12 @@ export default function ArbitreLiveScoringPage() {
       judge_name: officialName,
       notes: a.notes || null,
     }));
-    const { error } = await supabase.from('referee_casse_scores').insert(rows);
-    if (error) throw error;
+    await ensureScoreRows(
+      'referee_casse_scores',
+      boutId,
+      rows,
+      ['athlete_name', 'athlete_club', 'technique_name', 'power_score', 'technique_score', 'judge_name', 'notes'],
+    );
 
     if (pairing) {
       const totalFor = (name?: string) => {
@@ -930,16 +1055,22 @@ export default function ArbitreLiveScoringPage() {
     }
   };
 
-  const persistItem = async (item: { kind: Discipline; competitionId: string; pairing: MatchPairing | null; payload: unknown }) => {
-    if (item.kind === 'kyorugi') return persistKyorugi(item.competitionId, item.pairing, item.payload as KyorugiState);
-    if (item.kind === 'poomsae') return persistPoomsae(item.competitionId, item.pairing, item.payload as PoomsaeScore[]);
-    return persistCasse(item.competitionId, item.pairing, item.payload as CasseAttempt[]);
+  const persistItem = async (item: { actionId: string; kind: Discipline; competitionId: string; pairing: MatchPairing | null; payload: unknown }) => {
+    if (item.kind === 'kyorugi') return persistKyorugi(item.actionId, item.competitionId, item.pairing, item.payload as KyorugiState);
+    if (item.kind === 'poomsae') return persistPoomsae(item.actionId, item.competitionId, item.pairing, item.payload as PoomsaeScore[]);
+    return persistCasse(item.actionId, item.competitionId, item.pairing, item.payload as CasseAttempt[]);
   };
 
   // Replay every queued score once the connection is back
   const syncQueue = useCallback(async (manual = false) => {
-    if (syncingRef.current) return;
-    const queue = getQueue();
+    if (syncingRef.current || !user?.id) return;
+    let queue: QueuedScore[];
+    try {
+      queue = getQueue(user.id);
+    } catch (err) {
+      if (manual) showToast(err instanceof Error ? err.message : 'Impossible de lire la file locale.', 'error');
+      return;
+    }
     if (queue.length === 0) return;
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       if (manual) showToast('Toujours hors ligne — synchronisation impossible', 'error');
@@ -948,20 +1079,40 @@ export default function ArbitreLiveScoringPage() {
     syncingRef.current = true;
     setSyncing(true);
     let synced = 0;
+    let conflicts = 0;
+    let failures = 0;
     for (const item of queue as QueuedScore[]) {
+      if (item.status === 'synced' || item.status === 'conflict') continue;
+      try {
+        updateQueuedScore(user.id, item.id, {
+          status: 'syncing',
+          attempts: item.attempts + 1,
+          errorMessage: undefined,
+        });
+      } catch (storageError) {
+        showToast(storageError instanceof Error ? storageError.message : 'Impossible de mettre à jour la file locale.', 'error');
+        break;
+      }
       try {
         await persistItem({
+          actionId: item.id,
           kind: item.kind,
           competitionId: item.competitionId,
           pairing: (item.pairing as MatchPairing | null) ?? null,
           payload: item.payload,
         });
-        removeFromQueue(item.id);
+        updateQueuedScore(user.id, item.id, { status: 'synced', errorMessage: undefined });
         synced += 1;
       } catch (err) {
+        const conflict = err instanceof OfflineScoreConflictError;
+        const message = err instanceof Error ? err.message : 'Échec de synchronisation.';
+        updateQueuedScore(user.id, item.id, {
+          status: conflict ? 'conflict' : 'failed',
+          errorMessage: message,
+        });
+        if (conflict) conflicts += 1;
+        else failures += 1;
         if (isNetworkError(err)) break;
-        // Non-network failure (e.g. permissions): keep it queued and stop to preserve order
-        break;
       }
     }
     syncingRef.current = false;
@@ -970,8 +1121,13 @@ export default function ArbitreLiveScoringPage() {
     if (synced > 0) {
       showToast(`${synced} score(s) synchronisé(s)`, 'success');
       fetchPairings(true);
-    } else if (manual) {
-      showToast('Synchronisation impossible, nouvel essai plus tard', 'error');
+    }
+    if (manual && conflicts > 0) {
+      showToast(`${conflicts} conflit(s) à vérifier; les résultats serveur n’ont pas été remplacés.`, 'error');
+    } else if (manual && failures > 0 && synced === 0) {
+      showToast('Échec de synchronisation. Les scores restent conservés sur cet appareil.', 'error');
+    } else if (manual && synced === 0 && conflicts === 0 && failures === 0) {
+      showToast('Aucun score en attente de synchronisation.', 'info');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, profile, fetchPairings, refreshPending]);
@@ -990,22 +1146,35 @@ export default function ArbitreLiveScoringPage() {
   ) => {
     setSaving(true);
     const pairing = selectedPairing;
+    const actionId = createOfflineActionId();
     const queueIt = () => {
-      enqueueScore({ kind, competitionId: selectedCompId, pairingId: pairing?.id ?? null, payload, pairing });
+      if (!user?.id) throw new Error('Connectez-vous pour conserver ce score hors ligne.');
+      enqueueScore({
+        id: actionId,
+        userId: user.id,
+        kind,
+        competitionId: selectedCompId,
+        pairingId: pairing?.id ?? null,
+        payload,
+        pairing,
+      });
       refreshPending();
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 3000);
-      showToast('Hors ligne — score enregistré sur l\'appareil, envoi automatique au retour du réseau', 'success');
+      showToast('Score conservé sur cet appareil; il sera envoyé au retour du réseau.', 'success');
     };
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         queueIt();
         return;
       }
-      await persistItem({ kind, competitionId: selectedCompId, pairing, payload });
+      await persistItem({ actionId, kind, competitionId: selectedCompId, pairing, payload });
       notifySuccess(count, successMessage);
     } catch (err: unknown) {
-      if (isNetworkError(err)) queueIt();
+      if (isNetworkError(err)) {
+        try { queueIt(); }
+        catch (queueError) { notifyError(queueError); }
+      }
       else notifyError(err);
     } finally {
       setSaving(false);
@@ -1085,7 +1254,11 @@ export default function ArbitreLiveScoringPage() {
               </p>
               <p className={`text-xs ${!isOnline ? 'text-red-600' : 'text-amber-700'}`}>
                 {pendingCount > 0
-                  ? `${pendingCount} score(s) enregistré(s) sur l'appareil — envoi automatique dès que le réseau revient.` :'Vous pouvez continuer à noter : les scores seront envoyés au retour du réseau.'}
+                  ? `${pendingCount} action(s) de score conservée(s) sur cet appareil. Les conflits ne sont jamais remplacés automatiquement.`
+                  : 'Vous pouvez saisir un score; il sera conservé localement jusqu’au retour du réseau.'}
+                {!isOnline && cachedPairingsAt && (
+                  <> Combats mis en cache le {new Date(cachedPairingsAt).toLocaleString('fr-FR')}.</>
+                )}
               </p>
             </div>
             {pendingCount > 0 && (
@@ -1093,6 +1266,47 @@ export default function ArbitreLiveScoringPage() {
                 className="min-h-[48px] px-4 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold flex items-center gap-2 disabled:opacity-50 touch-manipulation select-none flex-shrink-0">
                 <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
                 Synchroniser
+              </button>
+            )}
+          </div>
+        )}
+        {queuedScores.length > 0 && (
+          <div className="space-y-2">
+            {queuedScores.map((item) => {
+              const status = {
+                pending: ['En attente', 'bg-amber-100 text-amber-800'],
+                syncing: ['Synchronisation', 'bg-blue-100 text-blue-800'],
+                synced: ['Synchronisé', 'bg-emerald-100 text-emerald-800'],
+                failed: ['Échec — à réessayer', 'bg-orange-100 text-orange-800'],
+                conflict: ['Conflit — vérification requise', 'bg-red-100 text-red-800'],
+              }[item.status];
+              const pairing = item.pairing as MatchPairing | null;
+              return (
+                <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-800">
+                      {item.kind.toUpperCase()} · {pairing?.athlete_red || pairing?.athlete_name || 'Combat sans tableau'}
+                      {pairing?.athlete_blue ? ` / ${pairing.athlete_blue}` : ''}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {new Date(item.createdAt).toLocaleString('fr-FR')} · compétition {item.competitionId}
+                    </p>
+                    {item.errorMessage && <p className="mt-1 text-[11px] text-red-700">{item.errorMessage}</p>}
+                  </div>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${status[1]}`}>{status[0]}</span>
+                </div>
+              );
+            })}
+            {queuedScores.some(item => item.status === 'synced') && (
+              <button
+                onClick={() => {
+                  if (!user?.id) return;
+                  clearSyncedScores(user.id);
+                  refreshPending();
+                }}
+                className="text-xs font-semibold text-slate-500 underline underline-offset-2"
+              >
+                Effacer les actions synchronisées
               </button>
             )}
           </div>

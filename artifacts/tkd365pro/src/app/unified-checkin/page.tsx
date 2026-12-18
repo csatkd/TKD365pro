@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { QrCode, Search, CheckCircle2, XCircle, AlertTriangle, RefreshCw, ChevronDown, User, Scale, Wifi, WifiOff, Clock, Download, ScanLine, X, Save, Loader2, CloudOff, CloudUpload, CheckCheck } from 'lucide-react';
+import { readCompetitionSnapshot, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +37,19 @@ interface AthleteEntry {
   registration_status: string;
   attendance_status: AttendanceStatus;
   attendance_checked_at?: string;
+  serverAttendanceStatus?: string | null;
+  serverAttendanceCheckedAt?: string | null;
   // weigh-in data (joined or separate)
   weigh_in_status?: WeighInStatus;
   declared_weight?: number | null;
   measured_weight?: number | null;
   category_confirmed?: boolean;
+  weighInRecordExists?: boolean;
+  serverWeighIn?: {
+    status: string | null;
+    measuredWeight: number | null;
+    categoryConfirmed: boolean | null;
+  };
 }
 
 interface KyorugiRegistrationRow {
@@ -65,10 +74,14 @@ interface WeighInRow {
   declared_weight: number | null;
   measured_weight: number | null;
   category_confirmed: boolean | null;
+  weigh_in_time?: string | null;
 }
+
+type OfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
 interface OfflineAction {
   id: string;
+  userId: string;
   type: 'checkin' | 'weighin';
   entryId: string;
   athleteName: string;
@@ -76,7 +89,17 @@ interface OfflineAction {
   competitionId: string;
   payload: Record<string, unknown>;
   timestamp: string;
-  synced: boolean;
+  status: OfflineActionStatus;
+  attempts: number;
+  errorMessage?: string;
+  base: {
+    attendanceStatus?: string | null;
+    attendanceCheckedAt?: string | null;
+    weighInExists?: boolean;
+    weighInStatus?: string | null;
+    measuredWeight?: number | null;
+    categoryConfirmed?: boolean | null;
+  };
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -94,7 +117,26 @@ const WEIGHIN_CONFIG: Record<WeighInStatus, { label: string; color: string; bg: 
   absent:  { label: 'Absent',     color: 'text-slate-500',   bg: 'bg-slate-100' },
 };
 
-const OFFLINE_KEY = 'tkd365_unified_checkin_offline';
+const OFFLINE_KEY_PREFIX = 'tkd365-unified-checkin-offline-v2:';
+
+function offlineQueueKey(userId: string): string {
+  return `${OFFLINE_KEY_PREFIX}${encodeURIComponent(userId)}`;
+}
+
+function createActionId(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+
+class OfflineCheckinConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OfflineCheckinConflictError';
+  }
+}
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
@@ -114,6 +156,8 @@ export default function UnifiedCheckinPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('checkin');
   const [searchQuery, setSearchQuery] = useState('');
   const [online, setOnline] = useState(true);
+  const [snapshotState, setSnapshotState] = useState<{ savedAt: string; stale: boolean } | null>(null);
+  const [dataWarning, setDataWarning] = useState('');
 
   // ── QR state ───────────────────────────────────────────────────────────────
   const [qrMode, setQrMode] = useState(false);
@@ -142,49 +186,121 @@ export default function UnifiedCheckinPage() {
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
 
-  // ── Load offline queue from localStorage ──────────────────────────────────
+  // ── Load this account's offline queue ─────────────────────────────────────
   useEffect(() => {
+    if (!user?.id) {
+      setOfflineQueue([]);
+      return;
+    }
     try {
-      const raw = localStorage.getItem(OFFLINE_KEY);
-      if (raw) setOfflineQueue(JSON.parse(raw));
-    } catch {}
-  }, []);
+      const raw = localStorage.getItem(offlineQueueKey(user.id));
+      const stored = raw ? JSON.parse(raw) : [];
+      setOfflineQueue(Array.isArray(stored) ? stored.filter((item: OfflineAction) => item?.userId === user.id) : []);
+    } catch {
+      setDataWarning('La file locale est illisible; aucune action en attente n’a été supprimée.');
+      setOfflineQueue([]);
+    }
+  }, [user?.id]);
 
   const persistQueue = (queue: OfflineAction[]) => {
-    try { localStorage.setItem(OFFLINE_KEY, JSON.stringify(queue)); } catch {}
+    if (!user?.id || queue.some(action => action.userId !== user.id)) {
+      throw new Error('La file locale ne correspond pas au compte connecté.');
+    }
+    try {
+      localStorage.setItem(offlineQueueKey(user.id), JSON.stringify(queue));
+    } catch {
+      throw new Error('Le navigateur n’a pas pu enregistrer l’action hors ligne. Libérez de l’espace et réessayez.');
+    }
     setOfflineQueue(queue);
+  };
+
+  const queueOfflineAction = (action: OfflineAction): boolean => {
+    try {
+      persistQueue([...offlineQueue, action]);
+      return true;
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : 'Impossible de conserver cette action hors ligne.', 'error');
+      return false;
+    }
+  };
+
+  const persistOptimisticEntries = (updated: AthleteEntry[]) => {
+    setEntries(updated);
+    computeStats(updated);
+    if (user?.id && selectedComp) {
+      try {
+        const savedAt = writeCompetitionSnapshot(
+          user.id,
+          'unified-checkin-entries',
+          `${selectedComp}:${discipline}`,
+          updated,
+        );
+        setSnapshotState({ savedAt, stale: false });
+      } catch (error) {
+        setDataWarning(error instanceof Error ? error.message : 'La mise à jour locale ne sera pas disponible après rechargement.');
+      }
+    }
   };
 
   // ── Fetch competitions ─────────────────────────────────────────────────────
   useEffect(() => {
     const fetchComps = async () => {
-      const { data } = await supabase
-        .from('competitions')
-        .select('id, name, date_start, comp_type')
-        .order('date_start', { ascending: false })
-        .limit(30);
-      if (data) {
-        setCompetitions(data);
-        if (data.length > 0) setSelectedComp(data[0].id);
+      if (!user?.id) return;
+      try {
+        const { data, error } = await supabase
+          .from('competitions')
+          .select('id, name, date_start, comp_type')
+          .order('date_start', { ascending: false })
+          .limit(30);
+        if (error) throw error;
+        const competitions = data ?? [];
+        setCompetitions(competitions);
+        if (competitions.length > 0) {
+          try { writeCompetitionSnapshot(user.id, 'unified-checkin-competitions', 'all', competitions); }
+          catch (error) {
+            setDataWarning(error instanceof Error ? error.message : 'La liste des compétitions ne sera pas disponible hors ligne.');
+          }
+          const savedSelection = readCompetitionSnapshot<string>(user.id, 'unified-checkin-selection', 'active')?.data;
+          setSelectedComp(savedSelection && competitions.some((competition: Competition) => competition.id === savedSelection)
+            ? savedSelection
+            : competitions[0].id);
+        }
+      } catch {
+        const cached = readCompetitionSnapshot<Competition[]>(user.id, 'unified-checkin-competitions', 'all');
+        if (cached?.data?.length) {
+          setCompetitions(cached.data);
+          const savedSelection = readCompetitionSnapshot<string>(user.id, 'unified-checkin-selection', 'active')?.data;
+          setSelectedComp(savedSelection && cached.data.some(competition => competition.id === savedSelection)
+            ? savedSelection
+            : cached.data[0].id);
+          setSnapshotState({ savedAt: cached.savedAt, stale: cached.stale });
+          setDataWarning(cached.stale ? 'Liste des compétitions en cache depuis plus de 24 h.' : '');
+        } else {
+          setCompetitions([]);
+          setDataWarning('Aucune copie récente des compétitions. Connectez-vous au réseau avant de continuer.');
+        }
       }
     };
     fetchComps();
-  }, []);
+  }, [user?.id]);
 
   // ── Fetch athlete entries ──────────────────────────────────────────────────
   const fetchEntries = useCallback(async () => {
-    if (!selectedComp) return;
+    if (!selectedComp || !user?.id) return;
     setLoading(true);
+    setDataWarning('');
     try {
       const results: AthleteEntry[] = [];
+      const issues: string[] = [];
 
       if (discipline === 'all' || discipline === 'kyorugi') {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('kyorugi_registrations')
           .select('id, competition_id, athlete_name, athlete_license, club_name, age_category, weight_category, belt_grade, registration_status, attendance_status, attendance_checked_at')
           .eq('competition_id', selectedComp)
           .in('registration_status', ['approved', 'pending'])
           .order('athlete_name');
+        if (error) issues.push(`inscriptions Kyorugi: ${error.message}`);
         if (data) {
            results.push(...(data as KyorugiRegistrationRow[]).map(r => ({
             ...r,
@@ -195,20 +311,25 @@ export default function UnifiedCheckinPage() {
              weight_category: r.weight_category ?? undefined,
              belt_grade: r.belt_grade ?? undefined,
              attendance_checked_at: r.attendance_checked_at ?? undefined,
+              serverAttendanceStatus: r.attendance_status,
+              serverAttendanceCheckedAt: r.attendance_checked_at,
             discipline: 'kyorugi' as const,
             attendance_status: (r.attendance_status as AttendanceStatus) || 'absent',
             weigh_in_status: 'pending' as WeighInStatus,
+            weighInRecordExists: false,
+            serverWeighIn: undefined,
           })));
         }
       }
 
       if (discipline === 'all' || discipline === 'poomsae') {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from('poomsae_registrations')
           .select('id, competition_id, athlete_name, athlete_license, club_name, age_category, belt_grade, registration_status, attendance_status, attendance_checked_at')
           .eq('competition_id', selectedComp)
           .in('registration_status', ['approved', 'pending'])
           .order('athlete_name');
+        if (error) issues.push(`inscriptions Poomsae: ${error.message}`);
         if (data) {
            results.push(...(data as PoomsaeRegistrationRow[]).map(r => ({
             ...r,
@@ -218,6 +339,8 @@ export default function UnifiedCheckinPage() {
              age_category: r.age_category ?? undefined,
              belt_grade: r.belt_grade ?? undefined,
              attendance_checked_at: r.attendance_checked_at ?? undefined,
+              serverAttendanceStatus: r.attendance_status,
+              serverAttendanceCheckedAt: r.attendance_checked_at,
             discipline: 'poomsae' as const,
             attendance_status: (r.attendance_status as AttendanceStatus) || 'absent',
             weigh_in_status: 'pending' as WeighInStatus,
@@ -228,17 +351,24 @@ export default function UnifiedCheckinPage() {
       // Merge weigh-in data for kyorugi athletes
       const kyorugiLicenses = results.filter(r => r.discipline === 'kyorugi').map(r => r.athlete_license).filter(Boolean);
       if (kyorugiLicenses.length > 0) {
-        const { data: wiData } = await supabase
+        const { data: wiData, error: wiError } = await supabase
           .from('athlete_weigh_ins')
-          .select('license_no, weigh_in_status, declared_weight, measured_weight, category_confirmed')
+          .select('license_no, weigh_in_status, declared_weight, measured_weight, category_confirmed, weigh_in_time')
           .eq('competition_id', selectedComp)
           .in('license_no', kyorugiLicenses);
+        if (wiError) issues.push(`pesées: ${wiError.message}`);
         if (wiData) {
            const wiRows = wiData as WeighInRow[];
            const wiMap = new Map(wiRows.map(w => [w.license_no, w] as const));
           results.forEach(r => {
             if (r.discipline === 'kyorugi' && wiMap.has(r.athlete_license)) {
               const wi = wiMap.get(r.athlete_license)!;
+               r.weighInRecordExists = true;
+               r.serverWeighIn = {
+                 status: wi.weigh_in_status,
+                 measuredWeight: wi.measured_weight,
+                 categoryConfirmed: wi.category_confirmed,
+               };
               r.weigh_in_status = wi.weigh_in_status as WeighInStatus;
               r.declared_weight = wi.declared_weight;
               r.measured_weight = wi.measured_weight;
@@ -248,12 +378,60 @@ export default function UnifiedCheckinPage() {
         }
       }
 
+      if (issues.length > 0) {
+        const cached = readCompetitionSnapshot<AthleteEntry[]>(
+          user.id,
+          'unified-checkin-entries',
+          `${selectedComp}:${discipline}`,
+        );
+        if (cached) {
+          setEntries(cached.data);
+          computeStats(cached.data);
+          setSnapshotState({ savedAt: cached.savedAt, stale: cached.stale });
+          setDataWarning(`Données en cache${cached.stale ? ' anciennes de plus de 24 h' : ''}; le serveur n’a pas confirmé l’actualisation.`);
+          return;
+        }
+        setDataWarning(`Chargement incomplet (${issues.join(' ; ')}). Aucune copie fiable n’est disponible.`);
+      }
+
       setEntries(results);
       computeStats(results);
+      if (issues.length === 0) {
+        try {
+          const savedAt = writeCompetitionSnapshot(
+            user.id,
+            'unified-checkin-entries',
+            `${selectedComp}:${discipline}`,
+            results,
+          );
+          setSnapshotState({ savedAt, stale: false });
+        } catch (error) {
+          setSnapshotState(null);
+          setDataWarning(error instanceof Error ? error.message : 'La liste ne sera pas disponible hors ligne.');
+        }
+      } else {
+        setSnapshotState(null);
+      }
+    } catch (error) {
+      const cached = readCompetitionSnapshot<AthleteEntry[]>(
+        user.id,
+        'unified-checkin-entries',
+        `${selectedComp}:${discipline}`,
+      );
+      if (cached) {
+        setEntries(cached.data);
+        computeStats(cached.data);
+        setSnapshotState({ savedAt: cached.savedAt, stale: cached.stale });
+        setDataWarning(`Mode hors ligne : copie ${cached.stale ? 'ancienne' : 'locale'} chargée. Les changements restent à synchroniser.`);
+      } else {
+        setEntries([]);
+        setSnapshotState(null);
+        setDataWarning('Impossible de charger les inscriptions; aucune copie locale exploitable n’est disponible.');
+      }
     } finally {
       setLoading(false);
     }
-  }, [selectedComp, discipline]);
+  }, [selectedComp, discipline, user?.id, supabase]);
 
   useEffect(() => { fetchEntries(); }, [fetchEntries]);
 
@@ -271,44 +449,65 @@ export default function UnifiedCheckinPage() {
   const updateAttendance = async (entry: AthleteEntry, newStatus: AttendanceStatus) => {
     setSubmitting(entry.id);
     const table = entry.discipline === 'kyorugi' ? 'kyorugi_registrations' : 'poomsae_registrations';
+    const now = new Date().toISOString();
     const payload = {
       attendance_status: newStatus,
-      attendance_checked_at: new Date().toISOString(),
+      attendance_checked_at: now,
       attendance_checked_by: user?.id,
     };
-
-    if (!online) {
-      // Queue for offline sync
-      const action: OfflineAction = {
-        id: `${Date.now()}-${entry.id}`,
-        type: 'checkin',
-        entryId: entry.id,
-        athleteName: entry.athlete_name,
-        athleteLicense: entry.athlete_license,
-        competitionId: entry.competition_id,
-        payload: { table, ...payload },
-        timestamp: new Date().toISOString(),
-        synced: false,
-      };
-      persistQueue([...offlineQueue, action]);
-      // Optimistic update
-      const updated = entries.map(e => e.id === entry.id ? { ...e, attendance_status: newStatus } : e);
-      setEntries(updated);
-      computeStats(updated);
-      addToast(`[Hors ligne] ${entry.athlete_name} — ${ATTENDANCE_CONFIG[newStatus].label}`, 'success');
+    if (!user?.id) {
+      addToast('Connectez-vous pour enregistrer le pointage.', 'error');
       setSubmitting(null);
       return;
     }
-
+    const action: OfflineAction = {
+      id: createActionId(),
+      userId: user.id,
+      type: 'checkin',
+      entryId: entry.id,
+      athleteName: entry.athlete_name,
+      athleteLicense: entry.athlete_license,
+      competitionId: entry.competition_id,
+      payload: { table, ...payload },
+      timestamp: now,
+      status: 'pending',
+      attempts: 0,
+      base: {
+        attendanceStatus: entry.serverAttendanceStatus ?? null,
+        attendanceCheckedAt: entry.serverAttendanceCheckedAt ?? null,
+      },
+    };
+    const applyLocal = () => {
+      const updated = entries.map(e => e.id === entry.id
+        ? { ...e, attendance_status: newStatus, attendance_checked_at: now }
+        : e);
+      persistOptimisticEntries(updated);
+    };
+    if (!online) {
+      if (queueOfflineAction(action)) {
+        applyLocal();
+        addToast(`[Hors ligne] ${entry.athlete_name} — ${ATTENDANCE_CONFIG[newStatus].label} conservé localement.`, 'success');
+      }
+      setSubmitting(null);
+      return;
+    }
     try {
       const { error } = await supabase.from(table).update(payload).eq('id', entry.id);
       if (error) throw error;
-      const updated = entries.map(e => e.id === entry.id ? { ...e, attendance_status: newStatus } : e);
-      setEntries(updated);
-      computeStats(updated);
+      const updated = entries.map(e => e.id === entry.id
+        ? { ...e, attendance_status: newStatus, attendance_checked_at: now, serverAttendanceStatus: newStatus, serverAttendanceCheckedAt: now }
+        : e);
+      persistOptimisticEntries(updated);
       addToast(`${entry.athlete_name} — ${ATTENDANCE_CONFIG[newStatus].label}`, 'success');
-    } catch {
-      addToast('Erreur lors de la mise à jour', 'error');
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : '';
+      const networkFailure = !navigator.onLine || ['failed to fetch', 'networkerror', 'network request failed', 'load failed'].some(part => message.includes(part));
+      if (networkFailure && queueOfflineAction(action)) {
+        applyLocal();
+        addToast(`${entry.athlete_name} — pointage conservé en attente de synchronisation.`, 'success');
+      } else {
+        addToast(error instanceof Error ? `Échec du pointage : ${error.message}` : 'Erreur lors de la mise à jour.', 'error');
+      }
     } finally {
       setSubmitting(null);
     }
@@ -341,27 +540,50 @@ export default function UnifiedCheckinPage() {
       official_name: user?.email || '',
       notes: weighNotes,
     };
-
-    if (!online) {
-      const action: OfflineAction = {
-        id: `${Date.now()}-wi-${weighModal.id}`,
-        type: 'weighin',
-        entryId: weighModal.id,
-        athleteName: weighModal.athlete_name,
-        athleteLicense: weighModal.athlete_license,
-        competitionId: selectedComp,
-        payload,
-        timestamp: new Date().toISOString(),
-        synced: false,
-      };
-      persistQueue([...offlineQueue, action]);
-      const updated = entries.map(e => e.id === weighModal.id ? { ...e, weigh_in_status: status, measured_weight: measured } : e);
-      setEntries(updated);
-      computeStats(updated);
-      addToast(`[Hors ligne] Pesée ${weighModal.athlete_name} — ${WEIGHIN_CONFIG[status].label}`, 'success');
+    if (!user?.id) {
+      addToast('Connectez-vous pour enregistrer la pesée.', 'error');
+      return;
+    }
+    const now = String(payload.weigh_in_time);
+    const action: OfflineAction = {
+      id: createActionId(),
+      userId: user.id,
+      type: 'weighin',
+      entryId: weighModal.id,
+      athleteName: weighModal.athlete_name,
+      athleteLicense: weighModal.athlete_license,
+      competitionId: selectedComp,
+      payload,
+      timestamp: now,
+      status: 'pending',
+      attempts: 0,
+      base: {
+        weighInExists: Boolean(weighModal.weighInRecordExists),
+        weighInStatus: weighModal.serverWeighIn?.status ?? null,
+        measuredWeight: weighModal.serverWeighIn?.measuredWeight ?? null,
+        categoryConfirmed: weighModal.serverWeighIn?.categoryConfirmed ?? null,
+      },
+    };
+    const applyLocal = () => {
+      const updated = entries.map(e => e.id === weighModal.id ? {
+        ...e,
+        weigh_in_status: status,
+        measured_weight: measured,
+        category_confirmed: status === 'passed',
+      } : e);
+      persistOptimisticEntries(updated);
+    };
+    const closeModal = () => {
       setWeighModal(null);
       setMeasuredWeight('');
       setWeighNotes('');
+    };
+    if (!online) {
+      if (queueOfflineAction(action)) {
+        applyLocal();
+        addToast(`[Hors ligne] Pesée ${weighModal.athlete_name} — ${WEIGHIN_CONFIG[status].label} conservée localement.`, 'success');
+        closeModal();
+      }
       return;
     }
 
@@ -370,15 +592,27 @@ export default function UnifiedCheckinPage() {
       // Upsert by license + competition
       const { error } = await supabase.from('athlete_weigh_ins').upsert(payload, { onConflict: 'license_no,competition_id' });
       if (error) throw error;
-      const updated = entries.map(e => e.id === weighModal.id ? { ...e, weigh_in_status: status, measured_weight: measured, category_confirmed: status === 'passed' } : e);
-      setEntries(updated);
-      computeStats(updated);
+      const updated = entries.map(e => e.id === weighModal.id ? {
+        ...e,
+        weigh_in_status: status,
+        measured_weight: measured,
+        category_confirmed: status === 'passed',
+        weighInRecordExists: true,
+        serverWeighIn: { status, measuredWeight: measured, categoryConfirmed: status === 'passed' },
+      } : e);
+      persistOptimisticEntries(updated);
       addToast(`Pesée enregistrée — ${WEIGHIN_CONFIG[status].label}`, 'success');
-      setWeighModal(null);
-      setMeasuredWeight('');
-      setWeighNotes('');
-    } catch {
-      addToast('Erreur lors de l\'enregistrement de la pesée', 'error');
+      closeModal();
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : '';
+      const networkFailure = !navigator.onLine || ['failed to fetch', 'networkerror', 'network request failed', 'load failed'].some(part => message.includes(part));
+      if (networkFailure && queueOfflineAction(action)) {
+        applyLocal();
+        addToast(`Pesée de ${weighModal.athlete_name} conservée en attente de synchronisation.`, 'success');
+        closeModal();
+      } else {
+        addToast(error instanceof Error ? `Échec de la pesée : ${error.message}` : 'Erreur lors de l’enregistrement de la pesée.', 'error');
+      }
     } finally {
       setSubmitting(null);
     }
@@ -418,40 +652,149 @@ export default function UnifiedCheckinPage() {
 
   // ── Offline sync ───────────────────────────────────────────────────────────
   const syncOfflineQueue = async () => {
-    if (!online || offlineQueue.filter(a => !a.synced).length === 0) return;
+    if (!online || !user?.id || offlineQueue.every(a => a.status !== 'pending' && a.status !== 'failed')) return;
     setSyncing(true);
-    const updated = [...offlineQueue];
+    let updated = [...offlineQueue];
     let successCount = 0;
+    let conflictCount = 0;
 
-    for (let i = 0; i < updated.length; i++) {
-      const action = updated[i];
-      if (action.synced) continue;
-      try {
-        if (action.type === 'checkin') {
-          const { table, ...rest } = action.payload as { table: string; [k: string]: unknown };
-          await supabase.from(table as string).update(rest).eq('id', action.entryId);
-        } else if (action.type === 'weighin') {
-          await supabase.from('athlete_weigh_ins').upsert(action.payload, { onConflict: 'license_no,competition_id' });
+    const same = (left: unknown, right: unknown) =>
+      (left == null && right == null) || String(left) === String(right);
+    const filterExpected = (query: any, field: string, value: unknown) =>
+      value == null ? query.is(field, null) : query.eq(field, value);
+
+    const syncCheckin = async (action: OfflineAction) => {
+      const { table, ...payload } = action.payload as { table: string; [key: string]: unknown };
+      const { data: current, error: readError } = await supabase
+        .from(table)
+        .select('id, attendance_status, attendance_checked_at')
+        .eq('id', action.entryId)
+        .maybeSingle();
+      if (readError) throw readError;
+      if (!current) throw new OfflineCheckinConflictError('Cette inscription n’existe plus. Le pointage local est conservé.');
+      if (current.attendance_status === payload.attendance_status) return;
+      if (
+        !same(current.attendance_status, action.base.attendanceStatus)
+        || !same(current.attendance_checked_at, action.base.attendanceCheckedAt)
+      ) {
+        throw new OfflineCheckinConflictError('Le pointage a changé sur le serveur. Le statut local reste conservé pour vérification.');
+      }
+
+      let update = supabase.from(table).update(payload).eq('id', action.entryId);
+      update = filterExpected(update, 'attendance_status', current.attendance_status);
+      update = filterExpected(update, 'attendance_checked_at', current.attendance_checked_at);
+      const { data, error } = await update.select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) throw new OfflineCheckinConflictError('Le pointage a changé pendant la synchronisation. Le statut local reste conservé.');
+    };
+
+    const syncWeighIn = async (action: OfflineAction) => {
+      const { data: current, error: readError } = await supabase
+        .from('athlete_weigh_ins')
+        .select('license_no, weigh_in_status, measured_weight, category_confirmed')
+        .eq('competition_id', action.competitionId)
+        .eq('license_no', action.athleteLicense)
+        .maybeSingle();
+      if (readError) throw readError;
+      const payload = action.payload as Record<string, unknown>;
+      const targetMatches = current
+        && same(current.weigh_in_status, payload.weigh_in_status)
+        && same(current.measured_weight, payload.measured_weight)
+        && same(current.category_confirmed, payload.category_confirmed);
+      if (targetMatches) return;
+
+      const baseMatches = action.base.weighInExists
+        ? current
+          && same(current.weigh_in_status, action.base.weighInStatus)
+          && same(current.measured_weight, action.base.measuredWeight)
+          && same(current.category_confirmed, action.base.categoryConfirmed)
+        : !current;
+      if (!baseMatches) {
+        throw new OfflineCheckinConflictError('La pesée a changé sur le serveur. La pesée locale reste conservée pour vérification.');
+      }
+
+      if (!current) {
+        const { error } = await supabase.from('athlete_weigh_ins').insert(payload);
+        if (error) {
+          const { data: afterError, error: verifyError } = await supabase
+            .from('athlete_weigh_ins')
+            .select('license_no, weigh_in_status, measured_weight, category_confirmed')
+            .eq('competition_id', action.competitionId)
+            .eq('license_no', action.athleteLicense)
+            .maybeSingle();
+          if (verifyError) throw error;
+          if (
+            afterError
+            && same(afterError.weigh_in_status, payload.weigh_in_status)
+            && same(afterError.measured_weight, payload.measured_weight)
+            && same(afterError.category_confirmed, payload.category_confirmed)
+          ) return;
+          throw new OfflineCheckinConflictError(`La pesée n’a pas été créée sans conflit : ${error.message}`);
         }
-        updated[i] = { ...action, synced: true };
-        successCount++;
-      } catch {}
+        return;
+      }
+
+      let update = supabase
+        .from('athlete_weigh_ins')
+        .update(payload)
+        .eq('competition_id', action.competitionId)
+        .eq('license_no', action.athleteLicense);
+      update = filterExpected(update, 'weigh_in_status', current.weigh_in_status);
+      update = filterExpected(update, 'measured_weight', current.measured_weight);
+      update = filterExpected(update, 'category_confirmed', current.category_confirmed);
+      const { data, error } = await update.select('license_no').maybeSingle();
+      if (error) throw error;
+      if (!data) throw new OfflineCheckinConflictError('La pesée a changé pendant la synchronisation. La version locale reste conservée.');
+    };
+
+    try {
+      for (const action of offlineQueue) {
+        if (action.status !== 'pending' && action.status !== 'failed') continue;
+        updated = updated.map(item => item.id === action.id
+          ? { ...item, status: 'syncing', attempts: item.attempts + 1, errorMessage: undefined }
+          : item);
+        persistQueue(updated);
+        try {
+          if (action.type === 'checkin') await syncCheckin(action);
+          else await syncWeighIn(action);
+          updated = updated.map(item => item.id === action.id
+            ? { ...item, status: 'synced', errorMessage: undefined }
+            : item);
+          successCount += 1;
+        } catch (error) {
+          const conflict = error instanceof OfflineCheckinConflictError;
+          const message = error instanceof Error ? error.message : 'Échec de synchronisation.';
+          updated = updated.map(item => item.id === action.id
+            ? { ...item, status: conflict ? 'conflict' : 'failed', errorMessage: message }
+            : item);
+          if (conflict) conflictCount += 1;
+          if (!navigator.onLine) break;
+        }
+        persistQueue(updated);
+      }
+    } catch (error) {
+      addToast(error instanceof Error ? error.message : 'Impossible de mettre à jour la file de synchronisation.', 'error');
+    } finally {
+      setSyncing(false);
     }
 
-    persistQueue(updated);
-    setSyncing(false);
     if (successCount > 0) {
       addToast(`${successCount} action(s) synchronisée(s)`, 'success');
-      fetchEntries();
+      await fetchEntries();
+    }
+    if (conflictCount > 0) {
+      addToast(`${conflictCount} conflit(s) conservé(s) pour vérification; rien n’a été écrasé.`, 'error');
     }
   };
 
   // Auto-sync when coming back online
   useEffect(() => {
-    if (online && offlineQueue.some(a => !a.synced)) {
+    if (online && user?.id && offlineQueue.some(a => a.status === 'pending' || a.status === 'failed')) {
       syncOfflineQueue();
     }
-  }, [online]);
+    // Length changes catch newly queued actions without retrying the same failed row on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, user?.id, offlineQueue.length]);
 
   // ── Filtered entries ───────────────────────────────────────────────────────
   const filtered = entries.filter(e => {
@@ -464,7 +807,7 @@ export default function UnifiedCheckinPage() {
     );
   });
 
-  const pendingSync = offlineQueue.filter(a => !a.synced).length;
+  const pendingSync = offlineQueue.filter(a => a.status !== 'synced').length;
 
   // ── Export CSV ─────────────────────────────────────────────────────────────
   const exportCSV = () => {
