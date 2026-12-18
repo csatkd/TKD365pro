@@ -735,6 +735,22 @@ export default function TopBar() {
 
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
 
+  const handleSkipToMainContent = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    const target =
+      document.getElementById('main-content') ??
+      document.querySelector('main, [role="main"]') ??
+      document.querySelector('h1');
+
+    if (!(target instanceof HTMLElement)) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
+
   useEffect(() => {
     if (mobileOpen) {
       document.body.style.overflow = 'hidden';
@@ -878,6 +894,7 @@ export default function TopBar() {
     <>
       <a
         href="#main-content"
+        onClick={handleSkipToMainContent}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary-600 focus:text-white focus:rounded-lg focus:text-sm focus:font-600"
         suppressHydrationWarning
       >
