@@ -12,7 +12,7 @@ const features = [
   {
     id: "feat-comp",
     icon: TaekwondoKickIcon,
-    label: "Compétitions Kyorugi, Poomsae, Casse et Classement National",
+    label: "Compétitions Kyorugi, Poomsae, etc et Classement National",
   },
   {
     id: "feat-grade",
