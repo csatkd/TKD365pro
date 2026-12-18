@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import AppLogo from "@/components/ui/AppLogo";
 import { Users } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { formatNumberCI } from "@/lib/countryProfile";
 import {
   TaekwondoBeltIcon,
   TaekwondoKickIcon,
@@ -32,14 +34,28 @@ const features = [
 ];
 
 const stats = [
-  { id: "bstat-ath", value: "4 218", label: "Athlètes" },
-  { id: "bstat-clubs", value: "312", label: "Clubs" },
-  { id: "bstat-comp", value: "63", label: "Compétitions" },
-  { id: "bstat-cert", value: "387", label: "Certifiés" },
+  { id: "bstat-ath", key: "athletes", label: "Athlètes" },
+  { id: "bstat-clubs", key: "clubs", label: "Clubs" },
+  { id: "bstat-comp", key: "competitions", label: "Compétitions" },
+  { id: "bstat-events", key: "events", label: "Événements" },
 ];
+
+type PlatformStats = Record<(typeof stats)[number]["key"], number | null>;
+
+const EMPTY_PLATFORM_STATS: PlatformStats = {
+  athletes: null,
+  clubs: null,
+  competitions: null,
+  events: null,
+};
+
+function exactCount(result: { count: number | null; error: unknown }): number | null {
+  return result.error || typeof result.count !== "number" ? null : result.count;
+}
 
 export default function BrandPanel() {
   const [loginBackground, setLoginBackground] = useState<string | null>(null);
+  const [platformStats, setPlatformStats] = useState<PlatformStats>(EMPTY_PLATFORM_STATS);
 
   useEffect(() => {
     let active = true;
@@ -50,6 +66,30 @@ export default function BrandPanel() {
       .catch(() => {
         if (active) setLoginBackground(null);
       });
+
+    const fetchPlatformStats = async () => {
+      try {
+        const supabase = createClient();
+        const [athletesResult, clubsResult, competitionsResult, eventsResult] = await Promise.all([
+          supabase.from("athletes").select("id", { count: "exact", head: true }),
+          supabase.from("clubs").select("id", { count: "exact", head: true }),
+          supabase.from("competitions").select("id", { count: "exact", head: true }),
+          supabase.from("tkd_events").select("id", { count: "exact", head: true }),
+        ]);
+
+        if (!active) return;
+        setPlatformStats({
+          athletes: exactCount(athletesResult),
+          clubs: exactCount(clubsResult),
+          competitions: exactCount(competitionsResult),
+          events: exactCount(eventsResult),
+        });
+      } catch {
+        if (active) setPlatformStats(EMPTY_PLATFORM_STATS);
+      }
+    };
+
+    void fetchPlatformStats();
     return () => {
       active = false;
     };
@@ -112,13 +152,13 @@ export default function BrandPanel() {
             className="grid grid-cols-4 gap-2 p-3 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm"
             aria-label="Statistiques de la plateforme"
           >
-            {stats?.map((s) => (
-              <div key={s?.id} className="text-center">
+            {stats.map((s) => (
+              <div key={s.id} className="text-center">
                 <dt className="text-[10px] sm:text-xs text-navy-200 mt-0.5 order-2">
-                  {s?.label}
+                  {s.label}
                 </dt>
                 <dd className="text-base sm:text-lg font-800 text-white font-tabular order-1">
-                  {s?.value}
+                  {platformStats[s.key] === null ? "—" : formatNumberCI(platformStats[s.key]!)}
                 </dd>
               </div>
             ))}
@@ -221,17 +261,17 @@ export default function BrandPanel() {
         {/* Stats bar */}
         <div className="relative z-10 mx-8 xl:mx-12 mb-10 p-5 rounded-xl bg-white/8 border border-white/10 backdrop-blur-sm">
           <p className="text-xs text-navy-200 font-500 uppercase tracking-wider mb-4">
-            Saison 2026
+            Données de la plateforme
           </p>
           <dl
             className="grid grid-cols-4 gap-4"
             aria-label="Statistiques de la plateforme"
           >
-            {stats?.map((s) => (
-              <div key={s?.id} className="text-center">
-                <dt className="text-xs text-navy-200 mt-0.5">{s?.label}</dt>
+            {stats.map((s) => (
+              <div key={s.id} className="text-center">
+                <dt className="text-xs text-navy-200 mt-0.5">{s.label}</dt>
                 <dd className="text-xl font-800 text-white font-tabular">
-                  {s?.value}
+                  {platformStats[s.key] === null ? "—" : formatNumberCI(platformStats[s.key]!)}
                 </dd>
               </div>
             ))}
