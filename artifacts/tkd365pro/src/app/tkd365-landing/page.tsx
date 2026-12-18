@@ -797,7 +797,7 @@ export default function TKD365LandingPage() {
               <div>
                 <span className="text-base font-bold text-white">TKD</span>
                 <span className="text-base font-bold text-orange-400">365 pro</span>
-                <div className="text-xs text-white/30">est un produit de la société sportive ivoirienne: CSA sarl (Confidence Sports Academy)</div>
+                <div className="text-xs text-white/30">est un produit de la société sportive ivoirienne: CSA sarl</div>
               </div>
             </div>
 
