@@ -11,6 +11,7 @@ import { useDebouncedRealtimeSync } from '@/hooks/useRealtimeSync';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 type BracketType = 'single_elimination' | 'double_elimination' | 'repechage' | 'round_robin' | 'pool_play';
 
@@ -59,18 +60,21 @@ interface Competition {
   comp_type: string;
 }
 
-const bracketTypeConfig: Record<BracketType, { label: string; color: string; bg: string; description: string }> = {
-  single_elimination: { label: 'Élimination directe', color: 'text-primary-700', bg: 'bg-primary-50', description: 'Un seul match perdu = éliminé' },
-  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', description: 'Deux défaites pour être éliminé' },
-  repechage:          { label: 'Repêchage',           color: 'text-secondary-700', bg: 'bg-secondary-50', description: 'Les perdants des demi-finales sont repêchés' },
-  round_robin:        { label: 'Round Robin',         color: 'text-blue-700', bg: 'bg-blue-50', description: 'Chaque participant affronte tous les autres' },
-  pool_play:          { label: 'Poules',              color: 'text-amber-700', bg: 'bg-amber-50', description: 'Phase de poules puis élimination directe' },
+const bracketTypeConfig: Record<BracketType, { label: string; color: string; bg: string; description: string; supported: boolean }> = {
+  single_elimination: { label: 'Élimination directe', color: 'text-primary-700', bg: 'bg-primary-50', description: 'Un seul match perdu = éliminé', supported: true },
+  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', description: 'Deux défaites pour être éliminé', supported: false },
+  repechage:          { label: 'Repêchage',           color: 'text-secondary-700', bg: 'bg-secondary-50', description: 'Les perdants des demi-finales sont repêchés', supported: false },
+  round_robin:        { label: 'Round Robin',         color: 'text-blue-700', bg: 'bg-blue-50', description: 'Chaque participant affronte tous les autres', supported: true },
+  pool_play:          { label: 'Poules',              color: 'text-amber-700', bg: 'bg-amber-50', description: 'Phase de poules puis élimination directe', supported: false },
 };
 
 const LEGACY_OFFLINE_KEY = 'tkd365_offline_brackets';
 
 function generateBracket(participants: Participant[], type: BracketType): BracketData {
-  const shuffled = [...participants].sort(() => Math.random() - 0.5);
+  if (!bracketTypeConfig[type]?.supported) {
+    throw new Error('Ce format n’est pas encore pris en charge par le générateur.');
+  }
+  const shuffled = shuffleForDraw(participants);
   const rounds: Round[] = [];
 
   if (type === 'round_robin') {
@@ -261,6 +265,10 @@ export default function BracketGeneratorPage() {
     if (!valid) {
       const firstError = Object.values(errors)[0];
       addToast({ type: 'error', message: firstError || 'Veuillez corriger les erreurs' });
+      return;
+    }
+    if (!bracketTypeConfig[editingBracket.bracket_type || 'single_elimination']?.supported) {
+      addToast({ type: 'error', message: 'Choisissez un format pris en charge : élimination directe ou round robin.' });
       return;
     }
 
@@ -554,7 +562,11 @@ export default function BracketGeneratorPage() {
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Type de tableau</label>
                 <select value={editingBracket.bracket_type || 'single_elimination'} onChange={e => setEditingBracket(p => ({ ...p, bracket_type: e.target.value as BracketType }))} className={inputClass}>
-                  {Object.entries(bracketTypeConfig).map(([key, cfg]) => <option key={key} value={key}>{cfg.label}</option>)}
+                  {Object.entries(bracketTypeConfig).map(([key, cfg]) => (
+                    <option key={key} value={key} disabled={!cfg.supported}>
+                      {cfg.label}{cfg.supported ? '' : ' — bientôt disponible'}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>

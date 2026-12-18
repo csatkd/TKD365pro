@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useBracketWriteGuard } from '@/hooks/useBracketWriteGuard';
 import { createClient } from '@/lib/supabase/client';
 import { GitBranch, Trophy, Users, Plus, Trash2, CheckCircle2, Edit2, Shield, ChevronDown, ChevronUp, Activity, Hash, Loader2, X, Save, Play, RotateCcw, Swords, Star, Zap, Shuffle, Scale, ChevronRight, AlertCircle, Award, Search, BarChart2, Layers, Target, ArrowUpDown, TrendingUp } from 'lucide-react';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 export const dynamic = 'force-dynamic';
 
@@ -188,7 +189,7 @@ function seedAthletes(athletes: NewAthleteForm[], method: SeedingMethod): PoolAt
   } else if (method === 'ranking_points') {
     sorted = [...mapped].sort((a, b) => b.ranking_points - a.ranking_points);
   } else if (method === 'random') {
-    sorted = [...mapped].sort(() => Math.random() - 0.5);
+    sorted = shuffleForDraw(mapped);
   } else {
     sorted = [...mapped].sort((a, b) => {
       if (a.belt_order !== b.belt_order) return a.belt_order - b.belt_order;

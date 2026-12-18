@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Icon from '@/components/ui/AppIcon';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -393,7 +394,7 @@ export default function CompetitionRegistrationBracketsPage() {
     setGeneratingBracket(group.key);
 
     // Shuffle athletes for seeding
-    const shuffled = [...group.athletes].sort(() => Math.random() - 0.5);
+    const shuffled = shuffleForDraw(group.athletes);
     const pairings: object[] = [];
     let matchNum = 1;
 

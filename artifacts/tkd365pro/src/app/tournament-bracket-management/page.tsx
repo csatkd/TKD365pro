@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { canWriteBracketData } from '@/lib/bracketPermissions';
 import { createClient } from '@/lib/supabase/client';
 import { GitBranch, Shuffle, Trophy, Users, Zap, Star, Swords, Plus, Trash2, CheckCircle2, Eye, Edit2, Shield, ChevronDown, ChevronUp, Activity, MapPin, Hash, ArrowRight, BarChart2, Loader2, X, Save, Play, RotateCcw, AlertTriangle, AlertCircle, ShieldCheck, Link2, Link2Off, Search, ListChecks, Clock } from 'lucide-react';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 export const dynamic = 'force-dynamic';
 
@@ -198,7 +199,7 @@ function autoSeedAthletes(athletes: AthleteForm[], method: SeedingMethod): Athle
       (a.age_category + a.weight_category).localeCompare(b.age_category + b.weight_category)
     );
   } else if (method === 'random') {
-    sorted = [...withOrder].sort(() => Math.random() - 0.5);
+    sorted = shuffleForDraw(withOrder);
   } else {
     sorted = [...withOrder].sort((a, b) => {
       if (a.belt_rank_order !== b.belt_rank_order) return a.belt_rank_order - b.belt_rank_order;

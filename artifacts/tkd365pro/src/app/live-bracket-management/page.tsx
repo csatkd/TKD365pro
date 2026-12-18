@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useDebouncedRealtimeSync, getCachedTable, setCachedTable } from '@/hooks/useRealtimeSync';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -559,7 +560,7 @@ export default function LiveBracketManagementPage() {
   };
 
   const handleShuffle = () => {
-    const arr = [...filteredAthletes].sort(() => Math.random() - 0.5).map((a, i) => ({ ...a, seed: i + 1 }));
+    const arr = shuffleForDraw(filteredAthletes).map((a, i) => ({ ...a, seed: i + 1 }));
     setKyorugiAthletes(prev => {
       const others = prev.filter(a => categoryFilter !== 'all' && a.category !== categoryFilter);
       return [...others, ...arr];

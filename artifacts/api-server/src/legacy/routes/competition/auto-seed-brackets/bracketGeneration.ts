@@ -182,13 +182,22 @@ export function groupEntriesByCategory(
   };
 }
 
-export function seedParticipants(participants: Participant[]): Participant[] {
+export function seedParticipants(
+  participants: Participant[],
+  random: () => number = Math.random,
+): Participant[] {
   const withSeed = participants
     .filter(participant => participant.seed != null)
     .sort((a, b) => (a.seed ?? 99) - (b.seed ?? 99));
-  const withoutSeed = participants
-    .filter(participant => participant.seed == null)
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const withoutSeed = participants.filter(participant => participant.seed == null);
+  for (let index = withoutSeed.length - 1; index > 0; index -= 1) {
+    const sample = random();
+    if (!Number.isFinite(sample) || sample < 0 || sample >= 1) {
+      throw new RangeError('La source aléatoire doit renvoyer une valeur comprise entre 0 et 1.');
+    }
+    const swapIndex = Math.floor(sample * (index + 1));
+    [withoutSeed[index], withoutSeed[swapIndex]] = [withoutSeed[swapIndex], withoutSeed[index]];
+  }
   return [...withSeed, ...withoutSeed].map((participant, index) => ({
     ...participant,
     seed: index + 1,
@@ -339,8 +348,9 @@ function generateRoundRobin(participants: Participant[]): BracketData {
 export function generateBracketData(
   participants: Participant[],
   bracketType: BracketType,
+  random: () => number = Math.random,
 ): BracketData {
-  const seeded = seedParticipants(participants);
+  const seeded = seedParticipants(participants, random);
   if (bracketType === 'round_robin') return generateRoundRobin(seeded);
   if (bracketType === 'single_elimination') return generateSingleElimination(seeded);
   throw new Error(

@@ -9,6 +9,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { runGuardedExport } from '@/lib/exportGuard';
 import { useMultiRealtimeSync } from '@/hooks/useRealtimeSync';
 import { createClient } from '@/lib/supabase/client';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -500,18 +501,18 @@ export default function TournamentBracketsPage() {
 
   // Reseed athletes (shuffle)
   const handleReseed = useCallback(() => {
+    if (!selectedCategory) return;
+    const shuffled = shuffleForDraw(selectedCategory.athletes).map((athlete, i) => ({ ...athlete, seed: i + 1 }));
     setCategories(prev => prev.map(cat => {
       if (cat.id !== selectedCategory.id) return cat;
-      const shuffled = [...cat.athletes].sort(() => Math.random() - 0.5).map((a, i) => ({ ...a, seed: i + 1 }));
       return { ...cat, athletes: shuffled };
     }));
     setSelectedCategory(prev => {
       if (!prev) return prev;
-      const shuffled = [...prev.athletes].sort(() => Math.random() - 0.5).map((a, i) => ({ ...a, seed: i + 1 }));
-      return { ...prev, athletes: shuffled };
+      return prev.id === selectedCategory.id ? { ...prev, athletes: shuffled } : prev;
     });
     addToast({ type: 'info', message: 'Têtes de série redistribuées aléatoirement' });
-  }, [selectedCategory.id, addToast]);
+  }, [selectedCategory, addToast]);
 
   // Move seed up/down
   const moveSeed = useCallback((athleteId: string, direction: 'up' | 'down') => {

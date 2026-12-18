@@ -84,16 +84,17 @@ interface CategoryDraw {
   approvalRequestId: string | null;
   publicationStatus: string | null;
   publishedAt: string | null;
+  hasResults: boolean;
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const BRACKET_TYPE_CONFIG: Record<BracketType, { label: string; color: string; bg: string; border: string; desc: string }> = {
-  single_elimination: { label: 'Élimination directe', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', desc: 'Un seul match perdu = éliminé' },
-  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', desc: 'Deux défaites pour être éliminé' },
-  repechage:          { label: 'Repêchage',           color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', desc: 'Perdants des demi-finales repêchés' },
-  round_robin:        { label: 'Round Robin',         color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', desc: 'Chaque participant affronte tous les autres' },
-  pool_play:          { label: 'Poules',              color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', desc: 'Phase de poules puis élimination' },
+const BRACKET_TYPE_CONFIG: Record<BracketType, { label: string; color: string; bg: string; border: string; desc: string; supported: boolean }> = {
+  single_elimination: { label: 'Élimination directe', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', desc: 'Un seul match perdu = éliminé', supported: true },
+  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', desc: 'Deux défaites pour être éliminé', supported: false },
+  repechage:          { label: 'Repêchage',           color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', desc: 'Perdants des demi-finales repêchés', supported: false },
+  round_robin:        { label: 'Round Robin',         color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', desc: 'Chaque participant affronte tous les autres', supported: true },
+  pool_play:          { label: 'Poules',              color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', desc: 'Phase de poules puis élimination', supported: false },
 };
 
 const DRAW_STATUS_CONFIG: Record<DrawStatus, { label: string; color: string; bg: string; border: string; dot: string }> = {
@@ -105,112 +106,6 @@ const DRAW_STATUS_CONFIG: Record<DrawStatus, { label: string; color: string; bg:
 };
 
 const GENDER_LABELS: Record<string, string> = { H: 'Hommes', F: 'Femmes', Mixte: 'Mixte' };
-
-// ─── Draw Generation Logic ────────────────────────────────────────────────────
-
-function generateParticipants(count: number): Participant[] {
-  const names = [
-    'Ali Hassan', 'Kim Min-jun', 'Carlos Ruiz', 'Ahmed Benali', 'Yuki Tanaka',
-    'Pierre Martin', 'Luca Rossi', 'Omar Diallo', 'Jae-won Park', 'Mehdi Karimi',
-    'Fatou Ndiaye', 'Sara Gonzalez', 'Amira Khalil', 'Hana Suzuki', 'Léa Dupont',
-    'Nour Mansouri', 'Ines Boudali', 'Rania Tazi', 'Chioma Obi', 'Yuna Kim',
-    'Tarek Saleh', 'Bilal Ouali', 'Ryo Nakamura', 'Seun Adeyemi', 'Marco Ferretti',
-    'Hamza Benali', 'Kwame Asante', 'Dani Morales', 'Soo-jin Lee', 'Aya Yamamoto',
-    'Ismail Toure', 'Nadia Petrov', 'Emre Yilmaz', 'Zara Ahmed', 'Finn Larsen',
-  ];
-  const clubs = ['Club Olympique', 'TKD Elite', 'Dragon Rouge', 'Tigre Blanc', 'Phoenix TKD', 'Étoile Dorée', 'Cobra Club', 'Panthère Noire'];
-  const shuffled = [...names].sort(() => Math.random() - 0.5).slice(0, count);
-  return shuffled.map((name, i) => ({
-    id: `p${i + 1}`,
-    name,
-    club: clubs[Math.floor(Math.random() * clubs.length)],
-    seed: i + 1,
-  }));
-}
-
-function nextPowerOf2(n: number): number {
-  let p = 1;
-  while (p < n) p *= 2;
-  return p;
-}
-
-function generateBracketData(participants: Participant[], type: BracketType): BracketData {
-  const shuffled = [...participants].sort(() => Math.random() - 0.5);
-
-  if (type === 'round_robin') {
-    const matches: BracketMatch[] = [];
-    let pos = 1;
-    for (let i = 0; i < shuffled.length; i++) {
-      for (let j = i + 1; j < shuffled.length; j++) {
-        matches.push({ match_id: `m${pos}`, position: pos, red: shuffled[i].name, blue: shuffled[j].name });
-        pos++;
-      }
-    }
-    return { rounds: [{ round_number: 1, round_name: 'Round Robin', matches }], participants: shuffled };
-  }
-
-  if (type === 'pool_play') {
-    const poolCount = Math.max(2, Math.ceil(shuffled.length / 4));
-    const pools: Pool[] = Array.from({ length: poolCount }, (_, i) => ({
-      pool_name: `Poule ${String.fromCharCode(65 + i)}`,
-      participants: [],
-      matches: [],
-    }));
-    shuffled.forEach((p, i) => pools[i % poolCount].participants.push(p.name));
-    pools.forEach(pool => {
-      let pos = 1;
-      for (let i = 0; i < pool.participants.length; i++) {
-        for (let j = i + 1; j < pool.participants.length; j++) {
-          pool.matches.push({ match_id: `${pool.pool_name}-m${pos}`, position: pos, red: pool.participants[i], blue: pool.participants[j] });
-          pos++;
-        }
-      }
-    });
-    return { rounds: [], participants: shuffled, pools };
-  }
-
-  const size = nextPowerOf2(shuffled.length);
-  const byes = size - shuffled.length;
-  const seeded: (Participant | null)[] = [...shuffled, ...Array(byes).fill(null)];
-  const rounds: Round[] = [];
-  let current = seeded;
-  let roundNum = 1;
-
-  while (current.length > 1) {
-    const matches: BracketMatch[] = [];
-    const next: (Participant | null)[] = [];
-    for (let i = 0; i < current.length; i += 2) {
-      const a = current[i];
-      const b = current[i + 1];
-      if (a && b) {
-        matches.push({ match_id: `r${roundNum}m${i / 2 + 1}`, position: i / 2 + 1, red: a.name, blue: b.name });
-        next.push({ id: `w_r${roundNum}_${i / 2}`, name: 'TBD', club: '' });
-      } else if (a) {
-        next.push(a);
-      }
-    }
-    const rName = current.filter(Boolean).length <= 2 ? 'Finale' :
-      current.filter(Boolean).length <= 4 ? 'Demi-finales' :
-      current.filter(Boolean).length <= 8 ? 'Quarts de finale' : `Tour ${roundNum}`;
-    if (matches.length > 0) rounds.push({ round_number: roundNum, round_name: rName, matches });
-    current = next;
-    roundNum++;
-    if (roundNum > 8) break;
-  }
-
-  if (type === 'repechage' && rounds.length >= 2) {
-    const semiFinal = rounds[rounds.length - 2];
-    const repechageMatches: BracketMatch[] = semiFinal.matches.map((m, i) => ({
-      match_id: `rep_${i + 1}`,
-      position: i + 1,
-      red: `Perdant ${m.match_id}`,
-      blue: `Perdant ${m.match_id}`,
-    }));
-    rounds.push({ round_number: roundNum, round_name: 'Repêchage (Bronze)', matches: repechageMatches });
-  }
-
-  return { rounds, participants: shuffled };
-}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -296,7 +191,7 @@ export default function TiragesAuSortPage() {
 
     const { data: brackets, error: brErr } = await supabase
       .from('competition_brackets')
-      .select('id, category_name, bracket_type, bracket_data, participants_count, is_generated, generated_at, publication_status, published_at, approval_request_id')
+      .select('id, category_name, bracket_type, bracket_data, participants_count, is_generated, generated_at, publication_status, published_at, approval_request_id, red_score, blue_score, winner_side')
       .eq('competition_id', compId);
     if (brErr) addToast({ type: 'error', message: brErr.message });
 
@@ -307,6 +202,7 @@ export default function TiragesAuSortPage() {
       is_generated: boolean; generated_at: string | null;
       publication_status: string | null; published_at: string | null;
       approval_request_id: string | null;
+      red_score: number | null; blue_score: number | null; winner_side: string | null;
     }>) || [];
 
     setCategories(catList);
@@ -327,11 +223,12 @@ export default function TiragesAuSortPage() {
         status,
         bracketId: existing?.id || null,
         bracketData: existing?.bracket_data || null,
-        participantsCount: existing?.participants_count || cat.current_participants || 0,
+        participantsCount: existing?.participants_count ?? 0,
         generatedAt: existing?.generated_at || null,
         approvalRequestId: existing?.approval_request_id || null,
         publicationStatus: existing?.publication_status || null,
         publishedAt: existing?.published_at || null,
+        hasResults: existing?.red_score != null || existing?.blue_score != null || existing?.winner_side != null,
       };
     });
     setCategoryDraws(drawsMap);
@@ -349,79 +246,66 @@ export default function TiragesAuSortPage() {
   }, [selectedCompId, fetchCategories, fetchPendingPayments, competitions]);
 
   // ── Generate draw for one category ──
-  const generateDraw = useCallback(async (catId: string, bracketType?: BracketType) => {
+  const generateDraw = useCallback(async (catId: string, bracketType?: BracketType): Promise<boolean> => {
     if (pendingPaymentsError) {
       addToast({ type: 'error', message: pendingPaymentsError });
-      return;
+      return false;
     }
     if (pendingPaymentsCount > 0) {
       addToast({ type: 'error', message: `Impossible de générer : ${pendingPaymentsCount} inscription(s) en attente de validation de paiement.` });
-      return;
+      return false;
     }
     const cat = categories.find(c => c.id === catId);
-    if (!cat) return;
+    if (!cat) return false;
     const draw = categoryDraws[catId];
-    const type = bracketType || draw?.bracketType || 'single_elimination';
-    const count = Math.max(cat.current_participants || 4, 4);
-    const participants = generateParticipants(count);
-    const bracketData = generateBracketData(participants, type);
+    if (draw && draw.status !== 'pending') {
+      addToast({ type: 'error', message: 'Ce tirage existe déjà. Réinitialisez uniquement un brouillon avant d’en créer un nouveau.' });
+      return false;
+    }
+    const type = bracketType || draw?.bracketType || (cat.bracket_type as BracketType) || 'single_elimination';
+    if (!BRACKET_TYPE_CONFIG[type]?.supported) {
+      addToast({ type: 'error', message: 'Ce format n’est pas encore pris en charge par le générateur officiel.' });
+      return false;
+    }
 
     setGeneratingCat(catId);
     try {
-      if (draw?.bracketId) {
-        const { error } = await supabase
-          .from('competition_brackets')
-          .update({
-            bracket_type: type,
-            bracket_data: bracketData,
-            participants_count: count,
-            is_generated: true,
-            generated_at: new Date().toISOString(),
-            generated_by: user?.id || null,
-            publication_status: 'draft',
-            published_at: null,
-            approval_request_id: null,
-          })
-          .eq('id', draw.bracketId);
-        if (error) throw error;
-      } else {
-        const { error } = await supabase
-          .from('competition_brackets')
-          .insert({
-            competition_id: selectedCompId,
-            category_name: cat.name,
-            bracket_type: type,
-            bracket_data: bracketData,
-            participants_count: count,
-            is_generated: true,
-            generated_at: new Date().toISOString(),
-            generated_by: user?.id || null,
-            notes: `Tirage automatique — ${cat.name}`,
-            publication_status: 'draft',
-          });
-        if (error) throw error;
+      const response = await fetch('/api/competition/auto-seed-brackets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          competition_id: selectedCompId,
+          category_id: catId,
+          bracket_type: type,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || 'Le serveur n’a pas pu générer ce tableau.');
       }
-      setCategoryDraws(prev => ({
-        ...prev,
-        [catId]: {
-          ...prev[catId],
-          bracketType: type,
-          status: 'generated',
-          bracketData,
-          participantsCount: count,
-          generatedAt: new Date().toISOString(),
-          approvalRequestId: null,
-          publicationStatus: 'draft',
-          publishedAt: null,
-        },
-      }));
-      addToast({ type: 'success', message: `Tableau généré — ${cat.name}` });
+
+      const generated = (result.generated ?? []).find((item: { category_id?: string }) => item.category_id === catId);
+      const skipped = (result.skipped ?? []).includes(cat.name);
+      if (generated) {
+        addToast({ type: 'success', message: `Tirage créé à partir des inscriptions approuvées — ${cat.name}` });
+        await fetchCategories(selectedCompId);
+        return true;
+      }
+      if (skipped) {
+        addToast({ type: 'info', message: 'Le tableau existe déjà ou a commencé; aucun nouveau tirage n’a été appliqué.' });
+        await fetchCategories(selectedCompId);
+        return false;
+      }
+
+      const categoryError = (result.errors ?? []).find((item: { category?: string }) => item.category === cat.name);
+      throw new Error(categoryError?.error || 'Aucun tableau n’a été créé pour cette catégorie.');
     } catch (err: unknown) {
       addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de la génération' });
+      return false;
     } finally {
       setGeneratingCat(null);
     }
-  }, [categories, categoryDraws, selectedCompId, user?.id, pendingPaymentsCount, pendingPaymentsError, addToast]);
+  }, [categories, categoryDraws, selectedCompId, pendingPaymentsCount, pendingPaymentsError, fetchCategories, addToast]);
 
   // ── Generate all draws ──
   const generateAllDraws = useCallback(async () => {
@@ -433,29 +317,58 @@ export default function TiragesAuSortPage() {
       addToast({ type: 'error', message: `Impossible de générer : ${pendingPaymentsCount} inscription(s) en attente de validation de paiement.` });
       return;
     }
-    setGeneratingAll(true);
-    for (const cat of categories) {
-      await generateDraw(cat.id);
+    const pendingCategories = categories.filter(cat => categoryDraws[cat.id]?.status === 'pending');
+    if (pendingCategories.length === 0) {
+      addToast({ type: 'info', message: 'Tous les tableaux ont déjà un tirage; aucun tableau n’a été modifié.' });
+      return;
     }
-    setGeneratingAll(false);
-    addToast({ type: 'success', message: `Tous les tableaux ont été générés (${categories.length} catégories)` });
-  }, [categories, generateDraw, pendingPaymentsCount, pendingPaymentsError, addToast]);
+    setGeneratingAll(true);
+    let generatedCount = 0;
+    let failedCount = 0;
+    try {
+      for (const cat of pendingCategories) {
+        if (await generateDraw(cat.id)) generatedCount += 1;
+        else failedCount += 1;
+      }
+    } finally {
+      setGeneratingAll(false);
+    }
+    addToast({
+      type: failedCount > 0 ? 'error' : 'success',
+      message: `${generatedCount} tirage(s) créé(s)${failedCount > 0 ? `, ${failedCount} catégorie(s) à vérifier` : ''}.`,
+    });
+  }, [categories, categoryDraws, generateDraw, pendingPaymentsCount, pendingPaymentsError, addToast]);
 
   // ── Reset draw ──
   const resetDraw = useCallback(async (catId: string) => {
     const draw = categoryDraws[catId];
-    if (!draw?.bracketId) return;
-    const { error } = await supabase
+    if (!draw?.bracketId || draw.status !== 'generated' || draw.hasResults) {
+      addToast({ type: 'error', message: 'Seul un brouillon sans résultat peut être réinitialisé.' });
+      return;
+    }
+    const { data, error } = await supabase
       .from('competition_brackets')
       .update({ is_generated: false, bracket_data: null, generated_at: null, publication_status: 'draft', published_at: null, approval_request_id: null })
-      .eq('id', draw.bracketId);
+      .eq('id', draw.bracketId)
+      .eq('publication_status', 'draft')
+      .is('red_score', null)
+      .is('blue_score', null)
+      .is('winner_side', null)
+      .is('approval_request_id', null)
+      .select('id')
+      .maybeSingle();
     if (error) { addToast({ type: 'error', message: error.message }); return; }
+    if (!data) {
+      addToast({ type: 'error', message: 'Le tableau a changé ou comporte déjà un résultat; il n’a pas été réinitialisé.' });
+      await fetchCategories(selectedCompId);
+      return;
+    }
     setCategoryDraws(prev => ({
       ...prev,
       [catId]: { ...prev[catId], status: 'pending', bracketData: null, generatedAt: null, approvalRequestId: null, publicationStatus: 'draft', publishedAt: null },
     }));
     addToast({ type: 'success', message: 'Tirage réinitialisé' });
-  }, [categoryDraws]);
+  }, [categoryDraws, fetchCategories, selectedCompId, addToast]);
 
   // ── Submit bracket for validation ──────────────────────────────────────────
   const submitForValidation = useCallback(async (catId: string) => {
@@ -876,7 +789,7 @@ export default function TiragesAuSortPage() {
                             </span>
                             <span className="flex items-center gap-1">
                               <Users className="w-3 h-3" />
-                              {draw?.participantsCount || cat.current_participants || 0} / {cat.max_participants} participants
+                              {draw?.status === 'pending' ? 'À vérifier' : draw?.participantsCount ?? 0} / {cat.max_participants} inscrits approuvés
                             </span>
                             {draw?.generatedAt && (
                               <span className="flex items-center gap-1">
@@ -906,7 +819,7 @@ export default function TiragesAuSortPage() {
                           )}
 
                           {/* Reset (only if not published) */}
-                          {draw?.status === 'generated' && (
+                          {draw?.status === 'generated' && !draw.hasResults && (
                             <button
                               onClick={() => resetDraw(cat.id)}
                               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 border border-slate-200 rounded-lg hover:bg-slate-200 transition-colors"
@@ -947,7 +860,7 @@ export default function TiragesAuSortPage() {
                           )}
 
                           {/* Generate / Regenerate */}
-                          {draw?.status !== 'published' && (
+                          {draw?.status === 'pending' && (
                             <button
                               onClick={() => generateDraw(cat.id)}
                               disabled={isGenerating || loadingPaymentCheck || !!pendingPaymentsError || pendingPaymentsCount > 0}
@@ -955,7 +868,7 @@ export default function TiragesAuSortPage() {
                               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-lg transition-colors"
                             >
                               {isGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : pendingPaymentsCount > 0 ? <XCircle className="w-3.5 h-3.5" /> : <Shuffle className="w-3.5 h-3.5" />}
-                              {draw?.status !== 'pending' ? 'Regénérer' : 'Tirer au sort'}
+                              Tirer au sort
                             </button>
                           )}
 
@@ -996,6 +909,9 @@ export default function TiragesAuSortPage() {
                           {draw?.status !== 'published' && (
                             <div>
                               <p className="text-xs font-semibold text-slate-600 mb-2">Format du tableau</p>
+                              <p className="text-xs text-slate-500 mb-2">
+                                Le tirage utilise uniquement les inscriptions approuvées. Les formats désactivés ne sont pas encore générés par le moteur officiel.
+                              </p>
                               <div className="flex flex-wrap gap-2">
                                 {(Object.keys(BRACKET_TYPE_CONFIG) as BracketType[]).map(bt => {
                                   const cfg = BRACKET_TYPE_CONFIG[bt];
@@ -1003,13 +919,16 @@ export default function TiragesAuSortPage() {
                                   return (
                                     <button
                                       key={bt}
+                                      type="button"
+                                      disabled={!cfg.supported}
                                       onClick={() => {
                                         setCategoryDraws(prev => ({
                                           ...prev,
                                           [cat.id]: { ...prev[cat.id], bracketType: bt },
                                         }));
                                       }}
-                                      className={`flex flex-col items-start px-3 py-2 rounded-lg border text-xs transition-colors ${
+                                      title={!cfg.supported ? 'Format non pris en charge pour le moment' : undefined}
+                                      className={`flex flex-col items-start px-3 py-2 rounded-lg border text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                                         isActive
                                           ? `${cfg.bg} ${cfg.border} ${cfg.color} font-semibold`
                                           : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
@@ -1033,6 +952,12 @@ export default function TiragesAuSortPage() {
                             <div className="text-center py-6 text-slate-400 text-sm">
                               <Shuffle className="w-8 h-8 mx-auto mb-2 opacity-40" />
                               Aucun tirage effectué. Cliquez sur « Tirer au sort » pour générer le tableau.
+                            </div>
+                          )}
+
+                          {draw?.hasResults && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                              Un résultat existe déjà. La réinitialisation et un nouveau tirage sont bloqués pour préserver le résultat.
                             </div>
                           )}
 

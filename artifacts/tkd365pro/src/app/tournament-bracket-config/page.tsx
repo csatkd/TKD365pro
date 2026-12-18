@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
+import { shuffleForDraw } from '@/lib/randomDraw';
 import { GitBranch, Settings, Users, Plus, Trash2, CheckCircle2, Edit2, ChevronDown, ChevronUp, Loader2, X, Save, Lock, Unlock, Shuffle, Swords, Star, Zap, Hash, Trophy, Layers, Clock, Target, ArrowRight, AlertCircle, Calendar, RefreshCw, Eye } from 'lucide-react';
 import BracketPreview from './components/BracketPreview';
 
@@ -594,10 +595,9 @@ export default function TournamentBracketConfigPage() {
     if (!pool || pool.seeds.length === 0) { showToast('Aucun athlète à seeder', 'error'); return; }
     const config = configs.find(c => c.id === selectedConfigId);
     const algo = config?.seeding_algorithm || 'ranking_points';
-    const sorted = [...pool.seeds].sort((a, b) => {
+    const sorted = algo === 'random' ? shuffleForDraw(pool.seeds) : [...pool.seeds].sort((a, b) => {
       if (algo === 'ranking_points') return b.ranking_points - a.ranking_points;
       if (algo === 'belt_rank') return b.belt_rank_order - a.belt_rank_order;
-      if (algo === 'random') return Math.random() - 0.5;
       return b.ranking_points - a.ranking_points;
     });
     for (let i = 0; i < sorted.length; i++) {

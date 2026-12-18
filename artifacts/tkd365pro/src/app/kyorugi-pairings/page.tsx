@@ -5,6 +5,7 @@ import { Swords, RefreshCw, Trash2, CheckCircle2, Clock, ChevronDown, ChevronRig
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { shuffleForDraw } from '@/lib/randomDraw';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -178,7 +179,7 @@ function generateKnockout(
   const n = athletes.length;
   if (n < 2) return matches;
 
-  const seeded = [...athletes].sort(() => Math.random() - 0.5);
+  const seeded = shuffleForDraw(athletes);
   const size = Math.pow(2, Math.ceil(Math.log2(n)));
   while (seeded.length < size) seeded.push({ id: 'bye', athlete_name: 'BYE', athlete_license: '', weight_category: '', age_category: '', gender: 'H' });
 
@@ -240,7 +241,7 @@ function generateDoubleElimination(
   const n = athletes.length;
   if (n < 2) return matches;
 
-  const seeded = [...athletes].sort(() => Math.random() - 0.5);
+  const seeded = shuffleForDraw(athletes);
   const size = Math.pow(2, Math.ceil(Math.log2(n)));
   while (seeded.length < size) seeded.push({ id: 'bye', athlete_name: 'BYE', athlete_license: '', weight_category: '', age_category: '', gender: 'H' });
 
