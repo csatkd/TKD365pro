@@ -27,7 +27,7 @@ const features = [
   {
     id: "feat-clubs",
     icon: Users,
-    label: "Clubs, Ligues, Pôles, Centres de haute performance & Fédérations",
+    label: "Fédérations, Ligues, Centres et Clubs",
   },
 ];
 
