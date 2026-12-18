@@ -8,11 +8,24 @@ import {
   generateBracketData,
   seedParticipants,
 } from "../../artifacts/api-server/src/legacy/routes/competition/auto-seed-brackets/bracketGeneration.ts";
+import { resolveBracketProgression } from "../../lib/api-zod/src/bracket-engine.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const drawPage = readFileSync(path.join(root, "artifacts/tkd365pro/src/app/tirages-au-sort/page.tsx"), "utf8");
 const autoSeedRoute = readFileSync(
   path.join(root, "artifacts/api-server/src/legacy/routes/competition/auto-seed-brackets/route.ts"),
+  "utf8",
+);
+const autoAdvanceRoute = readFileSync(
+  path.join(root, "artifacts/api-server/src/legacy/routes/competition/auto-advance-bracket/route.ts"),
+  "utf8",
+);
+const autoDistributeRoute = readFileSync(
+  path.join(root, "artifacts/api-server/src/legacy/routes/competition/auto-distribute-tatami/route.ts"),
+  "utf8",
+);
+const scoringPage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/arbiter-score-submission/page.tsx"),
   "utf8",
 );
 
@@ -70,15 +83,78 @@ test("round-robin draw contains every unique pair exactly once", () => {
   assert.equal(bracket.participants.length, entrants.length);
 });
 
-test("official draw only generates the formats implemented by the server", () => {
-  const entrants = [
-    { id: "athlete-1", name: "A", club: "" },
-    { id: "athlete-2", name: "B", club: "" },
-  ];
+test("double-elimination graph has exact match totals and unique source links for uneven brackets", () => {
+  for (const count of [2, 3, 4, 5, 6, 7, 8, 9, 16]) {
+    const entrants = Array.from({ length: count }, (_, index) => ({
+      id: `athlete-${index + 1}`,
+      athlete_id: `profile-${index + 1}`,
+      name: `Athlete ${index + 1}`,
+      club: `Club ${index + 1}`,
+    }));
+    const bracket = generateBracketData(entrants, "double_elimination", () => 0.5);
+    const matches = bracket.rounds.flatMap(round => round.matches);
+    const matchIds = new Set(matches.map(match => match.match_id));
+    const winnersMatches = matches.filter(match => match.bracket_side === "winners");
+    const losersMatches = matches.filter(match => match.bracket_side === "losers");
+    const finalMatches = matches.filter(match => match.bracket_side === "grand_final");
 
-  assert.doesNotThrow(() => generateBracketData(entrants, "single_elimination", () => 0.5));
-  assert.doesNotThrow(() => generateBracketData(entrants, "round_robin", () => 0.5));
-  assert.throws(() => generateBracketData(entrants, "double_elimination", () => 0.5));
+    assert.equal(bracket.bracket_type, "double_elimination");
+    assert.equal(matches.length, 2 * count - 1, `match total for ${count} entrants`);
+    assert.equal(winnersMatches.length, count - 1, `winners bracket total for ${count} entrants`);
+    assert.equal(losersMatches.length, count - 2, `losers bracket total for ${count} entrants`);
+    assert.equal(finalMatches.length, 2, "grand final and conditional reset are both represented");
+    assert.equal(matchIds.size, matches.length, "every bout id is unique");
+    assert.equal(matches.filter(match => match.conditional_on_match_id === "gf_main").length, 1);
+
+    for (const match of matches) {
+      for (const source of [match.red_from_match_id, match.blue_from_match_id, match.conditional_on_match_id].filter(Boolean)) {
+        assert.ok(matchIds.has(source), `source ${source} exists`);
+        assert.ok(
+          bracket.rounds.find(round => round.matches.some(item => item.match_id === source)).round_number <=
+          bracket.rounds.find(round => round.matches.includes(match)).round_number,
+          "sources are scheduled no later than their dependent match",
+        );
+      }
+    }
+  }
+});
+
+test("double-elimination progression resolves winner and loser feeds and only activates reset when needed", () => {
+  const entrants = Array.from({ length: 5 }, (_, index) => ({
+    id: `athlete-${index + 1}`,
+    athlete_id: `profile-${index + 1}`,
+    name: `Athlete ${index + 1}`,
+    club: "",
+  }));
+  const bracket = generateBracketData(entrants, "double_elimination", () => 0.5);
+  const outcomes = {};
+
+  for (const round of bracket.rounds) {
+    for (const match of round.matches) {
+      const resolved = resolveBracketProgression(bracket, outcomes)
+        .find(item => item.match.match_id === match.match_id);
+      if (match.match_id === "gf_reset") {
+        assert.equal(resolved.ready, true);
+        assert.equal(resolved.active, false, "reset stays inactive when winners-bracket champion wins");
+        continue;
+      }
+      assert.equal(resolved.ready, true, `match ${match.match_id} is ready after its sources complete`);
+      outcomes[match.match_id] = {
+        winner_side: "red",
+        red_name: resolved.red.name,
+        blue_name: resolved.blue.name,
+      };
+    }
+  }
+
+  const reset = resolveBracketProgression(bracket, outcomes).find(item => item.match.match_id === "gf_reset");
+  assert.equal(reset.ready, true);
+  assert.equal(reset.condition_known, true);
+  assert.equal(reset.active, false, "reset stays inactive while the winners-bracket finalist remains undefeated");
+  outcomes.gf_main = { ...outcomes.gf_main, winner_side: "blue" };
+  const activatedReset = resolveBracketProgression(bracket, outcomes).find(item => item.match.match_id === "gf_reset");
+  assert.equal(activatedReset.active, true, "reset activates after the losers-bracket finalist wins grand final one");
+  assert.notEqual(activatedReset.red.name, activatedReset.blue.name);
 });
 
 test("official draw uses approved registrations and real athlete profiles, not demo names", () => {
@@ -89,6 +165,11 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(autoSeedRoute, /\.from\('competition_public_entries'\)/);
   assert.match(autoSeedRoute, /\.is\('bracket_data', null\)/);
   assert.match(autoSeedRoute, /write\.error\.code === '23505'/);
+  assert.match(autoSeedRoute, /'double_elimination'/);
+  assert.match(autoDistributeRoute, /progression_pending/);
+  assert.match(autoAdvanceRoute, /advanceDoubleElimination/);
+  assert.match(autoAdvanceRoute, /conditional_winner_side/);
+  assert.match(scoringPage, /advanceDoubleEliminationSlot/);
   assert.doesNotMatch(drawPage, /Ali Hassan|Club Olympique|function generateParticipants/);
   assert.match(drawPage, /\/api\/competition\/auto-seed-brackets/);
 });

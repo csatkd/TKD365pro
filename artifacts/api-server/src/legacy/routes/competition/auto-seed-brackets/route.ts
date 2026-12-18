@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    if (requestedBracketType != null && !['single_elimination', 'round_robin'].includes(requestedBracketType)) {
+    if (requestedBracketType != null && !['single_elimination', 'double_elimination', 'round_robin'].includes(requestedBracketType)) {
       return NextResponse.json(
         { success: false, error: 'Ce format de tableau n’est pas pris en charge par le tirage officiel' },
         { status: 422 },

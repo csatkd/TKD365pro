@@ -11,9 +11,14 @@ import { useDebouncedRealtimeSync } from '@/hooks/useRealtimeSync';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
-import { shuffleForDraw } from '@/lib/randomDraw';
-
-type BracketType = 'single_elimination' | 'double_elimination' | 'repechage' | 'round_robin' | 'pool_play';
+import {
+  generateBracketData as generateEngineBracket,
+  type BracketData,
+  type BracketMatch,
+  type BracketType,
+  type Participant,
+  type Round,
+} from '@workspace/api-zod';
 
 interface Bracket {
   id: string;
@@ -28,32 +33,6 @@ interface Bracket {
   created_at: string;
 }
 
-interface BracketData {
-  rounds: Round[];
-  participants: Participant[];
-}
-
-interface Round {
-  round_number: number;
-  round_name: string;
-  matches: BracketMatch[];
-}
-
-interface BracketMatch {
-  match_id: string;
-  position: number;
-  red: string;
-  blue: string;
-  winner?: string;
-}
-
-interface Participant {
-  id: string;
-  name: string;
-  club: string;
-  seed?: number;
-}
-
 interface Competition {
   id: string;
   name: string;
@@ -62,7 +41,7 @@ interface Competition {
 
 const bracketTypeConfig: Record<BracketType, { label: string; color: string; bg: string; description: string; supported: boolean }> = {
   single_elimination: { label: 'Élimination directe', color: 'text-primary-700', bg: 'bg-primary-50', description: 'Un seul match perdu = éliminé', supported: true },
-  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', description: 'Deux défaites pour être éliminé', supported: false },
+  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', description: 'Tableaux gagnants et perdants avec finale de remise conditionnelle', supported: true },
   repechage:          { label: 'Repêchage',           color: 'text-secondary-700', bg: 'bg-secondary-50', description: 'Les perdants des demi-finales sont repêchés', supported: false },
   round_robin:        { label: 'Round Robin',         color: 'text-blue-700', bg: 'bg-blue-50', description: 'Chaque participant affronte tous les autres', supported: true },
   pool_play:          { label: 'Poules',              color: 'text-amber-700', bg: 'bg-amber-50', description: 'Phase de poules puis élimination directe', supported: false },
@@ -74,41 +53,7 @@ function generateBracket(participants: Participant[], type: BracketType): Bracke
   if (!bracketTypeConfig[type]?.supported) {
     throw new Error('Ce format n’est pas encore pris en charge par le générateur.');
   }
-  const shuffled = shuffleForDraw(participants);
-  const rounds: Round[] = [];
-
-  if (type === 'round_robin') {
-    const matches: BracketMatch[] = [];
-    let pos = 1;
-    for (let i = 0; i < shuffled.length; i++) {
-      for (let j = i + 1; j < shuffled.length; j++) {
-        matches.push({ match_id: `m${pos}`, position: pos, red: shuffled[i].name, blue: shuffled[j].name });
-        pos++;
-      }
-    }
-    rounds.push({ round_number: 1, round_name: 'Round Robin', matches });
-  } else {
-    let current = shuffled;
-    let roundNum = 1;
-    while (current.length > 1) {
-      const matches: BracketMatch[] = [];
-      let next: Participant[] = [];
-      for (let i = 0; i < current.length; i += 2) {
-        if (i + 1 < current.length) {
-          matches.push({ match_id: `r${roundNum}m${i / 2 + 1}`, position: i / 2 + 1, red: current[i].name, blue: current[i + 1].name });
-        } else {
-          next.push(current[i]);
-        }
-      }
-      const rName = current.length === 2 ? 'Finale' : current.length === 4 ? 'Demi-finales' : current.length === 8 ? 'Quarts de finale' : `Tour ${roundNum}`;
-      rounds.push({ round_number: roundNum, round_name: rName, matches });
-      current = next.concat(matches.map((_, idx) => ({ id: `winner_r${roundNum}_${idx}`, name: 'TBD', club: '' })));
-      roundNum++;
-      if (roundNum > 6) break;
-    }
-  }
-
-  return { rounds, participants: shuffled };
+  return generateEngineBracket(participants, type);
 }
 
 export default function BracketGeneratorPage() {
@@ -488,6 +433,21 @@ export default function BracketGeneratorPage() {
                             </button>
                             <div className="flex items-center gap-2">
                               <span className="text-sm font-700 text-navy-800">{currentRound?.round_name || `Tour ${currentRoundIdx + 1}`}</span>
+                              {currentRound?.bracket_side && (
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  currentRound.bracket_side === 'winners'
+                                    ? 'bg-green-100 text-green-800'
+                                    : currentRound.bracket_side === 'losers'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-purple-100 text-purple-800'
+                                }`}>
+                                  {currentRound.bracket_side === 'winners'
+                                    ? 'Gagnants'
+                                    : currentRound.bracket_side === 'losers'
+                                      ? 'Perdants'
+                                      : 'Finale'}
+                                </span>
+                              )}
                               <span className="text-xs text-navy-400">{currentRoundIdx + 1}/{rounds.length}</span>
                             </div>
                             <button onClick={() => setActiveRoundIndex(prev => ({ ...prev, [b.id]: Math.min(rounds.length - 1, (prev[b.id] || 0) + 1) }))}
@@ -524,6 +484,11 @@ export default function BracketGeneratorPage() {
                                 </div>
                               </div>
                             ))}
+                            {currentRound?.matches?.some(match => match.conditional_on_match_id) && (
+                              <p className="text-xs text-purple-700">
+                                Finale de remise jouée uniquement si le tableau perdants gagne la grande finale.
+                              </p>
+                            )}
                           </div>
                         </div>
                       )}

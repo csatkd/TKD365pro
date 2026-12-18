@@ -29,6 +29,40 @@ interface TatamiSlot {
   round_name: string;
   scheduled_time: string;
   slot_status: string;
+  notes: string | null;
+}
+
+async function advanceDoubleEliminationSlot(
+  slot: TatamiSlot,
+  winner: BoutWinner,
+  competitionId: string,
+): Promise<string | null> {
+  if (!slot.notes?.toLowerCase().includes('double élimination') || (winner !== 'red' && winner !== 'blue')) {
+    return null;
+  }
+
+  try {
+    const response = await fetch('/api/competition/auto-advance-bracket', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        competition_id: competitionId,
+        bout_id: slot.id,
+        winner,
+        red_athlete_name: slot.red_athlete,
+        blue_athlete_name: slot.blue_athlete,
+        category_name: slot.category_name,
+        round_name: slot.round_name,
+      }),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.success) {
+      return result?.error || result?.message || 'Le tableau n’a pas avancé après l’enregistrement du score.';
+    }
+    return null;
+  } catch {
+    return 'Le score est enregistré, mais la progression du tableau n’a pas pu être confirmée. Réessayez la synchronisation.';
+  }
 }
 
 class SlotScoreConflictError extends Error {
@@ -841,7 +875,7 @@ export default function ArbiterScoreSubmissionPage() {
     try {
       const { data, error } = await supabase
         .from('tatami_match_slots')
-        .select('id, competition_id, tatami_number, category_name, match_id, red_athlete, blue_athlete, round_name, scheduled_time, slot_status')
+        .select('id, competition_id, tatami_number, category_name, match_id, red_athlete, blue_athlete, round_name, scheduled_time, slot_status, notes')
         .eq('competition_id', selectedComp)
         .in('slot_status', ['scheduled', 'in_progress'])
         .order('tatami_number')
@@ -1065,8 +1099,11 @@ export default function ArbiterScoreSubmissionPage() {
         return;
       }
       await persistKyorugiSlotScore(selectedSlot, state, new Date().toISOString());
+      const progressionWarning = await advanceDoubleEliminationSlot(selectedSlot, state.winner, selectedComp);
       setSubmittedCount(c => c + 1);
-      addToast({ type: 'success', message: 'Score enregistré; il est disponible pour soumission à la révision.' });
+      addToast(progressionWarning
+        ? { type: 'error', message: `Score enregistré, mais ${progressionWarning}` }
+        : { type: 'success', message: 'Score enregistré; il est disponible pour soumission à la révision.' });
       await fetchSlots();
     } catch (err: any) {
       const networkFailure = !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed/i.test(String(err?.message ?? ''));
@@ -1120,6 +1157,12 @@ export default function ArbiterScoreSubmissionPage() {
         setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
         try {
           await persistKyorugiSlotScore(item.slot, item.payload, item.createdAt);
+          const progressionWarning = await advanceDoubleEliminationSlot(
+            item.slot,
+            item.payload.winner,
+            item.competitionId,
+          );
+          if (progressionWarning) throw new Error(progressionWarning);
           updateQueuedSlotScore<TatamiSlot, KyorugiState>(user.id, item.slotId, { status: 'synced', errorMessage: undefined });
           successCount += 1;
         } catch (error) {

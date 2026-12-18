@@ -30,6 +30,9 @@ interface BracketMatch {
   blue_id?: string;
   category: string;
   bracket_id: string;
+  progression_pending?: boolean;
+  conditional_final?: boolean;
+  double_elimination?: boolean;
 }
 
 interface TatamiSlot {
@@ -91,14 +94,18 @@ function distributeMatchesAcrossTatamis(
     const roundMatches = roundMap.get(roundNum)!;
 
     // Sort matches within round: real matches first (no BYE), then BYE matches
-    const realMatches = roundMatches.filter(m => m.red !== 'BYE' && m.blue !== 'BYE');
+    const realMatches = roundMatches.filter(m =>
+      m.red !== 'BYE' && m.blue !== 'BYE' && !m.progression_pending,
+    );
+    const progressionMatches = roundMatches.filter(m => m.progression_pending);
     const byeMatches = roundMatches.filter(m => m.red === 'BYE' || m.blue === 'BYE');
 
     // Process real matches with recovery balancing
-    const toSchedule = [...realMatches, ...byeMatches];
+    const toSchedule = [...realMatches, ...progressionMatches, ...byeMatches];
 
     for (const match of toSchedule) {
       const isBye = match.red === 'BYE' || match.blue === 'BYE';
+      const isProgressionPending = Boolean(match.progression_pending);
 
       // Find the best tatami: earliest available that also respects athlete recovery
       let bestTatami = 0;
@@ -108,7 +115,7 @@ function distributeMatchesAcrossTatamis(
         let candidateTime = new Date(tatamiNextAvailable[t]);
 
         // Check recovery for red athlete
-        if (!isBye && match.red && match.red !== 'BYE') {
+        if (!isBye && !isProgressionPending && match.red && match.red !== 'BYE') {
           const redLastEnd = athleteLastMatchEnd.get(match.red);
           if (redLastEnd) {
             const minStart = new Date(redLastEnd.getTime() + recoveryInterval * 60 * 1000);
@@ -117,7 +124,7 @@ function distributeMatchesAcrossTatamis(
         }
 
         // Check recovery for blue athlete
-        if (!isBye && match.blue && match.blue !== 'BYE') {
+        if (!isBye && !isProgressionPending && match.blue && match.blue !== 'BYE') {
           const blueLastEnd = athleteLastMatchEnd.get(match.blue);
           if (blueLastEnd) {
             const minStart = new Date(blueLastEnd.getTime() + recoveryInterval * 60 * 1000);
@@ -138,14 +145,20 @@ function distributeMatchesAcrossTatamis(
       tatamiNextAvailable[bestTatami] = new Date(matchEndTime.getTime() + breakBetweenMatches * 60 * 1000);
 
       // Update athlete last match end times
-      if (!isBye) {
+      if (!isBye && !isProgressionPending) {
         if (match.red && match.red !== 'BYE') athleteLastMatchEnd.set(match.red, matchEndTime);
         if (match.blue && match.blue !== 'BYE') athleteLastMatchEnd.set(match.blue, matchEndTime);
       }
 
-      const recoveryNote = !isBye
-        ? `Round ${roundNum} — Récupération min. ${recoveryInterval} min entre matchs`
-        : `Round ${roundNum} — BYE (walkover)`;
+      const recoveryNote = isProgressionPending
+        ? match.conditional_final
+          ? 'Double élimination — finale de remise conditionnelle'
+          : 'Double élimination — en attente des résultats précédents'
+        : match.double_elimination
+          ? `Double élimination — Round ${roundNum} — Récupération min. ${recoveryInterval} min`
+          : !isBye
+            ? `Round ${roundNum} — Récupération min. ${recoveryInterval} min entre matchs`
+            : `Round ${roundNum} — BYE (walkover)`;
 
       slots.push({
         competition_id: '', // filled by caller
@@ -158,7 +171,7 @@ function distributeMatchesAcrossTatamis(
         tatami_number: bestTatami + 1,
         scheduled_time: slotTime.toISOString(),
         duration_minutes: matchDuration,
-        slot_status: 'scheduled',
+        slot_status: isProgressionPending ? 'cancelled' : 'scheduled',
         notes: recoveryNote,
       });
     }
@@ -264,7 +277,24 @@ export async function POST(req: NextRequest) {
 
     for (const bracket of brackets) {
       try {
-        const bracketData = bracket.bracket_data as { rounds?: Array<{ round_number: number; round_name: string; matches: Array<{ match_id: string; red: string; blue: string; red_id?: string; blue_id?: string; winner?: string | null }> }> };
+        const bracketData = bracket.bracket_data as {
+          bracket_type?: string;
+          rounds?: Array<{
+            round_number: number;
+            round_name: string;
+            matches: Array<{
+              match_id: string;
+              red: string;
+              blue: string;
+              red_id?: string;
+              blue_id?: string;
+              red_from_match_id?: string;
+              blue_from_match_id?: string;
+              conditional_on_match_id?: string;
+              winner?: string | null;
+            }>;
+          }>;
+        };
 
         if (!bracketData?.rounds || bracketData.rounds.length === 0) {
           skipped.push(bracket.category_name);
@@ -289,6 +319,10 @@ export async function POST(req: NextRequest) {
 
         for (const round of bracketData.rounds) {
           for (const match of round.matches) {
+            const isDoubleElimination = bracket.bracket_type === 'double_elimination' ||
+              bracketData.bracket_type === 'double_elimination';
+            const isConditionalFinal = Boolean(match.conditional_on_match_id);
+            const hasDependencies = Boolean(match.red_from_match_id || match.blue_from_match_id);
             allMatches.push({
               match_id: match.match_id,
               round_number: round.round_number,
@@ -299,6 +333,9 @@ export async function POST(req: NextRequest) {
               blue_id: match.blue_id,
               category: bracket.category_name,
               bracket_id: bracket.id,
+              double_elimination: isDoubleElimination,
+              progression_pending: isDoubleElimination && (isConditionalFinal || hasDependencies),
+              conditional_final: isConditionalFinal,
             });
             matchCount++;
           }

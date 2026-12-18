@@ -51,12 +51,22 @@ interface BracketMatch {
   position: number;
   red: string;
   blue: string;
+  red_id?: string;
+  blue_id?: string;
+  red_from_match_id?: string;
+  blue_from_match_id?: string;
+  red_from_outcome?: 'winner' | 'loser';
+  blue_from_outcome?: 'winner' | 'loser';
+  bracket_side?: 'winners' | 'losers' | 'grand_final';
+  conditional_on_match_id?: string;
+  conditional_winner_side?: 'red' | 'blue';
   winner?: string;
 }
 
 interface Round {
   round_number: number;
   round_name: string;
+  bracket_side?: 'winners' | 'losers' | 'grand_final';
   matches: BracketMatch[];
 }
 
@@ -64,6 +74,7 @@ interface BracketData {
   rounds: Round[];
   participants: Participant[];
   pools?: Pool[];
+  bracket_type?: BracketType;
 }
 
 interface Pool {
@@ -91,7 +102,7 @@ interface CategoryDraw {
 
 const BRACKET_TYPE_CONFIG: Record<BracketType, { label: string; color: string; bg: string; border: string; desc: string; supported: boolean }> = {
   single_elimination: { label: 'Élimination directe', color: 'text-red-700', bg: 'bg-red-50', border: 'border-red-200', desc: 'Un seul match perdu = éliminé', supported: true },
-  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', desc: 'Deux défaites pour être éliminé', supported: false },
+  double_elimination: { label: 'Double élimination', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', desc: 'Tableaux gagnants et perdants, avec finale de remise conditionnelle', supported: true },
   repechage:          { label: 'Repêchage',           color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200', desc: 'Perdants des demi-finales repêchés', supported: false },
   round_robin:        { label: 'Round Robin',         color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200', desc: 'Chaque participant affronte tous les autres', supported: true },
   pool_play:          { label: 'Poules',              color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200', desc: 'Phase de poules puis élimination', supported: false },
@@ -1055,8 +1066,19 @@ function BracketView({ bracketData, bracketType, categoryName }: {
           {bracketData.rounds.map(round => (
             <div key={round.round_number} className="flex flex-col gap-2" style={{ minWidth: '180px' }}>
               <div className="text-center">
-                <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-full">{round.round_name}</span>
+                <span className={`text-xs font-bold px-3 py-1 rounded-full ${
+                  round.bracket_side === 'winners'
+                    ? 'text-emerald-800 bg-emerald-100'
+                    : round.bracket_side === 'losers'
+                      ? 'text-amber-800 bg-amber-100'
+                      : round.bracket_side === 'grand_final'
+                        ? 'text-purple-800 bg-purple-100'
+                        : 'text-slate-700 bg-slate-100'
+                }`}>{round.round_name}</span>
               </div>
+              {round.matches.some(match => match.conditional_on_match_id) && (
+                <p className="text-[10px] text-center text-purple-700">Jouée seulement si le tableau perdants gagne la grande finale</p>
+              )}
               <div className="flex flex-col gap-3 mt-1">
                 {round.matches.map(m => (
                   <MatchCard key={m.match_id} match={m} compact />
@@ -1075,19 +1097,20 @@ function BracketView({ bracketData, bracketType, categoryName }: {
 }
 
 function MatchCard({ match, compact = false }: { match: BracketMatch; compact?: boolean }) {
+  const unresolved = (name: string) => /^(?:Vainqueur|Perdant|TBD|À déterminer)\b/i.test(name);
   return (
     <div className={`bg-white rounded-lg border border-slate-200 overflow-hidden shadow-sm ${compact ? 'text-xs' : 'text-sm'}`}>
       <div className={`flex items-center gap-2 px-2.5 py-1.5 border-b border-slate-100 ${match.winner === 'red' ? 'bg-red-50' : ''}`}>
         <Circle className={`w-2.5 h-2.5 flex-shrink-0 ${match.winner === 'red' ? 'text-red-500 fill-red-500' : 'text-red-300'}`} />
-        <span className={`font-medium truncate ${match.winner === 'red' ? 'text-red-700' : 'text-slate-700'} ${match.red === 'TBD' ? 'text-slate-400 italic' : ''}`}>
-          {match.red === 'TBD' ? 'À déterminer' : match.red}
+        <span className={`font-medium truncate ${match.winner === 'red' ? 'text-red-700' : 'text-slate-700'} ${unresolved(match.red) ? 'text-slate-400 italic' : ''}`}>
+          {match.red}
         </span>
         {match.winner === 'red' && <CheckCircle2 className="w-3 h-3 text-red-500 ml-auto flex-shrink-0" />}
       </div>
       <div className={`flex items-center gap-2 px-2.5 py-1.5 ${match.winner === 'blue' ? 'bg-blue-50' : ''}`}>
         <Circle className={`w-2.5 h-2.5 flex-shrink-0 ${match.winner === 'blue' ? 'text-blue-500 fill-blue-500' : 'text-blue-300'}`} />
-        <span className={`font-medium truncate ${match.winner === 'blue' ? 'text-blue-700' : 'text-slate-700'} ${match.blue === 'TBD' ? 'text-slate-400 italic' : ''}`}>
-          {match.blue === 'TBD' ? 'À déterminer' : match.blue}
+        <span className={`font-medium truncate ${match.winner === 'blue' ? 'text-blue-700' : 'text-slate-700'} ${unresolved(match.blue) ? 'text-slate-400 italic' : ''}`}>
+          {match.blue}
         </span>
         {match.winner === 'blue' && <CheckCircle2 className="w-3 h-3 text-blue-500 ml-auto flex-shrink-0" />}
       </div>

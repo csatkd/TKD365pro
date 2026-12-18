@@ -2,6 +2,273 @@
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { resolveBracketProgression } from '@workspace/api-zod';
+
+function isResolvedName(name: string | null | undefined): boolean {
+  return Boolean(name?.trim()) &&
+    !/^(?:vainqueur|perdant|winner|loser|tbd|à déterminer|a determiner)\b/i.test(name.trim());
+}
+
+async function nextProgressionSchedule(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  competitionId: string,
+  redName: string,
+  blueName: string,
+) {
+  const { data: slots, error } = await supabase
+    .from('tatami_match_slots')
+    .select('tatami_number, scheduled_time, duration_minutes, red_athlete, blue_athlete, slot_status')
+    .eq('competition_id', competitionId)
+    .neq('slot_status', 'cancelled');
+  if (error) throw new Error(`Impossible de calculer le prochain créneau : ${error.message}`);
+
+  const activeSlots = slots ?? [];
+  const { data: sessions } = await supabase
+    .from('tatami_sessions')
+    .select('tatami_number')
+    .eq('competition_id', competitionId);
+  const tatamiNumbers = [...new Set(
+    (sessions ?? []).map(session => Number(session.tatami_number)).filter(Number.isFinite),
+  )].sort((a, b) => a - b);
+  const availableTatamis = tatamiNumbers.length
+    ? tatamiNumbers
+    : [...new Set(activeSlots.map(slot => Number(slot.tatami_number)).filter(Number.isFinite))].sort((a, b) => a - b);
+  if (!availableTatamis.length) availableTatamis.push(1);
+
+  const now = Date.now();
+  let chosen: { tatami_number: number; scheduled_time: number } | null = null;
+  for (const tatamiNumber of availableTatamis) {
+    const sameTatami = activeSlots.filter(slot => Number(slot.tatami_number) === tatamiNumber);
+    const lastEnd = sameTatami.reduce((latest, slot) => {
+      const start = Date.parse(slot.scheduled_time);
+      if (!Number.isFinite(start)) return latest;
+      const end = start + Math.max(1, Number(slot.duration_minutes) || 12) * 60_000;
+      return Math.max(latest, end);
+    }, now);
+    let candidate = lastEnd + 3 * 60_000;
+
+    for (const name of [redName, blueName]) {
+      const lastAthleteEnd = activeSlots.reduce((latest, slot) => {
+        if (slot.red_athlete !== name && slot.blue_athlete !== name) return latest;
+        const start = Date.parse(slot.scheduled_time);
+        if (!Number.isFinite(start)) return latest;
+        return Math.max(latest, start + Math.max(1, Number(slot.duration_minutes) || 12) * 60_000);
+      }, 0);
+      if (lastAthleteEnd) candidate = Math.max(candidate, lastAthleteEnd + 30 * 60_000);
+    }
+
+    if (!chosen || candidate < chosen.scheduled_time) {
+      chosen = { tatami_number: tatamiNumber, scheduled_time: candidate };
+    }
+  }
+
+  if (!chosen) throw new Error('Aucun tatami disponible pour le prochain match.');
+  return {
+    tatami_number: chosen.tatami_number,
+    scheduled_time: new Date(chosen.scheduled_time).toISOString(),
+  };
+}
+
+async function advanceDoubleElimination(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  competitionId: string,
+  boutId: string,
+  winnerSide: 'red' | 'blue',
+) {
+  const { data: currentSlot, error: currentSlotError } = await supabase
+    .from('tatami_match_slots')
+    .select('id, competition_id, bracket_id, category_name, match_id, red_athlete, blue_athlete, round_name, slot_status')
+    .eq('id', boutId)
+    .eq('competition_id', competitionId)
+    .maybeSingle();
+  if (currentSlotError) {
+    return NextResponse.json(
+      { success: false, error: `Impossible de retrouver le créneau noté : ${currentSlotError.message}` },
+      { status: 500 },
+    );
+  }
+  if (!currentSlot?.bracket_id || !currentSlot.match_id) return null;
+
+  const { data: bracket, error: bracketError } = await supabase
+    .from('competition_brackets')
+    .select('id, bracket_type, bracket_data')
+    .eq('id', currentSlot.bracket_id)
+    .eq('competition_id', competitionId)
+    .maybeSingle();
+  if (bracketError) {
+    return NextResponse.json(
+      { success: false, error: `Impossible de lire le tableau : ${bracketError.message}` },
+      { status: 500 },
+    );
+  }
+  if (
+    bracket?.bracket_type !== 'double_elimination' &&
+    bracket?.bracket_data?.bracket_type !== 'double_elimination'
+  ) return null;
+
+  if (currentSlot.slot_status !== 'completed') {
+    return NextResponse.json(
+      { success: false, error: 'Le score doit être enregistré et le créneau clôturé avant la progression.' },
+      { status: 409 },
+    );
+  }
+
+  const bracketData = bracket.bracket_data;
+  if (!Array.isArray(bracketData?.rounds)) {
+    return NextResponse.json({ success: false, error: 'La structure du tableau est invalide.' }, { status: 422 });
+  }
+
+  const { data: bracketSlots, error: slotsError } = await supabase
+    .from('tatami_match_slots')
+    .select('id, match_id, red_athlete, blue_athlete, slot_status, tatami_number, scheduled_time, duration_minutes, notes')
+    .eq('competition_id', competitionId)
+    .eq('bracket_id', currentSlot.bracket_id);
+  if (slotsError) {
+    return NextResponse.json(
+      { success: false, error: `Impossible de lire les créneaux du tableau : ${slotsError.message}` },
+      { status: 500 },
+    );
+  }
+
+  const slotList = bracketSlots ?? [];
+  const slotIds = slotList.map(slot => slot.id);
+  const [scoreQuery, boutQuery] = slotIds.length
+    ? await Promise.all([
+        supabase.from('match_scores').select('id, winner_side').in('id', slotIds),
+        supabase.from('referee_bouts').select('id, winner').in('id', slotIds),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  if (scoreQuery.error && boutQuery.error) {
+    return NextResponse.json(
+      { success: false, error: 'Impossible de vérifier les résultats enregistrés pour ce tableau.' },
+      { status: 500 },
+    );
+  }
+
+  const winnerBySlotId = new Map<string, 'red' | 'blue'>();
+  for (const score of scoreQuery.data ?? []) {
+    if (score.winner_side === 'red' || score.winner_side === 'blue') {
+      winnerBySlotId.set(score.id, score.winner_side);
+    }
+  }
+  for (const bout of boutQuery.data ?? []) {
+    if (bout.winner === 'red' || bout.winner === 'blue') {
+      winnerBySlotId.set(bout.id, bout.winner);
+    }
+  }
+  const storedWinner = winnerBySlotId.get(currentSlot.id);
+  if (storedWinner !== winnerSide) {
+    return NextResponse.json(
+      { success: false, error: 'Le résultat transmis ne correspond pas au score enregistré.' },
+      { status: 409 },
+    );
+  }
+
+  const slotsByMatchId = new Map(slotList.map(slot => [slot.match_id, slot]));
+  const outcomes = {};
+  for (const slot of slotList) {
+    const result = winnerBySlotId.get(slot.id);
+    if (!result || !slot.match_id) continue;
+    outcomes[slot.match_id] = {
+      winner_side: result,
+      red_name: slot.red_athlete,
+      blue_name: slot.blue_athlete,
+    };
+  }
+
+  const progression = resolveBracketProgression(bracketData, outcomes);
+  let advancedMatches = 0;
+  let cancelledResets = 0;
+
+  for (const resolved of progression) {
+    const targetSlot = slotsByMatchId.get(resolved.match.match_id);
+    if (!targetSlot || targetSlot.slot_status === 'completed' || targetSlot.id === currentSlot.id) continue;
+
+    if (resolved.match.conditional_on_match_id && resolved.condition_known && !resolved.active) {
+      if (targetSlot.slot_status !== 'cancelled') {
+        const { error: cancelError } = await supabase
+          .from('tatami_match_slots')
+          .update({
+            slot_status: 'cancelled',
+            notes: 'Double élimination — finale de remise non requise',
+          })
+          .eq('id', targetSlot.id)
+          .eq('competition_id', competitionId)
+          .neq('slot_status', 'completed');
+        if (cancelError) {
+          return NextResponse.json(
+            { success: false, error: `Impossible de fermer la finale conditionnelle : ${cancelError.message}` },
+            { status: 500 },
+          );
+        }
+        cancelledResets += 1;
+      }
+      continue;
+    }
+
+    if (!resolved.active || !resolved.ready || !resolved.red || !resolved.blue) continue;
+    if (!isResolvedName(resolved.red.name) || !isResolvedName(resolved.blue.name)) continue;
+
+    const namesChanged =
+      targetSlot.red_athlete !== resolved.red.name ||
+      targetSlot.blue_athlete !== resolved.blue.name;
+    const needsActivation = targetSlot.slot_status === 'cancelled';
+    if (!namesChanged && !needsActivation) continue;
+
+    const schedule = needsActivation || !isResolvedName(targetSlot.red_athlete) || !isResolvedName(targetSlot.blue_athlete)
+      ? await nextProgressionSchedule(supabase, competitionId, resolved.red.name, resolved.blue.name)
+      : null;
+    const payload = {
+      red_athlete: resolved.red.name,
+      blue_athlete: resolved.blue.name,
+      slot_status: 'scheduled',
+      notes: 'Double élimination — participants confirmés par les résultats',
+      ...(schedule ? schedule : {}),
+    };
+    const { error: updateError } = await supabase
+      .from('tatami_match_slots')
+      .update(payload)
+      .eq('id', targetSlot.id)
+      .eq('competition_id', competitionId)
+      .eq('slot_status', targetSlot.slot_status);
+    if (updateError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible d’activer le match suivant : ${updateError.message}` },
+        { status: 500 },
+      );
+    }
+    advancedMatches += 1;
+  }
+
+  await supabase.from('competition_workflow_audit_log').insert({
+    competition_id: competitionId,
+    from_step: 'scoring',
+    to_step: 'scoring',
+    transitioned_by: userId,
+    transitioned_at: new Date().toISOString(),
+    notes: `Progression double élimination après ${currentSlot.match_id}`,
+    prerequisites_checked: {},
+    metadata: {
+      bracket_id: currentSlot.bracket_id,
+      match_id: currentSlot.match_id,
+      winner_side: winnerSide,
+      advanced_matches: advancedMatches,
+      cancelled_resets: cancelledResets,
+    },
+  });
+
+  return NextResponse.json({
+    success: true,
+    advanced: true,
+    match_id: currentSlot.match_id,
+    advanced_matches: advancedMatches,
+    cancelled_resets: cancelledResets,
+    message: advancedMatches > 0
+      ? `${advancedMatches} match(s) du tableau des gagnants/perdants mis à jour`
+      : 'Résultat enregistré; les prochains matchs restent en attente des résultats nécessaires',
+  });
+}
 
 /**
  * POST /api/competition/auto-advance-bracket
@@ -67,6 +334,15 @@ export async function POST(req: NextRequest) {
     if (authError || !user) {
       return NextResponse.json({ success: false, error: 'Non authentifié' }, { status: 401 });
     }
+
+    const doubleEliminationResponse = await advanceDoubleElimination(
+      supabase,
+      user.id,
+      competition_id,
+      bout_id,
+      winner,
+    );
+    if (doubleEliminationResponse) return doubleEliminationResponse;
 
     const winnerName = winner === 'red' ? red_athlete_name : blue_athlete_name;
     const loserName = winner === 'red' ? blue_athlete_name : red_athlete_name;
