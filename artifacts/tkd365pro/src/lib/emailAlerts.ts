@@ -633,7 +633,7 @@ export function alertEmailConfirmation(params: {
     memberRole: params.memberRole,
     verificationUrl: params.verificationUrl ?? getSiteUrl('/auth/callback'),
     ctaLabel: 'Confirmer mon adresse e-mail',
-    ctaUrl: params.verificationUrl ?? `${siteUrl}/auth/callback`,
+    ctaUrl: params.verificationUrl ?? getSiteUrl('/auth/callback'),
   } as any);
 }
 

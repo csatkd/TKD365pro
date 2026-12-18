@@ -48,6 +48,8 @@ export default function ClubAccessScanPage() {
   const { user, profile, loading: authLoading } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useClubGuard(CLUB_ONLY_ROLES);
   const supabase = createClient();
+  const userId = user?.id ?? null;
+  const hasUser = userId !== null;
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState('');
   const [manualToken, setManualToken] = useState('');
@@ -67,39 +69,42 @@ export default function ClubAccessScanPage() {
   const busyRef = useRef(false);
   const lastTokenRef = useRef({ token: '', at: 0 });
   const gateRef = useRef(gateName);
+  const sessionKey = `${userId ?? ''}:${profile?.clubId ?? ''}:${profile?.role ?? ''}`;
+  const sessionKeyRef = useRef(sessionKey);
   gateRef.current = gateName;
 
   const loadLogs = useCallback(async () => {
+    const requestSessionKey = sessionKeyRef.current;
     setLogsLoading(true);
     setLogsError('');
-    const { data, error } = await supabase
-      .from('club_member_access_badge_scans')
-      .select('id,holder_name,gate_name,decision,reason,scanned_at')
-      .order('scanned_at', { ascending: false })
-      .limit(15);
-    if (error) setLogsError(`Impossible de charger l’historique des scans : ${error.message}`);
-    else setLogs((data || []) as ScanLog[]);
-    setLogsLoading(false);
-  }, [supabase]);
-
-  useEffect(() => {
-    if (!authLoading && user) {
-      void loadLogs();
-      void (async () => {
-        if (profile?.clubId) {
-          const { data } = await supabase.from('clubs').select('name').eq('id', profile.clubId).maybeSingle();
-          setClubName(data?.name || '');
-        } else {
-          const { data } = await supabase.from('clubs').select('name').eq('created_by', user.id).limit(2);
-          if (data?.length === 1) setClubName(data[0].name);
-        }
-      })();
+    try {
+      const { data, error } = await supabase
+        .from('club_member_access_badge_scans')
+        .select('id,holder_name,gate_name,decision,reason,scanned_at')
+        .order('scanned_at', { ascending: false })
+        .limit(15);
+      if (sessionKeyRef.current !== requestSessionKey) return;
+      if (error) {
+        setLogs([]);
+        setLogsError(`Impossible de charger l’historique des scans : ${error.message}`);
+      } else {
+        setLogs((data || []) as ScanLog[]);
+      }
+    } catch (cause) {
+      if (sessionKeyRef.current !== requestSessionKey) return;
+      setLogs([]);
+      setLogsError(cause instanceof Error
+        ? `Impossible de charger l’historique des scans : ${cause.message}`
+        : 'Impossible de charger l’historique des scans.');
+    } finally {
+      if (sessionKeyRef.current === requestSessionKey) setLogsLoading(false);
     }
-  }, [authLoading, loadLogs, profile?.clubId, supabase, user]);
+  }, [supabase]);
 
   const validateAndRecord = useCallback(async (rawToken: string) => {
     const token = rawToken.trim();
     if (!token || busyRef.current) return;
+    const requestSessionKey = sessionKeyRef.current;
     const now = Date.now();
     if (lastTokenRef.current.token === token && now - lastTokenRef.current.at < 3500) return;
     busyRef.current = true;
@@ -111,6 +116,7 @@ export default function ClubAccessScanPage() {
         p_gate_name: gateRef.current.trim() || 'Entrée du club',
       });
       if (error) throw error;
+      if (sessionKeyRef.current !== requestSessionKey) return;
       const result = data as RpcResult;
       if (!result || !['granted', 'denied'].includes(result.decision)) {
         throw new Error('Le serveur a renvoyé une décision invalide.');
@@ -127,6 +133,7 @@ export default function ClubAccessScanPage() {
       });
       void loadLogs();
     } catch (cause) {
+      if (sessionKeyRef.current !== requestSessionKey) return;
       setOutcome({
         kind: 'error',
         title: 'Vérification impossible',
@@ -136,8 +143,10 @@ export default function ClubAccessScanPage() {
         scannedAt: new Date().toISOString(),
       });
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      if (sessionKeyRef.current === requestSessionKey) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   }, [loadLogs, supabase]);
 
@@ -180,19 +189,70 @@ export default function ClubAccessScanPage() {
     setCameraOn(false);
   }, []);
 
+  useEffect(() => {
+    if (sessionKeyRef.current === sessionKey) return;
+    sessionKeyRef.current = sessionKey;
+    stopCamera();
+    busyRef.current = false;
+    lastTokenRef.current = { token: '', at: 0 };
+    setBusy(false);
+    setCameraError('');
+    setManualToken('');
+    setOutcome(null);
+    setLogs([]);
+    setLogsError('');
+    setClubName('');
+    setLogsLoading(hasUser);
+  }, [hasUser, sessionKey, stopCamera]);
+
+  useEffect(() => {
+    if (authLoading || guardLoading) return;
+    if (!userId) {
+      setLogsLoading(false);
+      return;
+    }
+
+    const requestSessionKey = sessionKeyRef.current;
+    void loadLogs();
+    void (async () => {
+      try {
+        const result = profile?.clubId
+          ? await supabase.from('clubs').select('name').eq('id', profile.clubId).maybeSingle()
+          : await supabase.from('clubs').select('name').eq('created_by', userId).limit(2);
+        if (sessionKeyRef.current !== requestSessionKey) return;
+        if (result.error || !result.data) {
+          setClubName('');
+        } else {
+          setClubName(Array.isArray(result.data)
+            ? result.data.length === 1 ? result.data[0].name : ''
+            : result.data.name || '');
+        }
+      } catch {
+        if (sessionKeyRef.current !== requestSessionKey) return;
+        setClubName('');
+      }
+    })();
+  }, [authLoading, guardLoading, loadLogs, profile?.clubId, supabase, userId]);
+
   const startCamera = useCallback(async () => {
+    const requestSessionKey = sessionKeyRef.current;
+    let requestedStream: MediaStream | null = null;
     setCameraError('');
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError('La caméra nécessite un navigateur compatible et une connexion sécurisée (HTTPS).');
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      requestedStream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
       });
-      streamRef.current = stream;
-      const track = stream.getVideoTracks()[0];
+      if (sessionKeyRef.current !== requestSessionKey) {
+        requestedStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = requestedStream;
+      const track = requestedStream.getVideoTracks()[0];
       if (track) {
         const handleEnded = () => {
           stopCamera();
@@ -202,18 +262,25 @@ export default function ClubAccessScanPage() {
         trackEndedCleanupRef.current = () => track.removeEventListener('ended', handleEnded);
       }
       if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+        videoRef.current.srcObject = requestedStream;
         await videoRef.current.play();
+      }
+      if (sessionKeyRef.current !== requestSessionKey) {
+        if (streamRef.current === requestedStream) stopCamera();
+        return;
       }
       activeRef.current = true;
       setCameraOn(true);
       frameRef.current = requestAnimationFrame(scanFrame);
     } catch (cause) {
-      trackEndedCleanupRef.current?.();
-      trackEndedCleanupRef.current = null;
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-      if (videoRef.current) videoRef.current.srcObject = null;
+      if (requestedStream && streamRef.current === requestedStream) {
+        trackEndedCleanupRef.current?.();
+        trackEndedCleanupRef.current = null;
+        requestedStream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        if (videoRef.current?.srcObject === requestedStream) videoRef.current.srcObject = null;
+      }
+      if (sessionKeyRef.current !== requestSessionKey) return;
       const errorName = cause instanceof Error ? cause.name : '';
       setCameraError(errorName === 'NotAllowedError' || errorName === 'SecurityError'
         ? 'Accès caméra refusé. Autorisez la caméra ou saisissez le code du QR manuellement.'
