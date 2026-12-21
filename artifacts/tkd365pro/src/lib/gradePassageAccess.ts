@@ -43,6 +43,12 @@ const READ_ONLY_PERMISSIONS: GradePassagePermissions = {
   approvalLabel: 'Lecture seule',
 };
 
+const NO_ACCESS_PERMISSIONS: GradePassagePermissions = {
+  ...READ_ONLY_PERMISSIONS,
+  canView: false,
+  approvalLabel: 'Aucun accès',
+};
+
 export function getGradePassageRoleLabel(role: string | null | undefined, isSuperAdmin = false): GradePassageRoleLabel {
   if (isSuperAdmin || role === 'federation') return 'Fédération';
   return ROLE_LABELS[role ?? ''] ?? 'Arbitre';
@@ -128,6 +134,6 @@ export function getGradePassagePermissions(
         approvalLabel: 'Proposition coach',
       };
     default:
-      return READ_ONLY_PERMISSIONS;
+      return NO_ACCESS_PERMISSIONS;
   }
 }

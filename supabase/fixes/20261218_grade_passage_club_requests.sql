@@ -239,6 +239,8 @@ GRANT EXECUTE ON FUNCTION public.ap_grade_passage_current_club_id() TO authentic
 GRANT EXECUTE ON FUNCTION public.ap_can_review_grade_passages() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_grade_passage_request(UUID, public.belt_id, TEXT, TEXT) TO authenticated;
 
+ALTER TABLE public.grade_passages ENABLE ROW LEVEL SECURITY;
+
 DROP POLICY IF EXISTS "grade_passages_read_authenticated" ON public.grade_passages;
 DROP POLICY IF EXISTS "grade_passages_insert_staff" ON public.grade_passages;
 DROP POLICY IF EXISTS "grade_passages_update_staff" ON public.grade_passages;
