@@ -12,6 +12,10 @@ import { resolveBracketProgression } from "../../lib/api-zod/src/bracket-engine.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const drawPage = readFileSync(path.join(root, "artifacts/tkd365pro/src/app/tirages-au-sort/page.tsx"), "utf8");
+const tournamentBracketsPage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/tournament-brackets/page.tsx"),
+  "utf8",
+);
 const autoSeedRoute = readFileSync(
   path.join(root, "artifacts/api-server/src/legacy/routes/competition/auto-seed-brackets/route.ts"),
   "utf8",
@@ -177,4 +181,13 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(routeTable, /path: '\/competition\/auto-advance-bracket', mod: r3, policy: 'score_entry'/);
   assert.doesNotMatch(drawPage, /Ali Hassan|Club Olympique|function generateParticipants/);
   assert.match(drawPage, /\/api\/competition\/auto-seed-brackets/);
+});
+
+test("tournament bracket results load from persisted matches and only report success after database confirmation", () => {
+  assert.match(tournamentBracketsPage, /\.from\('kyorugi_matches'\)[\s\S]*?\.select\('id, competition_id, category_id/);
+  assert.match(tournamentBracketsPage, /\.from\('kyorugi_matches'\)[\s\S]*?\.update\(\{[\s\S]*?winner_side: updates\.winner_side/);
+  assert.match(tournamentBracketsPage, /\.eq\('competition_id', selectedCategory\.competition_id\)[\s\S]*?\.select\('id'\)[\s\S]*?\.maybeSingle\(\)/);
+  assert.match(tournamentBracketsPage, /if \(!data\) throw new Error/);
+  assert.match(tournamentBracketsPage, /canEdit=\{isSuperAdmin\}/);
+  assert.match(tournamentBracketsPage, /if \(!isSuperAdmin \|\| !selectedCategory\.competition_id\)/);
 });

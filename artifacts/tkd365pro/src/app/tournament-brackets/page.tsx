@@ -111,7 +111,7 @@ const regStatusConfig = {
 };
 
 // ─── Score Edit Modal ─────────────────────────────────────────────────────────
-function ScoreModal({ match, onSave, onClose }: { match: Match; onSave: (u: Partial<Match>) => void; onClose: () => void }) {
+function ScoreModal({ match, onSave, onClose }: { match: Match; onSave: (u: Partial<Match>) => Promise<boolean>; onClose: () => void }) {
   const [redScore, setRedScore] = useState(match.red_score);
   const [blueScore, setBlueScore] = useState(match.blue_score);
   const [redPen, setRedPen] = useState(match.red_penalties);
@@ -119,6 +119,25 @@ function ScoreModal({ match, onSave, onClose }: { match: Match; onSave: (u: Part
   const [winner, setWinner] = useState<'red' | 'blue' | null>(match.winner_side);
   const [method, setMethod] = useState(match.win_method || '');
   const [status, setStatus] = useState<MatchStatus>(match.match_status);
+  const [saving, setSaving] = useState(false);
+
+  const saveResult = async () => {
+    setSaving(true);
+    try {
+      const saved = await onSave({
+        red_score: redScore,
+        blue_score: blueScore,
+        red_penalties: redPen,
+        blue_penalties: bluePen,
+        winner_side: winner,
+        win_method: method,
+        match_status: status,
+      });
+      if (saved) onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -186,8 +205,8 @@ function ScoreModal({ match, onSave, onClose }: { match: Match; onSave: (u: Part
         </div>
         <div className="flex gap-3 px-6 py-4 border-t border-navy-100">
           <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-navy-200 text-navy-600 text-sm font-bold hover:bg-navy-50 transition-colors">Annuler</button>
-          <button onClick={() => { onSave({ red_score: redScore, blue_score: blueScore, red_penalties: redPen, blue_penalties: bluePen, winner_side: winner, win_method: method, match_status: status }); onClose(); }} className="flex-1 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-bold hover:bg-primary-700 transition-colors flex items-center justify-center gap-2">
-            <Save size={14} /> Enregistrer
+          <button onClick={saveResult} disabled={saving} className="flex-1 py-2.5 rounded-xl bg-primary-600 text-white text-sm font-bold hover:bg-primary-700 disabled:opacity-60 transition-colors flex items-center justify-center gap-2">
+            <Save size={14} /> {saving ? 'Enregistrement…' : 'Enregistrer'}
           </button>
         </div>
       </div>
@@ -234,7 +253,7 @@ function PoomsaeScoreModal({ entry, onSave, onClose }: { entry: PoomsaeScore; on
 }
 
 // ─── Bracket Visual ───────────────────────────────────────────────────────────
-function BracketVisual({ matches, onEditMatch }: { matches: Match[]; onEditMatch: (m: Match) => void }) {
+function BracketVisual({ matches, onEditMatch, canEdit = false }: { matches: Match[]; onEditMatch: (m: Match) => void; canEdit?: boolean }) {
   const rounds = Array.from(new Set(matches.map(m => m.round_name)));
 
   if (matches.length === 0) {
@@ -257,7 +276,7 @@ function BracketVisual({ matches, onEditMatch }: { matches: Match[]; onEditMatch
             </div>
             <div className="flex flex-col gap-3">
               {matches.filter(m => m.round_name === round).map(match => (
-                <div key={match.id} className={`bg-white border-2 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow cursor-pointer ${match.match_status === 'in_progress' ? 'border-orange-300' : match.match_status === 'completed' ? 'border-green-200' : 'border-navy-200'}`} onClick={() => onEditMatch(match)}>
+                <div key={match.id} className={`bg-white border-2 rounded-xl overflow-hidden shadow-sm transition-shadow ${canEdit ? 'hover:shadow-md cursor-pointer' : ''} ${match.match_status === 'in_progress' ? 'border-orange-300' : match.match_status === 'completed' ? 'border-green-200' : 'border-navy-200'}`} onClick={() => { if (canEdit) onEditMatch(match); }}>
                   {/* Match header */}
                   <div className="flex items-center justify-between px-3 py-1.5 bg-navy-50 border-b border-navy-100">
                     <span className="text-xs text-navy-500 font-semibold">Match #{match.match_number}</span>
@@ -315,7 +334,7 @@ function BracketVisual({ matches, onEditMatch }: { matches: Match[]; onEditMatch
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function TournamentBracketsPage() {
   useStaffGuard();
-  const { user } = useAuth();
+  const { user, isSuperAdmin } = useAuth();
   const { addToast, toasts, removeToast } = useToast();
   const [supabase] = useState(() => createClient());
 
@@ -347,6 +366,21 @@ export default function TournamentBracketsPage() {
         return;
       }
       const loadedCompetitions = (compData ?? []) as Competition[];
+      const { data: matchData, error: matchError } = loadedCompetitions.length
+        ? await supabase
+            .from('kyorugi_matches')
+            .select('id, competition_id, category_id, round_name, match_number, tatami, red_athlete_id, red_name, red_club, red_score, red_penalties, blue_athlete_id, blue_name, blue_club, blue_score, blue_penalties, winner_side, win_method, match_status')
+            .in('competition_id', loadedCompetitions.map(competition => competition.id))
+            .order('match_number', { ascending: true })
+        : { data: [], error: null };
+      if (matchError) {
+        setLoadError(true);
+        setCompetitions([]);
+        setCategories([]);
+        setSelectedCompetition(null);
+        setSelectedCategory(null);
+        return;
+      }
       const competitionTypes = new Map(loadedCompetitions.map((competition) => [competition.id, competition.comp_type]));
       const entriesByCategory = new Map<string, Athlete[]>();
       (entryData ?? []).forEach((entry: any) => {
@@ -379,7 +413,64 @@ export default function TournamentBracketsPage() {
           age_group: String(row.age_group ?? ''),
           weight_class: row.weight_class ?? row.weight_label ?? undefined,
           athletes: entriesByCategory.get(String(row.id)) ?? [],
-          matches: [],
+          matches: ((matchData ?? []) as Array<{
+            id: string;
+            category_id: string | null;
+            round_name: string | null;
+            match_number: number | null;
+            tatami: number | null;
+            red_athlete_id: string | null;
+            red_name: string | null;
+            red_club: string | null;
+            red_score: number | null;
+            red_penalties: number | null;
+            blue_athlete_id: string | null;
+            blue_name: string | null;
+            blue_club: string | null;
+            blue_score: number | null;
+            blue_penalties: number | null;
+            winner_side: string | null;
+            win_method: string | null;
+            match_status: string | null;
+          }>)
+            .filter(match => match.category_id === String(row.id))
+            .map(match => {
+              const athleteFromMatch = (id: string | null, name: string | null, club: string | null): Athlete | null => {
+                if (!name?.trim()) return null;
+                const registered = (entriesByCategory.get(String(row.id)) ?? []).find(athlete => athlete.id === id);
+                return registered ?? {
+                  id: id ?? `${match.id}:${name}`,
+                  name: name.trim(),
+                  club: club ?? '',
+                  belt_grade: '',
+                  gender: 'H',
+                  age_category: String(row.age_group ?? ''),
+                  category: String(row.name ?? ''),
+                  seed: 0,
+                  registration_status: 'confirmed',
+                };
+              };
+              const status = ['scheduled', 'in_progress', 'completed', 'cancelled'].includes(String(match.match_status))
+                ? match.match_status as MatchStatus
+                : 'scheduled';
+              return {
+                id: match.id,
+                round_name: match.round_name ?? '',
+                match_number: match.match_number ?? 0,
+                tatami: match.tatami ?? undefined,
+                red_athlete: athleteFromMatch(match.red_athlete_id, match.red_name, match.red_club),
+                blue_athlete: athleteFromMatch(match.blue_athlete_id, match.blue_name, match.blue_club),
+                red_score: Number(match.red_score ?? 0),
+                blue_score: Number(match.blue_score ?? 0),
+                red_penalties: Number(match.red_penalties ?? 0),
+                blue_penalties: Number(match.blue_penalties ?? 0),
+                winner_side: match.winner_side === 'red' || match.winner_side === 'blue' ? match.winner_side : null,
+                win_method: match.win_method ?? '',
+                match_status: status,
+                category: String(row.name ?? ''),
+                discipline,
+              } satisfies Match;
+            }),
           poomsae_scores: [],
           casse_scores: [],
           bracket_generated: false,
@@ -462,7 +553,58 @@ export default function TournamentBracketsPage() {
   };
 
   // Update match score
-  const handleSaveMatch = useCallback((matchId: string, updates: Partial<Match>) => {
+  const handleSaveMatch = useCallback(async (matchId: string, updates: Partial<Match>): Promise<boolean> => {
+    if (!isSuperAdmin || !selectedCategory.competition_id) {
+      addToast({ type: 'error', message: 'La saisie des résultats est réservée aux arbitres autorisés et aux super-administrateurs.' });
+      return false;
+    }
+    const payload = {
+      discipline: 'kyorugi',
+      match_id: matchId,
+      red_score: updates.red_score,
+      blue_score: updates.blue_score,
+      red_penalties: updates.red_penalties,
+      blue_penalties: updates.blue_penalties,
+      winner_side: updates.winner_side,
+      win_method: updates.win_method,
+      match_status: updates.match_status,
+    };
+    try {
+      const validationResponse = await fetch('/api/bracket/validate-result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const validation = await validationResponse.json().catch(() => null);
+      if (!validationResponse.ok || !validation?.valid) {
+        const firstError = Object.values(validation?.errors ?? {})[0];
+        throw new Error(typeof firstError === 'string' ? firstError : 'Le résultat ne respecte pas les règles de validation.');
+      }
+      const { data, error } = await supabase
+        .from('kyorugi_matches')
+        .update({
+          red_score: updates.red_score,
+          blue_score: updates.blue_score,
+          red_penalties: updates.red_penalties,
+          blue_penalties: updates.blue_penalties,
+          winner_side: updates.winner_side,
+          win_method: updates.win_method,
+          match_status: updates.match_status,
+        })
+        .eq('id', matchId)
+        .eq('competition_id', selectedCategory.competition_id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Le match a changé ou votre session ne permet pas d’enregistrer ce résultat.');
+    } catch (error) {
+      addToast({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Impossible d’enregistrer ce résultat.',
+      });
+      return false;
+    }
+
     setCategories(prev => prev.map(cat => {
       if (cat.id !== selectedCategory.id) return cat;
       return {
@@ -475,8 +617,9 @@ export default function TournamentBracketsPage() {
       matches: prev.matches.map(m => m.id === matchId ? { ...m, ...updates } : m),
     }) : prev);
     setLastUpdated(new Date());
-    addToast({ type: 'success', message: 'Résultat enregistré avec succès' });
-  }, [selectedCategory.id, addToast]);
+    addToast({ type: 'success', message: 'Résultat enregistré et confirmé par la base de données.' });
+    return true;
+  }, [selectedCategory.id, selectedCategory.competition_id, isSuperAdmin, supabase, addToast]);
 
   // Update poomsae score
   const handleSavePoomsae = useCallback((entryId: string, scores: number[]) => {
@@ -776,7 +919,7 @@ export default function TournamentBracketsPage() {
                       </div>
                     </div>
                     {selectedCategory.discipline === 'kyorugi' ? (
-                      <BracketVisual matches={selectedCategory.matches} onEditMatch={setEditingMatch} />
+                <BracketVisual matches={selectedCategory.matches} onEditMatch={setEditingMatch} canEdit={isSuperAdmin} />
                     ) : selectedCategory.discipline === 'poomsae' ? (
                       <div className="space-y-2">
                         {(selectedCategory.poomsae_scores || []).sort((a, b) => a.rank - b.rank).map(ps => (
