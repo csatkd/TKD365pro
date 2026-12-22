@@ -694,6 +694,7 @@ export default function MatchResultsPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <ExportShareButtons
                           title={`Résumé Matchs — ${selectedRound.category} · ${stageLabels[selectedRound.stage]}`}
+                          eventName={selectedComp?.name}
                           subtitle={`Compétition : ${selectedComp?.name ?? ''} · ${activeTab}`}
                           columns={matchSummaryColumns}
                           rows={matchSummaryExportRows}

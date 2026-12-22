@@ -357,17 +357,20 @@ async function exportMatchSheetToPDF(data: MatchSheetData) {
   doc.setFillColor(30, 58, 95);
   doc.rect(0, 0, pageW, 28, 'F');
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(14);
+  doc.setFontSize(7);
   doc.setFont('helvetica', 'bold');
-  doc.text('FEUILLE DE MATCH OFFICIELLE — KYORUGI', pageW / 2, 11, { align: 'center' });
+  doc.text('TKD365 pro', pageW / 2, 6, { align: 'center' });
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('FEUILLE DE MATCH OFFICIELLE — KYORUGI', pageW / 2, 13, { align: 'center' });
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
-  doc.text('Fédération de Taekwondo', pageW / 2, 17, { align: 'center' });
+  doc.text('Fédération de Taekwondo', pageW / 2, 19, { align: 'center' });
   doc.setFontSize(8);
   const compName = data.competition?.name || '___________________________';
   const venue = data.venue || data.competition?.city || '___________________________';
   const dateStr = data.date || new Date().toLocaleDateString('fr-FR');
-  doc.text(`${compName}  |  ${venue}  |  ${dateStr}`, pageW / 2, 23, { align: 'center' });
+  doc.text(`${compName}  |  ${venue}  |  ${dateStr}`, pageW / 2, 25, { align: 'center' });
 
   // ── Match info bar ──
   let y = 34;

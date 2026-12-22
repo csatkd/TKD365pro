@@ -133,6 +133,10 @@ async function generateCertificatePDF(data: CertificateData, branding: BrandingC
 
   // ── Header ──
   let y = 22;
+  doc.setTextColor(120, 120, 120);
+  doc.setFontSize(7);
+  doc.setFont('helvetica', 'bold');
+  doc.text(branding.logoText || 'TKD365 pro', pageW / 2, 13, { align: 'center' });
   doc.setTextColor(pr, pg, pb);
   doc.setFontSize(8);
   doc.setFont('helvetica', 'bold');

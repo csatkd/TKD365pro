@@ -39,6 +39,11 @@ export async function exportMatchResultsPDF(
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
   // Header
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.setFont('helvetica', 'bold');
+  doc.text('TKD365 pro — Document officiel', 14, 9);
+
   doc.setFontSize(18);
   doc.setTextColor(15, 23, 42); // navy-900
   doc.text(options.title, 14, 18);
@@ -118,6 +123,7 @@ export async function exportMatchResultsExcel(
   const XLSX = await import('xlsx');
 
   const wsData: (string | number)[][] = [
+    ['TKD365 pro — Document officiel'],
     [options.title],
     options.subtitle ? [options.subtitle] : [],
     options.competition ? [`Compétition : ${options.competition}`] : [],

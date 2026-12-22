@@ -126,11 +126,11 @@ function exportDesignationsPDF(assignments: Assignment[]) {
     `<tr><td>${a.arbitreName}</td><td>${a.arbitreGrade}</td><td>${a.competition}</td><td>${a.compDate}</td><td>${a.location}</td><td>${a.role}</td><td>${a.status}</td></tr>`
   ).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Désignations</title>
-  <style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px}h1{font-size:16px;margin-bottom:12px}
+  <style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px}.brand{color:#64748b;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}h1{font-size:16px;margin-bottom:12px}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:5px 8px;text-align:left}
   th{background:#1e3a5f;color:#fff}tr:nth-child(even){background:#f5f7fa}
   @media print{body{margin:0}}</style></head>
-  <body><h1>Liste des Désignations — ${new Date().toLocaleDateString('fr-FR')}</h1>
+  <body><div class="brand">TKD365 pro — Document officiel</div><h1>Liste des Désignations — ${new Date().toLocaleDateString('fr-FR')}</h1>
   <table><thead><tr><th>Arbitre</th><th>Grade</th><th>Compétition</th><th>Date</th><th>Lieu</th><th>Rôle</th><th>Statut</th></tr></thead>
   <tbody>${rows}</tbody></table></body></html>`;
   const win = window.open('', '_blank');

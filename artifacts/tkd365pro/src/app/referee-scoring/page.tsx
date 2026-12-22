@@ -117,7 +117,12 @@ const exportMatchResultsPDF = async (rows: MatchExportRow[], options: MatchExpor
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
   doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text('TKD365 pro — Document officiel', 14, 8);
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
+  doc.setTextColor(15, 23, 42);
   doc.text(options.title, 14, 14);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
@@ -136,9 +141,15 @@ const exportMatchResultsPDF = async (rows: MatchExportRow[], options: MatchExpor
   doc.save('resultats-combats.pdf');
 };
 
-const exportMatchResultsExcel = async (rows: MatchExportRow[]): Promise<void> => {
+const exportMatchResultsExcel = async (rows: MatchExportRow[], options: MatchExportOptions): Promise<void> => {
   const XLSX = await import('xlsx');
   const worksheet = XLSX.utils.aoa_to_sheet([
+    ['TKD365 pro — Document officiel'],
+    [options.title],
+    [options.subtitle],
+    [`Compétition : ${options.competition}`],
+    [`Exporté le : ${options.exportedAt}`],
+    [],
     MATCH_EXPORT_HEADERS,
     ...rows.map(matchExportCells),
   ]);
@@ -250,7 +261,7 @@ export default function RefereeScoringPage() {
         await exportMatchResultsPDF(rows, options);
         addToast({ type: 'success', message: 'Export PDF généré' });
       } else {
-        await exportMatchResultsExcel(rows);
+        await exportMatchResultsExcel(rows, options);
         addToast({ type: 'success', message: 'Export Excel généré' });
       }
     } catch (err) {

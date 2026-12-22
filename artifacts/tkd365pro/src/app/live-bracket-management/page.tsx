@@ -712,6 +712,7 @@ export default function LiveBracketManagementPage() {
 
         {/* Print header */}
         <div className="hidden print:block text-center py-4 border-b-2 border-navy-800 mb-4">
+          <p className="text-xs font-bold text-navy-500">TKD365 pro — Document officiel</p>
           <h1 className="text-xl font-black text-navy-900">Tableau de Gestion — {disc.label}</h1>
           {selectedComp && <p className="text-sm text-navy-600">{selectedComp.name}</p>}
         </div>

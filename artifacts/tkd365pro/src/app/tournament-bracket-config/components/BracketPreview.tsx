@@ -282,6 +282,11 @@ export default function BracketPreview({ config, competitionName, refreshKey = 0
         }
       `}</style>
 
+      <div className="hidden print:block text-center mb-3">
+        <p className="text-xs font-bold tracking-wide text-slate-500">TKD365 pro — Document officiel</p>
+        <p className="text-sm font-semibold text-slate-700">{competitionName}</p>
+      </div>
+
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 mb-5">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
           <div>

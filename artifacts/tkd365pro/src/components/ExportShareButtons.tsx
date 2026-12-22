@@ -19,6 +19,8 @@ export interface ExportShareButtonsProps {
   title: string;
   /** Optional subtitle / competition name */
   subtitle?: string;
+  /** Event or competition name shown separately in generated documents */
+  eventName?: string;
   /** Table columns definition */
   columns: ExportColumn[];
   /** Table rows data */
@@ -38,11 +40,13 @@ export interface ExportShareButtonsProps {
 function buildClipboardText(
   title: string,
   subtitle: string | undefined,
+  eventName: string | undefined,
   columns: ExportColumn[],
   rows: ExportRow[],
 ): string {
   const lines: string[] = [];
   lines.push(`=== ${title} ===`);
+  if (eventName) lines.push(`Événement : ${eventName}`);
   if (subtitle) lines.push(subtitle);
   lines.push(`Généré le : ${new Date().toLocaleString('fr-FR')}`);
   lines.push('');
@@ -66,6 +70,7 @@ function buildClipboardText(
 export default function ExportShareButtons({
   title,
   subtitle,
+  eventName,
   columns,
   rows,
   filename = 'export',
@@ -93,7 +98,7 @@ export default function ExportShareButtons({
 
       // ── Header bar ──
       doc.setFillColor(15, 23, 42);
-      doc.rect(0, 0, pageW, 36, 'F');
+      doc.rect(0, 0, pageW, eventName ? 44 : 36, 'F');
 
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(15);
@@ -104,10 +109,17 @@ export default function ExportShareButtons({
       doc.setFont('helvetica', 'normal');
       doc.text(title, 14, 21);
 
+      let headerContentY = 29;
+      if (eventName) {
+        doc.setFontSize(9);
+        doc.setTextColor(203, 213, 225);
+        doc.text(`Événement : ${eventName}`, 14, 29);
+        headerContentY = 37;
+      }
       if (subtitle) {
         doc.setFontSize(9);
         doc.setTextColor(148, 163, 184);
-        doc.text(subtitle, 14, 29);
+        doc.text(subtitle, 14, headerContentY);
       }
 
       // Date top-right
@@ -123,7 +135,7 @@ export default function ExportShareButtons({
 
       // ── Table ──
       autoTable(doc, {
-        startY: 44,
+        startY: eventName ? 50 : 44,
         head: [columns.map(c => c.header)],
         body: rows.map(row => columns.map(c => String(row[c.key] ?? '—'))),
         styles: { fontSize: 8, cellPadding: 2.5, textColor: [15, 23, 42] },
@@ -160,7 +172,7 @@ export default function ExportShareButtons({
     } finally {
       setPdfLoading(false);
     }
-  }, [pdfLoading, title, subtitle, columns, rows, filename, onEmptyRows]);
+  }, [pdfLoading, title, subtitle, eventName, columns, rows, filename, onEmptyRows]);
 
   // ── Copy to Clipboard ───────────────────────────────────────────────────────
   const handleCopy = useCallback(async () => {
@@ -170,14 +182,14 @@ export default function ExportShareButtons({
     }
     if (copied) return;
     try {
-      const text = buildClipboardText(title, subtitle, columns, rows);
+      const text = buildClipboardText(title, subtitle, eventName, columns, rows);
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch (err) {
       console.error('Clipboard error:', err);
     }
-  }, [copied, title, subtitle, columns, rows, onEmptyRows]);
+  }, [copied, title, subtitle, eventName, columns, rows, onEmptyRows]);
 
   // ── Styles ──────────────────────────────────────────────────────────────────
   const base =

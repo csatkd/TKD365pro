@@ -608,6 +608,7 @@ export default function BracketVisualEditorPage() {
             {session && (
               <ExportShareButtons
                 title={`Brackets — ${selectedCompData?.name ?? ''}`}
+                eventName={selectedCompData?.name}
                 subtitle={selectedCatData ? `Catégorie : ${selectedCatData.name}` : undefined}
                 columns={activeTab === 'matches' ? matchOrderColumns : ringColumns}
                 rows={activeTab === 'matches' ? matchOrderExportRows : ringExportRows}

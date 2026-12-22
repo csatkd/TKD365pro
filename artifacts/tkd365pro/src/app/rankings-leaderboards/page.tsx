@@ -342,6 +342,7 @@ export default function RankingsLeaderboardsPage() {
               </div>
               <ExportShareButtons
                 title="Classements Officiels — Palmarès"
+                eventName={competitions.find(c => c.id === selectedComp)?.name}
                 subtitle={competitions.find(c => c.id === selectedComp)?.name}
                 columns={leaderboardColumns}
                 rows={leaderboardExportRows}

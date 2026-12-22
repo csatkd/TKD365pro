@@ -181,6 +181,7 @@ export async function exportStandings(
 
   if (format === 'json') {
     const payload = {
+      application: 'TKD365 pro',
       exportedAt: new Date().toISOString(),
       competition: {
         name: meta.competitionName,
@@ -201,6 +202,7 @@ export async function exportStandings(
     const header = table.columns.map((c) => c.header);
     const body = table.rows.map((r) => table.columns.map((c) => r[c.key] ?? ''));
     const ws = XLSX.utils.aoa_to_sheet([
+      ['TKD365 pro — Document officiel'],
       [meta.competitionName],
       [table.title, `Exporté le ${new Date().toLocaleDateString('fr-FR')}`],
       [],

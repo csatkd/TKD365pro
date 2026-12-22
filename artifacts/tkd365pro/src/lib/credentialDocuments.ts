@@ -75,6 +75,7 @@ function renderLicenseCardSide(
   const gender = recipient.gender === 'M' ? 'Masculin' : recipient.gender === 'F' ? 'Féminin' : recipient.gender;
   const backDetails = [
     ['Club', recipient.club],
+    ['Événement', recipient.event],
     ['Discipline', recipient.discipline],
     ['Grade', recipient.belt_grade],
     ['Catégorie', recipient.category],
@@ -108,15 +109,16 @@ function renderLicenseCardSide(
         <span>${escapeHtml(recipient.discipline || 'Taekwondo')}</span>
         <span>${escapeHtml(recipient.belt_grade || recipient.category || '—')}</span>
         ${recipient.club && recipient.club !== '—' ? `<span>${escapeHtml(recipient.club)}</span>` : ''}
+        ${recipient.event && recipient.event !== '—' ? `<span>${escapeHtml(recipient.event)}</span>` : ''}
       </div>
     ` : `
       <div class="license-back-content">
         <div class="license-back-number">N° ${escapeHtml(recipient.license_number)}</div>
         <div class="license-back-grid">${detailRows}</div>
-        <p class="license-back-note">${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</p>
+        <p class="license-back-note">TKD365 pro · ${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</p>
       </div>
     `}
-    ${isFront ? `<div class="license-front-footer">${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</div>` : ''}
+    ${isFront ? `<div class="license-front-footer">TKD365 pro · ${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</div>` : ''}
   </section>`;
 }
 
@@ -145,6 +147,7 @@ function renderCredentialFace(
         ['Club', recipient.club],
         [isCertificate ? 'Événement' : 'Catégorie', isCertificate ? recipient.event : recipient.category],
         ...(isCertificate ? [['Date', recipient.date] as [string, string]] : []),
+        ...(!isCertificate && recipient.event && recipient.event !== '—' ? [['Événement', recipient.event] as [string, string]] : []),
       ];
   const detailRows = details
     .filter(([, value]) => Boolean(value && value !== '—'))
@@ -154,8 +157,10 @@ function renderCredentialFace(
   return `<section class="credential-page ${isBack ? 'credential-back' : ''}">
   <div class="accent-bar"></div>
   <div class="header">
+    <div class="product-brand">TKD365 pro</div>
     <div class="org-badge">TKD</div>
     <div class="org-name">${escapeHtml(template.header_text || COUNTRY_PROFILE.federation.name)}</div>
+    ${recipient.event && recipient.event !== '—' ? `<div class="event-brand">Événement : ${escapeHtml(recipient.event)}</div>` : ''}
     <div class="doc-type">${documentLabel(template.template_type)}${isDuplex ? ` — ${isFront ? 'RECTO' : 'VERSO'}` : ''}</div>
   </div>
   <div class="content">
@@ -204,8 +209,10 @@ function credentialStyles(template: CredentialDocumentTemplate): string {
     .credential-page:last-child { page-break-after: auto; }
     .accent-bar { height: ${isA4 ? '8px' : '5px'}; background: ${accentColor}; width: 100%; }
     .header { padding: ${isA4 ? '20px 30px 15px' : '12px 20px 10px'}; text-align: center; border-bottom: 1px solid ${accentColor}33; }
+    .product-brand { margin-bottom: 3px; color: #64748b; font: 700 ${isA4 ? '8px' : '6px'} Arial, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
     .org-badge { width: ${isA4 ? '40px' : '28px'}; height: ${isA4 ? '40px' : '28px'}; border-radius: 50%; background: ${accentColor}; color: white; display: inline-flex; align-items: center; justify-content: center; font-size: ${isA4 ? '11px' : '8px'}; font-weight: bold; margin-bottom: 6px; }
     .org-name { font-size: ${isA4 ? '11px' : '8px'}; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; color: ${accentColor}; }
+    .event-brand { margin-top: 2px; color: #334155; font-size: ${isA4 ? '9px' : '6px'}; font-weight: 700; }
     .doc-type { font-size: ${isA4 ? '9px' : '7px'}; text-transform: uppercase; letter-spacing: 2px; color: #6b7280; margin-top: 4px; }
     .content { padding: ${isA4 ? '30px' : '16px'}; display: flex; flex-direction: column; align-items: center; gap: ${isA4 ? '16px' : '10px'}; }
     .photo-box { width: ${isA4 ? '90px' : '60px'}; height: ${isA4 ? '110px' : '75px'}; border: 2px solid ${accentColor}; border-radius: 8px; background: #f3f4f6; display: flex; align-items: center; justify-content: center; color: #9ca3af; font-size: ${isA4 ? '32px' : '22px'}; }
