@@ -837,7 +837,7 @@ export default function LiveBracketManagementPage() {
                           <th className="px-4 py-2.5 text-left text-xs font-700 text-navy-500">Club</th>
                           <th className="px-4 py-2.5 text-left text-xs font-700 text-navy-500">Catégorie</th>
                           <th className="px-4 py-2.5 text-left text-xs font-700 text-navy-500">Poids</th>
-                          <th className="px-4 py-2.5 text-left text-xs font-700 text-navy-500">Grade</th>
+                          {discipline !== 'kyorugi' && <th className="px-4 py-2.5 text-left text-xs font-700 text-navy-500">Grade</th>}
                           <th className="px-4 py-2.5 text-left text-xs font-700 text-navy-500">Statut</th>
                         </tr>
                       </thead>
@@ -854,7 +854,7 @@ export default function LiveBracketManagementPage() {
                             <td className="px-4 py-3 text-navy-600">{a.club}</td>
                             <td className="px-4 py-3"><span className="px-2 py-0.5 rounded-full text-xs font-600 bg-navy-100 text-navy-600">{a.category}</span></td>
                             <td className="px-4 py-3 text-navy-600">{a.weight}kg</td>
-                            <td className="px-4 py-3 text-navy-600">{a.belt_grade}</td>
+                            {discipline !== 'kyorugi' && <td className="px-4 py-3 text-navy-600">{a.belt_grade}</td>}
                             <td className="px-4 py-3"><span className={`px-2 py-0.5 rounded-full text-xs font-600 ${regStatusConfig[a.registration_status].color}`}>{regStatusConfig[a.registration_status].label}</span></td>
                           </tr>
                         ))}

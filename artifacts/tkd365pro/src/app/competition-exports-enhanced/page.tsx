@@ -221,7 +221,12 @@ function buildSchedulePDF(comp: Competition, scheduleRows: ScheduleRow[]): strin
   </body></html>`;
 }
 
+function isKyorugiDiscipline(discipline: string | null | undefined): boolean {
+  return /kyorugi/i.test(discipline ?? '');
+}
+
 function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
+  const includeBelts = !isKyorugiDiscipline(comp.discipline);
   const grouped: Record<string, BracketRow[]> = {};
   bracketRows.forEach((b) => {
     if (!grouped[b.categorie]) grouped[b.categorie] = [];
@@ -231,17 +236,17 @@ function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
   const tables = Object.entries(grouped).map(([cat, matches]) => `
     <div class="section-title">${cat} — ${matches[0]?.discipline ?? ''}</div>
     <table>
-      <thead><tr><th>Tour</th><th>Match</th><th>Athlète 1 (Seed)</th><th>Club 1</th><th>Ceinture 1</th><th>Athlète 2 (Seed)</th><th>Club 2</th><th>Ceinture 2</th><th>Vainqueur</th></tr></thead>
+      <thead><tr>${['Tour', 'Match', 'Athlète 1 (Seed)', 'Club 1', ...(includeBelts ? ['Ceinture 1'] : []), 'Athlète 2 (Seed)', 'Club 2', ...(includeBelts ? ['Ceinture 2'] : []), 'Vainqueur'].map((header) => `<th>${header}</th>`).join('')}</tr></thead>
       <tbody>
         ${matches.map((m) => `<tr>
           <td><strong>${m.tour}</strong></td>
           <td>${m.match}</td>
           <td class="${m.vainqueur === m.athlete1.split(' (')[0] ? 'winner' : ''}">${m.athlete1}</td>
           <td style="color:#64748b;font-size:8px">${m.club1}</td>
-          <td>${m.ceinture1}</td>
+          ${includeBelts ? `<td>${m.ceinture1}</td>` : ''}
           <td class="${m.athlete2 === 'BYE' ? 'bye' : m.vainqueur === m.athlete2.split(' (')[0] ? 'winner' : ''}">${m.athlete2}</td>
           <td style="color:#64748b;font-size:8px">${m.club2}</td>
-          <td class="${m.ceinture2 === '—' ? 'bye' : ''}">${m.ceinture2}</td>
+          ${includeBelts ? `<td class="${m.ceinture2 === '—' ? 'bye' : ''}">${m.ceinture2}</td>` : ''}
           <td style="color:#166534;font-weight:600">${m.vainqueur}</td>
         </tr>`).join('')}
       </tbody>
@@ -261,7 +266,7 @@ function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
     ${kpis}
     ${tables}
     <div class="footer">
-      <div class="footer-left">${FED_BRAND.website}<br/>Brackets générés automatiquement — Seeding par grade & catégorie</div>
+      <div class="footer-left">${FED_BRAND.website}<br/>Brackets générés automatiquement — Seeding par ${includeBelts ? 'grade et catégorie' : 'catégorie'}</div>
       <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
@@ -269,6 +274,7 @@ function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
 }
 
 function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): string {
+  const includeBelts = !isKyorugiDiscipline(comp.discipline);
   const byCategory: Record<string, RankedRosterRow[]> = {};
   rosterRows.forEach((a) => {
     if (!byCategory[a.categorie]) byCategory[a.categorie] = [];
@@ -278,7 +284,7 @@ function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): strin
   const tables = Object.entries(byCategory).map(([cat, athletes]) => `
     <div class="section-title">${cat}</div>
     <table>
-      <thead><tr><th>#</th><th>Athlète</th><th>Licence</th><th>Club</th><th>Ligue</th><th>Ceinture</th><th>Points</th><th>V</th><th>D</th><th>Médaille</th></tr></thead>
+      <thead><tr>${['#', 'Athlète', 'Licence', 'Club', 'Ligue', ...(includeBelts ? ['Ceinture'] : []), 'Points', 'V', 'D', 'Médaille'].map((header) => `<th>${header}</th>`).join('')}</tr></thead>
       <tbody>
         ${athletes.sort((a, b) => a.rang - b.rang).map((a) => `<tr>
           <td><span class="rank-badge">${a.rang}</span></td>
@@ -286,7 +292,7 @@ function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): strin
           <td style="font-size:8px;color:#64748b">${a.licence}</td>
           <td style="font-size:8px">${a.club}</td>
           <td style="font-size:8px;color:#64748b">${a.ligue}</td>
-          <td>${a.ceinture}</td>
+          ${includeBelts ? `<td>${a.ceinture}</td>` : ''}
           <td style="font-weight:700;color:${FED_BRAND.color}">${a.points}</td>
           <td style="color:#166534;font-weight:600">${a.victoires}</td>
           <td style="color:#dc2626">${a.defaites}</td>
@@ -313,7 +319,7 @@ function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): strin
     ${kpis}
     ${tables}
     <div class="footer">
-      <div class="footer-left">${FED_BRAND.website}<br/>Classement officiel — Seeding par grade & catégorie</div>
+      <div class="footer-left">${FED_BRAND.website}<br/>Classement officiel — Seeding par ${includeBelts ? 'grade et catégorie' : 'catégorie'}</div>
       <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
@@ -400,7 +406,7 @@ function BracketPreview({ rows, failed, loading }: { rows: BracketRow[]; failed:
   );
 }
 
-function RosterPreview({ rows, failed, loading }: { rows: RankedRosterRow[]; failed: boolean; loading: boolean }) {
+function RosterPreview({ rows, failed, loading, includeBelts }: { rows: RankedRosterRow[]; failed: boolean; loading: boolean; includeBelts: boolean }) {
   if (loading) return <div className="py-10 text-center text-xs text-navy-400">Chargement du roster classé…</div>;
   if (failed) return <div className="py-10 text-center text-xs text-red-500">Impossible de charger le classement de cette compétition.</div>;
   if (rows.length === 0) return <div className="py-10 text-center text-xs text-navy-400">Aucun athlète classé pour cette compétition.</div>;
@@ -409,7 +415,7 @@ function RosterPreview({ rows, failed, loading }: { rows: RankedRosterRow[]; fai
       <table className="w-full text-xs">
         <thead>
           <tr className="bg-navy-800">
-            {['Rang', 'Athlète', 'Club', 'Catégorie', 'Ceinture', 'Points', 'V/D', 'Médaille'].map(h => (
+            {['Rang', 'Athlète', 'Club', 'Catégorie', ...(includeBelts ? ['Ceinture'] : []), 'Points', 'V/D', 'Médaille'].map(h => (
               <th key={h} className="text-left px-3 py-2.5 text-white font-600 whitespace-nowrap text-[11px] uppercase tracking-wide">{h}</th>
             ))}
           </tr>
@@ -423,7 +429,7 @@ function RosterPreview({ rows, failed, loading }: { rows: RankedRosterRow[]; fai
               <td className="px-3 py-2 text-navy-800 font-600 border-b border-navy-50">{a.athlete}</td>
               <td className="px-3 py-2 text-navy-500 border-b border-navy-50 text-[11px]">{a.club}</td>
               <td className="px-3 py-2 text-navy-700 border-b border-navy-50">{a.categorie}</td>
-              <td className="px-3 py-2 text-navy-700 border-b border-navy-50">{a.ceinture}</td>
+              {includeBelts && <td className="px-3 py-2 text-navy-700 border-b border-navy-50">{a.ceinture}</td>}
               <td className="px-3 py-2 font-700 text-primary-700 border-b border-navy-50">{a.points}</td>
               <td className="px-3 py-2 border-b border-navy-50">
                 <span className="text-emerald-700 font-600">{a.victoires}V</span>
@@ -934,7 +940,7 @@ export default function CompetitionExportsEnhancedPage() {
               </div>
               <div className="px-5 py-3 border-t border-navy-100 bg-navy-50/30 flex items-center gap-2">
                 <Shield size={12} className="text-navy-400 shrink-0" />
-                <p className="text-[11px] text-navy-400">Le PDF inclut : logo fédération, brackets par catégorie & discipline, seeds, ceintures, vainqueurs surlignés, QR code, tampon officiel FTT.</p>
+                <p className="text-[11px] text-navy-400">Le PDF inclut : logo fédération, brackets par catégorie et discipline, seeds{!isKyorugiDiscipline(selectedComp?.discipline) ? ', ceintures' : ''}, vainqueurs surlignés, QR code, tampon officiel FTT.</p>
               </div>
             </>
           )}
@@ -975,11 +981,16 @@ export default function CompetitionExportsEnhancedPage() {
                   <Star size={13} className="text-navy-400" />
                   <span className="text-xs font-600 text-navy-500 uppercase tracking-wide">Aperçu Roster Classé par Rang</span>
                 </div>
-                <RosterPreview rows={rosterRows ?? []} failed={rosterError} loading={loadingData} />
+                <RosterPreview
+                  rows={rosterRows ?? []}
+                  failed={rosterError}
+                  loading={loadingData}
+                  includeBelts={!isKyorugiDiscipline(selectedComp?.discipline)}
+                />
               </div>
               <div className="px-5 py-3 border-t border-navy-100 bg-navy-50/30 flex items-center gap-2">
                 <Shield size={12} className="text-navy-400 shrink-0" />
-                <p className="text-[11px] text-navy-400">Le PDF inclut : logo fédération, classement par catégorie, rang, licence, club, ligue, ceinture, points, victoires/défaites, médailles, QR code, tampon officiel FTT.</p>
+                <p className="text-[11px] text-navy-400">Le PDF inclut : logo fédération, classement par catégorie, rang, licence, club, ligue{!isKyorugiDiscipline(selectedComp?.discipline) ? ', ceinture' : ''}, points, victoires/défaites, médailles, QR code, tampon officiel FTT.</p>
               </div>
             </>
           )}
@@ -1037,7 +1048,7 @@ export default function CompetitionExportsEnhancedPage() {
                       desc: 'Tableaux d\'élimination par catégorie et discipline avec seeds et vainqueurs.',
                       color: 'border-purple-200 bg-purple-50',
                       badge: 'bg-purple-100 text-purple-700',
-                      items: [bracketError || bracketRows === null ? '— matchs' : `${bracketRows.length} matchs`, bracketError || bracketRows === null ? '— catégories' : `${[...new Set(bracketRows.map(b => b.categorie))].length} catégories`, 'Seeds & ceintures'],
+                      items: [bracketError || bracketRows === null ? '— matchs' : `${bracketRows.length} matchs`, bracketError || bracketRows === null ? '— catégories' : `${[...new Set(bracketRows.map(b => b.categorie))].length} catégories`, isKyorugiDiscipline(selectedComp?.discipline) ? 'Seeds' : 'Seeds & ceintures'],
                     },
                     {
                       icon: <Medal size={20} className="text-amber-600" />,

@@ -139,7 +139,7 @@ function generatePDFContent(
           <span style="font-weight:700;font-size:13px;">${g.category_name}</span>
           <span style="margin-left:auto;font-size:11px;opacity:0.7;">${g.discipline === 'Cassé' ? 'Casse' : g.discipline}</span>
           ${g.weight_category ? `<span style="font-size:11px;opacity:0.7;">· ${g.weight_category}</span>` : ''}
-          ${g.belt_grade ? `<span style="font-size:11px;opacity:0.7;">· ${g.belt_grade}</span>` : ''}
+          ${!/kyorugi/i.test(g.discipline) && g.belt_grade ? `<span style="font-size:11px;opacity:0.7;">· ${g.belt_grade}</span>` : ''}
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead>
@@ -475,9 +475,11 @@ export default function OfficialFinalStandingsPage() {
   // CSV Export
   const handleExportCSV = useCallback(() => {
     if (standings.length === 0) { addToast('Aucune donnée à exporter', 'error'); return; }
-    const headers = ['Discipline', 'Catégorie', 'Poids', 'Ceinture', 'Rang', 'Médaille', 'Athlète', 'Club', 'Score', 'Points'];
+    const kyorugiOnly = standings.length > 0 && standings.every((row) => /kyorugi/i.test(row.discipline));
+    const headers = ['Discipline', 'Catégorie', 'Poids', ...(!kyorugiOnly ? ['Ceinture'] : []), 'Rang', 'Médaille', 'Athlète', 'Club', 'Score', 'Points'];
     const rows = standings.map(r => [
-      r.discipline, r.category_name, r.weight_category ?? '', r.belt_grade ?? '',
+      r.discipline, r.category_name, r.weight_category ?? '',
+      ...(!kyorugiOnly ? [/kyorugi/i.test(r.discipline) ? '' : r.belt_grade ?? ''] : []),
       r.final_rank, r.medal ?? '', r.athlete_name, r.club_name,
       r.total_score ?? '', r.ranking_points_awarded,
     ]);

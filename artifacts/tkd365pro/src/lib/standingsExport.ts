@@ -44,7 +44,8 @@ function slugify(value: string): string {
 }
 
 function categoryLabel(s: ExportStanding): string {
-  return [s.category_name, s.weight_category, s.belt_grade].filter(Boolean).join(' · ');
+  const includeBelt = !/kyorugi/i.test(s.discipline);
+  return [s.category_name, s.weight_category, ...(includeBelt ? [s.belt_grade] : [])].filter(Boolean).join(' · ');
 }
 
 function buildTable(dataset: ExportDataset, standings: ExportStanding[]): TableData {

@@ -133,7 +133,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function printAthleteCards(roster: RosterEntry[], competition: string) {
+function printAthleteCards(roster: RosterEntry[], competition: string, includeBelt: boolean) {
   const cards = roster.map((a) => `
     <div class="card">
       <div class="card-header">
@@ -146,7 +146,7 @@ function printAthleteCards(roster: RosterEntry[], competition: string) {
         <div class="club">${a.club}</div>
         <div class="meta-row">
           <span class="badge cat">${a.category}</span>
-          <span class="badge belt">${a.belt}</span>
+          ${includeBelt ? `<span class="badge belt">${a.belt}</span>` : ''}
         </div>
         <div class="meta-row">
           <span class="label">Licence</span>
@@ -474,10 +474,11 @@ export default function CompetitionExportsPage() {
       const compName = filters.competition || 'Compétition TKD';
       const suffix = `_${filters.season.replace('-', '_')}`;
 
+      const hideBelts = filters.discipline.toLowerCase() === 'kyorugi';
       if (format === 'cards') {
-        printAthleteCards(data, compName);
+        printAthleteCards(data, compName, !hideBelts);
       } else {
-        const headers = ['#', 'Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Genre', 'Ceinture', 'Statut'];
+        const headers = ['#', 'Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Genre', ...(!hideBelts ? ['Ceinture'] : []), 'Statut'];
         const rows = data.map((r) => ({
           '#': r.num, 'Athlète': r.athlete, 'Licence': r.license, 'Club': r.club,
           'Ligue': r.ligue, 'Catégorie': r.category, 'Genre': r.gender,
@@ -606,6 +607,7 @@ export default function CompetitionExportsPage() {
   }, [fetchStandings, filters, toastSuccess, toastError, toastWarning]);
 
   const hasFilters = filters.competition || filters.discipline || filters.dateFrom || filters.dateTo;
+  const hideRosterBelts = filters.discipline.toLowerCase() === 'kyorugi';
 
   // ── Preview data ───────────────────────────────────────────────────────────
 
@@ -824,7 +826,7 @@ export default function CompetitionExportsPage() {
           <SectionCard
             icon={<Users size={20} className="text-primary-600" />}
             title="Effectif Compétition"
-            description="Liste complète des athlètes inscrits avec licence, club, ligue, catégorie, ceinture et statut d'approbation."
+            description={`Liste des athlètes inscrits avec licence, club, ligue, catégorie${hideRosterBelts ? '' : ', ceinture si applicable'} et statut d'approbation.`}
             accentClass="gradient-orange"
             badge="Rosters & Inscriptions"
             badgeColor="bg-primary-50 text-primary-700"
@@ -918,14 +920,14 @@ export default function CompetitionExportsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-navy-100">
-                    {['#', 'Athlète', 'Licence', 'Club', 'Catégorie', 'Ceinture', 'Statut'].map((h) => (
+                    {['#', 'Athlète', 'Licence', 'Club', 'Catégorie', ...(!hideRosterBelts ? ['Ceinture'] : []), 'Statut'].map((h) => (
                       <th key={h} className="text-left px-4 py-3 text-xs font-700 text-navy-500 uppercase tracking-wider whitespace-nowrap">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {previewRoster.length === 0 && (
-                    <tr><td colSpan={7} className="px-4 py-8 text-center text-xs text-navy-400">Aucune donnée disponible</td></tr>
+                    <tr><td colSpan={hideRosterBelts ? 6 : 7} className="px-4 py-8 text-center text-xs text-navy-400">Aucune donnée disponible</td></tr>
                   )}
                   {previewRoster.map((r) => (
                     <tr key={`${r.num}-${r.license}`} className="border-b border-navy-50 hover:bg-navy-50/50 transition-colors">
@@ -934,7 +936,7 @@ export default function CompetitionExportsPage() {
                       <td className="px-4 py-3 text-navy-500 font-mono text-xs">{r.license}</td>
                       <td className="px-4 py-3 text-navy-600">{r.club}</td>
                       <td className="px-4 py-3"><span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-xs font-600">{r.category}</span></td>
-                      <td className="px-4 py-3 text-navy-600 text-xs">{r.belt}</td>
+                      {!hideRosterBelts && <td className="px-4 py-3 text-navy-600 text-xs">{r.belt}</td>}
                       <td className="px-4 py-3">
                         <span className={`px-2 py-0.5 rounded-full text-xs font-600 ${r.status === 'Approuvé' ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>
                           {r.status}

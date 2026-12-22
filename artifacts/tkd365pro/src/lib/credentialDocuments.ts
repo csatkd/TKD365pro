@@ -72,12 +72,13 @@ function renderLicenseCardSide(
   side: 'front' | 'back',
 ): string {
   const isFront = side === 'front';
+  const isKyorugi = /kyorugi/i.test(recipient.discipline ?? '');
   const gender = recipient.gender === 'M' ? 'Masculin' : recipient.gender === 'F' ? 'Féminin' : recipient.gender;
   const backDetails = [
     ['Club', recipient.club],
     ['Événement', recipient.event],
     ['Discipline', recipient.discipline],
-    ['Grade', recipient.belt_grade],
+    ...(!isKyorugi ? [['Grade', recipient.belt_grade] as [string, string | null | undefined]] : []),
     ['Catégorie', recipient.category],
     ['Genre', gender],
     ['Émise le', recipient.date],
@@ -107,7 +108,7 @@ function renderLicenseCardSide(
       </div>
       <div class="license-front-meta">
         <span>${escapeHtml(recipient.discipline || 'Taekwondo')}</span>
-        <span>${escapeHtml(recipient.belt_grade || recipient.category || '—')}</span>
+        <span>${escapeHtml(isKyorugi ? recipient.category || '—' : recipient.belt_grade || recipient.category || '—')}</span>
         ${recipient.club && recipient.club !== '—' ? `<span>${escapeHtml(recipient.club)}</span>` : ''}
         ${recipient.event && recipient.event !== '—' ? `<span>${escapeHtml(recipient.event)}</span>` : ''}
       </div>

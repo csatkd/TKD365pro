@@ -106,6 +106,7 @@ const EMPTY_SLOT: Slot = { seed: null, name: 'BYE', club: '', isBye: true };
 
 export default function BracketPreview({ config, competitionName, refreshKey = 0 }: BracketPreviewProps) {
   const supabase = useMemo(() => createClient(), []);
+  const isKyorugi = /kyorugi/i.test(config.discipline);
   const [loading, setLoading] = useState(true);
   const [pools, setPools] = useState<PreviewPool[]>([]);
   const [seeds, setSeeds] = useState<PreviewSeed[]>([]);
@@ -353,7 +354,7 @@ export default function BracketPreview({ config, competitionName, refreshKey = 0
                             <div className="min-w-0">
                               <p className="font-semibold text-slate-800 truncate">{s.athlete_name}</p>
                               <p className="text-xs text-slate-400 truncate">
-                                {[s.athlete_club, s.belt_rank, s.weight_kg != null ? `${s.weight_kg} kg` : null].filter(Boolean).join(' · ')}
+                                {[s.athlete_club, ...(!isKyorugi ? [s.belt_rank] : []), s.weight_kg != null ? `${s.weight_kg} kg` : null].filter(Boolean).join(' · ')}
                               </p>
                             </div>
                           </li>
