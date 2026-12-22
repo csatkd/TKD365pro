@@ -79,42 +79,6 @@ const FALLBACK_LEADERBOARD: RankedAthlete[] = [
 { rank: 5, name: 'Traoré Mamadou', club: 'Académie TKD Cocody', category: '-58kg', points: 1620, gold: 4, silver: 3 }];
 
 
-const testimonials = [
-{
-  id: 't1',
-  name: 'Kouassi Yao Armand',
-  role: 'Champion National Kyorugi',
-  club: 'Club Olympique Abidjan',
-  belt: '2e Dan',
-  quote: 'La plateforme FITKD a transformé ma façon de suivre mes performances. Je peux analyser chaque combat, voir mes statistiques en temps réel et planifier mes entraînements avec mon coach depuis n\'importe où.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1aae76709-1778484084496.png",
-  alt: 'Portrait de Kouassi Yao Armand, champion national de taekwondo de Côte d\'Ivoire',
-  medals: '5 Or · 2 Argent'
-},
-{
-  id: 't2',
-  name: 'Diallo Fatoumata',
-  role: 'Athlète Nationale Poomsae',
-  club: 'Académie TKD Cocody',
-  belt: '3e Dan',
-  quote: 'Grâce à la gestion numérique des grades et des certifications FITKD, j\'ai pu suivre ma progression de ceinture blanche jusqu\'au 3e Dan avec tous mes résultats documentés. C\'est une vraie révolution pour le taekwondo ivoirien.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_1aae76709-1778484084496.png",
-  alt: 'Portrait de Diallo Fatoumata, athlète nationale ivoirienne de poomsae',
-  medals: '5 Or · 1 Argent'
-},
-{
-  id: 't3',
-  name: 'Coach Koné Drissa',
-  role: 'Directeur Technique National',
-  club: 'FITKD',
-  belt: '6e Dan',
-  quote: 'En tant que DTN de la FITKD, j\'ai maintenant une vue complète sur tous nos athlètes — leurs forces, leurs faiblesses, leur assiduité. La plateforme me permet de personnaliser chaque programme d\'entraînement pour représenter dignement la Côte d\'Ivoire.',
-  image: "https://img.rocket.new/generatedImages/rocket_gen_img_196ac41a9-1763291903162.png",
-  alt: 'Portrait du Coach Koné Drissa, Directeur Technique National de la FITKD',
-  medals: '15 ans d\'expérience'
-}];
-
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function FederationLandingPage() {
@@ -330,7 +294,6 @@ export default function FederationLandingPage() {
           <div className="hidden md:flex items-center gap-6">
             <a href="#events" className="text-sm font-500 text-slate-500 hover:text-orange-600 transition-colors">Événements</a>
             <a href="#leaderboard" className="text-sm font-500 text-slate-500 hover:text-orange-600 transition-colors">Classements</a>
-            <a href="#testimonials" className="text-sm font-500 text-slate-500 hover:text-orange-600 transition-colors">Témoignages</a>
             <a href="#join" className="text-sm font-500 text-slate-500 hover:text-orange-600 transition-colors">Rejoindre</a>
           </div>
           <div className="flex items-center gap-2">
@@ -525,35 +488,6 @@ export default function FederationLandingPage() {
                 Créer mon compte athlète <ArrowRight size={16} />
               </Link>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Testimonials ── */}
-      <section id="testimonials" className="py-14 sm:py-20 bg-slate-50">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="text-center mb-10">
-            <div className="text-xs font-700 text-teal-500 uppercase tracking-widest mb-2">Témoignages</div>
-            <h2 className="text-2xl sm:text-3xl font-800 text-slate-800">Ce que disent nos athlètes</h2>
-            <p className="text-slate-400 text-sm mt-2 max-w-md mx-auto">Des champions nationaux aux jeunes talents, ils font confiance à la plateforme</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {testimonials.map((t) =>
-          <div key={t.id} className="bg-white rounded-2xl border border-slate-100 p-6 hover:shadow-md transition-all duration-300 flex flex-col gap-4">
-                <div className="flex items-start gap-1 text-amber-400">
-                  {[...Array(5)].map((_, i) => <Star key={i} size={14} fill="currentColor" />)}
-                </div>
-                <p className="text-sm text-slate-600 leading-relaxed flex-1 italic">"{t.quote}"</p>
-                <div className="flex items-center gap-3 pt-2 border-t border-slate-50">
-                  <img src={t.image} alt={t.alt} className="w-10 h-10 rounded-full object-cover ring-2 ring-orange-100" />
-                  <div className="min-w-0">
-                    <div className="text-sm font-700 text-slate-800 truncate">{t.name}</div>
-                    <div className="text-xs text-slate-400 truncate">{t.role} · {t.belt}</div>
-                  </div>
-                  <span className="ml-auto text-xs font-600 text-orange-600 bg-orange-50 px-2 py-1 rounded-lg shrink-0">{t.medals}</span>
-                </div>
-              </div>
-          )}
           </div>
         </div>
       </section>
