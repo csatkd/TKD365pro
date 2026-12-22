@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FederationRole } from '@/contexts/AuthContext';
+import { ClubAssignmentCorrectionPanel } from '@/components/ClubAssignmentCorrections';
 import { Bell, Check, Archive, ArchiveRestore, Trophy, Swords, Shield, Star, Inbox, ChevronRight, Info, Users, Clock, TrendingUp, CreditCard, Target, Activity, Dumbbell, TrendingDown, ClipboardCheck, AlarmClock, CheckCircle2, AlertCircle, Wifi, WifiOff, Building2, Layers, Radio, AlertTriangle, CalendarDays, Award, BookOpen, UserCog, LayoutGrid, ArrowUpRight, ShieldAlert, Cpu, GitBranch,  } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -866,6 +867,8 @@ export default function NotificationHubPage() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {role === 'club' && <ClubAssignmentCorrectionPanel />}
+
         {/* System Alerts Banner */}
         {(viewMode === 'dashboard' || viewMode === 'system') && activeAlerts.length > 0 && (
           <div className="mb-6 space-y-3">

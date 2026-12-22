@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FederationRole } from '@/contexts/AuthContext';
+import { FederationClubAssignmentCorrectionQueue } from '@/components/ClubAssignmentCorrections';
 import { Users, Shield, Search, RefreshCw, X, Check, UserCheck, UserX, Plus, Edit3, Lock, Unlock, Key, Save, Building2, Trophy, BarChart3, FileText, Bell, Settings2, Database, ChevronDown, ChevronUp, AlertCircle, Eye, EyeOff, Mail, User, MoreVertical, CheckCircle2, XCircle, Crown, Briefcase, Sword, GraduationCap, Dumbbell, Globe } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -41,7 +42,7 @@ interface AccessOverride {
   createdAt: string;
 }
 
-type ViewMode = 'users' | 'create' | 'permissions' | 'clubs';
+type ViewMode = 'users' | 'create' | 'permissions' | 'clubs' | 'link-requests';
 type RoleFilter = 'all' | FederationRole;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -980,6 +981,7 @@ export default function FederationUserAdminPage() {
   const tabs: { key: ViewMode; label: string; icon: React.ReactNode }[] = [
     { key: 'users', label: 'Utilisateurs', icon: <Users size={14} /> },
     { key: 'clubs', label: 'Par Club', icon: <Building2 size={14} /> },
+    { key: 'link-requests', label: 'Signalements', icon: <AlertTriangle size={14} /> },
     { key: 'permissions', label: 'Permissions', icon: <Shield size={14} /> },
   ];
 
@@ -1037,12 +1039,12 @@ export default function FederationUserAdminPage() {
           <div className="px-4 pt-4 pb-0 border-b border-navy-100">
             <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
               {/* Tabs */}
-              <div className="flex items-center gap-1 bg-navy-50 rounded-xl p-1">
+              <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-navy-50 p-1">
                 {tabs.map((tab) => (
                   <button
                     key={tab.key}
                     onClick={() => setViewMode(tab.key)}
-                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-600 transition-all ${
+                      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-600 transition-all ${
                       viewMode === tab.key
                         ? 'bg-white text-navy-800 shadow-sm'
                         : 'text-navy-500 hover:text-navy-700'
@@ -1474,6 +1476,11 @@ export default function FederationUserAdminPage() {
                 </div>
               )}
             </div>
+          )}
+
+          {/* ── CLUB ASSIGNMENT CORRECTION REQUESTS ── */}
+          {viewMode === 'link-requests' && (
+            <FederationClubAssignmentCorrectionQueue />
           )}
         </div>
       </main>

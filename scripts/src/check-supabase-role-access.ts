@@ -2022,6 +2022,106 @@ SELECT CASE WHEN count(*) = 0 THEN 'PASS|legacy audit log insert rule for inacti
 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'audit_logs' AND policyname = 'audit_logs_staff_insert';
 
 RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT (public.submit_federal_club_assignment_correction(
+  'Mon compte semble rattaché au mauvais club depuis une mise à jour récente.'
+)->>'request_id') AS correction_request_id \gset
+SELECT set_config('test.correction_request_id', :'correction_request_id', true) AS setting \gset
+SELECT CASE WHEN club_id::text = :'club_a_id'
+  THEN 'PASS|club correction request leaves the account assignment unchanged'
+  ELSE 'FAIL|club correction request leaves the account assignment unchanged' END
+FROM public.user_profiles WHERE id = :'club_user_a1';
+SELECT (public.submit_federal_club_assignment_correction(
+  'Deuxième tentative pendant le traitement.'
+)->>'already_pending') AS correction_duplicate \gset
+SELECT CASE WHEN :'correction_duplicate' = 'true'
+  AND (SELECT count(*) FROM public.get_my_federal_club_assignment_corrections() WHERE status = 'pending') = 1
+  THEN 'PASS|club can have only one pending correction request'
+  ELSE 'FAIL|club can have only one pending correction request' END;
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|another account at the same club cannot read the request'
+  ELSE 'FAIL|another account at the same club cannot read the request' END
+FROM public.get_my_federal_club_assignment_corrections();
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM * FROM public.federal_club_assignment_correction_requests;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club account read correction request table directly'; END IF;
+END $$;
+SELECT 'PASS|club cannot read correction request records directly';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.federal_club_assignment_correction_requests
+    SET details = 'Modification interdite.'
+    WHERE id = current_setting('test.correction_request_id')::uuid;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club account modified a correction request'; END IF;
+END $$;
+SELECT 'PASS|club cannot modify correction request records directly';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.get_federation_club_assignment_corrections();
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Non-federation account listed correction requests'; END IF;
+END $$;
+SELECT 'PASS|non-federation account cannot list correction requests';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.resolve_federal_club_assignment_correction(
+      current_setting('test.correction_request_id')::uuid, 'confirmed', 'Vérifié.'
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club account resolved a correction request'; END IF;
+END $$;
+SELECT 'PASS|club account cannot resolve a correction request';
+
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|active federation can see the pending correction request'
+  ELSE 'FAIL|active federation can see the pending correction request' END
+FROM public.get_federation_club_assignment_corrections()
+WHERE id = :'correction_request_id';
+SELECT public.resolve_federal_club_assignment_correction(
+  :'correction_request_id', 'confirmed', 'Le rattachement actuel a été vérifié.'
+);
+RESET ROLE;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|federation resolution sends a notification to the club account'
+  ELSE 'FAIL|federation resolution sends a notification to the club account' END
+FROM public.notifications
+WHERE user_id = :'club_user_a1'
+  AND title = 'Réponse à votre signalement de rattachement'
+  AND message LIKE '%Le rattachement actuel a été vérifié.%'
+  AND action_url = '/notification-hub';
+SELECT CASE WHEN club_id::text = :'club_a_id'
+  THEN 'PASS|resolving a request does not change club access'
+  ELSE 'FAIL|resolving a request does not change club access' END
+FROM public.user_profiles WHERE id = :'club_user_a1';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|club account can read only its resolved decision'
+  ELSE 'FAIL|club account can read only its resolved decision' END
+FROM public.get_my_federal_club_assignment_corrections()
+WHERE status = 'resolved' AND decision = 'confirmed'
+  AND resolution_note = 'Le rattachement actuel a été vérifié.';
+
+RESET ROLE;
 ROLLBACK;
 `;
 
@@ -2063,6 +2163,12 @@ const publicClubActivityMigrationSql = publicClubActivityMigrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1")
   .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
+const clubAssignmentCorrectionMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261222_federal_club_assignment_corrections.sql", import.meta.url));
+const clubAssignmentCorrectionMigrationFile = readFileSync(clubAssignmentCorrectionMigrationPath, "utf8");
+const clubAssignmentCorrectionMigrationSql = clubAssignmentCorrectionMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1")
+  .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
 const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
 if (
   !migrationFile.match(/(^|\n)BEGIN;\s*/i)
@@ -2079,6 +2185,8 @@ if (
   || !clubActivityMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !publicClubActivityMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !publicClubActivityMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !clubAssignmentCorrectionMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !clubAssignmentCorrectionMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !testSql.includes(testIdentityMarker)
 ) {
   console.error("Could not prepare the access migrations for their rollback test.");
@@ -2086,7 +2194,7 @@ if (
 }
 const sql = testSql.replace(
   testIdentityMarker,
-  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n${clubActivityMigrationSql}\n${publicClubActivityMigrationSql}\n\n${testIdentityMarker}`,
+  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n${clubActivityMigrationSql}\n${publicClubActivityMigrationSql}\n${clubAssignmentCorrectionMigrationSql}\n\n${testIdentityMarker}`,
 );
 
 const result = spawnSync(
