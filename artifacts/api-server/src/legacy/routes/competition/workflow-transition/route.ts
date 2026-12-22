@@ -280,7 +280,20 @@ async function checkPrerequisites(
   if (targetPhase === 'results') {
     // Kyorugi bouts live in kyorugi_matches and scheduled tatami slots; Poomsae and
     // Casse bouts live in referee_bouts. Every one must be finished or cancelled.
-    const [kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen] = await Promise.all([
+    const [
+      kyorugiTotal,
+      kyorugiOpen,
+      slotsTotal,
+      slotsOpen,
+      boutsTotal,
+      boutsOpen,
+      kyorugiPairingsTotal,
+      kyorugiPairingsOpen,
+      poomsaePairingsTotal,
+      poomsaePairingsOpen,
+      cassePairingsTotal,
+      cassePairingsOpen,
+    ] = await Promise.all([
       countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)),
       countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
@@ -296,16 +309,37 @@ async function checkPrerequisites(
       countRows(supabase.from('referee_bouts').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
         .not('bout_status', 'in', FINISHED_SLOT_OR_BOUT_STATUSES)),
+      countRows(supabase.from('kyorugi_match_pairings').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase.from('kyorugi_match_pairings').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)')),
+      countRows(supabase.from('poomsae_match_pairings').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase.from('poomsae_match_pairings').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)')),
+      countRows(supabase.from('casse_match_pairings').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase.from('casse_match_pairings').select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)')),
     ]);
-    const readError = [kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen]
+    const readError = [
+      kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen,
+      kyorugiPairingsTotal, kyorugiPairingsOpen, poomsaePairingsTotal, poomsaePairingsOpen,
+      cassePairingsTotal, cassePairingsOpen,
+    ]
       .map(r => r.error)
       .find(Boolean);
 
     if (readError) {
       checks.push(failedRead('all_matches_scored', 'Tous les matchs scorés', 'les matchs', readError));
     } else {
-      const total = kyorugiTotal.count + slotsTotal.count + boutsTotal.count;
-      const open = kyorugiOpen.count + slotsOpen.count + boutsOpen.count;
+      const total = kyorugiTotal.count + slotsTotal.count + boutsTotal.count
+        + kyorugiPairingsTotal.count + poomsaePairingsTotal.count + cassePairingsTotal.count;
+      const open = kyorugiOpen.count + slotsOpen.count + boutsOpen.count
+        + kyorugiPairingsOpen.count + poomsaePairingsOpen.count + cassePairingsOpen.count;
       checks.push({
         key: 'all_matches_scored',
         label: 'Tous les matchs scorés',
@@ -313,8 +347,8 @@ async function checkPrerequisites(
         detail: total === 0
           ? 'Aucun match enregistré pour cette compétition'
           : open === 0
-            ? `${total} match(s) terminé(s) ou annulé(s)`
-            : `${open} match(s) non terminé(s) sur ${total}`,
+            ? 'Tous les matchs sont terminés ou annulés dans les tableaux de scores'
+            : `${open} enregistrement(s) de match non clos détecté(s) dans les tableaux de scores`,
       });
     }
   }
@@ -723,9 +757,17 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (updateError) {
+      const liveScoreConflict = ['23514', '55000'].includes(updateError.code)
+        || /score|combat|clôture|resultat|résultat/i.test(updateError.message ?? '');
       return NextResponse.json(
-        { success: false, error: 'Erreur lors de la mise à jour de l\'état workflow' },
-        { status: 500 }
+        {
+          success: false,
+          error: liveScoreConflict
+            ? updateError.message
+            : 'Erreur lors de la mise à jour de l\'état workflow',
+          ...(liveScoreConflict ? { code: 'LIVE_SCORE_CONFLICT' } : {}),
+        },
+        { status: liveScoreConflict ? 409 : 500 }
       );
     }
     if (!transitionedState) {

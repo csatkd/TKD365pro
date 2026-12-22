@@ -330,6 +330,15 @@ export function evaluateGuards(
       detail: `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} match(s) complété(s)`,
       blocking: true, // matches the server prerequisite: every bout must be finished or cancelled
     });
+    checks.push({
+      key: 'pairings_closed',
+      label: 'Tableaux de combat clôturés',
+      passed: (stats.unfinishedPairings ?? 0) === 0,
+      detail: (stats.unfinishedPairings ?? 0) === 0
+        ? 'Aucun tableau ne contient de combat ouvert'
+        : `${stats.unfinishedPairings} combat(s) restent ouverts dans les tableaux`,
+      blocking: true,
+    });
   }
 
   if (to === 'published') {
@@ -386,6 +395,7 @@ export interface CompetitionWorkflowStats {
   tatamiSlotsCount?: number;
   matchesTotal?: number;
   matchesCompleted?: number;
+  unfinishedPairings?: number;
   resultsPublished?: boolean;
   /** Kyorugi weigh-in stats — used for closed → draws guard */
   kyorugiAthletesTotal?: number;

@@ -959,6 +959,9 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         slotsOpen,
         boutsTotal,
         boutsOpen,
+        kyorugiPairingsOpen,
+        poomsaePairingsOpen,
+        cassePairingsOpen,
         compData,
         kyorugiTotal,
         kyorugiPending,
@@ -978,6 +981,9 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         countOf('tatami_match_slots').not('slot_status', 'in', '(completed,cancelled)'),
         countOf('referee_bouts'),
         countOf('referee_bouts').not('bout_status', 'in', '(completed,cancelled)'),
+        countOf('kyorugi_match_pairings').or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)'),
+        countOf('poomsae_match_pairings').or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)'),
+        countOf('casse_match_pairings').or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)'),
         supabase.from('competitions').select('registration_deadline').eq('id', compId).maybeSingle(),
         // Kyorugi weigh-in stats for closed → draws guard (approved entries only)
         approvedKyorugi(),
@@ -990,6 +996,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
       const firstError = [
         catCount, totalReg, approvedReg, pendingReg, pendingPublicPayments, legacyDraws, sessionDraws,
         kyorugiMatchesTotal, kyorugiMatchesOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen,
+        kyorugiPairingsOpen, poomsaePairingsOpen, cassePairingsOpen,
         compData, kyorugiTotal, kyorugiPending, kyorugiFailed, activeSlotsResult,
       ].map(r => r.error).find(Boolean);
 
@@ -1027,6 +1034,9 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         tatamiSlotsCount: activeSlots.length,
         matchesTotal,
         matchesCompleted: matchesTotal - matchesOpen,
+        unfinishedPairings: (kyorugiPairingsOpen.count ?? 0)
+          + (poomsaePairingsOpen.count ?? 0)
+          + (cassePairingsOpen.count ?? 0),
         resultsPublished: false,
         kyorugiAthletesTotal: kyorugiTotal.count ?? 0,
         kyorugiPendingWeighIn: kyorugiPending.count ?? 0,
@@ -1083,7 +1093,7 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
           setAutoTatamiResult(data.auto_tatami);
         }
         await loadWorkflowState(selectedCompId);
-      } else if (data.code === 'WORKFLOW_PHASE_CONFLICT') {
+      } else if (data.code === 'WORKFLOW_PHASE_CONFLICT' || data.code === 'LIVE_SCORE_CONFLICT') {
         setModal(null);
         await loadWorkflowState(selectedCompId);
         setToast({ type: 'error', msg: data.error ?? 'Le cycle a changé. L’état actuel a été rechargé.' });
