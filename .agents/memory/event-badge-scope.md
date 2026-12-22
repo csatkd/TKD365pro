@@ -14,3 +14,9 @@ Club membership access badges are a separate credential from event accreditation
 **Why:** the user requires clubs to manage their own member access cards independently from badges and accreditations issued for competitions, grade exams, and other events.
 
 **How to apply:** use a dedicated club-member badge data model and club-scoped scan flow. Keep event accreditation behavior and permissions unchanged.
+
+Keep club-activity attendance and competition/event check-in as separate workflows. A shared overview may be considered later, but it must not merge their underlying records, badge credentials, or access rules.
+
+**Why:** the user chose separate attendance paths for club activities and competitions/events.
+
+**How to apply:** extend each workflow independently; when adding QR attendance to club activities, use club-member badges and validate the member’s club and activity registration server-side.
