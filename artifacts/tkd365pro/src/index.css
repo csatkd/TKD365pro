@@ -323,7 +323,7 @@
 
   /* Mobile-first page padding */
   .page-container {
-    @apply max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16;
+    @apply max-w-screen-2xl mx-auto px-3 sm:px-4;
   }
 
   /* Responsive data row — stacks on mobile */
@@ -341,6 +341,22 @@
    * page gutters) and their immediate section stacks are affected; form controls,
    * cards, table rows, and component-internal spacing retain their original scale.
    */
+  .page-density-root [class*="max-w-"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root :is(main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > :where(div, main, section) > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]) {
+    padding-inline: 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .page-density-root [class*="max-w-"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root :is(main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > :where(div, main, section) > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]) {
+      padding-inline: 1rem;
+    }
+  }
+
   .page-density-root [class*="max-w-"][class*="px-"][class~="py-3"]:not([class*="rounded-"]):not([class*="fixed"]),
   .page-density-root > [class*="max-w-"][class*="px-"][class~="py-3"],
   .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-3"],
