@@ -10,6 +10,7 @@ import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { Calendar, Clock, CheckCircle2, AlertTriangle, Loader2, Plus, Trash2, Edit3, Save, X, RefreshCw, Search, Grid3X3, List, Shield, Play, Check,  } from 'lucide-react';
 import Link from '@/lib/next-compat/link';
+import { buildTatamiQueues } from '@/lib/tatamiQueue';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -84,6 +85,7 @@ interface MatchSlot {
   scheduled_time: string;
   duration_minutes: number;
   slot_status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+  called_at?: string | null;
   notes: string | null;
   created_at: string;
 }
@@ -480,21 +482,13 @@ export default function TatamiSchedulingPage() {
     setSavingSlot(false);
   };
 
-  // ── Update slot status ──
-  const updateSlotStatus = async (slotId: string, newStatus: MatchSlot['slot_status']) => {
-    const { error } = await supabase
-      .from('tatami_match_slots')
-      .update({ slot_status: newStatus, updated_at: new Date().toISOString() })
-      .eq('id', slotId);
-    if (error) addToast({ type: 'error', message: error.message });
-    else {
-      addToast({ type: 'success', message: `Statut mis à jour : ${STATUS_CONFIG[newStatus].label}` });
-      fetchMatchSlots(selectedCompId);
-    }
-  };
-
   // ── Delete slot ──
   const deleteSlot = async (slotId: string) => {
+    const slot = matchSlots.find(item => item.id === slotId);
+    if (slot?.slot_status === 'in_progress') {
+      addToast({ type: 'error', message: 'Un combat en cours ne peut pas être supprimé. Clôturez d’abord son résultat.' });
+      return;
+    }
     const { error } = await supabase
       .from('tatami_match_slots')
       .delete()
@@ -571,6 +565,7 @@ export default function TatamiSchedulingPage() {
     completed: matchSlots.filter(s => s.slot_status === 'completed').length,
     unscheduled: unscheduledMatches.length,
   };
+  const tatamiQueues = buildTatamiQueues(matchSlots);
 
   const formatTime = (iso: string) => {
     try { return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
@@ -680,6 +675,71 @@ export default function TatamiSchedulingPage() {
             </div>
           </div>
         </div>
+
+        {selectedCompId && tatamiQueues.length > 0 && (
+          <section className="rounded-xl border border-slate-200 bg-white p-4" aria-live="polite">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">Files de passage par tatami</h2>
+                <p className="text-xs text-slate-500">Le prochain combat suit l’horaire et les temps de récupération prévus.</p>
+              </div>
+              <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                {tatamiQueues.reduce((count, queue) => count + queue.waiting.length + Number(Boolean(queue.next)), 0)} combats en attente
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {tatamiQueues.map(queue => (
+                <article key={queue.tatamiNumber} className={`rounded-lg border p-3 ${queue.conflict ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-slate-50'}`}>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="font-bold text-slate-800">Tatami {queue.tatamiNumber}</h3>
+                    {queue.conflict ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                        <AlertTriangle className="h-3.5 w-3.5" /> Conflit
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-500">{queue.waiting.length + Number(Boolean(queue.next))} à venir</span>
+                    )}
+                  </div>
+                  {queue.conflict && (
+                    <p className="mb-2 text-xs font-medium text-red-700">Plusieurs combats actifs ou appels simultanés sont détectés. Vérifiez le tatami avant de poursuivre.</p>
+                  )}
+                  <div className="space-y-2">
+                    <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2">
+                      <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-700">En cours</div>
+                      {queue.active ? (
+                        <div className="mt-1 text-sm font-semibold text-slate-800">
+                          {queue.active.red_athlete} <span className="text-slate-400">—</span> {queue.active.blue_athlete}
+                          <div className="text-xs font-normal text-slate-600">{queue.active.category_name} · {queue.active.round_name}</div>
+                        </div>
+                      ) : <p className="mt-1 text-sm text-slate-500">Tatami libre</p>}
+                    </div>
+                    <div className={`rounded-md border p-2 ${queue.called ? 'border-amber-200 bg-amber-50' : 'border-blue-200 bg-blue-50'}`}>
+                      <div className={`text-[11px] font-bold uppercase tracking-wide ${queue.called ? 'text-amber-700' : 'text-blue-700'}`}>
+                        {queue.called ? 'Appel à confirmer' : 'Prochain planifié'}
+                      </div>
+                      {queue.next ? (
+                        <div className="mt-1 text-sm font-semibold text-slate-800">
+                          {queue.next.red_athlete} <span className="text-slate-400">—</span> {queue.next.blue_athlete}
+                          <div className="text-xs font-normal text-slate-600">
+                            {queue.next.category_name} · {queue.next.round_name} · {formatTime(queue.next.scheduled_time)}
+                          </div>
+                          {queue.called && (
+                            <div className="mt-1 text-xs font-semibold text-amber-700">En attente de confirmation par l’arbitre</div>
+                          )}
+                        </div>
+                      ) : <p className="mt-1 text-sm text-slate-500">Aucun combat restant</p>}
+                    </div>
+                    {queue.waiting.length > 0 && (
+                      <p className="text-xs text-slate-500">
+                        Puis {queue.waiting.length} combat{queue.waiting.length > 1 ? 's' : ''} dans la file
+                      </p>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── Workflow guard: block if enrollment/validation/draws not done ── */}
         {selectedCompId && workflowGuard.loading && (
@@ -896,16 +956,6 @@ export default function TatamiSchedulingPage() {
                                         <div className="text-xs text-gray-400 mt-1">{slot.duration_minutes} min</div>
                                       </div>
                                       <div className="flex flex-col gap-1 flex-shrink-0">
-                                        {slot.slot_status === 'scheduled' && (
-                                          <button onClick={() => updateSlotStatus(slot.id, 'in_progress')} className="p-1 text-amber-600 hover:bg-amber-50 rounded" title="Démarrer">
-                                            <Play className="w-3.5 h-3.5" />
-                                          </button>
-                                        )}
-                                        {slot.slot_status === 'in_progress' && (
-                                          <button onClick={() => updateSlotStatus(slot.id, 'completed')} className="p-1 text-emerald-600 hover:bg-emerald-50 rounded" title="Terminer">
-                                            <CheckCircle2 className="w-3.5 h-3.5" />
-                                          </button>
-                                        )}
                                         <button onClick={() => openEditModal(slot)} className="p-1 text-gray-500 hover:bg-gray-100 rounded" title="Modifier">
                                           <Edit3 className="w-3.5 h-3.5" />
                                         </button>
@@ -984,16 +1034,6 @@ export default function TatamiSchedulingPage() {
                                   </td>
                                   <td className="px-4 py-3">
                                     <div className="flex items-center justify-end gap-1">
-                                      {slot.slot_status === 'scheduled' && (
-                                        <button onClick={() => updateSlotStatus(slot.id, 'in_progress')} className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg" title="Démarrer">
-                                          <Play className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
-                                      {slot.slot_status === 'in_progress' && (
-                                        <button onClick={() => updateSlotStatus(slot.id, 'completed')} className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg" title="Terminer">
-                                          <CheckCircle2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
                                       <button onClick={() => openEditModal(slot)} className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-lg" title="Modifier">
                                         <Edit3 className="w-3.5 h-3.5" />
                                       </button>

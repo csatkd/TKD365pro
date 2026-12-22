@@ -28,6 +28,7 @@ interface TatamiSlot {
   round_name: string;
   scheduled_time: string;
   slot_status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+  called_at?: string | null;
 }
 
 interface RefereeBout {
@@ -247,13 +248,16 @@ export default function ArbiterTatamiScoringPage() {
   const [selectedComp, setSelectedComp] = useState('');
   const [tatamiSlots, setTatamiSlots] = useState<TatamiSlot[]>([]);
   const [activeBout, setActiveBout] = useState<RefereeBout | null>(null);
+  const [activeSlotId, setActiveSlotId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmingSlotId, setConfirmingSlotId] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [realtimePulse, setRealtimePulse] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [selectedTatami, setSelectedTatami] = useState<number | null>(null);
   const [filterTatami, setFilterTatami] = useState<number | 'all'>('all');
+  const [queueAutomationError, setQueueAutomationError] = useState('');
   // Mobile: show slot list or scoring panel
   const [mobileView, setMobileView] = useState<'list' | 'scoring'>('list');
 
@@ -272,6 +276,7 @@ export default function ArbiterTatamiScoringPage() {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const syncRef = useRef<NodeJS.Timeout | null>(null);
   const realtimeRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const autoOpeningSlotRef = useRef<string | null>(null);
 
   const userRole = profile?.role ?? 'arbitre';
   const perms = ROLE_PERMISSIONS[userRole] ?? ROLE_PERMISSIONS.arbitre;
@@ -291,6 +296,9 @@ export default function ArbiterTatamiScoringPage() {
   useEffect(() => {
     if (activeCompetition?.id && activeCompetition.id !== selectedComp) {
       setSelectedComp(activeCompetition.id);
+      setActiveBout(null);
+      setActiveSlotId(null);
+      autoOpeningSlotRef.current = null;
     }
   }, [activeCompetition]);
 
@@ -307,12 +315,11 @@ export default function ArbiterTatamiScoringPage() {
     let q = supabase.from('tatami_match_slots').select('*')
       .eq('competition_id', selectedComp)
       .order('tatami_number').order('scheduled_time');
-    if (filterTatami !== 'all') q = q.eq('tatami_number', filterTatami);
     const { data, error } = await q;
     if (error) addToast({ type: 'error', message: error.message });
     else setTatamiSlots((data as TatamiSlot[]) || []);
     setLoading(false);
-  }, [selectedComp, filterTatami]);
+  }, [selectedComp]);
 
   useEffect(() => { fetchSlots(); }, [fetchSlots]);
 
@@ -385,6 +392,45 @@ export default function ArbiterTatamiScoringPage() {
     return () => { supabase.removeChannel(ch); };
   }, [selectedComp, activeBout?.id, isRunning]);
 
+  // Keep the queue moving when a planned time arrives, even if no score was just submitted.
+  const queueTatamiKey = [...new Set(tatamiSlots.map(slot => slot.tatami_number))]
+    .sort((a, b) => a - b)
+    .join(',');
+  useEffect(() => {
+    if (!selectedComp || !user?.id || !isOnline || !queueTatamiKey) return;
+    let cancelled = false;
+    let disabledAfterError = false;
+    const tatamiNumbers = queueTatamiKey.split(',').map(Number).filter(Number.isFinite);
+    const advanceDueQueues = async () => {
+      if (cancelled || disabledAfterError) return;
+      for (const tatamiNumber of tatamiNumbers) {
+        const { error } = await supabase.rpc('call_next_tatami_match', {
+          p_competition_id: selectedComp,
+          p_tatami_number: tatamiNumber,
+        });
+        if (cancelled) return;
+        if (error) {
+          const isMissingMigration = error.code === '42883' || /call_next_tatami_match/i.test(error.message);
+          disabledAfterError = isMissingMigration || error.code === '42501';
+          setQueueAutomationError(isMissingMigration
+            ? 'Les appels à confirmer attendent l’application du correctif Supabase.'
+            : 'La file d’appels est indisponible pour ce compte ou cette compétition.');
+          return;
+        }
+      }
+      if (cancelled) return;
+      setQueueAutomationError('');
+      await fetchSlots();
+    };
+
+    void advanceDueQueues();
+    const interval = window.setInterval(() => { void advanceDueQueues(); }, 20_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [selectedComp, user?.id, isOnline, queueTatamiKey, fetchSlots]);
+
   // ─── Timer ───────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (isRunning) {
@@ -419,18 +465,50 @@ export default function ArbiterTatamiScoringPage() {
   }, [activeBout?.id, isRunning, localRed, localBlue, localRedGJ, localBlueGJ, localTime]);
 
   // ─── Open bout from slot ─────────────────────────────────────────────────────
-  const openSlotBout = async (slot: TatamiSlot) => {
+  const openSlotBout = async (slot: TatamiSlot): Promise<boolean> => {
     setSelectedTatami(slot.tatami_number);
-    const { data: existing } = await supabase.from('referee_bouts')
-      .select('*').eq('competition_id', selectedComp)
-      .eq('tatami_number', slot.tatami_number)
-      .eq('category_name', slot.category_name)
-      .in('bout_status', ['pending', 'in_progress', 'paused'])
-      .order('created_at', { ascending: false }).limit(1).single();
+    const boutClient = supabase.from('referee_bouts');
+    const { data: stableBout, error: stableBoutError } = await boutClient
+      .select('*')
+      .eq('id', slot.id)
+      .maybeSingle();
+    if (stableBoutError) {
+      addToast({ type: 'error', message: stableBoutError.message });
+      return false;
+    }
+
+    let existing = stableBout;
+    if (!existing) {
+      const { data: legacyBout, error: legacyBoutError } = await supabase.from('referee_bouts')
+        .select('*')
+        .eq('competition_id', slot.competition_id)
+        .eq('tatami_number', slot.tatami_number)
+        .eq('category_name', slot.category_name)
+        .eq('red_athlete_name', slot.red_athlete)
+        .eq('blue_athlete_name', slot.blue_athlete)
+        .in('bout_status', ['pending', 'in_progress', 'paused'])
+        .order('created_at', { ascending: false }).limit(1).maybeSingle();
+      if (legacyBoutError) {
+        addToast({ type: 'error', message: legacyBoutError.message });
+        return false;
+      }
+      existing = legacyBout;
+    }
 
     if (existing) {
       const b = existing as RefereeBout;
+      if (
+        b.competition_id !== slot.competition_id ||
+        b.tatami_number !== slot.tatami_number ||
+        b.red_athlete_name !== slot.red_athlete ||
+        b.blue_athlete_name !== slot.blue_athlete ||
+        (slot.slot_status === 'in_progress' && b.bout_status === 'completed')
+      ) {
+        addToast({ type: 'error', message: 'Le créneau et le score enregistré ne correspondent pas. Vérifiez ce combat avant de poursuivre.' });
+        return false;
+      }
       setActiveBout(b);
+      setActiveSlotId(slot.id);
       setLocalRed(b.red_score);
       setLocalBlue(b.blue_score);
       setLocalRedGJ(b.red_gam_jeom);
@@ -440,7 +518,8 @@ export default function ArbiterTatamiScoringPage() {
       setSelectedWinner(b.winner);
     } else {
       const payload = {
-        competition_id: selectedComp,
+        id: slot.id,
+        competition_id: slot.competition_id,
         bout_type: 'kyorugi' as const,
         bout_status: 'pending' as BoutStatus,
         tatami_number: slot.tatami_number,
@@ -460,9 +539,37 @@ export default function ArbiterTatamiScoringPage() {
         referee_name: userName,
       };
       const { data: created, error } = await supabase.from('referee_bouts').insert(payload).select().single();
-      if (error) { addToast({ type: 'error', message: error.message }); return; }
+      if (error) {
+        // Another referee screen may have opened the same stable slot at the same time.
+        const { data: racedBout } = await supabase.from('referee_bouts').select('*').eq('id', slot.id).maybeSingle();
+        if (!racedBout) {
+          addToast({ type: 'error', message: error.message });
+          return false;
+        }
+        const b = racedBout as RefereeBout;
+        if (
+          b.competition_id !== slot.competition_id ||
+          b.tatami_number !== slot.tatami_number ||
+          b.red_athlete_name !== slot.red_athlete ||
+          b.blue_athlete_name !== slot.blue_athlete
+        ) {
+          addToast({ type: 'error', message: 'Un conflit empêche d’ouvrir ce combat. Le créneau n’a pas été remplacé.' });
+          return false;
+        }
+        setActiveBout(b);
+        setActiveSlotId(slot.id);
+        setLocalRed(b.red_score); setLocalBlue(b.blue_score);
+        setLocalRedGJ(b.red_gam_jeom); setLocalBlueGJ(b.blue_gam_jeom);
+        setLocalTime(b.time_remaining_secs); setIsRunning(b.is_running);
+        setSelectedWinner(b.winner);
+        setDecisionNotes('');
+        setSelectedDecision('points');
+        setMobileView('scoring');
+        return true;
+      }
       const b = created as RefereeBout;
       setActiveBout(b);
+      setActiveSlotId(slot.id);
       setLocalRed(0); setLocalBlue(0); setLocalRedGJ(0); setLocalBlueGJ(0);
       setLocalTime(120); setIsRunning(false); setSelectedWinner('none');
     }
@@ -470,7 +577,63 @@ export default function ArbiterTatamiScoringPage() {
     setSelectedDecision('points');
     // On mobile, switch to scoring view after selecting a bout
     setMobileView('scoring');
+    return true;
   };
+
+  const confirmTatamiCall = async (slot: TatamiSlot) => {
+    if (userRole !== 'arbitre' && !profile?.isSuperAdmin) {
+      addToast({ type: 'error', message: 'Seul l’arbitre autorisé peut confirmer le départ.' });
+      return;
+    }
+    if (!slot.called_at || slot.slot_status !== 'scheduled') {
+      addToast({ type: 'error', message: 'Cet appel n’est plus en attente de confirmation.' });
+      await fetchSlots();
+      return;
+    }
+
+    setConfirmingSlotId(slot.id);
+    const { data, error } = await supabase.rpc('confirm_tatami_match_start', { p_slot_id: slot.id });
+    if (error) {
+      addToast({ type: 'error', message: error.message });
+      setConfirmingSlotId(null);
+      await fetchSlots();
+      return;
+    }
+    if (data !== slot.id) {
+      addToast({ type: 'error', message: 'Le créneau n’a pas été confirmé; vérifiez son état avant de poursuivre.' });
+      setConfirmingSlotId(null);
+      await fetchSlots();
+      return;
+    }
+
+    autoOpeningSlotRef.current = slot.id;
+    const opened = await openSlotBout({ ...slot, slot_status: 'in_progress' });
+    if (!opened) autoOpeningSlotRef.current = null;
+    setConfirmingSlotId(null);
+    await fetchSlots();
+  };
+
+  // Confirmation changes the slot to in-progress; only then does the scoring panel open.
+  useEffect(() => {
+    const activeTatamiNumbers = [...new Set(
+      tatamiSlots.filter(slot => slot.slot_status === 'in_progress').map(slot => slot.tatami_number),
+    )];
+    const tatamiToOpen = filterTatami !== 'all'
+      ? filterTatami
+      : selectedTatami ?? (activeTatamiNumbers.length === 1 ? activeTatamiNumbers[0] : null);
+    if (!tatamiToOpen) return;
+    const nextSlot = tatamiSlots.find(slot =>
+      slot.tatami_number === tatamiToOpen && slot.slot_status === 'in_progress',
+    );
+    if (!nextSlot || activeSlotId === nextSlot.id) return;
+    if (activeBout && activeBout.bout_status !== 'completed' && activeSlotId !== nextSlot.id) return;
+    if (autoOpeningSlotRef.current === nextSlot.id) return;
+
+    autoOpeningSlotRef.current = nextSlot.id;
+    void openSlotBout(nextSlot).then(opened => {
+      if (!opened) autoOpeningSlotRef.current = null;
+    });
+  }, [filterTatami, selectedTatami, tatamiSlots, activeSlotId, activeBout?.bout_status]);
 
   // ─── Score actions ───────────────────────────────────────────────────────────
   const adjustScore = (side: 'red' | 'blue', delta: number) => {
@@ -585,17 +748,37 @@ export default function ArbiterTatamiScoringPage() {
       notes: pendingSubmission.notes || null,
     }).select();
 
-    if (selectedComp) {
-      await supabase.from('tatami_match_slots')
+    let slotCompleted = false;
+    if (selectedComp && activeSlotId) {
+      const { data: completedSlot, error: slotError } = await supabase.from('tatami_match_slots')
         .update({ slot_status: 'completed' })
+        .eq('id', activeSlotId)
         .eq('competition_id', selectedComp)
-        .eq('tatami_number', activeBout.tatami_number)
-        .eq('category_name', activeBout.category_name ?? '')
-        .eq('slot_status', 'in_progress');
+        .eq('slot_status', 'in_progress')
+        .select('id')
+        .maybeSingle();
+      if (slotError) {
+        addToast({ type: 'error', message: `Le score est enregistré, mais la file du tatami n’a pas pu avancer : ${slotError.message}` });
+      } else if (completedSlot) {
+        slotCompleted = true;
+      } else {
+        const { data: slotState } = await supabase.from('tatami_match_slots')
+          .select('slot_status')
+          .eq('id', activeSlotId)
+          .eq('competition_id', selectedComp)
+          .maybeSingle();
+        slotCompleted = slotState?.slot_status === 'completed';
+        if (!slotCompleted) {
+          addToast({ type: 'error', message: 'Le score est enregistré, mais le créneau a changé en parallèle. Vérifiez le statut du combat avant de continuer.' });
+        }
+      }
+    } else if (selectedComp) {
+      addToast({ type: 'error', message: 'Le score est enregistré, mais le créneau du tatami n’est pas identifié; la file n’a pas avancé.' });
     }
 
     // ── Auto-advance winner through bracket ───────────────────────────────────
     if (
+      slotCompleted &&
       pendingSubmission.winner &&
       pendingSubmission.winner !== 'none' &&
       pendingSubmission.winner !== 'draw' &&
@@ -666,6 +849,7 @@ export default function ArbiterTatamiScoringPage() {
   const tatamiNumbers = [...new Set(tatamiSlots.map(s => s.tatami_number))].sort((a, b) => a - b);
   const filteredSlots = filterTatami === 'all' ? tatamiSlots : tatamiSlots.filter(s => s.tatami_number === filterTatami);
   const pendingSlots = tatamiSlots.filter(s => s.slot_status === 'scheduled').length;
+  const calledSlots = tatamiSlots.filter(s => s.slot_status === 'scheduled' && Boolean(s.called_at)).length;
   const inProgressSlots = tatamiSlots.filter(s => s.slot_status === 'in_progress').length;
   const completedSlots = tatamiSlots.filter(s => s.slot_status === 'completed').length;
 
@@ -750,7 +934,14 @@ export default function ArbiterTatamiScoringPage() {
                 {isOnline ? <Wifi size={11} /> : <WifiOff size={11} />}
                 {isOnline ? 'En ligne' : 'Hors-ligne'}
               </span>
-              <select value={selectedComp} onChange={e => { setSelectedComp(e.target.value); setActiveBout(null); setMobileView('list'); }}
+              <select value={selectedComp} onChange={e => {
+                setSelectedComp(e.target.value);
+                setActiveBout(null);
+                setActiveSlotId(null);
+                autoOpeningSlotRef.current = null;
+                setQueueAutomationError('');
+                setMobileView('list');
+              }}
                 className="px-3 py-2 rounded-xl border border-white/20 bg-white/10 text-white text-sm focus:outline-none min-w-[160px] sm:min-w-[180px] touch-manipulation">
                 <option value="">Sélectionner une compétition</option>
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-slate-800 bg-white">{c.name}</option>)}
@@ -761,9 +952,10 @@ export default function ArbiterTatamiScoringPage() {
 
           {/* KPI strip */}
           {selectedComp && (
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 mt-3 sm:mt-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 mt-3 sm:mt-4">
               {[
                 { label: 'Planifiés', value: pendingSlots, color: 'text-blue-300', bg: 'bg-blue-500/10 border-blue-500/20' },
+                { label: 'Appel à confirmer', value: calledSlots, color: 'text-amber-300', bg: 'bg-amber-500/10 border-amber-500/20' },
                 { label: 'En cours', value: inProgressSlots, color: 'text-green-300', bg: 'bg-green-500/10 border-green-500/20' },
                 { label: 'Terminés', value: completedSlots, color: 'text-slate-300', bg: 'bg-white/5 border-white/10' },
               ].map(kpi => (
@@ -772,6 +964,12 @@ export default function ArbiterTatamiScoringPage() {
                   <div className="text-xs text-white/40 mt-0.5">{kpi.label}</div>
                 </div>
               ))}
+            </div>
+          )}
+          {selectedComp && queueAutomationError && (
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+              <span>{queueAutomationError}</span>
             </div>
           )}
         </div>
@@ -845,7 +1043,8 @@ export default function ArbiterTatamiScoringPage() {
               )}
 
               {filteredSlots.map(slot => {
-                const isActive = activeBout?.tatami_number === slot.tatami_number && activeBout?.category_name === slot.category_name;
+                const isActive = activeSlotId === slot.id;
+                const isCalled = slot.slot_status === 'scheduled' && Boolean(slot.called_at);
                 const statusColors = {
                   scheduled: 'border-blue-500/30 bg-blue-500/5',
                   in_progress: 'border-green-500/40 bg-green-500/10',
@@ -854,17 +1053,26 @@ export default function ArbiterTatamiScoringPage() {
                 };
                 const statusLabels = { scheduled: 'Planifié', in_progress: 'En cours', completed: 'Terminé', cancelled: 'Annulé' };
                 const statusDot = { scheduled: 'bg-blue-400', in_progress: 'bg-green-400 animate-pulse', completed: 'bg-slate-400', cancelled: 'bg-red-400' };
+                const statusLabel = isCalled
+                  ? (confirmingSlotId === slot.id ? 'Confirmation…' : 'Appel à confirmer')
+                  : statusLabels[slot.slot_status];
 
                 return (
-                  <button key={slot.id} onClick={() => slot.slot_status !== 'cancelled' && openSlotBout(slot)}
-                    disabled={slot.slot_status === 'cancelled'}
-                    className={`w-full text-left rounded-2xl border p-4 transition-all active:scale-[0.98] touch-manipulation ${isActive ? 'border-amber-400/60 bg-amber-400/10 shadow-lg shadow-amber-500/10' : statusColors[slot.slot_status]} ${slot.slot_status === 'cancelled' ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                  <button key={slot.id} aria-label={isCalled ? `Confirmer le départ de ${slot.red_athlete} contre ${slot.blue_athlete}` : `${statusLabel} — ${slot.red_athlete} contre ${slot.blue_athlete}`} onClick={() => {
+                    if (isCalled) void confirmTatamiCall(slot);
+                    if (slot.slot_status === 'in_progress' || slot.slot_status === 'completed') void openSlotBout(slot);
+                    else if (!isCalled && slot.slot_status === 'scheduled') {
+                      addToast({ type: 'info', message: 'Ce combat reste dans la file jusqu’à son horaire et la fin de la récupération.' });
+                    }
+                  }}
+                    disabled={slot.slot_status === 'cancelled' || confirmingSlotId === slot.id}
+                    className={`w-full text-left rounded-2xl border p-4 transition-all active:scale-[0.98] touch-manipulation ${isActive ? 'border-amber-400/60 bg-amber-400/10 shadow-lg shadow-amber-500/10' : isCalled ? 'border-amber-400/50 bg-amber-400/10' : statusColors[slot.slot_status]} ${slot.slot_status === 'cancelled' ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-white/40 bg-white/10 px-2 py-0.5 rounded-lg">T{slot.tatami_number}</span>
                         <span className="flex items-center gap-1 text-xs font-semibold text-white/60">
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusDot[slot.slot_status]}`} />
-                          {statusLabels[slot.slot_status]}
+                          <span className={`w-1.5 h-1.5 rounded-full ${isCalled ? 'bg-amber-400 animate-pulse' : statusDot[slot.slot_status]}`} />
+                          {statusLabel}
                         </span>
                       </div>
                       {isActive && <span className="text-xs font-bold text-amber-400 flex items-center gap-1"><Target size={10} /> Actif</span>}
@@ -879,6 +1087,11 @@ export default function ArbiterTatamiScoringPage() {
                       <div className="flex items-center gap-1 mt-1.5 text-xs text-white/30">
                         <Clock size={10} />
                         {slot.scheduled_time}
+                      </div>
+                    )}
+                    {isCalled && (
+                      <div className="mt-2 rounded-lg border border-amber-400/20 bg-amber-400/10 px-2.5 py-2 text-xs font-semibold text-amber-200">
+                        Confirmez le départ pour ouvrir le combat. Le chronomètre reste arrêté jusqu’à votre action.
                       </div>
                     )}
                   </button>
