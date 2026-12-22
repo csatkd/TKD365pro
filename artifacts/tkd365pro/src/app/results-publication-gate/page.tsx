@@ -608,6 +608,10 @@ export default function ResultsPublicationGatePage() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || data?.success !== true || data?.to_phase !== 'published') {
+        if (res.status === 409) {
+          await fetchResults(selectedComp);
+          await fetchCompetitions();
+        }
         throw new Error(data?.error ?? data?.message ?? 'La transition officielle vers « Publié » a échoué.');
       }
 

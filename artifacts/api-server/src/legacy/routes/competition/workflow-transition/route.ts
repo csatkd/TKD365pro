@@ -700,37 +700,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Stamp final results before the phase transition. RLS keeps them hidden
-    // until the workflow reaches `published`, so a failed phase update cannot
-    // expose a partially published competition.
-    if (target_phase === 'published' && targetIdx > currentIdx) {
-      const { data: publishedRows, error: publishError } = await supabase
-        .from('competition_final_results')
-        .update({ publish_status: 'published' })
-        .eq('competition_id', competition_id)
-        .select('id');
-
-      if (publishError) {
-        return NextResponse.json(
-          { success: false, error: `Impossible de préparer les résultats officiels : ${publishError.message}` },
-          { status: 500 }
-        );
-      }
-      if (!publishedRows?.length) {
-        return NextResponse.json(
-          { success: false, error: 'Aucun résultat final n’a pu être préparé pour la publication officielle.' },
-          { status: 422 }
-        );
-      }
-    }
-
     // ── Mise à jour de l'état workflow ────────────────────────────────────────
     const newCompletedSteps = targetIdx > currentIdx
       ? [...new Set([...completedSteps, currentPhase])]
       : completedSteps.filter(s => PHASE_ORDER.indexOf(s) < targetIdx);
 
     const transitionedAt = new Date().toISOString();
-    const { error: updateError } = await supabase
+    // Compare-and-set the phase so two concurrent requests cannot both
+    // complete the same transition and dispatch duplicate lifecycle effects.
+    const { data: transitionedState, error: updateError } = await supabase
       .from('competition_workflow_states')
       .update({
         phase: target_phase,
@@ -739,13 +717,111 @@ export async function POST(req: NextRequest) {
         last_transition_by: user.id,
         notes: notes ?? null,
       })
-      .eq('id', workflowStateId);
+      .eq('id', workflowStateId)
+      .eq('phase', currentPhase)
+      .select('id')
+      .maybeSingle();
 
     if (updateError) {
       return NextResponse.json(
         { success: false, error: 'Erreur lors de la mise à jour de l\'état workflow' },
         { status: 500 }
       );
+    }
+    if (!transitionedState) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Le cycle de la compétition a changé pendant cette opération. Rechargez son état avant de réessayer.',
+          code: 'WORKFLOW_PHASE_CONFLICT',
+        },
+        { status: 409 }
+      );
+    }
+
+    const restoreWorkflowTransition = () => restoreUnauditedWorkflowTransition(supabase, {
+      stateId: workflowStateId!,
+      insertedByThisRequest: insertedWorkflowState,
+      transitionedAt,
+      targetPhase: target_phase,
+      previousState: workflowState
+        ? {
+            id: workflowState.id,
+            phase: workflowState.phase ?? 'draft',
+            completed_steps: workflowState.completed_steps ?? [],
+            last_transition_at: workflowState.last_transition_at ?? null,
+            last_transition_by: workflowState.last_transition_by ?? null,
+            notes: workflowState.notes ?? null,
+          }
+        : null,
+    });
+    let resultPublicationSnapshot: Array<{ id: string; publish_status: string | null }> = [];
+
+    // Mark results only after the phase changes: the database publication guard
+    // requires phase='published'. Public RLS still requires both conditions, so
+    // results stay hidden until this single update succeeds.
+    if (target_phase === 'published' && targetIdx > currentIdx) {
+      const { data: resultRows, error: resultReadError } = await supabase
+        .from('competition_final_results')
+        .select('id, publish_status')
+        .eq('competition_id', competition_id);
+
+      if (resultReadError || !resultRows?.length) {
+        const recovery = await restoreWorkflowTransition();
+        const detail = resultReadError?.message ?? 'Aucun résultat final enregistré';
+        return NextResponse.json(
+          {
+            success: false,
+            error: recovery.restored
+              ? `Impossible de vérifier les résultats officiels; la transition a été annulée. ${detail}`
+              : `Impossible de vérifier les résultats officiels et l’état du cycle doit être vérifié. ${detail}`,
+            transition_applied: recovery.restored ? false : null,
+            recovery: recovery.restored
+              ? { status: 'rolled_back' }
+              : {
+                  status: 'manual_action_required',
+                  phase_state: 'unknown',
+                  competition_id,
+                  previous_phase: currentPhase,
+                  attempted_phase: target_phase,
+                  detail: recovery.error,
+                },
+          },
+          { status: resultReadError ? 500 : 422 },
+        );
+      }
+      resultPublicationSnapshot = resultRows;
+
+      const { data: publishedRows, error: publishError } = await supabase
+        .from('competition_final_results')
+        .update({ publish_status: 'published' })
+        .eq('competition_id', competition_id)
+        .select('id');
+
+      if (publishError || !publishedRows?.length) {
+        const recovery = await restoreWorkflowTransition();
+        const detail = publishError?.message ?? 'Aucun résultat final n’a été mis à jour';
+        return NextResponse.json(
+          {
+            success: false,
+            error: recovery.restored
+              ? `Impossible de publier les résultats officiels; la transition a été annulée. ${detail}`
+              : `Impossible de publier les résultats officiels et l’état du cycle doit être vérifié. ${detail}`,
+            transition_applied: recovery.restored ? false : null,
+            recovery: recovery.restored
+              ? { status: 'rolled_back' }
+              : {
+                  status: 'manual_action_required',
+                  phase_state: 'unknown',
+                  competition_id,
+                  previous_phase: currentPhase,
+                  attempted_phase: target_phase,
+                  detail: recovery.error,
+                },
+          },
+          { status: publishError ? 500 : 422 },
+        );
+      }
     }
 
     // ── Journal d'audit ───────────────────────────────────────────────────────
@@ -778,32 +854,42 @@ export async function POST(req: NextRequest) {
     }
 
     if (auditError) {
-      const recovery = await restoreUnauditedWorkflowTransition(supabase, {
-        stateId: workflowStateId!,
-        insertedByThisRequest: insertedWorkflowState,
-        transitionedAt,
-        targetPhase: target_phase,
-        previousState: workflowState
-          ? {
-              id: workflowState.id,
-              phase: workflowState.phase ?? 'draft',
-              completed_steps: workflowState.completed_steps ?? [],
-              last_transition_at: workflowState.last_transition_at ?? null,
-              last_transition_by: workflowState.last_transition_by ?? null,
-              notes: workflowState.notes ?? null,
-            }
-          : null,
-      });
+      const recovery = await restoreWorkflowTransition();
+      let publicationRestoreError: string | null = null;
+      if (recovery.restored && resultPublicationSnapshot.length > 0) {
+        const statuses = new Map<string | null, string[]>();
+        for (const row of resultPublicationSnapshot) {
+          if (row.publish_status === 'published') continue;
+          const ids = statuses.get(row.publish_status) ?? [];
+          ids.push(row.id);
+          statuses.set(row.publish_status, ids);
+        }
+        for (const [status, ids] of statuses) {
+          let restoreQuery = supabase
+            .from('competition_final_results')
+            .update({ publish_status: status })
+            .in('id', ids);
+          restoreQuery = status === null
+            ? restoreQuery.is('publish_status', 'published')
+            : restoreQuery.eq('publish_status', 'published');
+          const { data: restoredRows, error: statusError } = await restoreQuery.select('id');
+          if (statusError || restoredRows?.length !== ids.length) {
+            publicationRestoreError = statusError?.message ?? 'Le statut de tous les résultats n’a pas été rétabli';
+            break;
+          }
+        }
+      }
+      const fullyRestored = recovery.restored && !publicationRestoreError;
 
       return NextResponse.json(
         {
           success: false,
-          error: recovery.restored
-            ? 'Le journal d’audit n’a pas été enregistré; la transition a été annulée.'
+          error: fullyRestored
+            ? 'Le journal d’audit n’a pas été enregistré; la transition et les statuts de publication ont été annulés.'
             : 'Le journal d’audit n’a pas été enregistré et l’état de la phase doit être vérifié.',
           audit_recorded: false,
-          transition_applied: recovery.restored ? false : null,
-          recovery: recovery.restored
+          transition_applied: fullyRestored ? false : null,
+          recovery: fullyRestored
             ? { status: 'rolled_back' }
             : {
                 status: 'manual_action_required',
@@ -811,7 +897,7 @@ export async function POST(req: NextRequest) {
                 competition_id,
                 previous_phase: currentPhase,
                 attempted_phase: target_phase,
-                detail: recovery.error,
+                detail: publicationRestoreError ?? recovery.error,
               },
         },
         { status: 500 },

@@ -1083,6 +1083,10 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
           setAutoTatamiResult(data.auto_tatami);
         }
         await loadWorkflowState(selectedCompId);
+      } else if (data.code === 'WORKFLOW_PHASE_CONFLICT') {
+        setModal(null);
+        await loadWorkflowState(selectedCompId);
+        setToast({ type: 'error', msg: data.error ?? 'Le cycle a changé. L’état actuel a été rechargé.' });
       } else {
         setToast({ type: 'error', msg: `❌ ${data.error ?? 'Erreur lors de la transition'}` });
       }
