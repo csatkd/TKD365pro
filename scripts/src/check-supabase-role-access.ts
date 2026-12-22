@@ -352,6 +352,10 @@ VALUES (:'club_a_id', 'RLS member A', :'athlete_user') RETURNING id AS member_a_
 INSERT INTO public.club_members (club_id, full_name) VALUES (:'club_b_id', 'RLS member B') RETURNING id AS member_b_id \gset
 INSERT INTO public.club_members (club_id, full_name, user_id)
 VALUES (:'club_a_id', 'RLS activity member B', :'club_user_a2') RETURNING id AS activity_member_b_id \gset
+SELECT COALESCE(NULLIF(lower(btrim(m.email)), ''), lower(btrim(u.email))) AS activity_member_b_email
+FROM public.club_members m
+LEFT JOIN auth.users u ON u.id = m.user_id
+WHERE m.id = :'activity_member_b_id' \gset
 INSERT INTO public.club_members (club_id, full_name)
 VALUES (:'club_a_id', 'RLS activity direct-write probe') RETURNING id AS activity_probe_member_id \gset
 INSERT INTO public.club_events (
@@ -363,6 +367,15 @@ VALUES (
   now() + interval '1 day', now() + interval '2 days', 'RLS test', 1, true
 ) RETURNING id AS club_activity_id \gset
 SELECT set_config('test.club_activity_id', :'club_activity_id', true) AS activity_setting \gset
+INSERT INTO public.club_events (
+  club_id, created_by, title, event_type, event_status, start_datetime, end_datetime,
+  location, registration_open
+)
+VALUES (
+  :'club_a_id', :'club_user_a1', 'RLS private club activity', 'autre', 'confirme',
+  now() + interval '1 day', now() + interval '2 days', 'RLS private test', true
+) RETURNING id AS private_club_activity_id \gset
+SELECT set_config('test.private_club_activity_id', :'private_club_activity_id', true) AS private_activity_setting \gset
 INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
 VALUES (:'club_a_id', :'plan_a_id', :'member_a_id', 'RLS-INV-A-' || gen_random_uuid(), current_date) RETURNING id AS invoice_a_id \gset
 INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
@@ -470,10 +483,127 @@ SELECT CASE WHEN public.cancel_club_event_registration(:'club_activity_id')->>'p
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
-SELECT CASE WHEN count(*) = 2 THEN 'PASS|club manager reads its activity registrations' ELSE 'FAIL|club manager reads its activity registrations' END
+UPDATE public.club_events
+SET event_status = 'confirme', registration_visibility = 'public', max_participants = 2
+WHERE id = :'club_activity_id';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|member status RPC returns only the signed-in member registration'
+  ELSE 'FAIL|member status RPC returns only the signed-in member registration' END
+FROM public.get_my_public_club_activity_registrations(ARRAY[:'club_activity_id'::uuid]);
+RESET ROLE;
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|public list includes a confirmed open club activity' ELSE 'FAIL|public list includes a confirmed open club activity' END
+FROM public.get_public_club_activities() WHERE id = :'club_activity_id';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|public list hides club-only activities' ELSE 'FAIL|public list hides club-only activities' END
+FROM public.get_public_club_activities() WHERE id = :'private_club_activity_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|public activity details omit participant contact fields' ELSE 'FAIL|public activity details omit participant contact fields' END
+FROM public.get_public_club_activities() activity
+WHERE id = :'club_activity_id'
+  AND NOT (to_jsonb(activity) ? 'email')
+  AND NOT (to_jsonb(activity) ? 'full_name')
+  AND NOT (to_jsonb(activity) ? 'phone');
+SELECT public.register_public_club_event_guest(
+  :'club_activity_id', 'RLS public guest A', 'rls-public-guest-a@example.invalid', NULL, NULL
+) AS activity_guest_a_result \gset
+SELECT (:'activity_guest_a_result'::jsonb->>'status') AS activity_guest_a_status \gset
+SELECT (:'activity_guest_a_result'::jsonb->>'cancel_token') AS activity_guest_a_token \gset
+SELECT CASE WHEN :'activity_guest_a_status' = 'inscrit' AND length(:'activity_guest_a_token') >= 32
+  THEN 'PASS|public guest receives a confirmed seat and private cancellation token'
+  ELSE 'FAIL|public guest receives a confirmed seat and private cancellation token' END;
+SELECT public.register_public_club_event_guest(
+  :'club_activity_id', 'RLS duplicate guest A', 'RLS-PUBLIC-GUEST-A@example.invalid', NULL, NULL
+) AS activity_guest_duplicate_result \gset
+SELECT CASE WHEN (:'activity_guest_duplicate_result'::jsonb->>'already_registered') = 'true'
+  THEN 'PASS|public guest duplicate email is rejected' ELSE 'FAIL|public guest duplicate email is rejected' END;
+SELECT public.register_public_club_event_guest(
+  :'club_activity_id', 'RLS member duplicate probe', :'activity_member_b_email', NULL, NULL
+) AS activity_member_duplicate_result \gset
+SELECT CASE WHEN (:'activity_member_duplicate_result'::jsonb->>'already_registered') = 'true'
+  THEN 'PASS|public guest cannot duplicate an active member email'
+  ELSE 'FAIL|public guest cannot duplicate an active member email' END;
+SELECT public.register_public_club_event_guest(
+  :'club_activity_id', 'RLS public guest B', 'rls-public-guest-b@example.invalid', NULL, 'Club invité'
+) AS activity_guest_b_result \gset
+SELECT (:'activity_guest_b_result'::jsonb->>'status') AS activity_guest_b_status \gset
+SELECT (:'activity_guest_b_result'::jsonb->>'cancel_token') AS activity_guest_b_token \gset
+SELECT CASE WHEN :'activity_guest_b_status' = 'liste_attente' AND length(:'activity_guest_b_token') >= 32
+  THEN 'PASS|public guests share the activity capacity and waitlist'
+  ELSE 'FAIL|public guests share the activity capacity and waitlist' END;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+UPDATE public.club_events SET registration_visibility = 'club' WHERE id = :'club_activity_id';
+RESET ROLE;
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|switching to club-only hides the activity from the public list'
+  ELSE 'FAIL|switching to club-only hides the activity from the public list' END
+FROM public.get_public_club_activities() WHERE id = :'club_activity_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|guest can still recover cancellation for a private activity'
+  ELSE 'FAIL|guest can still recover cancellation for a private activity' END
+FROM public.get_public_club_activity_guest_cancellation(
+  :'club_activity_id', :'activity_guest_a_token'
+);
+SELECT public.cancel_public_club_event_guest(:'club_activity_id', :'activity_guest_a_token')
+  AS activity_guest_cancel_result \gset
+SELECT CASE WHEN (:'activity_guest_cancel_result'::jsonb->>'promoted_from_waitlist') = 'true'
+  THEN 'PASS|guest cancellation promotes the next guest' ELSE 'FAIL|guest cancellation promotes the next guest' END;
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM id FROM public.club_event_registrations;
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous read private club activity registrations'; END IF;
+END $$;
+SELECT 'PASS|anonymous cannot read private activity registrations';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM * FROM public.get_my_public_club_activity_registrations(
+      ARRAY[current_setting('test.club_activity_id')::uuid]
+    );
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous queried a member registration'; END IF;
+END $$;
+SELECT 'PASS|anonymous cannot query member registration status';
+DO $$
+DECLARE blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.register_public_club_event_guest(
+      current_setting('test.private_club_activity_id')::uuid,
+      'RLS hidden event guest', 'rls-hidden-guest@example.invalid', NULL, NULL
+    );
+  EXCEPTION WHEN raise_exception THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous registered for a club-only activity'; END IF;
+END $$;
+SELECT 'PASS|anonymous cannot register for a club-only activity';
+RESET ROLE;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|guest waitlist promotion keeps the confirmed counter accurate'
+  ELSE 'FAIL|guest waitlist promotion keeps the confirmed counter accurate' END
+FROM public.club_events e
+JOIN public.club_event_registrations r ON r.event_id = e.id
+WHERE e.id = :'club_activity_id'
+  AND e.registered_count = 2
+  AND r.email = 'rls-public-guest-b@example.invalid'
+  AND r.status = 'inscrit'
+  AND r.club_name = 'Club invité'
+  AND r.user_id IS NULL
+  AND r.member_id IS NULL;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT CASE WHEN count(*) = 4 THEN 'PASS|club manager reads member and guest activity history' ELSE 'FAIL|club manager reads member and guest activity history' END
 FROM public.club_event_registrations WHERE event_id = :'club_activity_id';
-SELECT CASE WHEN count(*) = 1 THEN 'PASS|activity counter tracks confirmed registrations' ELSE 'FAIL|activity counter tracks confirmed registrations' END
-FROM public.club_events WHERE id = :'club_activity_id' AND registered_count = 1;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|activity counter tracks member and guest registrations' ELSE 'FAIL|activity counter tracks member and guest registrations' END
+FROM public.club_events WHERE id = :'club_activity_id' AND registered_count = 2;
 DO $$
 DECLARE
   blocked boolean := false;
@@ -1934,6 +2064,12 @@ const clubActivityMigrationSql = clubActivityMigrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1")
   .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
+const publicClubActivityMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261222_public_club_activity_registrations.sql", import.meta.url));
+const publicClubActivityMigrationFile = readFileSync(publicClubActivityMigrationPath, "utf8");
+const publicClubActivityMigrationSql = publicClubActivityMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1")
+  .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
 const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
 if (
   !migrationFile.match(/(^|\n)BEGIN;\s*/i)
@@ -1948,6 +2084,8 @@ if (
   || !clubMemberBadgeMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !clubActivityMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !clubActivityMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !publicClubActivityMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !publicClubActivityMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !testSql.includes(testIdentityMarker)
 ) {
   console.error("Could not prepare the access migrations for their rollback test.");
@@ -1955,7 +2093,7 @@ if (
 }
 const sql = testSql.replace(
   testIdentityMarker,
-  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n${clubActivityMigrationSql}\n\n${testIdentityMarker}`,
+  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n${clubActivityMigrationSql}\n${publicClubActivityMigrationSql}\n\n${testIdentityMarker}`,
 );
 
 const result = spawnSync(

@@ -34,6 +34,7 @@ interface ClubEvent {
   registered_count: number;
   registration_open: boolean;
   registration_deadline: string | null;
+  registration_visibility: 'club' | 'public';
   target_audience: string;
   registration_instructions: string | null;
   notes: string | null;
@@ -43,8 +44,12 @@ interface ClubEvent {
 interface ActivityRegistration {
   id: string;
   event_id: string;
-  member_id: string;
-  user_id: string;
+  member_id: string | null;
+  user_id: string | null;
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  club_name: string | null;
   status: RegistrationStatus;
   attendance_status: AttendanceStatus;
   created_at: string;
@@ -63,6 +68,7 @@ interface EventFormData {
   max_participants: string;
   registration_open: boolean;
   registration_deadline: string;
+  registration_visibility: 'club' | 'public';
   target_audience: string;
   registration_instructions: string;
   notes: string;
@@ -98,6 +104,7 @@ const defaultForm: EventFormData = {
   title: '', description: '', event_type: 'activite_communautaire', event_status: 'planifie',
   start_datetime: '', end_datetime: '', location: '', room: '', max_participants: '20',
   registration_open: true, registration_deadline: '', target_audience: 'Membres actifs du club',
+  registration_visibility: 'club',
   registration_instructions: '', notes: '',
 };
 
@@ -222,7 +229,7 @@ export default function ClubAgendaPage() {
     if (!quiet) setRegistrationsLoading(true);
     const { data, error } = await supabase
       .from('club_event_registrations')
-      .select('id,event_id,member_id,user_id,status,attendance_status,created_at,member:club_members(full_name,email)')
+      .select('id,event_id,member_id,user_id,full_name,email,phone,club_name,status,attendance_status,created_at,member:club_members(full_name,email)')
       .eq('event_id', eventId)
       .order('created_at', { ascending: true });
     if (selectedEventIdRef.current !== eventId || loadedUserId.current !== requestUserId) return;
@@ -299,6 +306,7 @@ export default function ClubAgendaPage() {
       room: ev.room || '', max_participants: String(ev.max_participants),
       registration_open: !!ev.registration_open,
       registration_deadline: ev.registration_deadline ? toLocalDateTimeInput(ev.registration_deadline) : '',
+      registration_visibility: ev.registration_visibility === 'public' ? 'public' : 'club',
       target_audience: ev.target_audience || 'Membres actifs du club',
       registration_instructions: ev.registration_instructions || '',
       notes: ev.notes || '',
@@ -336,6 +344,7 @@ export default function ClubAgendaPage() {
       max_participants: capacity,
       registration_open: ACTIVITY_TYPES.has(form.event_type) && form.registration_open,
       registration_deadline: form.registration_deadline ? new Date(form.registration_deadline).toISOString() : null,
+      registration_visibility: form.registration_visibility,
       target_audience: form.target_audience.trim() || 'Membres actifs du club',
       registration_instructions: form.registration_instructions.trim() || null,
       notes: form.notes || null,
@@ -637,12 +646,15 @@ export default function ClubAgendaPage() {
               {ACTIVITY_TYPES.has(selectedEvent.event_type) && (
                 <section className="rounded-xl border border-blue-100 bg-blue-50/70 p-4 space-y-2" data-testid={`section-activity-registration-${selectedEvent.id}`}>
                   <div className="flex items-center justify-between gap-3">
-                    <h4 className="font-semibold text-gray-900">Inscriptions des membres</h4>
+                    <h4 className="font-semibold text-gray-900">Inscriptions des participants</h4>
                     <span className={`rounded-full px-2 py-1 text-xs font-semibold ${registrationOpen ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
                       {registrationOpen ? 'Ouvertes' : 'Fermées'}
                     </span>
                   </div>
-                  <p className="text-sm text-gray-700">Public concerné dans le club : {selectedEvent.target_audience || 'Membres actifs du club'}</p>
+                  <p className="text-sm text-gray-700">
+                    {selectedEvent.registration_visibility === 'public' ? 'Activité ouverte au public.' : 'Activité réservée aux membres actifs du club.'}
+                    {' '}Public concerné : {selectedEvent.target_audience || 'Membres actifs du club'}
+                  </p>
                   {selectedEvent.registration_deadline && <p className="text-xs text-gray-600">Clôture : {formatDate(selectedEvent.registration_deadline)} à {formatTime(selectedEvent.registration_deadline)}</p>}
                   {selectedEvent.registration_instructions && <p className="text-sm text-gray-600">{selectedEvent.registration_instructions}</p>}
                   {(selectedEvent.registration_open || existingRegistration) && canRegister && (
@@ -683,7 +695,13 @@ export default function ClubAgendaPage() {
                       {registrations.filter(item => item.status !== 'annule').map(registration => (
                         <li key={registration.id} data-testid={`row-activity-registration-${registration.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 p-3">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-gray-900">{registration.member?.full_name || 'Membre du club'}</p>
+                            <p className="truncate text-sm font-medium text-gray-900">
+                              {registration.full_name || registration.member?.full_name || 'Membre du club'}
+                              {!registration.member_id && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700">Invité</span>}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {[registration.email || registration.member?.email, registration.phone, registration.club_name].filter(Boolean).join(' · ')}
+                            </p>
                             <p className="text-xs text-gray-500">
                               {registration.status === 'liste_attente' ? 'Liste d’attente' : 'Inscrit'}
                               {registration.attendance_status ? ` · ${registration.attendance_status === 'present' ? 'Présent' : 'Absent'}` : ''}
@@ -800,15 +818,35 @@ export default function ClubAgendaPage() {
                   <input type="checkbox" checked={form.registration_open}
                     onChange={e => setForm(f => ({ ...f, registration_open: e.target.checked }))}
                     data-testid="checkbox-activity-registration-open" className="mt-0.5 rounded border-gray-300 text-blue-600" />
-                  Ouvrir les inscriptions aux membres actifs du club
+                  Ouvrir les inscriptions
                 </label>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-medium text-gray-700">Qui peut s’inscrire ?</legend>
+                  <div className="space-y-2">
+                    <label className="flex items-start gap-3 rounded-lg border border-gray-100 p-3 text-sm text-gray-700">
+                      <input type="radio" name="activity-registration-visibility" value="club"
+                        checked={form.registration_visibility === 'club'}
+                        onChange={() => setForm(f => ({ ...f, registration_visibility: 'club' }))}
+                        data-testid="radio-activity-registration-club" className="mt-0.5 text-blue-600" />
+                      <span><strong className="block text-gray-900">Membres actifs du club</strong>Les inscriptions restent privées dans l’agenda du club.</span>
+                    </label>
+                    <label className="flex items-start gap-3 rounded-lg border border-gray-100 p-3 text-sm text-gray-700">
+                      <input type="radio" name="activity-registration-visibility" value="public"
+                        checked={form.registration_visibility === 'public'}
+                        onChange={() => setForm(f => ({ ...f, registration_visibility: 'public' }))}
+                        data-testid="radio-activity-registration-public" className="mt-0.5 text-blue-600" />
+                      <span><strong className="block text-gray-900">Ouvert au public</strong>Les personnes sans compte ni club peuvent s’inscrire.</span>
+                    </label>
+                  </div>
+                  <p className="mt-2 text-xs text-gray-500">Une activité n’apparaît sur la page publique que si son statut est « Confirmé ».</p>
+                </fieldset>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Public concerné</label>
                   <input value={form.target_audience} onChange={e => setForm(f => ({ ...f, target_audience: e.target.value }))}
                     data-testid="input-activity-audience" maxLength={120}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Ex. Athlètes et familles du club" />
-                  <p className="mt-1 text-xs text-gray-500">L’inscription reste réservée aux membres actifs du club, même si le public visé inclut leurs familles.</p>
+                  <p className="mt-1 text-xs text-gray-500">Indiquez à qui l’activité s’adresse; ce texte ne modifie pas les autorisations d’inscription.</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Clôture des inscriptions</label>

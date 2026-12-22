@@ -5,6 +5,9 @@ import test from "node:test";
 const root = new URL("../../", import.meta.url);
 const page = readFileSync(new URL("artifacts/tkd365pro/src/app/club-agenda/page.tsx", root), "utf8");
 const migration = readFileSync(new URL("supabase/fixes/20261221_club_activity_registrations.sql", root), "utf8");
+const publicMigration = readFileSync(new URL("supabase/fixes/20261222_public_club_activity_registrations.sql", root), "utf8");
+const publicPage = readFileSync(new URL("artifacts/tkd365pro/src/app/events-publics/page.tsx", root), "utf8");
+const publicComponent = readFileSync(new URL("artifacts/tkd365pro/src/components/PublicClubActivities.tsx", root), "utf8");
 
 test("activity registrations use their own club-scoped table and prevent duplicate member entries", () => {
   assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.club_event_registrations/);
@@ -55,4 +58,72 @@ test("agenda loads only one linked club and uses the dedicated registration RPCs
   assert.match(page, /Liste d’attente/);
   assert.match(page, /button-mark-present-/);
   assert.match(page, /button-mark-absent-/);
+});
+
+test("public publication stays separate from club-only and competition registration flows", () => {
+  assert.match(publicMigration, /registration_visibility text NOT NULL DEFAULT 'club'/);
+  assert.match(publicMigration, /registration_visibility IN \('club', 'public'\)/);
+  const publicListRpc = publicMigration.match(/CREATE OR REPLACE FUNCTION public\.get_public_club_activities[\s\S]*?\$\$;/)?.[0];
+  assert.ok(publicListRpc, "public activity list RPC exists");
+  assert.match(publicListRpc, /SECURITY DEFINER/);
+  assert.match(publicListRpc, /registration_visibility = 'public'/);
+  assert.match(publicListRpc, /event_status::text = 'confirme'/);
+  assert.doesNotMatch(publicListRpc, /email|full_name|phone/);
+  assert.match(publicMigration, /REVOKE ALL ON public\.club_event_guest_cancel_tokens FROM PUBLIC, anon, authenticated/);
+  assert.match(publicPage, /<PublicClubActivities \/>/);
+  assert.match(publicComponent, /rpc\('get_public_club_activities'\)/);
+  assert.match(publicComponent, /get_my_public_club_activity_registrations/);
+  assert.doesNotMatch(publicComponent, /\.from\('club_events'\)/);
+  assert.doesNotMatch(publicComponent, /\.from\('club_event_registrations'\)/);
+  assert.doesNotMatch(publicComponent, /\.from\('event_registrations'\)/);
+});
+
+test("guest signups validate eligibility, share capacity, prevent duplicates, and retain only a hashed cancel token", () => {
+  const guestRpc = publicMigration.match(/CREATE OR REPLACE FUNCTION public\.register_public_club_event_guest[\s\S]*?\$\$;/)?.[0];
+  assert.ok(guestRpc, "public guest registration RPC exists");
+  assert.match(guestRpc, /WHERE id = p_event_id\s+FOR UPDATE/);
+  assert.match(guestRpc, /registration_visibility <> 'public'/);
+  assert.match(guestRpc, /event_status::text <> 'confirme'/);
+  assert.match(guestRpc, /NOT v_event\.registration_open/);
+  assert.match(guestRpc, /registration_deadline/);
+  assert.match(guestRpc, /lower\(btrim\(r\.email\)\) = v_email/);
+  assert.match(guestRpc, /v_registered < v_event\.max_participants/);
+  assert.match(guestRpc, /v_full_name text := upper\(btrim/);
+  assert.match(guestRpc, /md5\(v_cancel_token\)/);
+  assert.doesNotMatch(guestRpc, /user_id\s*,/);
+  assert.match(publicMigration, /club_event_registrations_guest_email_active_uidx/);
+  assert.match(publicComponent, /p_full_name: fullName\.trim\(\)/);
+  assert.match(publicComponent, /p_email: email\.trim\(\)/);
+  assert.match(publicComponent, /window\.localStorage\.setItem/);
+});
+
+test("guest cancellation uses a private token and promotes the next eligible participant", () => {
+  const guestCancelRpc = publicMigration.match(/CREATE OR REPLACE FUNCTION public\.cancel_public_club_event_guest[\s\S]*?\$\$;/)?.[0];
+  assert.ok(guestCancelRpc, "guest cancellation RPC exists");
+  assert.match(guestCancelRpc, /FOR UPDATE OF r, t/);
+  assert.match(guestCancelRpc, /t\.token_hash = md5\(p_cancel_token\)/);
+  assert.match(guestCancelRpc, /LEFT JOIN public\.club_members m ON m\.id = r\.member_id/);
+  assert.match(guestCancelRpc, /r\.member_id IS NULL OR m\.member_status::text = 'actif'/);
+  assert.match(guestCancelRpc, /ORDER BY r\.created_at, r\.id/);
+  assert.match(guestCancelRpc, /SET status = 'inscrit'/);
+  assert.match(publicComponent, /cancel_public_club_event_guest/);
+  assert.match(publicComponent, /cancel_club_event_registration/);
+  const tokenLookupRpc = publicMigration.match(/CREATE OR REPLACE FUNCTION public\.get_public_club_activity_guest_cancellation[\s\S]*?\$\$;/)?.[0];
+  assert.ok(tokenLookupRpc, "guest cancellation recovery RPC exists");
+  assert.match(tokenLookupRpc, /t\.token_hash = md5\(p_cancel_token\)/);
+  assert.match(tokenLookupRpc, /r\.status IN \('inscrit', 'liste_attente'\)/);
+  assert.doesNotMatch(tokenLookupRpc, /email|full_name|phone/);
+  assert.match(publicComponent, /get_public_club_activity_guest_cancellation/);
+});
+
+test("club managers can choose public access and see guest contact snapshots privately", () => {
+  assert.match(page, /radio-activity-registration-public/);
+  assert.match(page, /registration_visibility: form\.registration_visibility/);
+  assert.match(page, /registration\.full_name \|\| registration\.member\?\.full_name/);
+  assert.match(page, /registration\.email \|\| registration\.member\?\.email/);
+  assert.match(page, /!registration\.member_id/);
+  assert.match(publicComponent, /un membre actif de/);
+  assert.match(publicComponent, /Comme invité/);
+  assert.match(publicComponent, /Club d’appartenance \(facultatif\)/);
+  assert.match(publicComponent, /Ce navigateur conserve le code nécessaire pour annuler/);
 });

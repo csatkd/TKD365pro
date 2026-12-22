@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSearchParams } from '@/lib/next-compat/navigation';
+import PublicClubActivities from '@/components/PublicClubActivities';
 import { Calendar, MapPin, Users, Search, X, Swords, Star, Layers, Clock, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, Send, User, Phone, Mail, Building2, Award, Filter, Eye, ArrowRight, CalendarDays, Info, GraduationCap, Tv, Trophy } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -859,6 +860,8 @@ export default function PublicEventsPage() {
       </div>
 
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-8">
+        <PublicClubActivities />
+
         {/* Search & Filters */}
         <div className="bg-white rounded-2xl border border-navy-100 card-shadow p-4 mb-8">
           <div className="flex flex-col sm:flex-row gap-3">
