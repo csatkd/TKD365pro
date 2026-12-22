@@ -308,7 +308,7 @@ export default function FederationLandingPage() {
       </nav>
 
       {/* ── Hero ── */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 py-16 sm:py-24">
+      <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 py-12 sm:py-16">
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-24 -right-24 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl" />
           <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl" />
@@ -344,7 +344,7 @@ export default function FederationLandingPage() {
       </section>
 
       {/* ── Social Proof Stats ── */}
-      <section className="bg-white border-b border-slate-100 py-10">
+      <section className="bg-white border-b border-slate-100 py-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
             {statsConfig.map((s) => {const IconComponent = s.icon;return <div key={s.label} className="text-center">
@@ -359,7 +359,7 @@ export default function FederationLandingPage() {
       </section>
 
       {/* ── Events ── */}
-      <section id="events" className="py-14 sm:py-20">
+      <section id="events" className="py-10 sm:py-14">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
@@ -414,7 +414,7 @@ export default function FederationLandingPage() {
       </section>
 
       {/* ── Leaderboard ── */}
-      <section id="leaderboard" className="py-14 sm:py-20 bg-white">
+      <section id="leaderboard" className="py-10 sm:py-14 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
@@ -493,7 +493,7 @@ export default function FederationLandingPage() {
       </section>
 
       {/* ── Federation Values ── */}
-      <section className="py-14 sm:py-20 bg-white">
+      <section className="py-10 sm:py-14 bg-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-10">
             <div className="text-xs font-700 text-purple-500 uppercase tracking-widest mb-2">Notre mission</div>
@@ -522,7 +522,7 @@ export default function FederationLandingPage() {
       </section>
 
       {/* ── Join CTA ── */}
-      <section id="join" className="py-14 sm:py-20 gradient-navy relative overflow-hidden">
+      <section id="join" className="py-10 sm:py-14 gradient-navy relative overflow-hidden">
         <div className="absolute inset-0 pointer-events-none">
           <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl" />
           <div className="absolute bottom-0 left-0 w-64 h-64 bg-teal-500/10 rounded-full blur-3xl" />
