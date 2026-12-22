@@ -99,6 +99,7 @@ UPDATE public.user_profiles SET club_id = :'club_a_id' WHERE id IN (:'club_user_
 UPDATE public.user_profiles SET club_id = :'club_b_id' WHERE id = :'club_user_b';
 UPDATE public.user_profiles SET role = 'coach', club_id = :'club_a_id' WHERE id = :'coach_test_user';
 UPDATE public.user_profiles SET club_id = NULL WHERE id = :'unlinked_club_user';
+UPDATE public.user_profiles SET is_active = true WHERE id = :'athlete_user';
 
 INSERT INTO public.athletes (name, license_no, club_id, user_id, is_public, status)
 VALUES (
@@ -349,6 +350,19 @@ INSERT INTO public.club_subscription_plans (club_id, name) VALUES (:'club_b_id',
 INSERT INTO public.club_members (club_id, full_name, user_id)
 VALUES (:'club_a_id', 'RLS member A', :'athlete_user') RETURNING id AS member_a_id \gset
 INSERT INTO public.club_members (club_id, full_name) VALUES (:'club_b_id', 'RLS member B') RETURNING id AS member_b_id \gset
+INSERT INTO public.club_members (club_id, full_name, user_id)
+VALUES (:'club_a_id', 'RLS activity member B', :'club_user_a2') RETURNING id AS activity_member_b_id \gset
+INSERT INTO public.club_members (club_id, full_name)
+VALUES (:'club_a_id', 'RLS activity direct-write probe') RETURNING id AS activity_probe_member_id \gset
+INSERT INTO public.club_events (
+  club_id, created_by, title, event_type, event_status, start_datetime, end_datetime,
+  location, max_participants, registration_open
+)
+VALUES (
+  :'club_a_id', :'club_user_a1', 'RLS club activity', 'autre', 'planifie',
+  now() + interval '1 day', now() + interval '2 days', 'RLS test', 1, true
+) RETURNING id AS club_activity_id \gset
+SELECT set_config('test.club_activity_id', :'club_activity_id', true) AS activity_setting \gset
 INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
 VALUES (:'club_a_id', :'plan_a_id', :'member_a_id', 'RLS-INV-A-' || gen_random_uuid(), current_date) RETURNING id AS invoice_a_id \gset
 INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
@@ -399,6 +413,12 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own event registration' E
 FROM public.event_registrations WHERE id = :'registration_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another user''s event registration' ELSE 'FAIL|athlete cannot read another user''s event registration' END
 FROM public.event_registrations WHERE id = :'registration_b_id';
+SELECT CASE WHEN public.register_club_event_participant(:'club_activity_id')->>'status' = 'inscrit'
+  THEN 'PASS|active member registers for own club activity' ELSE 'FAIL|active member registers for own club activity' END;
+SELECT CASE WHEN public.register_club_event_participant(:'club_activity_id')->>'already_registered' = 'true'
+  THEN 'PASS|duplicate activity registration is idempotent' ELSE 'FAIL|duplicate activity registration is idempotent' END;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|member reads own activity registration' ELSE 'FAIL|member reads own activity registration' END
+FROM public.club_event_registrations WHERE event_id = :'club_activity_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|athlete reads own participation fee' ELSE 'FAIL|athlete reads own participation fee' END
 FROM public.participation_fees WHERE id = :'fee_a_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read another user''s participation fee' ELSE 'FAIL|athlete cannot read another user''s participation fee' END
@@ -432,10 +452,98 @@ SELECT 'PASS|athlete can submit own registration and fee';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|athlete cannot read a club dossier' ELSE 'FAIL|athlete cannot read a club dossier' END
 FROM public.club_competition_dossiers WHERE id = :'dossier_a_id';
 
+-- A second active club member is waitlisted when the last confirmed place is filled.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
+SELECT CASE WHEN public.register_club_event_participant(:'club_activity_id')->>'status' = 'liste_attente'
+  THEN 'PASS|full activity places the next member on the waitlist' ELSE 'FAIL|full activity places the next member on the waitlist' END;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|waitlisted member reads own registration' ELSE 'FAIL|waitlisted member reads own registration' END
+FROM public.club_event_registrations WHERE event_id = :'club_activity_id' AND user_id = auth.uid();
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'athlete_user', true) AS claim \gset
+SELECT CASE WHEN public.cancel_club_event_registration(:'club_activity_id')->>'promoted_from_waitlist' = 'true'
+  THEN 'PASS|cancelling a place promotes the next activity member' ELSE 'FAIL|cancelling a place promotes the next activity member' END;
+
 -- A club account may see its own profile and club dossier, not another user's.
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|club manager reads its activity registrations' ELSE 'FAIL|club manager reads its activity registrations' END
+FROM public.club_event_registrations WHERE event_id = :'club_activity_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|activity counter tracks confirmed registrations' ELSE 'FAIL|activity counter tracks confirmed registrations' END
+FROM public.club_events WHERE id = :'club_activity_id' AND registered_count = 1;
+DO $$
+DECLARE
+  blocked boolean := false;
+BEGIN
+  BEGIN
+    INSERT INTO public.club_event_registrations (event_id, club_id, member_id, user_id)
+    SELECT e.id, e.club_id, m.id, auth.uid()
+    FROM public.club_events e
+    CROSS JOIN public.club_members m
+    WHERE e.title = 'RLS club activity'
+      AND m.full_name = 'RLS activity direct-write probe';
+  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club wrote directly to activity registrations'; END IF;
+END $$;
+SELECT 'PASS|club cannot write activity registrations directly';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_b', true) AS claim \gset
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|other club cannot read activity registrations' ELSE 'FAIL|other club cannot read activity registrations' END
+FROM public.club_event_registrations WHERE event_id = :'club_activity_id';
+DO $$
+DECLARE
+  blocked boolean := false;
+BEGIN
+  BEGIN
+    PERFORM public.register_club_event_participant(
+      current_setting('test.club_activity_id')::uuid
+    );
+  EXCEPTION WHEN raise_exception THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Other club registered for a club activity'; END IF;
+END $$;
+SELECT 'PASS|other club cannot register for the activity';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+DO $$
+DECLARE
+  blocked boolean := false;
+  registration_id uuid;
+BEGIN
+  SELECT r.id INTO registration_id
+  FROM public.club_event_registrations r
+  JOIN public.club_members m ON m.id = r.member_id
+  JOIN public.club_events e ON e.id = r.event_id
+  WHERE e.title = 'RLS club activity'
+    AND m.full_name = 'RLS activity member B';
+  BEGIN
+    PERFORM public.mark_club_event_attendance(registration_id, 'present');
+  EXCEPTION WHEN raise_exception THEN blocked := true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club marked attendance before the activity ended'; END IF;
+END $$;
+SELECT 'PASS|attendance cannot be marked before the activity ends';
+UPDATE public.club_events
+SET event_status = 'termine',
+    start_datetime = now() - interval '1 hour',
+    end_datetime = now() - interval '30 minutes'
+WHERE id = :'club_activity_id';
+SELECT CASE WHEN result->>'status' = 'present'
+  THEN 'PASS|club manager records attendance after the activity'
+  ELSE 'FAIL|club manager records attendance after the activity' END
+FROM (
+  SELECT public.mark_club_event_attendance(r.id, 'present') AS result
+  FROM public.club_event_registrations r
+  JOIN public.club_members m ON m.id = r.member_id
+  WHERE r.event_id = :'club_activity_id'
+    AND m.full_name = 'RLS activity member B'
+) attendance_result;
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads own profile only' ELSE 'FAIL|club reads own profile only' END
 FROM public.user_profiles WHERE id IN (:'club_user_a1', :'club_user_a2', :'club_user_b');
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|club reads its dossier' ELSE 'FAIL|club reads its dossier' END
@@ -1820,6 +1928,12 @@ const clubMemberBadgeMigrationSql = clubMemberBadgeMigrationFile
   .replace(/(^|\n)BEGIN;\s*/i, "$1")
   .replace(/(^|\n)COMMIT;\s*/i, "$1")
   .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
+const clubActivityMigrationPath = fileURLToPath(new URL("../../supabase/fixes/20261221_club_activity_registrations.sql", import.meta.url));
+const clubActivityMigrationFile = readFileSync(clubActivityMigrationPath, "utf8");
+const clubActivityMigrationSql = clubActivityMigrationFile
+  .replace(/(^|\n)BEGIN;\s*/i, "$1")
+  .replace(/(^|\n)COMMIT;\s*/i, "$1")
+  .replace(/(^|\n)NOTIFY\s+pgrst,\s*'reload schema';?\s*/i, "$1");
 const testIdentityMarker = "-- Test identities are selected from existing accounts, but all fixture edits";
 if (
   !migrationFile.match(/(^|\n)BEGIN;\s*/i)
@@ -1832,6 +1946,8 @@ if (
   || !accreditationMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !clubMemberBadgeMigrationFile.match(/(^|\n)BEGIN;\s*/i)
   || !clubMemberBadgeMigrationFile.match(/(^|\n)COMMIT;\s*/i)
+  || !clubActivityMigrationFile.match(/(^|\n)BEGIN;\s*/i)
+  || !clubActivityMigrationFile.match(/(^|\n)COMMIT;\s*/i)
   || !testSql.includes(testIdentityMarker)
 ) {
   console.error("Could not prepare the access migrations for their rollback test.");
@@ -1839,7 +1955,7 @@ if (
 }
 const sql = testSql.replace(
   testIdentityMarker,
-  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n\n${testIdentityMarker}`,
+  () => `${accreditationMigrationSql}\n${migrationSql}\n${recordLinkMigrationSql}\n${clubAssignmentMigrationSql}\n${clubMemberBadgeMigrationSql}\n${clubActivityMigrationSql}\n\n${testIdentityMarker}`,
 );
 
 const result = spawnSync(
