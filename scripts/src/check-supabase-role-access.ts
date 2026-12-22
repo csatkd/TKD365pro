@@ -561,18 +561,11 @@ BEGIN
   IF NOT blocked THEN RAISE EXCEPTION 'Anonymous read private club activity registrations'; END IF;
 END $$;
 SELECT 'PASS|anonymous cannot read private activity registrations';
-DO $$
-DECLARE blocked boolean := false;
-BEGIN
-  BEGIN
-    PERFORM * FROM public.get_my_public_club_activity_registrations(
-      ARRAY[current_setting('test.club_activity_id')::uuid]
-    );
-  EXCEPTION WHEN insufficient_privilege THEN blocked := true;
-  END;
-  IF NOT blocked THEN RAISE EXCEPTION 'Anonymous queried a member registration'; END IF;
-END $$;
-SELECT 'PASS|anonymous cannot query member registration status';
+SELECT CASE WHEN count(*) = 0 THEN 'PASS|anonymous cannot query member registration status'
+  ELSE 'FAIL|anonymous cannot query member registration status' END
+FROM public.get_my_public_club_activity_registrations(
+  ARRAY[current_setting('test.club_activity_id')::uuid]
+);
 DO $$
 DECLARE blocked boolean := false;
 BEGIN

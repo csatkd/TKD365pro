@@ -73,6 +73,11 @@ test("public publication stays separate from club-only and competition registrat
   assert.match(publicPage, /<PublicClubActivities \/>/);
   assert.match(publicComponent, /rpc\('get_public_club_activities'\)/);
   assert.match(publicComponent, /get_my_public_club_activity_registrations/);
+  const ownStatusRpc = publicMigration.match(/CREATE OR REPLACE FUNCTION public\.get_my_public_club_activity_registrations[\s\S]*?\$\$;/)?.[0];
+  assert.ok(ownStatusRpc, "own-registration status RPC exists");
+  assert.match(ownStatusRpc, /IF auth\.uid\(\) IS NULL THEN\s+RETURN/);
+  assert.match(publicMigration, /GRANT EXECUTE ON FUNCTION public\.get_my_public_club_activity_registrations\(uuid\[\]\) TO anon, authenticated/);
+  assert.match(ownStatusRpc, /r\.user_id = auth\.uid\(\)/);
   assert.doesNotMatch(publicComponent, /\.from\('club_events'\)/);
   assert.doesNotMatch(publicComponent, /\.from\('club_event_registrations'\)/);
   assert.doesNotMatch(publicComponent, /\.from\('event_registrations'\)/);

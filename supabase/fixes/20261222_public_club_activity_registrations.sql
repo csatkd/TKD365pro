@@ -527,7 +527,7 @@ SET search_path = pg_catalog, public
 AS $$
 BEGIN
   IF auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'Connectez-vous pour consulter vos inscriptions.';
+    RETURN;
   END IF;
   RETURN QUERY
   SELECT r.event_id, r.status
@@ -594,7 +594,7 @@ GRANT EXECUTE ON FUNCTION public.cancel_club_event_registration(uuid) TO authent
 GRANT EXECUTE ON FUNCTION public.register_public_club_event_guest(uuid, text, text, text, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_public_club_event_guest(uuid, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_club_activities() TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_my_public_club_activity_registrations(uuid[]) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_public_club_activity_registrations(uuid[]) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_club_activity_guest_cancellation(uuid, text) TO anon, authenticated;
 
 COMMIT;
