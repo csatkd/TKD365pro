@@ -347,9 +347,12 @@
 
   .page-density-root .page-container,
   .page-density-root [class*="max-w-"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root :is(div, main, section, article)[class*="max-w-"][class~="mx-auto"]:not([class*="rounded-"]):not([class*="fixed"]),
   .page-density-root [class~="mx-auto"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
   .page-density-root :is(main, section, article)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root :is(main, section, article):is([class^="p-"], [class*=" p-"], [class*=":p-"]):not([class*="rounded-"]):not([class*="fixed"]),
   .page-density-root > :where(div, main, section, article)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > :where(div, main, section, article):is([class^="p-"], [class*=" p-"], [class*=":p-"]):not([class*="rounded-"]):not([class*="fixed"]),
   .page-density-root > :where(div, main, section, article) > :where(div, main, section, article)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]) {
     padding-inline: var(--page-inline-gutter) !important;
   }

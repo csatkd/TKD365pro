@@ -57,7 +57,11 @@ function AppRoutes() {
               <Redirect to="/home-dashboard" replace />
             </Route>
             {routeElements}
-            <Route component={NotFound} />
+            <Route>
+              <div className="page-density-root">
+                <NotFound />
+              </div>
+            </Route>
           </Switch>
         </Suspense>
       </RouteGuard>
