@@ -1,18 +1,18 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import Link from '@/lib/next-compat/link';
-import { Trophy, Calendar, Users, Star, Shield, ChevronRight, MapPin, Award, TrendingUp, Globe, Zap, ArrowRight, CheckCircle } from 'lucide-react';
+import { Trophy, Calendar, Users, Shield, ChevronRight, MapPin, Award, TrendingUp, Globe, Zap, ArrowRight, CheckCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface FedStats {
-  athletes: string;
-  clubs: string;
-  competitions: string;
-  ligues: string;
-  gradePassages: string;
+  athletes: number | null;
+  clubs: number | null;
+  competitions: number | null;
+  ligues: number | null;
+  gradePassages: number | null;
 }
 
 interface LiveEvent {
@@ -23,10 +23,9 @@ interface LiveEvent {
   city: string;
   venue: string;
   level: string;
-  spots: number;
-  registered: number;
+  spots: number | null;
+  registered: number | null;
   color: string;
-  isFallback?: boolean;
 }
 
 interface RankedAthlete {
@@ -59,53 +58,37 @@ function formatEventDate(start: string, end?: string | null): string {
 }
 
 function formatCount(n: number): string {
-  if (n >= 1000) return (n / 1000).toFixed(1).replace('.0', '') + ' k';
   return n.toLocaleString('fr-FR');
 }
-
-// ─── Static fallback data ─────────────────────────────────────────────────────
-
-const FALLBACK_EVENTS: LiveEvent[] = [
-{ id: 'e1', title: 'Championnat National Kyorugi 2026', type: 'Kyorugi', date: '10–12 Avr 2026', city: 'Abidjan', venue: 'Palais des Sports de Treichville', level: 'National', spots: 320, registered: 284, color: 'from-orange-500 to-red-600', isFallback: true },
-{ id: 'e2', title: 'Open International Poomsae — Abidjan 2026', type: 'Poomsae', date: '11–13 Avr 2026', city: 'Abidjan', venue: 'Salle Omnisports de Cocody', level: 'International', spots: 200, registered: 156, color: 'from-purple-500 to-indigo-600', isFallback: true },
-{ id: 'e3', title: 'Stage National Arbitres & Juges', type: 'Formation', date: '17–18 Mai 2026', city: 'Abidjan', venue: 'Centre Sportif National', level: 'National', spots: 50, registered: 34, color: 'from-teal-500 to-green-600', isFallback: true },
-{ id: 'e4', title: 'Coupe des Ligues — Kyorugi Bouaké', type: 'Kyorugi', date: '2–3 Mai 2026', city: 'Bouaké', venue: 'Salle Municipale de Bouaké', level: 'Régional', spots: 160, registered: 98, color: 'from-amber-500 to-orange-600', isFallback: true }];
-
-
-const FALLBACK_LEADERBOARD: RankedAthlete[] = [
-{ rank: 1, name: 'Kouassi Yao Armand', club: 'Club Olympique Abidjan', category: '-58kg', points: 1840, gold: 5, silver: 2 },
-{ rank: 2, name: 'Diallo Fatoumata', club: 'Académie TKD Cocody', category: '-49kg', points: 1760, gold: 5, silver: 1 },
-{ rank: 3, name: 'N\'Guessan Koffi', club: 'Sporting Club Bouaké', category: '-80kg', points: 1920, gold: 6, silver: 1 },
-{ rank: 4, name: 'Ouattara Aminata', club: 'Club Olympique Abidjan', category: '-49kg', points: 1540, gold: 4, silver: 2 },
-{ rank: 5, name: 'Traoré Mamadou', club: 'Académie TKD Cocody', category: '-58kg', points: 1620, gold: 4, silver: 3 }];
-
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function FederationLandingPage() {
   const currentSeasonYear = useCurrentSeasonYear();
-  const [activeTab, setActiveTab] = useState<'kyorugi' | 'poomsae'>('kyorugi');
   const [mounted, setMounted] = useState(false);
 
-  // Real data state
   const [stats, setStats] = useState<FedStats>({
-    athletes: '4 218',
-    clubs: '312',
-    competitions: '63',
-    ligues: '14',
-    gradePassages: '1 047'
+    athletes: null,
+    clubs: null,
+    competitions: null,
+    ligues: null,
+    gradePassages: null
   });
-  const [events, setEvents] = useState<LiveEvent[]>(FALLBACK_EVENTS);
-  const [leaderboard, setLeaderboard] = useState<RankedAthlete[]>(FALLBACK_LEADERBOARD);
+  const [events, setEvents] = useState<LiveEvent[]>([]);
+  const [leaderboard, setLeaderboard] = useState<RankedAthlete[]>([]);
   const [loadingStats, setLoadingStats] = useState(true);
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [loadingLeaderboard, setLoadingLeaderboard] = useState(true);
+  const [statsError, setStatsError] = useState(false);
+  const [eventsError, setEventsError] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     const supabase = createClient();
 
     // ── Fetch federation stats ──────────────────────────────────────────────
+    let cancelled = false;
     async function fetchStats() {
       try {
         const [
@@ -117,9 +100,13 @@ export default function FederationLandingPage() {
         await Promise.all([
         supabase.from('athletes').select('id', { count: 'exact', head: true }).eq('status', 'actif'),
         supabase.from('clubs').select('id', { count: 'exact', head: true }).eq('status', 'actif'),
-        supabase.from('competitions').select('id', { count: 'exact', head: true }),
+        supabase.from('competitions').select('id', { count: 'exact', head: true })
+          .gte('date_start', `${currentSeasonYear}-01-01`)
+          .lt('date_start', `${currentSeasonYear + 1}-01-01`),
         supabase.from('ligues').select('id', { count: 'exact', head: true }),
-        supabase.from('grade_passages').select('id', { count: 'exact', head: true })]
+        supabase.from('grade_passages').select('id', { count: 'exact', head: true })
+          .gte('exam_date', `${currentSeasonYear}-01-01`)
+          .lt('exam_date', `${currentSeasonYear + 1}-01-01`)]
         );
 
         const athleteCount = athleteResult.count;
@@ -128,13 +115,15 @@ export default function FederationLandingPage() {
         const ligueCount = ligueResult.count;
         const gradeCount = gradeResult.count;
 
+        if (cancelled) return;
         setStats({
-          athletes: athleteCount != null && athleteCount > 0 ? formatCount(athleteCount) : '4 218',
-          clubs: clubCount != null && clubCount > 0 ? formatCount(clubCount) : '312',
-          competitions: compCount != null && compCount > 0 ? formatCount(compCount) : '63',
-          ligues: ligueCount != null && ligueCount > 0 ? formatCount(ligueCount) : '14',
-          gradePassages: gradeCount != null && gradeCount > 0 ? formatCount(gradeCount) : '1 047'
+          athletes: athleteResult.error ? null : athleteCount ?? 0,
+          clubs: clubResult.error ? null : clubCount ?? 0,
+          competitions: compResult.error ? null : compCount ?? 0,
+          ligues: ligueResult.error ? null : ligueCount ?? 0,
+          gradePassages: gradeResult.error ? null : gradeCount ?? 0
         });
+        setStatsError([athleteResult, clubResult, compResult, ligueResult, gradeResult].some((result) => result.error));
       } catch {
 
 
@@ -211,9 +200,39 @@ export default function FederationLandingPage() {
 
 
 
-        // keep fallback values
-      } finally {setLoadingStats(false);}} // ── Fetch upcoming events ───────────────────────────────────────────────
-    async function fetchEvents() {try {const today = new Date().toISOString().split('T')[0];const { data, error } = await supabase.from('tkd_events').select('id, title, event_type, event_level, date_start, date_end, city, venue, participant_limit, participants_count').in('event_status', ['publié', 'en cours']).gte('date_start', today).order('date_start', { ascending: true }).limit(4);if (!error && data && data.length > 0) {const mapped: LiveEvent[] = data.map((e) => ({ id: e.id, title: e.title, type: e.event_type ?? 'Kyorugi', date: formatEventDate(e.date_start, e.date_end), city: e.city ?? '', venue: e.venue ?? '', level: e.event_level ?? 'National', spots: e.participant_limit ?? 100, registered: e.participants_count ?? 0, color: TYPE_COLORS[e.event_type ?? 'Kyorugi'] ?? 'from-orange-500 to-red-600' }));setEvents(mapped);}} catch {
+        if (cancelled) return;
+        setStatsError(true);
+        setStats({ athletes: null, clubs: null, competitions: null, ligues: null, gradePassages: null });
+      } finally {if (!cancelled) setLoadingStats(false);}} // ── Fetch upcoming events ───────────────────────────────────────────────
+    async function fetchEvents() {
+      try {
+        const today = new Date().toISOString().split('T')[0];
+        const { data, error } = await supabase
+          .from('tkd_events')
+          .select('id, title, event_type, event_level, date_start, date_end, city, venue, participant_limit, participants_count')
+          .in('event_status', ['publié', 'en cours'])
+          .gte('date_start', today)
+          .order('date_start', { ascending: true })
+          .limit(4);
+        if (error) throw error;
+        if (cancelled) return;
+        setEvents((data ?? []).map((event) => ({
+          id: event.id,
+          title: event.title,
+          type: event.event_type ?? 'Activité',
+          date: formatEventDate(event.date_start, event.date_end),
+          city: event.city ?? '',
+          venue: event.venue ?? '',
+          level: event.event_level ?? 'National',
+          spots: event.participant_limit,
+          registered: event.participants_count,
+          color: TYPE_COLORS[event.event_type ?? ''] ?? 'from-orange-500 to-red-600'
+        })));
+        setEventsError(false);
+      } catch {
+        if (cancelled) return;
+        setEventsError(true);
+        setEvents([]);
 
 
 
@@ -245,9 +264,32 @@ export default function FederationLandingPage() {
 
 
 
-        // keep fallback
-      } finally {setLoadingEvents(false);}} // ── Fetch leaderboard ───────────────────────────────────────────────────
-    async function fetchLeaderboard() {try {const currentSeason = String(currentSeasonYear);const { data, error } = await supabase.from('season_athlete_rankings').select('rank_position, athlete_name, club_name, category, total_points, gold, silver').eq('season', currentSeason).order('rank_position', { ascending: true }).limit(5);if (!error && data && data.length > 0) {const mapped: RankedAthlete[] = data.map((r, i) => ({ rank: r.rank_position ?? i + 1, name: r.athlete_name, club: r.club_name ?? '', category: r.category ?? '', points: r.total_points ?? 0, gold: r.gold ?? 0, silver: r.silver ?? 0 }));setLeaderboard(mapped);}} catch {
+        // No demonstration data is substituted when the live query fails.
+      } finally {if (!cancelled) setLoadingEvents(false);}} // ── Fetch leaderboard ───────────────────────────────────────────────────
+    async function fetchLeaderboard() {
+      try {
+        const { data, error } = await supabase
+          .from('season_athlete_rankings')
+          .select('rank_position, athlete_name, club_name, category, total_points, gold, silver')
+          .eq('season', String(currentSeasonYear))
+          .order('rank_position', { ascending: true })
+          .limit(5);
+        if (error) throw error;
+        if (cancelled) return;
+        setLeaderboard((data ?? []).map((row, index) => ({
+          rank: row.rank_position ?? index + 1,
+          name: row.athlete_name,
+          club: row.club_name ?? '',
+          category: row.category ?? '',
+          points: row.total_points ?? 0,
+          gold: row.gold ?? 0,
+          silver: row.silver ?? 0
+        })));
+        setLeaderboardError(false);
+      } catch {
+        if (cancelled) return;
+        setLeaderboardError(true);
+        setLeaderboard([]);
 
 
 
@@ -275,10 +317,35 @@ export default function FederationLandingPage() {
 
 
 
-        // keep fallback
-      } finally {setLoadingLeaderboard(false);}}fetchStats();fetchEvents();fetchLeaderboard();}, [currentSeasonYear]);const statsConfig = [{ value: stats.athletes, label: 'Athlètes licenciés', icon: Users, color: 'text-orange-500' }, { value: stats.clubs, label: 'Clubs affiliés', icon: Shield, color: 'text-teal-500' }, { value: stats.competitions, label: 'Compétitions / saison', icon: Trophy, color: 'text-amber-500' }, { value: stats.ligues, label: 'Ligues régionales', icon: Globe, color: 'text-blue-500' }, { value: stats.gradePassages, label: 'Passages de grade', icon: Award, color: 'text-purple-500' }, { value: '97%', label: 'Taux de satisfaction', icon: Star, color: 'text-rose-500' }];return <div className="min-h-screen bg-slate-50 font-sans">
+        // No demonstration data is substituted when the live query fails.
+      } finally {if (!cancelled) setLoadingLeaderboard(false);}
+    }
+
+    void fetchStats();
+    void fetchEvents();
+    void fetchLeaderboard();
+    const refreshInterval = window.setInterval(() => {
+      void fetchStats();
+      void fetchEvents();
+      void fetchLeaderboard();
+    }, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshInterval);
+    };
+  }, [currentSeasonYear]);
+
+  const displayStat = (value: number | null) => loadingStats ? '…' : value === null ? '—' : formatCount(value);
+  const statsConfig = [
+    { value: displayStat(stats.athletes), label: 'Athlètes actifs', icon: Users, color: 'text-orange-500' },
+    { value: displayStat(stats.clubs), label: 'Clubs actifs', icon: Shield, color: 'text-teal-500' },
+    { value: displayStat(stats.competitions), label: `Compétitions ${currentSeasonYear}`, icon: Trophy, color: 'text-amber-500' },
+    { value: displayStat(stats.ligues), label: 'Ligues', icon: Globe, color: 'text-blue-500' },
+    { value: displayStat(stats.gradePassages), label: `Passages de grade ${currentSeasonYear}`, icon: Award, color: 'text-purple-500' }
+  ];
+  return <div className="min-h-screen bg-slate-50 font-sans">
       {/* Schema markup */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme de gestion des compétitions, grades, formations et activités de taekwondo', url: `${import.meta.env.VITE_SITE_URL || window.location.origin}/federation-landing`, applicationCategory: 'SportsApplication', offers: { '@type': 'Offer', price: '0', priceCurrency: 'DZD' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', ratingCount: '847' } }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme de gestion des compétitions, grades, formations et activités de taekwondo', url: `${import.meta.env.VITE_SITE_URL || window.location.origin}/federation-landing`, applicationCategory: 'SportsApplication', offers: { '@type': 'Offer', price: '0', priceCurrency: 'XOF' } }) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme officielle de la Fédération Ivoirienne de Taekwondo', url: `${import.meta.env.VITE_SITE_URL || window.location.origin}/federation-landing`, publisher: { '@type': 'Organization', name: 'Fédération Ivoirienne de Taekwondo', logo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/assets/images/tkd365-pro_logo-1787957938428.jpg` } }) }} />
 
       {/* ── Nav ── */}
@@ -331,7 +398,7 @@ export default function FederationLandingPage() {
               <span className="block mt-1 bg-[rgba(250,250,250,0)] text-white">de Taekwondo</span>
             </h1>
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed mb-8 max-w-xl">
-              Rejoignez {loadingStats ? '...' : stats.athletes} athlètes, {loadingStats ? '...' : stats.clubs} clubs et des centaines de compétitions nationales et internationales. Gérez vos licences, suivez vos performances et progressez avec les meilleurs.
+              Rejoignez {displayStat(stats.athletes)} athlètes actifs et {displayStat(stats.clubs)} clubs actifs. Consultez le calendrier des compétitions nationales et internationales, suivez vos performances et progressez avec les meilleurs.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link href="/sign-up-login-screen?mode=signup" className="flex items-center gap-2 px-6 py-3 rounded-xl gradient-orange text-white font-700 hover:opacity-90 transition-all active:scale-95 shadow-lg shadow-orange-500/25">
@@ -348,7 +415,7 @@ export default function FederationLandingPage() {
       {/* ── Social Proof Stats ── */}
       <section className="bg-white border-b border-slate-100 py-6">
         <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6">
             {statsConfig.map((s) => {const IconComponent = s.icon;return <div key={s.label} className="text-center">
                   <IconComponent size={20} className={`${s.color} mx-auto mb-2`} />
                   <div className={`text-xl sm:text-2xl font-800 text-slate-800 transition-opacity duration-300 ${loadingStats ? 'opacity-40' : 'opacity-100'}`}>
@@ -357,6 +424,9 @@ export default function FederationLandingPage() {
                   <div className="text-xs text-slate-400 font-500 mt-0.5 leading-tight">{s.label}</div>
                 </div>;})}
           </div>
+          <p role="status" className="mt-4 text-center text-xs text-slate-500">
+            {statsError ? 'Certaines statistiques ne sont pas disponibles actuellement.' : 'Données actualisées automatiquement chaque minute.'}
+          </p>
         </div>
       </section>
 
@@ -376,8 +446,8 @@ export default function FederationLandingPage() {
 
           {loadingEvents ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {[...Array(4)].map((_, i) => <div key={i} className="bg-white rounded-2xl border border-slate-100 h-56 animate-pulse" />)}
-            </div> : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {events.map((event) => {const pct = event.spots > 0 ? Math.min(100, Math.round(event.registered / event.spots * 100)) : 0;return <div key={event.id} className="bg-white rounded-2xl border border-slate-100 overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 group">
+            </div> : eventsError ? <p role="status" className="rounded-2xl bg-white border border-slate-100 p-6 text-center text-sm text-slate-500">Le calendrier est momentanément indisponible.</p> : events.length === 0 ? <p className="rounded-2xl bg-white border border-slate-100 p-6 text-center text-sm text-slate-500">Aucun événement publié à venir.</p> : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {events.map((event) => {const pct = event.spots != null && event.registered != null && event.spots > 0 ? Math.min(100, Math.round(event.registered / event.spots * 100)) : 0;return <div key={event.id} className="bg-white rounded-2xl border border-slate-100 overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-0.5 group">
                     <div className={`h-1.5 bg-gradient-to-r ${event.color}`} />
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-3 mb-3">
@@ -397,7 +467,7 @@ export default function FederationLandingPage() {
                             <span className="truncate">{[event.venue, event.city].filter(Boolean).join(', ')}</span>
                           </div>}
                       </div>
-                      {event.spots > 0 && <div className="mb-3">
+                      {event.spots != null && event.spots > 0 && event.registered != null && <div className="mb-3">
                           <div className="flex justify-between text-xs mb-1.5">
                             <span className="text-slate-500 font-500">{event.registered} inscrits</span>
                             <span className="text-slate-400">{event.spots} places</span>
@@ -406,8 +476,8 @@ export default function FederationLandingPage() {
                             <div className={`h-full bg-gradient-to-r ${event.color} rounded-full transition-all duration-500`} style={{ width: `${pct}%` }} />
                           </div>
                         </div>}
-                      <Link href={event.isFallback ? '/events-publics' : `/events-publics?eventId=${encodeURIComponent(event.id)}`} className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 text-xs font-600 text-slate-600 hover:text-orange-600 transition-all duration-200 active:scale-95">
-                        {event.isFallback ? 'Voir les événements' : "S'inscrire"} <ArrowRight size={12} />
+                      <Link href={`/events-publics?eventId=${encodeURIComponent(event.id)}`} className="flex items-center justify-center gap-1.5 w-full py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-orange-200 text-xs font-600 text-slate-600 hover:text-orange-600 transition-all duration-200 active:scale-95">
+                        Voir l’événement <ArrowRight size={12} />
                       </Link>
                     </div>
                   </div>;})}
@@ -424,17 +494,12 @@ export default function FederationLandingPage() {
               <h2 className="text-2xl sm:text-3xl font-800 text-slate-800">Classement national</h2>
               <p className="text-slate-400 text-sm mt-1">Top athlètes de la saison {currentSeasonYear}</p>
             </div>
-            <div className="flex items-center gap-2 bg-slate-100 rounded-xl p-1 self-start sm:self-auto">
-              {(['kyorugi', 'poomsae'] as const).map((t) => <button key={t} onClick={() => setActiveTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-600 transition-all duration-200 capitalize ${activeTab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
-                </button>)}
-            </div>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-4">
                 <Trophy size={16} className="text-amber-500" />
-                <span className="text-sm font-700 text-slate-700">Top 5 — {activeTab === 'kyorugi' ? 'Kyorugi' : 'Poomsae'}</span>
+                <span className="text-sm font-700 text-slate-700">Top 5 national</span>
               </div>
               {loadingLeaderboard ?
             <div className="space-y-2">
@@ -443,7 +508,7 @@ export default function FederationLandingPage() {
               )}
                 </div> :
 
-            leaderboard.map((athlete, index) => {
+            leaderboardError ? <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Le classement est momentanément indisponible.</p> : leaderboard.length === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Aucun classement publié pour la saison {currentSeasonYear}.</p> : leaderboard.map((athlete, index) => {
               const rankColors: Record<number, string> = { 1: 'text-amber-500', 2: 'text-slate-400', 3: 'text-amber-700' };
               const rankBg: Record<number, string> = { 1: 'bg-amber-50 border-amber-200', 2: 'bg-slate-50 border-slate-200', 3: 'bg-amber-50/60 border-amber-100' };
               return (
@@ -504,8 +569,8 @@ export default function FederationLandingPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
           { icon: Shield, title: 'Excellence sportive', desc: 'Des standards WT internationaux appliqués à chaque compétition nationale.' },
-          { icon: Users, title: 'Développement des athlètes', desc: `Suivi personnalisé de ${loadingStats ? '...' : stats.athletes} athlètes de la ceinture blanche au Dan.` },
-          { icon: Globe, title: 'Rayonnement national', desc: `Présence dans ${loadingStats ? '...' : stats.ligues} ligues régionales avec ${loadingStats ? '...' : stats.clubs} clubs affiliés actifs.` },
+          { icon: Users, title: 'Développement des athlètes', desc: `Suivi personnalisé de ${displayStat(stats.athletes)} athlètes de la ceinture blanche au Dan.` },
+          { icon: Globe, title: 'Rayonnement national', desc: `Présence dans ${displayStat(stats.ligues)} ligues avec ${displayStat(stats.clubs)} clubs actifs.` },
           { icon: Zap, title: 'Innovation digitale', desc: 'Plateforme numérique officielle pour la gestion des compétitions et des licences.' }].
           map((v) => {
             const IconComponent = v.icon;
