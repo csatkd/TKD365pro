@@ -228,7 +228,7 @@ export default function HomeDashboardPage() {
         </div>
         <div className="relative max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 py-6 lg:py-14">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
+            <div className="min-w-0 lg:flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <span className="px-3 py-1 rounded-full bg-primary-500/20 text-xs font-600 border font-medium text-orange-50 border-orange-50">
                   Saison {currentSeasonYear}
@@ -255,7 +255,7 @@ export default function HomeDashboardPage() {
                   </>
                 }
               </h1>
-              <p className="mt-1.5 text-navy-300 text-xs sm:text-sm lg:text-base max-w-xl text-justify">{heroSubtitle}</p>
+              <p className="mt-1.5 text-navy-300 text-xs sm:text-sm lg:text-base w-full max-w-4xl text-justify">{heroSubtitle}</p>
 
               {/* ── Realtime live pills ── */}
               {rtDashboard.ready &&
