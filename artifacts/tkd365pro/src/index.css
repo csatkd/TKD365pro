@@ -361,6 +361,7 @@
     .page-density-root {
       --page-inline-gutter: 0.75rem;
     }
+
   }
 
   .page-density-root [class*="max-w-"][class*="px-"][class~="py-3"]:not([class*="rounded-"]):not([class*="fixed"]),
