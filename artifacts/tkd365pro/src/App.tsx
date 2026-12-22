@@ -40,9 +40,13 @@ function AppRoutes() {
     () =>
       routes.map(({ path, Component }) => (
         <Route key={path} path={path}>
-          <div className="page-density-root">
+          {path === '/sign-up-login-screen' ? (
             <Component />
-          </div>
+          ) : (
+            <div className="page-density-root">
+              <Component />
+            </div>
+          )}
         </Route>
       )),
     [],
