@@ -323,7 +323,8 @@
 
   /* Mobile-first page padding */
   .page-container {
-    @apply max-w-screen-2xl mx-auto px-2 sm:px-3;
+    @apply max-w-screen-2xl mx-auto;
+    padding-inline: var(--page-inline-gutter, 0.5rem);
   }
 
   /* Responsive data row — stacks on mobile */
@@ -337,23 +338,25 @@
   }
 
   /*
-   * App-wide page density pass. Only outer content containers (width + horizontal
-   * page gutters) and their immediate section stacks are affected; form controls,
-   * cards, table rows, and component-internal spacing retain their original scale.
+   * Shared page gutters. Keep the outer page margin consistent across routes;
+   * card, table, control, and component-internal padding remain unchanged.
    */
+  .page-density-root {
+    --page-inline-gutter: 0.5rem;
+  }
+
+  .page-density-root .page-container,
   .page-density-root [class*="max-w-"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
-  .page-density-root :is(main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
-  .page-density-root > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
-  .page-density-root > :where(div, main, section) > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]) {
-    padding-inline: 0.5rem;
+  .page-density-root [class~="mx-auto"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root :is(main, section, article)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > :where(div, main, section, article)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > :where(div, main, section, article) > :where(div, main, section, article)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]) {
+    padding-inline: var(--page-inline-gutter) !important;
   }
 
   @media (min-width: 640px) {
-    .page-density-root [class*="max-w-"][class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
-    .page-density-root :is(main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
-    .page-density-root > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]),
-    .page-density-root > :where(div, main, section) > :where(div, main, section)[class*="px-"]:not([class*="rounded-"]):not([class*="fixed"]) {
-      padding-inline: 0.75rem;
+    .page-density-root {
+      --page-inline-gutter: 0.75rem;
     }
   }
 
