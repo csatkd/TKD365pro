@@ -52,14 +52,15 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: R
   const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>${title}</title>
 <style>
   body{font-family:Arial,sans-serif;font-size:10px;margin:20px;color:#1e293b;}
-  .header{border-bottom:3px solid #F97316;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-end;}
+  .header{border-bottom:3px solid #F97316;padding-bottom:12px;margin-bottom:16px;display:flex;flex-direction:column;align-items:stretch;gap:8px;}
   h1{font-size:15px;margin:0 0 3px;color:#0f172a;}
   .subtitle{font-size:9px;color:#64748b;}
-  .badge{font-size:8px;font-weight:700;padding:2px 8px;border-radius:20px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;}
+  .badge{align-self:center;text-align:center;font-size:8px;font-weight:700;padding:2px 8px;border-radius:20px;background:#fff7ed;color:#ea580c;border:1px solid #fed7aa;}
   table{width:100%;border-collapse:collapse;margin-top:4px;}
   th{background:#0f172a;color:#fff;text-align:left;padding:6px 8px;font-size:9px;text-transform:uppercase;letter-spacing:0.06em;}
   td{padding:5px 8px;border-bottom:1px solid #e2e8f0;font-size:9px;}
-  .footer{margin-top:16px;font-size:8px;color:#94a3b8;display:flex;justify-content:space-between;}
+  .footer{position:relative;margin-top:16px;font-size:8px;color:#94a3b8;display:flex;justify-content:flex-end;}
+  .footer-brand{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;}
   @media print{body{margin:0;}}
 </style></head><body>
 <div class="header">
@@ -74,7 +75,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: R
   <tbody>${tableRows}</tbody>
 </table>
 <div class="footer">
-  <span>TKD365 pro — Document Officiel Fédéral — Confidentiel</span>
+  <span class="footer-brand">TKD365 pro — Document Officiel Fédéral — Confidentiel</span>
   <span>Imprimé le ${new Date().toLocaleDateString('fr-FR')}</span>
 </div>
 <script>window.onload=()=>{window.print();}<\/script>

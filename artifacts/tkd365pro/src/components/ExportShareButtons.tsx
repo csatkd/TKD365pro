@@ -103,7 +103,7 @@ export default function ExportShareButtons({
       doc.setTextColor(255, 255, 255);
       doc.setFontSize(15);
       doc.setFont('helvetica', 'bold');
-      doc.text('TKD365 pro', 14, 12);
+      doc.text('TKD365 pro', pageW / 2, 12, { align: 'center' });
 
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
@@ -161,8 +161,9 @@ export default function ExportShareButtons({
       doc.setTextColor(100, 116, 139);
       doc.text(
         'TKD365 pro — Document officiel généré automatiquement. Valide pour archives fédérales.',
-        14,
+        pageW / 2,
         pageH - 4,
+        { align: 'center' },
       );
       doc.text(`Page 1`, pageW - 14, pageH - 4, { align: 'right' });
 

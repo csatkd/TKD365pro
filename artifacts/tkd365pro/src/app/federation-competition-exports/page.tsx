@@ -103,6 +103,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   <title>${title}</title>
   <style>
     body { font-family: Arial, sans-serif; font-size: 10px; margin: 20px; color: #1e293b; }
+    .brand { margin-bottom: 8px; text-align: center; font-size: 9px; font-weight: 700; color: #64748b; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1e3a5f; padding-bottom: 10px; margin-bottom: 14px; }
     .header-left h1 { font-size: 15px; margin: 0 0 3px; color: #1e3a5f; }
     .header-left .sub { font-size: 9px; color: #64748b; }
@@ -112,18 +113,18 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
     th { background: #1e3a5f; color: #fff; text-align: left; padding: 6px 8px; font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid #1e3a5f; }
     td { padding: 4px 8px; border: 1px solid #e2e8f0; font-size: 9px; }
     tr:nth-child(even) td { background: #f8fafc; }
-    .footer { margin-top: 14px; font-size: 8px; color: #94a3b8; text-align: right; border-top: 1px solid #e2e8f0; padding-top: 6px; }
+    .footer { margin-top: 14px; font-size: 8px; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 6px; }
     @media print { body { margin: 0; } }
   </style>
 </head>
 <body>
+  <div class="brand">TKD365 pro — Fédération</div>
   <div class="header">
     <div class="header-left">
       <h1>${title}</h1>
       <div class="sub">${subtitle ?? ''}</div>
     </div>
     <div class="header-right">
-      TKD365 pro — Fédération<br/>
       Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
     </div>
   </div>

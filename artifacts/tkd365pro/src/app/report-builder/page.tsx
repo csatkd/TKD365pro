@@ -90,7 +90,7 @@ function exportPDF(title: string, data: Record<string, unknown>[], filename: str
     `<tr>${headers.map(h => `<td style="padding:4px 6px;border:1px solid #e2e8f0;font-size:10px;">${String(row[h] ?? '')}</td>`).join('')}</tr>`
   ).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title>
-  <style>body{font-family:sans-serif;padding:20px}h1{font-size:18px;margin-bottom:4px}p{font-size:12px;color:#64748b;margin-bottom:16px}table{border-collapse:collapse;width:100%}th{background:#1e293b;color:#fff;padding:6px 8px;font-size:11px;text-align:left}tr:nth-child(even){background:#f8fafc}</style>
+   <style>body{font-family:sans-serif;padding:20px}h1{font-size:18px;margin-bottom:4px}p{font-size:12px;color:#64748b;margin-bottom:16px;text-align:center}table{border-collapse:collapse;width:100%}th{background:#1e293b;color:#fff;padding:6px 8px;font-size:11px;text-align:left}tr:nth-child(even){background:#f8fafc}</style>
   </head><body>
   <h1>${title}</h1><p>Généré le ${new Date().toLocaleDateString('fr-FR')} — TKD365 pro</p>
   <table><thead><tr>${headers.map(h => `<th>${h.replace(/_/g, ' ')}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>

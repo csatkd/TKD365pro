@@ -147,7 +147,8 @@ function exportResultsPDF(outcomes: CompetitionOutcome[]) {
     <style>body{font-family:Arial,sans-serif;font-size:11px;color:#1e3a5f}h1{color:#1e3a5f;font-size:16px}
     table{width:100%;border-collapse:collapse}th{background:#1e3a5f;color:white;padding:6px 8px;text-align:left;font-size:10px}
     td{padding:5px 8px;border-bottom:1px solid #e2e8f0}tr:nth-child(even){background:#f8fafc}
-    .header{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
+     .header{position:relative;display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
+     .header h1{text-align:center;margin:0}.header .badge{position:absolute;right:0}
     .badge{background:#f97316;color:white;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700}
     </style></head><body>
     <div class="header"><h1>🥋 TKD365 pro — Résultats de Compétitions</h1>
@@ -174,7 +175,8 @@ function exportRankingsPDF(rankings: AthleteRanking[]) {
     <style>body{font-family:Arial,sans-serif;font-size:11px;color:#1e3a5f}h1{color:#1e3a5f;font-size:16px}
     table{width:100%;border-collapse:collapse}th{background:#1e3a5f;color:white;padding:6px 8px;text-align:left;font-size:10px}
     td{padding:5px 8px;border-bottom:1px solid #e2e8f0}tr:nth-child(even){background:#f8fafc}
-    .header{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
+     .header{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
+     .header h1{text-align:center;margin:0}
     </style></head><body>
     <div class="header"><h1>🥋 TKD365 pro — Classements Athlètes</h1></div>
     <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${formatDateCI(new Date())} · ${COUNTRY_PROFILE.federation.name}</p>
@@ -198,7 +200,8 @@ function exportMedalsPDF(standings: MedalStanding[]) {
     <style>body{font-family:Arial,sans-serif;font-size:11px;color:#1e3a5f}h1{color:#1e3a5f;font-size:16px}
     table{width:100%;border-collapse:collapse}th{background:#1e3a5f;color:white;padding:6px 8px;text-align:left;font-size:10px}
     td{padding:5px 8px;border-bottom:1px solid #e2e8f0}tr:nth-child(even){background:#f8fafc}
-    .header{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
+     .header{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:2px solid #f97316}
+     .header h1{text-align:center;margin:0}
     </style></head><body>
     <div class="header"><h1>🥋 TKD365 pro — Tableau des Médailles par Club</h1></div>
     <p style="color:#64748b;font-size:10px;margin-bottom:12px">Généré le ${formatDateCI(new Date())} · ${COUNTRY_PROFILE.federation.name}</p>

@@ -64,7 +64,7 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
   <style>
     body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; color: #1e293b; }
     h1 { font-size: 16px; margin-bottom: 4px; }
-    p.meta { font-size: 10px; color: #64748b; margin-bottom: 16px; }
+    p.meta { font-size: 10px; color: #64748b; margin-bottom: 16px; text-align: center; }
     table { width: 100%; border-collapse: collapse; }
     th { background: #f1f5f9; text-align: left; padding: 6px 8px; border: 1px solid #cbd5e1; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
     td { padding: 5px 8px; border: 1px solid #e2e8f0; }

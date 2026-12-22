@@ -104,7 +104,7 @@ function buildPdfHtml(title: string, subtitle: string, headers: string[], rows: 
   th { background: #1a2744; color: white; padding: 8px 10px; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
   td { padding: 7px 10px; border-bottom: 1px solid #e5e7eb; }
   tr:nth-child(even) td { background: #f8fafc; }
-  .footer { margin-top: 20px; font-size: 10px; color: #9ca3af; text-align: right; }
+  .footer { margin-top: 20px; font-size: 10px; color: #9ca3af; text-align: center; }
 </style></head><body>
 <h1>${title}</h1><p class="sub">${subtitle}</p>
 <table><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>

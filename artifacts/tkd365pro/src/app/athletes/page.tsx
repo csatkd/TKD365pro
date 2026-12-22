@@ -1403,7 +1403,7 @@ function exportAthletesPDF(athletes: Athlete[]) {
     `<tr><td>${a.name}</td><td>${a.licenseNo}</td><td>${a.club}</td><td>${a.ligue}</td><td>${beltConfig[a.belt].label}</td><td>${a.status}</td><td>${a.age}</td><td>${a.category}</td></tr>`
   ).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Athlètes</title>
-  <style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px}.brand{color:#64748b;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}h1{font-size:16px;margin-bottom:12px}
+  <style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px}.brand{color:#64748b;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;text-align:center}h1{font-size:16px;margin-bottom:12px}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:5px 8px;text-align:left}
   th{background:#1e3a5f;color:#fff}tr:nth-child(even){background:#f5f7fa}
   @media print{body{margin:0}}</style></head>

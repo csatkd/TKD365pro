@@ -570,7 +570,11 @@ export default function KyorugiFinalResultsPage() {
         String(c.total_medals).padEnd(8) + String(c.total_points)
       );
     });
-    lines.push('', `Généré le ${new Date().toLocaleString('fr-FR')} — TKD365 pro · Plateforme fédérale`);
+    lines.push(
+      '',
+      `Généré le ${new Date().toLocaleString('fr-FR')}`,
+      'TKD365 pro · Plateforme fédérale'.padStart(Math.floor((100 + 'TKD365 pro · Plateforme fédérale'.length) / 2)),
+    );
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

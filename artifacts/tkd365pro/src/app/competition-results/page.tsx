@@ -168,8 +168,9 @@ async function exportToPDF(competition: Competition, standings: CategoryStanding
     doc.setFont('helvetica', 'normal');
     doc.text(
       `Généré le ${new Date().toLocaleString('fr-FR')} — TKD365 pro · Plateforme fédérale`,
-      10,
-      doc.internal.pageSize.getHeight() - 8
+      pageW / 2,
+      doc.internal.pageSize.getHeight() - 8,
+      { align: 'center' },
     );
     doc.text(`Page ${i} / ${pageCount}`, pageW - 10, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
   }

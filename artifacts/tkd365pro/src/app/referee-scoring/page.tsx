@@ -119,7 +119,7 @@ const exportMatchResultsPDF = async (rows: MatchExportRow[], options: MatchExpor
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text('TKD365 pro — Document officiel', 14, 8);
+  doc.text('TKD365 pro — Document officiel', doc.internal.pageSize.getWidth() / 2, 8, { align: 'center' });
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
   doc.setTextColor(15, 23, 42);

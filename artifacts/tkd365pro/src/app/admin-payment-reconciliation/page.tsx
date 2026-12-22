@@ -91,7 +91,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
     body { font-family: Arial, sans-serif; font-size: 10px; margin: 20px; color: #1e293b; }
     h1 { font-size: 16px; margin-bottom: 4px; color: #1e293b; }
     h2 { font-size: 12px; color: #475569; margin-bottom: 12px; font-weight: normal; }
-    p.meta { font-size: 9px; color: #64748b; margin-bottom: 16px; }
+    p.meta { font-size: 9px; color: #64748b; margin-bottom: 16px; text-align: center; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
     th { background: #f1f5f9; text-align: left; padding: 6px 8px; border: 1px solid #cbd5e1; font-size: 9px; text-transform: uppercase; letter-spacing: 0.05em; color: #475569; }
     td { padding: 5px 8px; border: 1px solid #e2e8f0; vertical-align: top; }

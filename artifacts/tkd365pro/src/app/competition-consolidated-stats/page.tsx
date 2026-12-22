@@ -140,7 +140,7 @@ async function exportConsolidatedPDF(stats: ConsolidatedStats): Promise<void> {
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
-    doc.text('TKD365 pro', 14, 13);
+    doc.text('TKD365 pro', pageW / 2, 13, { align: 'center' });
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
     doc.text(title, 14, 22);
@@ -168,7 +168,7 @@ async function exportConsolidatedPDF(stats: ConsolidatedStats): Promise<void> {
     doc.line(0, pageH - 14, pageW, pageH - 14);
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text('TKD365 pro — Statistiques consolidées de compétition. Document officiel.', 14, pageH - 5);
+    doc.text('TKD365 pro — Statistiques consolidées de compétition. Document officiel.', pageW / 2, pageH - 5, { align: 'center' });
     doc.text(`Page ${pageNum}`, pageW - 14, pageH - 5, { align: 'right' });
   };
 

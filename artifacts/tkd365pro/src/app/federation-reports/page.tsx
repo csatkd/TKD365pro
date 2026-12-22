@@ -106,6 +106,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: s
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title>
   <style>
     body{font-family:'DM Sans',sans-serif;margin:32px;color:#1e293b;}
+    .brand{margin:0 0 12px;text-align:center;font-size:11px;font-weight:700;color:#64748b;letter-spacing:.04em;}
     .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;padding-bottom:16px;border-bottom:2px solid #1e3a5f;}
     h1{font-size:20px;font-weight:700;color:#1e3a5f;margin:0 0 4px;}
     .subtitle{font-size:12px;color:#64748b;}
@@ -117,15 +118,17 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: s
     table{width:100%;border-collapse:collapse;}
     th{background:#1e3a5f;color:#fff;padding:8px 10px;font-size:10px;text-align:left;font-weight:600;}
     tr:nth-child(even){background:#f8fafc;}
-    .footer{margin-top:24px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:10px;color:#94a3b8;display:flex;justify-content:space-between;}
+    .footer{position:relative;margin-top:24px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:10px;color:#94a3b8;display:flex;justify-content:flex-end;}
+    .footer-brand{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;}
   </style>
   </head><body>
+  <div class="brand">TKD365 pro — Fédération</div>
   <div class="header">
     <div><h1>${title}</h1><div class="subtitle">${subtitle}</div></div>
-    <div class="meta">Généré le ${now}<br/>TKD365 pro — Fédération</div>
+    <div class="meta">Généré le ${now}</div>
   </div>
   <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table>
-  <div class="footer"><span>TKD365 pro — Rapport Fédéral Officiel</span><span>Total : ${rows.length} enregistrement(s)</span></div>
+  <div class="footer"><span class="footer-brand">TKD365 pro — Rapport Fédéral Officiel</span><span>Total : ${rows.length} enregistrement(s)</span></div>
   </body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

@@ -61,6 +61,7 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
   <title>${title}</title>
   <style>
     body { font-family: Arial, sans-serif; font-size: 11px; margin: 20px; color: #1e293b; }
+    .brand { margin-bottom: 8px; text-align: center; font-size: 10px; font-weight: 700; color: #64748b; }
     .header { border-bottom: 2px solid #1e3a5f; padding-bottom: 12px; margin-bottom: 16px; }
     h1 { font-size: 16px; margin: 0 0 4px; color: #1e3a5f; }
     .subtitle { font-size: 10px; color: #64748b; }
@@ -68,14 +69,15 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
     th { background: #1e3a5f; color: #fff; text-align: left; padding: 7px 8px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
     td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; }
     tr:nth-child(even) td { background: #f8fafc; }
-    .footer { margin-top: 20px; font-size: 9px; color: #94a3b8; text-align: right; }
+    .footer { margin-top: 20px; font-size: 9px; color: #94a3b8; text-align: center; }
     @media print { body { margin: 0; } }
   </style>
 </head>
 <body>
+  <div class="brand">TKD365 pro — Fédération</div>
   <div class="header">
     <h1>${title}</h1>
-    <div class="subtitle">${subtitle ?? ''} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro — Fédération</div>
+    <div class="subtitle">${subtitle ?? ''} — Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
   </div>
   <table>
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>

@@ -202,7 +202,7 @@ async function addPdfHeader(
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(16);
   doc.setFont('helvetica', 'bold');
-  doc.text('TKD365 pro', 14, 13);
+  doc.text('TKD365 pro', pageW / 2, 13, { align: 'center' });
 
   doc.setFontSize(11);
   doc.setFont('helvetica', 'normal');
@@ -254,7 +254,7 @@ function addPdfFooter(
   doc.setFontSize(7);
   doc.setTextColor(100, 116, 139);
   doc.setFont('helvetica', 'normal');
-  doc.text(footerText, 14, pageH - 5);
+  doc.text(footerText, pageW / 2, pageH - 5, { align: 'center' });
   doc.text(`${L.page} ${pageNum} / ${totalPages}`, pageW - 14, pageH - 5, { align: 'right' });
 }
 

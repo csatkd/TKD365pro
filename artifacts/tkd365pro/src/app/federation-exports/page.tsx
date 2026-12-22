@@ -240,6 +240,7 @@ function downloadPDF(
   <title>${title}</title>
   <style>
     body { font-family: Arial, sans-serif; font-size: 11px; margin: 24px; color: #1e293b; }
+    .brand { margin-bottom: 10px; text-align: center; font-size: 10px; font-weight: 700; color: #64748b; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1e3a5f; padding-bottom: 12px; margin-bottom: 16px; }
     .header-left h1 { font-size: 17px; margin: 0 0 4px; color: #1e3a5f; }
     .header-left .sub { font-size: 10px; color: #64748b; }
@@ -248,20 +249,20 @@ function downloadPDF(
     th { background: #1e3a5f; color: #fff; text-align: left; padding: 7px 9px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; border: 1px solid #1e3a5f; }
     td { padding: 5px 9px; border: 1px solid #e2e8f0; }
     tr:nth-child(even) td { background: #f8fafc; }
-    .footer { margin-top: 18px; font-size: 9px; color: #94a3b8; text-align: right; border-top: 1px solid #e2e8f0; padding-top: 8px; }
+    .footer { position: relative; margin-top: 18px; font-size: 9px; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 8px; }
     .sig-block { margin-top: 14px; padding: 10px 14px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; font-size: 9px; color: #166534; word-break: break-all; }
     .sig-block code { font-family: monospace; font-size: 8px; color: #15803d; }
     @media print { body { margin: 0; } }
   </style>
 </head>
 <body>
+  <div class="brand">TKD365 pro — Fédération</div>
   <div class="header">
     <div class="header-left">
       <h1>${title}</h1>
       <div class="sub">${subtitle ?? ''}</div>
     </div>
     <div class="header-right">
-      TKD365 pro — Fédération<br/>
       Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
     </div>
   </div>
@@ -270,7 +271,7 @@ function downloadPDF(
     <tbody>${tableRows}</tbody>
   </table>
   ${sigBlock}
-  <div class="footer">Document confidentiel — TKD365 pro — Fédération — ${new Date().toLocaleDateString('fr-FR')}</div>
+  <div class="footer">TKD365 pro — Document confidentiel — Fédération — ${new Date().toLocaleDateString('fr-FR')}</div>
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;

@@ -113,12 +113,12 @@ function getFedHeader(compName: string, docType: string, compDate: string, compL
   const qrUrl = `${FED_BRAND.website}/competition-exports-enhanced?comp=${encodeURIComponent(compName)}`;
   const qrSvg = generateQRDataURL(qrUrl);
   return `
+  <div class="app-brand">TKD365 pro · ${docType}</div>
   <div class="fed-header">
     <div class="fed-logo">${FED_BRAND.logo}</div>
     <div class="fed-info">
       <div class="fed-name">${FED_BRAND.name}</div>
       <div class="fed-sub">${FED_BRAND.abbr} — ${FED_BRAND.address}</div>
-      <div class="app-brand">TKD365 pro · ${docType}</div>
       <div class="fed-comp">${compName}</div>
       <div class="fed-meta">${compDate} · ${compLocation}</div>
     </div>
@@ -134,12 +134,12 @@ function getBaseStyles(): string {
   return `
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Arial', sans-serif; font-size: 10px; color: #1e293b; background: #fff; padding: 20px; }
+    .app-brand { text-align: center; font-size: 8px; font-weight: 700; color: ${FED_BRAND.accent}; margin-bottom: 8px; }
     .fed-header { display: flex; align-items: flex-start; gap: 14px; border-bottom: 3px solid ${FED_BRAND.color}; padding-bottom: 12px; margin-bottom: 16px; }
     .fed-logo { font-size: 36px; line-height: 1; }
     .fed-info { flex: 1; }
     .fed-name { font-size: 13px; font-weight: 700; color: ${FED_BRAND.color}; margin-bottom: 2px; }
     .fed-sub { font-size: 9px; color: #64748b; margin-bottom: 4px; }
-    .app-brand { font-size: 8px; font-weight: 700; color: ${FED_BRAND.accent}; margin-bottom: 4px; }
     .fed-comp { font-size: 11px; font-weight: 600; color: #1e293b; }
     .fed-meta { font-size: 9px; color: #94a3b8; }
     .fed-right { display: flex; flex-direction: column; align-items: center; gap: 3px; }

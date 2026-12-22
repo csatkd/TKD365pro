@@ -42,7 +42,7 @@ export async function exportMatchResultsPDF(
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.setFont('helvetica', 'bold');
-  doc.text('TKD365 pro — Document officiel', 14, 9);
+  doc.text('TKD365 pro — Document officiel', doc.internal.pageSize.getWidth() / 2, 9, { align: 'center' });
 
   doc.setFontSize(18);
   doc.setTextColor(15, 23, 42); // navy-900

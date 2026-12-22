@@ -132,9 +132,10 @@ function generateCertificateHTML(cert: CertificateLog): string {
   .detail-item { text-align:center; }
   .detail-val { font-size:15px; font-weight:600; color:#374151; }
   .detail-key { font-size:11px; color:#9ca3af; text-transform:uppercase; letter-spacing:.06em; margin-top:2px; }
-  .footer { border-top:1px solid #e5e7eb; padding:20px 48px; display:flex; justify-content:space-between; align-items:center; }
-  .footer-left { font-size:11px; color:#9ca3af; }
-  .seal { width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#1e3a5f,#2d5a8e); display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; }
+   .footer { border-top:1px solid #e5e7eb; padding:20px 48px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; }
+   .footer-left { font-size:11px; color:#9ca3af; }
+   .footer-brand { grid-column:2; grid-row:1; text-align:center; font-size:11px; color:#64748b; font-weight:700; white-space:nowrap; }
+   .seal { grid-column:3; justify-self:end; width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#1e3a5f,#2d5a8e); display:flex; align-items:center; justify-content:center; color:#fff; font-size:20px; }
 </style>
 </head>
 <body>
@@ -161,7 +162,8 @@ function generateCertificateHTML(cert: CertificateLog): string {
     </div>
   </div>
   <div class="footer">
-    <div class="footer-left">Émis le ${dateStr} — TKD365 pro</div>
+    <div class="footer-left">Émis le ${dateStr}</div>
+    <div class="footer-brand">TKD365 pro</div>
     <div class="seal">🏅</div>
   </div>
 </div>

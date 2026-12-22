@@ -94,7 +94,7 @@ function downloadExcel(filename: string, title: string, headers: string[], rows:
 </head>
 <body>
 <h2 style="font-family:Arial;color:#1e3a5f;margin-bottom:4px;">${title}</h2>
-<p style="font-family:Arial;font-size:11px;color:#64748b;margin-bottom:12px;">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro</p>
+<p style="font-family:Arial;font-size:11px;color:#64748b;margin-bottom:12px;text-align:center;">Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} — TKD365 pro</p>
 <table style="border-collapse:collapse;font-family:Arial;font-size:11px;width:100%;">
   <thead><tr>${headerRow}</tr></thead>
   <tbody>${bodyRows}</tbody>
@@ -114,7 +114,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
 <style>
   body{font-family:Arial,sans-serif;font-size:11px;margin:20px;color:#1e293b;}
   h1{font-size:16px;margin-bottom:4px;color:#1e3a5f;}
-  p.meta{font-size:10px;color:#64748b;margin-bottom:16px;}
+  p.meta{font-size:10px;color:#64748b;margin-bottom:16px;text-align:center;}
   table{width:100%;border-collapse:collapse;}
   th{background:#1e3a5f;color:#fff;text-align:left;padding:6px 8px;border:1px solid #1e3a5f;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;}
   td{padding:5px 8px;border:1px solid #e2e8f0;}
@@ -170,8 +170,8 @@ function printAthleteCards(roster: RosterEntry[], competition: string) {
   h1{font-size:15px;color:#1e3a5f;margin-bottom:12px;text-align:center;}
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
   .card{background:#fff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;page-break-inside:avoid;}
-  .card-header{background:#1e3a5f;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;}
-  .discipline{color:#fff;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;}
+  .card-header{position:relative;background:#1e3a5f;padding:8px 12px;display:flex;justify-content:flex-end;align-items:center;}
+  .discipline{position:absolute;left:50%;transform:translateX(-50%);color:#fff;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;white-space:nowrap;}
   .comp{color:#94a3b8;font-size:8px;max-width:120px;text-align:right;line-height:1.3;}
   .card-body{padding:12px;}
   .num{font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:2px;}
@@ -560,7 +560,7 @@ export default function CompetitionExportsPage() {
 <style>
   body{font-family:Arial,sans-serif;margin:20px;color:#1e293b;}
   h1{font-size:16px;color:#1e3a5f;margin-bottom:4px;}
-  p.meta{font-size:10px;color:#64748b;margin-bottom:16px;}
+  p.meta{font-size:10px;color:#64748b;margin-bottom:16px;text-align:center;}
   table{width:100%;border-collapse:collapse;}
   th{background:#1e3a5f;color:#fff;padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:0.05em;}
   td{padding:7px 10px;border-bottom:1px solid #e2e8f0;font-size:11px;}

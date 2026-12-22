@@ -346,13 +346,13 @@ export default function MatchOutcomesPage() {
         <style>
           body { font-family: Arial, sans-serif; font-size: 11px; color: #1e293b; margin: 20px; }
           h1 { font-size: 18px; color: #1e293b; margin-bottom: 4px; }
-          .subtitle { color: #64748b; font-size: 12px; margin-bottom: 16px; }
+          .subtitle { color: #64748b; font-size: 12px; margin-bottom: 16px; text-align: center; }
           table { width: 100%; border-collapse: collapse; }
           th { background: #f1f5f9; padding: 8px 6px; text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #e2e8f0; }
           td { padding: 7px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
           tr:nth-child(even) td { background: #f8fafc; }
           small { color: #94a3b8; font-size: 10px; }
-          .footer { margin-top: 20px; font-size: 10px; color: #94a3b8; text-align: right; }
+          .footer { margin-top: 20px; font-size: 10px; color: #94a3b8; text-align: center; }
           @media print { body { margin: 10px; } }
         </style>
       </head>
