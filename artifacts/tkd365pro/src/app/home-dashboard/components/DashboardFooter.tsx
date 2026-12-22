@@ -15,9 +15,6 @@ export default function DashboardFooter() {
             </div>
           </div>
           <div className="flex items-center gap-6 text-xs text-navy-400">
-            <Link href="#" className="hover:text-primary-600 transition-colors">Mentions légales</Link>
-            <Link href="#" className="hover:text-primary-600 transition-colors">Confidentialité</Link>
-            <Link href="#" className="hover:text-primary-600 transition-colors">Contact FITKD</Link>
             <Link href="/sign-up-login-screen" className="text-primary-600 font-600 hover:text-primary-700 transition-colors">Connexion</Link>
           </div>
           <p className="text-xs text-navy-300">© 2026 CSA sarl. Tous droits réservés.</p>
