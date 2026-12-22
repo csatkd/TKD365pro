@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, Trophy, FileText, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, BarChart2, Medal, Target, Eye,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -157,6 +158,9 @@ function PreviewTable({ rows, maxRows = 5 }: { rows: Record<string, unknown>[]; 
 
 export default function AdminExportCenterPage() {
   const { addToast, removeToast, toasts } = useToast();
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = getAnnualSeasonOptions(currentSeasonYear);
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' | 'warning') => addToast(type, message),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,13 +171,20 @@ export default function AdminExportCenterPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [previewTab, setPreviewTab] = useState<ActiveTab | null>(null);
   const [filters, setFilters] = useState<FilterState>({
-    season: '2025-2026',
+    season: String(getCurrentSeasonYear()),
     discipline: '',
     category: '',
     dateFrom: '',
     dateTo: '',
     club: '',
   });
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setFilters((current) => current.season === previousYear
+      ? { ...current, season: String(currentSeasonYear) }
+      : current);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   const setStatus = useCallback((key: string, s: ExportStatus) => {
     setStatuses((prev) => ({ ...prev, [key]: s }));
@@ -382,15 +393,13 @@ export default function AdminExportCenterPage() {
           <div className="bg-white rounded-2xl border border-navy-100 p-5 mb-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-700 text-navy-800 flex items-center gap-2"><Filter size={14} /> Filtres d'export</h3>
-              <button onClick={() => setFilters({ season: '2025-2026', discipline: '', category: '', dateFrom: '', dateTo: '', club: '' })} className="text-xs text-navy-400 hover:text-primary-600 transition-colors">Réinitialiser</button>
+              <button onClick={() => setFilters({ season: String(currentSeasonYear), discipline: '', category: '', dateFrom: '', dateTo: '', club: '' })} className="text-xs text-navy-400 hover:text-primary-600 transition-colors">Réinitialiser</button>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div>
                 <label className="block text-xs font-600 text-navy-500 mb-1">Saison</label>
                 <select value={filters.season} onChange={(e) => setFilters((p) => ({ ...p, season: e.target.value }))} className="w-full px-3 py-2 rounded-lg border border-navy-200 text-xs text-navy-700 bg-white focus:outline-none focus:border-primary-400">
-                  <option>2025-2026</option>
-                  <option>2024-2025</option>
-                  <option>2023-2024</option>
+                  {seasonOptions.map((year) => <option key={year} value={year}>{getAnnualSeasonLabel(year)}</option>)}
                 </select>
               </div>
               <div>

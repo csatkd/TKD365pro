@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import RoleGettingStarted from '@/components/RoleGettingStarted';
+import { useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -235,6 +236,7 @@ const defaultUserForm: UserFormData = { full_name: '', email: '', role: 'athlete
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function FederationAdminDashboard() {
+  const currentSeasonYear = useCurrentSeasonYear();
   const { role, isSuperAdmin } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
   const { showToast, toasts, removeToast } = useToast();
@@ -342,11 +344,10 @@ export default function FederationAdminDashboard() {
   }, [supabase]);
 
   const fetchFederationRankings = useCallback(async () => {
-    const currentYear = new Date().getFullYear();
     const { data, error } = await supabase
       .from('season_athlete_rankings')
       .select('id, season, athlete_name, club_name, category, total_points, gold, silver, bronze, rank_position')
-      .eq('season', String(currentYear))
+      .eq('season', String(currentSeasonYear))
       .order('rank_position', { ascending: true })
       .limit(10);
 
@@ -387,7 +388,7 @@ export default function FederationAdminDashboard() {
         season: r.season ?? '',
       }))
     );
-  }, [supabase]);
+  }, [supabase, currentSeasonYear]);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);

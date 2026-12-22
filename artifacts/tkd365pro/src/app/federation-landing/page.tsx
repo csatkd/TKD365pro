@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from '@/lib/next-compat/link';
 import { Trophy, Calendar, Users, Star, Shield, ChevronRight, MapPin, Award, TrendingUp, Globe, Zap, ArrowRight, CheckCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -82,6 +83,7 @@ const FALLBACK_LEADERBOARD: RankedAthlete[] = [
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function FederationLandingPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
   const [activeTab, setActiveTab] = useState<'kyorugi' | 'poomsae'>('kyorugi');
   const [mounted, setMounted] = useState(false);
 
@@ -245,7 +247,7 @@ export default function FederationLandingPage() {
 
         // keep fallback
       } finally {setLoadingEvents(false);}} // ── Fetch leaderboard ───────────────────────────────────────────────────
-    async function fetchLeaderboard() {try {const currentSeason = '2027';const { data, error } = await supabase.from('season_athlete_rankings').select('rank_position, athlete_name, club_name, category, total_points, gold, silver').eq('season', currentSeason).order('rank_position', { ascending: true }).limit(5);if (!error && data && data.length > 0) {const mapped: RankedAthlete[] = data.map((r, i) => ({ rank: r.rank_position ?? i + 1, name: r.athlete_name, club: r.club_name ?? '', category: r.category ?? '', points: r.total_points ?? 0, gold: r.gold ?? 0, silver: r.silver ?? 0 }));setLeaderboard(mapped);}} catch {
+    async function fetchLeaderboard() {try {const currentSeason = String(currentSeasonYear);const { data, error } = await supabase.from('season_athlete_rankings').select('rank_position, athlete_name, club_name, category, total_points, gold, silver').eq('season', currentSeason).order('rank_position', { ascending: true }).limit(5);if (!error && data && data.length > 0) {const mapped: RankedAthlete[] = data.map((r, i) => ({ rank: r.rank_position ?? i + 1, name: r.athlete_name, club: r.club_name ?? '', category: r.category ?? '', points: r.total_points ?? 0, gold: r.gold ?? 0, silver: r.silver ?? 0 }));setLeaderboard(mapped);}} catch {
 
 
 
@@ -274,7 +276,7 @@ export default function FederationLandingPage() {
 
 
         // keep fallback
-      } finally {setLoadingLeaderboard(false);}}fetchStats();fetchEvents();fetchLeaderboard();}, []);const statsConfig = [{ value: stats.athletes, label: 'Athlètes licenciés', icon: Users, color: 'text-orange-500' }, { value: stats.clubs, label: 'Clubs affiliés', icon: Shield, color: 'text-teal-500' }, { value: stats.competitions, label: 'Compétitions / saison', icon: Trophy, color: 'text-amber-500' }, { value: stats.ligues, label: 'Ligues régionales', icon: Globe, color: 'text-blue-500' }, { value: stats.gradePassages, label: 'Passages de grade', icon: Award, color: 'text-purple-500' }, { value: '97%', label: 'Taux de satisfaction', icon: Star, color: 'text-rose-500' }];return <div className="min-h-screen bg-slate-50 font-sans">
+      } finally {setLoadingLeaderboard(false);}}fetchStats();fetchEvents();fetchLeaderboard();}, [currentSeasonYear]);const statsConfig = [{ value: stats.athletes, label: 'Athlètes licenciés', icon: Users, color: 'text-orange-500' }, { value: stats.clubs, label: 'Clubs affiliés', icon: Shield, color: 'text-teal-500' }, { value: stats.competitions, label: 'Compétitions / saison', icon: Trophy, color: 'text-amber-500' }, { value: stats.ligues, label: 'Ligues régionales', icon: Globe, color: 'text-blue-500' }, { value: stats.gradePassages, label: 'Passages de grade', icon: Award, color: 'text-purple-500' }, { value: '97%', label: 'Taux de satisfaction', icon: Star, color: 'text-rose-500' }];return <div className="min-h-screen bg-slate-50 font-sans">
       {/* Schema markup */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme de gestion des compétitions, grades, formations et activités de taekwondo', url: `${import.meta.env.VITE_SITE_URL || window.location.origin}/federation-landing`, applicationCategory: 'SportsApplication', offers: { '@type': 'Offer', price: '0', priceCurrency: 'DZD' }, aggregateRating: { '@type': 'AggregateRating', ratingValue: '4.8', ratingCount: '847' } }) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Fédération Ivoirienne de Taekwondo', description: 'Plateforme officielle de la Fédération Ivoirienne de Taekwondo', url: `${import.meta.env.VITE_SITE_URL || window.location.origin}/federation-landing`, publisher: { '@type': 'Organization', name: 'Fédération Ivoirienne de Taekwondo', logo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/assets/images/app_logo.png` } }) }} />
@@ -318,7 +320,7 @@ export default function FederationLandingPage() {
           <div className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 mb-6">
               <span className="px-3 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-600 border border-orange-500/30">
-                🏆 Saison 2027
+                🏆 Saison {currentSeasonYear}
               </span>
               <span className="px-3 py-1 rounded-full bg-teal-500/20 text-teal-300 text-xs font-600 border border-teal-500/30">
                 ✓ Plateforme officielle
@@ -420,7 +422,7 @@ export default function FederationLandingPage() {
             <div>
               <div className="text-xs font-700 text-amber-500 uppercase tracking-widest mb-2">Palmarès</div>
               <h2 className="text-2xl sm:text-3xl font-800 text-slate-800">Classement national</h2>
-              <p className="text-slate-400 text-sm mt-1">Top athlètes de la saison 2027</p>
+              <p className="text-slate-400 text-sm mt-1">Top athlètes de la saison {currentSeasonYear}</p>
             </div>
             <div className="flex items-center gap-2 bg-slate-100 rounded-xl p-1 self-start sm:self-auto">
               {(['kyorugi', 'poomsae'] as const).map((t) => <button key={t} onClick={() => setActiveTab(t)} className={`px-4 py-1.5 rounded-lg text-sm font-600 transition-all duration-200 capitalize ${activeTab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}>

@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { getAnnualSeasonOptions, getCurrentSeasonYear, getSeasonOptionLabel, LEGACY_SEASON_ARCHIVE_KEYS, useCurrentSeasonYear } from '@/lib/annualSeason';
 import { Trophy, Minus, Search, Filter, Download, RefreshCw, ChevronDown, ArrowUp, ArrowDown, Star, Award, BarChart2 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -50,8 +51,6 @@ const BELT_LEVELS = [
 const COMP_TYPES = ['Tous', 'Kyorugi', 'Poomsae'];
 const GENDERS = ['Tous', 'Hommes', 'Femmes', 'Mixte'];
 const AGE_GROUPS = ['Tous', 'Junior', 'Senior', 'Cadet', 'Vétéran'];
-const SEASONS = ['2025-2026', '2024-2025', '2023-2024'];
-
 function RankDelta({ delta }: { delta: number }) {
   if (delta === 0) return <span className="flex items-center gap-0.5 text-slate-400 text-xs"><Minus className="w-3 h-3" /></span>;
   if (delta > 0) return <span className="flex items-center gap-0.5 text-emerald-600 text-xs font-semibold"><ArrowUp className="w-3 h-3" />+{delta}</span>;
@@ -126,13 +125,22 @@ export default function HistoricalLeaderboardPage() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [season, setSeason] = useState('2025-2026');
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = [...getAnnualSeasonOptions(currentSeasonYear), ...LEGACY_SEASON_ARCHIVE_KEYS];
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
+  const [season, setSeason] = useState(() => String(getCurrentSeasonYear()));
   const [compType, setCompType] = useState('Tous');
   const [belt, setBelt] = useState('Tous');
   const [gender, setGender] = useState('Tous');
   const [ageGroup, setAgeGroup] = useState('Tous');
   const [categorySearch, setCategorySearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setSeason((selected) => selected === previousYear ? String(currentSeasonYear) : selected);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
   const fetchLeaderboard = useCallback(async () => {
@@ -271,7 +279,7 @@ export default function HistoricalLeaderboardPage() {
               onChange={(e) => setSeason(e.target.value)}
               className="px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-300 bg-white"
             >
-              {SEASONS.map((s) => <option key={s} value={s}>Saison {s}</option>)}
+              {seasonOptions.map((s) => <option key={s} value={s}>{getSeasonOptionLabel(s)}</option>)}
             </select>
             {/* Comp type */}
             <select

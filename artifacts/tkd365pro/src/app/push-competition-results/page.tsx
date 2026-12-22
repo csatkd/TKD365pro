@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
+import { getSeasonYearForDate } from '@/lib/annualSeason';
 import { Trophy, Upload, CheckCircle, XCircle, Clock, RefreshCw, TrendingUp, TrendingDown, Minus, Medal, Users, BarChart2, ChevronDown, ChevronUp, AlertTriangle, Filter, Building2, Star, Swords, Loader2 } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -257,7 +258,7 @@ export default function PushCompetitionResultsPage() {
         rank_position: r.new_rank ?? r.final_rank,
         previous_rank: r.previous_rank ?? null,
         rank_delta: r.ranking_delta,
-        season: new Date().getFullYear() + '-' + (new Date().getFullYear() + 1),
+        season: getSeasonYearForDate(comp.date_start),
         last_competition_date: comp.date_end ?? comp.date_start,
       }));
 

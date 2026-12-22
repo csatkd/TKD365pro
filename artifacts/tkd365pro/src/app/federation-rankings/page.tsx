@@ -1,7 +1,8 @@
 'use client';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
+import { getAnnualSeasonOptions, getCurrentSeasonYear, getSeasonOptionLabel, LEGACY_SEASON_ARCHIVE_KEYS, useCurrentSeasonYear } from '@/lib/annualSeason';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { Trophy, Medal, TrendingUp, Minus, Search, Filter, RefreshCw, Download, ChevronDown, ArrowUp, ArrowDown, BarChart2, Star, Award, Target, Users, Zap, Calendar } from 'lucide-react';
@@ -54,8 +55,6 @@ const BELT_LEVELS = [
   'Ceinture Noire 3e Dan',
 ];
 const GENDERS = ['Tous', 'Hommes', 'Femmes'];
-const SEASONS = ['2025-2026', '2024-2025', '2023-2024', '2022-2023'];
-
 const COMP_TYPE_COLORS: Record<string, string> = {
   Kyorugi: 'bg-red-100 text-red-700 border-red-200',
   Poomsae: 'bg-violet-100 text-violet-700 border-violet-200',
@@ -151,11 +150,20 @@ export default function FederationRankingsPage() {
   const [showFilters, setShowFilters] = useState(false);
 
   // Filters
-  const [season, setSeason] = useState('2025-2026');
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = [...getAnnualSeasonOptions(currentSeasonYear), ...LEGACY_SEASON_ARCHIVE_KEYS];
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
+  const [season, setSeason] = useState(() => String(getCurrentSeasonYear()));
   const [compType, setCompType] = useState('Tous');
   const [ageGroup, setAgeGroup] = useState('Tous');
   const [beltLevel, setBeltLevel] = useState('Tous');
   const [gender, setGender] = useState('Tous');
+
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setSeason((selected) => selected === previousYear ? String(currentSeasonYear) : selected);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   // ── Fetch ──────────────────────────────────────────────────────────────────
   const fetchRankings = useCallback(async () => {
@@ -362,7 +370,7 @@ export default function FederationRankingsPage() {
                     onChange={(e) => setSeason(e.target.value)}
                     className="text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white text-slate-700"
                   >
-                    {SEASONS.map((s) => <option key={s} value={s}>{s}</option>)}
+                    {seasonOptions.map((s) => <option key={s} value={s}>{getSeasonOptionLabel(s)}</option>)}
                   </select>
                 </div>
 
@@ -609,10 +617,10 @@ export default function FederationRankingsPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { season: '2025-2026', athletes: 847, medals: 1243, winRate: 68.4, trend: 'up' },
-                  { season: '2024-2025', athletes: 712, medals: 1087, winRate: 65.1, trend: 'up' },
-                  { season: '2023-2024', athletes: 634, medals: 921, winRate: 62.8, trend: 'up' },
-                  { season: '2022-2023', athletes: 589, medals: 834, winRate: 60.3, trend: 'neutral' },
+                  { season: '2025', athletes: 847, medals: 1243, winRate: 68.4, trend: 'up' },
+                  { season: '2024', athletes: 712, medals: 1087, winRate: 65.1, trend: 'up' },
+                  { season: '2023', athletes: 634, medals: 921, winRate: 62.8, trend: 'up' },
+                  { season: '2022', athletes: 589, medals: 834, winRate: 60.3, trend: 'neutral' },
                 ].map((s) => (
                   <div key={s.season} className={`rounded-xl border p-4 ${s.season === season ? 'border-primary-300 bg-primary-50/40' : 'border-slate-200 bg-slate-50/50'}`}>
                     <div className="flex items-center justify-between mb-3">

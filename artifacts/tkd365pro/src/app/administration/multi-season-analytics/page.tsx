@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import {
   AreaChart, Area, BarChart, Bar, LineChart, Line,
@@ -8,6 +8,7 @@ import {
 } from 'recharts';
 import { TrendingUp, TrendingDown, Users, Trophy, Building2, Award, ChevronUp, ChevronDown, Target, ArrowUpRight, ArrowDownRight, Filter, RefreshCw,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { getAnnualSeasonOptions, getCurrentSeasonYear, getSeasonOptionLabel, LEGACY_SEASON_ARCHIVE_KEYS, useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -53,13 +54,11 @@ interface AthleteRanking {
 
 // ─── Static fallback data ─────────────────────────────────────────────────────
 
-const SEASONS = ['2022-2023', '2023-2024', '2024-2025', '2025-2026'];
-
 const FALLBACK_SNAPSHOTS: SeasonSnapshot[] = [
-  { season: '2022-2023', total_licenses: 4820, new_licenses: 680, renewed_licenses: 4140, total_athletes: 4820, total_clubs: 87, total_competitions: 18, total_participants: 3240, gold_medals: 180, silver_medals: 180, bronze_medals: 360 },
-  { season: '2023-2024', total_licenses: 5340, new_licenses: 820, renewed_licenses: 4520, total_athletes: 5340, total_clubs: 94, total_competitions: 22, total_participants: 3890, gold_medals: 220, silver_medals: 220, bronze_medals: 440 },
-  { season: '2024-2025', total_licenses: 6120, new_licenses: 1040, renewed_licenses: 5080, total_athletes: 6120, total_clubs: 102, total_competitions: 27, total_participants: 4610, gold_medals: 270, silver_medals: 270, bronze_medals: 540 },
-  { season: '2025-2026', total_licenses: 6890, new_licenses: 1180, renewed_licenses: 5710, total_athletes: 6890, total_clubs: 112, total_competitions: 31, total_participants: 5280, gold_medals: 310, silver_medals: 310, bronze_medals: 620 },
+  { season: '2022', total_licenses: 4820, new_licenses: 680, renewed_licenses: 4140, total_athletes: 4820, total_clubs: 87, total_competitions: 18, total_participants: 3240, gold_medals: 180, silver_medals: 180, bronze_medals: 360 },
+  { season: '2023', total_licenses: 5340, new_licenses: 820, renewed_licenses: 4520, total_athletes: 5340, total_clubs: 94, total_competitions: 22, total_participants: 3890, gold_medals: 220, silver_medals: 220, bronze_medals: 440 },
+  { season: '2024', total_licenses: 6120, new_licenses: 1040, renewed_licenses: 5080, total_athletes: 6120, total_clubs: 102, total_competitions: 27, total_participants: 4610, gold_medals: 270, silver_medals: 270, bronze_medals: 540 },
+  { season: '2025', total_licenses: 6890, new_licenses: 1180, renewed_licenses: 5710, total_athletes: 6890, total_clubs: 112, total_competitions: 31, total_participants: 5280, gold_medals: 310, silver_medals: 310, bronze_medals: 620 },
 ];
 
 const FALLBACK_CLUBS: ClubRanking[] = [];
@@ -67,10 +66,10 @@ const FALLBACK_CLUBS: ClubRanking[] = [];
 const FALLBACK_ATHLETES: AthleteRanking[] = [];
 
 const COMPETITION_VOLUME_DATA = [
-  { season: '22-23', kyorugi: 11, poomsae: 5, casse: 2, total: 18 },
-  { season: '23-24', kyorugi: 13, poomsae: 6, casse: 3, total: 22 },
-  { season: '24-25', kyorugi: 16, poomsae: 8, casse: 3, total: 27 },
-  { season: '25-26', kyorugi: 18, poomsae: 9, casse: 4, total: 31 },
+  { season: '2022', kyorugi: 11, poomsae: 5, casse: 2, total: 18 },
+  { season: '2023', kyorugi: 13, poomsae: 6, casse: 3, total: 22 },
+  { season: '2024', kyorugi: 16, poomsae: 8, casse: 3, total: 27 },
+  { season: '2025', kyorugi: 18, poomsae: 9, casse: 4, total: 31 },
 ];
 
 const MEDAL_DISTRIBUTION = [
@@ -153,16 +152,25 @@ function ChartTooltip({ active, payload, label }: any) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function MultiSeasonAnalyticsPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = [...getAnnualSeasonOptions(currentSeasonYear), ...LEGACY_SEASON_ARCHIVE_KEYS];
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
   const [snapshots, setSnapshots] = useState<SeasonSnapshot[]>(FALLBACK_SNAPSHOTS);
   const [clubs, setClubs] = useState<ClubRanking[]>(FALLBACK_CLUBS);
   const [athletes, setAthletes] = useState<AthleteRanking[]>(FALLBACK_ATHLETES);
-  const [selectedSeason, setSelectedSeason] = useState('2025-2026');
+  const [selectedSeason, setSelectedSeason] = useState(() => String(getCurrentSeasonYear()));
   const [activeTab, setActiveTab] = useState<'overview' | 'clubs' | 'athletes' | 'competitions'>('overview');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [selectedSeason]);
+
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setSelectedSeason((selected) => selected === previousYear ? String(currentSeasonYear) : selected);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   async function loadData() {
     setLoading(true);
@@ -207,18 +215,33 @@ export default function MultiSeasonAnalyticsPage() {
   }
 
   // Derived data
-  const currentSnap = snapshots.find(s => s.season === selectedSeason) ?? snapshots[snapshots.length - 1];
-  const prevSnap = snapshots[snapshots.findIndex(s => s.season === selectedSeason) - 1];
+  const selectedSnapshotIndex = snapshots.findIndex(s => s.season === selectedSeason);
+  const currentSnap = selectedSnapshotIndex >= 0
+    ? snapshots[selectedSnapshotIndex]
+    : {
+        season: selectedSeason,
+        total_licenses: 0,
+        new_licenses: 0,
+        renewed_licenses: 0,
+        total_athletes: 0,
+        total_clubs: 0,
+        total_competitions: 0,
+        total_participants: 0,
+        gold_medals: 0,
+        silver_medals: 0,
+        bronze_medals: 0,
+      };
+  const prevSnap = selectedSnapshotIndex > 0 ? snapshots[selectedSnapshotIndex - 1] : undefined;
 
   const licenseGrowthData = snapshots.map(s => ({
-    season: s.season.replace('20', '').replace('-20', '-'),
+    season: s.season,
     total: s.total_licenses,
     new: s.new_licenses,
     renewed: s.renewed_licenses,
   }));
 
   const clubGrowthData = snapshots.map(s => ({
-    season: s.season.replace('20', '').replace('-20', '-'),
+    season: s.season,
     clubs: s.total_clubs,
     athletes: s.total_athletes,
   }));
@@ -253,8 +276,8 @@ export default function MultiSeasonAnalyticsPage() {
                 onChange={e => setSelectedSeason(e.target.value)}
                 className="text-sm font-medium text-slate-700 bg-transparent outline-none cursor-pointer"
               >
-                {SEASONS.map(s => (
-                  <option key={s} value={s}>{s}</option>
+                {seasonOptions.map(s => (
+                  <option key={s} value={s}>{getSeasonOptionLabel(s)}</option>
                 ))}
               </select>
             </div>
@@ -680,7 +703,7 @@ export default function MultiSeasonAnalyticsPage() {
             {/* Stats grid */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {COMPETITION_VOLUME_DATA.map((d) => (
-                <div key={d.season} className={`bg-white rounded-2xl border shadow-sm p-5 ${d.season === '25-26' ? 'border-blue-200 bg-blue-50/40' : 'border-slate-100'}`}>
+                <div key={d.season} className={`bg-white rounded-2xl border shadow-sm p-5 ${d.season === String(currentSeasonYear) ? 'border-blue-200 bg-blue-50/40' : 'border-slate-100'}`}>
                   <p className="text-xs font-semibold text-slate-500 mb-2">Saison {d.season}</p>
                   <p className="text-3xl font-bold text-slate-800 mb-3">{d.total}</p>
                   <div className="space-y-1">

@@ -1,11 +1,12 @@
 'use client';
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import localities from '@/data/cote-ivoire-localities.json';
 import { Trophy, MapPin, TrendingUp, DollarSign, Download, FileSpreadsheet, FileText, Loader2, CheckCircle2, AlertCircle, Filter, Calendar, Banknote, ChevronDown,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Icon from '@/components/ui/AppIcon';
+import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -104,6 +105,9 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode; color: string; ac
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminFederationExportsPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = getAnnualSeasonOptions(currentSeasonYear);
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
   const { addToast, toasts, removeToast } = useToast();
   const showToast = useCallback(
     (message: string, type: 'success' | 'error' | 'warning') => addToast(type, message),
@@ -113,12 +117,19 @@ export default function AdminFederationExportsPage() {
   const [activeTab, setActiveTab] = useState<TabId>('competition');
   const [exportStatuses, setExportStatuses] = useState<Record<string, ExportStatus>>({});
   const [filters, setFilters] = useState<FilterState>({
-    season: '2025-2026',
+    season: String(getCurrentSeasonYear()),
     dateFrom: '',
     dateTo: '',
     region: '',
     category: '',
   });
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setFilters((current) => current.season === previousYear
+      ? { ...current, season: String(currentSeasonYear) }
+      : current);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
   const [showFilters, setShowFilters] = useState(false);
   /** Rows per tab; null = not loaded yet or failed to load. */
   const [previewData, setPreviewData] = useState<Record<TabId, Record<string, unknown>[] | null>>({
@@ -337,9 +348,7 @@ export default function AdminFederationExportsPage() {
                   onChange={(e) => setFilters((f) => ({ ...f, season: e.target.value }))}
                   className="bg-transparent text-sm text-white focus:outline-none"
                 >
-                  <option value="2025-2026">Saison 2025–2026</option>
-                  <option value="2024-2025">Saison 2024–2025</option>
-                  <option value="2023-2024">Saison 2023–2024</option>
+                  {seasonOptions.map((year) => <option key={year} value={year}>{getAnnualSeasonLabel(year)}</option>)}
                 </select>
               </div>
 

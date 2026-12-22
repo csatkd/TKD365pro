@@ -34,8 +34,8 @@ interface FedDocument {
 const DOCUMENTS: FedDocument[] = [
   {
     id: 'doc-001',
-    title: 'Règlement Général des Compétitions 2026',
-    description: 'Règlement officiel régissant toutes les compétitions nationales de Taekwondo pour la saison 2026.',
+    title: 'Règlement Général des Compétitions',
+    description: 'Règlement officiel régissant les compétitions nationales de Taekwondo pour la saison en cours.',
     category: 'competition_rules',
     status: 'published',
     access: 'public',
@@ -46,7 +46,7 @@ const DOCUMENTS: FedDocument[] = [
     uploaded_at: '2026-01-15',
     updated_at: '2026-03-10',
     downloads: 847,
-    tags: ['règlement', 'compétition', '2026', 'officiel'],
+    tags: ['règlement', 'compétition', 'officiel'],
     shared_with: ['Tous les clubs', 'Arbitres', 'Coachs'],
   },
   {
@@ -85,7 +85,7 @@ const DOCUMENTS: FedDocument[] = [
   },
   {
     id: 'doc-004',
-    title: 'Contrat Standard Athlète — Saison 2026',
+    title: 'Contrat Standard Athlète — Saison en cours',
     description: 'Modèle de contrat officiel pour les athlètes licenciés, incluant droits, obligations et conditions de participation.',
     category: 'athlete_contracts',
     status: 'published',
@@ -187,8 +187,8 @@ const DOCUMENTS: FedDocument[] = [
   },
   {
     id: 'doc-010',
-    title: 'Circulaire N°12 — Calendrier Compétitions 2026',
-    description: 'Calendrier officiel de toutes les compétitions nationales et régionales pour la saison 2026.',
+    title: 'Circulaire N°12 — Calendrier des compétitions',
+    description: 'Calendrier officiel des compétitions nationales et régionales de la saison en cours.',
     category: 'circulars',
     status: 'published',
     access: 'public',
@@ -199,7 +199,7 @@ const DOCUMENTS: FedDocument[] = [
     uploaded_at: '2026-01-05',
     updated_at: '2026-01-05',
     downloads: 3124,
-    tags: ['circulaire', 'calendrier', '2026', 'compétitions'],
+    tags: ['circulaire', 'calendrier', 'compétitions'],
     shared_with: ['Tous les clubs', 'Public'],
   },
   {

@@ -18,6 +18,7 @@ import LiveMatchAlerts from './components/LiveMatchAlerts';
 import { useAuth } from '@/contexts/AuthContext';
 import { Radio, Swords, Trophy, Bell, ChevronRight, X, Dumbbell, Building2, Globe, UserPlus, MessageSquare } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import { useCurrentSeasonYear } from '@/lib/annualSeason';
 import { getPermissions } from '@/lib/rolePermissions';
 import { useRealtimeDashboard } from '@/hooks/useRealtimeDashboard';
 import LiveCompetitionProgress from '@/app/home-dashboard/components/LiveCompetitionProgress';
@@ -170,6 +171,7 @@ function RoleBadge({ role }: {role: string | null;}) {
 }
 
 export default function HomeDashboardPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
   const { profile, loading } = useAuth();
   const role = profile?.role ?? null;
   const perms = getPermissions(role, profile?.isSuperAdmin ?? false);
@@ -229,7 +231,7 @@ export default function HomeDashboardPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <span className="px-3 py-1 rounded-full bg-primary-500/20 text-xs font-600 border font-medium text-orange-50 border-orange-50">
-                  Saison {new Date().getFullYear()}
+                  Saison {currentSeasonYear}
                 </span>
                 {profile && <RoleBadge role={role} />}
                 {!isCoach && !isClubManager && !isAthlete && !isArbitre && !isMaitre &&

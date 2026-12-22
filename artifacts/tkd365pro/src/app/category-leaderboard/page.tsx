@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { getAnnualSeasonOptions, getCurrentSeasonYear, getSeasonOptionLabel, LEGACY_SEASON_ARCHIVE_KEYS, useCurrentSeasonYear } from '@/lib/annualSeason';
 import { Trophy, Search, RefreshCw, Download, ChevronDown, ArrowUp, ArrowDown, Minus, Users, Star, BarChart2, Crown } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -47,7 +48,6 @@ interface CategoryGroup {
 const GENDERS = ['Tous', 'Hommes', 'Femmes', 'Mixte'];
 const AGE_GROUPS = ['Tous', 'Cadet', 'Junior', 'Senior', 'Vétéran'];
 const COMP_TYPES = ['Tous', 'Kyorugi', 'Poomsae'];
-const SEASONS = ['2025-2026', '2024-2025', '2023-2024'];
 const VIEW_MODES = [
   { key: 'grouped', label: 'Par Catégorie' },
   { key: 'flat', label: 'Classement Global' },
@@ -244,6 +244,9 @@ function CategoryCard({ group, defaultExpanded }: { group: CategoryGroup; defaul
 export default function CategoryLeaderboardPage() {
   const supabase = createClient();
   const { toasts, addToast, removeToast } = useToast();
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = [...getAnnualSeasonOptions(currentSeasonYear), ...LEGACY_SEASON_ARCHIVE_KEYS];
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
 
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -251,9 +254,15 @@ export default function CategoryLeaderboardPage() {
   const [filterGender, setFilterGender] = useState('Tous');
   const [filterAge, setFilterAge] = useState('Tous');
   const [filterType, setFilterType] = useState('Tous');
-  const [filterSeason, setFilterSeason] = useState(SEASONS[0]);
+  const [filterSeason, setFilterSeason] = useState(() => String(getCurrentSeasonYear()));
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>('grouped');
   const [sortBy, setSortBy] = useState<'points' | 'gold' | 'total_medals'>('points');
+
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setFilterSeason((selected) => selected === previousYear ? String(currentSeasonYear) : selected);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -436,7 +445,7 @@ export default function CategoryLeaderboardPage() {
                 onChange={e => setFilterSeason(e.target.value)}
                 className="appearance-none pl-3 pr-8 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white"
               >
-                {SEASONS.map(s => <option key={s} value={s}>{s}</option>)}
+                {seasonOptions.map(s => <option key={s} value={s}>{getSeasonOptionLabel(s)}</option>)}
               </select>
               <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
             </div>

@@ -15,3 +15,4 @@
 - [Offline competition data](offline-competition-data.md) — scope read caches to account and competition; retain unsynced actions across sign-out to prevent loss.
 - [PostgREST schema refresh](postgrest-schema-refresh.md) — schema-changing Supabase fixes should notify PostgREST after commit to avoid stale REST metadata.
 - [Grade exam histories](grade-exam-histories.md) — keep legacy belt exam sessions separate from the unified grade-passage workflow unless transfer is explicitly requested.
+- [Annual season calendar](annual-season-calendar.md) — TKD365 Pro seasons follow Côte d’Ivoire’s calendar year, January 1 through December 31.

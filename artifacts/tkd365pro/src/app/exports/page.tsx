@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import {
   Download, FileText, Users, Trophy, BookOpen, CheckCircle2, AlertCircle,
@@ -9,6 +9,7 @@ import {
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import localities from '@/data/cote-ivoire-localities.json';
+import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -176,6 +177,9 @@ function ExportCard({ id, icon, title, description, badge, badgeColor, stats, on
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function ExportsPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = getAnnualSeasonOptions(currentSeasonYear);
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
   const supabase = createClient();
   const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
 
@@ -241,9 +245,16 @@ export default function ExportsPage() {
     dateTo: '',
     ligue: '',
     club: '',
-    season: '2025-2026',
+    season: String(getCurrentSeasonYear()),
     status: '',
   });
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setFilters((current) => current.season === previousYear
+      ? { ...current, season: String(currentSeasonYear) }
+      : current);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   const [showFilters, setShowFilters] = useState(false);
 
@@ -801,9 +812,7 @@ export default function ExportsPage() {
                   onChange={(e) => setFilters((f) => ({ ...f, season: e.target.value }))}
                   className="w-full px-3 py-2 rounded-lg border border-navy-200 text-sm text-navy-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary-300"
                 >
-                  <option value="2025-2026">2025–2026</option>
-                  <option value="2024-2025">2024–2025</option>
-                  <option value="2023-2024">2023–2024</option>
+                  {seasonOptions.map((year) => <option key={year} value={year}>{getAnnualSeasonLabel(year)}</option>)}
                 </select>
               </div>
               <div>

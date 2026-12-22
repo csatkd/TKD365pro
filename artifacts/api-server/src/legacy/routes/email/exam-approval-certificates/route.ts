@@ -138,7 +138,7 @@ function buildLicenseCertificateHtml(params: {
                   <span style="font-size:18px">✅</span>
                   <div>
                     <p style="margin:0;font-size:12px;font-weight:700;color:#166534">LICENCE ACTIVE — VALIDÉE PAR LA FÉDÉRATION</p>
-                    <p style="margin:2px 0 0;font-size:11px;color:#15803d">Saison ${year}–${year + 1} · Discipline : Taekwondo</p>
+                    <p style="margin:2px 0 0;font-size:11px;color:#15803d">Saison ${year} · Discipline : Taekwondo</p>
                   </div>
                 </div>
               </div>

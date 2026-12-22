@@ -1,11 +1,12 @@
 'use client';
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, FileText, Users, Trophy, Medal, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, X, BarChart2, Award, ClipboardList, RefreshCw, ShieldCheck, ClipboardCheck, Hash, AlertTriangle, CheckCircle, Eye, Lock,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
+import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -553,6 +554,9 @@ function AuditTrailPanel({ entries }: AuditTrailPanelProps) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function FederationExportsPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = getAnnualSeasonOptions(currentSeasonYear);
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
   const { profile } = useAuth();
   const perms = getPermissions(profile?.role, profile?.isSuperAdmin ?? false);
 
@@ -629,11 +633,18 @@ export default function FederationExportsPage() {
     competition: '',
     discipline: '',
     category: '',
-    season: '2025-2026',
+    season: String(getCurrentSeasonYear()),
     dateFrom: '',
     dateTo: '',
     status: '',
   });
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setFilters((current) => current.season === previousYear
+      ? { ...current, season: String(currentSeasonYear) }
+      : current);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   const setStatus = useCallback((key: string, s: ExportStatus) => {
     setExportStatuses((prev) => ({ ...prev, [key]: s }));
@@ -976,7 +987,7 @@ export default function FederationExportsPage() {
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-xs font-700 text-navy-600 uppercase tracking-wide">Filtres d&apos;export</p>
                     <button
-                      onClick={() => setFilters({ competition: '', discipline: '', category: '', season: '2025-2026', dateFrom: '', dateTo: '', status: '' })}
+                      onClick={() => setFilters({ competition: '', discipline: '', category: '', season: String(currentSeasonYear), dateFrom: '', dateTo: '', status: '' })}
                       className="text-xs text-navy-400 hover:text-navy-600 flex items-center gap-1"
                     >
                       <X size={12} /> Réinitialiser
@@ -990,9 +1001,7 @@ export default function FederationExportsPage() {
                         onChange={(e) => setFilters((f) => ({ ...f, season: e.target.value }))}
                         className="w-full text-xs border border-navy-200 rounded-lg px-2.5 py-2 bg-white text-navy-700 focus:outline-none focus:ring-2 focus:ring-primary-300"
                       >
-                        <option value="2025-2026">2025-2026</option>
-                        <option value="2024-2025">2024-2025</option>
-                        <option value="2023-2024">2023-2024</option>
+                        {seasonOptions.map((year) => <option key={year} value={year}>{getAnnualSeasonLabel(year)}</option>)}
                       </select>
                     </div>
                     {activeTab !== 'rankings' && (

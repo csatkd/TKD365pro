@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, FileText, Users, Trophy, Medal, Printer, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, Calendar, Shield, LayoutGrid, X, Eye, CreditCard,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -352,6 +353,9 @@ function SectionCard({ icon, title, description, accentClass, badge, badgeColor,
 export default function CompetitionExportsPage() {
   const supabase = createClient();
   const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
+  const currentSeasonYear = useCurrentSeasonYear();
+  const seasonOptions = getAnnualSeasonOptions(currentSeasonYear);
+  const previousCurrentSeasonYear = useRef(currentSeasonYear);
 
   const [jobs, setJobs] = useState<Record<string, ExportStatus>>({
     roster: 'idle',
@@ -365,8 +369,15 @@ export default function CompetitionExportsPage() {
     category: '',
     dateFrom: '',
     dateTo: '',
-    season: '2025-2026',
+    season: String(getCurrentSeasonYear()),
   });
+  useEffect(() => {
+    const previousYear = String(previousCurrentSeasonYear.current);
+    setFilters((current) => current.season === previousYear
+      ? { ...current, season: String(currentSeasonYear) }
+      : current);
+    previousCurrentSeasonYear.current = currentSeasonYear;
+  }, [currentSeasonYear]);
 
   const [showFilters, setShowFilters] = useState(false);
   const [previewType, setPreviewType] = useState<'roster' | 'results' | 'standings' | null>(null);
@@ -744,15 +755,13 @@ export default function CompetitionExportsPage() {
                   onChange={(e) => setFilters((f) => ({ ...f, season: e.target.value }))}
                   className="w-full px-3 py-2 rounded-lg border border-navy-200 text-sm text-navy-700 bg-white focus:outline-none focus:ring-2 focus:ring-primary-300"
                 >
-                  <option value="2025-2026">2025–2026</option>
-                  <option value="2024-2025">2024–2025</option>
-                  <option value="2023-2024">2023–2024</option>
+                  {seasonOptions.map((year) => <option key={year} value={year}>{getAnnualSeasonLabel(year)}</option>)}
                 </select>
               </div>
             </div>
             {hasFilters && (
               <button
-                onClick={() => setFilters({ competition: '', discipline: '', category: '', dateFrom: '', dateTo: '', season: '2025-2026' })}
+                onClick={() => setFilters({ competition: '', discipline: '', category: '', dateFrom: '', dateTo: '', season: String(currentSeasonYear) })}
                 className="mt-4 flex items-center gap-1.5 text-xs text-primary-600 font-600 hover:text-primary-800"
               >
                 <X size={12} /> Effacer tous les filtres

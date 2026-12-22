@@ -5,6 +5,7 @@ import { AreaChart, Area, BarChart, Bar, LineChart, Line, Funnel, XAxis, YAxis, 
 import { TrendingUp, Minus, Trophy, Users, Target, Medal, BarChart2, Activity, ChevronUp, ChevronDown, Award, Building2, Zap,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import { createClient } from '@/lib/supabase/client';
+import { useCurrentSeasonYear } from '@/lib/annualSeason';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -94,6 +95,7 @@ function TabBtn({ active, onClick, children }: { active: boolean; onClick: () =>
 type TabKey = 'trends' | 'clubs' | 'progression' | 'funnels';
 
 export default function AnalyticsDashboardPage() {
+  const currentSeasonYear = useCurrentSeasonYear();
   const [activeTab, setActiveTab] = useState<TabKey>('trends');
   const [funnelType, setFunnelType] = useState<'kyorugi' | 'poomsae' | 'casse'>('kyorugi');
   const [mounted, setMounted] = useState(false);
@@ -280,7 +282,7 @@ export default function AnalyticsDashboardPage() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-600 border border-primary-500/30">
-                  Saison 2025–2026
+                  Saison {currentSeasonYear}
                 </span>
                 <span className="px-3 py-1 rounded-full bg-secondary-600/20 text-secondary-400 text-xs font-600 border border-secondary-600/30">
                   Analytique
@@ -581,7 +583,7 @@ export default function AnalyticsDashboardPage() {
               <div className="xl:col-span-3 bg-white rounded-xl border border-navy-100 card-shadow p-5">
                 <div className="mb-4">
                   <h3 className="text-base font-700 text-navy-800">Passages de grade — taux de réussite par ceinture</h3>
-                  <p className="text-xs text-navy-400 mt-0.5">Candidats présentés vs reçus — saison 2025–2026</p>
+                  <p className="text-xs text-navy-400 mt-0.5">Candidats présentés vs reçus — saison {currentSeasonYear}</p>
                 </div>
                 {mounted && (
                   <ResponsiveContainer width="100%" height={260}>
@@ -823,7 +825,7 @@ export default function AnalyticsDashboardPage() {
       <footer className="mt-8 border-t border-navy-100 bg-white">
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-navy-400">Tableau de Bord Analytique — Fédération Nationale de Taekwondo</p>
-          <p className="text-xs text-navy-400">Données saison 2025–2026 · Mis à jour en temps réel</p>
+          <p className="text-xs text-navy-400">Données saison {currentSeasonYear} · Mis à jour en temps réel</p>
         </div>
       </footer>
     </div>
