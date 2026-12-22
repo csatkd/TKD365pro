@@ -464,7 +464,7 @@ export default function KyorugiJudgeSpectatorViewPage() {
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link href="/" className="flex items-center gap-2 shrink-0">
-              <img src="/assets/images/app_logo.png" alt="Logo TKD365 pro" className="h-8 w-auto" />
+              <img src="/assets/images/tkd365-pro_logo-1787957938428.jpg" alt="Logo TKD365 pro" className="h-8 w-auto" />
               <span className="font-700 text-slate-700 text-sm hidden sm:block">TKD365 pro</span>
             </Link>
             <ChevronRight size={14} className="text-slate-300 hidden sm:block shrink-0" />

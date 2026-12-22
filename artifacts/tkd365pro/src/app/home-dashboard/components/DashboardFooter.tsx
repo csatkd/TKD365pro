@@ -8,7 +8,7 @@ export default function DashboardFooter() {
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-8">
         <div className="flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={32} />
+            <AppLogo size={32} />
             <div>
               <span className="font-800 text-sm text-gradient-og">TKD365 pro</span>
               <p className="text-xs text-navy-400">Précision & Contôle</p>

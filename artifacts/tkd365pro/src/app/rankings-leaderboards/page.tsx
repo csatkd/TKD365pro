@@ -250,7 +250,7 @@ export default function RankingsLeaderboardsPage() {
             publisher: {
               '@type': 'Organization',
               name: 'Fédération Nationale de Taekwondo',
-              logo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/assets/images/app_logo.png`,
+              logo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/assets/images/tkd365-pro_logo-1787957938428.jpg`,
             },
           }),
         }}

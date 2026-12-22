@@ -161,7 +161,7 @@ export default function HomePageClient() {
     '@type': 'SportsOrganization',
     name: COUNTRY_PROFILE.federation.name,
     url: siteUrl,
-    logo: `${siteUrl}/assets/images/app_logo.png`,
+    logo: `${siteUrl}/assets/images/tkd365-pro_logo-1787957938428.jpg`,
     description: 'Plateforme officielle de gestion des compétitions, grades et formations de taekwondo pour fédérations, ligues et clubs.',
     sport: 'Taekwondo',
     memberOf: {
@@ -206,7 +206,7 @@ export default function HomePageClient() {
         <nav className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-slate-200 shadow-sm" aria-label="Navigation principale">
           <div className="max-w-screen-xl mx-auto px-4 lg:px-8 py-3 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <img src="/assets/images/app_logo.png" alt="Logo TKD365 pro" className="h-9 w-auto" />
+              <img src="/assets/images/tkd365-pro_logo-1787957938428.jpg" alt="Logo TKD365 pro" className="h-9 w-auto" />
               <span className="font-800 text-navy-800 text-lg hidden sm:block">TKD365 pro</span>
             </div>
             <div className="flex items-center gap-2 sm:gap-4">
@@ -426,7 +426,7 @@ export default function HomePageClient() {
         <footer className="bg-navy-900 text-navy-400 py-8" role="contentinfo">
           <div className="max-w-screen-xl mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <img src="/assets/images/app_logo.png" alt="TKD365 pro logo" className="h-7 w-auto opacity-70" />
+              <img src="/assets/images/tkd365-pro_logo-1787957938428.jpg" alt="TKD365 pro logo" className="h-7 w-auto opacity-70" />
               <span className="text-sm font-500">TKD365 pro © {new Date().getFullYear()}</span>
             </div>
             <nav aria-label="Liens de pied de page" className="flex items-center gap-4 text-xs">

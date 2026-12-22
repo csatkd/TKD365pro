@@ -124,8 +124,8 @@ function sendPushNotification(title: string, body: string, convId: string) {
   try {
     const n = new Notification(title, {
       body,
-      icon: '/assets/images/app_logo.png',
-      badge: '/assets/images/app_logo.png',
+      icon: '/assets/images/tkd365-pro_logo-1787957938428.jpg',
+      badge: '/assets/images/tkd365-pro_logo-1787957938428.jpg',
       tag: `msg-${convId}`,
     });
     n.onclick = () => {

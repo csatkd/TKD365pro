@@ -910,7 +910,7 @@ export default function TopBar() {
               className="flex items-center gap-2.5 shrink-0 group"
               aria-label="TKD365 pro — Accueil"
             >
-              <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={34} />
+              <AppLogo size={34} />
               <span className="font-display font-800 text-xl tracking-tight text-gradient-og hidden sm:block group-hover:opacity-80 transition-opacity">
                 TKD365 pro
               </span>
@@ -1265,7 +1265,7 @@ export default function TopBar() {
             {/* Drawer header */}
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-navy-100 bg-white shrink-0">
               <Link href="/home-dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
-                <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={30} />
+                <AppLogo size={30} />
                 <span className="font-display font-800 text-lg tracking-tight text-gradient-og">TKD365 pro</span>
               </Link>
               <button

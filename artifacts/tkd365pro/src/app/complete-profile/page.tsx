@@ -223,7 +223,7 @@ function CompleteProfileContent() {
 
         <div className="relative z-10 p-10 xl:p-14">
           <div className="flex items-center gap-3 mb-12">
-            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={44} />
+            <AppLogo size={44} />
             <div>
               <span className="font-800 text-xl text-white tracking-tight">FITKD</span>
               <p className="text-xs text-navy-300 mt-0.5">Fédération Ivoirienne de Taekwondo</p>
@@ -285,7 +285,7 @@ function CompleteProfileContent() {
         </div>
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-4">
-            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={36} />
+            <AppLogo size={36} />
             <div>
               <span className="font-800 text-lg text-white tracking-tight">FITKD</span>
               <p className="text-xs text-navy-300 mt-0.5">Fédération Ivoirienne de Taekwondo</p>

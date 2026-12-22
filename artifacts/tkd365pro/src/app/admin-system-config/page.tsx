@@ -89,7 +89,7 @@ const DEFAULT_BRANDING: BrandingConfig = {
   primaryColor: '#1e3a5f',
   secondaryColor: '#0f2340',
   accentColor: '#f97316',
-  logoUrl: '/assets/images/app_logo.png',
+  logoUrl: '/assets/images/tkd365-pro_logo-1787957938428.jpg',
   websiteUrl: COUNTRY_PROFILE.federation.website,
   contactEmail: COUNTRY_PROFILE.federation.email,
   footerText: `${COUNTRY_PROFILE.federation.name} — Tous droits réservés`,

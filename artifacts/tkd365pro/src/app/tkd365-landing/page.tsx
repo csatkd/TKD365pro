@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
+import AppLogo from '@/components/ui/AppLogo';
 import Link from '@/lib/next-compat/link';
 import Image from '@/lib/next-compat/image';
 import { Trophy, Calendar, Users, Shield, ChevronRight, MapPin, Zap, ArrowRight, CheckCircle, QrCode, Scale, GitBranch, UserCheck, Monitor, BarChart2, Tv, Globe, Star, Swords, Activity, ClipboardList, Radio, Settings, ChevronDown, Menu, X, Clock, Target, Database, Wifi } from 'lucide-react';
@@ -302,9 +303,7 @@ export default function TKD365LandingPage() {
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
             <Link href="/tkd365-landing" aria-label="Accueil TKD365 pro" className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl gradient-orange flex items-center justify-center shadow-lg">
-                <Swords className="w-5 h-5 text-white" />
-              </div>
+              <AppLogo size={36} className="h-9 w-9 shrink-0 rounded-xl shadow-lg" />
               <div>
                 <span className="text-lg font-bold text-white">TKD</span>
                 <span className="text-lg font-bold text-orange-400">365 pro</span>
@@ -803,9 +802,7 @@ export default function TKD365LandingPage() {
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-xl gradient-orange flex items-center justify-center">
-                <Swords className="w-4 h-4 text-white" />
-              </div>
+              <AppLogo size={32} className="h-8 w-8 shrink-0 rounded-xl" />
               <div>
                 <span className="text-base font-bold text-white">TKD</span>
                 <span className="text-base font-bold text-orange-400">365 pro</span>

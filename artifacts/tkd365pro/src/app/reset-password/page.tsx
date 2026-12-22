@@ -411,7 +411,7 @@ export default function ResetPasswordPage() {
         </div>
         <div className="relative z-10 flex flex-col gap-8">
           <div className="flex items-center gap-3">
-            <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={44} />
+            <AppLogo size={44} />
             <div>
               <span className="font-bold text-xl text-white tracking-tight">TKD365 pro</span>
               <p className="text-xs text-navy-200 mt-0.5">Plateforme officielle de gestion</p>
@@ -448,7 +448,7 @@ export default function ResetPasswordPage() {
       <main className="flex-1 flex flex-col items-center justify-center p-6 sm:p-10 bg-white">
         {/* Mobile logo */}
         <div className="lg:hidden flex items-center gap-2 mb-8">
-          <AppLogo src="/assets/images/TKD365_Pro_logo-1782897140650.png" size={36} />
+          <AppLogo size={36} />
           <span className="font-bold text-lg text-navy-900">TKD365 pro</span>
         </div>
 
