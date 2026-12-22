@@ -187,7 +187,7 @@ BEGIN
           AND COALESCE(btrim(p.score_athlete1), '') = ''
           AND COALESCE(btrim(p.score_athlete2), '') = ''
         )
-        AND COALESCE(p.status::text, '') NOT IN ('completed', 'cancelled', 'walkover', 'disqualified', 'forfeit'))
+        AND COALESCE(p.status::text, '') NOT IN ('completed', 'cancelled'))
     + (SELECT count(*) FROM public.poomsae_match_pairings p
       WHERE p.competition_id = NEW.competition_id
         AND NOT (
@@ -197,7 +197,7 @@ BEGIN
           AND COALESCE(btrim(p.score_athlete1), '') = ''
           AND COALESCE(btrim(p.score_athlete2), '') = ''
         )
-        AND COALESCE(p.status::text, '') NOT IN ('completed', 'cancelled', 'walkover', 'disqualified', 'forfeit'))
+        AND COALESCE(p.status::text, '') NOT IN ('completed', 'cancelled'))
     + (SELECT count(*) FROM public.casse_match_pairings p
       WHERE p.competition_id = NEW.competition_id
         AND NOT (
@@ -207,16 +207,41 @@ BEGIN
           AND COALESCE(btrim(p.score_athlete1), '') = ''
           AND COALESCE(btrim(p.score_athlete2), '') = ''
         )
-        AND COALESCE(p.status::text, '') NOT IN ('completed', 'cancelled', 'walkover', 'disqualified', 'forfeit'))
+        AND COALESCE(p.status::text, '') NOT IN ('completed', 'cancelled'))
     + (SELECT count(*) FROM public.kyorugi_matches m
       WHERE m.competition_id = NEW.competition_id
-        AND COALESCE(m.match_status::text, '') NOT IN ('completed', 'cancelled', 'walkover', 'disqualified', 'forfeit'))
+        AND COALESCE(m.match_status::text, '') NOT IN ('completed', 'cancelled', 'walkover', 'disqualified'))
     + (SELECT count(*) FROM public.tatami_match_slots s
       WHERE s.competition_id = NEW.competition_id
         AND COALESCE(s.slot_status::text, '') NOT IN ('completed', 'cancelled'))
     + (SELECT count(*) FROM public.referee_bouts b
       WHERE b.competition_id = NEW.competition_id
         AND COALESCE(b.bout_status::text, '') NOT IN ('completed', 'cancelled'))
+    + (SELECT count(*) FROM public.referee_bouts b
+      WHERE b.competition_id = NEW.competition_id
+        AND b.bout_status::text = 'completed'
+        AND (
+          (b.bout_type = 'poomsae' AND (
+            (b.red_athlete_name IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM public.referee_poomsae_scores s
+              WHERE s.bout_id = b.id AND s.athlete_name = b.red_athlete_name
+            ))
+            OR (b.blue_athlete_name IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM public.referee_poomsae_scores s
+              WHERE s.bout_id = b.id AND s.athlete_name = b.blue_athlete_name
+            ))
+          ))
+          OR (b.bout_type = 'casse' AND (
+            (b.red_athlete_name IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM public.referee_casse_scores s
+              WHERE s.bout_id = b.id AND s.athlete_name = b.red_athlete_name
+            ))
+            OR (b.blue_athlete_name IS NOT NULL AND NOT EXISTS (
+              SELECT 1 FROM public.referee_casse_scores s
+              WHERE s.bout_id = b.id AND s.athlete_name = b.blue_athlete_name
+            ))
+          ))
+        ))
     INTO v_open;
 
   IF COALESCE(v_total, 0) = 0 THEN

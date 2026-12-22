@@ -313,17 +313,17 @@ async function checkPrerequisites(
         .eq('competition_id', competitionId)),
       countRows(supabase.from('kyorugi_match_pairings').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
-        .or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)')),
+        .or('status.is.null,status.not.in.(completed,cancelled)')),
       countRows(supabase.from('poomsae_match_pairings').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)),
       countRows(supabase.from('poomsae_match_pairings').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
-        .or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)')),
+        .or('status.is.null,status.not.in.(completed,cancelled)')),
       countRows(supabase.from('casse_match_pairings').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)),
       countRows(supabase.from('casse_match_pairings').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
-        .or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)')),
+        .or('status.is.null,status.not.in.(completed,cancelled)')),
     ]);
     const readError = [
       kyorugiTotal, kyorugiOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen,
@@ -757,8 +757,7 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (updateError) {
-      const liveScoreConflict = ['23514', '55000'].includes(updateError.code)
-        || /score|combat|clôture|resultat|résultat/i.test(updateError.message ?? '');
+      const liveScoreConflict = /score|combat|cl[oô]ture|résultat|resultat/i.test(updateError.message ?? '');
       return NextResponse.json(
         {
           success: false,

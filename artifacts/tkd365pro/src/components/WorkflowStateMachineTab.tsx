@@ -959,8 +959,11 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         slotsOpen,
         boutsTotal,
         boutsOpen,
+        kyorugiPairingsTotal,
         kyorugiPairingsOpen,
+        poomsaePairingsTotal,
         poomsaePairingsOpen,
+        cassePairingsTotal,
         cassePairingsOpen,
         compData,
         kyorugiTotal,
@@ -981,9 +984,12 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         countOf('tatami_match_slots').not('slot_status', 'in', '(completed,cancelled)'),
         countOf('referee_bouts'),
         countOf('referee_bouts').not('bout_status', 'in', '(completed,cancelled)'),
-        countOf('kyorugi_match_pairings').or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)'),
-        countOf('poomsae_match_pairings').or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)'),
-        countOf('casse_match_pairings').or('status.is.null,status.not.in.(completed,cancelled,walkover,disqualified,forfeit)'),
+        countOf('kyorugi_match_pairings'),
+        countOf('kyorugi_match_pairings').or('status.is.null,status.not.in.(completed,cancelled)'),
+        countOf('poomsae_match_pairings'),
+        countOf('poomsae_match_pairings').or('status.is.null,status.not.in.(completed,cancelled)'),
+        countOf('casse_match_pairings'),
+        countOf('casse_match_pairings').or('status.is.null,status.not.in.(completed,cancelled)'),
         supabase.from('competitions').select('registration_deadline').eq('id', compId).maybeSingle(),
         // Kyorugi weigh-in stats for closed → draws guard (approved entries only)
         approvedKyorugi(),
@@ -996,7 +1002,8 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
       const firstError = [
         catCount, totalReg, approvedReg, pendingReg, pendingPublicPayments, legacyDraws, sessionDraws,
         kyorugiMatchesTotal, kyorugiMatchesOpen, slotsTotal, slotsOpen, boutsTotal, boutsOpen,
-        kyorugiPairingsOpen, poomsaePairingsOpen, cassePairingsOpen,
+        kyorugiPairingsTotal, kyorugiPairingsOpen, poomsaePairingsTotal, poomsaePairingsOpen,
+        cassePairingsTotal, cassePairingsOpen,
         compData, kyorugiTotal, kyorugiPending, kyorugiFailed, activeSlotsResult,
       ].map(r => r.error).find(Boolean);
 
@@ -1034,6 +1041,9 @@ export default function WorkflowStateMachineTab({ competitions }: WorkflowStateM
         tatamiSlotsCount: activeSlots.length,
         matchesTotal,
         matchesCompleted: matchesTotal - matchesOpen,
+        pairingsTotal: (kyorugiPairingsTotal.count ?? 0)
+          + (poomsaePairingsTotal.count ?? 0)
+          + (cassePairingsTotal.count ?? 0),
         unfinishedPairings: (kyorugiPairingsOpen.count ?? 0)
           + (poomsaePairingsOpen.count ?? 0)
           + (cassePairingsOpen.count ?? 0),

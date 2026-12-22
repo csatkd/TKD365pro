@@ -314,20 +314,25 @@ export function evaluateGuards(
   }
 
   if (to === 'results') {
+    const matchSourcesPresent = (stats.matchesTotal ?? 0) > 0 || (stats.pairingsTotal ?? 0) > 0;
+    const completedPairings = Math.max(0, (stats.pairingsTotal ?? 0) - (stats.unfinishedPairings ?? 0));
+    const matchSourcesComplete =
+      ((stats.matchesTotal ?? 0) === 0 || stats.matchesCompleted === stats.matchesTotal) &&
+      (stats.unfinishedPairings ?? 0) === 0;
     checks.push({
       key: 'matches_in_progress',
       label: 'Des matchs ont été joués',
-      passed: (stats.matchesCompleted ?? 0) > 0,
-      detail: `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} match(s) complété(s)`,
+      passed: (stats.matchesCompleted ?? 0) > 0 || completedPairings > 0,
+      detail: `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} match(s) complété(s); ${completedPairings} tableau(x) terminé(s)`,
       blocking: false,
     });
     checks.push({
       key: 'all_matches_scored',
       label: 'Tous les matchs scorés',
-      passed:
-        (stats.matchesTotal ?? 0) > 0 &&
-        stats.matchesCompleted === stats.matchesTotal,
-      detail: `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} match(s) complété(s)`,
+      passed: matchSourcesPresent && matchSourcesComplete,
+      detail: matchSourcesComplete
+        ? `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} combats terminés; ${stats.pairingsTotal ?? 0} tableau(x) contrôlé(s)`
+        : `${stats.matchesCompleted ?? 0}/${stats.matchesTotal ?? 0} combats terminés; ${stats.unfinishedPairings ?? 0} combat(s) ouvert(s) dans les tableaux`,
       blocking: true, // matches the server prerequisite: every bout must be finished or cancelled
     });
     checks.push({
@@ -395,6 +400,7 @@ export interface CompetitionWorkflowStats {
   tatamiSlotsCount?: number;
   matchesTotal?: number;
   matchesCompleted?: number;
+  pairingsTotal?: number;
   unfinishedPairings?: number;
   resultsPublished?: boolean;
   /** Kyorugi weigh-in stats — used for closed → draws guard */
