@@ -39,7 +39,9 @@ function AppRoutes() {
     () =>
       routes.map(({ path, Component }) => (
         <Route key={path} path={path}>
-          <Component />
+          <div className="page-density-root">
+            <Component />
+          </div>
         </Route>
       )),
     [],

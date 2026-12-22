@@ -335,6 +335,190 @@
   .cell-truncate {
     @apply truncate max-w-[120px] sm:max-w-[180px] lg:max-w-none;
   }
+
+  /*
+   * App-wide page density pass. Only outer content containers (width + horizontal
+   * page gutters) and their immediate section stacks are affected; form controls,
+   * cards, table rows, and component-internal spacing retain their original scale.
+   */
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-3"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-3"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-3"],
+  .page-density-root :is(main, section)[class~="py-3"] {
+    padding-block: 0.6rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-4"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-4"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-4"],
+  .page-density-root :is(main, section)[class~="py-4"] {
+    padding-block: 0.8rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-5"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-5"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-5"],
+  .page-density-root :is(main, section)[class~="py-5"] {
+    padding-block: 1rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-6"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-6"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-6"],
+  .page-density-root :is(main, section)[class~="py-6"] {
+    padding-block: 1.2rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-8"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-8"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-8"],
+  .page-density-root :is(main, section)[class~="py-8"] {
+    padding-block: 1.6rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-10"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-10"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-10"],
+  .page-density-root :is(main, section)[class~="py-10"] {
+    padding-block: 2rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-12"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-12"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-12"],
+  .page-density-root :is(main, section)[class~="py-12"] {
+    padding-block: 2.4rem;
+  }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-14"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-14"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-14"],
+  .page-density-root :is(main, section)[class~="py-14"] { padding-block: 2.8rem; }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-16"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-16"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-16"],
+  .page-density-root :is(main, section)[class~="py-16"] { padding-block: 3.2rem; }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-20"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-20"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-20"],
+  .page-density-root :is(main, section)[class~="py-20"] { padding-block: 4rem; }
+  .page-density-root [class*="max-w-"][class*="px-"][class~="py-24"]:not([class*="rounded-"]):not([class*="fixed"]),
+  .page-density-root > [class*="max-w-"][class*="px-"][class~="py-24"],
+  .page-density-root > :where(div, main, section) > [class*="max-w-"][class*="px-"][class~="py-24"],
+  .page-density-root :is(main, section)[class~="py-24"] { padding-block: 4.8rem; }
+
+  /* Responsive page-section stacks; controls and card-level stacks are untouched. */
+  .page-density-root > [class~="space-y-4"] > :not(:last-child),
+  .page-density-root > [class~="space-y-5"] > :not(:last-child),
+  .page-density-root > [class~="space-y-6"] > :not(:last-child),
+  .page-density-root > [class~="space-y-8"] > :not(:last-child),
+  .page-density-root main[class~="space-y-4"] > :not(:last-child),
+  .page-density-root main[class~="space-y-5"] > :not(:last-child),
+  .page-density-root main[class~="space-y-6"] > :not(:last-child),
+  .page-density-root main[class~="space-y-8"] > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-4"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-5"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-6"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-8"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-4"] > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-5"] > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-6"] > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-8"] > :not(:last-child) {
+    margin-block-start: 0 !important;
+    margin-block-end: 0 !important;
+  }
+  .page-density-root > [class~="space-y-4"] > :not(:last-child),
+  .page-density-root main[class~="space-y-4"] > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-4"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-4"] > :not(:last-child) { margin-block-end: 0.8rem !important; }
+  .page-density-root > [class~="space-y-5"] > :not(:last-child),
+  .page-density-root main[class~="space-y-5"] > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-5"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-5"] > :not(:last-child) { margin-block-end: 1rem !important; }
+  .page-density-root > [class~="space-y-6"] > :not(:last-child),
+  .page-density-root main[class~="space-y-6"] > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-6"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-6"] > :not(:last-child) { margin-block-end: 1.2rem !important; }
+  .page-density-root > [class~="space-y-8"] > :not(:last-child),
+  .page-density-root main[class~="space-y-8"] > :not(:last-child),
+  .page-density-root [class*="max-w-"][class*="px-"][class~="space-y-8"]:not([class*="rounded-"]) > :not(:last-child),
+  .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="space-y-8"] > :not(:last-child) { margin-block-end: 1.6rem !important; }
+
+  @media (min-width: 640px) {
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-4"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-4"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-4"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-4"] { padding-block: 0.8rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-5"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-5"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-5"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-5"] { padding-block: 1rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-6"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-6"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-6"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-6"] { padding-block: 1.2rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-8"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-8"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-8"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-8"] { padding-block: 1.6rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-10"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-10"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-10"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-10"] { padding-block: 2rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-12"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-12"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-12"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-12"] { padding-block: 2.4rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-14"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-14"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-14"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-14"] { padding-block: 2.8rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:py-16"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="sm:py-16"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="sm:py-16"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="sm:py-16"] { padding-block: 3.2rem; }
+
+    .page-density-root > [class~="sm:space-y-4"] > :not(:last-child),
+    .page-density-root main[class~="sm:space-y-4"] > :not(:last-child),
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:space-y-4"]:not([class*="rounded-"]) > :not(:last-child),
+    .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="sm:space-y-4"] > :not(:last-child) { margin-block: 0 0.8rem !important; }
+    .page-density-root > [class~="sm:space-y-5"] > :not(:last-child),
+    .page-density-root main[class~="sm:space-y-5"] > :not(:last-child),
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:space-y-5"]:not([class*="rounded-"]) > :not(:last-child),
+    .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="sm:space-y-5"] > :not(:last-child) { margin-block: 0 1rem !important; }
+    .page-density-root > [class~="sm:space-y-6"] > :not(:last-child),
+    .page-density-root main[class~="sm:space-y-6"] > :not(:last-child),
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:space-y-6"]:not([class*="rounded-"]) > :not(:last-child),
+    .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="sm:space-y-6"] > :not(:last-child) { margin-block: 0 1.2rem !important; }
+    .page-density-root > [class~="sm:space-y-8"] > :not(:last-child),
+    .page-density-root main[class~="sm:space-y-8"] > :not(:last-child),
+    .page-density-root [class*="max-w-"][class*="px-"][class~="sm:space-y-8"]:not([class*="rounded-"]) > :not(:last-child),
+    .page-density-root > :where(div, main, section)[class*="max-w-"][class*="px-"][class~="sm:space-y-8"] > :not(:last-child) { margin-block: 0 1.6rem !important; }
+  }
+
+  @media (min-width: 1024px) {
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-6"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-6"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-6"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-6"] { padding-block: 1.2rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-8"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-8"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-8"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-8"] { padding-block: 1.6rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-10"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-10"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-10"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-10"] { padding-block: 2rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-12"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-12"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-12"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-12"] { padding-block: 2.4rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-14"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-14"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-14"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-14"] { padding-block: 2.8rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-16"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-16"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-16"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-16"] { padding-block: 3.2rem; }
+    .page-density-root [class*="max-w-"][class*="px-"][class~="lg:py-24"]:not([class*="rounded-"]):not([class*="fixed"]),
+    .page-density-root > [class~="lg:py-24"][class*="max-w-"][class*="px-"],
+    .page-density-root > :where(div, main, section) > [class~="lg:py-24"][class*="max-w-"][class*="px-"],
+    .page-density-root :is(main, section)[class~="lg:py-24"] { padding-block: 4.8rem; }
+  }
 }
 
 /* ── Keyboard Navigation & Focus Styles ── */
