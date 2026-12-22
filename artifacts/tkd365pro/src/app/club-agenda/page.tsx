@@ -239,7 +239,12 @@ export default function ClubAgendaPage() {
         setRegistrations([]);
       }
     } else {
-      setRegistrations((data || []) as ActivityRegistration[]);
+      setRegistrations((data || []).map((registration) => ({
+        ...registration,
+        member: Array.isArray(registration.member)
+          ? registration.member[0] ?? null
+          : registration.member ?? null,
+      })));
     }
     if (!quiet) setRegistrationsLoading(false);
   }, [supabase, toastError, user?.id]);

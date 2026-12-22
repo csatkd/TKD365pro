@@ -7,7 +7,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FederationRole } from '@/contexts/AuthContext';
 import { FederationClubAssignmentCorrectionQueue } from '@/components/ClubAssignmentCorrections';
-import { Users, Shield, Search, RefreshCw, X, Check, UserCheck, UserX, Plus, Edit3, Lock, Unlock, Key, Save, Building2, Trophy, BarChart3, FileText, Bell, Settings2, Database, ChevronDown, ChevronUp, AlertCircle, Eye, EyeOff, Mail, User, MoreVertical, CheckCircle2, XCircle, Crown, Briefcase, Sword, GraduationCap, Dumbbell, Globe } from 'lucide-react';
+import { Users, Shield, Search, RefreshCw, X, Check, UserCheck, UserX, Plus, Edit3, Lock, Unlock, Key, Save, Building2, Trophy, BarChart3, FileText, Bell, Settings2, Database, ChevronDown, ChevronUp, AlertCircle, AlertTriangle, Eye, EyeOff, Mail, User, MoreVertical, CheckCircle2, XCircle, Crown, Briefcase, Sword, GraduationCap, Dumbbell, Globe } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

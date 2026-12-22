@@ -365,21 +365,76 @@ export const ATHLETE_ALLOWED_PREFIXES = [
   '/event-checkin',
 ];
 
-const GATE_EXEMPT = ['/email-verification', '/complete-profile', '/sign-up-login-screen', '/auth/'];
+const GATE_EXEMPT = [
+  '/email-verification',
+  '/complete-profile',
+  '/sign-up-login-screen',
+  '/reset-password',
+  '/offline',
+  '/auth/',
+];
 
-export function isProtectedPath(pathname: string): boolean {
-  // These read-only public pages are distinct from their authenticated workspaces.
-  const publicPages = ['/events-publics', '/federation-landing', '/clubs-directory'];
-  if (publicPages.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
-    return false;
-  }
+const PUBLIC_ROUTE_PREFIXES = [
+  '/events-publics',
+  '/federation-landing',
+  '/clubs-directory',
+  '/athlete-profiles-publiques',
+  '/tkd365-landing',
+  '/public-calendar',
+  '/public-competition-results',
+  '/public-results',
+  '/public-spectator-view',
+  '/spectator-bracket-view',
+  '/tournament-public-results',
+  '/casse-spectator-view',
+  '/event-details',
+  '/event-showcase',
+  '/historical-leaderboard',
+  '/category-leaderboard',
+  '/club-medal-leaderboard',
+  '/live-competition-results',
+  '/live-match-countdown',
+  '/live-matches',
+  '/official-competition-results',
+  '/official-final-standings',
+  '/unified-competition-results',
+  '/tv-ceremony',
+];
+
+const SUPER_ADMIN_ONLY_PREFIXES = ['/super-admin', '/master-admin'];
+
+function matchesPathPrefix(pathname: string, prefix: string): boolean {
+  const normalizedPrefix = prefix.replace(/\/+$/, '') || '/';
+  return pathname === normalizedPrefix || pathname.startsWith(`${normalizedPrefix}/`);
+}
+
+function matchesNamedPrefix(pathname: string, prefix: string): boolean {
+  return (
+    pathname === prefix ||
+    pathname.startsWith(`${prefix}-`) ||
+    pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function normalizePathname(pathname: string): string {
+  return pathname.replace(/\/+$/, '') || '/';
+}
+
+export function isProtectedPath(pathname: string, knownRoutes?: ReadonlySet<string>): boolean {
+  const normalizedPath = normalizePathname(pathname);
   if (
-    pathname === '/athlete-profiles-publiques' ||
-    pathname.startsWith('/athlete-profiles-publiques/')
+    PUBLIC_ROUTE_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path)) ||
+    GATE_EXEMPT.some((path) => matchesPathPrefix(normalizedPath, path))
   ) {
     return false;
   }
-  return PROTECTED_ROUTES.some((r) => pathname.startsWith(r));
+
+  // When the app supplies its registered routes, protect every real page by default.
+  // Unknown URLs still reach the not-found page instead of forcing a login.
+  if (knownRoutes) return knownRoutes.has(normalizedPath);
+
+  // Compatibility for callers that do not have the app's generated route list.
+  return PROTECTED_ROUTES.some((route) => matchesPathPrefix(normalizedPath, route));
 }
 
 export interface GuardUser {
@@ -390,14 +445,18 @@ export interface GuardUser {
 
 export interface GuardProfile {
   profile_completed_at?: string | null;
+  role?: string | null;
+  is_active?: boolean | null;
+  is_admin?: boolean | null;
   is_super_admin?: boolean | null;
 }
 
-/** Dashboard for a user, based on auth metadata (same as the original middleware). */
-export function dashboardForUser(user: GuardUser): string {
-  const meta = user.user_metadata || {};
-  const role = meta.role as string | undefined;
-  if (meta.is_super_admin === true) return '/super-admin-hub';
+/** Dashboard selection uses the database profile, not user-editable auth metadata. */
+export function dashboardForUser(profile: GuardProfile | null): string {
+  if (!profile) return '/complete-profile';
+  const role = profile.role ?? '';
+  if (profile.is_super_admin === true) return '/super-admin-hub';
+  if (profile.is_admin === true) return '/admin-control-panel';
   if (role === 'federation' || role === 'ligue') return '/federation-admin-dashboard';
   if (role === 'club') return '/club-dashboard';
   if (role === 'coach' || role === 'maitre') return '/coach-dashboard';
@@ -415,18 +474,28 @@ export function resolveRedirect(
   user: GuardUser | null,
   profile: GuardProfile | null,
   search = '',
+  knownRoutes?: ReadonlySet<string>,
 ): string | null {
-  const isProtected = isProtectedPath(pathname);
+  const normalizedPath = normalizePathname(pathname);
+  const isProtected = isProtectedPath(normalizedPath, knownRoutes);
 
   if (!user) {
     if (!isProtected) return null;
-    const returnTo = `${pathname}${search}`;
+    const returnTo = `${normalizedPath}${search}`;
     return `/sign-up-login-screen?redirect=${encodeURIComponent(returnTo)}`;
   }
 
-  if (pathname === '/sign-up-login-screen') return dashboardForUser(user);
+  if (normalizedPath === '/sign-up-login-screen') {
+    if (!user.email_confirmed_at) {
+      const qs = new URLSearchParams({ email: user.email ?? '', mode: 'signup' });
+      return `/email-verification?${qs.toString()}`;
+    }
+    if (!profile) return '/complete-profile';
+    if (profile.is_active === false) return null;
+    return dashboardForUser(profile);
+  }
 
-  if (!isProtected || GATE_EXEMPT.some((p) => pathname.startsWith(p))) return null;
+  if (!isProtected || GATE_EXEMPT.some((path) => matchesPathPrefix(normalizedPath, path))) return null;
 
   // Email verification gate
   if (!user.email_confirmed_at) {
@@ -434,19 +503,37 @@ export function resolveRedirect(
     return `/email-verification?${qs.toString()}`;
   }
 
-  const meta = user.user_metadata || {};
-  const isSuperAdmin = meta.is_super_admin === true || profile?.is_super_admin === true;
+  if (!profile) return '/complete-profile';
+  const isSuperAdmin = profile.is_super_admin === true;
 
   // Profile completion gate
-  if (!isSuperAdmin && profile && !profile.profile_completed_at) return '/complete-profile';
+  if (!isSuperAdmin && !profile.profile_completed_at) return '/complete-profile';
 
-  if (pathname.startsWith('/home-dashboard')) return null;
+  if (normalizedPath === '/home-dashboard') return null;
 
-  // Role-based access
-  const role = (meta.role as string | undefined) ?? '';
-  const isStaff = isSuperAdmin || ['federation', 'ligue', 'maitre', 'arbitre', 'club'].includes(role);
+  if (
+    SUPER_ADMIN_ONLY_PREFIXES.some((prefix) => matchesNamedPrefix(normalizedPath, prefix)) &&
+    !isSuperAdmin
+  ) {
+    return dashboardForUser(profile);
+  }
+
+  // Role-based access uses the server-owned profile row, never user-editable metadata.
+  const role = profile.role ?? '';
+  const isStaff =
+    isSuperAdmin ||
+    profile.is_admin === true ||
+    ['federation', 'ligue', 'maitre', 'arbitre', 'club'].includes(role);
   if (isStaff) return null;
-  if (role === 'coach' && !COACH_ALLOWED_PREFIXES.some((p) => pathname.startsWith(p))) return '/coach-dashboard';
-  if (role === 'athlete' && !ATHLETE_ALLOWED_PREFIXES.some((p) => pathname.startsWith(p))) return '/athlete-dashboard';
-  return null;
+  if (role === 'coach') {
+    return COACH_ALLOWED_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path))
+      ? null
+      : '/coach-dashboard';
+  }
+  if (role === 'athlete') {
+    return ATHLETE_ALLOWED_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path))
+      ? null
+      : '/athlete-dashboard';
+  }
+  return '/home-dashboard';
 }

@@ -136,7 +136,7 @@ export default function PublicClubActivities() {
       );
       if (registrationsError) setError('Impossible de vérifier vos inscriptions de membre.');
       const byEvent: Record<string, ActivityRegistration> = {};
-      (registrations || []).forEach((registration) => {
+      ((registrations || []) as ActivityRegistration[]).forEach((registration) => {
         byEvent[registration.event_id] = {
           event_id: registration.event_id,
           status: registration.status,

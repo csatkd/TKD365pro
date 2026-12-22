@@ -35,6 +35,7 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
 }
 
 function AppRoutes() {
+  const knownRoutes = useMemo(() => new Set(routes.map(({ path }) => path)), []);
   const routeElements = useMemo(
     () =>
       routes.map(({ path, Component }) => (
@@ -49,7 +50,7 @@ function AppRoutes() {
 
   return (
     <RoutedErrorBoundary>
-      <RouteGuard>
+      <RouteGuard knownRoutes={knownRoutes}>
         <Suspense fallback={<PageFallback />}>
           <Switch>
             <Route path="/">
