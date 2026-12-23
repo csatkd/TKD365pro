@@ -9,6 +9,7 @@
     "check:supabase-role-access": "tsx ./src/check-supabase-role-access.ts && tsx ./src/check-supabase-public-entry-payments.ts",
     "check:supabase-public-entry-payments": "tsx ./src/check-supabase-public-entry-payments.ts",
     "check:supabase-competition-security": "tsx ./src/check-supabase-competition-security.ts",
+    "check:supabase-kyorugi-lifecycle": "tsx ./src/check-supabase-kyorugi-lifecycle.ts",
     "check:supabase-competition-notifications": "tsx ./src/check-supabase-competition-notifications.ts",
     "test:competition-lifecycle": "tsx --experimental-test-module-mocks --test ./tests/competition-*.test.mjs",
     "test:club-member-badges": "tsx --test ./tests/club-member-badges.test.mjs",
