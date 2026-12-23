@@ -95,12 +95,21 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'An active federation profile is required for this rollback-only integration check.';
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.arbiters) THEN
+    RAISE EXCEPTION 'An arbiter record is required for the rollback-only schedule fixture.';
+  END IF;
 END
 $preflight$;
 
 SELECT id::text AS federation_user
 FROM public.user_profiles
 WHERE role::text = 'federation' AND is_active = true
+ORDER BY id
+LIMIT 1
+\gset
+
+SELECT id::text AS arbiter_id
+FROM public.arbiters
 ORDER BY id
 LIMIT 1
 \gset
@@ -267,6 +276,15 @@ VALUES (
 RETURNING id::text AS category_id
 \gset
 
+INSERT INTO public.kyorugi_categories (
+  competition_id, name, gender, age_group, weight_min, weight_max
+)
+VALUES (
+  :'competition_id', :'category_name', 'H', 'Senior', 60.5, 60.5
+)
+RETURNING id::text AS legacy_category_id
+\gset
+
 UPDATE public.athlete_competition_entries
 SET category_id = :'category_id', category_name = :'category_name'
 WHERE competition_id = :'competition_id';
@@ -277,6 +295,9 @@ UPDATE public.competition_workflow_states SET phase = 'closed'
 WHERE competition_id = :'competition_id';
 UPDATE public.competition_workflow_states SET phase = 'draws'
 WHERE competition_id = :'competition_id';
+SELECT gen_random_uuid()::text AS match_id,
+       gen_random_uuid()::text AS scheduled_probe_id
+\gset
 
 INSERT INTO public.competition_brackets (
   competition_id, category_name, bracket_type, bracket_data, participants_count,
@@ -308,19 +329,6 @@ SELECT pg_temp.assert_true(
 UPDATE public.competition_workflow_states SET phase = 'tatami'
 WHERE competition_id = :'competition_id';
 
-INSERT INTO public.kyorugi_matches (
-  competition_id, category_id, round_name, match_number, tatami,
-  red_athlete_id, red_name, red_club, red_score,
-  blue_athlete_id, blue_name, blue_club, blue_score, match_status
-)
-VALUES (
-  :'competition_id', :'category_id', 'Finale', 1, 1,
-  :'red_athlete_id', 'Rollback rouge ' || :'test_suffix', 'Club de test', 0,
-  :'blue_athlete_id', 'Rollback bleu ' || :'test_suffix', 'Club de test', 0, 'scheduled'
-)
-RETURNING id::text AS match_id
-\gset
-
 INSERT INTO public.tatami_match_slots (
   competition_id, bracket_id, category_name, match_id,
   red_athlete, blue_athlete, round_name, tatami_number, scheduled_time
@@ -337,46 +345,72 @@ INSERT INTO public.arbiter_availability_slots (
   arbiter_id, competition_id, tatami_number, date_start, date_end, status, notes
 )
 VALUES (
-  :'federation_user', :'competition_id', 1, now(), now() + interval '2 hours',
+  :'arbiter_id', :'competition_id', 1, now(), now() + interval '2 hours',
   'disponible', 'Synthetic availability fixture; rolled back'
 );
 
-DO $score_guard$
-BEGIN
-  BEGIN
-    UPDATE public.kyorugi_matches SET red_score = 1
-    WHERE id = :'match_id';
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'score write unexpectedly passed outside scoring';
-  EXCEPTION WHEN SQLSTATE '55000' THEN
-    NULL;
-  END;
-  PERFORM pg_temp.assert_true(
-    (SELECT red_score = 0 FROM public.kyorugi_matches WHERE id = :'match_id'),
-    'score remains unchanged outside the scoring phase'
-  );
-END
-$score_guard$;
-SELECT 'RESULT|PASS|score writes are blocked before the scoring phase';
+SELECT pg_temp.capture_sqlstate(format(
+  'INSERT INTO public.kyorugi_matches (id, competition_id, category_id, round_name, match_number, match_status) VALUES (%L::uuid, %L::uuid, %L::uuid, %L, 99, %L)',
+  :'scheduled_probe_id', :'competition_id', :'legacy_category_id', 'Finale', 'scheduled'
+)) AS scheduled_status_state
+\gset
+
+SELECT CASE
+  WHEN :'scheduled_status_state' = '23514'
+    THEN 'RESULT|WARN|the live Kyorugi match constraints reject scheduled status'
+  WHEN :'scheduled_status_state' = ''
+    THEN 'RESULT|PASS|the live Kyorugi match accepts scheduled status'
+  ELSE 'RESULT|FAIL|unexpected status error while probing scheduled Kyorugi matches'
+END;
+
+DELETE FROM public.kyorugi_matches
+WHERE id = :'scheduled_probe_id';
+
+SELECT pg_temp.assert_rejected(
+  format(
+    'UPDATE public.tatami_match_slots SET slot_status = %L WHERE id = %L::uuid',
+    'in_progress', :'slot_id'
+  ),
+  '55000',
+  'a tatami slot cannot start before the scoring phase'
+);
+SELECT pg_temp.assert_true(
+  (SELECT slot_status::text = 'scheduled'
+   FROM public.tatami_match_slots WHERE id = :'slot_id'),
+  'the slot remains scheduled before scoring'
+);
+SELECT 'RESULT|PASS|score entry is blocked before the scoring phase';
 
 UPDATE public.competition_workflow_states SET phase = 'scoring'
 WHERE competition_id = :'competition_id';
 
-DO $closure_guard$
-BEGIN
-  BEGIN
-    UPDATE public.competition_workflow_states SET phase = 'results'
-    WHERE competition_id = :'competition_id';
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'results closure unexpectedly passed with an open match';
-  EXCEPTION WHEN check_violation THEN
-    NULL;
-  END;
-  PERFORM pg_temp.assert_true(
-    (SELECT phase = 'scoring' FROM public.competition_workflow_states
-     WHERE competition_id = :'competition_id'),
-    'the rejected transition leaves the competition in scoring'
-  );
-END
-$closure_guard$;
+INSERT INTO public.kyorugi_matches (
+  id, competition_id, category_id, round_name, match_number, tatami,
+  red_athlete_id, red_name, red_club, red_score,
+  blue_athlete_id, blue_name, blue_club, blue_score, match_status
+)
+VALUES (
+  :'match_id', :'competition_id', :'legacy_category_id', 'Finale', 1, 1,
+  :'red_athlete_id', 'Rollback rouge ' || :'test_suffix', 'Club de test', 0,
+  :'blue_athlete_id', 'Rollback bleu ' || :'test_suffix', 'Club de test', 0, 'in_progress'
+);
+
+UPDATE public.tatami_match_slots SET slot_status = 'in_progress'
+WHERE id = :'slot_id';
+
+SELECT pg_temp.assert_rejected(
+  format(
+    'UPDATE public.competition_workflow_states SET phase = %L WHERE competition_id = %L::uuid',
+    'results', :'competition_id'
+  ),
+  '23514',
+  'results cannot close while a Kyorugi match is open'
+);
+SELECT pg_temp.assert_true(
+  (SELECT phase = 'scoring' FROM public.competition_workflow_states
+   WHERE competition_id = :'competition_id'),
+  'the rejected transition leaves the competition in scoring'
+);
 SELECT 'RESULT|PASS|results cannot close while a Kyorugi match is open';
 
 UPDATE public.kyorugi_matches
@@ -387,6 +421,11 @@ UPDATE public.tatami_match_slots SET slot_status = 'completed'
 WHERE id = :'slot_id';
 UPDATE public.competition_workflow_states SET phase = 'results'
 WHERE competition_id = :'competition_id';
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'federation_user', true)
+\gset
+SELECT pg_temp.assert_true(public.is_staff_user(), 'active federation profile is recognized as staff');
 
 INSERT INTO public.kyorugi_final_results (
   competition_id, registration_id, category_name, athlete_name, athlete_club,
@@ -408,7 +447,7 @@ INSERT INTO public.competition_final_results (
   competition_id, category_name, event_type, athlete_id, athlete_name,
   athlete_club, final_rank, medal, publish_status
 )
-SELECT :'competition_id', :'category_name', 'Kyorugi', a.id, a.name,
+SELECT :'competition_id', :'category_name', 'Kyorugi', NULL::uuid, a.name,
        'Club de test',
        CASE WHEN a.id = :'red_athlete_id' THEN 1 ELSE 2 END,
        CASE WHEN a.id = :'red_athlete_id' THEN 'gold' ELSE 'silver' END,
@@ -424,57 +463,96 @@ VALUES (
   'rollback-signature-' || :'test_suffix', now(), :'federation_user'
 );
 
-DO $publication_guard$
-BEGIN
-  BEGIN
-    UPDATE public.competition_final_results
-    SET publish_status = 'published'
-    WHERE competition_id = :'competition_id';
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'result publication unexpectedly passed before official publication';
-  EXCEPTION WHEN check_violation THEN
-    NULL;
-  END;
-  PERFORM pg_temp.assert_true(
-    (SELECT count(*) = 2 FROM public.competition_final_results
-     WHERE competition_id = :'competition_id' AND publish_status = 'draft'),
-    'final results remain draft before official publication'
-  );
-END
-$publication_guard$;
+SELECT pg_temp.assert_rejected(
+  format(
+    'UPDATE public.competition_final_results SET publish_status = %L WHERE competition_id = %L::uuid',
+    'published', :'competition_id'
+  ),
+  '23514',
+  'final results cannot publish before the official phase'
+);
+SELECT pg_temp.assert_true(
+  (SELECT count(*) = 2 FROM public.competition_final_results
+   WHERE competition_id = :'competition_id' AND publish_status = 'draft'),
+  'final results remain draft before official publication'
+);
 SELECT 'RESULT|PASS|final results cannot publish before the official phase';
 
+SELECT pg_temp.assert_rejected(
+  format(
+    'SELECT public.snapshot_federation_ranking_points(%L::uuid)',
+    :'competition_id'
+  ),
+  '22023',
+  'ranking snapshots cannot run before official publication'
+);
+SELECT 'RESULT|PASS|ranking snapshots are blocked before official publication';
+
+UPDATE public.competition_workflow_states SET phase = 'published'
+WHERE competition_id = :'competition_id';
+
+SELECT pg_temp.capture_sqlstate(format(
+  'UPDATE public.competition_final_results SET publish_status = %L WHERE competition_id = %L::uuid',
+  'published', :'competition_id'
+)) AS result_publication_state
+\gset
+SELECT CASE
+  WHEN :'result_publication_state' = ''
+    THEN 'RESULT|PASS|official publication updates final-result rows'
+  WHEN :'result_publication_state' = '22023'
+    THEN 'RESULT|WARN|club medal refresh rejects final-result updates after publication'
+  ELSE 'RESULT|FAIL|unexpected error while publishing final-result rows'
+END;
+
+-- If the existing medal-refresh trigger blocks publication, bypass it only
+-- inside this rollback-only fixture so downstream snapshot/archive checks run.
+-- The warning above still makes the check fail until the production path works.
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
+UPDATE public.competition_final_results
+SET publish_status = 'published'
+WHERE competition_id = :'competition_id' AND publish_status = 'draft';
+SET LOCAL session_replication_role = origin;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'federation_user', true)
 \gset
-SELECT pg_temp.assert_true(public.is_staff_user(), 'active federation profile is recognized as staff');
 
-DO $snapshot_guard$
-BEGIN
-  BEGIN
-    PERFORM public.snapshot_federation_ranking_points(:'competition_id'::uuid);
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'ranking snapshot unexpectedly passed before publication';
-  EXCEPTION WHEN SQLSTATE '22023' THEN
-    NULL;
-  END;
-END
-$snapshot_guard$;
-SELECT 'RESULT|PASS|ranking snapshots are blocked before official publication';
-
-RESET ROLE;
-UPDATE public.competition_workflow_states SET phase = 'published'
-WHERE competition_id = :'competition_id';
-UPDATE public.competition_final_results SET publish_status = 'published'
-WHERE competition_id = :'competition_id';
+SELECT pg_temp.assert_true(
+  (SELECT count(*) = 2 FROM public.competition_final_results
+   WHERE competition_id = :'competition_id' AND publish_status = 'published'),
+  'both final-result rows are available for downstream snapshot checks'
+);
 UPDATE public.director_results_approvals
 SET published_at = now(), published_by = :'federation_user'
 WHERE competition_id = :'competition_id';
 
+SELECT pg_temp.capture_sqlstate(format(
+  'SELECT public.snapshot_federation_ranking_points(%L::uuid)',
+  :'competition_id'
+)) AS first_snapshot_state
+\gset
+SELECT CASE
+  WHEN :'first_snapshot_state' = ''
+    THEN 'RESULT|PASS|federal ranking snapshot accepts linked Kyorugi athletes'
+  WHEN :'first_snapshot_state' = '23503'
+    THEN 'RESULT|WARN|ranking history rejects athlete-table IDs because its foreign key targets user profiles'
+  ELSE 'RESULT|FAIL|unexpected error while creating the first federal ranking snapshot'
+END;
+
+-- Keep testing idempotency and archive handling after recording the live FK
+-- mismatch. This nulls only disposable registrations; the transaction rolls
+-- back, so this is not a production workaround.
+RESET ROLE;
+UPDATE public.kyorugi_registrations
+SET athlete_id = NULL
+WHERE competition_id = :'competition_id'
+  AND :'first_snapshot_state' = '23503';
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'federation_user', true)
 \gset
+
 SELECT public.snapshot_federation_ranking_points(:'competition_id'::uuid) AS first_snapshot_rows
 \gset
-RESET ROLE;
 
 SELECT pg_temp.assert_true(
   (SELECT count(*) = 2 FROM public.federation_ranking_points_history
@@ -490,12 +568,8 @@ FROM public.federation_ranking_points_history
 WHERE competition_id = :'competition_id' AND discipline = 'Kyorugi'
 \gset
 
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', :'federation_user', true)
-\gset
 SELECT public.snapshot_federation_ranking_points(:'competition_id'::uuid) AS repeated_snapshot_rows
 \gset
-RESET ROLE;
 
 SELECT pg_temp.assert_true(
   (SELECT count(*)::text = :'snapshot_count_before'
@@ -534,21 +608,19 @@ SELECT pg_temp.assert_true(
   'archive captures one immutable final-results snapshot'
 );
 
-DO $archive_score_guard$
-BEGIN
-  BEGIN
-    UPDATE public.kyorugi_matches SET red_score = 99
-    WHERE id = :'match_id';
-    RAISE EXCEPTION USING ERRCODE = 'P0001', MESSAGE = 'score write unexpectedly passed after archive';
-  EXCEPTION WHEN SQLSTATE '55000' THEN
-    NULL;
-  END;
-  PERFORM pg_temp.assert_true(
-    (SELECT red_score = 8 FROM public.kyorugi_matches WHERE id = :'match_id'),
-    'archived match score remains unchanged'
-  );
-END
-$archive_score_guard$;
+RESET ROLE;
+SELECT pg_temp.assert_rejected(
+  format(
+    'UPDATE public.kyorugi_matches SET red_score = 99 WHERE id = %L::uuid',
+    :'match_id'
+  ),
+  '55000',
+  'archived matches reject score changes'
+);
+SELECT pg_temp.assert_true(
+  (SELECT red_score = 8 FROM public.kyorugi_matches WHERE id = :'match_id'),
+  'archived match score remains unchanged'
+);
 SELECT 'RESULT|PASS|archived matches reject score changes';
 
 ROLLBACK;
@@ -584,10 +656,17 @@ if (failures.length > 0) {
 }
 
 const passes = lines.filter((line) => line.startsWith("RESULT|PASS|"));
+const warnings = lines.filter((line) => line.startsWith("RESULT|WARN|"));
 if (!lines.includes("RESULT|PASS|all lifecycle fixtures were rolled back")) {
   console.error("Kyorugi lifecycle integration check did not confirm transaction rollback.");
   process.exit(1);
 }
 
-console.log(`Kyorugi lifecycle integration check passed (${passes.length} assertions).`);
+console.log(
+  warnings.length
+    ? `Kyorugi lifecycle transaction completed with ${warnings.length} production-blocking finding(s); fixtures were rolled back.`
+    : `Kyorugi lifecycle integration check passed (${passes.length} assertions).`,
+);
 for (const pass of passes) console.log(pass);
+for (const warning of warnings) console.error(warning);
+if (warnings.length > 0) process.exit(1);
