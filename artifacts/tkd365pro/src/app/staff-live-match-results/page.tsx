@@ -861,43 +861,6 @@ export default function StaffLiveMatchResultsPage() {
     }
   }, [user]);
 
-  // ── Save Casse score ───────────────────────────────────────────────────────
-  const saveCasseScore = useCallback(async (
-    regId: string, round: number,
-    scores: { power: number; precision: number; difficulty: number; deductions: number; notes: string }
-  ) => {
-    setSaving(true);
-    try {
-      const roundLabel = ROUNDS_CASSE.find(r => r.number === round)?.label || '';
-      const payload: Omit<CasseScore, 'id'> = {
-        registration_id: regId,
-        round_number: round,
-        round_label: roundLabel,
-        judge_number: 1,
-        judge_name: user?.email || 'Staff',
-        technique_power: scores.power,
-        score_presentation: scores.precision,
-        board_difficulty_score: scores.difficulty,
-        deductions: scores.deductions,
-        judge_notes: scores.notes,
-        is_locked: false,
-        score_technique: scores.power,
-        technique_execution: scores.precision,
-        technique_speed: scores.difficulty,
-        board_feedback: scores.notes,
-      };
-      const { error } = await supabase.from('casse_judge_scores').upsert(payload, {
-        onConflict: 'registration_id,round_number,judge_number',
-      });
-      if (error) throw error;
-      addToast('Score Casse enregistré', 'success');
-    } catch {
-      addToast('Erreur lors de l\'enregistrement', 'error');
-    } finally {
-      setSaving(false);
-    }
-  }, [user]);
-
   // ── Filtered data ──────────────────────────────────────────────────────────
   const filteredKyorugi = kyorugiMatches.filter(m => {
     const q = searchQuery.toLowerCase();
@@ -1042,24 +1005,6 @@ export default function StaffLiveMatchResultsPage() {
           </div>
         )}
 
-        {activeDiscipline === 'Casse' && selectedCompId && (
-          <div className="flex gap-2 flex-wrap">
-            {ROUNDS_CASSE.map(r => (
-              <button
-                key={r.number}
-                onClick={() => setCasseRound(r.number)}
-                className={`px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                  casseRound === r.number
-                    ? 'bg-orange-600 border-orange-600 text-white shadow-sm'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        )}
-
         {/* Search + filter bar */}
         {selectedCompId && (
           <div className="flex gap-3 flex-wrap">
@@ -1150,24 +1095,23 @@ export default function StaffLiveMatchResultsPage() {
 
             {/* Casse */}
             {activeDiscipline === 'Casse' && (
-              <div className="space-y-3">
-                {filteredCasse.length === 0 ? (
-                  <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-                    <Zap size={36} className="mx-auto text-orange-200 mb-3" />
-                    <p className="text-slate-500 font-semibold">Aucun athlète Casse trouvé</p>
-                    <p className="text-sm text-slate-400 mt-1">Les inscriptions approuvées apparaîtront ici</p>
+              <div className="bg-white border border-amber-200 rounded-2xl p-6">
+                <div className="flex items-start gap-3">
+                  <Zap size={22} className="text-amber-500 mt-0.5" />
+                  <div>
+                    <h2 className="font-semibold text-slate-800">Notation Casse centralisée</h2>
+                    <p className="text-sm text-slate-600 mt-1">
+                      Les trois tentatives, le panel de 3 à 5 juges et le verrouillage se gèrent dans l’écran de notation dédié.
+                      {` ${filteredCasse.length} inscription(s) approuvée(s) dans cette compétition.`}
+                    </p>
+                    <a
+                      href="/staff-casse-scoring"
+                      className="inline-flex items-center gap-2 mt-4 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+                    >
+                      Ouvrir la notation Casse <ChevronRight size={15} />
+                    </a>
                   </div>
-                ) : (
-                  filteredCasse.map(reg => (
-                    <CasseAthleteCard
-                      key={reg.id}
-                      reg={reg}
-                      activeRound={casseRound}
-                      onSave={saveCasseScore}
-                      saving={saving}
-                    />
-                  ))
-                )}
+                </div>
               </div>
             )}
           </>

@@ -3,7 +3,6 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { Zap, Save, Lock, Loader2, CheckCircle2, Plus, Minus, Wifi, WifiOff, Target, Flame, BarChart3, Users, ChevronDown, ChevronUp, Award, RefreshCw, Eye,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 
@@ -169,8 +168,7 @@ function computeRoundSummary(entries: JudgeEntry[], roundNumber: number, roundLa
 /* ─── Page ───────────────────────────────────────────────────────────────────── */
 export default function StaffCasseScoringPage() {
   const supabase = createClient();
-  const { user } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'arbitre', 'staff', 'admin']);
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['arbitre']);
   const { toasts, addToast, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -232,11 +230,16 @@ export default function StaffCasseScoringPage() {
   );
 
   const totalScore = useMemo(
-    () => parseFloat(roundSummaries.reduce((s, r) => s + r.round_total, 0).toFixed(2)),
+    () => parseFloat(Math.max(0, ...roundSummaries.map((round) => round.round_total)).toFixed(2)),
     [roundSummaries]
   );
 
   const isRoundLocked = currentRoundEntries.every(e => e.is_locked);
+
+  useEffect(() => {
+    const savedJudgeCount = entries.filter((entry) => entry.round_number === activeRound).length;
+    if (savedJudgeCount >= 3 && savedJudgeCount <= 5) setJudgeCount(savedJudgeCount);
+  }, [entries, activeRound]);
 
   /* ── Fetch competitions ── */
   useEffect(() => {
@@ -304,14 +307,14 @@ export default function StaffCasseScoringPage() {
     if (!compId) return;
     const { data: aggs } = await supabase
       .from('casse_round_aggregates')
-      .select('registration_id, round_total')
+      .select('registration_id, round_total, is_finalized')
       .eq('competition_id', compId);
     if (!aggs) return;
     const totals: Record<string, number> = {};
     const rounds: Record<string, number> = {};
     aggs.forEach(a => {
-      totals[a.registration_id] = (totals[a.registration_id] || 0) + (a.round_total || 0);
-      rounds[a.registration_id] = (rounds[a.registration_id] || 0) + 1;
+      totals[a.registration_id] = Math.max(totals[a.registration_id] || 0, a.round_total || 0);
+      if (a.is_finalized) rounds[a.registration_id] = (rounds[a.registration_id] || 0) + 1;
     });
     const ranked: LiveRanking[] = registrations
       .map(r => ({
@@ -350,57 +353,32 @@ export default function StaffCasseScoringPage() {
     });
   };
 
-  /* ── Build DB payload ── */
-  const buildPayload = (entry: JudgeEntry) => ({
-    competition_id: selectedCompId,
-    registration_id: selectedRegId,
-    round_number: entry.round_number,
-    round_label: entry.round_label,
-    judge_number: entry.judge_number,
-    judge_name: entry.judge_name,
-    score_technique: entry.score_technique,
-    score_presentation: entry.score_presentation,
-    technique_execution: entry.technique_execution,
-    technique_power: entry.technique_power,
-    technique_speed: entry.technique_speed,
-    board_difficulty_score: entry.board_difficulty_score,
-    board_feedback: entry.board_feedback,
-    deductions: entry.deductions,
-    judge_notes: entry.judge_notes,
-    is_locked: entry.is_locked,
-    entered_by: user?.id || null,
-  });
-
   /* ── Save scores ── */
   const saveScores = async () => {
     if (!selectedRegId) return;
     setSaving(true);
     try {
-      for (const entry of currentRoundEntries) {
-        const { error } = await supabase
-          .from('casse_judge_scores')
-          .upsert(buildPayload(entry), { onConflict: 'registration_id,round_number,judge_number' });
-        if (error) throw error;
-      }
-      const allForReg = [...entries.filter(e => e.round_number !== activeRound), ...currentRoundEntries];
-      const summary = computeRoundSummary(allForReg, activeRound, ROUNDS.find(r => r.number === activeRound)?.label || '');
-      const { error: aggregateError } = await supabase.from('casse_round_aggregates').upsert({
-        competition_id: selectedCompId,
-        registration_id: selectedRegId,
-        round_number: summary.round_number,
-        round_label: summary.round_label,
-        judges_count: summary.judges_entered,
-        raw_technique_sum: summary.power_avg * summary.judges_entered,
-        raw_presentation_sum: summary.precision_avg * summary.judges_entered,
-        deductions_sum: summary.deductions_sum * summary.judges_entered,
-        trimmed_technique: summary.power_avg,
-        trimmed_presentation: summary.precision_avg,
-        raw_board_difficulty_sum: summary.difficulty_avg * summary.judges_entered,
-        trimmed_board_difficulty: summary.difficulty_avg,
-        round_total: summary.round_total,
-        is_finalized: false,
-      }, { onConflict: 'registration_id,round_number' });
-      if (aggregateError) throw aggregateError;
+      const { error } = await supabase.rpc('save_casse_round_scores', {
+        p_competition_id: selectedCompId,
+        p_registration_id: selectedRegId,
+        p_round_number: activeRound,
+        p_finalize: false,
+        p_entries: currentRoundEntries.map((entry) => ({
+          round_label: entry.round_label,
+          judge_number: entry.judge_number,
+          judge_name: entry.judge_name,
+          score_technique: entry.score_technique,
+          score_presentation: entry.score_presentation,
+          technique_execution: entry.technique_execution,
+          technique_power: entry.technique_power,
+          technique_speed: entry.technique_speed,
+          board_difficulty_score: entry.board_difficulty_score,
+          board_feedback: entry.board_feedback,
+          deductions: entry.deductions,
+          judge_notes: entry.judge_notes,
+        })),
+      });
+      if (error) throw error;
       addToast({ type: 'success', message: `Scores sauvegardés — Round ${activeRound}` });
       fetchScores(selectedRegId);
       fetchRankings(selectedCompId);
@@ -416,32 +394,27 @@ export default function StaffCasseScoringPage() {
     if (!selectedRegId) return;
     setSaving(true);
     try {
-      const locked = currentRoundEntries.map(e => ({ ...e, is_locked: true }));
-      for (const entry of locked) {
-        const { error } = await supabase
-          .from('casse_judge_scores')
-          .upsert({ ...buildPayload(entry), is_locked: true }, { onConflict: 'registration_id,round_number,judge_number' });
-        if (error) throw error;
-      }
-      const allForReg = [...entries.filter(e => e.round_number !== activeRound), ...locked];
-      const summary = computeRoundSummary(allForReg, activeRound, ROUNDS.find(r => r.number === activeRound)?.label || '');
-      const { error: aggregateError } = await supabase.from('casse_round_aggregates').upsert({
-        competition_id: selectedCompId,
-        registration_id: selectedRegId,
-        round_number: summary.round_number,
-        round_label: summary.round_label,
-        judges_count: summary.judges_entered,
-        raw_technique_sum: summary.power_avg * summary.judges_entered,
-        raw_presentation_sum: summary.precision_avg * summary.judges_entered,
-        deductions_sum: summary.deductions_sum * summary.judges_entered,
-        trimmed_technique: summary.power_avg,
-        trimmed_presentation: summary.precision_avg,
-        raw_board_difficulty_sum: summary.difficulty_avg * summary.judges_entered,
-        trimmed_board_difficulty: summary.difficulty_avg,
-        round_total: summary.round_total,
-        is_finalized: true,
-      }, { onConflict: 'registration_id,round_number' });
-      if (aggregateError) throw aggregateError;
+      const { error } = await supabase.rpc('save_casse_round_scores', {
+        p_competition_id: selectedCompId,
+        p_registration_id: selectedRegId,
+        p_round_number: activeRound,
+        p_finalize: true,
+        p_entries: currentRoundEntries.map((entry) => ({
+          round_label: entry.round_label,
+          judge_number: entry.judge_number,
+          judge_name: entry.judge_name,
+          score_technique: entry.score_technique,
+          score_presentation: entry.score_presentation,
+          technique_execution: entry.technique_execution,
+          technique_power: entry.technique_power,
+          technique_speed: entry.technique_speed,
+          board_difficulty_score: entry.board_difficulty_score,
+          board_feedback: entry.board_feedback,
+          deductions: entry.deductions,
+          judge_notes: entry.judge_notes,
+        })),
+      });
+      if (error) throw error;
       addToast({ type: 'success', message: `Round ${activeRound} verrouillé — Tableau mis à jour` });
       fetchScores(selectedRegId);
       fetchRankings(selectedCompId);
@@ -613,7 +586,7 @@ export default function StaffCasseScoringPage() {
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs text-navy-400 font-500">Score total</p>
+                        <p className="text-xs text-navy-400 font-500">Meilleure tentative</p>
                         <p className="text-3xl font-800 text-primary-600">{totalScore.toFixed(2)}</p>
                       </div>
                     </div>
@@ -831,7 +804,7 @@ export default function StaffCasseScoringPage() {
                             <p className="text-xs font-700 text-navy-800 truncate">{r.athlete_name}</p>
                             <p className="text-xs text-navy-400 truncate">{r.club_name}</p>
                             <div className="flex items-center gap-1 mt-0.5">
-                              <span className="text-xs text-navy-300">{r.rounds_completed} round{r.rounds_completed !== 1 ? 's' : ''}</span>
+                              <span className="text-xs text-navy-300">{r.rounds_completed}/3 tentatives finalisées</span>
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -847,7 +820,7 @@ export default function StaffCasseScoringPage() {
                 <div className="px-4 py-2.5 bg-slate-50 border-t border-navy-50">
                   <p className="text-xs text-navy-400 text-center">
                     <Eye size={10} className="inline mr-1" />
-                    Visible athlètes & coaches en temps réel
+                    Meilleure tentative sur 3 · visible en temps réel
                   </p>
                 </div>
               </div>

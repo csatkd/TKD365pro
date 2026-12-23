@@ -34,6 +34,18 @@ const publicationPage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/results-publication-gate/page.tsx"),
   "utf8",
 );
+const casseMigration = readFileSync(
+  path.join(root, "supabase/fixes/20261224_casse_results_lifecycle.sql"),
+  "utf8",
+);
+const casseScoringPage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/staff-casse-scoring/page.tsx"),
+  "utf8",
+);
+const casseResultsPage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/casse-final-results/page.tsx"),
+  "utf8",
+);
 const archivePage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/competition-archive-gate/page.tsx"),
   "utf8",
@@ -425,4 +437,34 @@ test("day-of participant, match, score, and slot mappings cover all disciplines"
   assert.deepEqual(mapCompetitionDayParticipants({
     entries: [], kyorugiRegistrations: [], categories: [], attendanceRecords: [],
   }), []);
+});
+
+test("Casse scoring writes are transactional, referee-only, and phase-gated", () => {
+  assert.match(casseMigration, /FUNCTION public\.save_casse_round_scores/i);
+  assert.match(casseMigration, /public\.can_score_casse_matches\(\)/);
+  assert.match(casseMigration, /v_phase IS DISTINCT FROM 'scoring'/);
+  assert.match(casseMigration, /jsonb_array_length\(p_entries\) NOT BETWEEN 3 AND 5/);
+  assert.match(casseMigration, /is_finalized = true/);
+  assert.match(casseMigration, /casse_judge_scores_rpc_only_insert[\s\S]*WITH CHECK \(false\)/);
+  assert.match(casseMigration, /casse_round_aggregates_rpc_only_update[\s\S]*WITH CHECK \(false\)/);
+  assert.match(casseScoringPage, /rpc\('save_casse_round_scores'/);
+  assert.match(casseScoringPage, /Math\.max\(0, \.\.\.roundSummaries\.map/);
+});
+
+test("Casse results use the confirmed best-of-three rule before official publication", () => {
+  assert.match(casseMigration, /greatest\(attempt1, attempt2, attempt3\)/);
+  assert.match(casseMigration, /Casse drafts can only be prepared during the results phase/);
+  assert.match(transitionRoute, /casse_round_aggregates/);
+  assert.match(transitionRoute, /casse_final_results/);
+  assert.match(transitionRoute, /published_at/);
+  assert.match(casseResultsPage, /rpc\('save_casse_final_results_draft'/);
+  assert.match(casseResultsPage, /workflowPhase !== 'results'/);
+  assert.match(casseResultsPage, /hasTiedResults/);
+});
+
+test("Casse result publication refreshes the official club leaderboard", () => {
+  assert.match(casseMigration, /FROM public\.casse_final_results AS result/);
+  assert.match(casseMigration, /FROM public\.poomsae_final_results AS result/);
+  assert.match(casseMigration, /FROM public\.competition_final_results AS result/);
+  assert.match(casseMigration, /state\.phase IN \('published', 'archived'\)/);
 });

@@ -48,6 +48,7 @@ function fixture(phase) {
           return this;
         },
         order() { return this; },
+        not() { return this; },
         contains() { return this; }, limit() { return this; }, maybeSingle() { return this; },
         insert(value) { operation = "insert"; payload = value; return this; },
         update(value) { operation = "update"; payload = value; return this; },

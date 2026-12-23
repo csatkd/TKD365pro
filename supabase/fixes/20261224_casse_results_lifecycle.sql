@@ -1,6 +1,8 @@
 -- Prepare only: apply to a dedicated Supabase development project after review.
 -- Casse results are saved as validated drafts and become public only through the
 -- director-signed competition workflow.
+-- Apply after 20261224_secure_poomsae_multi_judge_lifecycle.sql; both update the
+-- shared club leaderboard functions.
 
 BEGIN;
 
@@ -11,10 +13,19 @@ BEGIN
      OR to_regclass('public.casse_judge_scores') IS NULL
      OR to_regclass('public.casse_round_aggregates') IS NULL
      OR to_regclass('public.casse_final_results') IS NULL
+     OR to_regclass('public.poomsae_final_results') IS NULL
+     OR to_regclass('public.competition_final_results') IS NULL
+     OR to_regclass('public.club_medal_leaderboard') IS NULL
+     OR to_regclass('public.clubs') IS NULL
      OR to_regclass('public.competition_workflow_states') IS NULL
      OR to_regclass('public.director_results_approvals') IS NULL
      OR to_regclass('public.user_profiles') IS NULL THEN
     RAISE EXCEPTION 'Casse lifecycle preflight failed: one or more required tables are missing';
+  END IF;
+  IF to_regprocedure('public.refresh_club_medal_leaderboard_unchecked(uuid)') IS NULL
+     OR to_regprocedure('public.is_staff_user()') IS NULL
+     OR to_regprocedure('public.tkd365_can_read_unpublished_results()') IS NULL THEN
+    RAISE EXCEPTION 'Casse lifecycle preflight failed: secure club-ranking helpers are missing';
   END IF;
 END;
 $preflight$;
@@ -39,7 +50,7 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION public.can_manage_casse_results() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.can_manage_casse_results() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_manage_casse_results() TO anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.can_score_casse_matches()
 RETURNS boolean
@@ -58,7 +69,219 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION public.can_score_casse_matches() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.can_score_casse_matches() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_score_casse_matches() TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.save_casse_round_scores(
+  p_competition_id uuid,
+  p_registration_id uuid,
+  p_round_number integer,
+  p_entries jsonb,
+  p_finalize boolean DEFAULT false
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_phase text;
+  v_count integer;
+  v_power numeric[];
+  v_presentation numeric[];
+  v_difficulty numeric[];
+  v_deductions numeric[];
+  v_power_avg numeric;
+  v_presentation_avg numeric;
+  v_difficulty_avg numeric;
+  v_deductions_avg numeric;
+  v_round_total numeric;
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.can_score_casse_matches() THEN
+    RAISE EXCEPTION 'Active referee access is required to enter Casse scores';
+  END IF;
+  IF p_round_number NOT BETWEEN 1 AND 3
+     OR jsonb_typeof(p_entries) IS DISTINCT FROM 'array'
+     OR jsonb_array_length(p_entries) NOT BETWEEN 3 AND 5 THEN
+    RAISE EXCEPTION 'A Casse attempt requires 3 to 5 judges and an attempt number from 1 to 3';
+  END IF;
+
+  SELECT phase INTO v_phase
+  FROM public.competition_workflow_states
+  WHERE competition_id = p_competition_id
+  FOR UPDATE;
+  IF v_phase IS DISTINCT FROM 'scoring' THEN
+    RAISE EXCEPTION 'Casse scores can only be changed during the scoring phase';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.casse_registrations
+    WHERE id = p_registration_id
+      AND competition_id = p_competition_id
+      AND registration_status = 'approved'
+  ) THEN
+    RAISE EXCEPTION 'Only approved Casse registrations can be scored';
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM public.casse_round_aggregates
+    WHERE registration_id = p_registration_id
+      AND round_number = p_round_number
+      AND is_finalized = true
+  ) THEN
+    RAISE EXCEPTION 'This Casse attempt has already been finalized';
+  END IF;
+
+  IF (
+    SELECT count(DISTINCT entry.judge_number)
+    FROM jsonb_to_recordset(p_entries) AS entry(
+      judge_number integer,
+      technique_power numeric,
+      score_presentation numeric,
+      board_difficulty_score numeric,
+      deductions numeric
+    )
+  ) <> jsonb_array_length(p_entries)
+  OR EXISTS (
+    SELECT 1
+    FROM jsonb_to_recordset(p_entries) AS entry(
+      judge_number integer,
+      technique_power numeric,
+      score_presentation numeric,
+      board_difficulty_score numeric,
+      deductions numeric
+    )
+    WHERE entry.judge_number NOT BETWEEN 1 AND 5
+       OR entry.technique_power NOT BETWEEN 0 AND 10
+       OR entry.score_presentation NOT BETWEEN 0 AND 10
+       OR entry.board_difficulty_score NOT BETWEEN 0 AND 10
+       OR entry.deductions NOT BETWEEN 0 AND 5
+  ) THEN
+    RAISE EXCEPTION 'Invalid or duplicate Casse judge scores';
+  END IF;
+
+  DELETE FROM public.casse_judge_scores AS score
+  WHERE score.registration_id = p_registration_id
+    AND score.round_number = p_round_number
+    AND NOT EXISTS (
+      SELECT 1
+      FROM jsonb_to_recordset(p_entries) AS entry(judge_number integer)
+      WHERE entry.judge_number = score.judge_number
+    );
+
+  INSERT INTO public.casse_judge_scores (
+    competition_id, registration_id, round_number, round_label, judge_number,
+    judge_name, score_technique, score_presentation, technique_execution,
+    technique_power, technique_speed, board_difficulty_score, board_feedback,
+    deductions, judge_notes, is_locked, entered_by
+  )
+  SELECT
+    p_competition_id, p_registration_id, p_round_number,
+    COALESCE(NULLIF(entry.round_label, ''), 'Tentative ' || p_round_number),
+    entry.judge_number, COALESCE(NULLIF(entry.judge_name, ''), 'Juge ' || entry.judge_number),
+    COALESCE(entry.score_technique, 0), COALESCE(entry.score_presentation, 0),
+    COALESCE(entry.technique_execution, 0), COALESCE(entry.technique_power, 0),
+    COALESCE(entry.technique_speed, 0), COALESCE(entry.board_difficulty_score, 0),
+    COALESCE(entry.board_feedback, ''), COALESCE(entry.deductions, 0),
+    COALESCE(entry.judge_notes, ''), p_finalize, auth.uid()
+  FROM jsonb_to_recordset(p_entries) AS entry(
+    round_label text,
+    judge_number integer,
+    judge_name text,
+    score_technique numeric,
+    score_presentation numeric,
+    technique_execution numeric,
+    technique_power numeric,
+    technique_speed numeric,
+    board_difficulty_score numeric,
+    board_feedback text,
+    deductions numeric,
+    judge_notes text
+  )
+  ON CONFLICT (registration_id, round_number, judge_number) DO UPDATE SET
+    round_label = EXCLUDED.round_label,
+    judge_name = EXCLUDED.judge_name,
+    score_technique = EXCLUDED.score_technique,
+    score_presentation = EXCLUDED.score_presentation,
+    technique_execution = EXCLUDED.technique_execution,
+    technique_power = EXCLUDED.technique_power,
+    technique_speed = EXCLUDED.technique_speed,
+    board_difficulty_score = EXCLUDED.board_difficulty_score,
+    board_feedback = EXCLUDED.board_feedback,
+    deductions = EXCLUDED.deductions,
+    judge_notes = EXCLUDED.judge_notes,
+    is_locked = EXCLUDED.is_locked,
+    entered_by = auth.uid(),
+    updated_at = now();
+
+  SELECT
+    count(*)::integer,
+    array_agg(technique_power ORDER BY technique_power),
+    array_agg(score_presentation ORDER BY score_presentation),
+    array_agg(board_difficulty_score ORDER BY board_difficulty_score),
+    array_agg(deductions ORDER BY deductions)
+  INTO v_count, v_power, v_presentation, v_difficulty, v_deductions
+  FROM public.casse_judge_scores
+  WHERE registration_id = p_registration_id
+    AND round_number = p_round_number;
+
+  IF v_count NOT BETWEEN 3 AND 5 THEN
+    RAISE EXCEPTION 'Casse score panel must contain 3 to 5 judges';
+  END IF;
+
+  IF v_count = 5 THEN
+    v_power_avg := (v_power[2] + v_power[3] + v_power[4]) / 3;
+    v_presentation_avg := (v_presentation[2] + v_presentation[3] + v_presentation[4]) / 3;
+    v_difficulty_avg := (v_difficulty[2] + v_difficulty[3] + v_difficulty[4]) / 3;
+  ELSE
+    v_power_avg := (SELECT avg(valueset.value) FROM unnest(v_power) AS valueset(value));
+    v_presentation_avg := (SELECT avg(valueset.value) FROM unnest(v_presentation) AS valueset(value));
+    v_difficulty_avg := (SELECT avg(valueset.value) FROM unnest(v_difficulty) AS valueset(value));
+  END IF;
+  v_deductions_avg := (SELECT avg(valueset.value) FROM unnest(v_deductions) AS valueset(value));
+  v_round_total := greatest(0, v_power_avg + v_presentation_avg + v_difficulty_avg - v_deductions_avg);
+
+  INSERT INTO public.casse_round_aggregates (
+    competition_id, registration_id, round_number, round_label, judges_count,
+    raw_technique_sum, raw_presentation_sum, deductions_sum,
+    trimmed_technique, trimmed_presentation, raw_board_difficulty_sum,
+    trimmed_board_difficulty, round_total, is_finalized
+  )
+  SELECT
+    p_competition_id, p_registration_id, p_round_number,
+    COALESCE(NULLIF(min(round_label), ''), 'Tentative ' || p_round_number),
+    v_count,
+    sum(technique_power), sum(score_presentation), sum(deductions),
+    round(v_power_avg, 2), round(v_presentation_avg, 2), sum(board_difficulty_score),
+    round(v_difficulty_avg, 2), round(v_round_total, 2), p_finalize
+  FROM public.casse_judge_scores
+  WHERE registration_id = p_registration_id
+    AND round_number = p_round_number
+  ON CONFLICT (registration_id, round_number) DO UPDATE SET
+    round_label = EXCLUDED.round_label,
+    judges_count = EXCLUDED.judges_count,
+    raw_technique_sum = EXCLUDED.raw_technique_sum,
+    raw_presentation_sum = EXCLUDED.raw_presentation_sum,
+    deductions_sum = EXCLUDED.deductions_sum,
+    trimmed_technique = EXCLUDED.trimmed_technique,
+    trimmed_presentation = EXCLUDED.trimmed_presentation,
+    raw_board_difficulty_sum = EXCLUDED.raw_board_difficulty_sum,
+    trimmed_board_difficulty = EXCLUDED.trimmed_board_difficulty,
+    round_total = EXCLUDED.round_total,
+    is_finalized = EXCLUDED.is_finalized,
+    updated_at = now();
+
+  RETURN jsonb_build_object(
+    'registration_id', p_registration_id,
+    'round_number', p_round_number,
+    'judges_count', v_count,
+    'round_total', round(v_round_total, 2),
+    'is_finalized', p_finalize
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.save_casse_round_scores(uuid, uuid, integer, jsonb, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.save_casse_round_scores(uuid, uuid, integer, jsonb, boolean) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.replace_casse_match_pairings(
   p_competition_id uuid,
@@ -151,6 +374,36 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.replace_casse_match_pairings(uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.replace_casse_match_pairings(uuid, jsonb) TO authenticated;
+
+DROP POLICY IF EXISTS "casse_judge_scores_insert" ON public.casse_judge_scores;
+DROP POLICY IF EXISTS "casse_judge_scores_update" ON public.casse_judge_scores;
+DROP POLICY IF EXISTS casse_judge_scores_rpc_only_insert ON public.casse_judge_scores;
+CREATE POLICY casse_judge_scores_rpc_only_insert
+  ON public.casse_judge_scores AS RESTRICTIVE
+  FOR INSERT TO authenticated WITH CHECK (false);
+DROP POLICY IF EXISTS casse_judge_scores_rpc_only_update ON public.casse_judge_scores;
+CREATE POLICY casse_judge_scores_rpc_only_update
+  ON public.casse_judge_scores AS RESTRICTIVE
+  FOR UPDATE TO authenticated USING (false) WITH CHECK (false);
+DROP POLICY IF EXISTS casse_judge_scores_rpc_only_delete ON public.casse_judge_scores;
+CREATE POLICY casse_judge_scores_rpc_only_delete
+  ON public.casse_judge_scores AS RESTRICTIVE
+  FOR DELETE TO authenticated USING (false);
+
+DROP POLICY IF EXISTS "casse_round_aggregates_insert" ON public.casse_round_aggregates;
+DROP POLICY IF EXISTS "casse_round_aggregates_update" ON public.casse_round_aggregates;
+DROP POLICY IF EXISTS casse_round_aggregates_rpc_only_insert ON public.casse_round_aggregates;
+CREATE POLICY casse_round_aggregates_rpc_only_insert
+  ON public.casse_round_aggregates AS RESTRICTIVE
+  FOR INSERT TO authenticated WITH CHECK (false);
+DROP POLICY IF EXISTS casse_round_aggregates_rpc_only_update ON public.casse_round_aggregates;
+CREATE POLICY casse_round_aggregates_rpc_only_update
+  ON public.casse_round_aggregates AS RESTRICTIVE
+  FOR UPDATE TO authenticated USING (false) WITH CHECK (false);
+DROP POLICY IF EXISTS casse_round_aggregates_rpc_only_delete ON public.casse_round_aggregates;
+CREATE POLICY casse_round_aggregates_rpc_only_delete
+  ON public.casse_round_aggregates AS RESTRICTIVE
+  FOR DELETE TO authenticated USING (false);
 
 DROP POLICY IF EXISTS casse_pairings_generation_guard ON public.casse_match_pairings;
 CREATE POLICY casse_pairings_generation_guard
@@ -248,6 +501,23 @@ CREATE POLICY casse_final_results_draft_delete
   ON public.casse_final_results
   FOR DELETE TO authenticated
   USING (public.can_manage_casse_results() AND published_at IS NULL);
+
+DROP POLICY IF EXISTS casse_final_results_require_official_phase_for_read
+  ON public.casse_final_results;
+CREATE POLICY casse_final_results_require_official_phase_for_read
+  ON public.casse_final_results
+  AS RESTRICTIVE
+  FOR SELECT TO public
+  USING (
+    public.can_manage_casse_results()
+    OR public.can_score_casse_matches()
+    OR EXISTS (
+      SELECT 1
+      FROM public.competition_workflow_states AS state
+      WHERE state.competition_id = casse_final_results.competition_id
+        AND state.phase IN ('published', 'archived')
+    )
+  );
 
 CREATE OR REPLACE FUNCTION public.guard_casse_final_result_publication()
 RETURNS trigger
@@ -357,7 +627,9 @@ BEGIN
 
   SELECT count(DISTINCT result.registration_id) INTO v_payload_count
   FROM jsonb_to_recordset(p_results) AS result(registration_id uuid);
-  IF v_expected_count = 0 OR v_payload_count <> v_expected_count THEN
+  IF v_expected_count = 0
+     OR v_payload_count <> v_expected_count
+     OR jsonb_array_length(p_results) <> v_expected_count THEN
     RAISE EXCEPTION 'Draft must contain exactly one row for each approved Casse registration';
   END IF;
 
@@ -556,5 +828,171 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.save_casse_final_results_draft(uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.save_casse_final_results_draft(uuid, jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.refresh_club_medal_leaderboard_unchecked(p_competition_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  DELETE FROM public.club_medal_leaderboard
+  WHERE competition_id = p_competition_id;
+
+  WITH awards AS (
+    SELECT
+      COALESCE(NULLIF(btrim(result.athlete_club), ''), 'Club Inconnu') AS club_name,
+      result.athlete_name,
+      result.medal,
+      COALESCE(result.ranking_points_awarded, 0) AS points
+    FROM public.competition_final_results AS result
+    WHERE result.competition_id = p_competition_id
+      AND result.medal IS NOT NULL
+      AND lower(COALESCE(result.event_type, '')) NOT IN ('poomsae', 'casse', 'cassé')
+
+    UNION ALL
+
+    SELECT
+      COALESCE(NULLIF(btrim(result.athlete_club), ''), 'Club Inconnu'),
+      result.athlete_name,
+      result.medal,
+      COALESCE(result.ranking_points_awarded, 0)
+    FROM public.poomsae_final_results AS result
+    WHERE result.competition_id = p_competition_id
+      AND result.medal IS NOT NULL
+
+    UNION ALL
+
+    SELECT
+      COALESCE(NULLIF(btrim(result.athlete_club), ''), 'Club Inconnu'),
+      result.athlete_name,
+      result.medal,
+      COALESCE(result.ranking_points_awarded, 0)
+    FROM public.casse_final_results AS result
+    WHERE result.competition_id = p_competition_id
+      AND result.medal IS NOT NULL
+  ),
+  totals AS (
+    SELECT
+      club_name,
+      count(*) FILTER (WHERE medal = 'gold')::integer AS gold_medals,
+      count(*) FILTER (WHERE medal = 'silver')::integer AS silver_medals,
+      count(*) FILTER (WHERE medal = 'bronze')::integer AS bronze_medals,
+      count(*)::integer AS total_medals,
+      sum(points)::integer AS total_points,
+      count(DISTINCT lower(btrim(COALESCE(athlete_name, ''))))::integer AS athletes_count
+    FROM awards
+    GROUP BY club_name
+  ),
+  ranked AS (
+    SELECT
+      totals.*,
+      row_number() OVER (
+        ORDER BY gold_medals DESC, silver_medals DESC, bronze_medals DESC,
+                 total_points DESC, club_name ASC
+      )::integer AS rank_position
+    FROM totals
+  )
+  INSERT INTO public.club_medal_leaderboard (
+    competition_id, club_name, club_id, gold_medals, silver_medals, bronze_medals,
+    total_medals, total_points, athletes_count, rank_position, last_updated_at
+  )
+  SELECT
+    p_competition_id, ranked.club_name,
+    (
+      SELECT club.id
+      FROM public.clubs AS club
+      WHERE lower(btrim(club.name)) = lower(btrim(ranked.club_name))
+      ORDER BY club.id
+      LIMIT 1
+    ),
+    gold_medals, silver_medals, bronze_medals,
+    total_medals, total_points, athletes_count, rank_position, now()
+  FROM ranked;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.refresh_club_medal_leaderboard(p_competition_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF NOT public.is_staff_user() THEN
+    RAISE EXCEPTION 'Active staff access is required'
+      USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.competition_workflow_states
+    WHERE competition_id = p_competition_id
+      AND phase = 'results'
+  ) THEN
+    RAISE EXCEPTION 'Club rankings can only be refreshed during the results phase'
+      USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM public.refresh_club_medal_leaderboard_unchecked(p_competition_id);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.refresh_club_medal_leaderboard_unchecked(uuid)
+  FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.refresh_club_medal_leaderboard(uuid)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.refresh_club_medal_leaderboard(uuid)
+  TO authenticated;
+
+DROP POLICY IF EXISTS club_medal_lb_public_read ON public.club_medal_leaderboard;
+DROP POLICY IF EXISTS "club_medal_lb_public_read" ON public.club_medal_leaderboard;
+DROP POLICY IF EXISTS "club_medal_lb_auth_write" ON public.club_medal_leaderboard;
+DROP POLICY IF EXISTS public_read_club_medal_leaderboard ON public.club_medal_leaderboard;
+DROP POLICY IF EXISTS club_medal_lb_authenticated_or_published ON public.club_medal_leaderboard;
+CREATE POLICY club_medal_lb_authenticated_or_published
+  ON public.club_medal_leaderboard
+  FOR SELECT TO public
+  USING (
+    public.tkd365_can_read_unpublished_results()
+    OR public.can_manage_casse_results()
+    OR public.can_score_casse_matches()
+    OR EXISTS (
+      SELECT 1
+      FROM public.competition_workflow_states AS state
+      WHERE state.competition_id = club_medal_leaderboard.competition_id
+        AND state.phase IN ('published', 'archived')
+    )
+  );
+
+DROP POLICY IF EXISTS club_medal_require_official_phase_for_read
+  ON public.club_medal_leaderboard;
+CREATE POLICY club_medal_require_official_phase_for_read
+  ON public.club_medal_leaderboard
+  AS RESTRICTIVE
+  FOR SELECT TO public
+  USING (
+    public.tkd365_can_read_unpublished_results()
+    OR public.can_manage_casse_results()
+    OR public.can_score_casse_matches()
+    OR EXISTS (
+      SELECT 1
+      FROM public.competition_workflow_states AS state
+      WHERE state.competition_id = club_medal_leaderboard.competition_id
+        AND state.phase IN ('published', 'archived')
+    )
+  );
+
+DROP POLICY IF EXISTS club_medal_lb_block_direct_insert ON public.club_medal_leaderboard;
+CREATE POLICY club_medal_lb_block_direct_insert
+  ON public.club_medal_leaderboard AS RESTRICTIVE
+  FOR INSERT TO authenticated WITH CHECK (false);
+DROP POLICY IF EXISTS club_medal_lb_block_direct_update ON public.club_medal_leaderboard;
+CREATE POLICY club_medal_lb_block_direct_update
+  ON public.club_medal_leaderboard AS RESTRICTIVE
+  FOR UPDATE TO authenticated USING (false) WITH CHECK (false);
+DROP POLICY IF EXISTS club_medal_lb_block_direct_delete ON public.club_medal_leaderboard;
+CREATE POLICY club_medal_lb_block_direct_delete
+  ON public.club_medal_leaderboard AS RESTRICTIVE
+  FOR DELETE TO authenticated USING (false);
 
 COMMIT;

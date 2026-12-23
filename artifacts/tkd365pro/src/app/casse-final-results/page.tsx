@@ -135,6 +135,7 @@ export default function CasseFinalResultsPage() {
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState('');
+  const [workflowPhase, setWorkflowPhase] = useState<string | null>(null);
   const [activeComp, setActiveComp] = useState<Competition | null>(null);
   const [registrations, setRegistrations] = useState<CasseReg[]>([]);
   const [aggregates, setAggregates] = useState<RoundAggregate[]>([]);
@@ -168,7 +169,7 @@ export default function CasseFinalResultsPage() {
   const fetchData = useCallback(async (compId: string) => {
     if (!compId) return;
     setLoading(true);
-    const [regRes, aggRes, resultRes] = await Promise.all([
+    const [regRes, aggRes, resultRes, workflowRes] = await Promise.all([
       supabase
         .from('casse_registrations')
         .select('id, competition_id, athlete_name, club_name, gender:athlete_gender, weight_category, board_difficulty, board_count, technique_type, age_category, registration_status')
@@ -184,15 +185,22 @@ export default function CasseFinalResultsPage() {
         .eq('competition_id', compId)
         .order('category_name')
         .order('final_rank'),
+      supabase
+        .from('competition_workflow_states')
+        .select('phase')
+        .eq('competition_id', compId)
+        .maybeSingle(),
     ]);
     if (mountedRef.current) {
-      const readError = regRes.error ?? aggRes.error ?? resultRes.error;
+      const readError = regRes.error ?? aggRes.error ?? resultRes.error ?? workflowRes.error;
       if (readError) {
+        setWorkflowPhase(null);
         addToast({ type: 'error', message: `Impossible de charger les résultats Casse : ${readError.message}` });
       } else {
         setRegistrations(regRes.data ?? []);
         setAggregates((aggRes.data ?? []) as RoundAggregate[]);
         setResults(resultRes.data ?? []);
+        setWorkflowPhase(workflowRes.data?.phase ?? null);
       }
     }
     setLoading(false);
@@ -320,12 +328,14 @@ export default function CasseFinalResultsPage() {
   }, [rankedCategories]);
 
   const saveResultsDraft = async () => {
-    if (!selectedComp || !allAttemptsFinalized || hasTiedResults) {
+    if (!selectedComp || workflowPhase !== 'results' || !allAttemptsFinalized || hasTiedResults) {
       addToast({
         type: 'error',
-        message: hasTiedResults
-          ? 'Départagez les égalités avant d’enregistrer le brouillon.'
-          : 'Chaque athlète doit avoir trois tentatives finalisées par 3 à 5 juges.',
+        message: workflowPhase !== 'results'
+          ? 'La compétition doit être à l’étape Résultats pour enregistrer un brouillon.'
+          : hasTiedResults
+            ? 'Départagez les égalités avant d’enregistrer le brouillon.'
+            : 'Chaque athlète doit avoir trois tentatives finalisées par 3 à 5 juges.',
       });
       return;
     }
@@ -418,6 +428,11 @@ export default function CasseFinalResultsPage() {
                 <h1 className="text-2xl lg:text-3xl font-800 text-white">Préparation des résultats — Casse</h1>
               </div>
               <p className="text-navy-300 text-sm">Classements Casse avant validation officielle par le directeur</p>
+              <p className="text-navy-300/80 text-xs mt-1">
+                {workflowPhase === 'results'
+                  ? 'Phase Résultats : les brouillons validés peuvent être enregistrés.'
+                  : 'L’enregistrement est activé uniquement pendant la phase Résultats.'}
+              </p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <select
@@ -436,7 +451,7 @@ export default function CasseFinalResultsPage() {
               </button>
               <button
                 onClick={saveResultsDraft}
-                disabled={saving || !allAttemptsFinalized || hasTiedResults}
+                disabled={saving || workflowPhase !== 'results' || !allAttemptsFinalized || hasTiedResults}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all disabled:opacity-60"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
@@ -726,7 +741,7 @@ export default function CasseFinalResultsPage() {
               </button>
               <button
                 onClick={saveResultsDraft}
-                disabled={saving || !allAttemptsFinalized || hasTiedResults}
+                disabled={saving || workflowPhase !== 'results' || !allAttemptsFinalized || hasTiedResults}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all disabled:opacity-60"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
