@@ -46,6 +46,10 @@ const casseResultsPage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/casse-final-results/page.tsx"),
   "utf8",
 );
+const liveResultsPage = readFileSync(
+  path.join(root, "artifacts/tkd365pro/src/app/staff-live-match-results/page.tsx"),
+  "utf8",
+);
 const archivePage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/competition-archive-gate/page.tsx"),
   "utf8",
@@ -449,6 +453,8 @@ test("Casse scoring writes are transactional, referee-only, and phase-gated", ()
   assert.match(casseMigration, /casse_round_aggregates_rpc_only_update[\s\S]*WITH CHECK \(false\)/);
   assert.match(casseScoringPage, /rpc\('save_casse_round_scores'/);
   assert.match(casseScoringPage, /Math\.max\(0, \.\.\.roundSummaries\.map/);
+  assert.match(liveResultsPage, /Ouvrir la notation Casse/);
+  assert.doesNotMatch(liveResultsPage, /from\('casse_judge_scores'\)\.upsert/);
 });
 
 test("Casse results use the confirmed best-of-three rule before official publication", () => {

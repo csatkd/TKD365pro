@@ -22,6 +22,44 @@ BEGIN
      OR to_regclass('public.user_profiles') IS NULL THEN
     RAISE EXCEPTION 'Casse lifecycle preflight failed: one or more required tables are missing';
   END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES
+      ('casse_registrations', 'athlete_gender'),
+      ('casse_registrations', 'age_category'),
+      ('casse_registrations', 'board_difficulty'),
+      ('casse_registrations', 'registration_status'),
+      ('casse_judge_scores', 'technique_power'),
+      ('casse_judge_scores', 'technique_speed'),
+      ('casse_judge_scores', 'board_difficulty_score'),
+      ('casse_judge_scores', 'entered_by'),
+      ('casse_round_aggregates', 'judges_count'),
+      ('casse_round_aggregates', 'raw_board_difficulty_sum'),
+      ('casse_round_aggregates', 'trimmed_board_difficulty'),
+      ('casse_match_pairings', 'bracket_side'),
+      ('casse_final_results', 'registration_id'),
+      ('casse_final_results', 'attempt3_score'),
+      ('casse_final_results', 'published_at'),
+      ('casse_final_results', 'published_by'),
+      ('competition_workflow_states', 'phase'),
+      ('director_results_approvals', 'approval_status'),
+      ('director_results_approvals', 'signature_hash'),
+      ('user_profiles', 'is_active'),
+      ('user_profiles', 'is_super_admin'),
+      ('club_medal_leaderboard', 'club_id'),
+      ('club_medal_leaderboard', 'rank_position'),
+      ('clubs', 'name')
+    ) AS required(table_name, column_name)
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM information_schema.columns AS column_info
+      WHERE column_info.table_schema = 'public'
+        AND column_info.table_name = required.table_name
+        AND column_info.column_name = required.column_name
+    )
+  ) THEN
+    RAISE EXCEPTION 'Casse lifecycle preflight failed: required database columns are missing';
+  END IF;
   IF to_regprocedure('public.refresh_club_medal_leaderboard_unchecked(uuid)') IS NULL
      OR to_regprocedure('public.is_staff_user()') IS NULL
      OR to_regprocedure('public.tkd365_can_read_unpublished_results()') IS NULL THEN
@@ -64,7 +102,7 @@ AS $function$
     FROM public.user_profiles AS profile
     WHERE profile.id = auth.uid()
       AND profile.is_active = true
-      AND (profile.role::text = 'arbitre' OR profile.is_super_admin = true)
+      AND (profile.role::text IN ('arbitre', 'super_admin') OR profile.is_super_admin = true)
   );
 $function$;
 
@@ -135,8 +173,11 @@ BEGIN
     SELECT count(DISTINCT entry.judge_number)
     FROM jsonb_to_recordset(p_entries) AS entry(
       judge_number integer,
+      score_technique numeric,
       technique_power numeric,
       score_presentation numeric,
+      technique_execution numeric,
+      technique_speed numeric,
       board_difficulty_score numeric,
       deductions numeric
     )
@@ -152,7 +193,10 @@ BEGIN
     )
     WHERE entry.judge_number NOT BETWEEN 1 AND 5
        OR entry.technique_power NOT BETWEEN 0 AND 10
+       OR entry.score_technique NOT BETWEEN 0 AND 10
        OR entry.score_presentation NOT BETWEEN 0 AND 10
+       OR entry.technique_execution NOT BETWEEN 0 AND 10
+       OR entry.technique_speed NOT BETWEEN 0 AND 10
        OR entry.board_difficulty_score NOT BETWEEN 0 AND 10
        OR entry.deductions NOT BETWEEN 0 AND 5
   ) THEN

@@ -19,3 +19,4 @@
 - [Annual season calendar](annual-season-calendar.md) — TKD365 Pro seasons follow Côte d’Ivoire’s calendar year, January 1 through December 31.
 - [Route guard authority](route-guard-authority.md) — client access checks trust database profiles; API policies and Supabase RLS remain the security boundary.
 - [Poomsae official scoring](poomsae-score-source.md) — use assigned multi-judge scores, finalized aggregates, and the director-signed publication gate.
+- [Casse competition lifecycle](casse-competition-lifecycle.md) — keep 3–5 judges, three attempts, and the best attempt as the final score.
