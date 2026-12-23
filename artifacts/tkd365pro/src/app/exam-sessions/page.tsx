@@ -390,7 +390,6 @@ export default function ExamSessionsPage() {
     setRevalidating(true);
     showToast('Revalidation en cours...', 'info');
 
-    let updatedCount = 0;
     const updates = candidates
       .filter(c => !c.override_eligibility)
       .map(c => {
@@ -398,25 +397,28 @@ export default function ExamSessionsPage() {
         return { id: c.id, result };
       });
 
-    for (const { id, result } of updates) {
-      const { error } = await supabase
-        .from('exam_session_candidates')
-        .update({
-          belt_progression_ok: result.beltProgressionOk,
-          time_since_exam_ok: result.timeOk,
-          age_ok: result.ageOk,
-          eligibility_status: result.eligibilityStatus,
-          eligibility_notes: result.eligibilityNotes,
-          months_since_last_exam: result.monthsSinceLastExam,
-          age_at_exam: result.ageAtExam,
-          validated_at: new Date().toISOString(),
-        })
-        .eq('id', id);
-      if (!error) updatedCount++;
-    }
+    const results = await Promise.allSettled(updates.map(({ id, result }) =>
+      supabase.rpc('revalidate_exam_candidate', {
+        p_candidate_id: id,
+        p_eligibility_status: result.eligibilityStatus,
+        p_eligibility_notes: result.eligibilityNotes,
+        p_belt_progression_ok: result.beltProgressionOk,
+        p_time_since_exam_ok: result.timeOk,
+        p_age_ok: result.ageOk,
+        p_months_since_last_exam: result.monthsSinceLastExam,
+        p_age_at_exam: result.ageAtExam,
+      })
+    ));
+    const updatedCount = results.filter(
+      result => result.status === 'fulfilled' && !result.value.error,
+    ).length;
+    const failedCount = results.length - updatedCount;
 
     setRevalidating(false);
-    showToast(`${updatedCount} candidat(s) revalidé(s) avec succès`);
+    showToast(
+      `${updatedCount} candidat(s) revalidé(s)${failedCount ? ` · ${failedCount} échec(s)` : ''}`,
+      failedCount ? 'error' : 'success',
+    );
     fetchCandidates(selectedSession.id);
   };
 
@@ -426,33 +428,11 @@ export default function ExamSessionsPage() {
     if (!showOverrideModal || !overrideReason.trim()) {
       showToast('Motif de dérogation obligatoire', 'error'); return;
     }
-    const { data: { user } } = await supabase.auth.getUser();
-    const newStatus = showOverrideModal.eligibility_status === 'inéligible' ? 'éligible' : 'inéligible';
-
     setSaving(true);
-    const { error } = await supabase
-      .from('exam_session_candidates')
-      .update({
-        override_eligibility: true,
-        override_reason: overrideReason,
-        eligibility_status: newStatus as EligibilityStatus,
-        eligibility_notes: `Dérogation accordée : ${overrideReason}`,
-        validated_at: new Date().toISOString(),
-      })
-      .eq('id', showOverrideModal.id);
-
-    if (!error && selectedSession) {
-      // Log audit
-      await supabase.from('exam_eligibility_audit').insert({
-        session_id: selectedSession.id,
-        candidate_id: showOverrideModal.id,
-        action: 'override_granted',
-        performed_by: user?.id,
-        old_status: showOverrideModal.eligibility_status,
-        new_status: newStatus,
-        details: { reason: overrideReason },
-      }).select();
-    }
+    const { error } = await supabase.rpc('override_exam_candidate_eligibility', {
+      p_candidate_id: showOverrideModal.id,
+      p_reason: overrideReason,
+    });
 
     setSaving(false);
     if (error) { showToast(error.message, 'error'); return; }
@@ -558,10 +538,11 @@ export default function ExamSessionsPage() {
       const confirmed = window.confirm(`${ineligibleCount} candidat(s) inéligible(s) sans dérogation. Soumettre quand même ?`);
       if (!confirmed) return;
     }
-    const { error } = await supabase
-      .from('exam_sessions')
-      .update({ workflow_status: 'en_attente_approbation' })
-      .eq('id', session.id);
+    const { error } = await supabase.rpc('transition_exam_session', {
+      p_session_id: session.id,
+      p_action: 'submit',
+      p_comment: null,
+    });
     if (error) { showToast(error.message, 'error'); return; }
     showToast('Session soumise pour approbation');
     fetchSessions();
@@ -571,50 +552,14 @@ export default function ExamSessionsPage() {
   const handleApprove = async () => {
     if (!selectedSession) return;
     setSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data: approvedSession, error } = await supabase
-      .from('exam_sessions')
-      .update({ workflow_status: 'approuvée', approved_by: user?.id, approved_at: new Date().toISOString() })
-      .eq('id', selectedSession.id)
-      .eq('workflow_status', 'en_attente_approbation')
-      .select('id')
-      .maybeSingle();
-    if (!error && !approvedSession) {
-      setSaving(false);
-      showToast('La session a changé depuis son chargement. Actualisez la liste avant de réessayer.', 'error');
-      return;
-    }
-    if (!error && approvedSession) {
-      const { error: approvalLogError } = await supabase.from('exam_session_approvals').insert({
-        session_id: selectedSession.id,
-        reviewer_id: user?.id,
-        decision: 'approuvé',
-        comment: approvalComment || null,
-        reviewed_at: new Date().toISOString(),
-      });
-      if (approvalLogError) {
-        const { data: rolledBackSession, error: rollbackError } = await supabase
-          .from('exam_sessions')
-          .update({ workflow_status: 'en_attente_approbation', approved_by: null, approved_at: null })
-          .eq('id', selectedSession.id)
-          .eq('workflow_status', 'approuvée')
-          .select('id')
-          .maybeSingle();
-        setSaving(false);
-        showToast(
-          rollbackError
-            ? `L’approbation n’a pas été journalisée et le retour arrière a échoué : ${rollbackError.message}`
-            : !rolledBackSession
-              ? 'Le journal d’approbation a échoué et la session a changé. Vérifiez son état avant de poursuivre.'
-              : 'L’approbation a été annulée, car son journal n’a pas pu être enregistré.',
-          'error',
-        );
-        return;
-      }
-      showToast('Session approuvée — vous pouvez ouvrir la notation', 'success');
-    }
+    const { error } = await supabase.rpc('transition_exam_session', {
+      p_session_id: selectedSession.id,
+      p_action: 'approve',
+      p_comment: approvalComment || null,
+    });
     setSaving(false);
     if (error) { showToast(error.message, 'error'); return; }
+    showToast('Session approuvée — vous pouvez ouvrir la notation', 'success');
     setShowApprovalModal(false);
     setApprovalComment('');
     fetchSessions();
@@ -626,20 +571,11 @@ export default function ExamSessionsPage() {
       showToast('Motif de rejet obligatoire', 'error'); return;
     }
     setSaving(true);
-    const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase
-      .from('exam_sessions')
-      .update({ workflow_status: 'rejetée', rejection_reason: rejectionReason })
-      .eq('id', selectedSession.id);
-    if (!error) {
-      await supabase.from('exam_session_approvals').insert({
-        session_id: selectedSession.id,
-        reviewer_id: user?.id,
-        decision: 'rejeté',
-        comment: rejectionReason,
-        reviewed_at: new Date().toISOString(),
-      });
-    }
+    const { error } = await supabase.rpc('transition_exam_session', {
+      p_session_id: selectedSession.id,
+      p_action: 'reject',
+      p_comment: rejectionReason,
+    });
     setSaving(false);
     if (error) { showToast(error.message, 'error'); return; }
     showToast('Session rejetée');
@@ -650,10 +586,11 @@ export default function ExamSessionsPage() {
   };
 
   const handleOpenScoring = async (session: ExamSession) => {
-    const { error } = await supabase
-      .from('exam_sessions')
-      .update({ workflow_status: 'en_cours', scoring_open: true })
-      .eq('id', session.id);
+    const { error } = await supabase.rpc('transition_exam_session', {
+      p_session_id: session.id,
+      p_action: 'start_scoring',
+      p_comment: null,
+    });
     if (error) { showToast(error.message, 'error'); return; }
     showToast('Notation ouverte — les juges peuvent saisir les scores');
     fetchSessions();

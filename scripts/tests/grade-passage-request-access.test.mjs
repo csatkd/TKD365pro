@@ -77,7 +77,7 @@ test("club and coach route access allows the request page without athlete submis
         email_confirmed_at: "2026-12-01T00:00:00.000Z",
         user_metadata: { role },
       },
-      { profile_completed_at: "2026-12-01T00:00:00.000Z" },
+      { role, profile_completed_at: "2026-12-01T00:00:00.000Z" },
     );
     assert.equal(redirect, null, `${role} should be allowed into the request page`);
   }

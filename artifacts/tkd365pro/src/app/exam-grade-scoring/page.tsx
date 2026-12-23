@@ -2,7 +2,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import { useAuth } from '@/contexts/AuthContext';
 import { Award, CheckCircle2, XCircle, Clock, Save, RefreshCw, Plus, Trash2, AlertTriangle, Users, ClipboardList, History, Trophy, Minus, Check, X, EyeOff, Zap, Send } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -102,7 +101,6 @@ interface DeductionRow {
 }
 
 type ExamCandidateLabel = Pick<ExamCandidate, 'id' | 'full_name' | 'current_belt'>;
-type DeductionIdRow = Pick<Deduction, 'id'> & { id: string };
 
 const DEDUCTION_TYPES = [
   'Chute',
@@ -201,7 +199,6 @@ function DecisionBadge({ decision }: { decision: 'réussi' | 'échoué' | 'absen
 
 export default function ExamGradeScoringPage() {
   useStaffGuard();
-  const { user } = useAuth();
   const supabase = createClient();
 
   const [sessions, setSessions] = useState<ExamSession[]>([]);
@@ -534,7 +531,7 @@ export default function ExamGradeScoringPage() {
   // ── Save scores ────────────────────────────────────────────────────────────
 
   async function saveScores() {
-    if (!scoreState || !selectedSession || !selectedCandidate || !user) return;
+    if (!scoreState || !selectedSession || !selectedCandidate) return;
     if (selectedSession.workflow_status === 'terminée' || scoreState.finalRanking?.published) {
       showToast('Les résultats publiés sont verrouillés', 'error');
       return;
@@ -542,82 +539,30 @@ export default function ExamGradeScoringPage() {
     setScoreState(prev => prev ? { ...prev, saving: true } : prev);
 
     try {
-      // Upsert judge entries
-      for (const entry of scoreState.entries) {
-        if (!entry.judge_name.trim()) continue;
-        const payload = {
-          session_id: selectedSession.id,
-          candidate_id: selectedCandidate.id,
-          judge_name: entry.judge_name.trim(),
-          round_number: activeRound,
-          technique_score: entry.technique_score,
-          presentation_score: entry.presentation_score,
-          difficulty_score: entry.difficulty_score,
-          notes: entry.notes,
-          submitted_by: user.id,
-        };
-        if (entry.id) {
-          await supabase.from('exam_score_entries').update(payload).eq('id', entry.id);
-        } else {
-          const { data: inserted } = await supabase.from('exam_score_entries').upsert(payload, {
-            onConflict: 'session_id,candidate_id,judge_name,round_number',
-          }).select('id').maybeSingle();
-          if (inserted) entry.id = inserted.id;
-        }
-      }
-
-      // Delete removed deductions, upsert new ones
-      const existingDeductionIds = scoreState.deductions.filter(d => d.id).map(d => d.id!);
-      const { data: dbDeductions } = await supabase
-        .from('exam_score_deductions')
-        .select('id')
-        .eq('session_id', selectedSession.id)
-        .eq('candidate_id', selectedCandidate.id)
-        .eq('round_number', activeRound);
-      const toDelete = ((dbDeductions ?? []) as DeductionIdRow[])
-        .filter(d => !existingDeductionIds.includes(d.id))
-        .map(d => d.id);
-      if (toDelete.length > 0) {
-        await supabase.from('exam_score_deductions').delete().in('id', toDelete);
-      }
-      for (const ded of scoreState.deductions) {
-        const dedPayload = {
-          session_id: selectedSession.id,
-          candidate_id: selectedCandidate.id,
-          round_number: activeRound,
-          deduction_type: ded.deduction_type,
-          deduction_value: ded.deduction_value,
-          reason: ded.reason,
-          applied_by: user.id,
-        };
-        if (ded.id) {
-          await supabase.from('exam_score_deductions').update(dedPayload).eq('id', ded.id);
-        } else {
-          const { data: ins } = await supabase.from('exam_score_deductions').insert(dedPayload).select('id').maybeSingle();
-          if (ins) ded.id = ins.id;
-        }
-      }
-
-      // Audit trail
-      await supabase.from('exam_score_audit_trail').insert({
-        session_id: selectedSession.id,
-        candidate_id: selectedCandidate.id,
-        action_type: 'scores_saved',
-        action_detail: {
-          round: activeRound,
-          judge_count: scoreState.entries.length,
-          deduction_count: scoreState.deductions.length,
-          candidate_name: selectedCandidate.full_name,
-        },
-        performed_by: user.id,
+      const { error } = await supabase.rpc('save_exam_candidate_round_scores', {
+        p_session_id: selectedSession.id,
+        p_candidate_id: selectedCandidate.id,
+        p_round_number: activeRound,
+        p_entries: scoreState.entries.map(({ judge_name, technique_score, presentation_score, difficulty_score, notes }) => ({
+          judge_name,
+          technique_score,
+          presentation_score,
+          difficulty_score,
+          notes,
+        })),
+        p_deductions: scoreState.deductions.map(({ deduction_type, deduction_value, reason }) => ({
+          deduction_type,
+          deduction_value,
+          reason,
+        })),
       });
+      if (error) throw error;
 
       setScoreState(prev => prev ? { ...prev, saving: false, saved: true } : prev);
       showToast('Scores enregistrés avec succès');
       setTimeout(() => setScoreState(prev => prev ? { ...prev, saved: false } : prev), 2000);
 
-      // Reload aggregate
-      await loadAggregateForRound(selectedSession.id, selectedCandidate.id, activeRound);
+      await loadScoresForRound(selectedSession.id, selectedCandidate.id, activeRound);
       await loadRankings(selectedSession.id);
     } catch {
       setScoreState(prev => prev ? { ...prev, saving: false } : prev);
@@ -628,27 +573,14 @@ export default function ExamGradeScoringPage() {
   // ── Pass/Fail decision ─────────────────────────────────────────────────────
 
   async function setDecision(decision: 'réussi' | 'échoué' | 'absent') {
-    if (!selectedSession || !selectedCandidate || !user || selectedSession.workflow_status === 'terminée' || scoreState?.finalRanking?.published) return;
-    const { error } = await supabase
-      .from('exam_final_rankings')
-      .upsert({
-        session_id: selectedSession.id,
-        candidate_id: selectedCandidate.id,
-        decision,
-        decision_by: user.id,
-        decision_at: new Date().toISOString(),
-        overall_score: scoreState?.finalRanking?.overall_score ?? 0,
-        total_rounds: totalRounds,
-      }, { onConflict: 'session_id,candidate_id' });
+    if (!selectedSession || !selectedCandidate || selectedSession.workflow_status === 'terminée' || scoreState?.finalRanking?.published) return;
+    const { error } = await supabase.rpc('record_exam_candidate_decision', {
+      p_session_id: selectedSession.id,
+      p_candidate_id: selectedCandidate.id,
+      p_decision: decision,
+    });
 
     if (!error) {
-      await supabase.from('exam_score_audit_trail').insert({
-        session_id: selectedSession.id,
-        candidate_id: selectedCandidate.id,
-        action_type: 'decision_recorded',
-        action_detail: { decision, candidate_name: selectedCandidate.full_name },
-        performed_by: user.id,
-      });
       setScoreState(prev => prev ? {
         ...prev,
         finalRanking: prev.finalRanking
@@ -733,7 +665,8 @@ export default function ExamGradeScoringPage() {
   const allCandidatesHaveDecisions = candidates.length > 0 && candidates.every(candidate =>
     rankings.some(ranking => ranking.candidate_id === candidate.id && ranking.decision !== 'en_attente')
   );
-  const selectedCandidateLocked = resultsPublished || scoreState?.finalRanking?.published === true;
+  const scoringOpen = selectedSession?.workflow_status === 'en_cours' && selectedSession.scoring_open;
+  const selectedCandidateLocked = !scoringOpen || resultsPublished || scoreState?.finalRanking?.published === true;
 
   return (
     <div className="min-h-screen bg-slate-50 font-[DM_Sans,sans-serif]">
