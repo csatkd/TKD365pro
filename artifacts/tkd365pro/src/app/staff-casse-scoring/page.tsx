@@ -5,6 +5,7 @@ import { Zap, Save, Lock, Loader2, CheckCircle2, Plus, Minus, Wifi, WifiOff, Tar
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 /* ─── Types ─────────────────────────────────────────────────────────────────── */
 interface Competition {
@@ -169,6 +170,7 @@ function computeRoundSummary(entries: JudgeEntry[], roundNumber: number, roundLa
 export default function StaffCasseScoringPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'arbitre', 'staff', 'admin']);
   const { toasts, addToast, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -375,11 +377,14 @@ export default function StaffCasseScoringPage() {
     setSaving(true);
     try {
       for (const entry of currentRoundEntries) {
-        await supabase.from('casse_judge_scores').upsert(buildPayload(entry), { onConflict: 'registration_id,round_number,judge_number' });
+        const { error } = await supabase
+          .from('casse_judge_scores')
+          .upsert(buildPayload(entry), { onConflict: 'registration_id,round_number,judge_number' });
+        if (error) throw error;
       }
       const allForReg = [...entries.filter(e => e.round_number !== activeRound), ...currentRoundEntries];
       const summary = computeRoundSummary(allForReg, activeRound, ROUNDS.find(r => r.number === activeRound)?.label || '');
-      await supabase.from('casse_round_aggregates').upsert({
+      const { error: aggregateError } = await supabase.from('casse_round_aggregates').upsert({
         competition_id: selectedCompId,
         registration_id: selectedRegId,
         round_number: summary.round_number,
@@ -395,6 +400,7 @@ export default function StaffCasseScoringPage() {
         round_total: summary.round_total,
         is_finalized: false,
       }, { onConflict: 'registration_id,round_number' });
+      if (aggregateError) throw aggregateError;
       addToast({ type: 'success', message: `Scores sauvegardés — Round ${activeRound}` });
       fetchScores(selectedRegId);
       fetchRankings(selectedCompId);
@@ -412,11 +418,14 @@ export default function StaffCasseScoringPage() {
     try {
       const locked = currentRoundEntries.map(e => ({ ...e, is_locked: true }));
       for (const entry of locked) {
-        await supabase.from('casse_judge_scores').upsert({ ...buildPayload(entry), is_locked: true }, { onConflict: 'registration_id,round_number,judge_number' });
+        const { error } = await supabase
+          .from('casse_judge_scores')
+          .upsert({ ...buildPayload(entry), is_locked: true }, { onConflict: 'registration_id,round_number,judge_number' });
+        if (error) throw error;
       }
       const allForReg = [...entries.filter(e => e.round_number !== activeRound), ...locked];
       const summary = computeRoundSummary(allForReg, activeRound, ROUNDS.find(r => r.number === activeRound)?.label || '');
-      await supabase.from('casse_round_aggregates').upsert({
+      const { error: aggregateError } = await supabase.from('casse_round_aggregates').upsert({
         competition_id: selectedCompId,
         registration_id: selectedRegId,
         round_number: summary.round_number,
@@ -432,6 +441,7 @@ export default function StaffCasseScoringPage() {
         round_total: summary.round_total,
         is_finalized: true,
       }, { onConflict: 'registration_id,round_number' });
+      if (aggregateError) throw aggregateError;
       addToast({ type: 'success', message: `Round ${activeRound} verrouillé — Tableau mis à jour` });
       fetchScores(selectedRegId);
       fetchRankings(selectedCompId);
@@ -451,6 +461,10 @@ export default function StaffCasseScoringPage() {
   );
 
   /* ─────────────────────────────────────────────────────────────────────────── */
+  if (guardLoading || !isAuthorized) {
+    return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-navy-500">Vérification des accès…</div>;
+  }
+
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />

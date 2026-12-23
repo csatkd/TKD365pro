@@ -3,8 +3,8 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import TopBar from '@/components/TopBar';
 import { Trophy, Search, RefreshCw, Download, ArrowUp, ArrowDown, Minus, CheckCircle2, Loader2, Award, Users, BarChart2, Zap, Layers } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 interface Competition {
   id: string;
@@ -32,6 +32,7 @@ interface RoundAggregate {
   registration_id: string;
   attempt_number: number;
   round_total: number;
+  judges_count: number;
   is_finalized: boolean;
 }
 
@@ -59,6 +60,7 @@ interface FinalResult {
   previous_rank: number | null;
   new_rank: number | null;
   notes: string;
+  published_at?: string | null;
 }
 
 type DifficultyLevel = 'local' | 'standard' | 'regional' | 'national' | 'international';
@@ -82,6 +84,11 @@ const MEDAL_CONFIG = {
 };
 
 const BOARD_DIFFICULTY_LABELS: Record<string, string> = {
+  niveau_1: 'Niveau 1',
+  niveau_2: 'Niveau 2',
+  niveau_3: 'Niveau 3',
+  niveau_4: 'Niveau 4',
+  niveau_5: 'Niveau 5',
   debutant: 'Débutant',
   intermediaire: 'Intermédiaire',
   avance: 'Avancé',
@@ -122,7 +129,7 @@ interface ClubSummary {
 
 export default function CasseFinalResultsPage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'staff', 'admin']);
   const { toasts, addToast, removeToast } = useToast();
   const mountedRef = useRef(true);
 
@@ -169,7 +176,7 @@ export default function CasseFinalResultsPage() {
         .eq('registration_status', 'approved'),
       supabase
         .from('casse_round_aggregates')
-        .select('registration_id, attempt_number:round_number, round_total, is_finalized')
+        .select('registration_id, attempt_number:round_number, round_total, judges_count, is_finalized')
         .eq('competition_id', compId),
       supabase
         .from('casse_final_results')
@@ -179,9 +186,14 @@ export default function CasseFinalResultsPage() {
         .order('final_rank'),
     ]);
     if (mountedRef.current) {
-      if (regRes.data) setRegistrations(regRes.data);
-      if (aggRes.data) setAggregates(aggRes.data as RoundAggregate[]);
-      if (resultRes.data) setResults(resultRes.data);
+      const readError = regRes.error ?? aggRes.error ?? resultRes.error;
+      if (readError) {
+        addToast({ type: 'error', message: `Impossible de charger les résultats Casse : ${readError.message}` });
+      } else {
+        setRegistrations(regRes.data ?? []);
+        setAggregates((aggRes.data ?? []) as RoundAggregate[]);
+        setResults(resultRes.data ?? []);
+      }
     }
     setLoading(false);
   }, []);
@@ -273,6 +285,24 @@ export default function CasseFinalResultsPage() {
     });
   }, [categoryGroups, computedScores, results, difficulty, selectedComp, searchQuery]);
 
+  const allAttemptsFinalized = useMemo(() => registrations.length > 0 && registrations.every((registration) =>
+    [1, 2, 3].every((attemptNumber) => {
+      const aggregate = aggregates.find((row) =>
+        row.registration_id === registration.id && row.attempt_number === attemptNumber,
+      );
+      return aggregate?.is_finalized === true
+        && aggregate.judges_count >= 3
+        && aggregate.judges_count <= 5;
+    }),
+  ), [registrations, aggregates]);
+  const hasTiedResults = useMemo(() => Object.values(categoryGroups).some((registrationsInCategory) => {
+    const ranked = [...registrationsInCategory]
+      .map((registration) => computedScores[registration.id]?.total ?? 0)
+      .sort((left, right) => right - left);
+    return ranked.some((score, index) => index > 0
+      && Number(score.toFixed(2)) === Number(ranked[index - 1].toFixed(2)));
+  }), [categoryGroups, computedScores]);
+
   // Club medal table
   const clubSummary = useMemo((): ClubSummary[] => {
     const map: Record<string, ClubSummary> = {};
@@ -289,46 +319,47 @@ export default function CasseFinalResultsPage() {
     return Object.values(map).sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze);
   }, [rankedCategories]);
 
-  const publishResults = async () => {
-    if (!selectedComp) return;
+  const saveResultsDraft = async () => {
+    if (!selectedComp || !allAttemptsFinalized || hasTiedResults) {
+      addToast({
+        type: 'error',
+        message: hasTiedResults
+          ? 'Départagez les égalités avant d’enregistrer le brouillon.'
+          : 'Chaque athlète doit avoir trois tentatives finalisées par 3 à 5 juges.',
+      });
+      return;
+    }
     setSaving(true);
     try {
-      for (const cat of rankedCategories) {
-        for (const r of cat.results) {
-          const payload = {
-            competition_id: r.competition_id,
-            registration_id: r.registration_id,
-            category_name: r.category_name,
-            athlete_name: r.athlete_name,
-            athlete_club: r.athlete_club,
-            gender: r.gender,
-            weight_category: r.weight_category,
-            board_difficulty: r.board_difficulty,
-            board_count: r.board_count,
-            technique_type: r.technique_type,
-            age_category: r.age_category,
-            attempt1_score: r.attempt1_score,
-            attempt2_score: r.attempt2_score,
-            attempt3_score: r.attempt3_score,
-            total_score: r.total_score,
-            final_rank: r.final_rank,
-            medal: r.medal,
-            ranking_points_awarded: r.ranking_points_awarded,
-            ranking_delta: r.ranking_delta,
-            previous_rank: r.previous_rank,
-            new_rank: r.new_rank,
-            notes: r.notes,
-            published_at: new Date().toISOString(),
-            published_by: user?.id || null,
-          };
-          if (r.id) {
-            await supabase.from('casse_final_results').update(payload).eq('id', r.id);
-          } else {
-            await supabase.from('casse_final_results').upsert(payload, { onConflict: 'registration_id' });
-          }
-        }
-      }
-      addToast({ type: 'success', message: 'Résultats Casse publiés avec succès !' });
+      const payload = rankedCategories.flatMap((category) => category.results.map((result) => ({
+        registration_id: result.registration_id,
+        category_name: result.category_name,
+        athlete_name: result.athlete_name,
+        athlete_club: result.athlete_club,
+        gender: result.gender,
+        weight_category: result.weight_category,
+        board_difficulty: result.board_difficulty,
+        board_count: result.board_count,
+        technique_type: result.technique_type,
+        age_category: result.age_category,
+        attempt1_score: result.attempt1_score,
+        attempt2_score: result.attempt2_score,
+        attempt3_score: result.attempt3_score,
+        total_score: result.total_score,
+        final_rank: result.final_rank,
+        medal: result.medal,
+        ranking_points_awarded: result.ranking_points_awarded,
+        ranking_delta: result.ranking_delta,
+        previous_rank: result.previous_rank,
+        new_rank: result.new_rank,
+        notes: result.notes,
+      })));
+      const { error } = await supabase.rpc('save_casse_final_results_draft', {
+        p_competition_id: selectedComp,
+        p_results: payload,
+      });
+      if (error) throw error;
+      addToast({ type: 'success', message: 'Brouillon Casse enregistré. La publication officielle reste à valider dans le contrôle fédéral.' });
       fetchData(selectedComp);
     } catch (err: any) {
       addToast({ type: 'error', message: err.message });
@@ -361,7 +392,11 @@ export default function CasseFinalResultsPage() {
   const totalAthletes = registrations.length;
   const totalCategories = Object.keys(categoryGroups).length;
   const totalMedals = rankedCategories.reduce((s, c) => s + (c.gold ? 1 : 0) + (c.silver ? 1 : 0) + (c.bronze ? 1 : 0), 0);
-  const publishedCount = results.length;
+  const publishedCount = results.filter((result) => Boolean(result.published_at)).length;
+
+  if (guardLoading || !isAuthorized) {
+    return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-navy-500">Vérification des accès…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -380,9 +415,9 @@ export default function CasseFinalResultsPage() {
                 <div className="p-2 rounded-xl bg-primary-500/20 border border-primary-500/30">
                   <Layers size={20} className="text-primary-300" />
                 </div>
-                <h1 className="text-2xl lg:text-3xl font-800 text-white">Résultats Finaux — Casse</h1>
+                <h1 className="text-2xl lg:text-3xl font-800 text-white">Préparation des résultats — Casse</h1>
               </div>
-              <p className="text-navy-300 text-sm">Classements par catégorie & score total, cartes podium, palmarès clubs & publication officielle</p>
+              <p className="text-navy-300 text-sm">Classements Casse avant validation officielle par le directeur</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <select
@@ -400,12 +435,12 @@ export default function CasseFinalResultsPage() {
                 <Download size={14} /> Export CSV
               </button>
               <button
-                onClick={publishResults}
-                disabled={saving || rankedCategories.length === 0}
+                onClick={saveResultsDraft}
+                disabled={saving || !allAttemptsFinalized || hasTiedResults}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all disabled:opacity-60"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                Publier résultats
+                Enregistrer le brouillon
               </button>
             </div>
           </div>
@@ -419,7 +454,7 @@ export default function CasseFinalResultsPage() {
             { label: 'Athlètes approuvés', value: totalAthletes, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100' },
             { label: 'Catégories', value: totalCategories, icon: BarChart2, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-100' },
             { label: 'Médailles attribuées', value: totalMedals, icon: Award, color: 'text-yellow-600', bg: 'bg-yellow-50', border: 'border-yellow-100' },
-            { label: 'Résultats publiés', value: publishedCount, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
+            { label: 'Résultats déjà publiés', value: publishedCount, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
           ].map(kpi => (
             <div key={kpi.label} className={`rounded-2xl border ${kpi.border} ${kpi.bg} p-4 flex items-center gap-3`}>
               <div className="p-2.5 rounded-xl bg-white shadow-sm">
@@ -650,14 +685,14 @@ export default function CasseFinalResultsPage() {
           /* ── Publish Tab ── */
           <div className="bg-white rounded-2xl border border-navy-100 shadow-sm p-6 space-y-6">
             <div>
-              <h2 className="text-base font-700 text-navy-800 mb-1">Publication des résultats officiels Casse</h2>
-              <p className="text-sm text-navy-500">Publiez les résultats finaux dans la base de données. Cette action enregistre les classements, médailles et points de classement pour chaque athlète.</p>
+              <h2 className="text-base font-700 text-navy-800 mb-1">Préparation des résultats Casse</h2>
+              <p className="text-sm text-navy-500">Enregistrez les résultats calculés comme brouillon. La publication officielle reste réservée à la validation signée du directeur.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="p-4 bg-slate-50 rounded-xl border border-navy-100">
                 <p className="text-2xl font-800 text-navy-800">{rankedCategories.length}</p>
-                <p className="text-sm text-navy-500">Catégories à publier</p>
+                <p className="text-sm text-navy-500">Catégories préparées</p>
               </div>
               <div className="p-4 bg-slate-50 rounded-xl border border-navy-100">
                 <p className="text-2xl font-800 text-navy-800">{rankedCategories.reduce((s, c) => s + c.results.length, 0)}</p>
@@ -673,12 +708,13 @@ export default function CasseFinalResultsPage() {
               <div className="flex items-start gap-2">
                 <Zap size={16} className="text-yellow-600 mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-sm font-600 text-yellow-800">Avant de publier</p>
+                  <p className="text-sm font-600 text-yellow-800">Avant d’enregistrer le brouillon</p>
                   <ul className="text-xs text-yellow-700 mt-1 space-y-0.5 list-disc list-inside">
                     <li>Vérifiez que tous les scores juges sont saisis et verrouillés par tentative</li>
                     <li>Confirmez le niveau de difficulté de la compétition Casse</li>
                     <li>Le meilleur score de tentative est utilisé comme score total</li>
-                    <li>Les résultats existants seront mis à jour (upsert)</li>
+                    <li>Les égalités doivent être départagées avant l’enregistrement</li>
+                    <li>La validation et la publication se font dans le contrôle officiel des résultats</li>
                   </ul>
                 </div>
               </div>
@@ -689,12 +725,12 @@ export default function CasseFinalResultsPage() {
                 <Download size={14} /> Exporter CSV d'abord
               </button>
               <button
-                onClick={publishResults}
-                disabled={saving || rankedCategories.length === 0}
+                onClick={saveResultsDraft}
+                disabled={saving || !allAttemptsFinalized || hasTiedResults}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all disabled:opacity-60"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                Publier les résultats officiels
+                Enregistrer le brouillon
               </button>
             </div>
           </div>

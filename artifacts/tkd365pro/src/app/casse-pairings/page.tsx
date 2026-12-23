@@ -7,9 +7,9 @@ import {
   Zap, Star, Medal, Flame,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { shuffleForDraw } from '@/lib/randomDraw';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -386,7 +386,7 @@ function getRoundLabel(format: CasseFormat, roundNum: number, totalRounds: numbe
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function CassePairingsPage() {
-  const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue', 'staff', 'admin']);
   const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
@@ -426,19 +426,27 @@ export default function CassePairingsPage() {
     if (!selectedComp) return;
     setLoading(true);
     try {
-      const { data: regs } = await supabase
+      const { data: regs, error: registrationsError } = await supabase
         .from('casse_registrations')
         .select('id, athlete_name, athlete_license, belt_grade, weight_category, board_difficulty, age_category, athlete_gender, club_name')
         .eq('competition_id', selectedComp)
         .eq('registration_status', 'approved');
 
-      const { data: pairings } = await supabase
+      const { data: pairings, error: pairingsError } = await supabase
         .from('casse_match_pairings')
         .select('*')
         .eq('competition_id', selectedComp)
         .order('belt_grade')
         .order('round_number')
         .order('match_number');
+      if (registrationsError || pairingsError) {
+        showToast(
+          `Impossible de charger les appariements Casse : ${(registrationsError ?? pairingsError)?.message}`,
+          'error',
+        );
+        setCategories([]);
+        return;
+      }
 
       const athletes: CasseAthlete[] = (regs || []).map((r: any) => ({
         id: r.id,
@@ -503,10 +511,11 @@ export default function CassePairingsPage() {
         return;
       }
 
-      await supabase.from('casse_match_pairings').delete().eq('competition_id', selectedComp);
-
       const insertData = allNew.map(({ bracket_side, ...rest }) => ({ ...rest, bracket_side: bracket_side ?? null }));
-      const { error } = await supabase.from('casse_match_pairings').insert(insertData);
+      const { error } = await supabase.rpc('replace_casse_match_pairings', {
+        p_competition_id: selectedComp,
+        p_pairings: insertData,
+      });
       if (error) throw error;
 
       showToast(`${allNew.length} appariements Casse générés avec succès`, 'success');
@@ -575,6 +584,10 @@ export default function CassePairingsPage() {
   const uniqueBelts = Array.from(new Set(categories.map(c => c.belt_grade))).filter(Boolean);
   const uniqueDifficulties = Array.from(new Set(categories.map(c => c.board_difficulty))).filter(Boolean);
   const currentFormat = FORMAT_CONFIG[format];
+
+  if (guardLoading || !isAuthorized) {
+    return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-navy-500">Vérification des accès…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">

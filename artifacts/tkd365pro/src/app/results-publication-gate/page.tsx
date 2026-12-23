@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Discipline = 'Kyorugi' | 'Poomsae' | 'Cassé' | 'all';
+type Discipline = 'Kyorugi' | 'Poomsae' | 'Casse' | 'all';
 type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'under_review';
 type MedalType = 'gold' | 'silver' | 'bronze';
 
@@ -93,6 +93,7 @@ const DISCIPLINE_CONFIG: Record<string, { label: string; color: string; bg: stri
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={12} /> },
   Poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={12} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={12} /> },
+  Casse:    { label: 'Casse',    color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
   Cassé:   { label: 'Casse',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
   casse:   { label: 'Casse',   color: 'text-amber-700',  bg: 'bg-amber-50',  border: 'border-amber-200',  icon: <Zap size={12} /> },
 };
@@ -343,7 +344,7 @@ export default function ResultsPublicationGatePage() {
     setResults([]);
     setActiveComp(null);
     try {
-      const [resultsRes, poomsaeResultsRes, compRes] = await Promise.all([
+      const [resultsRes, poomsaeResultsRes, casseResultsRes, compRes] = await Promise.all([
         supabase
           .from('competition_final_results')
           .select('id, competition_id, category_name, event_type, athlete_name, athlete_club, final_rank, medal, total_score, notes')
@@ -355,12 +356,17 @@ export default function ResultsPublicationGatePage() {
           .eq('competition_id', compId)
           .order('final_rank', { ascending: true }),
         supabase
+          .from('casse_final_results')
+          .select('id, competition_id, registration_id, category_name, athlete_name, athlete_club, final_rank, medal, total_score, notes')
+          .eq('competition_id', compId)
+          .order('final_rank', { ascending: true }),
+        supabase
           .from('competitions')
           .select('id, name, date_start, city, venue, status, comp_type')
           .eq('id', compId)
           .single(),
       ]);
-      const resultsError = resultsRes.error || poomsaeResultsRes.error;
+      const resultsError = resultsRes.error || poomsaeResultsRes.error || casseResultsRes.error;
       if (resultsError) {
         setResults([]);
         addToast(`Impossible de charger les résultats : ${resultsError.message}`, 'error');
@@ -373,7 +379,12 @@ export default function ResultsPublicationGatePage() {
           id: `poomsae-${result.id}`,
           event_type: 'Poomsae',
         }));
-        setResults([...genericResults, ...poomsaeResults]);
+        const casseResults = (casseResultsRes.data ?? []).map((result: any) => ({
+          ...result,
+          id: `casse-${result.id}`,
+          event_type: 'Casse',
+        }));
+        setResults([...genericResults, ...poomsaeResults, ...casseResults]);
       }
       if (compRes.data) setActiveComp(compRes.data);
       const { data: workflowState, error: workflowError } = await supabase
@@ -909,7 +920,7 @@ export default function ResultsPublicationGatePage() {
                         />
                       </div>
                       <div className="flex gap-1 bg-white border border-gray-200 rounded-xl p-1">
-                        {(['all', 'Kyorugi', 'Poomsae', 'Cassé'] as const).map(d => (
+                        {(['all', 'Kyorugi', 'Poomsae', 'Casse'] as const).map(d => (
                           <button
                             key={d}
                             onClick={() => setDisciplineFilter(d)}
@@ -919,7 +930,7 @@ export default function ResultsPublicationGatePage() {
                                 : 'text-gray-500 hover:text-gray-700'
                             }`}
                           >
-                            {d === 'all' ? 'Toutes' : d === 'Cassé' ? 'Casse' : d}
+                            {d === 'all' ? 'Toutes' : d}
                           </button>
                         ))}
                       </div>
