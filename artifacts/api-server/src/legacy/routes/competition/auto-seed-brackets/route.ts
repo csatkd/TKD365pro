@@ -73,6 +73,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const { count: kyorugiNotPassedCount, error: kyorugiWeighInError } = await supabase
+      .from('athlete_competition_entries')
+      .select('id', { count: 'exact', head: true })
+      .eq('competition_id', competition_id)
+      .eq('admin_approval_status', 'approved')
+      .ilike('competition_type', 'kyorugi')
+      .or('weigh_in_status.is.null,weigh_in_status.neq.passed');
+    if (kyorugiWeighInError) {
+      return NextResponse.json(
+        { success: false, error: 'Impossible de vérifier les pesées Kyorugi; le tirage est bloqué' },
+        { status: 500 },
+      );
+    }
+    if ((kyorugiNotPassedCount ?? 0) > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `${kyorugiNotPassedCount} inscription(s) Kyorugi approuvée(s) n’ont pas une pesée validée`,
+        },
+        { status: 422 },
+      );
+    }
+
     const { count: pendingPaymentCount, error: pendingPaymentError } = await supabase
       .from('competition_public_entries')
       .select('id', { count: 'exact', head: true })

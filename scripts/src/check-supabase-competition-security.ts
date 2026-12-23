@@ -130,6 +130,9 @@ RETURNING id AS archived_post_ranking_id \gset
 INSERT INTO public.club_medal_leaderboard (competition_id, club_name, gold_medals)
 VALUES (:'archive_comp_id', 'RLS Archived Club', 1);
 
+-- Restore normal trigger execution after inserting controlled fixtures.
+SET LOCAL session_replication_role = origin;
+
 -- Check callable privileges on public wrappers and the renamed internal RPCs.
 SELECT CASE
   WHEN NOT has_function_privilege('anon', 'public.refresh_club_medal_leaderboard(uuid)', 'EXECUTE')
@@ -390,6 +393,64 @@ SELECT CASE WHEN count(*) = 0
   THEN 'PASS|post-competition rankings cannot be changed after archival'
   ELSE 'FAIL|post-competition rankings cannot be changed after archival'
 END FROM changed;
+DO $archived_post_rankings_insert_delete$
+DECLARE
+  comp uuid := current_setting('tkd365.archive_comp_id')::uuid;
+  affected integer := 0;
+BEGIN
+  PERFORM set_config('tkd365.archive_insert_blocked', 'false', true);
+  PERFORM set_config('tkd365.archive_delete_blocked', 'false', true);
+  BEGIN
+    INSERT INTO public.post_competition_rankings (
+      competition_id, discipline, category, athlete_name, final_rank, ranking_points, season
+    )
+    VALUES (
+      comp, 'Kyorugi', 'RLS Archived Category', 'RLS Archived Insert Attempt', 2, 80, '2026'
+    );
+    GET DIAGNOSTICS affected = ROW_COUNT;
+  EXCEPTION WHEN insufficient_privilege OR SQLSTATE '55000' THEN
+    affected := 0;
+  END;
+  PERFORM set_config('tkd365.archive_insert_blocked', (affected = 0)::text, true);
+
+  affected := 0;
+  BEGIN
+    DELETE FROM public.post_competition_rankings
+    WHERE competition_id = comp;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+  EXCEPTION WHEN insufficient_privilege OR SQLSTATE '55000' THEN
+    affected := 0;
+  END;
+  PERFORM set_config('tkd365.archive_delete_blocked', (affected = 0)::text, true);
+END
+$archived_post_rankings_insert_delete$;
+SELECT CASE
+  WHEN current_setting('tkd365.archive_insert_blocked') = 'true'
+   AND current_setting('tkd365.archive_delete_blocked') = 'true'
+    THEN 'PASS|post-competition rankings cannot be inserted or deleted after archival'
+  ELSE 'FAIL|post-competition rankings cannot be inserted or deleted after archival'
+END;
+
+RESET ROLE;
+DO $archived_post_rankings_trigger$
+DECLARE
+  comp uuid := current_setting('tkd365.archive_comp_id')::uuid;
+  blocked boolean := false;
+BEGIN
+  BEGIN
+    UPDATE public.post_competition_rankings
+       SET ranking_points = ranking_points
+     WHERE competition_id = comp;
+  EXCEPTION WHEN SQLSTATE '55000' THEN
+    blocked := true;
+  END;
+  PERFORM set_config('tkd365.archive_trigger_blocked', blocked::text, true);
+END
+$archived_post_rankings_trigger$;
+SELECT CASE WHEN current_setting('tkd365.archive_trigger_blocked') = 'true'
+  THEN 'PASS|archive trigger rejects direct post-archive ranking writes'
+  ELSE 'FAIL|archive trigger rejects direct post-archive ranking writes'
+END;
 RESET ROLE;
 SET LOCAL ROLE anon;
 SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset

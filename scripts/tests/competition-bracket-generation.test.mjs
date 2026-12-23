@@ -20,6 +20,10 @@ const autoSeedRoute = readFileSync(
   path.join(root, "artifacts/api-server/src/legacy/routes/competition/auto-seed-brackets/route.ts"),
   "utf8",
 );
+const workflowTransitionRoute = readFileSync(
+  path.join(root, "artifacts/api-server/src/legacy/routes/competition/workflow-transition/route.ts"),
+  "utf8",
+);
 const autoAdvanceRoute = readFileSync(
   path.join(root, "artifacts/api-server/src/legacy/routes/competition/auto-advance-bracket/route.ts"),
   "utf8",
@@ -33,6 +37,14 @@ const scoringPage = readFileSync(
   "utf8",
 );
 const routeTable = readFileSync(path.join(root, "artifacts/api-server/src/legacy/routeTable.ts"), "utf8");
+const archivedRankingMigration = readFileSync(
+  path.join(root, "supabase/fixes/20261223_block_post_archive_ranking_writes.sql"),
+  "utf8",
+);
+const federalSnapshotMigration = readFileSync(
+  path.join(root, "supabase/fixes/20261223_fix_federal_ranking_snapshot_registration_ids.sql"),
+  "utf8",
+);
 
 test("Fisher–Yates can produce each permutation of four entrants exactly once", () => {
   const entrants = ["A", "B", "C", "D"];
@@ -165,6 +177,9 @@ test("double-elimination progression resolves winner and loser feeds and only ac
 test("official draw uses approved registrations and real athlete profiles, not demo names", () => {
   assert.match(autoSeedRoute, /\.from\('athlete_competition_entries'\)/);
   assert.match(autoSeedRoute, /\.eq\('admin_approval_status', 'approved'\)/);
+  assert.match(autoSeedRoute, /\.or\('weigh_in_status\.is\.null,weigh_in_status\.neq\.passed'\)/);
+  assert.match(autoSeedRoute, /kyorugiNotPassedCount/);
+  assert.match(workflowTransitionRoute, /\.or\('weigh_in_status\.is\.null,weigh_in_status\.neq\.passed'\)/);
   assert.match(autoSeedRoute, /\.from\('athletes'\)/);
   assert.match(autoSeedRoute, /\.from\('competition_workflow_states'\)/);
   assert.match(autoSeedRoute, /\.from\('competition_public_entries'\)/);
@@ -181,6 +196,22 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(routeTable, /path: '\/competition\/auto-advance-bracket', mod: r3, policy: 'score_entry'/);
   assert.doesNotMatch(drawPage, /Ali Hassan|Club Olympique|function generateParticipants/);
   assert.match(drawPage, /\/api\/competition\/auto-seed-brackets/);
+});
+
+test("ranking archive protection serializes writes with archive transitions", () => {
+  assert.match(archivedRankingMigration, /FOR SHARE/);
+  assert.match(archivedRankingMigration, /BEFORE INSERT OR UPDATE OR DELETE/);
+  assert.match(archivedRankingMigration, /phase = 'archived'/);
+  assert.match(archivedRankingMigration, /AS RESTRICTIVE/);
+});
+
+test("federal ranking snapshot resolves only canonical Kyorugi athlete ids", () => {
+  assert.match(federalSnapshotMigration, /LEFT JOIN public\.kyorugi_registrations kr/);
+  assert.match(federalSnapshotMigration, /uq_federation_ranking_points_history_source_result/);
+  assert.match(federalSnapshotMigration, /source_result_id, discipline/);
+  assert.match(federalSnapshotMigration, /kr\.athlete_id/);
+  assert.match(federalSnapshotMigration, /NULL::UUID AS athlete_id/);
+  assert.doesNotMatch(federalSnapshotMigration, /cfr\.athlete_id|pfr\.athlete_id|cfr2\.athlete_id/);
 });
 
 test("tournament bracket results load from persisted matches and only report success after database confirmation", () => {

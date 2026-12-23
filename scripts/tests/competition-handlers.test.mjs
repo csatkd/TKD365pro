@@ -58,7 +58,7 @@ function fixture(phase) {
           if (client.failure === key) return resolve({ error: { message: "simulation" } });
           let stateMatches = true;
           if (operation === "update" && table === "competition_workflow_states") {
-            if (client.compensationFailure && filters.length > 1) {
+            if (client.compensationFailure && payload?.last_transition_at === "before-transition") {
               return resolve({ error: { message: "compensation simulation" } });
             }
             stateMatches = filters.every(filter => filter(state));
@@ -90,7 +90,7 @@ test("a non-staff role cannot advance the competition workflow", async () => {
   assert.ok(calls.every(call => call.startsWith("read:")));
 });
 
-test("official results are not reported published when the workflow-state write fails", async () => {
+test("official results remain untouched when the workflow-state write fails", async () => {
   const { state, calls } = fixture("results");
   client.failure = "update:competition_workflow_states";
   const response = await transition(request({
@@ -99,7 +99,7 @@ test("official results are not reported published when the workflow-state write 
   }));
   assert.equal(response.status, 500);
   assert.equal(state.phase, "results");
-  assert.ok(calls.includes("update:competition_final_results"));
+  assert.equal(calls.includes("update:competition_final_results"), false);
   assert.equal(calls.includes("insert:competition_workflow_audit_log"), false);
 });
 

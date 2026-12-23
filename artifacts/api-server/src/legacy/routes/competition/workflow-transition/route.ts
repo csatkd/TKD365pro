@@ -102,7 +102,7 @@ async function checkPrerequisites(
 
   if (targetPhase === 'draws') {
     // Use the same approval field as auto-seed-brackets and the workflow screen.
-    const [pending, approved, pendingPublicPayments, kyorugiApproved, kyorugiPending, kyorugiFailed] = await Promise.all([
+    const [pending, approved, pendingPublicPayments, kyorugiApproved, kyorugiNotPassed, kyorugiFailed] = await Promise.all([
       countRows(supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
@@ -133,7 +133,7 @@ async function checkPrerequisites(
         .eq('competition_id', competitionId)
         .eq('admin_approval_status', 'approved')
         .ilike('competition_type', 'kyorugi')
-        .in('weigh_in_status', ['pending', 'not_required'])),
+        .or('weigh_in_status.is.null,weigh_in_status.neq.passed')),
       countRows(supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
@@ -170,17 +170,17 @@ async function checkPrerequisites(
           detail: `${pendingPublicPayments.count} paiement(s) public(s) en attente`,
         });
 
-    const weighInError = kyorugiApproved.error ?? kyorugiPending.error ?? kyorugiFailed.error;
+    const weighInError = kyorugiApproved.error ?? kyorugiNotPassed.error ?? kyorugiFailed.error;
     if (weighInError) {
       checks.push(failedRead('kyorugi_weigh_in_completed', 'Pesée complétée pour tous les athlètes Kyorugi', 'les pesées Kyorugi', weighInError));
     } else if (kyorugiApproved.count > 0) {
       checks.push({
         key: 'kyorugi_weigh_in_completed',
         label: 'Pesée complétée pour tous les athlètes Kyorugi',
-        passed: kyorugiPending.count === 0,
-        detail: kyorugiPending.count === 0
+        passed: kyorugiNotPassed.count === 0,
+        detail: kyorugiNotPassed.count === 0
           ? `Pesée complétée pour ${kyorugiApproved.count} athlète(s) Kyorugi approuvé(s)`
-          : `${kyorugiPending.count} athlète(s) Kyorugi approuvé(s) sans pesée complétée`,
+          : `${kyorugiNotPassed.count} athlète(s) Kyorugi approuvé(s) n’ont pas une pesée validée`,
       });
       checks.push({
         key: 'kyorugi_weight_category_compliance',
