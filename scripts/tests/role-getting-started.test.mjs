@@ -59,12 +59,31 @@ test("the five roles receive three distinct, reachable guide steps", () => {
         resolveRedirect(
           step.href,
           { email_confirmed_at: "2026-01-01", user_metadata: { role } },
-          { profile_completed_at: "2026-01-01" },
+        { profile_completed_at: "2026-01-01", role },
         ),
         null,
         `${role} is redirected away from ${step.href}`,
       );
     }
+
+  assert.equal(
+    resolveRedirect(
+      "/federation-staff-management",
+      { email_confirmed_at: "2026-01-01", user_metadata: { role: "athlete" } },
+      { profile_completed_at: "2026-01-01", role: "federation" },
+    ),
+    null,
+    "the federation staff page uses the database federation role",
+  );
+  assert.equal(
+    resolveRedirect(
+      "/federation-staff-management",
+      { email_confirmed_at: "2026-01-01", user_metadata: { role: "federation" } },
+      { profile_completed_at: "2026-01-01", role: "athlete" },
+    ),
+    "/athlete-dashboard",
+    "editable federation metadata cannot grant access to staff management",
+  );
 
     const dashboard = readFileSync(
       join(appRoot, dashboardByRole[role], "page.tsx"),
