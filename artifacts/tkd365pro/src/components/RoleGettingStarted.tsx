@@ -61,6 +61,7 @@ export default function RoleGettingStarted() {
   if (
     !profileId ||
     !guide ||
+    role === 'federation' ||
     !currentStorageKey ||
     !isRoleGettingStartedProgressReady(profileId, role, loadedStorageKey)
   ) return null;
@@ -95,9 +96,7 @@ export default function RoleGettingStarted() {
       <div className="overflow-hidden rounded-2xl border border-orange-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 bg-orange-50 px-4 py-3 sm:px-5">
           <div>
-            {role !== 'federation' && (
-              <p className="text-[11px] font-bold uppercase tracking-wide text-orange-700">Démarrage guidé · {guide.label}</p>
-            )}
+            <p className="text-[11px] font-bold uppercase tracking-wide text-orange-700">Démarrage guidé · {guide.label}</p>
             <h2 id="role-getting-started-title" className="mt-0.5 text-base font-bold text-slate-900">
               {allComplete ? 'Votre parcours de démarrage est terminé' : 'Vos trois premières étapes'}
             </h2>
