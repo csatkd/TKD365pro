@@ -31,6 +31,22 @@ const PHASE_LABELS: Record<CompetitionPhase, string> = {
   archived:  'Archivée',
 };
 
+function poomsaeCategoryName(registration: any): string {
+  const rawGender = registration.athlete_gender || 'H';
+  const gender = rawGender === 'F' ? 'Femmes' : rawGender === 'H' ? 'Hommes' : 'Mixte';
+  const type = registration.registrant_type === 'team'
+    ? 'Équipe'
+    : registration.registrant_type === 'pair'
+      ? 'Paire'
+      : 'Individuel';
+  return [
+    registration.age_category || 'Âge non précisé',
+    gender,
+    registration.belt_grade || 'Ceinture non précisée',
+    type,
+  ].join(' · ');
+}
+
 // ─── Prérequis par phase ──────────────────────────────────────────────────────
 
 interface PrerequisiteCheck {
@@ -83,26 +99,41 @@ async function checkPrerequisites(
   }
 
   if (targetPhase === 'closed') {
-    // Competition enrollment forms, bracket generation, and the workflow UI all
-    // use athlete_competition_entries. event_registrations belongs to tkd_events.
-    const entries = await countRows(supabase
-      .from('athlete_competition_entries')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId));
+    const [entries, poomsaeEntries] = await Promise.all([
+      countRows(supabase
+        .from('athlete_competition_entries')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+      countRows(supabase
+        .from('poomsae_registrations')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
+    ]);
+    const enrollmentError = entries.error ?? poomsaeEntries.error;
+    const enrollmentCount = entries.count + poomsaeEntries.count;
 
-    checks.push(entries.error
-      ? failedRead('has_enrollments', 'Au moins une inscription à la compétition', 'les inscriptions', entries.error)
+    checks.push(enrollmentError
+      ? failedRead('has_enrollments', 'Au moins une inscription à la compétition', 'les inscriptions', enrollmentError)
       : {
           key: 'has_enrollments',
           label: 'Au moins une inscription à la compétition',
-          passed: entries.count > 0,
-          detail: `${entries.count} inscription(s) trouvée(s)`,
+          passed: enrollmentCount > 0,
+          detail: `${enrollmentCount} inscription(s) trouvée(s)`,
         });
   }
 
   if (targetPhase === 'draws') {
     // Use the same approval field as auto-seed-brackets and the workflow screen.
-    const [pending, approved, pendingPublicPayments, kyorugiApproved, kyorugiNotPassed, kyorugiFailed] = await Promise.all([
+    const [
+      pending,
+      approved,
+      pendingPublicPayments,
+      kyorugiApproved,
+      kyorugiNotPassed,
+      kyorugiFailed,
+      poomsaePending,
+      poomsaeApproved,
+    ] = await Promise.all([
       countRows(supabase
         .from('athlete_competition_entries')
         .select('id', { count: 'exact', head: true })
@@ -141,24 +172,37 @@ async function checkPrerequisites(
         .eq('admin_approval_status', 'approved')
         .ilike('competition_type', 'kyorugi')
         .eq('weigh_in_status', 'failed')),
+      countRows(supabase
+        .from('poomsae_registrations')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('registration_status', 'pending')),
+      countRows(supabase
+        .from('poomsae_registrations')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .eq('registration_status', 'approved')),
     ]);
 
-    checks.push(pending.error
-      ? failedRead('no_pending_approvals', 'Aucune inscription en attente de validation', 'les validations', pending.error)
+    const pendingError = pending.error ?? poomsaePending.error;
+    const approvedError = approved.error ?? poomsaeApproved.error;
+    const pendingCount = pending.count + poomsaePending.count;
+    checks.push(pendingError
+      ? failedRead('no_pending_approvals', 'Aucune inscription en attente de validation', 'les validations', pendingError)
       : {
           key: 'no_pending_approvals',
           label: 'Aucune inscription en attente de validation',
-          passed: pending.count === 0,
-          detail: `${pending.count} inscription(s) en attente`,
+          passed: pendingCount === 0,
+          detail: `${pendingCount} inscription(s) en attente`,
         });
 
-    checks.push(approved.error
-      ? failedRead('has_approved_registrations', 'Au moins deux inscriptions approuvées', 'les approbations', approved.error)
+    checks.push(approvedError
+      ? failedRead('has_approved_registrations', 'Inscriptions approuvées suffisantes selon la discipline', 'les approbations', approvedError)
       : {
           key: 'has_approved_registrations',
-          label: 'Au moins deux inscriptions approuvées',
-          passed: approved.count >= 2,
-          detail: `${approved.count} inscription(s) approuvée(s)`,
+          label: 'Inscriptions approuvées suffisantes selon la discipline',
+          passed: approved.count >= 2 || poomsaeApproved.count >= 1,
+          detail: `${approved.count} inscription(s) de compétition et ${poomsaeApproved.count} inscription(s) Poomsae approuvée(s)`,
         });
 
     checks.push(pendingPublicPayments.error
@@ -195,7 +239,7 @@ async function checkPrerequisites(
 
   if (targetPhase === 'tatami') {
     // Draws are published either as legacy competition brackets or as generated bracket sessions.
-    const [legacyDraws, sessionDraws] = await Promise.all([
+    const [legacyDraws, sessionDraws, poomsaeDraws] = await Promise.all([
       countRows(supabase
         .from('competition_brackets')
         .select('id', { count: 'exact', head: true })
@@ -206,9 +250,13 @@ async function checkPrerequisites(
         .select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
         .eq('status', 'published')),
+      countRows(supabase
+        .from('poomsae_match_pairings')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)),
     ]);
-    const drawsError = legacyDraws.error ?? sessionDraws.error;
-    const drawsCount = legacyDraws.count + sessionDraws.count;
+    const drawsError = legacyDraws.error ?? sessionDraws.error ?? poomsaeDraws.error;
+    const drawsCount = legacyDraws.count + sessionDraws.count + poomsaeDraws.count;
     checks.push(drawsError
       ? failedRead('draws_published', 'Tirages au sort publiés', 'les tirages', drawsError)
       : {
@@ -220,38 +268,57 @@ async function checkPrerequisites(
   }
 
   if (targetPhase === 'scoring') {
-    const { data: slotRows, error: slotsError } = await supabase
-      .from('tatami_match_slots')
-      .select('tatami_number')
-      .eq('competition_id', competitionId)
-      .neq('slot_status', 'cancelled');
-
-    if (slotsError) {
-      checks.push(failedRead('tatami_slots_scheduled', 'Créneaux tatamis planifiés', 'les créneaux tatamis', slotsError.message));
+    const [slotsQuery, poomsaePairingsQuery] = await Promise.all([
+      supabase
+        .from('tatami_match_slots')
+        .select('tatami_number')
+        .eq('competition_id', competitionId)
+        .neq('slot_status', 'cancelled'),
+      supabase
+        .from('poomsae_match_pairings')
+        .select('tatami, format, is_bye, athlete2_registration_id, status, notes')
+        .eq('competition_id', competitionId),
+    ]);
+    const scheduleError = slotsQuery.error ?? poomsaePairingsQuery.error;
+    if (scheduleError) {
+      checks.push(failedRead('tatami_slots_scheduled', 'Créneaux et passages planifiés', 'les créneaux', scheduleError.message));
     } else {
-      const slots = slotRows ?? [];
+      const slots = slotsQuery.data ?? [];
+      const poomsaeScoringPairings = (poomsaePairingsQuery.data ?? []).filter((pairing: any) =>
+        !pairing.is_bye
+        || (pairing.format === 'round_robin'
+          && !pairing.athlete2_registration_id
+          && pairing.notes === 'Passage individuel sans adversaire'),
+      );
+      const missingPoomsaeTatami = poomsaeScoringPairings.filter((pairing: any) => !pairing.tatami?.trim()).length;
       checks.push({
         key: 'tatami_slots_scheduled',
-        label: 'Créneaux tatamis planifiés',
-        passed: slots.length > 0,
-        detail: `${slots.length} créneau(x) planifié(s)`,
+        label: 'Créneaux et passages planifiés',
+        passed: slots.length + poomsaeScoringPairings.length > 0,
+        detail: `${slots.length} créneau(x) et ${poomsaeScoringPairings.length} passage(s) Poomsae`,
       });
 
-      const distinctTatamis = [...new Set(
-        slots.map((r: any) => r.tatami_number).filter((n: unknown): n is number => typeof n === 'number'),
-      )];
-
-      if (slots.some((r: any) => r.tatami_number == null)) {
+      if (slots.some((slot: any) => slot.tatami_number == null)) {
         checks.push({
           key: 'all_slots_have_tatami',
           label: 'Chaque créneau est affecté à un tatami',
           passed: false,
-          detail: `${slots.filter((r: any) => r.tatami_number == null).length} créneau(x) sans tatami`,
+          detail: `${slots.filter((slot: any) => slot.tatami_number == null).length} créneau(x) sans tatami`,
+        });
+      }
+      if (missingPoomsaeTatami > 0) {
+        checks.push({
+          key: 'poomsae_pairings_have_tatami',
+          label: 'Chaque passage Poomsae est affecté à un tatami',
+          passed: false,
+          detail: `${missingPoomsaeTatami} passage(s) sans tatami`,
         });
       }
 
+      const distinctTatamis = [...new Set(
+        slots.map((slot: any) => slot.tatami_number).filter((number: unknown): number is number => typeof number === 'number'),
+      )];
       if (distinctTatamis.length > 0) {
-        // A tatami is covered when an arbiter confirmed availability ('disponible') on it.
         const { data: confirmedRows, error: refereeError } = await supabase
           .from('arbiter_availability_slots')
           .select('tatami_number')
@@ -262,8 +329,8 @@ async function checkPrerequisites(
         if (refereeError) {
           checks.push(failedRead('all_tatamis_have_confirmed_referee', 'Arbitre confirmé sur chaque tatami', 'les arbitres', refereeError.message));
         } else {
-          const confirmedTatamis = new Set((confirmedRows ?? []).map((r: any) => r.tatami_number as number));
-          const tatamiWithoutReferee = distinctTatamis.filter(t => !confirmedTatamis.has(t));
+          const confirmedTatamis = new Set((confirmedRows ?? []).map((row: any) => row.tatami_number as number));
+          const tatamiWithoutReferee = distinctTatamis.filter(tatami => !confirmedTatamis.has(tatami));
           checks.push({
             key: 'all_tatamis_have_confirmed_referee',
             label: 'Arbitre confirmé sur chaque tatami',
@@ -271,6 +338,37 @@ async function checkPrerequisites(
             detail: tatamiWithoutReferee.length === 0
               ? `Tous les tatamis ont un arbitre confirmé (${distinctTatamis.length} tatami(s))`
               : `${tatamiWithoutReferee.length} tatami(s) sans arbitre confirmé : ${tatamiWithoutReferee.join(', ')}`,
+          });
+        }
+      }
+
+      const poomsaeTatamis = [...new Set(
+        poomsaeScoringPairings
+          .map((pairing: any) => pairing.tatami?.trim())
+          .filter((tatami: unknown): tatami is string => typeof tatami === 'string' && tatami.length > 0),
+      )];
+      if (poomsaeTatamis.length > 0) {
+        const { data: assignmentRows, error: assignmentError } = await supabase
+          .from('poomsae_judge_assignments')
+          .select('tatami_label, judge_number, judge_id')
+          .eq('competition_id', competitionId)
+          .in('tatami_label', poomsaeTatamis);
+        if (assignmentError) {
+          checks.push(failedRead('poomsae_judges_assigned', 'Cinq juges affectés à chaque tatami Poomsae', 'les affectations des juges Poomsae', assignmentError.message));
+        } else {
+          const incompletePanels = poomsaeTatamis.filter((tatami) => {
+            const panel = (assignmentRows ?? []).filter((row: any) => row.tatami_label === tatami);
+            return panel.length !== 5
+              || new Set(panel.map((row: any) => row.judge_number)).size !== 5
+              || new Set(panel.map((row: any) => row.judge_id)).size !== 5;
+          });
+          checks.push({
+            key: 'poomsae_judges_assigned',
+            label: 'Cinq juges affectés à chaque tatami Poomsae',
+            passed: incompletePanels.length === 0,
+            detail: incompletePanels.length === 0
+              ? `Panel complet sur ${poomsaeTatamis.length} tatami(s)`
+              : `Panel incomplet sur ${incompletePanels.length} tatami(s) : ${incompletePanels.join(', ')}`,
           });
         }
       }
@@ -354,11 +452,41 @@ async function checkPrerequisites(
   }
 
   if (targetPhase === 'published') {
-    const { data: finalResults, error: finalResultsError } = await supabase
-      .from('competition_final_results')
-      .select('id, category_name, event_type, final_rank, medal')
-      .eq('competition_id', competitionId);
+    const [
+      finalResultsQuery,
+      poomsaeResultsQuery,
+      poomsaeRegistrationsQuery,
+      poomsaePairingsQuery,
+      poomsaeAggregatesQuery,
+    ] = await Promise.all([
+      supabase
+        .from('competition_final_results')
+        .select('id, category_name, event_type, final_rank, medal')
+        .eq('competition_id', competitionId),
+      supabase
+        .from('poomsae_final_results')
+        .select('registration_id, category_name, final_rank, medal, total_score')
+        .eq('competition_id', competitionId),
+      supabase
+        .from('poomsae_registrations')
+        .select('id, age_category, athlete_gender, registrant_type, belt_grade')
+        .eq('competition_id', competitionId)
+        .eq('registration_status', 'approved'),
+      supabase
+        .from('poomsae_match_pairings')
+        .select('round_number, athlete1_registration_id, athlete2_registration_id, format, is_bye, status, notes')
+        .eq('competition_id', competitionId),
+      supabase
+        .from('poomsae_round_aggregates')
+        .select('registration_id, round_number, round_total, is_finalized')
+        .eq('competition_id', competitionId),
+    ]);
 
+    const finalResultsError = finalResultsQuery.error
+      ?? poomsaeResultsQuery.error
+      ?? poomsaeRegistrationsQuery.error
+      ?? poomsaePairingsQuery.error
+      ?? poomsaeAggregatesQuery.error;
     if (finalResultsError) {
       checks.push(failedRead(
         'final_results_ready',
@@ -367,7 +495,14 @@ async function checkPrerequisites(
         finalResultsError,
       ));
     } else {
-      const categoryWinners = evaluateCategoryWinners(finalResults ?? []);
+      const poomsaeResults = poomsaeResultsQuery.data ?? [];
+      const poomsaeRegistrations = poomsaeRegistrationsQuery.data ?? [];
+      const poomsaePairings = poomsaePairingsQuery.data ?? [];
+      const poomsaeAggregates = poomsaeAggregatesQuery.data ?? [];
+      const categoryWinners = evaluateCategoryWinners([
+        ...(finalResultsQuery.data ?? []),
+        ...poomsaeResults.map((result: any) => ({ ...result, event_type: 'Poomsae' })),
+      ]);
       checks.push({
         key: 'final_results_ready',
         label: 'Résultats finaux complets par catégorie',
@@ -378,6 +513,119 @@ async function checkPrerequisites(
             ? `${categoryWinners.categoryCount} catégorie(s) avec vainqueur officiel`
             : `${categoryWinners.incompleteCategoryCount} catégorie(s) sans vainqueur officiel`,
       });
+
+      if (poomsaeRegistrations.length > 0) {
+        const expectedRegistrationIds = new Set(poomsaeRegistrations.map((registration: any) => registration.id));
+        const missingOrUnscored: string[] = [];
+        const rankingIssues: string[] = [];
+        const scoreByRegistration = new Map<string, number>();
+        const registrationResults = new Map<string, any[]>();
+        for (const result of poomsaeResults) {
+          const rows = registrationResults.get(result.registration_id) ?? [];
+          rows.push(result);
+          registrationResults.set(result.registration_id, rows);
+        }
+        if (
+          poomsaeResults.length !== expectedRegistrationIds.size
+          || poomsaeResults.some((result: any) => !expectedRegistrationIds.has(result.registration_id))
+        ) {
+          rankingIssues.push('nombre de résultats différent du nombre d’inscriptions');
+        }
+
+        for (const registration of poomsaeRegistrations as any[]) {
+          const expectedCategory = poomsaeCategoryName(registration);
+          const expectedRounds = [...new Set(
+            poomsaePairings
+              .filter((pairing: any) => {
+                const includesRegistration = pairing.athlete1_registration_id === registration.id
+                  || pairing.athlete2_registration_id === registration.id;
+                const soloPerformance = pairing.format === 'round_robin'
+                  && pairing.is_bye === true
+                  && !pairing.athlete2_registration_id
+                  && pairing.notes === 'Passage individuel sans adversaire';
+                return includesRegistration && (!pairing.is_bye || soloPerformance);
+              })
+              .map((pairing: any) => pairing.round_number),
+          )];
+          const matchingResults = registrationResults.get(registration.id) ?? [];
+          const result = matchingResults[0];
+          if (expectedRounds.length === 0 || matchingResults.length !== 1) {
+            missingOrUnscored.push(registration.id);
+            continue;
+          }
+          const finalizedAggregates = expectedRounds.map((roundNumber) =>
+            poomsaeAggregates.find((aggregate: any) =>
+              aggregate.registration_id === registration.id
+              && aggregate.round_number === roundNumber
+              && aggregate.is_finalized === true,
+            ),
+          );
+          if (finalizedAggregates.some((aggregate) => !aggregate)) {
+            missingOrUnscored.push(registration.id);
+            continue;
+          }
+          const computedScore = finalizedAggregates.reduce(
+            (sum, aggregate: any) => sum + Number(aggregate.round_total ?? 0),
+            0,
+          );
+          scoreByRegistration.set(registration.id, computedScore);
+          if (Math.abs(computedScore - Number(result.total_score ?? 0)) > 0.02) {
+            missingOrUnscored.push(registration.id);
+          }
+          if (result.category_name !== expectedCategory) {
+            rankingIssues.push(expectedCategory);
+          }
+        }
+        const registrationsByCategory = new Map<string, any[]>();
+        for (const registration of poomsaeRegistrations as any[]) {
+          const category = poomsaeCategoryName(registration);
+          const grouped = registrationsByCategory.get(category) ?? [];
+          grouped.push(registration);
+          registrationsByCategory.set(category, grouped);
+        }
+        for (const [category, categoryRegistrations] of registrationsByCategory) {
+          const ranked = categoryRegistrations
+            .filter((registration: any) => scoreByRegistration.has(registration.id))
+            .sort((left: any, right: any) =>
+              (scoreByRegistration.get(right.id) ?? 0) - (scoreByRegistration.get(left.id) ?? 0),
+            );
+          const hasTie = ranked.some((registration: any, index: number) => index > 0
+            && Number((scoreByRegistration.get(registration.id) ?? 0).toFixed(2))
+              === Number((scoreByRegistration.get(ranked[index - 1].id) ?? 0).toFixed(2)));
+          if (hasTie) rankingIssues.push(`${category} : égalité non départagée`);
+          for (const [index, registration] of ranked.entries()) {
+            const result = registrationResults.get(registration.id)?.[0];
+            const expectedMedal = index === 0 ? 'gold' : index === 1 ? 'silver' : index === 2 ? 'bronze' : null;
+            if (
+              !result
+              || result.category_name !== category
+              || result.final_rank !== index + 1
+              || result.medal !== expectedMedal
+            ) {
+              rankingIssues.push(category);
+            }
+          }
+        }
+        const expectedCategories = new Set(registrationsByCategory.keys());
+        const poomsaeWinnerCategories = new Set(
+          poomsaeResults
+            .filter((result: any) => result.final_rank === 1 && result.medal === 'gold')
+            .map((result: any) => result.category_name),
+        );
+        const missingCategories = [...expectedCategories].filter((category) => !poomsaeWinnerCategories.has(category));
+        const uniqueRankingIssues = [...new Set(rankingIssues)];
+        const poomsaeResultsComplete = missingOrUnscored.length === 0
+          && missingCategories.length === 0
+          && uniqueRankingIssues.length === 0;
+        checks.push({
+          key: 'poomsae_results_complete',
+          label: 'Agrégats et résultats Poomsae officiels complets',
+          passed: poomsaeResultsComplete,
+          detail: poomsaeResultsComplete
+            ? `${expectedRegistrationIds.size} inscription(s) reliées aux agrégats finalisés; ${expectedCategories.size} catégorie(s) couvertes`
+            : `${missingOrUnscored.length} inscription(s) sans score officiel complet, ${missingCategories.length} catégorie(s) sans vainqueur et ${uniqueRankingIssues.length} problème(s) de rang, médaille, catégorie ou égalité`,
+        });
+      }
     }
 
     const clubRankingAudit = await countRows(supabase
@@ -798,16 +1046,24 @@ export async function POST(req: NextRequest) {
     });
     let resultPublicationSnapshot: Array<{ id: string; publish_status: string | null }> = [];
 
-    // Mark results only after the phase changes: the database publication guard
-    // requires phase='published'. Public RLS still requires both conditions, so
-    // results stay hidden until this single update succeeds.
+    // The workflow phase is the publication authority for discipline-specific
+    // results. The generic table retains its existing publish_status field.
     if (target_phase === 'published' && targetIdx > currentIdx) {
-      const { data: resultRows, error: resultReadError } = await supabase
-        .from('competition_final_results')
-        .select('id, publish_status')
-        .eq('competition_id', competition_id);
+      const [genericResults, poomsaeResults] = await Promise.all([
+        supabase
+          .from('competition_final_results')
+          .select('id, publish_status')
+          .eq('competition_id', competition_id),
+        supabase
+          .from('poomsae_final_results')
+          .select('id')
+          .eq('competition_id', competition_id),
+      ]);
+      const resultReadError = genericResults.error ?? poomsaeResults.error;
+      const resultRows = genericResults.data ?? [];
+      const hasPoomsaeResults = (poomsaeResults.data ?? []).length > 0;
 
-      if (resultReadError || !resultRows?.length) {
+      if (resultReadError || (!resultRows.length && !hasPoomsaeResults)) {
         const recovery = await restoreWorkflowTransition();
         const detail = resultReadError?.message ?? 'Aucun résultat final enregistré';
         return NextResponse.json(
@@ -833,35 +1089,37 @@ export async function POST(req: NextRequest) {
       }
       resultPublicationSnapshot = resultRows;
 
-      const { data: publishedRows, error: publishError } = await supabase
-        .from('competition_final_results')
-        .update({ publish_status: 'published' })
-        .eq('competition_id', competition_id)
-        .select('id');
+      if (resultRows.length > 0) {
+        const { data: publishedRows, error: publishError } = await supabase
+          .from('competition_final_results')
+          .update({ publish_status: 'published' })
+          .eq('competition_id', competition_id)
+          .select('id');
 
-      if (publishError || !publishedRows?.length) {
-        const recovery = await restoreWorkflowTransition();
-        const detail = publishError?.message ?? 'Aucun résultat final n’a été mis à jour';
-        return NextResponse.json(
-          {
-            success: false,
-            error: recovery.restored
-              ? `Impossible de publier les résultats officiels; la transition a été annulée. ${detail}`
-              : `Impossible de publier les résultats officiels et l’état du cycle doit être vérifié. ${detail}`,
-            transition_applied: recovery.restored ? false : null,
-            recovery: recovery.restored
-              ? { status: 'rolled_back' }
-              : {
-                  status: 'manual_action_required',
-                  phase_state: 'unknown',
-                  competition_id,
-                  previous_phase: currentPhase,
-                  attempted_phase: target_phase,
-                  detail: recovery.error,
-                },
-          },
-          { status: publishError ? 500 : 422 },
-        );
+        if (publishError || !publishedRows?.length) {
+          const recovery = await restoreWorkflowTransition();
+          const detail = publishError?.message ?? 'Aucun résultat final générique n’a été mis à jour';
+          return NextResponse.json(
+            {
+              success: false,
+              error: recovery.restored
+                ? `Impossible de publier les résultats officiels; la transition a été annulée. ${detail}`
+                : `Impossible de publier les résultats officiels et l’état du cycle doit être vérifié. ${detail}`,
+              transition_applied: recovery.restored ? false : null,
+              recovery: recovery.restored
+                ? { status: 'rolled_back' }
+                : {
+                    status: 'manual_action_required',
+                    phase_state: 'unknown',
+                    competition_id,
+                    previous_phase: currentPhase,
+                    attempted_phase: target_phase,
+                    detail: recovery.error,
+                  },
+            },
+            { status: publishError ? 500 : 422 },
+          );
+        }
       }
     }
 
@@ -983,20 +1241,42 @@ export async function POST(req: NextRequest) {
 
     if (target_phase === 'draws' && targetIdx > currentIdx) {
       try {
-        const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-        const seedRes = await fetch(`${baseUrl}/api/competition/auto-seed-brackets`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            cookie: req.headers.get('cookie') ?? '',
-          },
-          body: JSON.stringify({ competition_id }),
-        });
-        if (seedRes.ok) {
-          autoSeedResult = await seedRes.json();
+        const [genericEntries, poomsaeEntries] = await Promise.all([
+          supabase
+            .from('athlete_competition_entries')
+            .select('id', { count: 'exact', head: true })
+            .eq('competition_id', competition_id)
+            .eq('admin_approval_status', 'approved'),
+          supabase
+            .from('poomsae_registrations')
+            .select('id', { count: 'exact', head: true })
+            .eq('competition_id', competition_id)
+            .eq('registration_status', 'approved'),
+        ]);
+        const drawReadError = genericEntries.error ?? poomsaeEntries.error;
+        if (drawReadError) {
+          autoSeedResult = { error: `Impossible de vérifier les inscriptions approuvées : ${drawReadError.message}` };
+        } else if ((genericEntries.count ?? 0) === 0 && (poomsaeEntries.count ?? 0) > 0) {
+          autoSeedResult = {
+            message: 'Le tirage Poomsae se prépare dans la page dédiée aux appariements.',
+            skipped: ['Aucune inscription Kyorugi à tirer automatiquement'],
+          };
         } else {
-          const errBody = await seedRes.json().catch(() => ({}));
-          autoSeedResult = { error: errBody.error ?? 'Erreur lors de l\'auto-génération des brackets' };
+          const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
+          const seedRes = await fetch(`${baseUrl}/api/competition/auto-seed-brackets`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              cookie: req.headers.get('cookie') ?? '',
+            },
+            body: JSON.stringify({ competition_id }),
+          });
+          if (seedRes.ok) {
+            autoSeedResult = await seedRes.json();
+          } else {
+            const errBody = await seedRes.json().catch(() => ({}));
+            autoSeedResult = { error: errBody.error ?? 'Erreur lors de l\'auto-génération des brackets' };
+          }
         }
       } catch (seedErr) {
         autoSeedResult = { error: seedErr instanceof Error ? seedErr.message : 'Erreur auto-seed' };
@@ -1018,20 +1298,43 @@ export async function POST(req: NextRequest) {
 
     if (target_phase === 'tatami' && targetIdx > currentIdx) {
       try {
-        const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-        const tatamiRes = await fetch(`${baseUrl}/api/competition/auto-distribute-tatami`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            cookie: req.headers.get('cookie') ?? '',
-          },
-          body: JSON.stringify({ competition_id }),
-        });
-        if (tatamiRes.ok) {
-          autoTatamiResult = await tatamiRes.json();
+        const [genericDraws, poomsaePairings] = await Promise.all([
+          supabase
+            .from('competition_brackets')
+            .select('id', { count: 'exact', head: true })
+            .eq('competition_id', competition_id),
+          supabase
+            .from('poomsae_match_pairings')
+            .select('id', { count: 'exact', head: true })
+            .eq('competition_id', competition_id),
+        ]);
+        const scheduleReadError = genericDraws.error ?? poomsaePairings.error;
+        if (scheduleReadError) {
+          autoTatamiResult = {
+            error: `Impossible de vérifier les tirages avant la planification : ${scheduleReadError.message}`,
+          };
+        } else if ((genericDraws.count ?? 0) === 0 && (poomsaePairings.count ?? 0) > 0) {
+          autoTatamiResult = {
+            message: 'Les passages Poomsae conservent les créneaux et tatamis définis dans leurs appariements.',
+            skipped: ['Aucun tirage Kyorugi à redistribuer'],
+            total_slots: poomsaePairings.count ?? 0,
+          };
         } else {
-          const errBody = await tatamiRes.json().catch(() => ({}));
-          autoTatamiResult = { error: errBody.error ?? 'Erreur lors de la distribution automatique des tatamis' };
+          const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
+          const tatamiRes = await fetch(`${baseUrl}/api/competition/auto-distribute-tatami`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              cookie: req.headers.get('cookie') ?? '',
+            },
+            body: JSON.stringify({ competition_id }),
+          });
+          if (tatamiRes.ok) {
+            autoTatamiResult = await tatamiRes.json();
+          } else {
+            const errBody = await tatamiRes.json().catch(() => ({}));
+            autoTatamiResult = { error: errBody.error ?? 'Erreur lors de la distribution automatique des tatamis' };
+          }
         }
       } catch (tatamiErr) {
         autoTatamiResult = { error: tatamiErr instanceof Error ? tatamiErr.message : 'Erreur auto-distribution tatami' };

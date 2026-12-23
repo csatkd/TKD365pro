@@ -556,27 +556,11 @@ export default function RefereeScoringPage() {
 
   // ─── Save poomsae score ─────────────────────────────────────────────────────
   const savePoomsaeScore = async () => {
-    if (!activeBout || !scoreEntry.athlete_name) return;
-    setSaving(true);
-    const payload = {
-      bout_id: activeBout.id,
-      athlete_name: scoreEntry.athlete_name,
-      athlete_club: scoreEntry.athlete_club || null,
-      poomsae_name: scoreEntry.poomsae_name || null,
-      accuracy_score: scoreEntry.accuracy_score || 0,
-      presentation_score: scoreEntry.presentation_score || 0,
-      deduction: scoreEntry.deduction || 0,
-      judge_name: scoreEntry.judge_name || null,
-    };
-    const { error } = await supabase.from('referee_poomsae_scores').insert(payload);
-    setSaving(false);
-    if (error) addToast({ type: 'error', message: error.message });
-    else {
-      addToast({ type: 'success', message: 'Score Poomsae enregistré' });
-      setShowScoreEntryModal(false);
-      setScoreEntry({});
-      fetchPoomsaeScores(activeBout.id);
-    }
+    addToast({
+      type: 'info',
+      message: 'La notation Poomsae utilise le tableau multi-juges officiel. Redirection vers votre saisie affectée.',
+    });
+    window.location.assign('/staff-poomsae-scoring');
   };
 
   // ─── Save cassé score ───────────────────────────────────────────────────────

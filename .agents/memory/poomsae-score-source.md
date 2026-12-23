@@ -7,4 +7,4 @@ Use multi-judge scoring as the official Poomsae score source. Assign each active
 
 **Why:** the user selected multi-judge scoring and official judge assignment to make Poomsae results auditable and production-ready.
 
-**How to apply:** secure score and aggregate writes at the database boundary, preserve judge identity and slot, require complete finalized aggregates before results approval, and publish only through the director-signed workflow transition.
+**How to apply:** serialize judge-panel changes with score submissions at the database boundary, preserve each judge’s identity and slot, require complete finalized aggregates before results approval, and publish only through the director-signed workflow transition.

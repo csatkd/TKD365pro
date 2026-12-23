@@ -194,5 +194,5 @@ function computeAggregate(scores: JudgeScore[], roundNumber: number, roundLabel:
 }
 
 export default function PoomsaeJudgeScoringRedirectPage() {
-  redirect('/arbitre-live-scoring');
+  redirect('/staff-poomsae-scoring');
 }

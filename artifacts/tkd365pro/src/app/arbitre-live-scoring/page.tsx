@@ -1238,8 +1238,10 @@ export default function ArbitreLiveScoringPage() {
   const handleKyorugiSubmit = (state: KyorugiState) =>
     submitOrQueue('kyorugi', state, 1, 'Résultat Kyorugi soumis avec succès');
 
-  const handlePoomsaeSubmit = (scores: PoomsaeScore[]) =>
-    submitOrQueue('poomsae', scores, scores.length, `${scores.length} score(s) Poomsae soumis`);
+  const handlePoomsaeSubmit = (_scores: PoomsaeScore[]) => {
+    showToast('La notation Poomsae utilise les cinq juges affectés et les inscriptions approuvées. Ouverture du parcours officiel.', 'error');
+    window.location.assign('/staff-poomsae-scoring');
+  };
 
   const handleCasseSubmit = (attempts: CasseAttempt[]) =>
     submitOrQueue('casse', attempts, attempts.length, `${attempts.length} tentative(s) Casse soumise(s)`);

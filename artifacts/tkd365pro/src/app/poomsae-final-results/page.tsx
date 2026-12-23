@@ -3,7 +3,6 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import TopBar from '@/components/TopBar';
 import { Star, Trophy, Search, RefreshCw, Download, ArrowUp, ArrowDown, Minus, CheckCircle2, Loader2, Award, Users, BarChart2, Zap } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 
 interface Competition {
@@ -18,9 +17,11 @@ interface PoomsaeReg {
   id: string;
   competition_id: string;
   athlete_name: string;
+  pair_partner_name: string;
   team_name: string;
   club_name: string;
   registrant_type: string;
+  athlete_gender: string;
   belt_grade: string;
   age_category: string;
   poomsae_pattern: string;
@@ -34,12 +35,24 @@ interface RoundAggregate {
   is_finalized: boolean;
 }
 
+interface PoomsaePairingRound {
+  format: string;
+  round_number: number;
+  athlete1_registration_id: string | null;
+  athlete2_registration_id: string | null;
+  is_bye: boolean;
+  status: string;
+  notes: string | null;
+}
+
 interface FinalResult {
   id?: string;
+  published_at?: string | null;
   competition_id: string;
   registration_id: string;
   category_name: string;
   registrant_type: string;
+  athlete_gender: string;
   athlete_name: string;
   athlete_club: string;
   belt_grade: string;
@@ -72,6 +85,12 @@ const DIFFICULTY_CONFIG: Record<DifficultyLevel, { label: string; multiplier: nu
 const BASE_POINTS: Record<number, number> = { 1: 100, 2: 70, 3: 50, 4: 35 };
 function getBasePoints(rank: number) { return rank <= 4 ? (BASE_POINTS[rank] ?? 5) : rank <= 8 ? 20 : rank <= 16 ? 10 : 5; }
 function computePoints(rank: number, diff: DifficultyLevel) { return Math.round(getBasePoints(rank) * DIFFICULTY_CONFIG[diff].multiplier); }
+function getPoomsaeCategoryName(reg: PoomsaeReg) {
+  const normalizedGender = reg.athlete_gender || 'H';
+  const gender = normalizedGender === 'F' ? 'Femmes' : normalizedGender === 'H' ? 'Hommes' : 'Mixte';
+  const type = reg.registrant_type === 'team' ? 'Équipe' : reg.registrant_type === 'pair' ? 'Paire' : 'Individuel';
+  return [reg.age_category || 'Âge non précisé', gender, reg.belt_grade || 'Ceinture non précisée', type].join(' · ');
+}
 
 const MEDAL_CONFIG = {
   gold:   { icon: '🥇', label: 'Or',     bg: 'bg-yellow-50', border: 'border-yellow-300', text: 'text-yellow-700' },
@@ -98,6 +117,7 @@ interface CategoryGroup {
   gold: FinalResult | null;
   silver: FinalResult | null;
   bronze: FinalResult | null;
+  tieDetected: boolean;
 }
 
 interface ClubSummary {
@@ -112,7 +132,6 @@ interface ClubSummary {
 
 export default function PoomsaeFinalResultsPage() {
   const supabase = createClient();
-  const { user } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
   const mountedRef = useRef(true);
 
@@ -121,9 +140,11 @@ export default function PoomsaeFinalResultsPage() {
   const [activeComp, setActiveComp] = useState<Competition | null>(null);
   const [registrations, setRegistrations] = useState<PoomsaeReg[]>([]);
   const [aggregates, setAggregates] = useState<RoundAggregate[]>([]);
+  const [pairingRounds, setPairingRounds] = useState<PoomsaePairingRound[]>([]);
   const [results, setResults] = useState<FinalResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dataLoadError, setDataLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'categories' | 'clubs' | 'publish'>('categories');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('standard');
@@ -149,39 +170,71 @@ export default function PoomsaeFinalResultsPage() {
   const fetchData = useCallback(async (compId: string) => {
     if (!compId) return;
     setLoading(true);
-    const [regRes, aggRes, resultRes] = await Promise.all([
-      supabase.from('poomsae_registrations').select('id, competition_id, athlete_name, team_name, club_name, registrant_type, belt_grade, age_category, poomsae_pattern, registration_status').eq('competition_id', compId).eq('registration_status', 'approved'),
+    const [regRes, aggRes, resultRes, pairingRes] = await Promise.all([
+      supabase.from('poomsae_registrations').select('id, competition_id, athlete_name, pair_partner_name, team_name, club_name, registrant_type, athlete_gender, belt_grade, age_category, poomsae_pattern, registration_status').eq('competition_id', compId).eq('registration_status', 'approved'),
       supabase.from('poomsae_round_aggregates').select('registration_id, round_number, round_total, is_finalized').eq('competition_id', compId),
       supabase.from('poomsae_final_results').select('*').eq('competition_id', compId).order('category_name').order('final_rank'),
+      supabase.from('poomsae_match_pairings').select('format, round_number, athlete1_registration_id, athlete2_registration_id, is_bye, status, notes').eq('competition_id', compId),
     ]);
     if (mountedRef.current) {
-      if (regRes.data) setRegistrations(regRes.data);
-      if (aggRes.data) setAggregates(aggRes.data);
-      if (resultRes.data) setResults(resultRes.data);
+      const readError = regRes.error || aggRes.error || resultRes.error || pairingRes.error;
+      if (readError) {
+        setDataLoadError(readError.message);
+        addToast({ type: 'error', message: `Impossible de vérifier les résultats Poomsae : ${readError.message}` });
+      } else {
+        setDataLoadError(null);
+      }
+      setRegistrations(regRes.data || []);
+      setAggregates(aggRes.data || []);
+      setResults(resultRes.data || []);
+      setPairingRounds(pairingRes.data || []);
     }
     setLoading(false);
-  }, []);
+  }, [addToast]);
 
   useEffect(() => { if (selectedComp) { setActiveComp(competitions.find(c => c.id === selectedComp) || null); fetchData(selectedComp); } }, [selectedComp]);
 
   // Compute scores per registration from aggregates
   const computedScores = useMemo(() => {
-    const map: Record<string, { prelim: number; semifinal: number; final: number; total: number }> = {};
+    const map: Record<string, { prelim: number | null; semifinal: number | null; final: number | null; total: number; complete: boolean; missingRounds: number[] }> = {};
     for (const reg of registrations) {
-      const regAggs = aggregates.filter(a => a.registration_id === reg.id);
-      const prelim = regAggs.find(a => a.round_number === 1)?.round_total ?? 0;
-      const semifinal = regAggs.find(a => a.round_number === 2)?.round_total ?? 0;
-      const final = regAggs.find(a => a.round_number === 3)?.round_total ?? 0;
-      map[reg.id] = { prelim, semifinal, final, total: parseFloat((prelim + semifinal + final).toFixed(2)) };
+      const expectedRounds = [...new Set(
+        pairingRounds
+          .filter(pairing => {
+            const includesRegistration = pairing.athlete1_registration_id === reg.id || pairing.athlete2_registration_id === reg.id;
+            const soloPerformance = pairing.format === 'round_robin' && pairing.is_bye
+              && !pairing.athlete2_registration_id
+              && pairing.notes === 'Passage individuel sans adversaire';
+            return includesRegistration && (!pairing.is_bye || soloPerformance);
+          })
+          .map(pairing => pairing.round_number),
+      )].sort((a, b) => a - b);
+      const finalized = aggregates.filter(a => a.registration_id === reg.id && a.is_finalized);
+      const missingRounds = expectedRounds.filter(round => !finalized.some(a => a.round_number === round));
+      const scoreFor = (round: number) => finalized.find(a => a.round_number === round)?.round_total ?? null;
+      const total = expectedRounds.reduce((sum, round) => sum + (scoreFor(round) ?? 0), 0);
+      map[reg.id] = {
+        prelim: scoreFor(1),
+        semifinal: scoreFor(2),
+        final: scoreFor(3),
+        total: parseFloat(total.toFixed(2)),
+        complete: expectedRounds.length > 0 && missingRounds.length === 0,
+        missingRounds,
+      };
     }
     return map;
-  }, [registrations, aggregates]);
+  }, [registrations, aggregates, pairingRounds]);
+
+  const incompleteRegistrationCount = useMemo(
+    () => registrations.filter(reg => !computedScores[reg.id]?.complete).length,
+    [registrations, computedScores],
+  );
 
   // Group registrations by category for ranking
   const categoryGroups = useMemo(() => {
     const groups: Record<string, PoomsaeReg[]> = {};
     for (const reg of registrations) {
-      const key = `${reg.age_category} ${reg.registrant_type === 'team' ? 'Équipe' : reg.registrant_type === 'pair' ? 'Paire' : reg.belt_grade?.includes('Dan') ? 'Ceinture Noire' : 'Ceinture Couleur'}`;
+      const key = getPoomsaeCategoryName(reg);
       if (!groups[key]) groups[key] = [];
       groups[key].push(reg);
     }
@@ -192,9 +245,13 @@ export default function PoomsaeFinalResultsPage() {
   const rankedCategories = useMemo(() => {
     const cats: CategoryGroup[] = [];
     for (const [catName, regs] of Object.entries(categoryGroups)) {
-      const sorted = [...regs].sort((a, b) => (computedScores[b.id]?.total ?? 0) - (computedScores[a.id]?.total ?? 0));
+      const sorted = regs
+        .filter(reg => computedScores[reg.id]?.complete)
+        .sort((a, b) => (computedScores[b.id]?.total ?? 0) - (computedScores[a.id]?.total ?? 0));
+      const tieDetected = sorted.some((reg, index) => index > 0
+        && computedScores[reg.id]?.total === computedScores[sorted[index - 1].id]?.total);
       const toResult = (reg: PoomsaeReg, rank: number): FinalResult => {
-        const scores = computedScores[reg.id] ?? { prelim: 0, semifinal: 0, final: 0, total: 0 };
+        const scores = computedScores[reg.id] ?? { prelim: null, semifinal: null, final: null, total: 0, complete: false, missingRounds: [] };
         const existing = results.find(r => r.registration_id === reg.id);
         const medal = rank === 1 ? 'gold' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : null;
         const pts = computePoints(rank, difficulty);
@@ -204,14 +261,19 @@ export default function PoomsaeFinalResultsPage() {
           registration_id: reg.id,
           category_name: catName,
           registrant_type: reg.registrant_type,
-          athlete_name: reg.registrant_type === 'team' ? reg.team_name : reg.athlete_name,
+          athlete_gender: reg.athlete_gender || 'H',
+          athlete_name: reg.registrant_type === 'team'
+            ? reg.team_name || reg.athlete_name
+            : reg.registrant_type === 'pair'
+              ? [reg.athlete_name, reg.pair_partner_name].filter(Boolean).join(' / ')
+              : reg.athlete_name,
           athlete_club: reg.club_name,
           belt_grade: reg.belt_grade,
           age_category: reg.age_category,
           poomsae_pattern: reg.poomsae_pattern,
-          prelim_score: scores.prelim || null,
-          semifinal_score: scores.semifinal || null,
-          final_score: scores.final || null,
+          prelim_score: scores.prelim,
+          semifinal_score: scores.semifinal,
+          final_score: scores.final,
           total_score: scores.total,
           deductions_total: 0,
           final_rank: rank,
@@ -230,14 +292,24 @@ export default function PoomsaeFinalResultsPage() {
         gold: ranked.find(r => r.final_rank === 1) ?? null,
         silver: ranked.find(r => r.final_rank === 2) ?? null,
         bronze: ranked.find(r => r.final_rank === 3) ?? null,
+        tieDetected,
       });
     }
-    return cats.filter(c => {
-      if (!searchQuery) return true;
-      return c.category_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.results.some(r => r.athlete_name.toLowerCase().includes(searchQuery.toLowerCase()) || r.athlete_club.toLowerCase().includes(searchQuery.toLowerCase()));
-    });
-  }, [categoryGroups, computedScores, results, difficulty, selectedComp, searchQuery]);
+    return cats;
+  }, [categoryGroups, computedScores, results, difficulty, selectedComp]);
+
+  const unresolvedTieCategoryCount = rankedCategories.filter(category => category.tieDetected).length;
+  const visibleRankedCategories = useMemo(() => {
+    if (!searchQuery) return rankedCategories;
+    const query = searchQuery.toLowerCase();
+    return rankedCategories.filter(category =>
+      category.category_name.toLowerCase().includes(query)
+      || category.results.some(result =>
+        result.athlete_name.toLowerCase().includes(query)
+        || result.athlete_club.toLowerCase().includes(query),
+      ),
+    );
+  }, [rankedCategories, searchQuery]);
 
   // Club medal table
   const clubSummary = useMemo((): ClubSummary[] => {
@@ -255,8 +327,24 @@ export default function PoomsaeFinalResultsPage() {
     return Object.values(map).sort((a, b) => b.gold - a.gold || b.silver - a.silver || b.bronze - a.bronze);
   }, [rankedCategories]);
 
-  const publishResults = async () => {
+  const prepareResultsDraft = async () => {
     if (!selectedComp) return;
+    if (loading) {
+      addToast({ type: 'error', message: 'Attendez la fin du chargement des résultats avant de préparer le brouillon.' });
+      return;
+    }
+    if (dataLoadError) {
+      addToast({ type: 'error', message: 'Impossible de préparer les résultats tant que toutes les données ne sont pas chargées.' });
+      return;
+    }
+    if (incompleteRegistrationCount > 0 || rankedCategories.length === 0) {
+      addToast({ type: 'error', message: 'Impossible de préparer les résultats : chaque inscription approuvée doit avoir toutes ses notes officielles finalisées.' });
+      return;
+    }
+    if (unresolvedTieCategoryCount > 0) {
+      addToast({ type: 'error', message: 'Des égalités restent à départager selon le règlement officiel avant de préparer les résultats.' });
+      return;
+    }
     setSaving(true);
     try {
       for (const cat of rankedCategories) {
@@ -283,19 +371,21 @@ export default function PoomsaeFinalResultsPage() {
             previous_rank: r.previous_rank,
             new_rank: r.new_rank,
             notes: r.notes,
-            published_at: new Date().toISOString(),
-            published_by: user?.id || null,
+            published_at: null,
+            published_by: null,
           };
           if (r.id) {
-            await supabase.from('poomsae_final_results').update(payload).eq('id', r.id);
+            const { error } = await supabase.from('poomsae_final_results').update(payload).eq('id', r.id);
+            if (error) throw error;
           } else {
-            await supabase.from('poomsae_final_results').upsert(payload, { onConflict: 'registration_id' });
+            const { error } = await supabase.from('poomsae_final_results').insert(payload);
+            if (error) throw error;
           }
         }
       }
-      addToast({ type: 'success', message: 'Résultats publiés avec succès !' });
+      addToast({ type: 'success', message: 'Brouillon préparé. La publication officielle exige la validation signée du directeur.' });
       setShowPublishModal(false);
-      fetchData(selectedComp);
+      await fetchData(selectedComp);
     } catch (err: any) {
       addToast({ type: 'error', message: err.message });
     } finally {
@@ -320,7 +410,7 @@ export default function PoomsaeFinalResultsPage() {
   const totalAthletes = registrations.length;
   const totalCategories = Object.keys(categoryGroups).length;
   const totalMedals = rankedCategories.reduce((s, c) => s + (c.gold ? 1 : 0) + (c.silver ? 1 : 0) + (c.bronze ? 1 : 0), 0);
-  const publishedCount = results.length;
+  const preparedResultCount = results.length;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -362,7 +452,7 @@ export default function PoomsaeFinalResultsPage() {
                 onClick={() => setShowPublishModal(true)}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all"
               >
-                <CheckCircle2 size={14} /> Publier résultats
+                <CheckCircle2 size={14} /> Préparer le brouillon
               </button>
             </div>
           </div>
@@ -370,13 +460,20 @@ export default function PoomsaeFinalResultsPage() {
       </div>
 
       <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-6 space-y-6">
+        {incompleteRegistrationCount > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+            <strong>{incompleteRegistrationCount} inscription(s) approuvée(s)</strong> n’ont pas encore toutes leurs notes officielles finalisées.
+            Le brouillon restera bloqué jusqu’à la clôture des tours attendus.
+          </div>
+        )}
+
         {/* KPIs */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { label: 'Athlètes approuvés', value: totalAthletes, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-100' },
             { label: 'Catégories', value: totalCategories, icon: BarChart2, color: 'text-purple-600', bg: 'bg-purple-50', border: 'border-purple-100' },
             { label: 'Médailles attribuées', value: totalMedals, icon: Award, color: 'text-yellow-600', bg: 'bg-yellow-50', border: 'border-yellow-100' },
-            { label: 'Résultats publiés', value: publishedCount, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
+            { label: 'Résultats préparés', value: preparedResultCount, icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-100' },
           ].map(kpi => (
             <div key={kpi.label} className={`rounded-2xl border ${kpi.border} ${kpi.bg} p-4 flex items-center gap-3`}>
               <div className="p-2.5 rounded-xl bg-white shadow-sm">
@@ -437,13 +534,13 @@ export default function PoomsaeFinalResultsPage() {
         ) : activeTab === 'categories' ? (
           /* ── Categories Tab ── */
           <div className="space-y-4">
-            {rankedCategories.length === 0 ? (
+            {visibleRankedCategories.length === 0 ? (
               <div className="bg-white rounded-2xl border border-navy-100 p-12 text-center">
                 <Star size={36} className="text-navy-200 mx-auto mb-3" />
                 <p className="text-navy-500 font-600">Aucune catégorie avec des scores disponibles</p>
                 <p className="text-navy-400 text-sm mt-1">Approuvez des inscriptions et saisissez les scores juges pour voir les résultats</p>
               </div>
-            ) : rankedCategories.map(cat => {
+            ) : visibleRankedCategories.map(cat => {
               const isExpanded = expandedCategories.has(cat.category_name);
               return (
                 <div key={cat.category_name} className="bg-white rounded-2xl border border-navy-100 shadow-sm overflow-hidden">
@@ -455,6 +552,7 @@ export default function PoomsaeFinalResultsPage() {
                       <Trophy size={18} className="text-primary-500" />
                       <h3 className="text-base font-700 text-navy-800">{cat.category_name}</h3>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-navy-500">{cat.results.length} athlète(s)</span>
+                      {cat.tieDetected && <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Égalité à départager</span>}
                     </div>
                     <div className="flex items-center gap-4">
                       {/* Podium preview */}
@@ -606,7 +704,7 @@ export default function PoomsaeFinalResultsPage() {
           <div className="bg-white rounded-2xl border border-navy-100 shadow-sm p-6 space-y-6">
             <div>
               <h2 className="text-base font-700 text-navy-800 mb-1">Publication des résultats officiels</h2>
-              <p className="text-sm text-navy-500">Publiez les résultats finaux dans la base de données. Cette action enregistre les classements, médailles et points de classement pour chaque athlète.</p>
+              <p className="text-sm text-navy-500">Préparez les classements, médailles et points. Cette action enregistre uniquement un brouillon; la publication officielle passe par la validation signée du directeur.</p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -628,11 +726,13 @@ export default function PoomsaeFinalResultsPage() {
               <div className="flex items-start gap-2">
                 <Zap size={16} className="text-yellow-600 mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-sm font-600 text-yellow-800">Avant de publier</p>
+                  <p className="text-sm font-600 text-yellow-800">Avant de préparer le brouillon</p>
                   <ul className="text-xs text-yellow-700 mt-1 space-y-0.5 list-disc list-inside">
-                    <li>Vérifiez que tous les scores juges sont saisis et verrouillés</li>
+                    <li>Chaque juge doit être officiellement affecté au tatami</li>
+                    <li>Tous les tours attendus doivent avoir cinq notes finalisées</li>
+                    <li>Les égalités doivent être départagées selon le règlement officiel</li>
                     <li>Confirmez le niveau de difficulté de la compétition</li>
-                    <li>Les résultats existants seront mis à jour (upsert)</li>
+                    <li>La publication définitive reste réservée au cycle signé par le directeur</li>
                   </ul>
                 </div>
               </div>
@@ -643,14 +743,19 @@ export default function PoomsaeFinalResultsPage() {
                 <Download size={14} /> Exporter CSV d'abord
               </button>
               <button
-                onClick={publishResults}
-                disabled={saving || rankedCategories.length === 0}
+                onClick={prepareResultsDraft}
+                disabled={loading || saving || Boolean(dataLoadError) || rankedCategories.length === 0 || incompleteRegistrationCount > 0 || unresolvedTieCategoryCount > 0}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary-500 text-white text-sm font-600 hover:bg-primary-600 transition-all disabled:opacity-60"
               >
                 {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                Publier les résultats officiels
+                Enregistrer le brouillon des résultats
               </button>
             </div>
+            {unresolvedTieCategoryCount > 0 && (
+              <p className="text-sm text-amber-800 text-right">
+                {unresolvedTieCategoryCount} catégorie(s) avec égalité : le brouillon reste bloqué tant qu’un départage officiel n’est pas effectué.
+              </p>
+            )}
           </div>
         )}
       </div>

@@ -29,6 +29,7 @@ export const PROTECTED_ROUTES = [
   '/match-result-entry',
   '/staff-kyorugi-scoring',
   '/staff-live-match-results',
+  '/poomsae-judge-assignments',
   '/referee-dashboard',
   '/referee-assignment',
   '/tatami-scoring',

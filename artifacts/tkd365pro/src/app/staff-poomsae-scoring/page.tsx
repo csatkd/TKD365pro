@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Star, Save, CheckCircle2, Loader2, Wifi, WifiOff, ChevronDown, Plus, Minus, Users, RefreshCw, Trophy, Eye, Search, Filter, Clock, Zap,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -18,6 +19,7 @@ interface PoomsaeReg {
   id: string;
   competition_id: string;
   athlete_name: string;
+  pair_partner_name: string;
   team_name: string;
   club_name: string;
   registrant_type: string;
@@ -47,8 +49,31 @@ interface SavedScore {
   deductions: number;
   judge_notes: string;
   is_locked: boolean;
+  entered_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+interface JudgeAssignment {
+  judge_number: number;
+  tatami_label: string;
+}
+
+interface PoomsaePairingAssignment {
+  format: string;
+  round_number: number;
+  tatami: string | null;
+  athlete1_registration_id: string | null;
+  athlete2_registration_id: string | null;
+  is_bye: boolean;
+  status: string;
+}
+
+interface RoundAggregate {
+  registration_id: string;
+  round_number: number;
+  round_total: number;
+  is_finalized: boolean;
 }
 
 interface LiveEntry {
@@ -176,6 +201,7 @@ function ScoreboardRow({ entry, rank }: { entry: LiveEntry; rank: number }) {
 export default function StaffPoomsaeScoringPage() {
   const supabase = createClient();
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
 
   // ── State ──────────────────────────────────────────────────────────────────
@@ -183,6 +209,9 @@ export default function StaffPoomsaeScoringPage() {
   const [selectedCompId, setSelectedCompId] = useState('');
   const [registrations, setRegistrations] = useState<PoomsaeReg[]>([]);
   const [filteredRegs, setFilteredRegs] = useState<PoomsaeReg[]>([]);
+  const [judgeAssignments, setJudgeAssignments] = useState<JudgeAssignment[]>([]);
+  const [pairings, setPairings] = useState<PoomsaePairingAssignment[]>([]);
+  const [roundAggregates, setRoundAggregates] = useState<RoundAggregate[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegId, setSelectedRegId] = useState('');
   const [selectedReg, setSelectedReg] = useState<PoomsaeReg | null>(null);
@@ -203,8 +232,26 @@ export default function StaffPoomsaeScoringPage() {
   );
 
   const existingScore = useMemo(() =>
-    savedScores.find(s => s.registration_id === selectedRegId && s.round_number === activeRound),
-    [savedScores, selectedRegId, activeRound]
+    savedScores.find(s =>
+      s.registration_id === selectedRegId &&
+      s.round_number === activeRound &&
+      s.entered_by === user?.id
+    ),
+    [savedScores, selectedRegId, activeRound, user?.id]
+  );
+
+  const selectedTatami = useMemo(() => {
+    const selectedPairing = pairings.find(pairing =>
+      pairing.round_number === activeRound &&
+      (!pairing.is_bye || (pairing.format === 'round_robin' && !pairing.athlete2_registration_id && pairing.status !== 'completed')) &&
+      (pairing.athlete1_registration_id === selectedRegId ||
+        pairing.athlete2_registration_id === selectedRegId)
+    );
+    return selectedPairing?.tatami?.trim() || '';
+  }, [pairings, activeRound, selectedRegId]);
+  const assignedJudgeNumber = useMemo(
+    () => judgeAssignments.find(assignment => assignment.tatami_label === selectedTatami)?.judge_number ?? null,
+    [judgeAssignments, selectedTatami],
   );
 
   // ── Load competitions ──────────────────────────────────────────────────────
@@ -221,93 +268,125 @@ export default function StaffPoomsaeScoringPage() {
 
   // ── Load registrations ─────────────────────────────────────────────────────
   useEffect(() => {
-    if (!selectedCompId) { setRegistrations([]); setFilteredRegs([]); return; }
+    if (!selectedCompId || !user?.id) {
+      setRegistrations([]);
+      setFilteredRegs([]);
+      setJudgeAssignments([]);
+      setPairings([]);
+      return;
+    }
     (async () => {
       setLoading(true);
-      const { data } = await supabase
-        .from('poomsae_registrations')
-        .select('id, competition_id, athlete_name, team_name, club_name, registrant_type, belt_grade, age_category, poomsae_pattern, registration_status')
-        .eq('competition_id', selectedCompId)
-        .in('registration_status', ['approved', 'confirmed', 'registered'])
-        .order('athlete_name');
-      setRegistrations(data || []);
-      setFilteredRegs(data || []);
+      const [registrationResult, assignmentResult, pairingResult] = await Promise.all([
+        supabase
+          .from('poomsae_registrations')
+          .select('id, competition_id, athlete_name, pair_partner_name, team_name, club_name, registrant_type, belt_grade, age_category, poomsae_pattern, registration_status')
+          .eq('competition_id', selectedCompId)
+          .eq('registration_status', 'approved')
+          .order('athlete_name'),
+        supabase
+          .from('poomsae_judge_assignments')
+          .select('judge_number, tatami_label')
+          .eq('competition_id', selectedCompId)
+          .eq('judge_id', user.id),
+        supabase
+          .from('poomsae_match_pairings')
+          .select('format, round_number, tatami, athlete1_registration_id, athlete2_registration_id, is_bye, status')
+          .eq('competition_id', selectedCompId),
+      ]);
+      if (registrationResult.error || assignmentResult.error || pairingResult.error) {
+        addToast(
+          registrationResult.error?.message || assignmentResult.error?.message || pairingResult.error?.message || 'Impossible de charger les données de notation',
+          'error',
+        );
+      }
+      const registrationData = (registrationResult.data || []).map((registration: PoomsaeReg) => ({
+        ...registration,
+        athlete_name: registration.registrant_type === 'team'
+          ? registration.team_name || registration.athlete_name
+          : registration.registrant_type === 'pair'
+            ? [registration.athlete_name, registration.pair_partner_name].filter(Boolean).join(' / ')
+            : registration.athlete_name,
+      }));
+      setRegistrations(registrationData);
+      setJudgeAssignments(assignmentResult.data || []);
+      setPairings(pairingResult.data || []);
+      setFilteredRegs(registrationData);
       setLoading(false);
     })();
-  }, [selectedCompId]);
+  }, [selectedCompId, user?.id]);
 
   // ── Filter registrations ───────────────────────────────────────────────────
   useEffect(() => {
-    if (!searchQuery.trim()) { setFilteredRegs(registrations); return; }
+    const assignedTatamis = new Set(judgeAssignments.map(assignment => assignment.tatami_label));
+    const assignedRegistrationIds = new Set(
+      pairings
+        .filter(pairing =>
+          pairing.round_number === activeRound &&
+          pairing.tatami &&
+          assignedTatamis.has(pairing.tatami.trim()) &&
+          (!pairing.is_bye || (pairing.format === 'round_robin' && !pairing.athlete2_registration_id && pairing.status !== 'completed'))
+        )
+        .flatMap(pairing => [pairing.athlete1_registration_id, pairing.athlete2_registration_id])
+        .filter((id): id is string => Boolean(id)),
+    );
+    const eligibleRegistrations = registrations.filter(registration => assignedRegistrationIds.has(registration.id));
+    if (!searchQuery.trim()) { setFilteredRegs(eligibleRegistrations); return; }
     const q = searchQuery.toLowerCase();
-    setFilteredRegs(registrations.filter(r =>
+    setFilteredRegs(eligibleRegistrations.filter(r =>
       r.athlete_name?.toLowerCase().includes(q) ||
       r.belt_grade?.toLowerCase().includes(q) ||
       r.age_category?.toLowerCase().includes(q) ||
       r.club_name?.toLowerCase().includes(q)
     ));
-  }, [searchQuery, registrations]);
+  }, [searchQuery, registrations, judgeAssignments, pairings, activeRound]);
 
   // ── Load saved scores for competition ─────────────────────────────────────
   const loadSavedScores = useCallback(async () => {
-    if (!selectedCompId) return;
+    if (!selectedCompId || !user?.id) return;
     const regIds = registrations.map(r => r.id);
-    if (!regIds.length) return;
-    const { data } = await supabase
-      .from('poomsae_judge_scores')
-      .select('*')
-      .in('registration_id', regIds);
-    if (data) setSavedScores(data);
-  }, [selectedCompId, registrations]);
+    if (!regIds.length) {
+      setSavedScores([]);
+      setRoundAggregates([]);
+      return;
+    }
+    const [scoresResult, aggregateResult] = await Promise.all([
+      supabase.from('poomsae_judge_scores').select('*').in('registration_id', regIds).eq('entered_by', user.id),
+      supabase.from('poomsae_round_aggregates')
+        .select('registration_id, round_number, round_total, is_finalized')
+        .eq('competition_id', selectedCompId),
+    ]);
+    if (scoresResult.error) addToast(scoresResult.error.message, 'error');
+    if (aggregateResult.error) addToast(aggregateResult.error.message, 'error');
+    setSavedScores(scoresResult.data || []);
+    setRoundAggregates(aggregateResult.data || []);
+  }, [selectedCompId, registrations, user?.id]);
 
   useEffect(() => { loadSavedScores(); }, [loadSavedScores]);
 
   // ── Build live scoreboard ──────────────────────────────────────────────────
   useEffect(() => {
-    if (!registrations.length || !savedScores.length) { setLiveBoard([]); return; }
+    if (!registrations.length || !roundAggregates.length) { setLiveBoard([]); return; }
     const board: LiveEntry[] = [];
     for (const reg of registrations) {
-      const regScores = savedScores.filter(s => s.registration_id === reg.id);
-      if (!regScores.length) continue;
-      // Best round total
-      const byRound: Record<number, SavedScore[]> = {};
-      for (const s of regScores) {
-        if (!byRound[s.round_number]) byRound[s.round_number] = [];
-        byRound[s.round_number].push(s);
-      }
-      let bestTotal = 0;
-      let bestRound = 1;
-      let bestTech = 0, bestPres = 0, bestAcc = 0;
-      let bestSavedAt = '';
-      for (const [rn, rScores] of Object.entries(byRound)) {
-        const tech = rScores.reduce((s, x) => s + (x.technique_quality || 0), 0);
-        const pres = rScores.reduce((s, x) => s + (x.score_presentation || 0), 0);
-        const acc  = rScores.reduce((s, x) => s + (x.score_accuracy || 0), 0);
-        const ded  = rScores.reduce((s, x) => s + 0, 0);
-        const tot  = tech + pres + acc - ded;
-        if (tot > bestTotal) {
-          bestTotal = tot;
-          bestRound = parseInt(rn);
-          bestTech = tech;
-          bestPres = pres;
-          bestAcc = acc;
-          bestSavedAt = rScores[rScores.length - 1]?.updated_at || rScores[rScores.length - 1]?.created_at || '';
-        }
-      }
+      const finalized = roundAggregates
+        .filter(aggregate => aggregate.registration_id === reg.id && aggregate.is_finalized)
+        .sort((a, b) => b.round_number - a.round_number)[0];
+      if (!finalized) continue;
       board.push({
         reg_id: reg.id,
         athlete_name: reg.athlete_name || reg.team_name || 'Athlète',
-        total: parseFloat(bestTotal.toFixed(2)),
-        technique: parseFloat(bestTech.toFixed(2)),
-        presentation: parseFloat(bestPres.toFixed(2)),
-        accuracy: parseFloat(bestAcc.toFixed(2)),
-        round: bestRound,
-        saved_at: bestSavedAt,
+        total: parseFloat(finalized.round_total.toFixed(2)),
+        technique: 0,
+        presentation: 0,
+        accuracy: 0,
+        round: finalized.round_number,
+        saved_at: '',
       });
     }
     board.sort((a, b) => b.total - a.total);
     setLiveBoard(board);
-  }, [savedScores, registrations]);
+  }, [roundAggregates, registrations]);
 
   // ── Select competitor ──────────────────────────────────────────────────────
   const selectReg = useCallback((reg: PoomsaeReg) => {
@@ -320,7 +399,7 @@ export default function StaffPoomsaeScoringPage() {
         technique: existing.technique_quality || 0,
         presentation: existing.score_presentation || 0,
         accuracy: existing.score_accuracy || 0,
-        deductions: 0,
+        deductions: existing.deductions || 0,
         notes: existing.judge_notes || '',
       });
     } else {
@@ -337,7 +416,7 @@ export default function StaffPoomsaeScoringPage() {
         technique: existing.technique_quality || 0,
         presentation: existing.score_presentation || 0,
         accuracy: existing.score_accuracy || 0,
-        deductions: 0,
+        deductions: existing.deductions || 0,
         notes: existing.judge_notes || '',
       });
     } else {
@@ -377,7 +456,7 @@ export default function StaffPoomsaeScoringPage() {
         registration_id: selectedRegId,
         round_number: activeRound,
         round_label: ROUNDS.find(r => r.number === activeRound)?.label || '',
-        judge_number: 1,
+        judge_number: assignedJudgeNumber,
         judge_name: staffName,
         score_accuracy: score.accuracy,
         score_presentation: score.presentation,
@@ -388,6 +467,10 @@ export default function StaffPoomsaeScoringPage() {
         is_locked: false,
         updated_at: new Date().toISOString(),
       };
+
+      if (!assignedJudgeNumber) {
+        throw new Error('Aucun numéro de juge officiel ne vous est affecté sur le tatami de cet athlète.');
+      }
 
       if (existingScore?.id) {
         const { error } = await supabase
@@ -415,6 +498,11 @@ export default function StaffPoomsaeScoringPage() {
   // ── Helpers ────────────────────────────────────────────────────────────────
   const hasScoreForRound = (regId: string, round: number) =>
     savedScores.some(s => s.registration_id === regId && s.round_number === round);
+
+  if (guardLoading) {
+    return <div className="min-h-screen bg-slate-50 px-4 py-12 text-center text-sm text-slate-500">Vérification des autorisations…</div>;
+  }
+  if (!isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -477,6 +565,19 @@ export default function StaffPoomsaeScoringPage() {
 
           {selectedCompId && (
             <>
+              <div className="flex flex-col gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between">
+                <span>
+                  {assignedJudgeNumber
+                    ? `Vous êtes officiellement affecté(e) comme juge ${assignedJudgeNumber} sur ${selectedTatami}.`
+                    : 'Vous n’avez pas encore d’affectation de juge pour ce tatami et ce tour.'}
+                </span>
+                {assignedJudgeNumber && (
+                  <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-800">
+                    Place {assignedJudgeNumber}/5
+                  </span>
+                )}
+              </div>
+
               {/* Round selector */}
               <div className="bg-white rounded-2xl border border-slate-200 p-5">
                 <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Tour</label>
@@ -659,7 +760,7 @@ export default function StaffPoomsaeScoringPage() {
                     {/* Save button */}
                     <button
                       onClick={handleSave}
-                      disabled={saving}
+                      disabled={saving || !assignedJudgeNumber}
                       className="w-full flex items-center justify-center gap-2 py-3.5 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
                     >
                       {saving ? (

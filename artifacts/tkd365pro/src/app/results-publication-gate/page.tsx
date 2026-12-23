@@ -29,6 +29,7 @@ interface Competition {
 interface FinalResult {
   id: string;
   competition_id: string;
+  registration_id?: string | null;
   category_name: string;
   event_type: string;
   athlete_name: string;
@@ -342,10 +343,15 @@ export default function ResultsPublicationGatePage() {
     setResults([]);
     setActiveComp(null);
     try {
-      const [resultsRes, compRes] = await Promise.all([
+      const [resultsRes, poomsaeResultsRes, compRes] = await Promise.all([
         supabase
           .from('competition_final_results')
           .select('id, competition_id, category_name, event_type, athlete_name, athlete_club, final_rank, medal, total_score, notes')
+          .eq('competition_id', compId)
+          .order('final_rank', { ascending: true }),
+        supabase
+          .from('poomsae_final_results')
+          .select('id, competition_id, category_name, athlete_name, athlete_club, final_rank, medal, total_score, notes')
           .eq('competition_id', compId)
           .order('final_rank', { ascending: true }),
         supabase
@@ -354,9 +360,20 @@ export default function ResultsPublicationGatePage() {
           .eq('id', compId)
           .single(),
       ]);
-      setResults(resultsRes.data ?? []);
-      if (resultsRes.error) {
-        addToast(`Impossible de charger les résultats : ${resultsRes.error.message}`, 'error');
+      const resultsError = resultsRes.error || poomsaeResultsRes.error;
+      if (resultsError) {
+        setResults([]);
+        addToast(`Impossible de charger les résultats : ${resultsError.message}`, 'error');
+      } else {
+        const genericResults = (resultsRes.data ?? []).filter(
+          (result: FinalResult) => result.event_type?.toLowerCase() !== 'poomsae',
+        );
+        const poomsaeResults = (poomsaeResultsRes.data ?? []).map((result: any) => ({
+          ...result,
+          id: `poomsae-${result.id}`,
+          event_type: 'Poomsae',
+        }));
+        setResults([...genericResults, ...poomsaeResults]);
       }
       if (compRes.data) setActiveComp(compRes.data);
       const { data: workflowState, error: workflowError } = await supabase
@@ -511,6 +528,7 @@ export default function ResultsPublicationGatePage() {
     try {
       // Build athlete list from results (all athletes with a medal or rank)
       const athletes = results.map(r => ({
+        registrationId: r.registration_id,
         athleteName: r.athlete_name,
         athleteEmail: undefined as string | undefined, // email not in final_results; will be skipped if missing
         athleteClub: r.athlete_club,
@@ -524,6 +542,22 @@ export default function ResultsPublicationGatePage() {
       // Try to enrich with emails from athlete_competition_entries or user_profiles
       const enrichedAthletes = await Promise.all(
         athletes.map(async (a) => {
+          if (a.registrationId) {
+            const { data: registration } = await supabase
+              .from('poomsae_registrations')
+              .select('submitted_by')
+              .eq('id', a.registrationId)
+              .maybeSingle();
+            if (registration?.submitted_by) {
+              const { data: profileData } = await supabase
+                .from('user_profiles')
+                .select('email')
+                .eq('id', registration.submitted_by)
+                .maybeSingle();
+              if (profileData?.email) return { ...a, athleteEmail: profileData.email };
+            }
+          }
+
           // Look up email by athlete name in athlete_competition_entries
           const { data: entryData } = await supabase
             .from('athlete_competition_entries')

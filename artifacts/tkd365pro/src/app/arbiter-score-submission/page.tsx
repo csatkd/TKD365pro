@@ -1208,53 +1208,12 @@ export default function ArbiterScoreSubmissionPage() {
   }, [isOnline, user?.id, queuedSlotScores.length]);
 
   // Submit Poomsae
-  const handlePoomsaeSubmit = async (scores: PoomsaeAthleteScore[]) => {
-    if (!isOnline) {
-      addToast({ type: 'error', message: 'Cette saisie Poomsae ne peut pas être envoyée hors ligne ici. Utilisez la file de saisie scores, qui conserve les actions localement.' });
-      return;
-    }
-    setSaving(true);
-    // Create a bout record first
-    const boutPayload = {
-      competition_id: selectedComp || null,
-      bout_type: 'poomsae',
-      bout_status: 'completed',
-      tatami_number: selectedSlot?.tatami_number ?? 1,
-      category_name: selectedSlot?.category_name ?? null,
-      round_name: selectedSlot?.round_name ?? null,
-      red_athlete_name: scores[0]?.athlete_name ?? null,
-      blue_athlete_name: scores[1]?.athlete_name ?? null,
-      red_score: Math.round((scores[0]?.accuracy ?? 0) + (scores[0]?.presentation ?? 0) - (scores[0]?.deduction ?? 0)),
-      blue_score: Math.round((scores[1]?.accuracy ?? 0) + (scores[1]?.presentation ?? 0) - (scores[1]?.deduction ?? 0)),
-      red_gam_jeom: 0, blue_gam_jeom: 0,
-      winner: 'none' as BoutWinner,
-      referee_name: profile?.fullName ?? user?.email ?? null,
-      ended_at: new Date().toISOString(),
-    };
-    const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
-    if (boutError) { setSaving(false); addToast({ type: 'error', message: boutError.message }); return; }
-
-    // Insert poomsae scores
-    const poomsaeRows = scores.map(s => ({
-      bout_id: boutData.id,
-      athlete_name: s.athlete_name,
-      athlete_club: s.club || null,
-      poomsae_name: s.poomsae_name || null,
-      accuracy_score: s.accuracy,
-      presentation_score: s.presentation,
-      deduction: s.deduction,
-      final_score: s.accuracy + s.presentation - s.deduction,
-      judge_name: profile?.fullName ?? user?.email ?? null,
-    }));
-    const { error: scoresError } = await supabase.from('referee_poomsae_scores').insert(poomsaeRows);
-    setSaving(false);
-    if (scoresError) { addToast({ type: 'error', message: scoresError.message }); return; }
-    setSubmittedCount(c => c + scores.length);
-    addToast({ type: 'success', message: `✅ ${scores.length} score(s) Poomsae soumis` });
-    if (selectedSlot?.id) {
-      await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
-      fetchSlots();
-    }
+  const handlePoomsaeSubmit = async (_scores: PoomsaeAthleteScore[]) => {
+    addToast({
+      type: 'error',
+      message: 'La notation Poomsae doit passer par les cinq juges affectés. Ouverture de la saisie officielle.',
+    });
+    window.location.assign('/staff-poomsae-scoring');
   };
 
   // Submit Casse

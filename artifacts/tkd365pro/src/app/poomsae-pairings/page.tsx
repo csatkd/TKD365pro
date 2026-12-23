@@ -46,9 +46,11 @@ interface PoomsaePairing {
   format: PoomsaeFormat;
   round_number: number;
   match_number: number;
+  athlete1_registration_id: string | null;
   athlete1_name: string;
   athlete1_license: string;
   athlete1_club: string;
+  athlete2_registration_id: string | null;
   athlete2_name: string;
   athlete2_license: string;
   athlete2_club: string;
@@ -162,9 +164,11 @@ function generateRoundRobin(
         format: 'round_robin',
         round_number: r + 1,
         match_number: matchNum++,
+        athlete1_registration_id: real1.id === 'bye' ? null : real1.id,
         athlete1_name: real1.athlete_name,
         athlete1_license: real1.athlete_license,
         athlete1_club: real1.club || '',
+        athlete2_registration_id: isBye ? null : real2.id,
         athlete2_name: isBye ? 'BYE' : real2.athlete_name,
         athlete2_license: isBye ? '' : real2.athlete_license,
         athlete2_club: isBye ? '' : (real2.club || ''),
@@ -224,9 +228,11 @@ function generateKnockout(
         format: 'knockout',
         round_number: round,
         match_number: matchNum++,
+        athlete1_registration_id: athletes.some(athlete => athlete.id === real1.id) ? real1.id : null,
         athlete1_name: real1.athlete_name,
         athlete1_license: real1.athlete_license,
         athlete1_club: real1.club || '',
+        athlete2_registration_id: isBye || !athletes.some(athlete => athlete.id === real2.id) ? null : real2.id,
         athlete2_name: isBye ? 'BYE' : real2.athlete_name,
         athlete2_license: isBye ? '' : real2.athlete_license,
         athlete2_club: isBye ? '' : (real2.club || ''),
@@ -284,9 +290,11 @@ function generateDoubleElimination(
       format: 'double_elimination',
       round_number: round,
       match_number: matchNum++,
+      athlete1_registration_id: athletes.some(athlete => athlete.id === real1.id) ? real1.id : null,
       athlete1_name: real1.athlete_name,
       athlete1_license: real1.athlete_license,
       athlete1_club: real1.club || '',
+      athlete2_registration_id: isBye || !athletes.some(athlete => athlete.id === real2.id) ? null : real2.id,
       athlete2_name: isBye ? 'BYE' : real2.athlete_name,
       athlete2_license: isBye ? '' : real2.athlete_license,
       athlete2_club: isBye ? '' : (real2.club || ''),
@@ -421,7 +429,7 @@ export default function PoomsaePairingsPage() {
     try {
       const { data: regs } = await supabase
         .from('poomsae_registrations')
-        .select('id, athlete_name, athlete_license, belt_grade, age_category, athlete_gender, club_name')
+        .select('id, registrant_type, athlete_name, athlete_license, pair_partner_name, pair_partner_license, team_name, belt_grade, age_category, athlete_gender, club_name')
         .eq('competition_id', selectedComp)
         .eq('registration_status', 'approved');
 
@@ -435,12 +443,18 @@ export default function PoomsaePairingsPage() {
 
       const athletes: PoomsaeAthlete[] = (regs || []).map((r: any) => ({
         id: r.id,
-        athlete_name: r.athlete_name,
-        athlete_license: r.athlete_license || '',
+        athlete_name: r.registrant_type === 'team'
+          ? r.team_name || r.athlete_name
+          : r.registrant_type === 'pair'
+            ? [r.athlete_name, r.pair_partner_name].filter(Boolean).join(' / ')
+            : r.athlete_name,
+        athlete_license: r.registrant_type === 'pair'
+          ? [r.athlete_license, r.pair_partner_license].filter(Boolean).join(' / ')
+          : r.athlete_license || '',
         belt_grade: r.belt_grade || '',
         age_category: r.age_category || '',
         gender: r.athlete_gender || 'H',
-        performance_type: r.performance_type || 'solo',
+        performance_type: r.registrant_type === 'pair' ? 'paire' : r.registrant_type === 'team' ? 'equipe' : 'solo',
         club: r.club_name || '',
       }));
 
@@ -482,7 +496,39 @@ export default function PoomsaePairingsPage() {
       const allNew: Omit<PoomsaePairing, 'id'>[] = [];
 
       categories.forEach(cat => {
-        if (cat.athletes.length < 2) return;
+        if (cat.athletes.length === 0) return;
+        if (cat.athletes.length === 1) {
+          const athlete = cat.athletes[0];
+          const soloTime = new Date(base.getTime() + allNew.length * (durationMin + 2) * 60000);
+          allNew.push({
+            competition_id: selectedComp,
+            belt_grade: cat.belt_grade,
+            age_category: cat.age_category,
+            gender: cat.gender,
+            performance_type: cat.performance_type,
+            format: 'round_robin',
+            round_number: 1,
+            match_number: allNew.length + 1,
+            athlete1_registration_id: athlete.id,
+            athlete1_name: athlete.athlete_name,
+            athlete1_license: athlete.athlete_license,
+            athlete1_club: athlete.club || '',
+            athlete2_registration_id: null,
+            athlete2_name: 'Passage individuel',
+            athlete2_license: '',
+            athlete2_club: '',
+            is_bye: true,
+            tatami: defaultTatami,
+            time_slot: soloTime.toISOString(),
+            duration_minutes: durationMin,
+            status: 'pending',
+            winner_name: '',
+            score_athlete1: '',
+            score_athlete2: '',
+            notes: 'Passage individuel sans adversaire',
+          });
+          return;
+        }
         let generated: Omit<PoomsaePairing, 'id'>[] = [];
         if (format === 'round_robin') generated = generateRoundRobin(cat.athletes, selectedComp, defaultTatami, base, durationMin);
         else if (format === 'knockout') generated = generateKnockout(cat.athletes, selectedComp, defaultTatami, base, durationMin);
@@ -495,10 +541,11 @@ export default function PoomsaePairingsPage() {
         return;
       }
 
-      await supabase.from('poomsae_match_pairings').delete().eq('competition_id', selectedComp);
-
       const insertData = allNew.map(({ bracket_side, ...rest }) => ({ ...rest, bracket_side: bracket_side ?? null }));
-      const { error } = await supabase.from('poomsae_match_pairings').insert(insertData);
+      const { error } = await supabase.rpc('replace_poomsae_match_pairings', {
+        p_competition_id: selectedComp,
+        p_pairings: insertData,
+      });
       if (error) throw error;
 
       showToast(`${allNew.length} appariements Poomsae générés avec succès`, 'success');
@@ -538,7 +585,14 @@ export default function PoomsaePairingsPage() {
   const deleteAll = async () => {
     if (!selectedComp) return;
     if (!confirm('Supprimer tous les appariements Poomsae de cette compétition ?')) return;
-    await supabase.from('poomsae_match_pairings').delete().eq('competition_id', selectedComp);
+    const { error } = await supabase.rpc('replace_poomsae_match_pairings', {
+      p_competition_id: selectedComp,
+      p_pairings: [],
+    });
+    if (error) {
+      showToast(error.message || 'Impossible de supprimer les appariements', 'error');
+      return;
+    }
     showToast('Appariements supprimés', 'success');
     await loadPairings();
   };
@@ -694,6 +748,13 @@ export default function PoomsaePairingsPage() {
 
           {/* Actions */}
           <div className="flex flex-wrap gap-3 pt-1">
+            <a
+              href="/poomsae-judge-assignments"
+              className="flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              <Users size={16} />
+              Affecter les juges
+            </a>
             <button
               onClick={handleGenerate}
               disabled={generating || !selectedComp}
