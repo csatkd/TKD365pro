@@ -393,9 +393,15 @@ export default function LoginForm() {
   };
 
   return (
-    <div suppressHydrationWarning className="flex-1 flex flex-col justify-center items-center bg-white px-4 sm:px-8 lg:px-14 xl:px-20 py-8 sm:py-12 overflow-y-auto">
+    <div suppressHydrationWarning className="relative isolate flex-1 flex flex-col justify-center items-center bg-white px-4 sm:px-8 lg:px-14 xl:px-20 py-8 sm:py-12 overflow-y-auto">
+      <img
+        src="/assets/images/taekwondo-front-split-watermark.png"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 h-full w-[78%] max-w-[620px] object-contain object-center opacity-[0.075] grayscale select-none"
+      />
       {!mounted ? null : (
-      <div className="w-full max-w-md">
+      <div className="relative z-10 w-full max-w-md">
         {/* Header */}
         <div className="mb-6 sm:mb-8">
           <h2 className="text-xl sm:text-2xl font-800 text-navy-900">
