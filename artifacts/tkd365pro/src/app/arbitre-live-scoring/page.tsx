@@ -918,6 +918,7 @@ export default function ArbitreLiveScoringPage() {
   const [pendingCount, setPendingCount] = useState(0);
   const [queuedScores, setQueuedScores] = useState<QueuedScore[]>([]);
   const [archivingConflictId, setArchivingConflictId] = useState<string | null>(null);
+  const [scoreConflictArchiveUnavailable, setScoreConflictArchiveUnavailable] = useState(false);
   const queueSummary = useMemo(() => summarizeOfflineScoreQueue(queuedScores), [queuedScores]);
   const [localScoreDrafts, setLocalScoreDrafts] = useState<StoredScoreDraft[]>([]);
   const [scoreDraftListError, setScoreDraftListError] = useState('');
@@ -1642,6 +1643,12 @@ export default function ArbitreLiveScoringPage() {
             )}
           </div>
         )}
+        {scoreConflictArchiveUnavailable && queueSummary.conflict > 0 && (
+          <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="font-bold">L’historique serveur n’est pas encore activé.</p>
+            <p className="mt-1">Les conflits restent conservés sur cet appareil et ne seront pas renvoyés. Actualisez cet écran après l’activation pour réessayer.</p>
+          </div>
+        )}
         {queuedScores.length > 0 && (
           <div className="space-y-2">
             {queuedScores.map((item) => {
@@ -1672,7 +1679,7 @@ export default function ArbitreLiveScoringPage() {
                         </p>
                         <button
                           type="button"
-                          disabled={archivingConflictId === item.id || !isOnline}
+                          disabled={archivingConflictId === item.id || !isOnline || scoreConflictArchiveUnavailable}
                           onClick={async () => {
                             if (!user?.id) return;
                             if (!isOnline) {
@@ -1701,6 +1708,9 @@ export default function ArbitreLiveScoringPage() {
                               });
                               const result = await response.json().catch(() => null);
                               if (!response.ok || !result?.success) {
+                                if (response.status === 503 && typeof result?.error === 'string' && result.error.includes('migration Supabase')) {
+                                  setScoreConflictArchiveUnavailable(true);
+                                }
                                 throw new Error(result?.error || 'Impossible d’enregistrer la trace serveur.');
                               }
                               serverAuditRecorded = true;
@@ -1729,7 +1739,13 @@ export default function ArbitreLiveScoringPage() {
                           }}
                           className="min-h-10 rounded-lg border border-red-300 bg-white px-3 py-2 text-[11px] font-bold text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {archivingConflictId === item.id ? 'Enregistrement…' : isOnline ? 'Archiver après vérification' : 'Connexion requise pour archiver'}
+                          {archivingConflictId === item.id
+                            ? 'Enregistrement…'
+                            : scoreConflictArchiveUnavailable
+                              ? 'Historique serveur indisponible'
+                              : isOnline
+                                ? 'Archiver après vérification'
+                                : 'Connexion requise pour archiver'}
                         </button>
                       </div>
                     )}
