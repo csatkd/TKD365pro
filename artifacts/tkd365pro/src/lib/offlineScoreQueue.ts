@@ -15,6 +15,33 @@ export interface QueuedScore {
   errorMessage?: string;
 }
 
+export interface OfflineScoreQueueSummary {
+  pending: number;
+  syncing: number;
+  failed: number;
+  conflict: number;
+  synced: number;
+  retryable: number;
+  unresolved: number;
+}
+
+export function summarizeOfflineScoreQueue(queue: QueuedScore[]): OfflineScoreQueueSummary {
+  const summary: OfflineScoreQueueSummary = {
+    pending: 0,
+    syncing: 0,
+    failed: 0,
+    conflict: 0,
+    synced: 0,
+    retryable: 0,
+    unresolved: 0,
+  };
+
+  for (const item of queue) summary[item.status] += 1;
+  summary.retryable = summary.pending + summary.failed;
+  summary.unresolved = summary.retryable + summary.syncing + summary.conflict;
+  return summary;
+}
+
 export function createOfflineActionId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {

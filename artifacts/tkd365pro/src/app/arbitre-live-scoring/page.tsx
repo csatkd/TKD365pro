@@ -12,6 +12,7 @@ import {
   enqueueScore, getQueue, updateQueuedScore, clearSyncedScores, cachePairings, readCachedPairingsRecord,
   cacheCompetitions, readCachedCompetitions, isNetworkError, createOfflineActionId,
   hasUnassignedLegacyScoreQueue, adoptUnassignedLegacyScoreQueue, OfflineScoreConflictError, QueuedScore,
+  summarizeOfflineScoreQueue,
 } from '@/lib/offlineScoreQueue';
 import { useScoreDraft, type ScoreDraftRecovery } from '@/hooks/useScoreDraft';
 import { getUnsavedWork, useUnsavedWork } from '@/lib/unsavedWorkRegistry';
@@ -916,6 +917,7 @@ export default function ArbitreLiveScoringPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [queuedScores, setQueuedScores] = useState<QueuedScore[]>([]);
+  const queueSummary = useMemo(() => summarizeOfflineScoreQueue(queuedScores), [queuedScores]);
   const [localScoreDrafts, setLocalScoreDrafts] = useState<StoredScoreDraft[]>([]);
   const [scoreDraftListError, setScoreDraftListError] = useState('');
   const [cachedPairingsAt, setCachedPairingsAt] = useState<string | null>(null);
@@ -1615,18 +1617,22 @@ export default function ArbitreLiveScoringPage() {
             {!isOnline ? <CloudOff size={22} className="text-red-500 flex-shrink-0" /> : <UploadCloud size={22} className="text-amber-600 flex-shrink-0" />}
             <div className="flex-1 min-w-0">
               <p className={`text-sm font-bold ${!isOnline ? 'text-red-800' : 'text-amber-800'}`}>
-                {!isOnline ? 'Mode hors ligne actif' : 'Scores en attente d\'envoi'}
+                {!isOnline
+                  ? 'Mode hors ligne actif'
+                  : queueSummary.retryable > 0
+                    ? 'Scores à synchroniser'
+                    : 'Conflits à vérifier'}
               </p>
               <p className={`text-xs ${!isOnline ? 'text-red-600' : 'text-amber-700'}`}>
                 {pendingCount > 0
-                  ? `${pendingCount} action(s) de score conservée(s) sur cet appareil. Les conflits ne sont jamais remplacés automatiquement.`
+                  ? `${pendingCount} action(s) locale(s) non synchronisée(s) : ${queueSummary.retryable} à envoyer ou réessayer, ${queueSummary.conflict} conflit(s) à vérifier. Aucun conflit n’est appliqué automatiquement.`
                   : 'Vous pouvez saisir un score; il sera conservé localement jusqu’au retour du réseau.'}
                 {!isOnline && cachedPairingsAt && (
                   <> Combats mis en cache le {new Date(cachedPairingsAt).toLocaleString('fr-FR')}{Date.now() - Date.parse(cachedPairingsAt) > 24 * 60 * 60 * 1000 ? ' (copie ancienne)' : ''}.</>
                 )}
               </p>
             </div>
-            {pendingCount > 0 && (
+            {queueSummary.retryable > 0 && (
               <button onClick={() => syncQueue(true)} disabled={syncing || !isOnline}
                 className="min-h-[48px] px-4 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold flex items-center gap-2 disabled:opacity-50 touch-manipulation select-none flex-shrink-0">
                 <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
@@ -1657,6 +1663,32 @@ export default function ArbitreLiveScoringPage() {
                       {new Date(item.createdAt).toLocaleString('fr-FR')} · compétition {item.competitionId}
                     </p>
                     {item.errorMessage && <p className="mt-1 text-[11px] text-red-700">{item.errorMessage}</p>}
+                    {item.status === 'conflict' && (
+                      <p className="mt-1 text-[11px] font-semibold text-red-800">
+                        Comparez ce score avec le résultat officiel. Il ne sera pas renvoyé automatiquement.
+                      </p>
+                    )}
+                    <details className="mt-2">
+                      <summary className="cursor-pointer text-[11px] font-semibold text-blue-800">
+                        Inspecter le score local conservé
+                      </summary>
+                      <div className="mt-2 space-y-2">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase text-slate-500">Saisie conservée</p>
+                          <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-[10px] text-slate-700">
+                            {JSON.stringify(item.payload, null, 2)}
+                          </pre>
+                        </div>
+                        {pairing && (
+                          <div>
+                            <p className="text-[10px] font-bold uppercase text-slate-500">Combat au moment de la saisie</p>
+                            <pre className="mt-1 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-[10px] text-slate-700">
+                              {JSON.stringify(pairing, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    </details>
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${status[1]}`}>{status[0]}</span>
                 </div>

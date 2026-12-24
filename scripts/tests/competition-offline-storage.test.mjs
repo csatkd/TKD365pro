@@ -16,6 +16,7 @@ import {
   enqueueScore,
   getQueue,
   readCachedPairings,
+  summarizeOfflineScoreQueue,
   updateQueuedScore,
 } from '../../artifacts/tkd365pro/src/lib/offlineScoreQueue.ts';
 import {
@@ -114,6 +115,26 @@ test('score actions survive a simulated reload and remain isolated by account', 
   assert.equal(reloaded[0].status, 'conflict');
   assert.equal(reloaded[0].payload.red, 4);
   assert.equal(reloaded[0].errorMessage, 'Le résultat serveur a changé.');
+});
+
+test('queue summary separates retryable scores from conflicts needing review', () => {
+  const summary = summarizeOfflineScoreQueue([
+    { status: 'pending' },
+    { status: 'failed' },
+    { status: 'syncing' },
+    { status: 'conflict' },
+    { status: 'synced' },
+  ]);
+
+  assert.deepEqual(summary, {
+    pending: 1,
+    syncing: 1,
+    failed: 1,
+    conflict: 1,
+    synced: 1,
+    retryable: 2,
+    unresolved: 4,
+  });
 });
 
 test('removing cached reference data does not delete unsynced scores', () => {
