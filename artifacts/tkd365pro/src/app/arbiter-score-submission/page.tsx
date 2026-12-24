@@ -11,6 +11,15 @@ import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff,
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 import { clearSyncedSlotScores, enqueueSlotScore, getQueuedSlotScores, updateQueuedSlotScore, type QueuedSlotScore } from '@/lib/offlineSlotScoreQueue';
 import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
+import { useScoreDraft, type ScoreDraftRecovery } from '@/hooks/useScoreDraft';
+import {
+  deleteScoreDraft,
+  listScoreDrafts,
+  subscribeToScoreDrafts,
+  type ScoreDraftDiscipline,
+  type ScoreDraftScope,
+  type StoredScoreDraft,
+} from '@/lib/scoreDraftStore';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type MatchType = 'kyorugi' | 'poomsae' | 'casse';
@@ -235,6 +244,81 @@ function validateCasse(attempt: CasseAttempt): string[] {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
+function scoreDraftScope(
+  userId: string,
+  slot: TatamiSlot | null,
+  discipline: ScoreDraftDiscipline,
+): ScoreDraftScope | null {
+  if (!userId || !slot) return null;
+  return {
+    userId,
+    competitionId: slot.competition_id,
+    slotId: slot.id,
+    discipline,
+    tatamiNumber: slot.tatami_number,
+    categoryName: slot.category_name,
+    roundName: slot.round_name,
+    matchId: slot.match_id,
+  };
+}
+
+function ScoreDraftRecoveryPanel<T>({
+  recovery,
+  storageError,
+  onRestore,
+  onDiscard,
+}: {
+  recovery: ScoreDraftRecovery<T>;
+  storageError: string;
+  onRestore: () => void;
+  onDiscard: () => void;
+}) {
+  if (recovery.status === 'none') return null;
+  const draft = recovery.status === 'available' ? recovery.draft : null;
+  const disciplineLabel = draft?.discipline === 'kyorugi'
+    ? 'Kyorugi'
+    : draft?.discipline === 'poomsae' ? 'Poomsae' : 'Casse';
+
+  return (
+    <section role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+      <h3 className="font-bold">Un brouillon de score a été retrouvé</h3>
+      {draft ? (
+        <p className="mt-1 text-sm">
+          {disciplineLabel} · Tatami {draft.tatamiNumber} · {draft.categoryName} · {draft.roundName}.
+          {' '}Enregistré le {new Date(draft.savedAt).toLocaleString('fr-FR')}.
+        </p>
+      ) : (
+        <p className="mt-1 text-sm">
+          {recovery.status === 'error' ? recovery.message : 'Le brouillon n’est pas disponible.'}
+          {' '}Le contenu n’a pas été supprimé.
+        </p>
+      )}
+      {storageError && <p className="mt-2 text-sm font-medium">{storageError}</p>}
+      <p className="mt-2 text-xs">
+        Ce brouillon reste local : il ne sera ni soumis ni validé automatiquement.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {draft && (
+          <button
+            type="button"
+            onClick={onRestore}
+            className="rounded-lg bg-amber-900 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-950"
+          >
+            Restaurer le brouillon
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onDiscard}
+          className="rounded-lg border border-amber-700 px-3 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-100"
+        >
+          Supprimer le brouillon
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function ScoreBtn({ label, onClick, color, disabled = false, size = 'md' }: {
   label: React.ReactNode; onClick: () => void; color: string; disabled?: boolean; size?: 'sm' | 'md' | 'lg';
 }) {
@@ -269,8 +353,9 @@ function NumInput({ label, value, onChange, min = 0, max, step = 1, disabled }: 
 }
 
 // ─── Kyorugi Panel ────────────────────────────────────────────────────────────
-function KyorugiPanel({ slot, onSubmit, saving }: {
+function KyorugiPanel({ slot, userId, onSubmit, saving }: {
   slot: TatamiSlot | null;
+  userId: string;
   onSubmit: (data: KyorugiState) => Promise<boolean>;
   saving: boolean;
 }) {
@@ -279,7 +364,8 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
   const [showConfirm, setShowConfirm] = useState(false);
   const [autoAlert, setAutoAlert] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  useUnsavedWork('arbiter-score-kyorugi', 'Score Kyorugi non soumis', hasUnsavedScore);
+  const scoreDraft = useScoreDraft(scoreDraftScope(userId, slot, 'kyorugi'), state, hasUnsavedScore);
+  useUnsavedWork('arbiter-score-kyorugi', 'Score Kyorugi non soumis', hasUnsavedScore && !scoreDraft.isPersisted);
 
   // Sync score from strikes
   const syncScore = useCallback((s: KyorugiState): KyorugiState => ({
@@ -324,14 +410,40 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
   const blueName = slot?.blue_athlete || 'Bleu';
   const submitScore = async () => {
     setShowConfirm(false);
-    if (await onSubmit(state)) setHasUnsavedScore(false);
+    if (await onSubmit(state)) {
+      scoreDraft.clearAfterSubmit();
+      setHasUnsavedScore(false);
+    }
   };
 
   const timerColor = state.time_remaining <= 30
     ? 'text-red-600' : state.time_remaining <= 60 ?'text-amber-600' : 'text-slate-800';
 
+  if (scoreDraft.recovery.status !== 'none') {
+    return (
+      <ScoreDraftRecoveryPanel
+        recovery={scoreDraft.recovery}
+        storageError={scoreDraft.storageError}
+        onRestore={() => {
+          if (scoreDraft.recovery.status !== 'available') return;
+          setState({ ...scoreDraft.recovery.draft.value, is_running: false });
+          setHasUnsavedScore(true);
+          scoreDraft.markRestored();
+        }}
+        onDiscard={() => {
+          if (scoreDraft.discard()) setHasUnsavedScore(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {scoreDraft.storageError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          La dernière saisie n’a pas été conservée pour récupération : {scoreDraft.storageError}
+        </div>
+      )}
       {/* Auto-alert banner */}
       {autoAlert && (
         <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-200 rounded-xl">
@@ -520,15 +632,17 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
 }
 
 // ─── Poomsae Panel ────────────────────────────────────────────────────────────
-function PoomsaePanel({ slot, onSubmit, saving }: {
+function PoomsaePanel({ slot, userId, onSubmit, saving }: {
   slot: TatamiSlot | null;
+  userId: string;
   onSubmit: (scores: PoomsaeAthleteScore[]) => Promise<boolean>;
   saving: boolean;
 }) {
   const [athletes, setAthletes] = useState<PoomsaeAthleteScore[]>([defaultPoomsae()]);
   const [hasUnsavedScores, setHasUnsavedScores] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  useUnsavedWork('arbiter-score-poomsae', 'Scores Poomsae non soumis', hasUnsavedScores);
+  const scoreDraft = useScoreDraft(scoreDraftScope(userId, slot, 'poomsae'), athletes, hasUnsavedScores);
+  useUnsavedWork('arbiter-score-poomsae', 'Scores Poomsae non soumis', hasUnsavedScores && !scoreDraft.isPersisted);
 
   const updateAthlete = (idx: number, patch: Partial<PoomsaeAthleteScore>) => {
     setHasUnsavedScores(true);
@@ -546,13 +660,39 @@ function PoomsaePanel({ slot, onSubmit, saving }: {
     });
     if (allErrors.length > 0) { setErrors(allErrors); return; }
     setErrors([]);
-    if (await onSubmit(athletes)) setHasUnsavedScores(false);
+    if (await onSubmit(athletes)) {
+      scoreDraft.clearAfterSubmit();
+      setHasUnsavedScores(false);
+    }
   };
 
   const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white';
 
+  if (scoreDraft.recovery.status !== 'none') {
+    return (
+      <ScoreDraftRecoveryPanel
+        recovery={scoreDraft.recovery}
+        storageError={scoreDraft.storageError}
+        onRestore={() => {
+          if (scoreDraft.recovery.status !== 'available') return;
+          setAthletes(scoreDraft.recovery.draft.value);
+          setHasUnsavedScores(true);
+          scoreDraft.markRestored();
+        }}
+        onDiscard={() => {
+          if (scoreDraft.discard()) setHasUnsavedScores(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {scoreDraft.storageError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          La dernière saisie n’a pas été conservée pour récupération : {scoreDraft.storageError}
+        </div>
+      )}
       {athletes.map((a, idx) => {
         const finalScore = (a.accuracy + a.presentation - a.deduction);
         return (
@@ -635,15 +775,17 @@ function PoomsaePanel({ slot, onSubmit, saving }: {
 }
 
 // ─── Casse Panel ──────────────────────────────────────────────────────────────
-function CassePanel({ slot, onSubmit, saving }: {
+function CassePanel({ slot, userId, onSubmit, saving }: {
   slot: TatamiSlot | null;
+  userId: string;
   onSubmit: (attempts: CasseAttempt[]) => Promise<boolean>;
   saving: boolean;
 }) {
   const [attempts, setAttempts] = useState<CasseAttempt[]>([defaultCasse()]);
   const [hasUnsavedAttempts, setHasUnsavedAttempts] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
-  useUnsavedWork('arbiter-score-casse', 'Score Casse non soumis', hasUnsavedAttempts);
+  const scoreDraft = useScoreDraft(scoreDraftScope(userId, slot, 'casse'), attempts, hasUnsavedAttempts);
+  useUnsavedWork('arbiter-score-casse', 'Score Casse non soumis', hasUnsavedAttempts && !scoreDraft.isPersisted);
 
   const updateAttempt = (idx: number, patch: Partial<CasseAttempt>) => {
     setHasUnsavedAttempts(true);
@@ -661,14 +803,40 @@ function CassePanel({ slot, onSubmit, saving }: {
     });
     if (allErrors.length > 0) { setErrors(allErrors); return; }
     setErrors([]);
-    if (await onSubmit(attempts)) setHasUnsavedAttempts(false);
+    if (await onSubmit(attempts)) {
+      scoreDraft.clearAfterSubmit();
+      setHasUnsavedAttempts(false);
+    }
   };
 
   const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-300 bg-white';
   const selectCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300';
 
+  if (scoreDraft.recovery.status !== 'none') {
+    return (
+      <ScoreDraftRecoveryPanel
+        recovery={scoreDraft.recovery}
+        storageError={scoreDraft.storageError}
+        onRestore={() => {
+          if (scoreDraft.recovery.status !== 'available') return;
+          setAttempts(scoreDraft.recovery.draft.value);
+          setHasUnsavedAttempts(true);
+          scoreDraft.markRestored();
+        }}
+        onDiscard={() => {
+          if (scoreDraft.discard()) setHasUnsavedAttempts(false);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {scoreDraft.storageError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          La dernière saisie n’a pas été conservée pour récupération : {scoreDraft.storageError}
+        </div>
+      )}
       {attempts.map((a, idx) => {
         const totalScore = a.power_score + a.technique_score;
         const successRate = a.boards_attempted > 0 ? Math.round((a.boards_broken / a.boards_attempted) * 100) : 0;
@@ -821,6 +989,9 @@ export default function ArbiterScoreSubmissionPage() {
   const [slotSnapshot, setSlotSnapshot] = useState<{ savedAt: string; stale: boolean } | null>(null);
   const [offlineWarning, setOfflineWarning] = useState('');
   const [queuedSlotScores, setQueuedSlotScores] = useState<QueuedSlotScore<TatamiSlot, KyorugiState>[]>([]);
+  const [localScoreDrafts, setLocalScoreDrafts] = useState<StoredScoreDraft[]>([]);
+  const [unreadableScoreDraftCount, setUnreadableScoreDraftCount] = useState(0);
+  const [scoreDraftListError, setScoreDraftListError] = useState('');
   const [syncingSlotScores, setSyncingSlotScores] = useState(false);
   const syncingSlotScoresRef = useRef(false);
   const realtimeRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -846,6 +1017,32 @@ export default function ArbiterScoreSubmissionPage() {
       setOfflineWarning(error instanceof Error ? error.message : 'Impossible de lire la file locale des scores.');
       setQueuedSlotScores([]);
     }
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setLocalScoreDrafts([]);
+      setUnreadableScoreDraftCount(0);
+      setScoreDraftListError('');
+      return;
+    }
+    const refreshDrafts = () => {
+      try {
+        const result = listScoreDrafts(user.id);
+        setLocalScoreDrafts(result.drafts);
+        setUnreadableScoreDraftCount(result.unreadableCount);
+        setScoreDraftListError('');
+      } catch (error) {
+        setScoreDraftListError(error instanceof Error ? error.message : 'Impossible de lire les brouillons locaux.');
+      }
+    };
+    refreshDrafts();
+    const unsubscribe = subscribeToScoreDrafts(user.id, refreshDrafts);
+    window.addEventListener('storage', refreshDrafts);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('storage', refreshDrafts);
+    };
   }, [user?.id]);
 
   // Fetch competitions
@@ -1242,10 +1439,34 @@ export default function ArbiterScoreSubmissionPage() {
     }
     setSaving(true);
     try {
-      // Same flow as Poomsae: one referee_bouts row, then one referee_casse_scores row per attempt
+      if (!selectedComp || !selectedSlot) {
+        throw new SlotScoreConflictError('Sélectionnez un créneau actif avant de soumettre le score Casse.');
+      }
+      const { data: currentSlot, error: slotError } = await supabase
+        .from('tatami_match_slots')
+        .select('id, slot_status')
+        .eq('id', selectedSlot.id)
+        .eq('competition_id', selectedComp)
+        .maybeSingle();
+      if (slotError) throw slotError;
+      if (!currentSlot || !['scheduled', 'in_progress'].includes(currentSlot.slot_status)) {
+        throw new SlotScoreConflictError('Le créneau a changé ou a été clôturé. Le brouillon reste conservé pour vérification.');
+      }
+      const { data: existingBout, error: boutLookupError } = await supabase
+        .from('referee_bouts')
+        .select('id, bout_type')
+        .eq('id', selectedSlot.id)
+        .maybeSingle();
+      if (boutLookupError) throw boutLookupError;
+      if (existingBout) {
+        throw new SlotScoreConflictError('Un résultat existe déjà pour ce créneau. Aucune donnée existante n’a été remplacée.');
+      }
+
+      // Keep the score attached to its slot so duplicate submissions become conflicts.
       const total = (a?: CasseAttempt) => (a ? a.power_score + a.technique_score : 0);
       const boutPayload = {
-        competition_id: selectedComp || null,
+        id: selectedSlot.id,
+        competition_id: selectedComp,
         bout_type: 'casse',
         bout_status: 'completed',
         tatami_number: selectedSlot?.tatami_number ?? 1,
@@ -1282,18 +1503,63 @@ export default function ArbiterScoreSubmissionPage() {
         addToast({ type: 'error', message: error.message });
         return false;
       }
+      const { data: completedSlot, error: completionError } = await supabase
+        .from('tatami_match_slots')
+        .update({ slot_status: 'completed' })
+        .eq('id', selectedSlot.id)
+        .eq('competition_id', selectedComp)
+        .in('slot_status', ['scheduled', 'in_progress'])
+        .select('id')
+        .maybeSingle();
+      if (completionError) throw completionError;
+      if (!completedSlot) {
+        throw new SlotScoreConflictError('Le créneau a changé pendant l’enregistrement. Le score Casse reste conservé pour vérification.');
+      }
       setSubmittedCount(c => c + attempts.length);
       addToast({ type: 'success', message: `✅ ${attempts.length} tentative(s) Casse soumise(s)` });
-      if (selectedSlot?.id) {
-        await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
-        fetchSlots();
-      }
+      await fetchSlots();
       return true;
     } catch (error) {
       addToast({ type: 'error', message: error instanceof Error ? error.message : 'Erreur lors de l’enregistrement du score Casse.' });
       return false;
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openSavedScoreDraft = (draft: StoredScoreDraft) => {
+    if (selectedComp !== draft.competitionId) {
+      setSelectedComp(draft.competitionId);
+      setSelectedSlot(null);
+      setSelectedTatami(draft.tatamiNumber);
+      addToast({ type: 'info', message: 'Compétition affichée. Ouvrez de nouveau le brouillon après le chargement des matchs.' });
+      return;
+    }
+    const slot = tatamiSlots.find((item) => item.id === draft.slotId);
+    if (!slot) {
+      addToast({ type: 'error', message: 'Ce créneau n’est plus actif. Le brouillon est conservé pour vérification.' });
+      return;
+    }
+    setMatchType(draft.discipline);
+    setSelectedTatami(draft.tatamiNumber);
+    setSelectedSlot(slot);
+  };
+
+  const removeSavedScoreDraft = (draft: StoredScoreDraft) => {
+    try {
+      deleteScoreDraft({
+        userId: draft.userId,
+        competitionId: draft.competitionId,
+        slotId: draft.slotId,
+        discipline: draft.discipline,
+        tatamiNumber: draft.tatamiNumber,
+        categoryName: draft.categoryName,
+        roundName: draft.roundName,
+        matchId: draft.matchId,
+      });
+      addToast({ type: 'success', message: 'Brouillon local supprimé.' });
+    } catch (error) {
+      addToast({ type: 'error', message: error instanceof Error ? error.message : 'Impossible de supprimer le brouillon local.' });
     }
   };
 
@@ -1339,6 +1605,99 @@ export default function ArbiterScoreSubmissionPage() {
         </div>
 
         <ActiveCompetitionBadge />
+
+        {(localScoreDrafts.length > 0 || unreadableScoreDraftCount > 0 || scoreDraftListError) && (
+          <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold">Brouillons de scores sur cet appareil</h2>
+                <p className="mt-1 text-xs leading-5">
+                  Ils ne sont ni envoyés ni validés automatiquement. Ouvrez un créneau actif pour restaurer son brouillon.
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold">
+                {localScoreDrafts.length}
+              </span>
+            </div>
+            {scoreDraftListError && <p role="alert" className="mt-2 text-xs font-semibold">{scoreDraftListError}</p>}
+            {unreadableScoreDraftCount > 0 && (
+              <p role="alert" className="mt-2 text-xs">
+                {unreadableScoreDraftCount} brouillon(s) illisible(s) restent conservés sans modification.
+              </p>
+            )}
+            {localScoreDrafts.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {localScoreDrafts.map((draft) => {
+                  const competitionName = competitions.find((competition) => competition.id === draft.competitionId)?.name
+                    ?? `Compétition ${draft.competitionId.slice(0, 8)}`;
+                  const activeSlot = selectedComp === draft.competitionId && !loading
+                    ? tatamiSlots.find((slot) => slot.id === draft.slotId)
+                    : undefined;
+                  const currentlyOpen = selectedSlot?.id === draft.slotId
+                    && selectedComp === draft.competitionId
+                    && matchType === draft.discipline;
+                  const disciplineLabel = draft.discipline === 'kyorugi'
+                    ? 'Kyorugi'
+                    : draft.discipline === 'poomsae' ? 'Poomsae' : 'Casse';
+                  return (
+                    <div key={`${draft.competitionId}:${draft.slotId}:${draft.discipline}`} className="rounded-xl border border-amber-200 bg-white p-3">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">{competitionName} · {disciplineLabel}</p>
+                          <p className="text-xs text-slate-600">
+                            Tatami {draft.tatamiNumber} · {draft.categoryName} · {draft.roundName}
+                            {' · '}Enregistré le {new Date(draft.savedAt).toLocaleString('fr-FR')}
+                          </p>
+                          {selectedComp === draft.competitionId && !loading && !activeSlot && (
+                            <p className="mt-1 text-xs font-semibold text-red-700">
+                              Ce créneau n’est plus dans les matchs actifs. Vérifiez son état avant toute soumission; le brouillon reste local.
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 gap-2">
+                          {selectedComp !== draft.competitionId ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedComp(draft.competitionId);
+                                setSelectedSlot(null);
+                                setSelectedTatami(draft.tatamiNumber);
+                              }}
+                              className="rounded-lg bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white"
+                            >
+                              Afficher la compétition
+                            </button>
+                          ) : activeSlot ? (
+                            <button
+                              type="button"
+                              onClick={() => openSavedScoreDraft(draft)}
+                              className="rounded-lg bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white"
+                            >
+                              {currentlyOpen ? 'Afficher le formulaire' : 'Ouvrir le brouillon'}
+                            </button>
+                          ) : (
+                            <span className="self-center text-xs font-semibold text-red-700">
+                              Créneau à vérifier
+                            </span>
+                          )}
+                          {!currentlyOpen && (
+                            <button
+                              type="button"
+                              onClick={() => removeSavedScoreDraft(draft)}
+                              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            >
+                              Supprimer
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
 
         {(offlineWarning || slotSnapshot || !isOnline || queuedSlotScores.length > 0) && (
           <div className={`rounded-xl border p-4 ${offlineWarning || slotSnapshot?.stale || !isOnline || queuedSlotScores.some(item => item.status === 'conflict' || item.status === 'failed') ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
@@ -1443,9 +1802,16 @@ export default function ArbiterScoreSubmissionPage() {
                         <span className="mx-1.5 text-xs opacity-60">·</span>
                         <span className="text-xs opacity-80">{slot.category_name}</span>
                       </div>
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${slot.slot_status === 'in_progress' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
-                        {slot.slot_status === 'in_progress' ? 'En cours' : 'Planifié'}
-                      </span>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        {localScoreDrafts.some((draft) => draft.competitionId === slot.competition_id && draft.slotId === slot.id) && (
+                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            Brouillon local
+                          </span>
+                        )}
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${slot.slot_status === 'in_progress' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600'}`}>
+                          {slot.slot_status === 'in_progress' ? 'En cours' : 'Planifié'}
+                        </span>
+                      </div>
                     </div>
                     <div className="text-xs mt-0.5 opacity-70">
                       🔴 {slot.red_athlete} <span className="mx-1">vs</span> 🔵 {slot.blue_athlete}
@@ -1476,14 +1842,40 @@ export default function ArbiterScoreSubmissionPage() {
           </div>
 
           <div className="p-4">
-            {matchType === 'kyorugi' && (
-              <KyorugiPanel slot={selectedSlot} onSubmit={handleKyorugiSubmit} saving={saving} />
-            )}
-            {matchType === 'poomsae' && (
-              <PoomsaePanel slot={selectedSlot} onSubmit={handlePoomsaeSubmit} saving={saving} />
-            )}
-            {matchType === 'casse' && (
-              <CassePanel slot={selectedSlot} onSubmit={handleCasseSubmit} saving={saving} />
+            {!selectedSlot ? (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-600">
+                Sélectionnez un match actif pour associer et conserver le brouillon au bon créneau.
+              </div>
+            ) : (
+              <>
+                {matchType === 'kyorugi' && (
+                  <KyorugiPanel
+                    key={`${user?.id ?? ''}:${selectedSlot.competition_id}:${selectedSlot.id}`}
+                    slot={selectedSlot}
+                    userId={user?.id ?? ''}
+                    onSubmit={handleKyorugiSubmit}
+                    saving={saving}
+                  />
+                )}
+                {matchType === 'poomsae' && (
+                  <PoomsaePanel
+                    key={`${user?.id ?? ''}:${selectedSlot.competition_id}:${selectedSlot.id}`}
+                    slot={selectedSlot}
+                    userId={user?.id ?? ''}
+                    onSubmit={handlePoomsaeSubmit}
+                    saving={saving}
+                  />
+                )}
+                {matchType === 'casse' && (
+                  <CassePanel
+                    key={`${user?.id ?? ''}:${selectedSlot.competition_id}:${selectedSlot.id}`}
+                    slot={selectedSlot}
+                    userId={user?.id ?? ''}
+                    onSubmit={handleCasseSubmit}
+                    saving={saving}
+                  />
+                )}
+              </>
             )}
           </div>
         </div>
