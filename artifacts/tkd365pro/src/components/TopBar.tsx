@@ -1127,6 +1127,29 @@ export default function TopBar() {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [mobileOpen, navOpen, notifOpen, userMenuOpen]);
 
+  useEffect(() => {
+    const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      if (event.altKey || event.shiftKey) return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      setSearchOpen(true);
+      setMobileOpen(false);
+      setNavOpen(false);
+      setNotifOpen(false);
+      setUserMenuOpen(false);
+    };
+
+    document.addEventListener('keydown', handleGlobalSearchShortcut);
+    return () => document.removeEventListener('keydown', handleGlobalSearchShortcut);
+  }, []);
+
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -1171,6 +1194,8 @@ export default function TopBar() {
     const destination = navLinkByHref.get(href);
     return destination ? canShowNavLink(destination) : false;
   });
+  const searchShortcutLabel =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
 
   // Return a stable skeleton on the server / before hydration to avoid
   // @dhiwise/component-tagger line-number attribute mismatches.
@@ -1318,7 +1343,7 @@ export default function TopBar() {
               >
                 <Search size={14} />
                 <span className="hidden xl:inline text-navy-400">Rechercher...</span>
-                <kbd className="hidden xl:inline text-[10px] font-600 px-1.5 py-0.5 rounded bg-white border border-navy-200 text-navy-400">⌘K</kbd>
+                <kbd className="hidden xl:inline text-[10px] font-600 px-1.5 py-0.5 rounded bg-white border border-navy-200 text-navy-400">{searchShortcutLabel}</kbd>
               </button>
 
               {/* Search — mobile */}
