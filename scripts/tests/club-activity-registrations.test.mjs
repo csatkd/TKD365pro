@@ -6,6 +6,7 @@ const root = new URL("../../", import.meta.url);
 const page = readFileSync(new URL("artifacts/tkd365pro/src/app/club-agenda/page.tsx", root), "utf8");
 const migration = readFileSync(new URL("supabase/fixes/20261221_club_activity_registrations.sql", root), "utf8");
 const publicMigration = readFileSync(new URL("supabase/fixes/20261222_public_club_activity_registrations.sql", root), "utf8");
+const lifecycleMigration = readFileSync(new URL("supabase/fixes/20261224_club_activity_lifecycle.sql", root), "utf8");
 const publicPage = readFileSync(new URL("artifacts/tkd365pro/src/app/events-publics/page.tsx", root), "utf8");
 const publicComponent = readFileSync(new URL("artifacts/tkd365pro/src/components/PublicClubActivities.tsx", root), "utf8");
 
@@ -54,10 +55,44 @@ test("agenda loads only one linked club and uses the dedicated registration RPCs
   assert.match(page, /register_club_event_participant/);
   assert.match(page, /cancel_club_event_registration/);
   assert.match(page, /club_event_registrations/);
-  assert.match(page, /checkbox-activity-registration-open/);
+  assert.match(page, /transition_club_activity_event/);
+  assert.match(page, /button-confirm-activity-/);
+  assert.match(page, /button-complete-activity-/);
+  assert.doesNotMatch(page, /value={form\.event_status}/);
+  assert.doesNotMatch(page, /checkbox-activity-registration-open/);
   assert.match(page, /Liste d’attente/);
   assert.match(page, /button-mark-present-/);
   assert.match(page, /button-mark-absent-/);
+});
+
+test("club activity lifecycle transitions are authorized, audited, and protected in the database", () => {
+  const transitionRpc = lifecycleMigration.match(/CREATE OR REPLACE FUNCTION public\.transition_club_activity_event[\s\S]*?\$\$;/)?.[0];
+  assert.ok(transitionRpc, "activity transition RPC exists");
+  assert.match(transitionRpc, /FOR UPDATE/);
+  assert.match(transitionRpc, /ap_can_manage_club_activities\(v_event\.club_id\)/);
+  for (const action of ["confirm", "open_registrations", "close_registrations", "cancel", "complete"]) {
+    assert.match(transitionRpc, new RegExp(`WHEN '${action}'`));
+  }
+  assert.match(lifecycleMigration, /club_event_lifecycle_audit/);
+  assert.match(lifecycleMigration, /trg_log_club_activity_lifecycle/);
+  assert.match(lifecycleMigration, /Seule une activité encore planifiée peut être supprimée/);
+  assert.match(lifecycleMigration, /Les informations principales sont verrouillées après confirmation/);
+});
+
+test("club activity registrations and attendance obey lifecycle states and preserve waitlists", () => {
+  const registrationGuard = lifecycleMigration.match(/CREATE OR REPLACE FUNCTION public\.ap_guard_club_activity_registration[\s\S]*?\$\$;/)?.[0];
+  const promotion = lifecycleMigration.match(/CREATE OR REPLACE FUNCTION public\.ap_promote_club_activity_waitlist[\s\S]*?\$\$;/)?.[0];
+  const memberCancel = lifecycleMigration.match(/CREATE OR REPLACE FUNCTION public\.cancel_club_event_registration[\s\S]*?\$\$;/)?.[0];
+  const guestCancel = lifecycleMigration.match(/CREATE OR REPLACE FUNCTION public\.cancel_public_club_event_guest[\s\S]*?\$\$;/)?.[0];
+  const attendanceGuard = lifecycleMigration.match(/CREATE OR REPLACE FUNCTION public\.ap_validate_club_activity_attendance[\s\S]*?\$\$;/)?.[0];
+  assert.match(registrationGuard, /event_status::text <> 'confirme'/);
+  assert.match(registrationGuard, /NOT v_event\.registration_open/);
+  assert.match(promotion, /NEW\.event_status::text <> 'confirme'/);
+  assert.match(promotion, /NOT NEW\.registration_open/);
+  assert.match(memberCancel, /ap_promote_one_club_activity_waitlisted/);
+  assert.match(guestCancel, /ap_promote_one_club_activity_waitlisted/);
+  assert.match(attendanceGuard, /event_status::text <> 'termine'/);
+  assert.match(page, /attendanceCanBeMarked = selectedEvent\.event_status === 'termine'/);
 });
 
 test("public publication stays separate from club-only and competition registration flows", () => {

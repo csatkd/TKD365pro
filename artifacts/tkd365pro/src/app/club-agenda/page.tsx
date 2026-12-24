@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useClubGuard } from '@/hooks/useClubGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { COUNTRY_PROFILE, formatDateCI } from '@/lib/countryProfile';
-import { Calendar, ChevronLeft, ChevronRight, Plus, X, Save, Clock, MapPin, Users, Loader2, BookOpen, Trophy, Star, Dumbbell, Heart, Bus, UserCheck, UserX } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Plus, X, Save, Clock, MapPin, Users, Loader2, BookOpen, Trophy, Star, Dumbbell, Heart, Bus, UserCheck, UserX, CheckCircle2, Ban, DoorOpen, DoorClosed } from 'lucide-react';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -56,17 +56,25 @@ interface ActivityRegistration {
   member: { full_name: string; email: string | null } | null;
 }
 
+interface ActivityLifecycleEntry {
+  id: string;
+  action: 'confirmed' | 'registration_opened' | 'registration_closed' | 'cancelled' | 'completed';
+  old_event_status: string | null;
+  new_event_status: string | null;
+  old_registration_open: boolean | null;
+  new_registration_open: boolean | null;
+  created_at: string;
+}
+
 interface EventFormData {
   title: string;
   description: string;
   event_type: EventType;
-  event_status: EventStatus;
   start_datetime: string;
   end_datetime: string;
   location: string;
   room: string;
   max_participants: string;
-  registration_open: boolean;
   registration_deadline: string;
   registration_visibility: 'club' | 'public';
   target_audience: string;
@@ -97,13 +105,21 @@ const eventStatusConfig: Record<EventStatus, { label: string; color: string; bg:
   termine:   { label: 'Terminé',   color: 'text-gray-600',   bg: 'bg-gray-100' },
 };
 
+const lifecycleActionLabels: Record<ActivityLifecycleEntry['action'], string> = {
+  confirmed: 'Activité confirmée',
+  registration_opened: 'Inscriptions ouvertes',
+  registration_closed: 'Inscriptions fermées',
+  cancelled: 'Activité annulée',
+  completed: 'Activité clôturée',
+};
+
 const DAYS_FR = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 const MONTHS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
 const defaultForm: EventFormData = {
-  title: '', description: '', event_type: 'activite_communautaire', event_status: 'planifie',
+  title: '', description: '', event_type: 'activite_communautaire',
   start_datetime: '', end_datetime: '', location: '', room: '', max_participants: '20',
-  registration_open: true, registration_deadline: '', target_audience: 'Membres actifs du club',
+  registration_deadline: '', target_audience: 'Membres actifs du club',
   registration_visibility: 'club',
   registration_instructions: '', notes: '',
 };
@@ -133,6 +149,8 @@ export default function ClubAgendaPage() {
   const [activeMemberId, setActiveMemberId] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState<ActivityRegistration[]>([]);
   const [registrationsLoading, setRegistrationsLoading] = useState(false);
+  const [lifecycleEntries, setLifecycleEntries] = useState<ActivityLifecycleEntry[]>([]);
+  const [lifecycleLoading, setLifecycleLoading] = useState(false);
   const [registrationBusy, setRegistrationBusy] = useState(false);
   const [attendanceBusyId, setAttendanceBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,6 +161,7 @@ export default function ClubAgendaPage() {
   const [editingEvent, setEditingEvent] = useState<ClubEvent | null>(null);
   const [form, setForm] = useState<EventFormData>(defaultForm);
   const [saving, setSaving] = useState(false);
+  const [transitionAction, setTransitionAction] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<ClubEvent | null>(null);
   const loadedUserId = useRef<string | null>(user?.id || null);
   const selectedEventIdRef = useRef<string | null>(null);
@@ -157,6 +176,9 @@ export default function ClubAgendaPage() {
     setActiveMemberId(null);
     setSelectedEvent(null);
     setRegistrations([]);
+    setRegistrationsLoading(false);
+    setLifecycleEntries([]);
+    setLifecycleLoading(false);
   }, [user?.id]);
 
   // ─── Fetch ──────────────────────────────────────────────────────────────────
@@ -226,7 +248,10 @@ export default function ClubAgendaPage() {
 
   const fetchRegistrations = useCallback(async (eventId: string, quiet = false) => {
     const requestUserId = user?.id || null;
-    if (!quiet) setRegistrationsLoading(true);
+    if (!quiet) {
+      setRegistrationsLoading(true);
+      setRegistrations([]);
+    }
     const { data, error } = await supabase
       .from('club_event_registrations')
       .select('id,event_id,member_id,user_id,full_name,email,phone,club_name,status,attendance_status,created_at,member:club_members(full_name,email)')
@@ -249,11 +274,43 @@ export default function ClubAgendaPage() {
     if (!quiet) setRegistrationsLoading(false);
   }, [supabase, toastError, user?.id]);
 
+  const fetchLifecycleEntries = useCallback(async (eventId: string, quiet = false) => {
+    const requestUserId = user?.id || null;
+    if (!quiet) {
+      setLifecycleLoading(true);
+      setLifecycleEntries([]);
+    }
+    const { data, error } = await supabase
+      .from('club_event_lifecycle_audit')
+      .select('id,action,old_event_status,new_event_status,old_registration_open,new_registration_open,created_at')
+      .eq('event_id', eventId)
+      .order('created_at', { ascending: false })
+      .limit(20);
+    if (selectedEventIdRef.current !== eventId || loadedUserId.current !== requestUserId) return;
+    if (error) {
+      if (!quiet) {
+        toastError('Impossible de charger l’historique. Vérifiez que la migration du cycle des activités est appliquée.');
+        setLifecycleEntries([]);
+      }
+    } else {
+      setLifecycleEntries((data || []) as ActivityLifecycleEntry[]);
+    }
+    if (!quiet) setLifecycleLoading(false);
+  }, [supabase, toastError, user?.id]);
+
   useEffect(() => {
     selectedEventIdRef.current = selectedEvent?.id || null;
     if (selectedEvent && ACTIVITY_TYPES.has(selectedEvent.event_type)) void fetchRegistrations(selectedEvent.id);
-    else setRegistrations([]);
-  }, [fetchRegistrations, selectedEvent]);
+    else {
+      setRegistrations([]);
+      setRegistrationsLoading(false);
+    }
+    if (selectedEvent && canManage && ACTIVITY_TYPES.has(selectedEvent.event_type)) void fetchLifecycleEntries(selectedEvent.id);
+    else {
+      setLifecycleEntries([]);
+      setLifecycleLoading(false);
+    }
+  }, [canManage, fetchLifecycleEntries, fetchRegistrations, selectedEvent]);
 
   useEffect(() => {
     if (!user || !clubId) return;
@@ -306,10 +363,9 @@ export default function ClubAgendaPage() {
     setEditingEvent(ev);
     setForm({
       title: ev.title, description: ev.description || '', event_type: ev.event_type,
-      event_status: ev.event_status, start_datetime: toLocalDateTimeInput(ev.start_datetime),
+      start_datetime: toLocalDateTimeInput(ev.start_datetime),
       end_datetime: toLocalDateTimeInput(ev.end_datetime), location: ev.location || '',
       room: ev.room || '', max_participants: String(ev.max_participants),
-      registration_open: !!ev.registration_open,
       registration_deadline: ev.registration_deadline ? toLocalDateTimeInput(ev.registration_deadline) : '',
       registration_visibility: ev.registration_visibility === 'public' ? 'public' : 'club',
       target_audience: ev.target_audience || 'Membres actifs du club',
@@ -342,12 +398,11 @@ export default function ClubAgendaPage() {
     setSaving(true);
     const payload = {
       title: form.title.trim(), description: form.description || null,
-      event_type: form.event_type, event_status: form.event_status,
+      event_type: form.event_type,
       start_datetime: new Date(form.start_datetime).toISOString(),
       end_datetime: new Date(form.end_datetime).toISOString(),
       location: form.location || null, room: form.room || null,
       max_participants: capacity,
-      registration_open: ACTIVITY_TYPES.has(form.event_type) && form.registration_open,
       registration_deadline: form.registration_deadline ? new Date(form.registration_deadline).toISOString() : null,
       registration_visibility: form.registration_visibility,
       target_audience: form.target_audience.trim() || 'Membres actifs du club',
@@ -363,7 +418,13 @@ export default function ClubAgendaPage() {
         toastSuccess('Activité mise à jour');
       } else {
         const { error } = await supabase.from('club_events')
-          .insert({ ...payload, club_id: clubId, created_by: user?.id });
+          .insert({
+            ...payload,
+            event_status: 'planifie',
+            registration_open: false,
+            club_id: clubId,
+            created_by: user?.id,
+          });
         if (error) throw error;
         toastSuccess('Activité créée');
       }
@@ -378,11 +439,53 @@ export default function ClubAgendaPage() {
 
   const handleDelete = async (id: string) => {
     if (!canManage || !clubId) return;
+    if (registrations.length > 0) {
+      toastError('Cette activité a un historique d’inscriptions. Annulez-la pour le conserver.');
+      return;
+    }
+    if (!window.confirm('Supprimer cette activité planifiée ? Cette action est définitive.')) return;
     const { data, error } = await supabase.from('club_events').delete()
       .eq('id', id).eq('club_id', clubId).select('id').maybeSingle();
     if (error) toastError(error.message || 'Erreur lors de la suppression');
     else if (!data) toastError('Activité introuvable ou accès refusé.');
     else { toastSuccess('Activité supprimée'); setSelectedEvent(null); await fetchEvents(); }
+  };
+
+  const handleLifecycleAction = async (
+    event: ClubEvent,
+    action: 'confirm' | 'open_registrations' | 'close_registrations' | 'cancel' | 'complete',
+  ) => {
+    if (!canManage || transitionAction) return;
+    const confirmation = action === 'cancel'
+      ? 'Annuler cette activité et fermer les inscriptions ? Les inscriptions actives seront conservées dans l’historique comme annulées.'
+      : action === 'complete'
+        ? 'Clôturer cette activité ? Le pointage sera alors disponible.'
+        : null;
+    if (confirmation && !window.confirm(confirmation)) return;
+
+    setTransitionAction(action);
+    try {
+      const { data, error } = await supabase.rpc('transition_club_activity_event', {
+        p_event_id: event.id,
+        p_action: action,
+      });
+      if (error) throw error;
+      if (!data?.event_status) throw new Error('Le serveur n’a pas confirmé le changement d’état.');
+      toastSuccess(action === 'confirm' ? 'Activité confirmée.'
+        : action === 'open_registrations' ? 'Inscriptions ouvertes.'
+          : action === 'close_registrations' ? 'Inscriptions fermées.'
+            : action === 'cancel' ? 'Activité annulée.'
+              : 'Activité clôturée.');
+      await Promise.all([
+        fetchEvents(true),
+        fetchRegistrations(event.id, true),
+        fetchLifecycleEntries(event.id, true),
+      ]);
+    } catch (error) {
+      toastError(error instanceof Error ? error.message : 'Impossible de modifier le cycle de l’activité.');
+    } finally {
+      setTransitionAction(null);
+    }
   };
 
   const handleRegistration = async () => {
@@ -600,13 +703,19 @@ export default function ClubAgendaPage() {
               const statusConfig = eventStatusConfig[selectedEvent.event_status] || eventStatusConfig.planifie;
               const existingRegistration = registrations.find(item => item.member_id === activeMemberId && item.status !== 'annule');
               const registrationOpen = ACTIVITY_TYPES.has(selectedEvent.event_type)
+                && selectedEvent.event_status === 'confirme'
                 && selectedEvent.registration_open
-                && selectedEvent.event_status !== 'annule'
-                && selectedEvent.event_status !== 'termine'
                 && new Date(selectedEvent.start_datetime).getTime() > Date.now()
                 && (!selectedEvent.registration_deadline || new Date(selectedEvent.registration_deadline).getTime() >= Date.now());
               const cancellationOpen = new Date(selectedEvent.start_datetime).getTime() > Date.now();
-              const attendanceCanBeMarked = new Date(selectedEvent.end_datetime).getTime() <= Date.now();
+              const attendanceCanBeMarked = selectedEvent.event_status === 'termine';
+              const plannedEventCanBeDeleted = selectedEvent.event_status === 'planifie'
+                && !registrationsLoading
+                && registrations.length === 0;
+              const canEditSelectedEvent = canManage && selectedEvent.event_status === 'planifie';
+              const visibleRegistrations = selectedEvent.event_status === 'annule'
+                ? registrations
+                : registrations.filter(item => item.status !== 'annule');
               return (
                 <>
             <div className={`p-5 rounded-t-2xl ${cfg.bg} border-b ${cfg.border}`}>
@@ -662,7 +771,7 @@ export default function ClubAgendaPage() {
                   </p>
                   {selectedEvent.registration_deadline && <p className="text-xs text-gray-600">Clôture : {formatDate(selectedEvent.registration_deadline)} à {formatTime(selectedEvent.registration_deadline)}</p>}
                   {selectedEvent.registration_instructions && <p className="text-sm text-gray-600">{selectedEvent.registration_instructions}</p>}
-                  {(selectedEvent.registration_open || existingRegistration) && canRegister && (
+                  {(registrationOpen || existingRegistration) && canRegister && (
                     <button data-testid={`button-register-activity-${selectedEvent.id}`} onClick={handleRegistration} disabled={registrationBusy || (!existingRegistration && !registrationOpen) || (!!existingRegistration && !cancellationOpen)}
                       className={`mt-1 w-full rounded-lg px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${existingRegistration ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'}`}>
                       {registrationBusy ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : existingRegistration
@@ -672,7 +781,7 @@ export default function ClubAgendaPage() {
                         : registrationOpen ? 'M’inscrire' : 'Inscriptions clôturées'}
                     </button>
                   )}
-                  {selectedEvent.registration_open && !canRegister && !canManage && (
+                  {registrationOpen && !canRegister && !canManage && (
                     <p className="text-xs text-amber-800">Cette inscription est réservée aux membres actifs liés à leur compte.</p>
                   )}
                   {canManage && (
@@ -680,6 +789,63 @@ export default function ClubAgendaPage() {
                       {registrations.filter(item => item.status === 'inscrit').length} inscrit(s)
                       {' · '}{registrations.filter(item => item.status === 'liste_attente').length} en attente
                     </p>
+                  )}
+                  {canManage && (
+                    <div className="border-t border-blue-100 pt-3" data-testid={`section-activity-lifecycle-${selectedEvent.id}`}>
+                      <h5 className="mb-2 text-sm font-semibold text-gray-900">Cycle de l’activité</h5>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedEvent.event_status === 'planifie' && (
+                          <>
+                            <button type="button" data-testid={`button-confirm-activity-${selectedEvent.id}`}
+                              disabled={!!transitionAction} onClick={() => handleLifecycleAction(selectedEvent, 'confirm')}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50">
+                              {transitionAction === 'confirm' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                              Confirmer
+                            </button>
+                            <button type="button" data-testid={`button-cancel-activity-${selectedEvent.id}`}
+                              disabled={!!transitionAction} onClick={() => handleLifecycleAction(selectedEvent, 'cancel')}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                              <Ban className="h-3.5 w-3.5" /> Annuler l’activité
+                            </button>
+                          </>
+                        )}
+                        {selectedEvent.event_status === 'confirme' && (
+                          <>
+                            <button type="button" data-testid={`button-toggle-activity-registration-${selectedEvent.id}`}
+                              disabled={!!transitionAction || new Date(selectedEvent.start_datetime).getTime() <= Date.now()
+                                || (!selectedEvent.registration_open && !!selectedEvent.registration_deadline && new Date(selectedEvent.registration_deadline).getTime() < Date.now())}
+                              onClick={() => handleLifecycleAction(selectedEvent, selectedEvent.registration_open ? 'close_registrations' : 'open_registrations')}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                              {transitionAction === 'open_registrations' || transitionAction === 'close_registrations'
+                                ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                : selectedEvent.registration_open ? <DoorClosed className="h-3.5 w-3.5" /> : <DoorOpen className="h-3.5 w-3.5" />}
+                              {selectedEvent.registration_open ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions'}
+                            </button>
+                            <button type="button" data-testid={`button-cancel-activity-${selectedEvent.id}`}
+                              disabled={!!transitionAction || new Date(selectedEvent.start_datetime).getTime() <= Date.now()}
+                              onClick={() => handleLifecycleAction(selectedEvent, 'cancel')}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50">
+                              <Ban className="h-3.5 w-3.5" /> Annuler l’activité
+                            </button>
+                            {new Date(selectedEvent.end_datetime).getTime() <= Date.now() && (
+                              <button type="button" data-testid={`button-complete-activity-${selectedEvent.id}`}
+                                disabled={!!transitionAction} onClick={() => handleLifecycleAction(selectedEvent, 'complete')}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900 disabled:opacity-50">
+                                {transitionAction === 'complete' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                                Clôturer l’activité
+                              </button>
+                            )}
+                          </>
+                        )}
+                        {selectedEvent.event_status === 'termine' && (
+                          <p className="text-xs font-medium text-gray-600">Activité clôturée · le pointage est disponible.</p>
+                        )}
+                        {selectedEvent.event_status === 'annule' && (
+                          <p className="text-xs font-medium text-rose-700">Activité annulée · les inscriptions restent conservées dans l’historique.</p>
+                        )}
+                      </div>
+                      {selectedEvent.event_status === 'planifie' && <p className="mt-2 text-xs text-gray-500">Confirmez d’abord l’activité pour pouvoir ensuite ouvrir les inscriptions.</p>}
+                    </div>
                   )}
                 </section>
               )}
@@ -693,11 +859,11 @@ export default function ClubAgendaPage() {
               ) : canManage && ACTIVITY_TYPES.has(selectedEvent.event_type) ? (
                 <section className="border-t border-gray-100 pt-4" data-testid={`section-activity-roster-${selectedEvent.id}`}>
                   <h4 className="mb-2 font-semibold text-gray-900">Registre des participants</h4>
-                  {registrations.filter(item => item.status !== 'annule').length === 0 ? (
+                  {visibleRegistrations.length === 0 ? (
                     <p className="text-sm text-gray-500">Aucune inscription pour le moment.</p>
                   ) : (
                     <ul className="max-h-60 space-y-2 overflow-y-auto">
-                      {registrations.filter(item => item.status !== 'annule').map(registration => (
+                      {visibleRegistrations.map(registration => (
                         <li key={registration.id} data-testid={`row-activity-registration-${registration.id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 p-3">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-gray-900">
@@ -708,7 +874,9 @@ export default function ClubAgendaPage() {
                               {[registration.email || registration.member?.email, registration.phone, registration.club_name].filter(Boolean).join(' · ')}
                             </p>
                             <p className="text-xs text-gray-500">
-                              {registration.status === 'liste_attente' ? 'Liste d’attente' : 'Inscrit'}
+                              {registration.status === 'liste_attente' ? 'Liste d’attente'
+                                : registration.status === 'annule' ? 'Inscription annulée'
+                                  : 'Inscrit'}
                               {registration.attendance_status ? ` · ${registration.attendance_status === 'present' ? 'Présent' : 'Absent'}` : ''}
                             </p>
                           </div>
@@ -728,17 +896,37 @@ export default function ClubAgendaPage() {
                       ))}
                     </ul>
                   )}
-                  {!attendanceCanBeMarked && <p className="mt-2 text-xs text-gray-500">La présence pourra être enregistrée après l’activité.</p>}
+                  {!attendanceCanBeMarked && <p className="mt-2 text-xs text-gray-500">Clôturez l’activité après sa fin pour activer le pointage.</p>}
                 </section>
               ) : null}
+              {canManage && ACTIVITY_TYPES.has(selectedEvent.event_type) && (
+                <section className="border-t border-gray-100 pt-4" data-testid={`section-activity-history-${selectedEvent.id}`}>
+                  <h4 className="mb-2 font-semibold text-gray-900">Historique du cycle</h4>
+                  {lifecycleLoading ? (
+                    <div className="flex justify-center py-3"><Loader2 className="h-4 w-4 animate-spin text-blue-600" /></div>
+                  ) : lifecycleEntries.length === 0 ? (
+                    <p className="text-sm text-gray-500">Aucun changement de cycle enregistré.</p>
+                  ) : (
+                    <ol className="space-y-2">
+                      {lifecycleEntries.map(entry => (
+                        <li key={entry.id} data-testid={`row-activity-history-${entry.id}`} className="flex items-start justify-between gap-3 text-xs">
+                          <span className="font-medium text-gray-700">{lifecycleActionLabels[entry.action] || 'Mise à jour'}</span>
+                          <time className="shrink-0 text-gray-500">{formatDate(entry.created_at)} · {formatTime(entry.created_at)}</time>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+              )}
             </div>
-            {canManage && (
+            {canEditSelectedEvent && (
               <div className="px-5 pb-5 flex gap-2">
-                <button onClick={() => openEdit(selectedEvent)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                <button data-testid={`button-edit-activity-${selectedEvent.id}`} onClick={() => openEdit(selectedEvent)} className="flex-1 py-2 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
                   Modifier
                 </button>
-                <button onClick={() => handleDelete(selectedEvent.id)} className="flex-1 py-2 bg-red-50 border border-red-200 rounded-lg text-sm font-medium text-red-600 hover:bg-red-100 transition-colors">
-                  Supprimer
+                <button data-testid={`button-delete-activity-${selectedEvent.id}`} onClick={() => handleDelete(selectedEvent.id)}
+                  disabled={!plannedEventCanBeDeleted} className="flex-1 py-2 bg-red-50 border border-red-200 rounded-lg text-sm font-medium text-red-600 hover:bg-red-100 transition-colors disabled:cursor-not-allowed disabled:opacity-50">
+                  {plannedEventCanBeDeleted ? 'Supprimer' : 'Inscriptions à conserver'}
                 </button>
               </div>
             )}
@@ -765,22 +953,13 @@ export default function ClubAgendaPage() {
                   className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                     placeholder="Titre de l’activité" />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
                   <select value={form.event_type} onChange={e => setForm(f => ({ ...f, event_type: e.target.value as EventType }))}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                     {(Object.keys(eventTypeConfig) as EventType[]).filter(type => type !== 'competition' && type !== 'examen_grade').map(t => (
                       <option key={t} value={t}>{eventTypeConfig[t].label}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Statut</label>
-                  <select value={form.event_status} onChange={e => setForm(f => ({ ...f, event_status: e.target.value as EventStatus }))}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                    {(Object.keys(eventStatusConfig) as EventStatus[]).map(s => (
-                      <option key={s} value={s}>{eventStatusConfig[s].label}</option>
                     ))}
                   </select>
                 </div>
@@ -819,12 +998,9 @@ export default function ClubAgendaPage() {
                 <p className="mt-1 text-xs text-gray-500">Zéro signifie capacité illimitée. La capacité est appliquée lors de chaque inscription.</p>
               </div>
               <div className="rounded-xl border border-gray-200 p-4 space-y-3">
-                <label className="flex items-start gap-3 text-sm font-medium text-gray-800">
-                  <input type="checkbox" checked={form.registration_open}
-                    onChange={e => setForm(f => ({ ...f, registration_open: e.target.checked }))}
-                    data-testid="checkbox-activity-registration-open" className="mt-0.5 rounded border-gray-300 text-blue-600" />
-                  Ouvrir les inscriptions
-                </label>
+                <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                  L’activité est créée comme planifiée et les inscriptions restent fermées. Confirmez-la depuis sa fiche, puis ouvrez les inscriptions.
+                </p>
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium text-gray-700">Qui peut s’inscrire ?</legend>
                   <div className="space-y-2">
@@ -843,7 +1019,7 @@ export default function ClubAgendaPage() {
                       <span><strong className="block text-gray-900">Ouvert au public</strong>Les personnes sans compte ni club peuvent s’inscrire.</span>
                     </label>
                   </div>
-                  <p className="mt-2 text-xs text-gray-500">Une activité n’apparaît sur la page publique que si son statut est « Confirmé ».</p>
+                  <p className="mt-2 text-xs text-gray-500">Les activités publiques confirmées apparaissent sur la page publique lorsque les inscriptions sont ouvertes.</p>
                 </fieldset>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Public concerné</label>
