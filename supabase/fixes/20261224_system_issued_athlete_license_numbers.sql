@@ -1,28 +1,114 @@
 BEGIN;
 
 DO $$
+DECLARE
+  v_missing_columns TEXT;
 BEGIN
   IF to_regclass('public.athletes') IS NULL
      OR to_regclass('public.license_registry') IS NULL
      OR to_regclass('public.public_registrations') IS NULL
-     OR to_regclass('public.user_profiles') IS NULL THEN
+     OR to_regclass('public.user_profiles') IS NULL
+     OR to_regclass('public.clubs') IS NULL THEN
     RAISE EXCEPTION 'Required athlete license tables are missing; no changes were applied.';
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'athletes' AND column_name = 'license_no'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'license_registry' AND column_name = 'license_number'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'license_registry' AND column_name = 'registration_id'
-  ) OR NOT EXISTS (
-    SELECT 1 FROM information_schema.columns
-    WHERE table_schema = 'public' AND table_name = 'public_registrations' AND column_name = 'license_generated_at'
+    SELECT 1
+    FROM pg_class AS relation
+    JOIN pg_namespace AS ns ON ns.oid = relation.relnamespace
+    WHERE ns.nspname = 'public'
+      AND relation.relname = 'athletes'
+      AND relation.relrowsecurity
   ) THEN
-    RAISE EXCEPTION 'Required license columns are missing; no changes were applied.';
+    RAISE EXCEPTION 'Row-level security must already be enabled on public.athletes; no changes were applied.';
+  END IF;
+
+  SELECT STRING_AGG(required.table_name || '.' || required.column_name, ', ')
+  INTO v_missing_columns
+  FROM (
+    VALUES
+      ('athletes', 'license_no'),
+      ('license_registry', 'registration_id'),
+      ('license_registry', 'athlete_name'),
+      ('license_registry', 'athlete_email'),
+      ('license_registry', 'license_number'),
+      ('license_registry', 'discipline'),
+      ('license_registry', 'category'),
+      ('license_registry', 'belt_grade'),
+      ('license_registry', 'club_name'),
+      ('license_registry', 'gender'),
+      ('license_registry', 'date_of_birth'),
+      ('license_registry', 'issued_at'),
+      ('license_registry', 'issued_by'),
+      ('license_registry', 'valid_until'),
+      ('license_registry', 'license_status'),
+      ('license_registry', 'pdf_generated'),
+      ('license_registry', 'license_email_sent'),
+      ('public_registrations', 'id'),
+      ('public_registrations', 'role'),
+      ('public_registrations', 'registration_status'),
+      ('public_registrations', 'full_name'),
+      ('public_registrations', 'email'),
+      ('public_registrations', 'club_id'),
+      ('public_registrations', 'club_name_manual'),
+      ('public_registrations', 'discipline'),
+      ('public_registrations', 'category'),
+      ('public_registrations', 'belt_grade'),
+      ('public_registrations', 'gender'),
+      ('public_registrations', 'date_of_birth'),
+      ('public_registrations', 'license_no'),
+      ('public_registrations', 'license_generated_at'),
+      ('user_profiles', 'id'),
+      ('user_profiles', 'role'),
+      ('user_profiles', 'is_active'),
+      ('user_profiles', 'is_super_admin'),
+      ('clubs', 'id'),
+      ('clubs', 'name')
+  ) AS required(table_name, column_name)
+  WHERE NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns AS existing
+    WHERE existing.table_schema = 'public'
+      AND existing.table_name = required.table_name
+      AND existing.column_name = required.column_name
+  );
+
+  IF v_missing_columns IS NOT NULL THEN
+    RAISE EXCEPTION 'Required license columns are missing (%); no changes were applied.', v_missing_columns;
+  END IF;
+END;
+$$;
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.athletes
+    WHERE NULLIF(BTRIM(license_no), '') IS NOT NULL
+    GROUP BY license_no
+    HAVING COUNT(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'Duplicate athlete license numbers exist; resolve them before applying this migration.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.license_registry
+    WHERE NULLIF(BTRIM(license_number), '') IS NOT NULL
+    GROUP BY license_number
+    HAVING COUNT(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'Duplicate registry license numbers exist; resolve them before applying this migration.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.license_registry
+    WHERE registration_id IS NOT NULL
+    GROUP BY registration_id
+    HAVING COUNT(*) > 1
+  ) THEN
+    RAISE EXCEPTION 'A registration has multiple registry rows; resolve them before applying this migration.';
   END IF;
 END;
 $$;
@@ -75,6 +161,40 @@ CREATE UNIQUE INDEX IF NOT EXISTS license_registry_registration_unique_idx
   ON public.license_registry (registration_id)
   WHERE registration_id IS NOT NULL;
 
+CREATE OR REPLACE FUNCTION public.can_create_official_athlete_profile()
+RETURNS BOOLEAN
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_profiles AS profile
+    WHERE profile.id = auth.uid()
+      AND profile.is_active = TRUE
+      AND (
+        profile.role::TEXT = 'federation'
+        OR COALESCE(profile.is_super_admin, FALSE)
+      )
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.can_create_official_athlete_profile() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.can_create_official_athlete_profile() TO authenticated;
+
+DROP POLICY IF EXISTS athletes_federation_insert_only ON public.athletes;
+CREATE POLICY athletes_federation_insert_only
+  ON public.athletes AS RESTRICTIVE
+  FOR INSERT TO authenticated
+  WITH CHECK (public.can_create_official_athlete_profile());
+
+DROP POLICY IF EXISTS athletes_federation_insert_allow ON public.athletes;
+CREATE POLICY athletes_federation_insert_allow
+  ON public.athletes AS PERMISSIVE
+  FOR INSERT TO authenticated
+  WITH CHECK (public.can_create_official_athlete_profile());
+
 CREATE OR REPLACE FUNCTION public.next_official_tkd_license_number()
 RETURNS TEXT
 LANGUAGE plpgsql
@@ -83,20 +203,13 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_user_id UUID := auth.uid();
-  v_role TEXT;
-  v_is_super_admin BOOLEAN := FALSE;
   v_license_number TEXT;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Authentication is required to issue a license number.';
   END IF;
 
-  SELECT up.role::TEXT, COALESCE(up.is_super_admin, FALSE)
-  INTO v_role, v_is_super_admin
-  FROM public.user_profiles AS up
-  WHERE up.id = v_user_id;
-
-  IF NOT FOUND OR (v_role NOT IN ('federation', 'ligue') AND NOT v_is_super_admin) THEN
+  IF NOT public.can_create_official_athlete_profile() THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Only federation staff may issue official license numbers.';
   END IF;
 
@@ -126,8 +239,6 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_user_id UUID := auth.uid();
-  v_role TEXT;
-  v_is_super_admin BOOLEAN := FALSE;
   v_registration public.public_registrations%ROWTYPE;
   v_existing public.license_registry%ROWTYPE;
   v_license_number TEXT;
@@ -139,12 +250,7 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Authentication is required to issue a license.';
   END IF;
 
-  SELECT up.role::TEXT, COALESCE(up.is_super_admin, FALSE)
-  INTO v_role, v_is_super_admin
-  FROM public.user_profiles AS up
-  WHERE up.id = v_user_id;
-
-  IF NOT FOUND OR (v_role NOT IN ('federation', 'ligue') AND NOT v_is_super_admin) THEN
+  IF NOT public.can_create_official_athlete_profile() THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Only federation staff may issue official licenses.';
   END IF;
 
@@ -158,8 +264,8 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'Registration was not found.';
   END IF;
 
-  IF v_registration.role::TEXT <> 'athlete'
-     OR v_registration.registration_status::TEXT <> 'approved' THEN
+  IF COALESCE(v_registration.role::TEXT, '') <> 'athlete'
+     OR COALESCE(v_registration.registration_status::TEXT, '') <> 'approved' THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'The athlete registration must be federally approved first.';
   END IF;
 
@@ -239,8 +345,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.next_official_tkd_license_number() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.issue_license_for_approved_registration(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.next_official_tkd_license_number() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.issue_license_for_approved_registration(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.next_official_tkd_license_number() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.issue_license_for_approved_registration(UUID) TO authenticated;
 

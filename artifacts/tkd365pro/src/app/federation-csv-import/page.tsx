@@ -193,7 +193,7 @@ function StatusBadge({ status }: { status: RowStatus }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function FederationCsvImportPage() {
-  const { isAuthorized, isLoading: guardLoading } = useClubGuard(['federation', 'ligue', 'club', 'coach']);
+  const { isAuthorized, isLoading: guardLoading } = useClubGuard(['federation']);
   const { profile } = useAuth();
   const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();

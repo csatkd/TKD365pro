@@ -1184,9 +1184,10 @@ function RenewalPaymentModal({ athlete, onClose, onRenewed, addToast }: RenewalP
 
 export default function FederationAthleteManagementPage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, role: authRole, isSuperAdmin } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
+  const canCreateOfficialAthlete = isSuperAdmin || authRole === 'federation';
 
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1357,10 +1358,12 @@ export default function FederationAthleteManagementPage() {
             <button onClick={exportCSV} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-200 text-gray-600 text-sm font-medium hover:bg-white transition-all">
               <Download size={15} /> Exporter CSV
             </button>
-            <button onClick={() => { setSelectedAthlete(null); setModalMode('create'); }}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all active:scale-95">
-              <Plus size={15} /> Nouvel athlète
-            </button>
+            {canCreateOfficialAthlete && (
+              <button onClick={() => { setSelectedAthlete(null); setModalMode('create'); }}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-all active:scale-95">
+                <Plus size={15} /> Nouvel athlète
+              </button>
+            )}
           </div>
         </div>
 

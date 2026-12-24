@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCoachGuard } from '@/hooks/useCoachGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 import type { FederationRole } from '@/contexts/AuthContext';
 import Icon from '@/components/ui/AppIcon';
 
@@ -165,7 +166,8 @@ function parseCSV(text: string): Partial<AthleteFormData>[] {
 
 export default function AthleteManagementPage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, role, isSuperAdmin } = useAuth();
+  const canCreateOfficialAthletes = isSuperAdmin || role === 'federation';
   const { isAuthorized, isLoading: guardLoading } = useCoachGuard(ALLOWED_ROLES);
   const { toasts, addToast, removeToast } = useToast();
 
@@ -224,15 +226,30 @@ export default function AthleteManagementPage() {
   // ─── Register ───────────────────────────────────────────────────────────────
 
   const handleRegister = async () => {
+    if (!canCreateOfficialAthletes) {
+      addToast({ type: 'error', message: 'La création de nouveaux profils est réservée à la Fédération.' });
+      return;
+    }
     if (!registerForm.name.trim()) {
       addToast({ type: 'error', message: 'Le nom est obligatoire.' });
       return;
     }
     setSaving(true);
+    let licenseNumber: string;
+    try {
+      licenseNumber = await issueNextOfficialLicenseNumber();
+    } catch (error) {
+      setSaving(false);
+      addToast({
+        type: 'error',
+        message: error instanceof Error ? error.message : 'Attribution automatique de la licence impossible.',
+      });
+      return;
+    }
     const age = parseInt(registerForm.age) || 0;
     const payload = {
       name: uppercasePersonName(registerForm.name.trim()),
-      license_no: registerForm.license_no.trim(),
+      license_no: licenseNumber,
       club: registerForm.club.trim(),
       ligue: registerForm.ligue.trim(),
       belt: toBeltId(registerForm.belt),
@@ -249,7 +266,7 @@ export default function AthleteManagementPage() {
     setSaving(false);
     if (error) addToast({ type: 'error', message: error.message });
     else {
-      addToast({ type: 'success', message: `Athlète "${registerForm.name}" enregistré avec succès.` });
+      addToast({ type: 'success', message: `Athlète "${registerForm.name}" enregistré. Licence ${licenseNumber} attribuée automatiquement.` });
       setRegisterForm(emptyForm);
       fetchAthletes();
       setActiveTab('list');
@@ -325,6 +342,10 @@ export default function AthleteManagementPage() {
   };
 
   const handleImport = async () => {
+    if (!canCreateOfficialAthletes) {
+      addToast({ type: 'error', message: 'L’importation de profils est réservée à la Fédération.' });
+      return;
+    }
     if (!importPreview.length) return;
     setImporting(true);
     let successCount = 0;
@@ -421,9 +442,8 @@ export default function AthleteManagementPage() {
             <label className={labelClass}>Nom complet *</label>
             <input className={inputClass} placeholder="Prénom Nom" value={form.name} onChange={e => setForm(f => ({ ...f, name: uppercasePersonName(e.target.value) }))} />
           </div>
-          <div>
-            <label className={labelClass}>N° Licence</label>
-            <input className={inputClass} placeholder="TKD-XXXX" value={form.license_no} onChange={e => setForm(f => ({ ...f, license_no: e.target.value }))} />
+          <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">
+            Le numéro de licence officiel sera attribué automatiquement par la Fédération à l’enregistrement.
           </div>
           <div>
             <label className={labelClass}>Âge</label>
@@ -574,8 +594,10 @@ export default function AthleteManagementPage() {
         <div className="flex gap-1 bg-white border border-navy-100 rounded-2xl p-1.5 mb-6 w-fit shadow-sm">
           {([
             { key: 'list', label: 'Gérer', icon: Users },
-            { key: 'register', label: 'Enregistrer', icon: UserPlus },
-            { key: 'import', label: 'Importer CSV', icon: Upload },
+            ...(canCreateOfficialAthletes ? [
+              { key: 'register' as const, label: 'Enregistrer', icon: UserPlus },
+              { key: 'import' as const, label: 'Importer CSV', icon: Upload },
+            ] : []),
             { key: 'performance', label: 'Performance', icon: BarChart2 },
           ] as { key: ManageTab; label: string; icon: React.ElementType }[]).map(({ key, label, icon: Icon }) => (
             <button
@@ -716,7 +738,7 @@ export default function AthleteManagementPage() {
         )}
 
         {/* ── Tab: Register ─────────────────────────────────────────────────── */}
-        {activeTab === 'register' && (
+        {activeTab === 'register' && canCreateOfficialAthletes && (
           <div className="bg-white rounded-2xl border border-navy-100 shadow-sm p-6">
             <div className="flex items-center gap-3 mb-6">
               <div className="w-9 h-9 rounded-xl bg-primary-100 flex items-center justify-center">
@@ -732,7 +754,7 @@ export default function AthleteManagementPage() {
         )}
 
         {/* ── Tab: Import ───────────────────────────────────────────────────── */}
-        {activeTab === 'import' && (
+        {activeTab === 'import' && canCreateOfficialAthletes && (
           <div className="space-y-6">
             {/* Instructions */}
             <div className="bg-white rounded-2xl border border-navy-100 shadow-sm p-6">

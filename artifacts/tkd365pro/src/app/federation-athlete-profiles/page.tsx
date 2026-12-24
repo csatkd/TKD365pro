@@ -551,7 +551,8 @@ function DeleteConfirmModal({ athlete, onClose, onConfirm, deleting }: DeleteCon
 export default function FederationAthleteProfilesPage() {
   const supabase = createClient();
   const { addToast, toasts, removeToast } = useToast();
-  const { user } = useAuth();
+  const { user, role, isSuperAdmin } = useAuth();
+  const canCreateOfficialAthlete = isSuperAdmin || role === 'federation';
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── State ──
@@ -713,6 +714,10 @@ export default function FederationAthleteProfilesPage() {
   }
 
   async function handleImport() {
+    if (!canCreateOfficialAthlete) {
+      addToast('Les imports de nouveaux profils sont réservés à la Fédération', 'error');
+      return;
+    }
     const toImport = csvRows.filter(r => r.selected && r.status === 'ok');
     if (toImport.length === 0) { addToast('Aucune ligne valide sélectionnée', 'error'); return; }
     setImportPhase('importing');
@@ -804,9 +809,11 @@ export default function FederationAthleteProfilesPage() {
             <button onClick={exportCSV} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors">
               <Download size={15} />Export CSV
             </button>
-            <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors">
-              <UserPlus size={15} />Ajouter
-            </button>
+            {canCreateOfficialAthlete && (
+              <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors">
+                <UserPlus size={15} />Ajouter
+              </button>
+            )}
           </div>
         </div>
 
@@ -832,7 +839,9 @@ export default function FederationAthleteProfilesPage() {
 
         {/* Tabs */}
         <div className="flex gap-1 bg-slate-100 rounded-xl p-1 mb-5 w-fit">
-          {([['athletes', Users, 'Athlètes'], ['import', CloudUpload, 'Import CSV']] as const).map(([t, Icon, label]) => (
+          {([['athletes', Users, 'Athlètes'], ['import', CloudUpload, 'Import CSV']] as const)
+            .filter(([tab]) => tab !== 'import' || canCreateOfficialAthlete)
+            .map(([t, Icon, label]) => (
             <button key={t} onClick={() => setTab(t)} className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors ${tab === t ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
               <Icon size={15} />{label}
             </button>
@@ -1133,7 +1142,7 @@ export default function FederationAthleteProfilesPage() {
       </div>
 
       {/* Modals */}
-      {showAddModal && (
+      {showAddModal && canCreateOfficialAthlete && (
         <AthleteFormModal onClose={() => setShowAddModal(false)} onSuccess={fetchAthletes} />
       )}
       {editAthlete && (

@@ -250,6 +250,10 @@ export default function AthleteRegistrationProfile() {
 
   const handleSubmit = async () => {
     if (!user) { showToast('Vous devez être connecté', 'error'); return; }
+    if (!existingAthlete) {
+      showToast('Votre profil doit d’abord être créé par la Fédération après validation.', 'error');
+      return;
+    }
     setSubmitting(true);
     try {
       let athleteId = existingAthlete?.id;
@@ -309,6 +313,10 @@ export default function AthleteRegistrationProfile() {
   // ─── Step navigation ──────────────────────────────────────────────────────
 
   const goNext = () => {
+    if (!existingAthlete) {
+      showToast('Soumettez d’abord votre demande à la Fédération pour obtenir un profil officiel.', 'error');
+      return;
+    }
     if (step === 'profile') {
       if (!validateProfile()) return;
       setStep('competitions');
@@ -351,6 +359,22 @@ export default function AthleteRegistrationProfile() {
           <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Inscription Athlète</h1>
           <p className="text-sm text-gray-500 mt-1">Complétez votre profil et sélectionnez vos compétitions</p>
         </div>
+
+        {!existingAthlete && (
+          <div className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 p-5">
+            <h2 className="font-semibold text-blue-900">Profil officiel requis</h2>
+            <p className="mt-1 text-sm text-blue-800">
+              La Fédération crée les profils et attribue automatiquement les numéros après validation. Soumettez d’abord votre demande d’inscription.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.assign('/public-registration')}
+              className="mt-3 inline-flex items-center rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+            >
+              Envoyer une demande à la Fédération
+            </button>
+          </div>
+        )}
 
         {/* Wizard steps */}
         <div className="flex items-center gap-0 mb-8">

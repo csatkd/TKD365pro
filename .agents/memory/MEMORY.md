@@ -20,3 +20,4 @@
 - [Route guard authority](route-guard-authority.md) — client access checks trust database profiles; API policies and Supabase RLS remain the security boundary.
 - [Poomsae official scoring](poomsae-score-source.md) — use assigned multi-judge scores, finalized aggregates, and the director-signed publication gate.
 - [Casse competition lifecycle](casse-competition-lifecycle.md) — keep 3–5 judges, three attempts, and the best attempt as the final score.
+- [Athlete license issuance](athlete-license-issuance.md) — only the Federation creates official athlete profiles; approval issues a system number, while direct federal creation issues it immediately.

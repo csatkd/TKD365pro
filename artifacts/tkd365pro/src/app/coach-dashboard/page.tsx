@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Users, Trophy, Shield, Calendar, Search, RefreshCw, Clock, CheckCircle2, XCircle, Activity, Swords, Star, Target, MapPin, UserPlus, Trash2, Edit2, Plus, BarChart2, Dumbbell, BookOpen, ArrowRight, ChevronDown, ChevronUp,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 import { useCoachGuard } from '@/hooks/useCoachGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Icon from '@/components/ui/AppIcon';
@@ -223,6 +224,7 @@ function BeltProgressBar({ belt }: { belt: string | null }) {
 
 export default function CoachDashboardPage() {
   const { user, profile, loading: authLoading, isSuperAdmin } = useAuth();
+  const canCreateOfficialAthlete = isSuperAdmin || profile?.role === 'federation';
   const { isAuthorized, isLoading: guardLoading } = useCoachGuard();
   const supabase = createClient();
   const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
@@ -450,6 +452,10 @@ export default function CoachDashboardPage() {
   };
 
   const openCreateAthlete = () => {
+    if (!canCreateOfficialAthlete) {
+      toastError('La création de profils athlètes est réservée à la Fédération.');
+      return;
+    }
     setEditingAthlete(null);
     setAthleteForm({ ...defaultAthleteForm });
     setShowAddAthleteModal(false);
@@ -496,7 +502,7 @@ export default function CoachDashboardPage() {
     if (editingAthlete) {
       const { error: aErr } = await supabase
         .from('athletes')
-        .update({ ...athleteFields, ...(athleteForm.licenseNo.trim() ? { license_no: athleteForm.licenseNo.trim() } : {}) })
+        .update(athleteFields)
         .eq('id', editingAthlete.athleteId);
       if (aErr) { setSaving(false); toastError(`Erreur modification athlète : ${aErr.message}`); return; }
       const { error: rErr } = await supabase
@@ -507,10 +513,28 @@ export default function CoachDashboardPage() {
       if (rErr) { toastError(`Erreur modification roster : ${rErr.message}`); return; }
       toastSuccess('Athlète modifié');
     } else {
-      const licenseNo = athleteForm.licenseNo.trim() || `TKD-${Date.now().toString(36).toUpperCase()}`;
+      if (!canCreateOfficialAthlete) {
+        setSaving(false);
+        toastError('La création de profils athlètes est réservée à la Fédération.');
+        return;
+      }
+      let licenseNo: string;
+      try {
+        licenseNo = await issueNextOfficialLicenseNumber();
+      } catch (issueError) {
+        setSaving(false);
+        toastError(issueError instanceof Error ? issueError.message : 'Attribution automatique de la licence impossible.');
+        return;
+      }
       const { data: created, error: cErr } = await supabase
         .from('athletes')
-        .insert({ ...athleteFields, license_no: licenseNo, coach: profile?.fullName ?? '', created_by: user.id })
+        .insert({
+          ...athleteFields,
+          license_no: licenseNo,
+          license_status: 'active',
+          coach: profile?.fullName ?? '',
+          created_by: user.id,
+        })
         .select('id')
         .single();
       if (cErr || !created) { setSaving(false); toastError(`Erreur création athlète : ${cErr?.message ?? 'inconnue'}`); return; }
@@ -522,7 +546,7 @@ export default function CoachDashboardPage() {
         );
       setSaving(false);
       if (rErr) { toastError(`Erreur ajout au roster : ${rErr.message}`); return; }
-      toastSuccess('Athlète créé et ajouté au roster');
+      toastSuccess(`Athlète créé. Licence ${licenseNo} attribuée automatiquement et ajoutée au roster.`);
     }
     setShowAthleteFormModal(false);
     setEditingAthlete(null);
@@ -1241,13 +1265,19 @@ export default function CoachDashboardPage() {
                   <p className="text-center text-sm text-gray-400 py-6">Aucun athlète disponible</p>
                 )}
               </div>
-              <button
-                onClick={openCreateAthlete}
-                className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-dashed border-primary-300 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-50 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                Créer un nouvel athlète
-              </button>
+                      {canCreateOfficialAthlete ? (
+                        <button
+                          onClick={openCreateAthlete}
+                          className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-dashed border-primary-300 text-primary-700 rounded-lg text-sm font-medium hover:bg-primary-50 transition-colors"
+                        >
+                          <Plus className="w-4 h-4" />
+                          Créer un nouvel athlète
+                        </button>
+                      ) : (
+                        <p className="mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                          Les nouveaux profils sont créés par la Fédération après validation. Ajoutez ici un athlète déjà enregistré.
+                        </p>
+                      )}
             </div>
           </div>
         </div>
@@ -1277,13 +1307,18 @@ export default function CoachDashboardPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">N° licence</label>
-                <input
-                  type="text"
-                  value={athleteForm.licenseNo}
-                  onChange={(e) => setAthleteForm({ ...athleteForm, licenseNo: e.target.value })}
-                  placeholder="Auto si vide"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                />
+                {editingAthlete ? (
+                  <input
+                    type="text"
+                    value={athleteForm.licenseNo}
+                    readOnly
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50"
+                  />
+                ) : (
+                  <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                    Le numéro officiel sera attribué automatiquement par la Fédération.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Club</label>

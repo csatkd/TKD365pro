@@ -141,7 +141,7 @@ const ROW_STATUS_CONFIG: Record<RowStatus, { label: string; bg: string; text: st
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function StaffAthleteImportPage() {
-  const { isAuthorized, isLoading } = useStaffGuard();
+  const { isAuthorized, isLoading } = useStaffGuard(['federation']);
   const { toasts, showToast, removeToast } = useToast();
   const supabase = createClient();
   const fileInputRef = useRef<HTMLInputElement>(null);

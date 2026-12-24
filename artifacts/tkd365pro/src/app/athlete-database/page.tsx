@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import AdvancedSearchModal, { AdvancedSearchFilters } from '@/components/AdvancedSearchModal';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 
 type AthleteStatus = 'actif' | 'inactif' | 'suspendu';
 type Gender = 'H' | 'F';
@@ -66,7 +67,8 @@ function computeCategory(age: number, gender: Gender, weight: string, belt: stri
 
 export default function AthleteDatabasePage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { role, isSuperAdmin } = useAuth();
+  const canCreateOfficialAthlete = isSuperAdmin || role === 'federation';
   const { toasts, addToast, removeToast } = useToast();
 
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -96,10 +98,29 @@ export default function AthleteDatabasePage() {
   const saveAthlete = async () => {
     if (!editingAthlete) return;
     setSaving(true);
+    const isNewAthlete = !editingAthlete.id;
+    let licenseNumber = editingAthlete.license_no || '';
+    if (isNewAthlete) {
+      if (!canCreateOfficialAthlete) {
+        setSaving(false);
+        addToast({ type: 'error', message: 'La création de nouveaux profils est réservée à la Fédération.' });
+        return;
+      }
+      try {
+        licenseNumber = await issueNextOfficialLicenseNumber();
+      } catch (error) {
+        setSaving(false);
+        addToast({
+          type: 'error',
+          message: error instanceof Error ? error.message : 'Attribution automatique de la licence impossible.',
+        });
+        return;
+      }
+    }
     const autoCategory = computeCategory(editingAthlete.age || 0, editingAthlete.gender || 'H', editingAthlete.weight || '', editingAthlete.belt || '');
     const payload = {
       name: uppercasePersonName(editingAthlete.name || ''),
-      license_no: editingAthlete.license_no || '',
+      license_no: licenseNumber,
       club: editingAthlete.club || '',
       ligue: editingAthlete.ligue || '',
       belt: editingAthlete.belt || 'blanche',
@@ -116,11 +137,24 @@ export default function AthleteDatabasePage() {
     if (editingAthlete.id) {
       ({ error: saveError } = await supabase.from('athletes').update(payload).eq('id', editingAthlete.id));
     } else {
-      ({ error: saveError } = await supabase.from('athletes').insert(payload));
+      ({ error: saveError } = await supabase.from('athletes').insert({
+        ...payload,
+        license_status: 'active',
+      }));
     }
     setSaving(false);
     if (saveError) addToast({ type: 'error', message: (saveError as any).message });
-    else { addToast({ type: 'success', message: 'Athlète sauvegardé' }); setShowModal(false); setEditingAthlete(null); fetchData(); }
+    else {
+      addToast({
+        type: 'success',
+        message: isNewAthlete
+          ? `Athlète enregistré. Licence ${licenseNumber} attribuée automatiquement.`
+          : 'Profil athlète mis à jour.',
+      });
+      setShowModal(false);
+      setEditingAthlete(null);
+      fetchData();
+    }
   };
 
   const filtered = athletes.filter(a => {
@@ -188,10 +222,12 @@ export default function AthleteDatabasePage() {
                   <span className="w-2 h-2 rounded-full bg-yellow-400" />
                 )}
               </button>
-              <button onClick={() => { setEditingAthlete({}); setShowModal(true); }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500 text-white text-sm font-600 hover:bg-blue-600 transition-all">
-                <Users size={14} /> Ajouter athlète
-              </button>
+              {canCreateOfficialAthlete && (
+                <button onClick={() => { setEditingAthlete({}); setShowModal(true); }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500 text-white text-sm font-600 hover:bg-blue-600 transition-all">
+                  <Users size={14} /> Ajouter athlète
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -375,7 +411,13 @@ export default function AthleteDatabasePage() {
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">N° Licence / Passeport fédéral</label>
-                <input value={editingAthlete.license_no || ''} onChange={e => setEditingAthlete(p => ({ ...p, license_no: e.target.value }))} className={inputClass} placeholder="TKD-XXXX" />
+                {editingAthlete.id ? (
+                  <input value={editingAthlete.license_no || ''} readOnly className={inputClass} />
+                ) : (
+                  <p className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs text-blue-800">
+                    Le numéro officiel sera attribué automatiquement à l’enregistrement.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Club</label>

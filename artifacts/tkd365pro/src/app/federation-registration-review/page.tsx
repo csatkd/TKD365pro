@@ -180,7 +180,7 @@ function KpiCard({ label, value, icon, color, bg }: { label: string; value: numb
 
 export default function FederationRegistrationReviewPage() {
   const { user } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation']);
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 

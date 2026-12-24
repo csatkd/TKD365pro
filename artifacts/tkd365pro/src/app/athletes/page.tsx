@@ -127,8 +127,8 @@ const milestoneCategories: Record<string, { label: string; color: string; bg: st
 
 const rolePermissions: Record<RoleKey, { canCreate: boolean; canEdit: boolean; canArchive: boolean; canDelete: boolean; canCertify: boolean; canView: boolean; scope: string }> = {
   Fédération: { canCreate: true,  canEdit: true,  canArchive: true,  canDelete: true,  canCertify: true,  canView: true, scope: 'Tous les athlètes' },
-  Ligue:      { canCreate: true,  canEdit: true,  canArchive: true,  canDelete: true,  canCertify: true,  canView: true, scope: 'Athlètes de la ligue' },
-  Club:       { canCreate: true,  canEdit: true,  canArchive: false, canDelete: false, canCertify: false, canView: true, scope: 'Athlètes du club' },
+  Ligue:      { canCreate: false, canEdit: true,  canArchive: true,  canDelete: true,  canCertify: true,  canView: true, scope: 'Athlètes de la ligue' },
+  Club:       { canCreate: false, canEdit: true,  canArchive: false, canDelete: false, canCertify: false, canView: true, scope: 'Athlètes du club' },
   Coach:      { canCreate: false, canEdit: true,  canArchive: false, canDelete: false, canCertify: false, canView: true, scope: 'Athlètes encadrés' },
   Arbitre:    { canCreate: false, canEdit: false, canArchive: false, canDelete: false, canCertify: false, canView: true, scope: 'Lecture seule' },
   Maître:     { canCreate: false, canEdit: true,  canArchive: false, canDelete: false, canCertify: true,  canView: true, scope: 'Athlètes du dojo' },
@@ -776,7 +776,7 @@ interface EditModalProps {
 function AthleteEditModal({ athlete, mode, onClose, onSaved }: EditModalProps) {
   const { role: authRole, isSuperAdmin } = useAuth();
   const { success: toastSuccess } = useToast();
-  const canIssueOfficialLicense = isSuperAdmin || authRole === 'federation' || authRole === 'ligue';
+  const canIssueOfficialLicense = isSuperAdmin || authRole === 'federation';
   const [form, setForm] = useState({
     name: athlete?.name ?? '',
     club: athlete?.club ?? '',

@@ -6,6 +6,7 @@ import EntityVisual from '@/components/EntityVisual';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 import { Users, UserPlus, Search, X, Edit2, Trash2, Filter, ChevronDown, ChevronUp, CheckCircle2, Clock, AlertCircle, Shield, Award, Building2, RefreshCw, Loader2, Hash, BadgeCheck, Wifi, WifiOff, Plus, Save, RotateCcw,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 
@@ -142,6 +143,8 @@ interface AthleteFormModalProps {
 function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFormModalProps) {
   const supabase = createClient();
   const { addToast } = useToast();
+  const { role, isSuperAdmin } = useAuth();
+  const canCreateOfficialAthlete = isSuperAdmin || role === 'federation';
   const [form, setForm] = useState<AthleteFormData>(
     editAthlete ? {
       name: editAthlete.name,
@@ -170,7 +173,7 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
   function validate(): boolean {
     const e: Partial<Record<keyof AthleteFormData, string>> = {};
     if (!form.name.trim()) e.name = 'Nom requis';
-    if (!form.license_no.trim()) e.license_no = 'N° licence requis';
+    if (editAthlete && !form.license_no.trim()) e.license_no = 'N° licence requis';
     if (!form.club.trim()) e.club = 'Club requis';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -181,9 +184,13 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
     if (!validate()) return;
     setSaving(true);
     try {
+      if (!editAthlete && !canCreateOfficialAthlete) {
+        throw new Error('La création de nouveaux profils est réservée à la Fédération.');
+      }
+      const issuedLicenseNumber = editAthlete ? form.license_no.trim() : await issueNextOfficialLicenseNumber();
       const payload = {
         name: uppercasePersonName(form.name.trim()),
-        license_no: form.license_no.trim(),
+        license_no: issuedLicenseNumber,
         club: form.club.trim(),
         ligue: form.ligue.trim(),
         belt: form.belt,
@@ -217,9 +224,13 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
         }
         addToast('Profil athlète mis à jour', 'success');
       } else {
-        const { error } = await supabase.from('athletes').insert({ ...payload, created_at: new Date().toISOString() });
+        const { error } = await supabase.from('athletes').insert({
+          ...payload,
+          license_status: 'active',
+          created_at: new Date().toISOString(),
+        });
         if (error) throw error;
-        addToast('Athlète enregistré avec succès', 'success');
+        addToast(`Athlète enregistré. Licence ${issuedLicenseNumber} attribuée automatiquement.`, 'success');
       }
       onSuccess();
       onClose();
@@ -230,7 +241,7 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
     }
   }
 
-  const field = (key: keyof AthleteFormData, label: string, type = 'text', opts?: { required?: boolean; placeholder?: string }) => (
+  const field = (key: keyof AthleteFormData, label: string, type = 'text', opts?: { required?: boolean; placeholder?: string; readOnly?: boolean }) => (
     <div>
       <label className="block text-xs font-medium text-slate-600 mb-1">
         {label}{opts?.required && <span className="text-red-500 ml-0.5">*</span>}
@@ -238,6 +249,7 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
       <input
         type={type}
         value={form[key] as string}
+        readOnly={opts?.readOnly}
         onChange={e => setForm(p => ({
           ...p,
           [key]: key === 'name' || key === 'coach' ? uppercasePersonName(e.target.value) : e.target.value,
@@ -270,7 +282,13 @@ function AthleteFormModal({ editAthlete, clubs, onClose, onSuccess }: AthleteFor
             </h3>
             <div className="grid grid-cols-2 gap-3">
               {field('name', 'Nom complet', 'text', { required: true, placeholder: 'Ahmed Benali' })}
-              {field('license_no', 'N° Licence', 'text', { required: true, placeholder: 'TKD-2024-001' })}
+              {editAthlete ? (
+                field('license_no', 'N° Licence', 'text', { required: true, readOnly: true })
+              ) : (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                  Le numéro officiel sera attribué automatiquement à l’enregistrement.
+                </div>
+              )}
               {field('national_id', 'CIN / Passeport', 'text', { placeholder: 'AB123456' })}
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Genre</label>
@@ -742,7 +760,8 @@ function AthleteRow({ athlete, onEdit, onDelete, onCredentials, onBeltHistory }:
 export default function AthleteProfileManagementPage() {
   const supabase = createClient();
   const { addToast, toasts, removeToast } = useToast();
-  const { user } = useAuth();
+  const { user, role, isSuperAdmin } = useAuth();
+  const canCreateOfficialAthlete = isSuperAdmin || role === 'federation';
 
   // ── State ──
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -895,9 +914,11 @@ export default function AthleteProfileManagementPage() {
             <button onClick={fetchAthletes} className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-slate-600 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors">
               <RefreshCw size={14} />
             </button>
-            <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors">
-              <UserPlus size={15} />Enregistrer un athlète
-            </button>
+            {canCreateOfficialAthlete && (
+              <button onClick={() => setShowAddModal(true)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors">
+                <UserPlus size={15} />Enregistrer un athlète
+              </button>
+            )}
           </div>
         </div>
 
@@ -1006,7 +1027,7 @@ export default function AthleteProfileManagementPage() {
               <p className="text-sm font-medium text-slate-500">
                 {athletes.length === 0 ? 'Aucun athlète enregistré' : 'Aucun résultat pour ces filtres'}
               </p>
-              {athletes.length === 0 && (
+              {athletes.length === 0 && canCreateOfficialAthlete && (
                 <button onClick={() => setShowAddModal(true)} className="mt-3 flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-primary-600 text-white rounded-lg mx-auto transition-colors hover:bg-primary-700">
                   <UserPlus size={14} />Enregistrer le premier athlète
                 </button>
@@ -1045,7 +1066,7 @@ export default function AthleteProfileManagementPage() {
       </div>
 
       {/* Modals */}
-      {showAddModal && (
+      {showAddModal && canCreateOfficialAthlete && (
         <AthleteFormModal
           clubs={clubs}
           onClose={() => setShowAddModal(false)}
