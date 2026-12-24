@@ -9,7 +9,7 @@ import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Flag, X, Crown, RotateCcw, Play, Pause, Send, Layers, Activity, CloudOff, UploadCloud } from 'lucide-react';
 import {
-  enqueueScore, getQueue, updateQueuedScore, clearSyncedScores, cachePairings, readCachedPairingsRecord,
+  enqueueScore, getQueue, updateQueuedScore, archiveQueuedScoreAfterConflictReview, clearSyncedScores, cachePairings, readCachedPairingsRecord,
   cacheCompetitions, readCachedCompetitions, isNetworkError, createOfflineActionId,
   hasUnassignedLegacyScoreQueue, adoptUnassignedLegacyScoreQueue, OfflineScoreConflictError, QueuedScore,
   summarizeOfflineScoreQueue,
@@ -934,7 +934,7 @@ export default function ArbitreLiveScoringPage() {
     try {
       const queue = getQueue(user.id);
       setQueuedScores(queue);
-      setPendingCount(queue.filter(item => item.status !== 'synced').length);
+      setPendingCount(queue.filter(item => item.status !== 'synced' && item.status !== 'archived').length);
     } catch (err) {
       setQueuedScores([]);
       setPendingCount(0);
@@ -1413,7 +1413,7 @@ export default function ArbitreLiveScoringPage() {
     let failures = 0;
     try {
       for (const item of queue as QueuedScore[]) {
-        if (item.status === 'synced' || item.status === 'conflict') continue;
+        if (item.status === 'synced' || item.status === 'conflict' || item.status === 'archived') continue;
         try {
           updateQueuedScore(user.id, item.id, {
             status: 'syncing',
@@ -1650,6 +1650,7 @@ export default function ArbitreLiveScoringPage() {
                 synced: ['Synchronisé', 'bg-emerald-100 text-emerald-800'],
                 failed: ['Échec — à réessayer', 'bg-orange-100 text-orange-800'],
                 conflict: ['Conflit — vérification requise', 'bg-red-100 text-red-800'],
+                archived: ['Archivé localement', 'bg-slate-100 text-slate-600'],
               }[item.status];
               const pairing = item.pairing as MatchPairing | null;
               return (
@@ -1664,8 +1665,40 @@ export default function ArbitreLiveScoringPage() {
                     </p>
                     {item.errorMessage && <p className="mt-1 text-[11px] text-red-700">{item.errorMessage}</p>}
                     {item.status === 'conflict' && (
-                      <p className="mt-1 text-[11px] font-semibold text-red-800">
-                        Comparez ce score avec le résultat officiel. Il ne sera pas renvoyé automatiquement.
+                      <div className="mt-1 space-y-2">
+                        <p className="text-[11px] font-semibold text-red-800">
+                          Comparez ce score avec le résultat officiel. Il ne sera pas renvoyé automatiquement.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!user?.id) return;
+                            const confirmed = window.confirm(
+                              'Avez-vous vérifié ce score avec le résultat officiel ? Cette action archivera uniquement la copie locale. Elle ne modifiera pas le résultat officiel et ne renverra pas le score. La copie restera consultable sur cet appareil.',
+                            );
+                            if (!confirmed) return;
+                            try {
+                              const archived = archiveQueuedScoreAfterConflictReview(user.id, item.id);
+                              if (!archived) {
+                                refreshPending();
+                                showToast('Ce score n’est plus en conflit. La file a été actualisée.', 'info');
+                                return;
+                              }
+                              refreshPending();
+                              showToast('Copie conflictuelle archivée localement; résultat officiel inchangé.', 'success');
+                            } catch (error) {
+                              showToast(error instanceof Error ? error.message : 'Impossible d’archiver cette copie locale.', 'error');
+                            }
+                          }}
+                          className="min-h-10 rounded-lg border border-red-300 bg-white px-3 py-2 text-[11px] font-bold text-red-800 hover:bg-red-50"
+                        >
+                          Archiver après vérification
+                        </button>
+                      </div>
+                    )}
+                    {item.status === 'archived' && (
+                      <p className="mt-1 text-[11px] font-semibold text-slate-600">
+                        Copie locale archivée le {item.archivedAt ? new Date(item.archivedAt).toLocaleString('fr-FR') : '—'} · résultat officiel non modifié · non synchronisée.
                       </p>
                     )}
                     <details className="mt-2">

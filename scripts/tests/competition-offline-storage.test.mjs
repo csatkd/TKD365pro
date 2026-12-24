@@ -12,6 +12,7 @@ import {
 } from '../../artifacts/tkd365pro/src/lib/competitionDayOfflineAttendance.ts';
 import {
   cachePairings,
+  archiveQueuedScoreAfterConflictReview,
   clearOfflineScoreCachesForUser,
   enqueueScore,
   getQueue,
@@ -124,6 +125,7 @@ test('queue summary separates retryable scores from conflicts needing review', (
     { status: 'syncing' },
     { status: 'conflict' },
     { status: 'synced' },
+    { status: 'archived' },
   ]);
 
   assert.deepEqual(summary, {
@@ -132,8 +134,47 @@ test('queue summary separates retryable scores from conflicts needing review', (
     failed: 1,
     conflict: 1,
     synced: 1,
+    archived: 1,
     retryable: 2,
     unresolved: 4,
+  });
+});
+
+test('archiving a reviewed conflict preserves its local score and never makes it retryable', () => {
+  enqueueScore({
+    id: 'score-conflict',
+    userId: 'referee-a',
+    kind: 'kyorugi',
+    competitionId: 'event-1',
+    pairingId: 'pairing-1',
+    payload: { red_score: 6, blue_score: 3 },
+    pairing: { id: 'pairing-1', status: 'completed' },
+  });
+  updateQueuedScore('referee-a', 'score-conflict', {
+    status: 'conflict',
+    errorMessage: 'Le résultat officiel a changé.',
+  });
+
+  const archived = archiveQueuedScoreAfterConflictReview('referee-a', 'score-conflict');
+  assert.equal(archived?.status, 'archived');
+  assert.equal(archived?.payload.red_score, 6);
+  assert.match(archived?.archiveNote ?? '', /vérifié par l’arbitre/i);
+  assert.ok(archived?.archivedAt);
+  assert.equal(archiveQueuedScoreAfterConflictReview('referee-a', 'score-conflict'), null);
+  assert.equal(archiveQueuedScoreAfterConflictReview('referee-b', 'score-conflict'), null);
+
+  const reloadedQueue = getQueue('referee-a');
+  assert.equal(reloadedQueue[0].status, 'archived');
+  assert.equal(reloadedQueue[0].payload.blue_score, 3);
+  assert.deepEqual(summarizeOfflineScoreQueue(reloadedQueue), {
+    pending: 0,
+    syncing: 0,
+    failed: 0,
+    conflict: 0,
+    synced: 0,
+    archived: 1,
+    retryable: 0,
+    unresolved: 0,
   });
 });
 

@@ -1,4 +1,4 @@
-export type OfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
+export type OfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict' | 'archived';
 
 export interface QueuedScore {
   id: string;
@@ -13,6 +13,8 @@ export interface QueuedScore {
   status: OfflineActionStatus;
   attempts: number;
   errorMessage?: string;
+  archivedAt?: string;
+  archiveNote?: string;
 }
 
 export interface OfflineScoreQueueSummary {
@@ -21,6 +23,7 @@ export interface OfflineScoreQueueSummary {
   failed: number;
   conflict: number;
   synced: number;
+  archived: number;
   retryable: number;
   unresolved: number;
 }
@@ -32,6 +35,7 @@ export function summarizeOfflineScoreQueue(queue: QueuedScore[]): OfflineScoreQu
     failed: 0,
     conflict: 0,
     synced: 0,
+    archived: 0,
     retryable: 0,
     unresolved: 0,
   };
@@ -155,7 +159,7 @@ export function enqueueScore(item: Omit<QueuedScore, 'createdAt' | 'updatedAt' |
 export function updateQueuedScore(
   userId: string,
   id: string,
-  update: Partial<Pick<QueuedScore, 'status' | 'attempts' | 'errorMessage'>>,
+  update: Partial<Pick<QueuedScore, 'status' | 'attempts' | 'errorMessage' | 'archivedAt' | 'archiveNote'>>,
 ): QueuedScore | null {
   const queue = getQueue(userId);
   let result: QueuedScore | null = null;
@@ -166,6 +170,17 @@ export function updateQueuedScore(
   });
   if (result) saveQueue(userId, updated);
   return result;
+}
+
+export function archiveQueuedScoreAfterConflictReview(userId: string, id: string): QueuedScore | null {
+  const queue = getQueue(userId);
+  const item = queue.find((queued) => queued.id === id);
+  if (!item || item.status !== 'conflict') return null;
+  return updateQueuedScore(userId, id, {
+    status: 'archived',
+    archivedAt: new Date().toISOString(),
+    archiveNote: 'Résultat officiel vérifié par l’arbitre; copie locale archivée sans synchronisation.',
+  });
 }
 
 export function removeFromQueue(userId: string, id: string): void {
