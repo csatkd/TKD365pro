@@ -397,7 +397,7 @@ function CertificatePreview({ data, branding }: { data: CertificateData; brandin
         <div className="my-5 border-t border-dashed" style={{ borderColor: `${branding.primaryColor}30` }} />
 
         {/* Footer */}
-        <div className={`${alignClass}`}>
+        <div data-preserve-small-type className={`${alignClass}`}>
           <p className="text-[10px] text-gray-400 italic mb-4 max-w-xs mx-auto">{branding.footerText}</p>
           <div className="flex items-end justify-center gap-12 mt-2">
             <div className="text-center">

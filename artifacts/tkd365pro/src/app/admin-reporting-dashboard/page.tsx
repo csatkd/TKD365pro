@@ -196,7 +196,7 @@ function CompetitionRevenueTab({ data, onEmptyExport }: { data: CompetitionReven
             <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
             <YAxis tick={{ fontSize: 10 }} width={40} />
             <Tooltip formatter={(v: number) => `${v}k FCFA`} />
-            <Legend wrapperStyle={{ fontSize: '11px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar dataKey="Payé" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} />
             <Bar dataKey="En attente" stackId="a" fill="#f59e0b" />
             <Bar dataKey="Impayé" stackId="a" fill="#ef4444" radius={[4, 4, 0, 0]} />
@@ -300,7 +300,7 @@ function RegistrationTrendsTab({ data, onEmptyExport }: { data: RegistrationTren
               <XAxis dataKey="month" tick={{ fontSize: 10 }} />
               <YAxis tick={{ fontSize: 10 }} width={30} />
               <Tooltip />
-              <Legend wrapperStyle={{ fontSize: '11px' }} />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Line type="monotone" dataKey="total" stroke="#6366f1" strokeWidth={2.5} dot={{ r: 4 }} name="Total" />
               <Line type="monotone" dataKey="kyorugi" stroke="#8b5cf6" strokeWidth={2} strokeDasharray="4 2" dot={{ r: 3 }} name="Kyorugi" />
               <Line type="monotone" dataKey="poomsae" stroke="#06b6d4" strokeWidth={2} strokeDasharray="4 2" dot={{ r: 3 }} name="Poomsae" />
@@ -316,7 +316,7 @@ function RegistrationTrendsTab({ data, onEmptyExport }: { data: RegistrationTren
                 {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
               </Pie>
               <Tooltip formatter={(v: number) => `${v} inscriptions`} />
-              <Legend wrapperStyle={{ fontSize: '11px' }} />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
             </PieChart>
           </ResponsiveContainer>
           <div className="mt-3 space-y-2">
@@ -381,7 +381,7 @@ function BeltProgressionTab({ data, onEmptyExport }: { data: BeltProgression[]; 
             <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
             <YAxis tick={{ fontSize: 10 }} width={30} />
             <Tooltip />
-            <Legend wrapperStyle={{ fontSize: '11px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar dataKey="Reçus" fill="#22c55e" radius={[0, 0, 0, 0]} />
             <Bar dataKey="Recalés" fill="#ef4444" radius={[4, 4, 0, 0]} />
           </BarChart>
@@ -563,7 +563,7 @@ function RevenueAuditTab({ data, onEmptyExport }: { data: RevenueAudit[]; onEmpt
             <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-25} textAnchor="end" interval={0} />
             <YAxis tick={{ fontSize: 10 }} width={35} />
             <Tooltip formatter={(v: number) => `${v}k FCFA`} />
-            <Legend wrapperStyle={{ fontSize: '11px' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar dataKey="Prévu" fill="#94a3b8" radius={[4, 4, 0, 0]} />
             <Bar dataKey="Collecté" fill="#6366f1" radius={[4, 4, 0, 0]} />
           </BarChart>

@@ -292,7 +292,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
                 </div>
               ))}
             </div>
-            <p className="absolute bottom-1 left-3 right-3 truncate border-t border-slate-200 pt-1 text-center text-[5px] text-slate-500">{template.footer_text || 'Document officiel — Présenter en cas de contrôle.'}</p>
+            <p data-preserve-small-type className="absolute bottom-1 left-3 right-3 truncate border-t border-slate-200 pt-1 text-center text-[5px] text-slate-500">{template.footer_text || 'Document officiel — Présenter en cas de contrôle.'}</p>
           </div>
         </div>
       </div>
@@ -347,7 +347,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
                 ))}
               </div>
             </div>
-            <div className="absolute bottom-0 left-0 right-0">
+            <div data-preserve-small-type className="absolute bottom-0 left-0 right-0">
               <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.footer_text || 'Document officiel — Non transférable'}</p>
               <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
             </div>
@@ -380,7 +380,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
               </div>
               {template.show_qr_code && <div className="rounded border border-gray-200 bg-white p-1">{qrPreview}</div>}
             </div>
-            <div className="absolute bottom-0 left-0 right-0">
+            <div data-preserve-small-type className="absolute bottom-0 left-0 right-0">
               <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.show_qr_code ? 'QR de vérification au verso' : (template.footer_text || 'Document officiel — Non transférable')}</p>
               <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
             </div>
@@ -456,7 +456,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
           </div>
         )}
       </div>
-      <div className="absolute bottom-0 left-0 right-0">
+      <div data-preserve-small-type className="absolute bottom-0 left-0 right-0">
         <div className="px-4 py-2 text-center">
           {isCert && (
             <div className="flex justify-around mb-3">

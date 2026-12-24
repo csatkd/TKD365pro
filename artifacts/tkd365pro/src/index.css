@@ -327,6 +327,33 @@
     padding-inline: var(--page-inline-gutter, 0.5rem);
   }
 
+  /*
+   * Keep in-page microcopy readable. Footers and explicitly marked document
+   * footer previews retain their original print-oriented sizes.
+   */
+  .page-readable-root :is(
+    [class~="text-[5px]"],
+    [class~="text-[6px]"],
+    [class~="text-[7px]"],
+    [class~="text-[8px]"],
+    [class~="text-[9px]"],
+    [class~="text-[10px]"],
+    [class~="text-[11px]"]
+  ):not(
+    [data-preserve-small-type],
+    [data-preserve-small-type] *,
+    footer,
+    footer *,
+    tfoot,
+    tfoot *,
+    [data-slot*="footer" i],
+    [data-slot*="footer" i] *,
+    [class*="footer" i],
+    [class*="footer" i] *
+  ) {
+    font-size: 0.75rem !important;
+  }
+
   /* Responsive data row — stacks on mobile */
   .data-row {
     @apply flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4;

@@ -41,9 +41,11 @@ function AppRoutes() {
       routes.map(({ path, Component }) => (
         <Route key={path} path={path}>
           {path === '/sign-up-login-screen' ? (
-            <Component />
+            <div className="page-readable-root">
+              <Component />
+            </div>
           ) : (
-            <div className="page-density-root">
+            <div className="page-density-root page-readable-root">
               <Component />
             </div>
           )}
@@ -62,7 +64,7 @@ function AppRoutes() {
             </Route>
             {routeElements}
             <Route>
-              <div className="page-density-root">
+              <div className="page-density-root page-readable-root">
                 <NotFound />
               </div>
             </Route>
