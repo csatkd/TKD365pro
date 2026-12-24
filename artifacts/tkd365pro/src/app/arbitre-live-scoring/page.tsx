@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
@@ -13,6 +13,19 @@ import {
   cacheCompetitions, readCachedCompetitions, isNetworkError, createOfflineActionId,
   hasUnassignedLegacyScoreQueue, adoptUnassignedLegacyScoreQueue, OfflineScoreConflictError, QueuedScore,
 } from '@/lib/offlineScoreQueue';
+import { useScoreDraft, type ScoreDraftRecovery } from '@/hooks/useScoreDraft';
+import { getUnsavedWork, useUnsavedWork } from '@/lib/unsavedWorkRegistry';
+import {
+  listScoreDrafts,
+  subscribeToScoreDrafts,
+  type ScoreDraftScope,
+  type StoredScoreDraft,
+} from '@/lib/scoreDraftStore';
+import {
+  hasPairingScoreConflict,
+  snapshotPairingForScoreDraft,
+  type PairingScoreSnapshot,
+} from '@/lib/liveScoreDraftConflict';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -104,6 +117,31 @@ interface CasseAttempt {
   power_score: number; technique_score: number; success: boolean; notes: string;
 }
 
+interface LiveScoreDraftValue<T> {
+  payload: T;
+  pairingBaseline: PairingScoreSnapshot | null;
+}
+
+function liveScoreDraftScope(
+  userId: string,
+  competitionId: string,
+  discipline: Discipline,
+  pairing: MatchPairing | null,
+): ScoreDraftScope | null {
+  if (!userId || !competitionId) return null;
+  return {
+    userId,
+    competitionId,
+    slotId: `live:${discipline}:${pairing?.id ?? 'free-entry'}`,
+    discipline,
+    tatamiNumber: pairing?.tatami_number ?? null,
+    tatamiLabel: pairing?.tatami_number ? `Tatami ${pairing.tatami_number}` : null,
+    categoryName: pairing?.category_name || 'Saisie libre',
+    roundName: pairing?.round_name || 'Saisie libre',
+    matchId: pairing?.id ?? 'free-entry',
+  };
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 const GAM_JEOM_DISQ = 10;
 const PUNCH_PTS = 1;
@@ -177,14 +215,72 @@ function NumInput({ label, value, onChange, min = 0, max, step = 1, disabled }: 
   );
 }
 
+function LiveScoreDraftRecovery<T>({
+  recovery,
+  conflict,
+  onRestore,
+  onDiscard,
+}: {
+  recovery: ScoreDraftRecovery<LiveScoreDraftValue<T>>;
+  conflict: boolean;
+  onRestore: () => void;
+  onDiscard: () => void;
+}) {
+  if (recovery.status === 'none') return null;
+  const draft = recovery.status === 'available' ? recovery.draft : null;
+  return (
+    <div role="alert" className={`rounded-xl border p-3 ${conflict ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
+      <p className="text-sm font-bold">
+        {conflict ? 'Le combat a changé depuis ce brouillon.' : 'Un brouillon local a été retrouvé.'}
+      </p>
+      {draft ? (
+        <p className="mt-1 text-xs">
+          Enregistré le {new Date(draft.savedAt).toLocaleString('fr-FR')}. Il ne sera pas envoyé sans votre action.
+        </p>
+      ) : (
+        <p className="mt-1 text-xs">{recovery.status === 'error' ? recovery.message : 'Le brouillon n’est pas disponible.'}</p>
+      )}
+      {conflict && <p className="mt-1 text-xs">Le score serveur reste inchangé. Supprimez ce brouillon après vérification pour reprendre la saisie actuelle.</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {draft && !conflict && (
+          <button type="button" onClick={onRestore} className="min-h-11 rounded-lg bg-[#1e3a5f] px-3 py-2 text-xs font-bold text-white hover:bg-[#2d5a8e]">
+            Restaurer le brouillon
+          </button>
+        )}
+        {draft && (
+          <button type="button" onClick={onDiscard} className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            Supprimer le brouillon
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ─── Kyorugi Panel ────────────────────────────────────────────────────────────
-function KyorugiPanel({ pairing, onSubmit, saving }: {
-  pairing: MatchPairing | null; onSubmit: (data: KyorugiState) => void; saving: boolean;
+function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
+  pairing: MatchPairing | null;
+  scope: ScoreDraftScope | null;
+  onSubmit: (data: KyorugiState) => Promise<boolean>;
+  saving: boolean;
 }) {
   const [state, setState] = useState<KyorugiState>(defaultKyorugi());
+  const [hasEdited, setHasEdited] = useState(false);
+  const [draftBaseline, setDraftBaseline] = useState(() => snapshotPairingForScoreDraft(pairing));
   const [showConfirm, setShowConfirm] = useState(false);
   const [autoAlert, setAutoAlert] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const currentPairingSnapshot = useMemo(() => snapshotPairingForScoreDraft(pairing), [pairing]);
+  const draftValue = useMemo<LiveScoreDraftValue<KyorugiState>>(
+    () => ({ payload: state, pairingBaseline: draftBaseline }),
+    [state, draftBaseline],
+  );
+  const scoreDraft = useScoreDraft(scope, draftValue, hasEdited);
+  useUnsavedWork(
+    `arbitre-live-kyorugi-${scope?.userId ?? 'anonymous'}-${scope?.competitionId ?? 'none'}-${scope?.slotId ?? 'none'}`,
+    'Score Kyorugi en cours',
+    hasEdited && !scoreDraft.isPersisted,
+  );
 
   const syncScore = useCallback((s: KyorugiState): KyorugiState => ({
     ...s,
@@ -193,6 +289,8 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
   }), []);
 
   const update = useCallback((patch: Partial<KyorugiState>) => {
+    if (!hasEdited) setDraftBaseline(currentPairingSnapshot);
+    setHasEdited(true);
     setState(prev => {
       const next = syncScore({ ...prev, ...patch });
       // Auto disqualification
@@ -213,7 +311,7 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
       }
       return next;
     });
-  }, [syncScore]);
+  }, [syncScore, hasEdited, currentPairingSnapshot]);
 
   useEffect(() => {
     if (state.is_running) {
@@ -232,12 +330,74 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [state.is_running]);
 
+  const savedBaseline = scoreDraft.recovery.status === 'available'
+    ? scoreDraft.recovery.draft.value.pairingBaseline
+    : draftBaseline;
+  const pairingConflict = (hasEdited || scoreDraft.recovery.status === 'available')
+    && hasPairingScoreConflict(savedBaseline, currentPairingSnapshot);
+  const discardDraft = () => {
+    if (!scoreDraft.discard()) return;
+    setState(defaultKyorugi());
+    setDraftBaseline(currentPairingSnapshot);
+    setHasEdited(false);
+    setAutoAlert(null);
+    setShowConfirm(false);
+  };
+  const restoreDraft = () => {
+    if (scoreDraft.recovery.status !== 'available' || pairingConflict) return;
+    setState(syncScore({ ...scoreDraft.recovery.draft.value.payload, is_running: false }));
+    setDraftBaseline(scoreDraft.recovery.draft.value.pairingBaseline);
+    setHasEdited(true);
+    scoreDraft.markRestored();
+  };
+  const confirmSubmit = async () => {
+    setShowConfirm(false);
+    if (!await onSubmit(state)) return;
+    scoreDraft.clearAfterSubmit();
+    setState(defaultKyorugi());
+    setDraftBaseline(currentPairingSnapshot);
+    setHasEdited(false);
+    setAutoAlert(null);
+  };
+
   const redName = pairing?.athlete_red || 'Rouge';
   const blueName = pairing?.athlete_blue || 'Bleu';
   const timerColor = state.time_remaining <= 30 ? 'text-red-500' : state.time_remaining <= 60 ? 'text-amber-500' : 'text-white';
 
+  if (scoreDraft.recovery.status === 'available') {
+    return (
+      <div className="space-y-3">
+        <LiveScoreDraftRecovery
+          recovery={scoreDraft.recovery}
+          conflict={pairingConflict}
+          onRestore={restoreDraft}
+          onDiscard={discardDraft}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {scoreDraft.storageError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {scoreDraft.storageError}
+        </div>
+      )}
+      {scoreDraft.recovery.status === 'error' && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {scoreDraft.recovery.message} Le contenu illisible reste conservé sans modification.
+        </div>
+      )}
+      {pairingConflict && (
+        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p className="font-bold">Conflit : l’état du combat a changé depuis cette saisie.</p>
+          <p className="mt-1 text-xs">Le résultat serveur ne sera pas remplacé. Supprimez le brouillon après vérification avant de continuer.</p>
+          <button type="button" onClick={discardDraft} className="mt-3 min-h-11 rounded-lg bg-red-700 px-3 py-2 text-xs font-bold text-white">
+            Abandonner ce brouillon
+          </button>
+        </div>
+      )}
       {autoAlert && (
         <div className="flex items-center gap-3 p-3 bg-amber-50 border border-amber-300 rounded-xl">
           <AlertTriangle size={16} className="text-amber-600 flex-shrink-0" />
@@ -343,12 +503,12 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
       {/* Notes */}
       <div>
         <label className="block text-xs font-semibold text-slate-600 mb-1.5">Notes arbitre</label>
-        <textarea rows={2} value={state.notes} onChange={e => setState(s => ({ ...s, notes: e.target.value }))}
+        <textarea rows={2} value={state.notes} onChange={e => update({ notes: e.target.value })}
           placeholder="Observations, incidents, protestations..."
           className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-300 resize-none bg-white" />
       </div>
 
-      <button onClick={() => setShowConfirm(true)} disabled={saving || state.winner === 'none'}
+      <button onClick={() => setShowConfirm(true)} disabled={saving || state.winner === 'none' || pairingConflict}
         className="w-full min-h-[60px] py-4 rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8e] text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         Soumettre le résultat Kyorugi
@@ -394,7 +554,7 @@ function KyorugiPanel({ pairing, onSubmit, saving }: {
             </div>
             <div className="flex gap-3 p-5 pt-0">
               <button onClick={() => setShowConfirm(false)} className="flex-1 min-h-[56px] py-3.5 rounded-xl border border-slate-200 text-base font-semibold text-slate-600 hover:bg-slate-50 touch-manipulation">Annuler</button>
-              <button onClick={() => { setShowConfirm(false); onSubmit(state); }} disabled={saving}
+              <button onClick={confirmSubmit} disabled={saving || pairingConflict}
                 className="flex-1 min-h-[56px] py-3.5 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold hover:bg-[#2d5a8e] disabled:opacity-50 flex items-center justify-center gap-2 touch-manipulation">
                 {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
                 Confirmer
@@ -514,16 +674,39 @@ function PoomsaePanel({ pairing, onSubmit, saving }: {
 }
 
 // ─── Casse Panel ──────────────────────────────────────────────────────────────
-function CassePanel({ pairing, onSubmit, saving }: {
-  pairing: MatchPairing | null; onSubmit: (attempts: CasseAttempt[]) => void; saving: boolean;
+function CassePanel({ pairing, scope, onSubmit, saving }: {
+  pairing: MatchPairing | null;
+  scope: ScoreDraftScope | null;
+  onSubmit: (attempts: CasseAttempt[]) => Promise<boolean>;
+  saving: boolean;
 }) {
   const [attempts, setAttempts] = useState<CasseAttempt[]>([defaultCasse()]);
+  const [hasEdited, setHasEdited] = useState(false);
+  const [draftBaseline, setDraftBaseline] = useState(() => snapshotPairingForScoreDraft(pairing));
   const [errors, setErrors] = useState<string[]>([]);
+  const currentPairingSnapshot = useMemo(() => snapshotPairingForScoreDraft(pairing), [pairing]);
+  const draftValue = useMemo<LiveScoreDraftValue<CasseAttempt[]>>(
+    () => ({ payload: attempts, pairingBaseline: draftBaseline }),
+    [attempts, draftBaseline],
+  );
+  const scoreDraft = useScoreDraft(scope, draftValue, hasEdited);
+  useUnsavedWork(
+    `arbitre-live-casse-${scope?.userId ?? 'anonymous'}-${scope?.competitionId ?? 'none'}-${scope?.slotId ?? 'none'}`,
+    'Scores Casse en cours',
+    hasEdited && !scoreDraft.isPersisted,
+  );
 
-  const updateAttempt = (idx: number, patch: Partial<CasseAttempt>) =>
+  const markEdited = () => {
+    if (!hasEdited) setDraftBaseline(currentPairingSnapshot);
+    setHasEdited(true);
+  };
+
+  const updateAttempt = (idx: number, patch: Partial<CasseAttempt>) => {
+    markEdited();
     setAttempts(prev => prev.map((a, i) => i === idx ? { ...a, ...patch } : a));
+  };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const allErrors: string[] = [];
     attempts.forEach((a, i) => {
       if (!a.athlete_name.trim()) allErrors.push(`Tentative ${i + 1}: Nom requis`);
@@ -533,14 +716,70 @@ function CassePanel({ pairing, onSubmit, saving }: {
     });
     if (allErrors.length > 0) { setErrors(allErrors); return; }
     setErrors([]);
-    onSubmit(attempts);
+    if (!await onSubmit(attempts)) return;
+    scoreDraft.clearAfterSubmit();
+    setAttempts([defaultCasse()]);
+    setDraftBaseline(currentPairingSnapshot);
+    setHasEdited(false);
   };
+
+  const savedBaseline = scoreDraft.recovery.status === 'available'
+    ? scoreDraft.recovery.draft.value.pairingBaseline
+    : draftBaseline;
+  const pairingConflict = (hasEdited || scoreDraft.recovery.status === 'available')
+    && hasPairingScoreConflict(savedBaseline, currentPairingSnapshot);
+  const discardDraft = () => {
+    if (!scoreDraft.discard()) return;
+    setAttempts([defaultCasse()]);
+    setDraftBaseline(currentPairingSnapshot);
+    setHasEdited(false);
+    setErrors([]);
+  };
+  const restoreDraft = () => {
+    if (scoreDraft.recovery.status !== 'available' || pairingConflict) return;
+    setAttempts(scoreDraft.recovery.draft.value.payload);
+    setDraftBaseline(scoreDraft.recovery.draft.value.pairingBaseline);
+    setHasEdited(true);
+    scoreDraft.markRestored();
+  };
+
+  if (scoreDraft.recovery.status === 'available') {
+    return (
+      <div className="space-y-3">
+        <LiveScoreDraftRecovery
+          recovery={scoreDraft.recovery}
+          conflict={pairingConflict}
+          onRestore={restoreDraft}
+          onDiscard={discardDraft}
+        />
+      </div>
+    );
+  }
 
   const inputCls = 'w-full min-h-[48px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-300 bg-white';
   const selectCls = 'w-full min-h-[48px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-orange-300';
 
   return (
     <div className="space-y-4">
+      {scoreDraft.storageError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {scoreDraft.storageError}
+        </div>
+      )}
+      {scoreDraft.recovery.status === 'error' && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {scoreDraft.recovery.message} Le contenu illisible reste conservé sans modification.
+        </div>
+      )}
+      {pairingConflict && (
+        <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p className="font-bold">Conflit : l’état du combat a changé depuis cette saisie.</p>
+          <p className="mt-1 text-xs">Le résultat serveur ne sera pas remplacé. Abandonnez le brouillon après vérification.</p>
+          <button type="button" onClick={discardDraft} className="mt-3 min-h-11 rounded-lg bg-red-700 px-3 py-2 text-xs font-bold text-white">
+            Abandonner ce brouillon
+          </button>
+        </div>
+      )}
       {attempts.map((a, idx) => {
         const totalScore = a.power_score + a.technique_score;
         const breakRate = a.boards_attempted > 0 ? Math.round((a.boards_broken / a.boards_attempted) * 100) : 0;
@@ -552,7 +791,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
                 <span className="text-sm font-bold text-orange-800">Tentative {idx + 1}</span>
               </div>
               {attempts.length > 1 && (
-                <button onClick={() => setAttempts(prev => prev.filter((_, i) => i !== idx))}
+                <button onClick={() => { markEdited(); setAttempts(prev => prev.filter((_, i) => i !== idx)); }}
                   className="w-11 h-11 rounded-xl hover:bg-orange-200 text-orange-500 flex items-center justify-center touch-manipulation"><X size={18} /></button>
               )}
             </div>
@@ -632,7 +871,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
         );
       })}
 
-      <button onClick={() => setAttempts(prev => [...prev, defaultCasse()])}
+      <button onClick={() => { markEdited(); setAttempts(prev => [...prev, defaultCasse()]); }}
         className="w-full min-h-[56px] py-3 rounded-xl border-2 border-dashed border-orange-300 text-orange-600 text-base font-semibold hover:bg-orange-50 flex items-center justify-center gap-2 touch-manipulation transition-colors">
         <Plus size={16} /> Ajouter une tentative
       </button>
@@ -647,7 +886,7 @@ function CassePanel({ pairing, onSubmit, saving }: {
         </div>
       )}
 
-      <button onClick={handleSubmit} disabled={saving}
+      <button onClick={handleSubmit} disabled={saving || pairingConflict}
         className="w-full min-h-[60px] py-4 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-700 text-white font-bold text-base flex items-center justify-center gap-2 disabled:opacity-50 shadow-lg hover:shadow-xl transition-all touch-manipulation">
         {saving ? <RefreshCw size={18} className="animate-spin" /> : <Send size={18} />}
         Soumettre les scores Casse
@@ -677,6 +916,8 @@ export default function ArbitreLiveScoringPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [queuedScores, setQueuedScores] = useState<QueuedScore[]>([]);
+  const [localScoreDrafts, setLocalScoreDrafts] = useState<StoredScoreDraft[]>([]);
+  const [scoreDraftListError, setScoreDraftListError] = useState('');
   const [cachedPairingsAt, setCachedPairingsAt] = useState<string | null>(null);
   const [hasLegacyQueue, setHasLegacyQueue] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -711,6 +952,25 @@ export default function ArbitreLiveScoringPage() {
     return () => { window.removeEventListener('online', handleOnline); window.removeEventListener('offline', handleOffline); };
   }, [refreshPending]);
 
+  useEffect(() => {
+    if (!user?.id) {
+      setLocalScoreDrafts([]);
+      setScoreDraftListError('');
+      return;
+    }
+    const refreshDrafts = () => {
+      try {
+        const result = listScoreDrafts(user.id);
+        setLocalScoreDrafts(result.drafts.filter(draft => draft.slotId.startsWith('live:')));
+        setScoreDraftListError('');
+      } catch (error) {
+        setScoreDraftListError(error instanceof Error ? error.message : 'Impossible de lire les brouillons locaux.');
+      }
+    };
+    refreshDrafts();
+    return subscribeToScoreDrafts(user.id, refreshDrafts);
+  }, [user?.id]);
+
   // Load competitions (falls back to the local cache when offline)
   useEffect(() => {
     const load = async () => {
@@ -718,9 +978,19 @@ export default function ArbitreLiveScoringPage() {
       const applyList = (list: Competition[]) => {
         setCompetitions(list);
         if (activeCompetition?.id) {
-          setSelectedCompId(activeCompetition.id);
+          setSelectedCompId(previous => {
+            const hasUnpersistedScore = getUnsavedWork().some(item => item.id.startsWith('arbitre-live-'));
+            if (previous !== activeCompetition.id && hasUnpersistedScore) {
+              return previous;
+            }
+            return activeCompetition.id;
+          });
         } else if (list.length > 0) {
-          setSelectedCompId(prev => prev || list[0].id);
+          setSelectedCompId(previous => {
+            if (previous) return previous;
+            if (getUnsavedWork().some(item => item.id.startsWith('arbitre-live-'))) return previous;
+            return list[0].id;
+          });
         }
       };
       try {
@@ -807,6 +1077,15 @@ export default function ArbitreLiveScoringPage() {
   }, [discipline, selectedCompId, fetchPairings]);
 
   const officialName = profile?.fullName || user?.email || null;
+  const hasLiveDraft = (kind: Discipline, pairingId: string | null) => localScoreDrafts.some(draft =>
+    draft.userId === user?.id
+    && draft.competitionId === selectedCompId
+    && draft.slotId === `live:${kind}:${pairingId ?? 'free-entry'}`,
+  );
+  const confirmLeavingUnpersistedLiveScore = () => {
+    if (!getUnsavedWork().some(item => item.id.startsWith('arbitre-live-'))) return true;
+    return window.confirm('La saisie n’a pas été conservée localement. Changer de match ou de discipline peut la perdre. Continuer ?');
+  };
 
   // Publish a result to the pairing row so the bracket and public results page update instantly
   const publishPairingResult = async (
@@ -1197,7 +1476,7 @@ export default function ArbitreLiveScoringPage() {
     payload: KyorugiState | PoomsaeScore[] | CasseAttempt[],
     count: number,
     successMessage: string
-  ) => {
+  ): Promise<boolean> => {
     setSaving(true);
     const pairing = selectedPairing;
     const actionId = createOfflineActionId();
@@ -1220,16 +1499,22 @@ export default function ArbitreLiveScoringPage() {
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         queueIt();
-        return;
+        return true;
       }
       await persistItem({ actionId, kind, competitionId: selectedCompId, pairing, payload });
       notifySuccess(count, successMessage);
+      return true;
     } catch (err: unknown) {
       if (isNetworkError(err)) {
-        try { queueIt(); }
-        catch (queueError) { notifyError(queueError); }
+        try {
+          queueIt();
+          return true;
+        } catch (queueError) {
+          notifyError(queueError);
+        }
       }
       else notifyError(err);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1405,7 +1690,9 @@ export default function ArbitreLiveScoringPage() {
           {loadingComps ? (
             <div className="h-10 bg-slate-100 rounded-xl animate-pulse" />
           ) : (
-            <select value={selectedCompId} onChange={e => setSelectedCompId(e.target.value)}
+            <select value={selectedCompId} onChange={e => {
+              if (confirmLeavingUnpersistedLiveScore()) setSelectedCompId(e.target.value);
+            }}
               className="w-full min-h-[52px] px-3 py-2.5 rounded-xl border border-slate-200 text-base text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-300 font-medium">
               <option value="">— Sélectionner une compétition —</option>
               {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -1416,7 +1703,9 @@ export default function ArbitreLiveScoringPage() {
         {/* Discipline tabs */}
         <div className="bg-white rounded-2xl border border-slate-200 p-1.5 shadow-sm flex gap-1">
           {disciplineTabs.map(tab => (
-            <button key={tab.key} onClick={() => setDiscipline(tab.key)}
+            <button key={tab.key} onClick={() => {
+              if (confirmLeavingUnpersistedLiveScore()) setDiscipline(tab.key);
+            }}
               className={`flex-1 min-h-[56px] flex items-center justify-center gap-2 py-3 rounded-xl text-base font-bold transition-all touch-manipulation select-none ${discipline === tab.key ? tab.activeColor + ' shadow-md' : 'text-slate-500 hover:bg-slate-50'}`}>
               {tab.icon}
               <span className="hidden sm:inline">{tab.label}</span>
@@ -1432,6 +1721,16 @@ export default function ArbitreLiveScoringPage() {
               <label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Match / Passage</label>
               {loadingPairings && <RefreshCw size={14} className="animate-spin text-slate-400" />}
             </div>
+            {scoreDraftListError && (
+              <p role="alert" className="mb-3 rounded-lg bg-red-50 p-2 text-xs font-semibold text-red-800">
+                {scoreDraftListError}
+              </p>
+            )}
+            {localScoreDrafts.some(draft => draft.competitionId === selectedCompId && draft.discipline === discipline) && (
+              <p className="mb-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+                Un ou plusieurs combats portent un brouillon local. Sélectionnez un élément marqué pour le restaurer.
+              </p>
+            )}
             {pairings.length === 0 && !loadingPairings ? (
               <div className="text-center py-4">
                 <Layers size={24} className="text-slate-300 mx-auto mb-2" />
@@ -1440,12 +1739,21 @@ export default function ArbitreLiveScoringPage() {
               </div>
             ) : (
               <div className="space-y-2 max-h-64 sm:max-h-80 overflow-y-auto overscroll-contain">
-                <button onClick={() => setSelectedPairing(null)}
+                <button onClick={() => {
+                  if (confirmLeavingUnpersistedLiveScore()) setSelectedPairing(null);
+                }}
                   className={`w-full min-h-[56px] text-left px-4 py-3 rounded-xl border text-base transition-all touch-manipulation select-none ${!selectedPairing ? 'border-blue-300 bg-blue-50 text-blue-700 font-semibold' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}>
-                  <span className="font-medium">Saisie libre (sans appariement)</span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium">Saisie libre (sans appariement)</span>
+                    {hasLiveDraft(discipline, null) && (
+                      <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">Brouillon</span>
+                    )}
+                  </span>
                 </button>
                 {pairings.map(p => (
-                  <button key={p.id} onClick={() => setSelectedPairing(p)}
+                  <button key={p.id} onClick={() => {
+                    if (confirmLeavingUnpersistedLiveScore()) setSelectedPairing(p);
+                  }}
                     className={`w-full min-h-[64px] text-left px-4 py-3 rounded-xl border text-base transition-all touch-manipulation select-none ${selectedPairing?.id === p.id ? 'border-blue-300 bg-blue-50 text-blue-700' : 'border-slate-200 hover:bg-slate-50 text-slate-600'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
@@ -1461,6 +1769,11 @@ export default function ArbitreLiveScoringPage() {
                       {p.status && (
                         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${p.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : p.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
                           {p.status === 'completed' ? 'Terminé' : p.status === 'in_progress' ? 'En cours' : 'En attente'}
+                        </span>
+                      )}
+                      {hasLiveDraft(discipline, p.id) && (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-800">
+                          Brouillon
                         </span>
                       )}
                     </div>
@@ -1485,13 +1798,25 @@ export default function ArbitreLiveScoringPage() {
           </div>
 
           {discipline === 'kyorugi' && (
-            <KyorugiPanel pairing={selectedPairing} onSubmit={handleKyorugiSubmit} saving={saving} />
+            <KyorugiPanel
+              key={`${user?.id ?? 'anonymous'}:${selectedCompId}:${selectedPairing?.id ?? 'free-entry'}`}
+              pairing={selectedPairing}
+              scope={liveScoreDraftScope(user?.id ?? '', selectedCompId, 'kyorugi', selectedPairing)}
+              onSubmit={handleKyorugiSubmit}
+              saving={saving}
+            />
           )}
           {discipline === 'poomsae' && (
             <PoomsaePanel pairing={selectedPairing} onSubmit={handlePoomsaeSubmit} saving={saving} />
           )}
           {discipline === 'casse' && (
-            <CassePanel pairing={selectedPairing} onSubmit={handleCasseSubmit} saving={saving} />
+            <CassePanel
+              key={`${user?.id ?? 'anonymous'}:${selectedCompId}:${selectedPairing?.id ?? 'free-entry'}`}
+              pairing={selectedPairing}
+              scope={liveScoreDraftScope(user?.id ?? '', selectedCompId, 'casse', selectedPairing)}
+              onSubmit={handleCasseSubmit}
+              saving={saving}
+            />
           )}
         </div>
 

@@ -1031,7 +1031,7 @@ export default function ArbiterScoreSubmissionPage() {
     const refreshDrafts = () => {
       try {
         const result = listScoreDrafts(user.id);
-        setLocalScoreDrafts(result.drafts);
+        setLocalScoreDrafts(result.drafts.filter(draft => !draft.slotId.startsWith('live:')));
         setUnreadableScoreDraftCount(result.unreadableCount);
         setScoreDraftListError('');
       } catch (error) {

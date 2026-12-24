@@ -5,6 +5,8 @@ description: Rules for protecting competition snapshots and queued actions durin
 
 Competition-day read snapshots must be scoped to both the signed-in account and competition. Pending action queues must also be account-scoped, but must not be deleted on sign-out: unsynced scores or attendance records are user data, not disposable cache.
 
+Unsubmitted live-score drafts stay local and are scoped to account, competition, discipline, and match. Restoring one is explicit, never submits it, and must compare the saved pairing baseline with the current server pairing first. A restored Kyorugi timer stays paused.
+
 **Why:** Clearing pending actions during logout or silently replaying an unscoped queue can lose work or attribute a result to the wrong account. Existing bracket-generation queues are legacy and unscoped, so do not replay them automatically.
 
-**How to apply:** Clear snapshots and cached reference lists on sign-out or session expiry; preserve pending action queues for the owning account. Require explicit confirmation before adopting legacy unscoped actions, and surface conflicts without overwriting server or validated results.
+**How to apply:** Clear snapshots and cached reference lists on sign-out or session expiry; preserve pending action queues for the owning account. Require explicit confirmation before adopting legacy unscoped actions, and surface conflicts without overwriting server or validated results. Keep score-form recovery separate from queued submissions and refuse stale draft restoration when the pairing changed.
