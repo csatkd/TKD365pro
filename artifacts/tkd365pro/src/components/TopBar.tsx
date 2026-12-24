@@ -329,7 +329,6 @@ const navLinks = [
   { label: '✦ Compétitions, Catégories & Appariements Auto — Tous Tatamis', href: '/federation-competition-pairings', key: 'nav-federation-competition-pairings' },
   { label: 'Gestion des Utilisateurs', href: '/user-management', key: 'nav-user-management' },
   { label: 'Centre d\'Export Admin', href: '/admin-export-center', key: 'nav-admin-export-center' },
-  { label: 'Exports Fédération — Résultats & Athlètes', href: '/federation-exports', key: 'nav-federation-exports' },
   { label: 'Exports par Compétition — Rosters & Paiements', href: '/federation-competition-exports', key: 'nav-federation-competition-exports' },
   { label: 'Exports Compétition — PDF Enrichis (Horaire, Brackets, Roster Classé, QR Codes)', href: '/competition-exports-enhanced', key: 'nav-competition-exports-enhanced' },
   { label: 'Paramètres du Compte', href: '/account-settings', key: 'nav-account-settings' },
@@ -646,15 +645,17 @@ interface LiveNotif {
 }
 
 // Collapsible group for the mobile drawer
-function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose }: {
+function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose, isActive }: {
   label: string;
   links: typeof navLinks;
   icon: React.ElementType;
   color: string;
   bg: string;
   onClose: () => void;
+  isActive: (href: string) => boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const groupId = `mobile-nav-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const [open, setOpen] = useState(() => links.some((link) => isActive(link.href)));
   if (links.length === 0) return null;
   return (
     <div className="border-b border-navy-100 last:border-0">
@@ -662,6 +663,8 @@ function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose }: {
         onClick={() => setOpen(!open)}
         className="w-full flex items-center justify-between px-4 py-3 text-left min-h-[50px] hover:bg-navy-50/60 active:bg-navy-100 transition-colors"
         aria-expanded={open}
+        aria-controls={open ? groupId : undefined}
+        data-testid={`button-navigation-group-${groupId}`}
       >
         <div className="flex items-center gap-2.5">
           <span className={`w-7 h-7 rounded-lg ${bg} flex items-center justify-center shrink-0`}>
@@ -676,17 +679,26 @@ function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose }: {
         />
       </button>
       {open && (
-        <div className="pb-1 bg-navy-50/30">
-          {links.map((link) => (
-            <Link
-              key={`drawer-${link.key}`}
-              href={link.href}
-              onClick={onClose}
-              className="flex items-center px-5 py-2.5 text-sm font-500 text-navy-600 hover:text-primary-600 hover:bg-white active:bg-navy-100 transition-colors min-h-[44px] border-l-2 border-transparent hover:border-primary-300 ml-4"
-            >
-              {link.label}
-            </Link>
-          ))}
+        <div id={groupId} className="pb-1 bg-navy-50/30">
+          {links.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={`drawer-${link.key}`}
+                href={link.href}
+                onClick={onClose}
+                aria-current={active ? 'page' : undefined}
+                data-testid={`link-navigation-${groupId}-${link.key}`}
+                className={`flex items-center px-5 py-2.5 text-sm font-500 transition-colors min-h-[44px] border-l-2 ml-4 ${
+                  active
+                    ? 'border-primary-500 bg-primary-50 text-primary-700 font-600'
+                    : 'border-transparent text-navy-600 hover:text-primary-600 hover:bg-white active:bg-navy-100 hover:border-primary-300'
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </div>
       )}
     </div>
@@ -711,27 +723,26 @@ export default function TopBar() {
   const navRef = useRef<HTMLDivElement>(null);
 
   const allowedGroupLabels = role ? (roleNavGroups[role] ?? navGroups.map((g) => g.label)) : navGroups.map((g) => g.label);
-  const mobileNavGroups = navGroups.filter((g) => allowedGroupLabels.includes(g.label));
   const perms = getPermissions(profile?.role, profile?.isSuperAdmin ?? false);
 
-  // Always render all groups on SSR and first client render to avoid hydration mismatch.
-  // Auth-based filtering only happens after mount.
-  const desktopNavGroups = !mounted
-    ? navGroups
-    : navGroups
-        .filter((g) => {
-          if (!user) return true;
-          return allowedGroupLabels.includes(g.label);
-        })
-        .map((g) => ({
-          ...g,
-          links: g.links.filter((link) => {
+  // Keep the mobile drawer and desktop menu aligned to the same role and
+  // permission filters so a restricted link does not reappear on mobile.
+  const visibleNavGroups = navGroups
+    .filter((group) => !user || allowedGroupLabels.includes(group.label))
+    .map((group) => ({
+      ...group,
+      links: user
+        ? group.links.filter((link) => {
             const permKey = linkPermissionMap[link.key];
-            if (!permKey) return true;
-            return perms[permKey] as boolean;
-          }),
-        }))
-        .filter((g) => g.links.length > 0);
+            return !permKey || Boolean(perms[permKey]);
+          })
+        : group.links,
+    }))
+    .filter((group) => group.links.length > 0);
+
+  // Always render all groups before mount to avoid hydration mismatch.
+  const desktopNavGroups = mounted ? visibleNavGroups : navGroups;
+  const mobileNavGroups = visibleNavGroups;
 
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
 
@@ -839,6 +850,19 @@ export default function TopBar() {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
+
+  useEffect(() => {
+    if (!mobileOpen && !navOpen && !notifOpen && !userMenuOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMobileOpen(false);
+      setNavOpen(false);
+      setNotifOpen(false);
+      setUserMenuOpen(false);
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [mobileOpen, navOpen, notifOpen, userMenuOpen]);
 
   const handleSignOut = async () => {
     try {
@@ -951,6 +975,8 @@ export default function TopBar() {
                   }`}
                   aria-expanded={navOpen}
                   aria-haspopup="true"
+                  aria-controls={navOpen ? 'desktop-navigation-panel' : undefined}
+                  data-testid="button-navigation-all"
                 >
                   <LayoutGrid size={14} className={navOpen ? 'text-primary-600' : 'text-navy-400'} />
                   <span>Tout</span>
@@ -958,7 +984,7 @@ export default function TopBar() {
                 </button>
 
                 {navOpen && (
-                  <div className="absolute left-0 top-full mt-2 w-[760px] max-w-[calc(100vw-3rem)] bg-white rounded-2xl border border-navy-200 shadow-xl animate-fade-in z-50 overflow-hidden">
+                  <div id="desktop-navigation-panel" className="absolute left-0 top-full mt-2 w-[760px] max-w-[calc(100vw-3rem)] bg-white rounded-2xl border border-navy-200 shadow-xl animate-fade-in z-50 overflow-hidden">
                     {/* Dropdown header */}
                     <div className="px-5 py-3 border-b border-navy-100 bg-navy-50/50 flex items-center justify-between">
                       <p className="text-xs font-700 uppercase tracking-widest text-navy-500">Navigation complète</p>
@@ -984,19 +1010,25 @@ export default function TopBar() {
                                 </p>
                               </div>
                               <div className="space-y-0.5">
-                                {group.links.map((link) => (
-                                  <Link
-                                    key={link.key}
-                                    href={link.href}
-                                    onClick={() => setNavOpen(false)}
-                                    className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
-                                      mounted && isActive(link.href)
-                                        ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
-                                    }`}
-                                  >
-                                    {link.label}
-                                  </Link>
-                                ))}
+                                {group.links.map((link) => {
+                                  const active = mounted && isActive(link.href);
+                                  const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                                  return (
+                                    <Link
+                                      key={link.key}
+                                      href={link.href}
+                                      onClick={() => setNavOpen(false)}
+                                      aria-current={active ? 'page' : undefined}
+                                      data-testid={`link-navigation-${groupId}-${link.key}`}
+                                      className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
+                                        active
+                                          ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
+                                      }`}
+                                    >
+                                      {link.label}
+                                    </Link>
+                                  );
+                                })}
                               </div>
                             </div>
                           );
@@ -1238,6 +1270,9 @@ export default function TopBar() {
                 }`}
                 aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
                 aria-expanded={mobileOpen}
+                aria-controls={mobileOpen ? 'mobile-navigation-drawer' : undefined}
+                aria-haspopup="dialog"
+                data-testid="button-navigation-toggle"
               >
                 {mobileOpen ? <X size={19} /> : <Menu size={19} />}
               </button>
@@ -1257,6 +1292,7 @@ export default function TopBar() {
           />
 
           <div
+            id="mobile-navigation-drawer"
             className="lg:hidden fixed top-0 left-0 z-50 h-full w-[88vw] max-w-[360px] bg-white shadow-2xl flex flex-col topbar-slide-in"
             role="dialog"
             aria-modal="true"
@@ -1334,6 +1370,7 @@ export default function TopBar() {
                   color={group.color}
                   bg={group.bg}
                   onClose={() => setMobileOpen(false)}
+                  isActive={isActive}
                 />
               ))}
             </nav>
