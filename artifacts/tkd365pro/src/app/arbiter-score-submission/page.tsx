@@ -5,6 +5,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
+import { useRouter } from '@/lib/next-compat/navigation';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Trophy, Flag, X, ChevronDown, Target, Crown, RotateCcw, Play, Pause, Send } from 'lucide-react';
@@ -284,7 +285,7 @@ function ScoreDraftRecoveryPanel<T>({
       <h3 className="font-bold">Un brouillon de score a été retrouvé</h3>
       {draft ? (
         <p className="mt-1 text-sm">
-          {disciplineLabel} · Tatami {draft.tatamiNumber} · {draft.categoryName} · {draft.roundName}.
+          {disciplineLabel} · {draft.tatamiLabel || (draft.tatamiNumber === null ? 'Tatami non numéroté' : `Tatami ${draft.tatamiNumber}`)} · {draft.categoryName} · {draft.roundName}.
           {' '}Enregistré le {new Date(draft.savedAt).toLocaleString('fr-FR')}.
         </p>
       ) : (
@@ -974,6 +975,7 @@ export default function ArbiterScoreSubmissionPage() {
   const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
   const { activeCompetition } = useActiveCompetition();
+  const router = useRouter();
 
   const [matchType, setMatchType] = useState<MatchType>('kyorugi');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -1528,10 +1530,20 @@ export default function ArbiterScoreSubmissionPage() {
   };
 
   const openSavedScoreDraft = (draft: StoredScoreDraft) => {
+    if (draft.discipline === 'poomsae' && draft.slotId.startsWith('poomsae:')) {
+      const round = Number(draft.slotId.match(/:round:(\d+)$/)?.[1] ?? 1);
+      const query = new URLSearchParams({
+        competitionId: draft.competitionId,
+        registrationId: draft.matchId,
+        round: String(round),
+      });
+      router.push(`/staff-poomsae-scoring?${query.toString()}`);
+      return;
+    }
     if (selectedComp !== draft.competitionId) {
       setSelectedComp(draft.competitionId);
       setSelectedSlot(null);
-      setSelectedTatami(draft.tatamiNumber);
+      setSelectedTatami(draft.tatamiNumber ?? '');
       addToast({ type: 'info', message: 'Compétition affichée. Ouvrez de nouveau le brouillon après le chargement des matchs.' });
       return;
     }
@@ -1541,7 +1553,7 @@ export default function ArbiterScoreSubmissionPage() {
       return;
     }
     setMatchType(draft.discipline);
-    setSelectedTatami(draft.tatamiNumber);
+    setSelectedTatami(draft.tatamiNumber ?? '');
     setSelectedSlot(slot);
   };
 
@@ -1630,7 +1642,8 @@ export default function ArbiterScoreSubmissionPage() {
                 {localScoreDrafts.map((draft) => {
                   const competitionName = competitions.find((competition) => competition.id === draft.competitionId)?.name
                     ?? `Compétition ${draft.competitionId.slice(0, 8)}`;
-                  const activeSlot = selectedComp === draft.competitionId && !loading
+                  const isOfficialPoomsaeDraft = draft.discipline === 'poomsae' && draft.slotId.startsWith('poomsae:');
+                  const activeSlot = !isOfficialPoomsaeDraft && selectedComp === draft.competitionId && !loading
                     ? tatamiSlots.find((slot) => slot.id === draft.slotId)
                     : undefined;
                   const currentlyOpen = selectedSlot?.id === draft.slotId
@@ -1645,23 +1658,38 @@ export default function ArbiterScoreSubmissionPage() {
                         <div className="min-w-0">
                           <p className="text-sm font-semibold">{competitionName} · {disciplineLabel}</p>
                           <p className="text-xs text-slate-600">
-                            Tatami {draft.tatamiNumber} · {draft.categoryName} · {draft.roundName}
+                            {draft.tatamiLabel || (draft.tatamiNumber === null ? 'Tatami non numéroté' : `Tatami ${draft.tatamiNumber}`)}
+                            {draft.judgeNumber !== undefined && draft.judgeNumber !== null && ` · Juge ${draft.judgeNumber}`}
+                            {' · '}{draft.categoryName} · {draft.roundName}
                             {' · '}Enregistré le {new Date(draft.savedAt).toLocaleString('fr-FR')}
                           </p>
-                          {selectedComp === draft.competitionId && !loading && !activeSlot && (
+                          {isOfficialPoomsaeDraft && (
+                            <p className="mt-1 text-xs text-blue-700">
+                              Brouillon de la notation officielle Poomsae à cinq juges.
+                            </p>
+                          )}
+                          {!isOfficialPoomsaeDraft && selectedComp === draft.competitionId && !loading && !activeSlot && (
                             <p className="mt-1 text-xs font-semibold text-red-700">
                               Ce créneau n’est plus dans les matchs actifs. Vérifiez son état avant toute soumission; le brouillon reste local.
                             </p>
                           )}
                         </div>
                         <div className="flex shrink-0 gap-2">
-                          {selectedComp !== draft.competitionId ? (
+                          {isOfficialPoomsaeDraft ? (
+                            <button
+                              type="button"
+                              onClick={() => openSavedScoreDraft(draft)}
+                              className="rounded-lg bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white"
+                            >
+                              Ouvrir la saisie officielle
+                            </button>
+                          ) : selectedComp !== draft.competitionId ? (
                             <button
                               type="button"
                               onClick={() => {
                                 setSelectedComp(draft.competitionId);
                                 setSelectedSlot(null);
-                                setSelectedTatami(draft.tatamiNumber);
+                                setSelectedTatami(draft.tatamiNumber ?? '');
                               }}
                               className="rounded-lg bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white"
                             >

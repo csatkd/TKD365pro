@@ -5,7 +5,9 @@ export interface ScoreDraftScope {
   competitionId: string;
   slotId: string;
   discipline: ScoreDraftDiscipline;
-  tatamiNumber: number;
+  tatamiNumber: number | null;
+  tatamiLabel?: string | null;
+  judgeNumber?: number | null;
   categoryName: string;
   roundName: string;
   matchId: string;
@@ -46,7 +48,9 @@ function validateDraft(value: unknown, userId: string): StoredScoreDraft {
     || typeof value.competitionId !== 'string'
     || typeof value.slotId !== 'string'
     || !['kyorugi', 'poomsae', 'casse'].includes(String(value.discipline))
-    || !Number.isFinite(value.tatamiNumber)
+    || !(value.tatamiNumber === null || Number.isFinite(value.tatamiNumber))
+    || !(value.tatamiLabel === undefined || value.tatamiLabel === null || typeof value.tatamiLabel === 'string')
+    || !(value.judgeNumber === undefined || value.judgeNumber === null || Number.isFinite(value.judgeNumber))
     || typeof value.categoryName !== 'string'
     || typeof value.roundName !== 'string'
     || typeof value.matchId !== 'string'

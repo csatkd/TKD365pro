@@ -86,6 +86,36 @@ test('deletes only the explicitly selected draft and not another account’s dra
   }
 });
 
+test('stores an official Poomsae draft with its assigned judge and named tatami', () => {
+  const storage = createStorage();
+  const restoreWindow = installWindow(storage);
+  const poomsaeScope = {
+    ...scope,
+    slotId: 'poomsae:registration-9:round:2',
+    discipline: 'poomsae',
+    tatamiNumber: null,
+    tatamiLabel: 'Aire centrale',
+    judgeNumber: 3,
+    categoryName: 'Cadets',
+    roundName: 'Demi-finales',
+    matchId: 'registration-9',
+  };
+  const value = {
+    score: { technique: 8.1, presentation: 8.4, accuracy: 8.2, deductions: 0, notes: '' },
+    baselineUpdatedAt: null,
+    assignment: { judgeNumber: 3, tatamiLabel: 'Aire centrale' },
+  };
+
+  try {
+    saveScoreDraft(poomsaeScope, value);
+    assert.deepEqual(readScoreDraft(poomsaeScope)?.value, value);
+    assert.equal(listScoreDrafts(scope.userId).drafts[0]?.tatamiLabel, 'Aire centrale');
+    assert.equal(listScoreDrafts(scope.userId).drafts[0]?.judgeNumber, 3);
+  } finally {
+    restoreWindow();
+  }
+});
+
 test('keeps unreadable drafts in storage and reports them instead of silently removing them', () => {
   const storage = createStorage();
   const restoreWindow = installWindow(storage);

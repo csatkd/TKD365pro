@@ -12,6 +12,16 @@ export type ScoreDraftRecovery<T> =
   | { status: 'available'; draft: StoredScoreDraft<T> }
   | { status: 'error'; message: string };
 
+function scopeKey(scope: ScoreDraftScope | null): string {
+  if (!scope) return '';
+  return JSON.stringify([
+    scope.userId,
+    scope.competitionId,
+    scope.slotId,
+    scope.discipline,
+  ]);
+}
+
 function readRecovery<T>(scope: ScoreDraftScope | null): ScoreDraftRecovery<T> {
   if (!scope) return { status: 'none' };
   try {
@@ -30,37 +40,62 @@ export function useScoreDraft<T>(
   value: T,
   isDirty: boolean,
 ) {
-  const [recovery, setRecovery] = useState<ScoreDraftRecovery<T>>(() => readRecovery<T>(scope));
-  const [isPersisted, setIsPersisted] = useState(() => recovery.status === 'available');
+  const activeScopeKey = scopeKey(scope);
+  const [recoveryState, setRecoveryState] = useState(() => ({
+    scopeKey: activeScopeKey,
+    recovery: readRecovery<T>(scope),
+  }));
+  const [persistedState, setPersistedState] = useState(() => ({
+    scopeKey: activeScopeKey,
+    value: recoveryState.recovery.status === 'available',
+  }));
+  const scopeReady = recoveryState.scopeKey === activeScopeKey;
+  const recovery: ScoreDraftRecovery<T> = scopeReady ? recoveryState.recovery : { status: 'none' };
+  const isPersisted = persistedState.scopeKey === activeScopeKey && persistedState.value;
   const [storageError, setStorageError] = useState('');
 
   useLayoutEffect(() => {
-    if (!scope || !isDirty || recovery.status !== 'none') return;
+    if (scopeReady) return;
+    const nextRecovery = readRecovery<T>(scope);
+    setRecoveryState({ scopeKey: activeScopeKey, recovery: nextRecovery });
+    setPersistedState({
+      scopeKey: activeScopeKey,
+      value: nextRecovery.status === 'available',
+    });
+    setStorageError('');
+  }, [activeScopeKey, scopeReady]);
+
+  useLayoutEffect(() => {
+    if (!scope || !scopeReady || !isDirty || recovery.status !== 'none') return;
     try {
       saveScoreDraft(scope, value);
-      setIsPersisted(true);
+      setPersistedState({ scopeKey: activeScopeKey, value: true });
       setStorageError('');
     } catch (error) {
-      setIsPersisted(false);
+      setPersistedState({ scopeKey: activeScopeKey, value: false });
       setStorageError(error instanceof Error ? error.message : 'Le brouillon n’a pas pu être conservé.');
     }
   }, [
+    activeScopeKey,
     scope?.userId,
     scope?.competitionId,
     scope?.slotId,
     scope?.discipline,
     scope?.tatamiNumber,
+    scope?.tatamiLabel,
+    scope?.judgeNumber,
     scope?.categoryName,
     scope?.roundName,
     scope?.matchId,
+    scopeReady,
     value,
     isDirty,
     recovery.status,
   ]);
 
   const markRestored = () => {
-    setRecovery({ status: 'none' });
-    setIsPersisted(true);
+    setRecoveryState({ scopeKey: activeScopeKey, recovery: { status: 'none' } });
+    setPersistedState({ scopeKey: activeScopeKey, value: true });
     setStorageError('');
   };
 
@@ -68,8 +103,8 @@ export function useScoreDraft<T>(
     if (!scope) return false;
     try {
       deleteScoreDraft(scope);
-      setRecovery({ status: 'none' });
-      setIsPersisted(false);
+      setRecoveryState({ scopeKey: activeScopeKey, recovery: { status: 'none' } });
+      setPersistedState({ scopeKey: activeScopeKey, value: false });
       setStorageError('');
       return true;
     } catch (error) {
@@ -85,9 +120,12 @@ export function useScoreDraft<T>(
       setStorageError('');
     } catch {
       setStorageError('Le score est soumis, mais sa copie locale n’a pas pu être supprimée. Vérifiez le résultat avant toute nouvelle soumission.');
+      setRecoveryState({ scopeKey: activeScopeKey, recovery: readRecovery<T>(scope) });
+      setPersistedState({ scopeKey: activeScopeKey, value: true });
+      return;
     }
-    setRecovery({ status: 'none' });
-    setIsPersisted(false);
+    setRecoveryState({ scopeKey: activeScopeKey, recovery: { status: 'none' } });
+    setPersistedState({ scopeKey: activeScopeKey, value: false });
   };
 
   return { recovery, isPersisted, storageError, markRestored, discard, clearAfterSubmit };

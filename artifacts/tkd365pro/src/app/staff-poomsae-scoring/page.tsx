@@ -1,11 +1,16 @@
 'use client';
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Star, Save, CheckCircle2, Loader2, Wifi, WifiOff, ChevronDown, Plus, Minus, Users, RefreshCw, Trophy, Eye, Search, Filter, Clock, Zap,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
+import { useScoreDraft } from '@/hooks/useScoreDraft';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
+import { useSearchParams } from '@/lib/next-compat/navigation';
+import type { ScoreDraftScope } from '@/lib/scoreDraftStore';
+import { hasScoreDraftConflict } from '@/lib/scoreDraftConflict';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -35,6 +40,15 @@ interface ScoreEntry {
   accuracy: number;
   deductions: number;
   notes: string;
+}
+
+interface PoomsaeScoreDraftValue {
+  score: ScoreEntry;
+  baselineUpdatedAt: string | null;
+  assignment: {
+    judgeNumber: number | null;
+    tatamiLabel: string | null;
+  };
 }
 
 interface SavedScore {
@@ -203,10 +217,14 @@ export default function StaffPoomsaeScoringPage() {
   const { user } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
+  const searchParams = useSearchParams();
+  const requestedCompetitionId = searchParams.get('competitionId') || '';
+  const requestedRegistrationId = searchParams.get('registrationId') || '';
+  const requestedRoundNumber = Math.min(3, Math.max(1, Number(searchParams.get('round')) || 1));
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [selectedCompId, setSelectedCompId] = useState('');
+  const [selectedCompId, setSelectedCompId] = useState(requestedCompetitionId);
   const [registrations, setRegistrations] = useState<PoomsaeReg[]>([]);
   const [filteredRegs, setFilteredRegs] = useState<PoomsaeReg[]>([]);
   const [judgeAssignments, setJudgeAssignments] = useState<JudgeAssignment[]>([]);
@@ -217,6 +235,10 @@ export default function StaffPoomsaeScoringPage() {
   const [selectedReg, setSelectedReg] = useState<PoomsaeReg | null>(null);
   const [activeRound, setActiveRound] = useState(1);
   const [score, setScore] = useState<ScoreEntry>({ ...DEFAULT_SCORE });
+  const [hasUnsavedScore, setHasUnsavedScore] = useState(false);
+  const [hasRestoredScoreDraft, setHasRestoredScoreDraft] = useState(false);
+  const [draftOriginAssignment, setDraftOriginAssignment] = useState<PoomsaeScoreDraftValue['assignment'] | null>(null);
+  const [scoreBaselineUpdatedAt, setScoreBaselineUpdatedAt] = useState<string | null>(null);
   const [savedScores, setSavedScores] = useState<SavedScore[]>([]);
   const [liveBoard, setLiveBoard] = useState<LiveEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -224,6 +246,7 @@ export default function StaffPoomsaeScoringPage() {
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [lastSaved, setLastSaved] = useState<string | null>(null);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const requestedDraftSelectionRef = useRef('');
 
   // ── Computed ───────────────────────────────────────────────────────────────
   const total = useMemo(() =>
@@ -253,6 +276,85 @@ export default function StaffPoomsaeScoringPage() {
     () => judgeAssignments.find(assignment => assignment.tatami_label === selectedTatami)?.judge_number ?? null,
     [judgeAssignments, selectedTatami],
   );
+  const scoreDraftScope = useMemo<ScoreDraftScope | null>(() => {
+    if (!user?.id || !selectedCompId || !selectedRegId || !selectedReg) {
+      return null;
+    }
+    return {
+      userId: user.id,
+      competitionId: selectedCompId,
+      slotId: `poomsae:${selectedRegId}:round:${activeRound}`,
+      discipline: 'poomsae',
+      tatamiNumber: null,
+      tatamiLabel: selectedTatami || null,
+      judgeNumber: assignedJudgeNumber,
+      categoryName: selectedReg.age_category || 'Poomsae',
+      roundName: ROUNDS.find(round => round.number === activeRound)?.label || `Tour ${activeRound}`,
+      matchId: selectedRegId,
+    };
+  }, [user?.id, selectedCompId, selectedRegId, selectedReg, selectedTatami, assignedJudgeNumber, activeRound]);
+  const scoreContextKey = scoreDraftScope
+    ? JSON.stringify([
+        scoreDraftScope.userId,
+        scoreDraftScope.competitionId,
+        scoreDraftScope.slotId,
+        scoreDraftScope.discipline,
+      ])
+    : '';
+  const scoreContextKeyRef = useRef(scoreContextKey);
+  useLayoutEffect(() => {
+    if (scoreContextKeyRef.current === scoreContextKey) return;
+    scoreContextKeyRef.current = scoreContextKey;
+    setHasUnsavedScore(false);
+    setHasRestoredScoreDraft(false);
+    setDraftOriginAssignment(null);
+  }, [scoreContextKey]);
+  const scoreDraftValue = useMemo<PoomsaeScoreDraftValue>(
+    () => ({
+      score,
+      baselineUpdatedAt: scoreBaselineUpdatedAt,
+      assignment: draftOriginAssignment ?? {
+        judgeNumber: assignedJudgeNumber,
+        tatamiLabel: selectedTatami || null,
+      },
+    }),
+    [score, scoreBaselineUpdatedAt, draftOriginAssignment, assignedJudgeNumber, selectedTatami],
+  );
+  const scoreDraft = useScoreDraft(scoreDraftScope, scoreDraftValue, hasUnsavedScore);
+  useUnsavedWork(
+    'staff-poomsae-score',
+    'Score Poomsae non enregistré',
+    hasUnsavedScore && !scoreDraft.isPersisted,
+  );
+  const serverScoreConflict = hasUnsavedScore && hasScoreDraftConflict(
+    existingScore ? { updatedAt: existingScore.updated_at ?? null } : null,
+    scoreBaselineUpdatedAt,
+  );
+  const assignmentConflict = hasUnsavedScore
+    && Boolean(draftOriginAssignment)
+    && (
+      draftOriginAssignment?.judgeNumber !== assignedJudgeNumber
+      || draftOriginAssignment?.tatamiLabel !== (selectedTatami || null)
+    );
+  const scoreDraftConflict = serverScoreConflict || assignmentConflict;
+  const scoreInputDisabled = scoreDraft.recovery.status === 'available'
+    || !assignedJudgeNumber
+    || existingScore?.is_locked === true
+    || scoreDraftConflict;
+  const updateScore = (updater: (current: ScoreEntry) => ScoreEntry) => {
+    if (!hasUnsavedScore) {
+      setDraftOriginAssignment({
+        judgeNumber: assignedJudgeNumber,
+        tatamiLabel: selectedTatami || null,
+      });
+    }
+    setScore(updater);
+    setHasUnsavedScore(true);
+  };
+  const confirmUnpersistedTransition = () => {
+    if (!hasUnsavedScore || scoreDraft.isPersisted) return true;
+    return window.confirm('Le brouillon n’a pas été conservé sur cet appareil. Quitter cette saisie peut la perdre. Continuer ?');
+  };
 
   // ── Load competitions ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -390,10 +492,17 @@ export default function StaffPoomsaeScoringPage() {
 
   // ── Select competitor ──────────────────────────────────────────────────────
   const selectReg = useCallback((reg: PoomsaeReg) => {
+    if (!confirmUnpersistedTransition()) return;
     setSelectedRegId(reg.id);
     setSelectedReg(reg);
     // Load existing score for current round
-    const existing = savedScores.find(s => s.registration_id === reg.id && s.round_number === activeRound);
+    const existing = savedScores.find(
+      s => s.registration_id === reg.id && s.round_number === activeRound && s.entered_by === user?.id,
+    );
+    setHasUnsavedScore(false);
+    setHasRestoredScoreDraft(false);
+    setDraftOriginAssignment(null);
+    setScoreBaselineUpdatedAt(existing?.updated_at ?? null);
     if (existing) {
       setScore({
         technique: existing.technique_quality || 0,
@@ -405,12 +514,56 @@ export default function StaffPoomsaeScoringPage() {
     } else {
       setScore({ ...DEFAULT_SCORE });
     }
-  }, [savedScores, activeRound]);
+  }, [savedScores, activeRound, user?.id, confirmUnpersistedTransition]);
+
+  useEffect(() => {
+    if (
+      !requestedCompetitionId
+      || !requestedRegistrationId
+      || selectedCompId !== requestedCompetitionId
+      || !registrations.length
+    ) return;
+    const requestKey = `${requestedCompetitionId}:${requestedRegistrationId}:${requestedRoundNumber}`;
+    if (requestedDraftSelectionRef.current === requestKey) return;
+    const registration = registrations.find(item => item.id === requestedRegistrationId);
+    if (!registration) return;
+    requestedDraftSelectionRef.current = requestKey;
+    setActiveRound(requestedRoundNumber);
+    setSelectedRegId(registration.id);
+    setSelectedReg(registration);
+    setHasUnsavedScore(false);
+    setHasRestoredScoreDraft(false);
+    setDraftOriginAssignment(null);
+    const currentScore = savedScores.find(
+      saved => saved.registration_id === registration.id
+        && saved.round_number === requestedRoundNumber
+        && saved.entered_by === user?.id,
+    );
+    setScoreBaselineUpdatedAt(currentScore?.updated_at ?? null);
+    setScore(currentScore ? {
+      technique: currentScore.technique_quality || 0,
+      presentation: currentScore.score_presentation || 0,
+      accuracy: currentScore.score_accuracy || 0,
+      deductions: currentScore.deductions || 0,
+      notes: currentScore.judge_notes || '',
+    } : { ...DEFAULT_SCORE });
+  }, [
+    requestedCompetitionId,
+    requestedRegistrationId,
+    requestedRoundNumber,
+    selectedCompId,
+    registrations,
+    savedScores,
+    user?.id,
+  ]);
 
   // ── When round changes, reload score for selected reg ─────────────────────
   useEffect(() => {
-    if (!selectedRegId) return;
-    const existing = savedScores.find(s => s.registration_id === selectedRegId && s.round_number === activeRound);
+    if (!selectedRegId || hasUnsavedScore) return;
+    const existing = savedScores.find(
+      s => s.registration_id === selectedRegId && s.round_number === activeRound && s.entered_by === user?.id,
+    );
+    setScoreBaselineUpdatedAt(existing?.updated_at ?? null);
     if (existing) {
       setScore({
         technique: existing.technique_quality || 0,
@@ -422,7 +575,7 @@ export default function StaffPoomsaeScoringPage() {
     } else {
       setScore({ ...DEFAULT_SCORE });
     }
-  }, [activeRound, selectedRegId, savedScores]);
+  }, [activeRound, selectedRegId, savedScores, hasUnsavedScore, user?.id, selectedTatami, assignedJudgeNumber]);
 
   // ── Realtime subscription ──────────────────────────────────────────────────
   useEffect(() => {
@@ -451,6 +604,7 @@ export default function StaffPoomsaeScoringPage() {
     if (!selectedRegId || !selectedReg) return;
     setSaving(true);
     try {
+      if (!user?.id) throw new Error('Votre session doit être active pour enregistrer ce score.');
       const staffName = user?.email?.split('@')[0] || 'Staff';
       const payload = {
         registration_id: selectedRegId,
@@ -471,20 +625,42 @@ export default function StaffPoomsaeScoringPage() {
       if (!assignedJudgeNumber) {
         throw new Error('Aucun numéro de juge officiel ne vous est affecté sur le tatami de cet athlète.');
       }
+      if (existingScore?.is_locked) {
+        throw new Error('Ce score est verrouillé et ne peut plus être modifié.');
+      }
+      if (scoreDraftConflict) {
+        throw new Error('Le score serveur a changé depuis le début de cette saisie. Rechargez la version serveur avant de continuer.');
+      }
 
       if (existingScore?.id) {
-        const { error } = await supabase
+        const updateQuery = supabase
           .from('poomsae_judge_scores')
           .update(payload)
-          .eq('id', existingScore.id);
+          .eq('id', existingScore.id)
+          .eq('entered_by', user.id)
+          .eq('is_locked', false);
+        const versionedUpdate = scoreBaselineUpdatedAt === null
+          ? updateQuery.is('updated_at', null)
+          : updateQuery.eq('updated_at', scoreBaselineUpdatedAt);
+        const { data, error } = await versionedUpdate.select('id').maybeSingle();
         if (error) throw error;
+        if (!data) {
+          throw new Error('Un autre enregistrement a modifié ou verrouillé ce score. Le brouillon local est conservé pour vérification.');
+        }
       } else {
+        if (scoreBaselineUpdatedAt !== null) {
+          throw new Error('Le score serveur a changé depuis le début de cette saisie. Rechargez la version serveur avant de continuer.');
+        }
         const { error } = await supabase
           .from('poomsae_judge_scores')
           .insert({ ...payload, entered_at: new Date().toISOString() });
         if (error) throw error;
       }
 
+      setHasUnsavedScore(false);
+      setHasRestoredScoreDraft(false);
+      setDraftOriginAssignment(null);
+      scoreDraft.clearAfterSubmit();
       setLastSaved(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       addToast('Scores sauvegardés et synchronisés en temps réel ✓', 'success');
       await loadSavedScores();
@@ -551,7 +727,17 @@ export default function StaffPoomsaeScoringPage() {
             <div className="relative">
               <select
                 value={selectedCompId}
-                onChange={e => { setSelectedCompId(e.target.value); setSelectedRegId(''); setSelectedReg(null); setScore({ ...DEFAULT_SCORE }); }}
+                onChange={e => {
+                  if (!confirmUnpersistedTransition()) return;
+                  setSelectedCompId(e.target.value);
+                  setSelectedRegId('');
+                  setSelectedReg(null);
+                  setScore({ ...DEFAULT_SCORE });
+                  setScoreBaselineUpdatedAt(null);
+                  setHasUnsavedScore(false);
+                  setHasRestoredScoreDraft(false);
+                  setDraftOriginAssignment(null);
+                }}
                 className="w-full appearance-none bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 pr-10 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-primary-300"
               >
                 <option value="">— Sélectionner une compétition —</option>
@@ -585,7 +771,13 @@ export default function StaffPoomsaeScoringPage() {
                   {ROUNDS.map(r => (
                     <button
                       key={r.number}
-                      onClick={() => setActiveRound(r.number)}
+                      onClick={() => {
+                        if (!confirmUnpersistedTransition()) return;
+                        setHasUnsavedScore(false);
+                        setHasRestoredScoreDraft(false);
+                        setDraftOriginAssignment(null);
+                        setActiveRound(r.number);
+                      }}
                       className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all border ${
                         activeRound === r.number
                           ? 'bg-primary-500 text-white border-primary-500 shadow-sm'
@@ -690,30 +882,143 @@ export default function StaffPoomsaeScoringPage() {
 
                   {/* Score inputs */}
                   <div className="p-5">
+                    {scoreDraft.recovery.status === 'available' && (
+                      <div role="alert" className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                        <p className="font-semibold">Un brouillon local attend votre décision.</p>
+                        <p className="mt-1 text-xs">
+                          Conservé le {new Date(scoreDraft.recovery.draft.savedAt).toLocaleString('fr-FR')}.
+                          Il ne sera pas envoyé sans votre action.
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (scoreDraft.recovery.status !== 'available') return;
+                              setScore(scoreDraft.recovery.draft.value.score);
+                              setScoreBaselineUpdatedAt(scoreDraft.recovery.draft.value.baselineUpdatedAt);
+                              setDraftOriginAssignment(scoreDraft.recovery.draft.value.assignment);
+                              setHasUnsavedScore(true);
+                              setHasRestoredScoreDraft(true);
+                              scoreDraft.markRestored();
+                            }}
+                            className="rounded-lg bg-amber-700 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-800"
+                          >
+                            Restaurer le brouillon
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!scoreDraft.discard()) return;
+                              setHasUnsavedScore(false);
+                              setHasRestoredScoreDraft(false);
+                            }}
+                            className="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                          >
+                            Supprimer le brouillon
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {scoreDraft.recovery.status === 'error' && (
+                      <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                        {scoreDraft.recovery.message} Le contenu local n’a pas été supprimé.
+                      </div>
+                    )}
+                    {scoreDraft.storageError && (
+                      <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                        {scoreDraft.storageError}
+                      </div>
+                    )}
+                    {scoreDraftConflict && (
+                      <div role="alert" className="mb-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+                        <p className="font-semibold">
+                          {serverScoreConflict
+                            ? 'Conflit : la version serveur a changé.'
+                            : 'Conflit : votre affectation officielle a changé.'}
+                        </p>
+                        <p className="mt-1 text-xs">
+                          Le brouillon ne sera pas envoyé avec une version ou une affectation différente.
+                          Abandonnez-le pour repartir des données et de l’affectation actuelles.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!scoreDraft.discard()) return;
+                            setHasUnsavedScore(false);
+                            setHasRestoredScoreDraft(false);
+                            setDraftOriginAssignment(null);
+                            setScoreBaselineUpdatedAt(existingScore?.updated_at ?? null);
+                            setScore(existingScore ? {
+                              technique: existingScore.technique_quality || 0,
+                              presentation: existingScore.score_presentation || 0,
+                              accuracy: existingScore.score_accuracy || 0,
+                              deductions: existingScore.deductions || 0,
+                              notes: existingScore.judge_notes || '',
+                            } : { ...DEFAULT_SCORE });
+                          }}
+                          className="mt-3 rounded-lg bg-red-700 px-3 py-2 text-xs font-semibold text-white hover:bg-red-800"
+                        >
+                          Abandonner le brouillon et charger le score serveur
+                        </button>
+                      </div>
+                    )}
+                    {hasRestoredScoreDraft && !scoreDraftConflict && (
+                      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                        <span>Le brouillon restauré reste local tant que vous ne le soumettez pas.</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!scoreDraft.discard()) return;
+                            setHasUnsavedScore(false);
+                            setHasRestoredScoreDraft(false);
+                            setDraftOriginAssignment(null);
+                            setScoreBaselineUpdatedAt(existingScore?.updated_at ?? null);
+                            setScore(existingScore ? {
+                              technique: existingScore.technique_quality || 0,
+                              presentation: existingScore.score_presentation || 0,
+                              accuracy: existingScore.score_accuracy || 0,
+                              deductions: existingScore.deductions || 0,
+                              notes: existingScore.judge_notes || '',
+                            } : { ...DEFAULT_SCORE });
+                          }}
+                          className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-xs font-semibold text-blue-900 hover:bg-blue-100"
+                        >
+                          Abandonner le brouillon restauré
+                        </button>
+                      </div>
+                    )}
+                    {existingScore?.is_locked && (
+                      <div role="status" className="mb-5 rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm text-slate-700">
+                        Ce score est verrouillé. Les modifications et nouvelles soumissions sont désactivées.
+                      </div>
+                    )}
                     <div className="grid grid-cols-3 gap-6 mb-6">
                       <ScoreStepper
                         label="Technique"
                         value={score.technique}
-                        onChange={v => setScore(s => ({ ...s, technique: v }))}
+                        onChange={v => updateScore(s => ({ ...s, technique: v }))}
                         max={10}
                         step={0.1}
                         color="purple"
+                        disabled={scoreInputDisabled}
                       />
                       <ScoreStepper
                         label="Présentation"
                         value={score.presentation}
-                        onChange={v => setScore(s => ({ ...s, presentation: v }))}
+                        onChange={v => updateScore(s => ({ ...s, presentation: v }))}
                         max={10}
                         step={0.1}
                         color="blue"
+                        disabled={scoreInputDisabled}
                       />
                       <ScoreStepper
                         label="Précision"
                         value={score.accuracy}
-                        onChange={v => setScore(s => ({ ...s, accuracy: v }))}
+                        onChange={v => updateScore(s => ({ ...s, accuracy: v }))}
                         max={10}
                         step={0.1}
                         color="primary"
+                        disabled={scoreInputDisabled}
                       />
                     </div>
 
@@ -726,10 +1031,11 @@ export default function StaffPoomsaeScoringPage() {
                       <ScoreStepper
                         label=""
                         value={score.deductions}
-                        onChange={v => setScore(s => ({ ...s, deductions: v }))}
+                        onChange={v => updateScore(s => ({ ...s, deductions: v }))}
                         max={10}
                         step={0.1}
                         color="red"
+                        disabled={scoreInputDisabled}
                       />
                     </div>
 
@@ -751,16 +1057,17 @@ export default function StaffPoomsaeScoringPage() {
                     {/* Notes */}
                     <textarea
                       value={score.notes}
-                      onChange={e => setScore(s => ({ ...s, notes: e.target.value }))}
+                      onChange={e => updateScore(s => ({ ...s, notes: e.target.value }))}
                       placeholder="Notes optionnelles (observations, remarques juge...)"
                       rows={2}
+                      disabled={scoreInputDisabled}
                       className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-300 resize-none mb-4 text-slate-700 placeholder-slate-400"
                     />
 
                     {/* Save button */}
                     <button
                       onClick={handleSave}
-                      disabled={saving || !assignedJudgeNumber}
+                      disabled={saving || !assignedJudgeNumber || scoreInputDisabled}
                       className="w-full flex items-center justify-center gap-2 py-3.5 bg-primary-500 hover:bg-primary-600 text-white font-semibold rounded-xl transition-colors disabled:opacity-60 disabled:cursor-not-allowed shadow-sm"
                     >
                       {saving ? (
