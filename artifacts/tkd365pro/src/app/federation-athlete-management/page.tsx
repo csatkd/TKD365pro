@@ -9,6 +9,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import Icon from '@/components/ui/AppIcon';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -429,9 +430,19 @@ function AthleteFormModal({ mode, athlete, onClose, onSaved }: AthleteFormModalP
     };
 
     let err;
+    let issuedLicenseNumber: string | null = null;
     if (mode === 'create') {
-      const licenseNo = `TKD-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
-      const { error: insertErr } = await supabase.from('athletes').insert({ ...payload, license_no: licenseNo });
+      try {
+        issuedLicenseNumber = await issueNextOfficialLicenseNumber();
+      } catch (issueError) {
+        setSaving(false);
+        setError(issueError instanceof Error ? issueError.message : 'Attribution automatique de la licence impossible.');
+        return;
+      }
+      const { error: insertErr } = await supabase.from('athletes').insert({
+        ...payload,
+        license_no: issuedLicenseNumber,
+      });
       err = insertErr;
     } else if (athlete) {
       if (form.belt !== athlete.belt) {
@@ -453,7 +464,12 @@ function AthleteFormModal({ mode, athlete, onClose, onSaved }: AthleteFormModalP
     if (err) {
       setError(err.message);
     } else {
-      addToast({ type: 'success', message: mode === 'create' ? 'Athlète enregistré avec succès.' : 'Profil mis à jour avec succès.' });
+      addToast({
+        type: 'success',
+        message: mode === 'create'
+          ? `Athlète enregistré. Licence ${issuedLicenseNumber} attribuée automatiquement.`
+          : 'Profil mis à jour avec succès.',
+      });
       onSaved();
       onClose();
     }

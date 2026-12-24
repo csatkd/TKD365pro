@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { issueOfficialLicenseForRegistration } from '@/lib/officialLicense';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -76,13 +77,6 @@ function calcAge(dob: string | null): string {
   if (!dob) return '—';
   const diff = Date.now() - new Date(dob).getTime();
   return `${Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25))} ans`;
-}
-
-/** Generate a unique license number: TKD-YYYY-XXXXXX */
-function generateLicenseNumber(): string {
-  const year = new Date().getFullYear();
-  const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
-  return `TKD-${year}-${rand}`;
 }
 
 /** Build a simple PDF-like HTML blob and trigger download */
@@ -282,6 +276,7 @@ export default function FederationRegistrationReviewPage() {
       return;
     }
     setSubmitting(reg.id);
+    let registrationUpdated = false;
     try {
       const patch: Record<string, unknown> = {
         registration_status: action,
@@ -299,6 +294,7 @@ export default function FederationRegistrationReviewPage() {
         .eq('id', reg.id);
 
       if (error) throw error;
+      registrationUpdated = true;
 
       // ── Auto-generate license on approval ──────────────────────────────────
       if (action === 'approved') {
@@ -336,7 +332,12 @@ export default function FederationRegistrationReviewPage() {
       setExpandedId(null);
       fetchRegistrations();
     } catch {
-      addToast({ type: 'error', message: 'Erreur lors de la mise à jour du dossier.' });
+      addToast({
+        type: 'error',
+        message: registrationUpdated && action === 'approved'
+          ? 'Dossier approuvé, mais la licence n’a pas pu être attribuée. Réessayez avec « Générer la licence ».'
+          : 'Erreur lors de la mise à jour du dossier.',
+      });
     } finally {
       setSubmitting(null);
     }
@@ -344,58 +345,13 @@ export default function FederationRegistrationReviewPage() {
 
   // ── Auto-generate license and insert into license_registry ────────────────
   async function autoGenerateLicense(reg: PublicRegistration) {
-    try {
-      // Check if license already exists for this registration
-      const { data: existing } = await supabase
-        .from('license_registry')
-        .select('id, license_number, issued_at, valid_until')
-        .eq('registration_id', reg.id)
-        .maybeSingle();
-      if (existing) {
-        // License already exists — send email if not yet sent
-        await sendLicenseEmail(reg, existing.license_number, existing.issued_at, existing.valid_until);
-        return;
-      }
-
-      const licenseNumber = generateLicenseNumber();
-      const issuedAt = new Date().toISOString();
-      const validUntil = new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0];
-
-      const { error } = await supabase
-        .from('license_registry')
-        .insert({
-          registration_id: reg.id,
-          athlete_name: reg.full_name,
-          athlete_email: reg.email,
-          license_number: licenseNumber,
-          discipline: reg.discipline,
-          category: reg.category,
-          belt_grade: reg.belt_grade,
-          club_name: reg.club_name ?? reg.club_name_manual,
-          gender: reg.gender,
-          date_of_birth: reg.date_of_birth,
-          issued_at: issuedAt,
-          issued_by: user?.id,
-          valid_until: validUntil,
-          license_status: 'active',
-          pdf_generated: false,
-          license_email_sent: false,
-        });
-
-      if (error) throw error;
-
-      // Stamp license_generated_at on the registration
-      await supabase
-        .from('public_registrations')
-        .update({ license_generated_at: issuedAt })
-        .eq('id', reg.id);
-
-      // Send license email to athlete
-      await sendLicenseEmail(reg, licenseNumber, issuedAt, validUntil);
-    } catch (err: any) {
-      // Non-blocking — log but don't surface to user
-      console.error('License auto-generation failed:', err?.message);
-    }
+    const license = await issueOfficialLicenseForRegistration(reg.id);
+    await sendLicenseEmail(
+      reg,
+      license.license_number,
+      license.issued_at,
+      license.valid_until ?? new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString()
+    );
   }
 
   // ── Send license email to athlete ─────────────────────────────────────────
@@ -485,6 +441,7 @@ export default function FederationRegistrationReviewPage() {
     const pendingList = filtered.filter(r => (r.registration_status ?? 'pending') === 'pending');
     if (pendingList.length === 0) return;
     setSubmitting('bulk');
+    let approvalsSaved = false;
     try {
       const ids = pendingList.map(r => r.id);
       const { error } = await supabase
@@ -497,6 +454,7 @@ export default function FederationRegistrationReviewPage() {
         .in('id', ids);
 
       if (error) throw error;
+      approvalsSaved = true;
 
       // Auto-generate licenses for all bulk-approved
       for (const reg of pendingList) {
@@ -506,7 +464,12 @@ export default function FederationRegistrationReviewPage() {
       addToast({ type: 'success', message: `${pendingList.length} dossier(s) approuvé(s) — licences générées.` });
       fetchRegistrations();
     } catch {
-      addToast({ type: 'error', message: 'Erreur lors de l\'approbation en masse.' });
+      addToast({
+        type: 'error',
+        message: approvalsSaved
+          ? 'Dossiers approuvés, mais au moins une licence n’a pas pu être attribuée. Réessayez la génération pour les dossiers concernés.'
+          : 'Erreur lors de l\'approbation en masse.',
+      });
     } finally {
       setSubmitting(null);
     }

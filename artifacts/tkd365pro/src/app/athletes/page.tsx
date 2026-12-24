@@ -5,6 +5,7 @@ import { Users, Plus, Pencil, Archive, Eye, Search, X, Shield, Trophy, Calendar,
 import { useAuth, FederationRole } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
 import { alertAthleteCertified, alertRosterChange } from '@/lib/emailAlerts';
 import AdvancedSearchModal, { AdvancedSearchFilters } from '@/components/AdvancedSearchModal';
@@ -773,6 +774,9 @@ interface EditModalProps {
 }
 
 function AthleteEditModal({ athlete, mode, onClose, onSaved }: EditModalProps) {
+  const { role: authRole, isSuperAdmin } = useAuth();
+  const { success: toastSuccess } = useToast();
+  const canIssueOfficialLicense = isSuperAdmin || authRole === 'federation' || authRole === 'ligue';
   const [form, setForm] = useState({
     name: athlete?.name ?? '',
     club: athlete?.club ?? '',
@@ -821,11 +825,24 @@ function AthleteEditModal({ athlete, mode, onClose, onSaved }: EditModalProps) {
     };
 
     let err;
+    let issuedLicenseNumber: string | null = null;
     if (mode === 'create') {
-      const licenseNo = `TKD-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 9000) + 1000)}`;
+      if (canIssueOfficialLicense) {
+        try {
+          issuedLicenseNumber = await issueNextOfficialLicenseNumber();
+        } catch (issueError) {
+          setSaving(false);
+          setError(issueError instanceof Error ? issueError.message : 'Attribution automatique de la licence impossible.');
+          return;
+        }
+      }
       const { error: insertErr } = await supabase
         .from('athletes')
-        .insert({ ...payload, license_no: licenseNo });
+        .insert({
+          ...payload,
+          license_no: issuedLicenseNumber,
+          license_status: issuedLicenseNumber ? 'active' : 'pending',
+        });
       err = insertErr;
     } else if (athlete) {
       // If belt changed, record in history
@@ -889,6 +906,13 @@ function AthleteEditModal({ athlete, mode, onClose, onSaved }: EditModalProps) {
     if (err) {
       setError(err.message);
     } else {
+      toastSuccess(
+        mode === 'create'
+          ? issuedLicenseNumber
+            ? `Licence ${issuedLicenseNumber} attribuée automatiquement.`
+            : 'Athlète enregistré sans numéro officiel, en attente de validation fédérale.'
+          : 'Profil athlète mis à jour.'
+      );
       onSaved();
       onClose();
     }

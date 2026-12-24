@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { issueNextOfficialLicenseNumber } from '@/lib/officialLicense';
 import { useAuth } from '@/contexts/AuthContext';
 import { Users, UserPlus, Search, X, RefreshCw, Upload, Download, Edit2, Trash2, Eye, Filter, ChevronDown, ChevronUp, CheckCircle2, Clock, AlertCircle, XCircle, Shield, Check, AlertTriangle, RotateCcw, Play, CloudUpload, Loader2, Info } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
@@ -213,7 +214,7 @@ function AthleteFormModal({ editAthlete, onClose, onSuccess }: AthleteFormModalP
   function validate(): boolean {
     const e: Partial<Record<keyof AthleteFormData, string>> = {};
     if (!form.name.trim()) e.name = 'Nom requis';
-    if (!form.license_no.trim()) e.license_no = 'N° licence requis';
+    if (editAthlete && !form.license_no.trim()) e.license_no = 'N° licence requis';
     if (!form.club.trim()) e.club = 'Club requis';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -224,9 +225,10 @@ function AthleteFormModal({ editAthlete, onClose, onSuccess }: AthleteFormModalP
     if (!validate()) return;
     setSaving(true);
     try {
+      const issuedLicenseNumber = editAthlete ? '' : await issueNextOfficialLicenseNumber();
       const payload = {
         name: form.name.trim(),
-        license_no: form.license_no.trim(),
+        license_no: editAthlete ? form.license_no.trim() : issuedLicenseNumber,
         club: form.club.trim(),
         ligue: form.ligue.trim(),
         belt: form.belt,
@@ -253,7 +255,7 @@ function AthleteFormModal({ editAthlete, onClose, onSuccess }: AthleteFormModalP
       } else {
         const { error } = await supabase.from('athletes').insert({ ...payload, created_at: new Date().toISOString() });
         if (error) throw error;
-        addToast('Athlète ajouté avec succès', 'success');
+        addToast(`Athlète ajouté. Licence ${issuedLicenseNumber} attribuée automatiquement.`, 'success');
       }
       onSuccess();
       onClose();
@@ -264,12 +266,13 @@ function AthleteFormModal({ editAthlete, onClose, onSuccess }: AthleteFormModalP
     }
   }
 
-  const field = (key: keyof AthleteFormData, label: string, type = 'text', opts?: { required?: boolean; placeholder?: string }) => (
+  const field = (key: keyof AthleteFormData, label: string, type = 'text', opts?: { required?: boolean; placeholder?: string; readOnly?: boolean }) => (
     <div>
       <label className="block text-xs font-medium text-slate-600 mb-1">{label}{opts?.required && <span className="text-red-500 ml-0.5">*</span>}</label>
       <input
         type={type}
         value={form[key] as string}
+        readOnly={opts?.readOnly}
         onChange={e => setForm(p => ({ ...p, [key]: e.target.value }))}
         placeholder={opts?.placeholder}
         className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 ${errors[key] ? 'border-red-400 bg-red-50' : 'border-slate-200 bg-white'}`}
@@ -297,7 +300,13 @@ function AthleteFormModal({ editAthlete, onClose, onSuccess }: AthleteFormModalP
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Identité</h3>
             <div className="grid grid-cols-2 gap-3">
               {field('name', 'Nom complet', 'text', { required: true, placeholder: 'Ahmed Benali' })}
-              {field('license_no', 'N° Licence', 'text', { required: true, placeholder: 'TKD-2024-001' })}
+              {editAthlete ? (
+                field('license_no', 'N° Licence', 'text', { required: true, readOnly: true })
+              ) : (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                  Le numéro de licence officiel sera attribué automatiquement à l’enregistrement.
+                </div>
+              )}
               {field('national_id', 'CIN / Passeport', 'text', { placeholder: 'AB123456' })}
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Genre</label>
