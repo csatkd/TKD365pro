@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import vm from 'node:vm';
 
-import { observeServiceWorkerUpdates } from '../../artifacts/tkd365pro/src/lib/serviceWorkerUpdateLifecycle.ts';
+import {
+  observeServiceWorkerUpdates,
+  requestServiceWorkerUpdate,
+} from '../../artifacts/tkd365pro/src/lib/serviceWorkerUpdateLifecycle.ts';
 import { setUnsavedWork } from '../../artifacts/tkd365pro/src/lib/unsavedWorkRegistry.ts';
 
 const serviceWorkerSource = await readFile(
@@ -30,6 +33,7 @@ class FakeWorker extends EventTarget {
 }
 
 class FakeRegistration extends EventTarget {
+  active = null;
   waiting = null;
   installing = null;
 }
@@ -208,6 +212,46 @@ test('unsaved edits block activation unless the user explicitly discards them', 
   }
 });
 
+test('a failed worker installation is reported without replacing the active worker', async () => {
+  const activeWorker = new FakeWorker('activated');
+  const container = new FakeServiceWorkerContainer(activeWorker);
+  const registration = new FakeRegistration();
+  registration.active = activeWorker;
+  const failedWorker = new FakeWorker('installing');
+  registration.installing = failedWorker;
+  const failures = [];
+  const lifecycle = observeServiceWorkerUpdates(
+    container,
+    registration,
+    () => {},
+    () => {},
+    () => failures.push('installation'),
+  );
+
+  registration.installing = null;
+  failedWorker.transition('redundant');
+  await Promise.resolve();
+
+  assert.deepEqual(failures, ['installation']);
+  assert.equal(container.controller, activeWorker);
+  assert.equal(registration.active, activeWorker);
+  lifecycle.dispose();
+});
+
+test('a network failure can be retried successfully and clears the failed check', async () => {
+  let attempts = 0;
+  const registration = {
+    async update() {
+      attempts += 1;
+      if (attempts === 1) throw new Error('network unavailable');
+    },
+  };
+
+  assert.equal(await requestServiceWorkerUpdate(registration), false);
+  assert.equal(await requestServiceWorkerUpdate(registration), true);
+  assert.equal(attempts, 2);
+});
+
 test('an initial installation without an active controller does not show an update prompt', () => {
   const container = new FakeServiceWorkerContainer();
   const registration = new FakeRegistration();
@@ -234,6 +278,21 @@ test('activation deletes only caches owned by TKD365 Pro', async () => {
   assert.deepEqual(sw.deletedCaches, ['tkd365-v6']);
   assert.equal(sw.cacheMap.has('unrelated-app-cache'), true);
   assert.equal(sw.clientsClaimCount, 1);
+});
+
+test('a failed precache does not delete the cache used by the active version', async () => {
+  const sw = loadServiceWorker();
+  const activeCache = sw.cacheMap.get('tkd365-v6');
+  const currentCache = sw.cacheMap.get('tkd365-v7');
+  currentCache.addAll = async () => { throw new Error('asset download failed'); };
+  let installPromise;
+
+  sw.listeners.get('install')({ waitUntil: (promise) => { installPromise = promise; } });
+
+  await assert.rejects(installPromise, /asset download failed/);
+  assert.equal(sw.cacheMap.get('tkd365-v6'), activeCache);
+  assert.equal(sw.deletedCaches.length, 0);
+  assert.equal(sw.skipWaitingCount, 0);
 });
 
 test('activation carries forward only safe competition page caches', async () => {

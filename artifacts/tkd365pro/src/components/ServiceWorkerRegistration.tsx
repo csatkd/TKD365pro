@@ -1,17 +1,33 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { observeServiceWorkerUpdates } from '@/lib/serviceWorkerUpdateLifecycle';
+import { observeServiceWorkerUpdates, requestServiceWorkerUpdate } from '@/lib/serviceWorkerUpdateLifecycle';
 import { getUnsavedWork, subscribeToUnsavedWork, type UnsavedWorkItem } from '@/lib/unsavedWorkRegistry';
 
 export default function ServiceWorkerRegistration() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [updateError, setUpdateError] = useState(false);
+  const [retryingUpdate, setRetryingUpdate] = useState(false);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [unsavedWork, setUnsavedWork] = useState<UnsavedWorkItem[]>(() => getUnsavedWork());
   const [showUpdateDetails, setShowUpdateDetails] = useState(true);
   const [confirmDiscarding, setConfirmDiscarding] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const lifecycleRef = useRef<ReturnType<typeof observeServiceWorkerUpdates> | null>(null);
+  const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const retryRef = useRef<(() => void) | null>(null);
 
   useEffect(() => subscribeToUnsavedWork(() => setUnsavedWork(getUnsavedWork())), []);
+
+  useEffect(() => {
+    const markOnline = () => setIsOnline(true);
+    const markOffline = () => setIsOnline(false);
+    window.addEventListener('online', markOnline);
+    window.addEventListener('offline', markOffline);
+    return () => {
+      window.removeEventListener('online', markOnline);
+      window.removeEventListener('offline', markOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (unsavedWork.length === 0) setConfirmDiscarding(false);
@@ -33,32 +49,57 @@ export default function ServiceWorkerRegistration() {
     }
 
     let disposed = false;
-    let lifecycle: ReturnType<typeof observeServiceWorkerUpdates> | null = null;
 
-    void navigator.serviceWorker.register('/sw.js', { scope: '/' })
-      .then((registration) => {
+    const attachLifecycle = (registration: ServiceWorkerRegistration) => {
+      if (lifecycleRef.current) return;
+      lifecycleRef.current = observeServiceWorkerUpdates(
+        navigator.serviceWorker,
+        registration,
+        (worker) => {
+          setWaitingWorker(worker);
+          if (worker) setUpdateError(false);
+          else setApplyingUpdate(false);
+        },
+        () => window.location.reload(),
+        () => {
+          setUpdateError(true);
+          setRetryingUpdate(false);
+        },
+        () => setUpdateError(false),
+      );
+    };
+
+    const checkForUpdate = async () => {
+      setRetryingUpdate(true);
+      try {
+        let registration = registrationRef.current;
+        if (!registration) {
+          registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+          if (disposed) return;
+          registrationRef.current = registration;
+          attachLifecycle(registration);
+        }
+
+        const succeeded = await requestServiceWorkerUpdate(registration);
         if (disposed) return;
+        if (!succeeded) throw new Error('service-worker-update-failed');
+        if (!registration.installing) setUpdateError(false);
+      } catch {
+        if (!disposed) setUpdateError(true);
+      } finally {
+        if (!disposed) setRetryingUpdate(false);
+      }
+    };
 
-        lifecycle = observeServiceWorkerUpdates(
-          navigator.serviceWorker,
-          registration,
-          (worker) => {
-            setWaitingWorker(worker);
-            if (!worker) setApplyingUpdate(false);
-          },
-          () => window.location.reload(),
-        );
-        lifecycleRef.current = lifecycle;
-        void registration.update().catch(() => {});
-      })
-      .catch((error: unknown) => {
-        console.warn('[SW] Registration failed:', error);
-      });
+    retryRef.current = () => { void checkForUpdate(); };
+    void checkForUpdate();
 
     return () => {
       disposed = true;
-      lifecycle?.dispose();
+      retryRef.current = null;
+      lifecycleRef.current?.dispose();
       lifecycleRef.current = null;
+      registrationRef.current = null;
     };
   }, []);
 
@@ -79,7 +120,7 @@ export default function ServiceWorkerRegistration() {
     applyUpdate();
   };
 
-  if (!waitingWorker) return null;
+  if (!waitingWorker && !updateError) return null;
 
   return (
     <div
@@ -87,7 +128,26 @@ export default function ServiceWorkerRegistration() {
       aria-live="polite"
       className="fixed inset-x-3 bottom-3 z-[120] mx-auto max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl sm:inset-x-5 sm:bottom-5"
     >
-      {showUpdateDetails ? (
+      {updateError && (
+        <div role="alert" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
+          <p className="text-sm font-semibold">La mise à jour n’a pas abouti</p>
+          <p className="mt-1 text-xs leading-5">
+            La version actuellement ouverte reste disponible. Vérifiez votre connexion, puis réessayez.
+          </p>
+          {!isOnline && (
+            <p className="mt-1 text-xs font-medium">Reconnectez-vous à Internet pour relancer le contrôle.</p>
+          )}
+          <button
+            type="button"
+            onClick={() => retryRef.current?.()}
+            disabled={!isOnline || retryingUpdate}
+            className="mt-2 rounded-lg bg-amber-900 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-950 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {retryingUpdate ? 'Nouvelle tentative…' : 'Réessayer'}
+          </button>
+        </div>
+      )}
+      {waitingWorker && showUpdateDetails ? (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold">Une mise à jour de TKD365 Pro est prête</p>
@@ -151,7 +211,7 @@ export default function ServiceWorkerRegistration() {
             </button>
           </div>
         </div>
-      ) : (
+      ) : waitingWorker ? (
         <button
           type="button"
           onClick={() => setShowUpdateDetails(true)}
@@ -161,7 +221,7 @@ export default function ServiceWorkerRegistration() {
             ? `Mise à jour prête · ${unsavedWork.length} saisie(s) à enregistrer`
             : 'Mise à jour disponible — afficher les options'}
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -5,11 +5,24 @@ export interface ServiceWorkerUpdateLifecycle {
   dispose(): void;
 }
 
+export async function requestServiceWorkerUpdate(
+  registration: Pick<ServiceWorkerRegistration, 'update'>,
+): Promise<boolean> {
+  try {
+    await registration.update();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function observeServiceWorkerUpdates(
   container: ServiceWorkerContainer,
   registration: ServiceWorkerRegistration,
   onWaitingWorkerChange: (worker: ServiceWorker | null) => void,
   onAcceptedUpdate: () => void,
+  onUpdateFailure?: () => void,
+  onUpdateReady?: () => void,
 ): ServiceWorkerUpdateLifecycle {
   let acceptedWorker: ServiceWorker | null = null;
   const observedWorkers = new Set<ServiceWorker>();
@@ -23,11 +36,27 @@ export function observeServiceWorkerUpdates(
   const observeWorker = (worker: ServiceWorker | null) => {
     if (!worker || observedWorkers.has(worker)) return;
     observedWorkers.add(worker);
+    const beganInstalling = worker.state === 'installing';
 
     const onStateChange: EventListener = () => {
-      if (worker.state === 'installed' && container.controller) {
-        onWaitingWorkerChange(worker);
-      } else if (worker.state === 'activated' || worker.state === 'redundant') {
+      if (worker.state === 'installed') {
+        if (container.controller) onWaitingWorkerChange(worker);
+        onUpdateReady?.();
+      } else if (worker.state === 'redundant') {
+        publishWaitingWorker();
+        if (beganInstalling && container.controller && worker !== registration.active) {
+          queueMicrotask(() => {
+            if (
+              worker.state === 'redundant'
+              && !registration.waiting
+              && !registration.installing
+              && worker !== registration.active
+            ) {
+              onUpdateFailure?.();
+            }
+          });
+        }
+      } else if (worker.state === 'activated') {
         publishWaitingWorker();
       }
     };
@@ -35,8 +64,9 @@ export function observeServiceWorkerUpdates(
     workerListeners.set(worker, onStateChange);
     worker.addEventListener('statechange', onStateChange);
 
-    if (worker.state === 'installed' && container.controller) {
-      onWaitingWorkerChange(worker);
+    if (worker.state === 'installed') {
+      if (container.controller) onWaitingWorkerChange(worker);
+      onUpdateReady?.();
     }
   };
 
