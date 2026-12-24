@@ -228,6 +228,12 @@ test("API route policies reject unauthorized roles and allow authorized access",
       diskPaths,
       "routeTable.ts must stay in 1:1 sync with artifacts/api-server/src/legacy/routes/**/route.ts",
     );
+
+    const archiveRoute = legacyRoutes.find(
+      (route) => route.path === "/competition/score-conflict-archive",
+    );
+    assert.ok(archiveRoute, "score conflict archive route must be registered");
+    assert.equal(resolvePolicy(archiveRoute.policy, "POST"), "score_entry");
   });
 
   await t.test("every registered handler has a valid policy and anonymous requests get 401", async () => {

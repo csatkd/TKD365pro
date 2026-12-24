@@ -28,6 +28,21 @@ interface AuditEntry {
   metadata?: Record<string, string>;
 }
 
+interface ScoreConflictArchiveAudit {
+  id: string;
+  local_action_id: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: string;
+  competition_id: string;
+  pairing_id: string | null;
+  discipline: 'kyorugi' | 'poomsae' | 'casse';
+  score_payload: unknown;
+  pairing_snapshot: unknown;
+  verification_note: string;
+  archived_at: string;
+}
+
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const ACTION_CONFIG: Record<ActionType, { label: string; icon: React.ReactNode; color: string; bg: string; border: string }> = {
@@ -173,6 +188,8 @@ function DetailDrawer({ entry, onClose }: { entry: AuditEntry; onClose: () => vo
 export default function AdminAuditTrailPage() {
   const { isAuthorized, isLoading: guardLoading } = useSuperAdminGuard();
   const [allLogs, setAllLogs] = useState<AuditEntry[]>([]);
+  const [scoreConflictArchives, setScoreConflictArchives] = useState<ScoreConflictArchiveAudit[]>([]);
+  const [scoreConflictArchiveError, setScoreConflictArchiveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -218,6 +235,18 @@ export default function AdminAuditTrailPage() {
       }));
 
       setAllLogs(mapped);
+      const { data: archives, error: archiveError } = await supabase
+        .from('live_score_conflict_archive_audit')
+        .select('id, local_action_id, actor_id, actor_name, actor_role, competition_id, pairing_id, discipline, score_payload, pairing_snapshot, verification_note, archived_at')
+        .order('archived_at', { ascending: false })
+        .limit(100);
+      if (archiveError) {
+        setScoreConflictArchives([]);
+        setScoreConflictArchiveError('Historique des archivages indisponible. Vérifiez la migration Supabase et les droits du compte.');
+      } else {
+        setScoreConflictArchives((archives ?? []) as ScoreConflictArchiveAudit[]);
+        setScoreConflictArchiveError(null);
+      }
       setLastRefreshed(new Date());
     } catch (err: any) {
       setError(err?.message || 'Erreur de chargement');
@@ -376,6 +405,64 @@ export default function AdminAuditTrailPage() {
             <AlertTriangle size={15} /> {error}
           </div>
         )}
+
+        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+          <div className="flex flex-col gap-1 border-b border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-gray-900">Archivages des scores conflictuels</h2>
+              <p className="mt-1 text-xs text-gray-500">Historique serveur immuable, limité aux 100 décisions les plus récentes.</p>
+            </div>
+            <span className="text-xs font-semibold text-gray-500">{scoreConflictArchives.length} trace(s)</span>
+          </div>
+          {scoreConflictArchiveError ? (
+            <p role="status" className="px-4 py-4 text-sm text-amber-800">{scoreConflictArchiveError}</p>
+          ) : scoreConflictArchives.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-gray-500">Aucun score conflictuel archivé pour le moment.</p>
+          ) : (
+            <div className="divide-y divide-gray-100">
+              {scoreConflictArchives.map((entry) => (
+                <details key={entry.id} className="px-4 py-3">
+                  <summary className="flex cursor-pointer list-none flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-gray-900">
+                        {entry.discipline.toUpperCase()} · {entry.actor_name || 'Arbitre'}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-gray-500">
+                        {new Date(entry.archived_at).toLocaleString('fr-FR')} · Compétition {entry.competition_id}
+                        {entry.pairing_id ? ` · Combat ${entry.pairing_id}` : ' · Saisie libre'}
+                      </span>
+                    </span>
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                      {entry.actor_role}
+                    </span>
+                  </summary>
+                  <div className="mt-3 grid gap-3 border-t border-gray-100 pt-3 lg:grid-cols-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Confirmation</p>
+                      <p className="mt-1 text-sm text-gray-700">{entry.verification_note}</p>
+                      <p className="mt-2 break-all text-[11px] text-gray-500">Action locale : {entry.local_action_id}</p>
+                      <p className="break-all text-[11px] text-gray-500">Trace serveur : {entry.id}</p>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Score conservé</p>
+                        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-2 text-[10px] text-gray-700">
+                          {JSON.stringify(entry.score_payload, null, 2)}
+                        </pre>
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wide text-gray-500">Combat de référence</p>
+                        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-2 text-[10px] text-gray-700">
+                          {JSON.stringify(entry.pairing_snapshot, null, 2)}
+                        </pre>
+                      </div>
+                    </div>
+                  </div>
+                </details>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Search + Filter Bar */}
         <div className="bg-white rounded-2xl border border-gray-200 p-4">

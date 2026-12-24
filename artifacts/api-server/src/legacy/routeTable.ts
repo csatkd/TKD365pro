@@ -41,6 +41,7 @@ import * as r36 from './routes/email/test/route';
 import * as r37 from './routes/pss/webhook/route';
 import * as r38 from './routes/staff/confirm-verification/route';
 import * as r39 from './routes/staff/send-verification/route';
+import * as scoreConflictArchive from './routes/competition/score-conflict-archive/route';
 
 export interface LegacyRouteEntry {
   path: string;
@@ -62,6 +63,7 @@ export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/competition/compute-federal-rankings', mod: r10, policy: { GET: 'authenticated', POST: 'staff' } },
   { path: '/competition/workflow-step-notify', mod: r11, policy: 'staff' },
   { path: '/competition/workflow-transition', mod: r12, policy: 'staff' },
+  { path: '/competition/score-conflict-archive', mod: scoreConflictArchive, policy: 'score_entry' },
   { path: '/email/athlete-approval', mod: r13, policy: 'staff' },
   { path: '/email/belt-exam-invitation', mod: r14, policy: 'staff_or_maitre' },
   { path: '/email/belt-exam-results', mod: r15, policy: 'staff_or_maitre' },

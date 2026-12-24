@@ -155,13 +155,22 @@ test('archiving a reviewed conflict preserves its local score and never makes it
     errorMessage: 'Le résultat officiel a changé.',
   });
 
-  const archived = archiveQueuedScoreAfterConflictReview('referee-a', 'score-conflict');
+  const archived = archiveQueuedScoreAfterConflictReview('referee-a', 'score-conflict', {
+    auditId: '00000000-0000-0000-0000-000000000003',
+    archivedAt: new Date().toISOString(),
+  });
   assert.equal(archived?.status, 'archived');
   assert.equal(archived?.payload.red_score, 6);
   assert.match(archived?.archiveNote ?? '', /vérifié par l’arbitre/i);
   assert.ok(archived?.archivedAt);
-  assert.equal(archiveQueuedScoreAfterConflictReview('referee-a', 'score-conflict'), null);
-  assert.equal(archiveQueuedScoreAfterConflictReview('referee-b', 'score-conflict'), null);
+  assert.equal(archiveQueuedScoreAfterConflictReview('referee-a', 'score-conflict', {
+    auditId: '00000000-0000-0000-0000-000000000003',
+    archivedAt: new Date().toISOString(),
+  }), null);
+  assert.equal(archiveQueuedScoreAfterConflictReview('referee-b', 'score-conflict', {
+    auditId: '00000000-0000-0000-0000-000000000003',
+    archivedAt: new Date().toISOString(),
+  }), null);
 
   const reloadedQueue = getQueue('referee-a');
   assert.equal(reloadedQueue[0].status, 'archived');

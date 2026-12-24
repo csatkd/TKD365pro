@@ -15,6 +15,7 @@ export interface QueuedScore {
   errorMessage?: string;
   archivedAt?: string;
   archiveNote?: string;
+  archiveAuditId?: string;
 }
 
 export interface OfflineScoreQueueSummary {
@@ -159,7 +160,7 @@ export function enqueueScore(item: Omit<QueuedScore, 'createdAt' | 'updatedAt' |
 export function updateQueuedScore(
   userId: string,
   id: string,
-  update: Partial<Pick<QueuedScore, 'status' | 'attempts' | 'errorMessage' | 'archivedAt' | 'archiveNote'>>,
+  update: Partial<Pick<QueuedScore, 'status' | 'attempts' | 'errorMessage' | 'archivedAt' | 'archiveNote' | 'archiveAuditId'>>,
 ): QueuedScore | null {
   const queue = getQueue(userId);
   let result: QueuedScore | null = null;
@@ -172,13 +173,21 @@ export function updateQueuedScore(
   return result;
 }
 
-export function archiveQueuedScoreAfterConflictReview(userId: string, id: string): QueuedScore | null {
+export function archiveQueuedScoreAfterConflictReview(
+  userId: string,
+  id: string,
+  receipt: { auditId: string; archivedAt: string },
+): QueuedScore | null {
+  if (!receipt.auditId || !Number.isFinite(Date.parse(receipt.archivedAt))) {
+    throw new Error('La confirmation du journal serveur est invalide.');
+  }
   const queue = getQueue(userId);
   const item = queue.find((queued) => queued.id === id);
   if (!item || item.status !== 'conflict') return null;
   return updateQueuedScore(userId, id, {
     status: 'archived',
-    archivedAt: new Date().toISOString(),
+    archivedAt: receipt.archivedAt,
+    archiveAuditId: receipt.auditId,
     archiveNote: 'Résultat officiel vérifié par l’arbitre; copie locale archivée sans synchronisation.',
   });
 }

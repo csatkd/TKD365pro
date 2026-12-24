@@ -917,6 +917,7 @@ export default function ArbitreLiveScoringPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [queuedScores, setQueuedScores] = useState<QueuedScore[]>([]);
+  const [archivingConflictId, setArchivingConflictId] = useState<string | null>(null);
   const queueSummary = useMemo(() => summarizeOfflineScoreQueue(queuedScores), [queuedScores]);
   const [localScoreDrafts, setLocalScoreDrafts] = useState<StoredScoreDraft[]>([]);
   const [scoreDraftListError, setScoreDraftListError] = useState('');
@@ -1671,34 +1672,70 @@ export default function ArbitreLiveScoringPage() {
                         </p>
                         <button
                           type="button"
-                          onClick={() => {
+                          disabled={archivingConflictId === item.id || !isOnline}
+                          onClick={async () => {
                             if (!user?.id) return;
+                            if (!isOnline) {
+                              showToast('Connectez-vous au réseau pour inscrire cet archivage dans l’historique serveur.', 'error');
+                              return;
+                            }
                             const confirmed = window.confirm(
-                              'Avez-vous vérifié ce score avec le résultat officiel ? Cette action archivera uniquement la copie locale. Elle ne modifiera pas le résultat officiel et ne renverra pas le score. La copie restera consultable sur cet appareil.',
+                              'Avez-vous vérifié ce score avec le résultat officiel ? Cette action inscrira l’archivage dans l’historique serveur puis conservera la copie sur cet appareil. Elle ne modifiera pas le résultat officiel et ne renverra pas le score.',
                             );
                             if (!confirmed) return;
+                            setArchivingConflictId(item.id);
+                            let serverAuditRecorded = false;
                             try {
-                              const archived = archiveQueuedScoreAfterConflictReview(user.id, item.id);
+                              const response = await fetch('/api/competition/score-conflict-archive', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  action_id: item.id,
+                                  competition_id: item.competitionId,
+                                  pairing_id: item.pairingId,
+                                  discipline: item.kind,
+                                  score_payload: item.payload,
+                                  pairing_snapshot: item.pairing,
+                                  verified: true,
+                                }),
+                              });
+                              const result = await response.json().catch(() => null);
+                              if (!response.ok || !result?.success) {
+                                throw new Error(result?.error || 'Impossible d’enregistrer la trace serveur.');
+                              }
+                              serverAuditRecorded = true;
+                              const archived = archiveQueuedScoreAfterConflictReview(user.id, item.id, {
+                                auditId: result.audit_id,
+                                archivedAt: result.archived_at,
+                              });
                               if (!archived) {
                                 refreshPending();
-                                showToast('Ce score n’est plus en conflit. La file a été actualisée.', 'info');
+                                showToast('La trace serveur existe, mais la copie locale a changé. Actualisez la file avant de continuer.', 'error');
                                 return;
                               }
                               refreshPending();
-                              showToast('Copie conflictuelle archivée localement; résultat officiel inchangé.', 'success');
+                              showToast('Archivage inscrit dans l’historique serveur; résultat officiel inchangé.', 'success');
                             } catch (error) {
-                              showToast(error instanceof Error ? error.message : 'Impossible d’archiver cette copie locale.', 'error');
+                              const message = error instanceof Error ? error.message : 'Impossible d’archiver cette copie.';
+                              showToast(
+                                serverAuditRecorded
+                                  ? `Trace serveur enregistrée; actualisation locale à réessayer. ${message}`
+                                  : message,
+                                'error',
+                              );
+                            } finally {
+                              setArchivingConflictId(null);
                             }
                           }}
-                          className="min-h-10 rounded-lg border border-red-300 bg-white px-3 py-2 text-[11px] font-bold text-red-800 hover:bg-red-50"
+                          className="min-h-10 rounded-lg border border-red-300 bg-white px-3 py-2 text-[11px] font-bold text-red-800 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          Archiver après vérification
+                          {archivingConflictId === item.id ? 'Enregistrement…' : isOnline ? 'Archiver après vérification' : 'Connexion requise pour archiver'}
                         </button>
                       </div>
                     )}
                     {item.status === 'archived' && (
                       <p className="mt-1 text-[11px] font-semibold text-slate-600">
-                        Copie locale archivée le {item.archivedAt ? new Date(item.archivedAt).toLocaleString('fr-FR') : '—'} · résultat officiel non modifié · non synchronisée.
+                        Copie archivée le {item.archivedAt ? new Date(item.archivedAt).toLocaleString('fr-FR') : '—'} · référence serveur {item.archiveAuditId || 'indisponible'} · résultat officiel non modifié.
                       </p>
                     )}
                     <details className="mt-2">
