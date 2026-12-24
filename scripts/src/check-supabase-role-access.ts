@@ -363,7 +363,7 @@ INSERT INTO public.club_events (
   location, max_participants, registration_open
 )
 VALUES (
-  :'club_a_id', :'club_user_a1', 'RLS club activity', 'autre', 'planifie',
+  :'club_a_id', :'club_user_a1', 'RLS club activity', 'autre', 'confirme',
   now() + interval '1 day', now() + interval '2 days', 'RLS test', 1, true
 ) RETURNING id AS club_activity_id \gset
 SELECT set_config('test.club_activity_id', :'club_activity_id', true) AS activity_setting \gset
