@@ -30,6 +30,16 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
 
   if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883' || error.code === '42P01') {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'L’historique serveur n’est pas encore activé sur cette base. Le score local reste intact; réessayez après l’activation de la migration Supabase.',
+        },
+        { status: 503 },
+      );
+    }
+
     const status =
       error.code === '42501' ? 403
         : error.code === 'P0002' ? 404

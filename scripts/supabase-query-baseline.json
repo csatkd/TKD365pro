@@ -47,5 +47,12 @@
     "code": "42501",
     "message": "permission denied for table club_event_lifecycle_audit",
     "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/admin-audit-trail/page.tsx",
+    "table": "live_score_conflict_archive_audit",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.live_score_conflict_archive_audit' in the schema cache",
+    "count": 1
   }
 ]
