@@ -69,7 +69,8 @@ export default function ProductionTestsPage() {
   function detectSwVersion() {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.getRegistration('/').then((reg) => {
-        if (reg?.active) setSwVersion('Actif — scope: ' + reg.scope);
+        if (reg?.waiting && navigator.serviceWorker.controller) setSwVersion('Mise à jour prête — activation sur confirmation');
+        else if (reg?.active) setSwVersion('Actif — scope: ' + reg.scope);
         else if (reg?.installing) setSwVersion('Installation en cours…');
         else setSwVersion('Non enregistré');
       }).catch(() => setSwVersion('Erreur de détection'));
