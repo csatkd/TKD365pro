@@ -121,8 +121,8 @@ overrides:
   lightningcss>lightningcss-linux-x64-musl: '-'
   lightningcss>lightningcss-win32-arm64-msvc: '-'
   lightningcss>lightningcss-win32-x64-msvc: '-'
-  # Keep the 6.x-compatible parser patch used by Tailwind Typography.
-  postcss-selector-parser@<6.1.5: '6.1.5'
+  # Keep the patched 6.x parser required by Tailwind Typography.
+  postcss-selector-parser@<6.1.6: '6.1.6'
   proxy-addr@^2: ^2.0.8
   qs@^6: ^6.16.1
   rollup>@rollup/rollup-android-arm-eabi: '-'
