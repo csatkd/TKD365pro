@@ -439,6 +439,7 @@ const restoredNavLinks: typeof navLinks = [
 
 navLinks.push(...restoredNavLinks);
 const navRoutePaths = new Set(navLinks.map((link) => link.href));
+const navLinkByHref = new Map(navLinks.map((link) => [link.href, link]));
 
 // Group nav links into categories for the dropdown panel
 const navGroups = [
@@ -1166,7 +1167,10 @@ export default function TopBar() {
     { href: '/kyorugi-manage', label: 'Kyorugi', icon: Trophy },
     { href: '/bracket-generator', label: 'Tableaux', icon: Star },
     { href: '/competitions', label: 'Compétitions', icon: Calendar },
-  ];
+  ].filter(({ href }) => {
+    const destination = navLinkByHref.get(href);
+    return destination ? canShowNavLink(destination) : false;
+  });
 
   // Return a stable skeleton on the server / before hydration to avoid
   // @dhiwise/component-tagger line-number attribute mismatches.
@@ -1219,6 +1223,7 @@ export default function TopBar() {
                         ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
                     }`}
                     aria-current={active ? 'page' : undefined}
+                    data-testid={`link-quick-navigation-desktop-${href.slice(1).replaceAll('/', '-')}`}
                   >
                     {QuickLinkIcon && <QuickLinkIcon size={14} className={active ? 'text-primary-600' : 'text-navy-400'} />}
                     <span>{label}</span>
@@ -1597,29 +1602,33 @@ export default function TopBar() {
             ) : null}
 
             {/* Quick links */}
-            <div className="px-3 pt-3 pb-2 border-b border-navy-100 shrink-0">
-              <p className="text-[10px] font-700 uppercase tracking-widest text-navy-400 px-1 mb-2">Accès rapide</p>
-              <div className="grid grid-cols-3 gap-1.5">
-                {quickLinks.map(({ href, label, icon }) => {
-                  const QuickLinkIconMobile = icon;
-                  const active = mounted && isActive(href);
-                  return (
-                    <Link
-                      key={href}
-                      href={href}
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex flex-col items-center gap-1 px-2 py-2.5 rounded-xl text-xs font-600 transition-colors ${
-                        active
-                          ? 'bg-primary-50 text-primary-700' :'text-navy-600 hover:bg-navy-50'
-                      }`}
-                    >
-                      {QuickLinkIconMobile && <QuickLinkIconMobile size={16} className={active ? 'text-primary-600' : 'text-navy-400'} />}
-                      <span className="truncate w-full text-center">{label}</span>
-                    </Link>
-                  );
-                })}
+            {quickLinks.length > 0 && (
+              <div className="px-3 pt-3 pb-2 border-b border-navy-100 shrink-0">
+                <p className="text-[10px] font-700 uppercase tracking-widest text-navy-400 px-1 mb-2">Accès rapide</p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {quickLinks.map(({ href, label, icon }) => {
+                    const QuickLinkIconMobile = icon;
+                    const active = mounted && isActive(href);
+                    return (
+                      <Link
+                        key={href}
+                        href={href}
+                        onClick={() => setMobileOpen(false)}
+                        aria-current={active ? 'page' : undefined}
+                        data-testid={`link-quick-navigation-mobile-${href.slice(1).replaceAll('/', '-')}`}
+                        className={`flex flex-col items-center gap-1 px-2 py-2.5 rounded-xl text-xs font-600 transition-colors ${
+                          active
+                            ? 'bg-primary-50 text-primary-700' :'text-navy-600 hover:bg-navy-50'
+                        }`}
+                      >
+                        {QuickLinkIconMobile && <QuickLinkIconMobile size={16} className={active ? 'text-primary-600' : 'text-navy-400'} />}
+                        <span className="truncate w-full text-center">{label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Scrollable nav groups */}
             <nav className="flex-1 overflow-y-auto overscroll-contain" aria-label="Navigation mobile">
