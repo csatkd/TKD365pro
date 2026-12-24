@@ -398,7 +398,7 @@ export default function LoginForm() {
         src="/assets/images/taekwondo-dollyo-chagi-watermark.png"
         alt=""
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 h-full w-[78%] max-w-[620px] object-contain object-center opacity-[0.075] grayscale select-none"
+        className="pointer-events-none absolute inset-0 h-full w-full max-w-none object-cover object-center opacity-[0.075] grayscale select-none"
       />
       {!mounted ? null : (
       <div className="relative z-10 w-full max-w-md">
