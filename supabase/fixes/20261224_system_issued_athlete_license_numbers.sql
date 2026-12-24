@@ -350,4 +350,6 @@ REVOKE ALL ON FUNCTION public.issue_license_for_approved_registration(UUID) FROM
 GRANT EXECUTE ON FUNCTION public.next_official_tkd_license_number() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.issue_license_for_approved_registration(UUID) TO authenticated;
 
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
