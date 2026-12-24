@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
@@ -68,7 +69,7 @@ interface KPISummary {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatFCFA(amount: number): string {
-  return new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+  return formatCurrencyXOF(amount);
 }
 
 function formatPct(val: number): string {
@@ -195,7 +196,7 @@ function CompetitionRevenueTab({ data, onEmptyExport }: { data: CompetitionReven
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
             <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-20} textAnchor="end" interval={0} />
             <YAxis tick={{ fontSize: 10 }} width={40} />
-            <Tooltip formatter={(v: number) => `${v}k FCFA`} />
+            <Tooltip formatter={(v: number) => `${Math.round(v)}k FCFA`} />
             <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar dataKey="Payé" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} />
             <Bar dataKey="En attente" stackId="a" fill="#f59e0b" />
@@ -562,7 +563,7 @@ function RevenueAuditTab({ data, onEmptyExport }: { data: RevenueAudit[]; onEmpt
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
             <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-25} textAnchor="end" interval={0} />
             <YAxis tick={{ fontSize: 10 }} width={35} />
-            <Tooltip formatter={(v: number) => `${v}k FCFA`} />
+            <Tooltip formatter={(v: number) => `${Math.round(v)}k FCFA`} />
             <Legend wrapperStyle={{ fontSize: '12px' }} />
             <Bar dataKey="Prévu" fill="#94a3b8" radius={[4, 4, 0, 0]} />
             <Bar dataKey="Collecté" fill="#6366f1" radius={[4, 4, 0, 0]} />

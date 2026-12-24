@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -68,7 +69,7 @@ function formatDate(d?: string | null) {
 }
 
 function formatAmount(n: number) {
-  return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+  return formatCurrencyXOF(n);
 }
 
 // ─── Fee Modal ────────────────────────────────────────────────────────────────

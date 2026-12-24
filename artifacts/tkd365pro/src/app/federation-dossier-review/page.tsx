@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { Shield, Search, RefreshCw, CheckCircle2, XCircle, Clock, ChevronDown, ChevronUp, Filter, Star, MessageSquare, BarChart2, Check, X, Send, Building2, Trophy, Calendar, Layers, ClipboardList, ThumbsUp, ThumbsDown, Minus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -758,12 +759,12 @@ export default function FederationDossierReviewPage() {
                           <div className="bg-white rounded-lg border border-gray-200 p-3 text-xs text-gray-600 space-y-1">
                             <div className="flex justify-between">
                               <span className="text-gray-400">Frais total</span>
-                              <span className="font-medium">{dossier.total_fee.toFixed(2)} FCFA</span>
+                              <span className="font-medium">{formatCurrencyXOF(dossier.total_fee)}</span>
                             </div>
                             <div className="flex justify-between">
                               <span className="text-gray-400">Montant payé</span>
                               <span className={`font-medium ${dossier.amount_paid >= dossier.total_fee ? 'text-green-600' : 'text-amber-600'}`}>
-                                {dossier.amount_paid.toFixed(2)} FCFA
+                                {formatCurrencyXOF(dossier.amount_paid)}
                               </span>
                             </div>
                             <div className="flex justify-between">

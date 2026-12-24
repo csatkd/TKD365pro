@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
@@ -116,7 +117,7 @@ const POOMSAE_FORMS: string[] = [
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatFCFA(amount: number): string {
-  return new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+  return formatCurrencyXOF(amount);
 }
 
 function formatDate(iso: string): string {

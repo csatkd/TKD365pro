@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -610,10 +611,10 @@ export default function CompetitionPaymentManagementPage() {
       'Non payés': c.unpaid_entries,
       'Remboursés': c.refunded_entries,
       'Dispensés': c.waived_entries,
-      'Revenu Attendu (FCFA)': c.expected_revenue,
-      'Revenu Encaissé (FCFA)': c.collected_revenue,
-      'En attente (FCFA)': c.pending_revenue,
-      'Remboursé (FCFA)': c.refunded_amount,
+      'Revenu Attendu (FCFA)': Math.round(Number(c.expected_revenue) || 0),
+      'Revenu Encaissé (FCFA)': Math.round(Number(c.collected_revenue) || 0),
+      'En attente (FCFA)': Math.round(Number(c.pending_revenue) || 0),
+      'Remboursé (FCFA)': Math.round(Number(c.refunded_amount) || 0),
       'Statut Règlement': SETTLEMENT_CONFIG[c.settlement_status]?.label ?? c.settlement_status,
       'Date Règlement': c.settlement_date ? new Date(c.settlement_date).toLocaleDateString('fr-FR') : '',
       'Notes': c.settlement_notes ?? '',
@@ -686,10 +687,10 @@ export default function CompetitionPaymentManagementPage() {
         {/* Global KPI Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 mb-6">
           {[
-            { label: 'Revenu attendu', value: `${globalKPIs.totalExpected.toLocaleString('fr-FR')} FCFA`, icon: <BarChart3 className="w-4 h-4" />, color: 'text-slate-700', bg: 'bg-white' },
-            { label: 'Encaissé', value: `${globalKPIs.totalCollected.toLocaleString('fr-FR')} FCFA`, icon: <ArrowUpRight className="w-4 h-4" />, color: 'text-green-700', bg: 'bg-green-50' },
-            { label: 'En attente', value: `${globalKPIs.totalPending.toLocaleString('fr-FR')} FCFA`, icon: <Clock className="w-4 h-4" />, color: 'text-amber-700', bg: 'bg-amber-50' },
-            { label: 'Remboursé', value: `${globalKPIs.totalRefunded.toLocaleString('fr-FR')} FCFA`, icon: <ArrowDownRight className="w-4 h-4" />, color: 'text-blue-700', bg: 'bg-blue-50' },
+            { label: 'Revenu attendu', value: formatCurrencyXOF(globalKPIs.totalExpected), icon: <BarChart3 className="w-4 h-4" />, color: 'text-slate-700', bg: 'bg-white' },
+            { label: 'Encaissé', value: formatCurrencyXOF(globalKPIs.totalCollected), icon: <ArrowUpRight className="w-4 h-4" />, color: 'text-green-700', bg: 'bg-green-50' },
+            { label: 'En attente', value: formatCurrencyXOF(globalKPIs.totalPending), icon: <Clock className="w-4 h-4" />, color: 'text-amber-700', bg: 'bg-amber-50' },
+            { label: 'Remboursé', value: formatCurrencyXOF(globalKPIs.totalRefunded), icon: <ArrowDownRight className="w-4 h-4" />, color: 'text-blue-700', bg: 'bg-blue-50' },
             { label: 'Taux collecte', value: `${collectionRate}%`, icon: <TrendingUp className="w-4 h-4" />, color: collectionRate >= 80 ? 'text-green-700' : collectionRate >= 50 ? 'text-amber-700' : 'text-red-700', bg: collectionRate >= 80 ? 'bg-green-50' : collectionRate >= 50 ? 'bg-amber-50' : 'bg-red-50' },
             { label: 'Soldés', value: globalKPIs.settledCount, icon: <CheckCircle2 className="w-4 h-4" />, color: 'text-green-700', bg: 'bg-green-50' },
             { label: 'En attente règl.', value: globalKPIs.pendingCount, icon: <AlertCircle className="w-4 h-4" />, color: 'text-slate-600', bg: 'bg-slate-100' },
@@ -822,8 +823,8 @@ export default function CompetitionPaymentManagementPage() {
                               />
                             </div>
                             <div className="flex justify-between text-xs mt-1.5">
-                              <span className="text-green-700 font-medium">{comp.collected_revenue.toLocaleString('fr-FR')} FCFA</span>
-                              <span className="text-slate-400">/ {comp.expected_revenue.toLocaleString('fr-FR')} FCFA</span>
+                              <span className="text-green-700 font-medium">{formatCurrencyXOF(comp.collected_revenue)}</span>
+                              <span className="text-slate-400">/ {formatCurrencyXOF(comp.expected_revenue)}</span>
                             </div>
                           </div>
 
@@ -918,7 +919,7 @@ export default function CompetitionPaymentManagementPage() {
                                         <td className="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap">{entry.payment_method ?? '—'}</td>
                                         <td className="px-4 py-2.5 text-xs text-slate-600 whitespace-nowrap">{entry.payment_date ? new Date(entry.payment_date).toLocaleDateString('fr-FR') : '—'}</td>
                                         <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                                          <span className="text-xs font-semibold text-slate-800">{entry.payment_amount != null ? `${entry.payment_amount} FCFA` : `${entry.entry_fee} FCFA`}</span>
+                                          <span className="text-xs font-semibold text-slate-800">{formatCurrencyXOF(entry.payment_amount ?? entry.entry_fee)}</span>
                                         </td>
                                       </tr>
                                     );
@@ -929,7 +930,7 @@ export default function CompetitionPaymentManagementPage() {
                                     <td colSpan={7} className="px-4 py-2.5 text-xs font-semibold text-slate-600 text-right">Total encaissé</td>
                                     <td className="px-4 py-2.5 text-right">
                                       <span className="text-sm font-bold text-green-700">
-                                        {compEntries.filter((e) => e.payment_status === 'paid').reduce((s, e) => s + (e.payment_amount ?? e.entry_fee), 0).toLocaleString('fr-FR')} FCFA
+                                        {formatCurrencyXOF(compEntries.filter((e) => e.payment_status === 'paid').reduce((s, e) => s + (e.payment_amount ?? e.entry_fee), 0))}
                                       </span>
                                     </td>
                                   </tr>
@@ -1018,7 +1019,7 @@ export default function CompetitionPaymentManagementPage() {
                             <td className="px-4 py-3 whitespace-nowrap font-medium text-slate-800">{refund.athlete_name}</td>
                             <td className="px-4 py-3 whitespace-nowrap text-slate-600 text-xs">{refund.club_name}</td>
                             <td className="px-4 py-3 text-slate-600 text-xs max-w-[200px]">{refund.reason}</td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-blue-700">{refund.amount} FCFA</td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap font-semibold text-blue-700">{formatCurrencyXOF(refund.amount)}</td>
                             <td className="px-4 py-3 whitespace-nowrap">
                               <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${rsCfg.color}`}>{rsCfg.label}</span>
                             </td>
@@ -1054,7 +1055,7 @@ export default function CompetitionPaymentManagementPage() {
                 <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
                   <span>{filteredRefunds.length} remboursement{filteredRefunds.length > 1 ? 's' : ''}</span>
                   <span className="font-semibold text-blue-700">
-                    Total : {filteredRefunds.reduce((s, r) => s + r.amount, 0).toLocaleString('fr-FR')} FCFA
+                    Total : {formatCurrencyXOF(filteredRefunds.reduce((s, r) => s + r.amount, 0))}
                   </span>
                 </div>
               )}
@@ -1077,8 +1078,8 @@ export default function CompetitionPaymentManagementPage() {
               <div className="bg-slate-50 rounded-xl p-3">
                 <div className="font-medium text-slate-800 text-sm">{settlementModal.competition_name}</div>
                 <div className="text-xs text-slate-500 mt-0.5">
-                  Revenu attendu : {settlementModal.expected_revenue.toLocaleString('fr-FR')} FCFA —
-                  Encaissé : {settlementModal.collected_revenue.toLocaleString('fr-FR')} FCFA
+                  Revenu attendu : {formatCurrencyXOF(settlementModal.expected_revenue)} —
+                  Encaissé : {formatCurrencyXOF(settlementModal.collected_revenue)}
                 </div>
               </div>
               <div>

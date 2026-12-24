@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -254,7 +255,7 @@ async function exportConsolidatedPDF(stats: ConsolidatedStats): Promise<void> {
     { label: 'Matchs disputés', value: String(stats.totalMatches) },
     { label: 'Médailles décernées', value: String(stats.totalMedals) },
     { label: 'Incidents signalés', value: String(stats.totalIncidents) },
-    { label: 'Revenu total (FCFA)', value: stats.totalRevenue.toLocaleString('fr-FR') },
+    { label: 'Revenu total', value: formatCurrencyXOF(stats.totalRevenue) },
   ]);
 
   // Participation
@@ -347,7 +348,7 @@ async function exportConsolidatedPDF(stats: ConsolidatedStats): Promise<void> {
     tableRow([
       { value: f.label, w: 60 },
       { value: String(f.count), w: 35 },
-      { value: f.amount.toLocaleString('fr-FR'), w: 40 },
+      { value: formatCurrencyXOF(f.amount), w: 40 },
       { value: statusLabel, w: 44 },
     ], i % 2 === 0);
   });
@@ -727,7 +728,7 @@ export default function CompetitionConsolidatedStatsPage() {
                 { label: 'Matchs disputés', value: stats.totalMatches, icon: <Activity size={18} />, color: 'text-violet-600', bg: 'bg-violet-50' },
                 { label: 'Médailles décernées', value: stats.totalMedals, icon: <Medal size={18} />, color: 'text-amber-600', bg: 'bg-amber-50' },
                 { label: 'Incidents signalés', value: stats.totalIncidents, icon: <AlertTriangle size={18} />, color: 'text-red-600', bg: 'bg-red-50' },
-                { label: 'Revenu (FCFA)', value: stats.totalRevenue.toLocaleString('fr-FR'), icon: <DollarSign size={18} />, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+                { label: 'Revenu', value: formatCurrencyXOF(stats.totalRevenue), icon: <DollarSign size={18} />, color: 'text-emerald-600', bg: 'bg-emerald-50' },
               ].map((kpi, i) => (
                 <div key={i} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
                   <div className={`w-9 h-9 rounded-lg ${kpi.bg} flex items-center justify-center ${kpi.color} mb-3`}>
@@ -1045,7 +1046,7 @@ export default function CompetitionConsolidatedStatsPage() {
                             <span className="text-xs font-semibold">{item.label}</span>
                           </div>
                           <div className={`text-2xl font-bold ${item.color}`}>
-                            {item.value.toLocaleString('fr-FR')} <span className="text-sm font-normal">FCFA</span>
+                            {formatCurrencyXOF(item.value)}
                           </div>
                         </div>
                       ))}
@@ -1065,7 +1066,7 @@ export default function CompetitionConsolidatedStatsPage() {
                             <tr key={i} className={`border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}`}>
                               <td className="px-4 py-3 font-medium text-slate-800">{f.label}</td>
                               <td className="px-4 py-3 text-right text-slate-600">{f.count}</td>
-                              <td className="px-4 py-3 text-right font-semibold text-slate-800">{f.amount.toLocaleString('fr-FR')}</td>
+                              <td className="px-4 py-3 text-right font-semibold text-slate-800">{formatCurrencyXOF(f.amount)}</td>
                               <td className="px-4 py-3 text-center">
                                 <span className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${
                                   f.status === 'paid' ? 'bg-emerald-100 text-emerald-700' :

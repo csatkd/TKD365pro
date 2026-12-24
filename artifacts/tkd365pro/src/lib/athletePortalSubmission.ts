@@ -1,3 +1,5 @@
+import { formatCurrencyXOF } from '@/lib/countryProfile';
+
 export type PortalDiscipline = 'Kyorugi' | 'Poomsae' | 'Casse';
 export type PortalStep = 'discipline' | 'competitions' | 'category' | 'review' | 'success';
 
@@ -128,7 +130,7 @@ export async function submitAthletePortalRegistration({
         ? selectedWeight
         : selectedCategory.weight_class || selectedCategory.name;
     const notesParts = [
-      totalFee > 0 ? `Frais: ${totalFee} FCFA` : null,
+      totalFee > 0 ? `Frais: ${formatCurrencyXOF(totalFee)}` : null,
       selectedComp.discipline === 'Poomsae' && selectedForm ? `Forme: ${selectedForm}` : null,
     ].filter(Boolean);
 

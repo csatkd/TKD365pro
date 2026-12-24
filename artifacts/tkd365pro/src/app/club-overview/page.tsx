@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import {
@@ -265,8 +266,7 @@ export default function ClubOverviewPage() {
     return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
-  const formatCurrency = (n: number) =>
-    `${n.toLocaleString('fr-FR', { minimumFractionDigits: 0 })} FCFA`;
+  const formatCurrency = formatCurrencyXOF;
 
   const docPct = (o: CompetitionOverview) =>
     o.docs_required > 0 ? (o.docs_required_validated / o.docs_required) * 100 : o.docs_total > 0 ? (o.docs_validated / o.docs_total) * 100 : 0;

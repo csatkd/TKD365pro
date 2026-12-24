@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import {
@@ -258,7 +259,7 @@ function EntryCard({
           </span>
           {entry.payment_amount && (
             <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-1 rounded-full">
-              {parseFloat(entry.payment_amount).toLocaleString('fr-FR')} FCFA
+              {formatCurrencyXOF(entry.payment_amount)}
             </span>
           )}
           {canRemove && (
@@ -521,8 +522,8 @@ function SummaryBar({ entries }: { entries: RegistrationEntry[] }) {
     { label: 'Athlètes', value: total, color: 'text-blue-700', bg: 'bg-blue-50', border: 'border-blue-200' },
     { label: 'Payés', value: paid, color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200' },
     { label: 'En attente', value: pending, color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
-    { label: 'Total FCFA', value: totalAmount.toLocaleString('fr-FR'), color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
-    { label: 'Encaissé', value: paidAmount.toLocaleString('fr-FR'), color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+    { label: 'Total', value: formatCurrencyXOF(totalAmount), color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200' },
+    { label: 'Encaissé', value: formatCurrencyXOF(paidAmount), color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-200' },
   ];
 
   return (
@@ -789,7 +790,7 @@ export default function KyorugiMultiRegistrationPage() {
                 <span className="text-green-700"><strong>{entries.filter(e => e.payment_status === 'payé').length}</strong> payé(s)</span>
                 <span className="text-amber-700"><strong>{entries.filter(e => e.payment_status === 'en_attente').length}</strong> en attente</span>
                 <span className="text-purple-700 font-medium">
-                  Total : {entries.reduce((s, e) => s + (parseFloat(e.payment_amount) || 0), 0).toLocaleString('fr-FR')} FCFA
+                  Total : {formatCurrencyXOF(entries.reduce((s, e) => s + (parseFloat(e.payment_amount) || 0), 0))}
                 </span>
               </div>
               <button
@@ -848,7 +849,7 @@ export default function KyorugiMultiRegistrationPage() {
                     { label: 'En attente', value: submittedRegs.filter(r => r.payment_status === 'en_attente').length, color: 'text-amber-700' },
                     {
                       label: 'Total encaissé',
-                      value: submittedRegs.filter(r => r.payment_status === 'payé').reduce((s, r) => s + (r.payment_amount || 0), 0).toLocaleString('fr-FR') + ' FCFA',
+                      value: formatCurrencyXOF(submittedRegs.filter(r => r.payment_status === 'payé').reduce((s, r) => s + (r.payment_amount || 0), 0)),
                       color: 'text-purple-700'
                     },
                   ].map(k => (
@@ -908,7 +909,7 @@ export default function KyorugiMultiRegistrationPage() {
                               </div>
                             </td>
                             <td className="px-4 py-3 text-sm font-semibold text-slate-700">
-                              {reg.payment_amount ? `${reg.payment_amount.toLocaleString('fr-FR')} FCFA` : '—'}
+                              {reg.payment_amount ? formatCurrencyXOF(reg.payment_amount) : '—'}
                             </td>
                             <td className="px-4 py-3">
                               <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${rs.color} ${rs.bg}`}>

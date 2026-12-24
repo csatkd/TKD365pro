@@ -6,6 +6,7 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { createClient } from '@/lib/supabase/client';
 import { ShieldCheck, Search, RefreshCw, CheckCircle2, Clock, XCircle, AlertCircle, Upload, Eye, RotateCcw, FileText, Loader2, ChevronRight, X, Banknote, Smartphone, History, User, Phone, Paperclip, Check, Ban, CheckSquare, Square, ListFilter } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -142,9 +143,8 @@ function formatDate(iso: string | null) {
   return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-function formatAmount(amount: number | null, currency = 'XOF') {
-  if (amount == null) return '—';
-  return `${amount.toFixed(2)} ${currency}`;
+function formatAmount(amount: number | null) {
+  return formatCurrencyXOF(amount);
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -873,9 +873,9 @@ export default function FederationPaymentAdminPage() {
                           </td>
                           <td className="px-4 py-3"><MethodBadge method={v.payment_method} /></td>
                           <td className="px-4 py-3">
-                            <div className="font-medium text-slate-800">{formatAmount(v.amount_declared, v.currency)}</div>
+                            <div className="font-medium text-slate-800">{formatAmount(v.amount_declared)}</div>
                             {v.amount_verified != null && v.amount_verified !== v.amount_declared && (
-                              <div className="text-xs text-emerald-600">Vérifié: {formatAmount(v.amount_verified, v.currency)}</div>
+                              <div className="text-xs text-emerald-600">Vérifié: {formatAmount(v.amount_verified)}</div>
                             )}
                           </td>
                           <td className="px-4 py-3 text-slate-500 font-mono text-xs">{v.reference_number ?? '—'}</td>
@@ -1165,7 +1165,7 @@ export default function FederationPaymentAdminPage() {
               <div className="bg-slate-50 rounded-xl p-4 text-sm space-y-1">
                 <div className="flex justify-between"><span className="text-slate-500">Payeur</span><span className="font-medium">{verifyModal.verification.payer_name}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Mode</span><MethodBadge method={verifyModal.verification.payment_method} /></div>
-                <div className="flex justify-between"><span className="text-slate-500">Montant déclaré</span><span className="font-medium">{formatAmount(verifyModal.verification.amount_declared, verifyModal.verification.currency)}</span></div>
+                <div className="flex justify-between"><span className="text-slate-500">Montant déclaré</span><span className="font-medium">{formatAmount(verifyModal.verification.amount_declared)}</span></div>
               </div>
               {verifyModal.action === 'verify' && (
                 <div>

@@ -40,8 +40,11 @@ export function formatNumberCI(value: number): string {
   return new Intl.NumberFormat(COUNTRY_PROFILE.locale).format(value);
 }
 
-export function formatCurrencyXOF(value: number): string {
-  return `${formatNumberCI(value)} ${COUNTRY_PROFILE.currencyLabel}`;
+export function formatCurrencyXOF(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const amount = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(amount)) return '—';
+  return `${formatNumberCI(Math.round(amount))} ${COUNTRY_PROFILE.currencyLabel}`;
 }
 
 export const IVORIAN_PHONE_PLACEHOLDER = `${COUNTRY_PROFILE.callingCode} XX XX XX XX XX`;

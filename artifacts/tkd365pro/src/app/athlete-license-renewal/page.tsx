@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -484,7 +485,7 @@ function PaymentHistoryCard({ payment }: { payment: RenewalPayment }) {
         </div>
         <div className="text-right flex-shrink-0">
           <p className="text-sm font-bold text-gray-900">
-            {payment.amount_paid.toLocaleString('fr-FR')} FCFA
+            {formatCurrencyXOF(payment.amount_paid)}
           </p>
           <span className={`inline-block mt-1 text-xs font-medium px-2 py-0.5 rounded-full border ${s.bg} ${s.color}`}>
             {s.label}

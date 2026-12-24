@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import CompetitionWorkflowBanner from '@/components/CompetitionWorkflowBanner';
@@ -96,7 +97,7 @@ const STATUS_CONFIG: Record<CompStatus, { label: string; bg: string; text: strin
 };
 
 function formatFCFA(amount: number): string {
-  return new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+  return formatCurrencyXOF(amount);
 }
 
 function formatDate(iso: string): string {
@@ -905,7 +906,7 @@ export default function CompetitionEnrollmentPage() {
       const fees = calculateFees(selectedCategory);
       const totalFee = Number.isFinite(fees.total) ? fees.total : 0;
       const notes = [
-        totalFee > 0 ? `Frais: ${totalFee} FCFA` : null,
+        totalFee > 0 ? `Frais: ${formatFCFA(totalFee)}` : null,
         measuredWeight !== null ? `Poids: ${measuredWeight} kg` : null,
         weightOverrideActive ? 'Dérogation catégorie poids' : null,
       ].filter(Boolean).join(' · ');

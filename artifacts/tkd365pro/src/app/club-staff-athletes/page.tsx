@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -66,8 +67,7 @@ function fmtDate(d: string | null | undefined): string {
 }
 
 function fmtAmount(n: number | null | undefined): string {
-  if (!n) return '0 FCFA';
-  return n.toLocaleString('fr-FR') + ' FCFA';
+  return formatCurrencyXOF(n ?? 0);
 }
 
 const BELT_COLORS: Record<string, string> = {

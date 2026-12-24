@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -230,7 +231,7 @@ export default function FederationReportsPage() {
             license: athlete?.license_no ?? '—',
             club: athlete?.club ?? '—',
             competition: competition?.name ?? '—',
-            amount: `${Number(p.amount_verified ?? p.amount_declared ?? 0).toLocaleString('fr-CI')} ${p.currency ?? 'XOF'}`,
+            amount: formatCurrencyXOF(Number(p.amount_verified ?? p.amount_declared ?? 0)),
             method: p.payment_method ?? '—',
             reference: p.reference_number ?? '—',
             date: p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '—',

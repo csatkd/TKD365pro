@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import { User, Shield, Trophy, CreditCard, Star, Calendar, MapPin, ChevronDown, ChevronRight, TrendingUp, Clock, CheckCircle, XCircle, AlertCircle, Medal, Target, BarChart2, Activity,  } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -373,7 +374,7 @@ export default function AthleteMyProfilePage() {
           </div>
           <div className="bg-white rounded-xl border border-navy-200 shadow-sm p-4">
             <p className="text-xs text-navy-400 font-600 uppercase tracking-wide mb-1">Paiements</p>
-            <p className="text-2xl font-800 text-navy-900">{paidFees.toFixed(0)} <span className="text-sm font-500 text-navy-400">/ {totalFees.toFixed(0)} DA</span></p>
+            <p className="text-2xl font-800 text-navy-900">{formatCurrencyXOF(paidFees)} <span className="text-sm font-500 text-navy-400">/ {formatCurrencyXOF(totalFees)}</span></p>
             {pendingFees > 0 && (
               <p className="text-xs text-amber-600 mt-0.5 font-600">{pendingFees} en attente</p>
             )}
@@ -506,11 +507,11 @@ export default function AthleteMyProfilePage() {
                     <div className="bg-navy-50 rounded-xl p-4 border border-navy-100">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-sm text-navy-600">Total dû</span>
-                        <span className="font-700 text-navy-800">{totalFees.toFixed(2)} DA</span>
+                        <span className="font-700 text-navy-800">{formatCurrencyXOF(totalFees)}</span>
                       </div>
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-sm text-navy-600">Total payé</span>
-                        <span className="font-700 text-green-700">{paidFees.toFixed(2)} DA</span>
+                        <span className="font-700 text-green-700">{formatCurrencyXOF(paidFees)}</span>
                       </div>
                       <div className="w-full bg-navy-200 rounded-full h-2">
                         <div
@@ -632,9 +633,9 @@ export default function AthleteMyProfilePage() {
                 {fees.length > 0 && (
                   <div className="grid grid-cols-3 gap-3 mb-5">
                     {[
-                      { label: 'Total dû', value: `${totalFees.toFixed(2)} DA`, color: 'text-navy-800' },
-                      { label: 'Payé', value: `${paidFees.toFixed(2)} DA`, color: 'text-green-700' },
-                      { label: 'Restant', value: `${(totalFees - paidFees).toFixed(2)} DA`, color: 'text-amber-700' },
+                      { label: 'Total dû', value: formatCurrencyXOF(totalFees), color: 'text-navy-800' },
+                      { label: 'Payé', value: formatCurrencyXOF(paidFees), color: 'text-green-700' },
+                      { label: 'Restant', value: formatCurrencyXOF(totalFees - paidFees), color: 'text-amber-700' },
                     ].map(item => (
                       <div key={item.label} className="bg-navy-50 rounded-xl p-3 text-center border border-navy-100">
                         <p className={`text-lg font-800 ${item.color}`}>{item.value}</p>
@@ -673,8 +674,8 @@ export default function AthleteMyProfilePage() {
                               {statusCfg.label}
                             </span>
                             <div className="text-right">
-                              <span className="text-sm font-800 text-navy-800">{Number(fee.amount_paid).toFixed(2)}</span>
-                              <span className="text-xs text-navy-400"> / {Number(fee.amount_due).toFixed(2)} DA</span>
+                              <span className="text-sm font-800 text-navy-800">{formatCurrencyXOF(fee.amount_paid)}</span>
+                              <span className="text-xs text-navy-400"> / {formatCurrencyXOF(fee.amount_due)}</span>
                             </div>
                           </div>
                         </div>

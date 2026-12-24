@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { Users, UserCheck, Tag, CreditCard, FileText, Plus, X, Search, RefreshCw, Shield, CheckCircle2, Clock, AlertCircle, XCircle, Save, Send, Trash2, Edit2, Award, Scale, Calendar, Mail, Stethoscope, Upload, Eye, Download, History, ChevronDown, ChevronRight, File, FilePlus, Sparkles, ScanLine, ChevronUp } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -819,7 +820,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
             { label: 'Dossiers actifs', value: dossiers.filter(d => d.dossier_status !== 'annulé').length, icon: FileText, color: 'text-primary-600', bg: 'bg-primary-100' },
             { label: 'Compétiteurs', value: competitorCount, icon: Award, color: 'text-blue-600', bg: 'bg-blue-100' },
             { label: 'Coachs inscrits', value: coachCount, icon: UserCheck, color: 'text-green-600', bg: 'bg-green-100' },
-            { label: 'Total frais (FCFA)', value: totalFees.toFixed(2), icon: CreditCard, color: 'text-amber-600', bg: 'bg-amber-100' },
+            { label: 'Total frais', value: formatCurrencyXOF(totalFees), icon: CreditCard, color: 'text-amber-600', bg: 'bg-amber-100' },
           ].map((kpi, i) => (
             <div key={`kpi-${i}`} className="bg-white rounded-xl border border-navy-100 p-4 card-shadow-sm">
               <div className="flex items-center justify-between mb-3">
@@ -934,7 +935,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                                 </span>
                               )}
                               <span className="flex items-center gap-1 text-xs text-navy-400">
-                                <CreditCard size={11} /> {d.total_fee.toFixed(2)} FCFA
+                                <CreditCard size={11} /> {formatCurrencyXOF(d.total_fee)}
                               </span>
                               <span className="text-xs text-navy-400">{formatDate(d.created_at)}</span>
                             </div>
@@ -1076,7 +1077,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                                   : <XCircle size={15} className="text-red-400" />
                                 }
                               </td>
-                              <td className="py-2.5 px-3 text-xs font-600 text-navy-700">{r.fee_amount.toFixed(2)} FCFA</td>
+                              <td className="py-2.5 px-3 text-xs font-600 text-navy-700">{formatCurrencyXOF(r.fee_amount)}</td>
                               <td className="py-2.5 px-3">
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
@@ -1187,7 +1188,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="bg-primary-50 border border-primary-200 rounded-xl p-4">
                     <p className="text-xs text-primary-600 font-600 mb-1">Total frais calculés</p>
-                    <p className="text-2xl font-800 text-primary-700">{totalFees.toFixed(2)} FCFA</p>
+                    <p className="text-2xl font-800 text-primary-700">{formatCurrencyXOF(totalFees)}</p>
                     <p className="text-xs text-primary-500 mt-0.5">{registrants.length} participant(s)</p>
                   </div>
                   <div className="bg-green-50 border border-green-200 rounded-xl p-4">
@@ -1225,7 +1226,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                             </div>
                             <div className="flex items-center gap-3">
                               <span className={`text-xs font-600 px-2 py-0.5 rounded-full ${pc.bg} ${pc.color}`}>{pc.label}</span>
-                              <p className="text-sm font-700 text-navy-800">{dossierFees.toFixed(2)} FCFA</p>
+                              <p className="text-sm font-700 text-navy-800">{formatCurrencyXOF(dossierFees)}</p>
                             </div>
                           </div>
                         );
@@ -1253,7 +1254,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                             </span>
                             <span className="text-xs text-navy-500">{roleRegs.length} personne(s)</span>
                           </div>
-                          <p className="text-sm font-700 text-navy-800">{roleFees.toFixed(2)} FCFA</p>
+                          <p className="text-sm font-700 text-navy-800">{formatCurrencyXOF(roleFees)}</p>
                         </div>
                       );
                     })}

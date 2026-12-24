@@ -199,7 +199,7 @@ export default function AdminFederationExportsPage() {
     if (error) throw error;
     return (data ?? []).map((d) => ({
       'Poste': (d.competitions as { name?: string } | null)?.name ?? d.invoice_number ?? '',
-      'Montant (FCFA)': d.amount ?? 0,
+      'Montant (FCFA)': Math.round(Number(d.amount) || 0),
       'Statut': d.status ?? '',
       'Date paiement': d.paid_at ?? '',
       'Date création': d.created_at ?? '',

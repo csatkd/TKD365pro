@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -278,7 +279,7 @@ function PaymentCard({ payment, onApprove, onReject, actionLoading }: PaymentCar
             <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-1">
               <Banknote className="w-3 h-3" /> Montant
             </div>
-            <p className="text-sm font-bold text-gray-900">{(payment.amount_due || 0).toLocaleString('fr-FR')} FCFA</p>
+            <p className="text-sm font-bold text-gray-900">{formatCurrencyXOF(payment.amount_due || 0)}</p>
           </div>
           <div className="bg-gray-50 rounded-xl p-3">
             <div className="flex items-center gap-1.5 text-xs text-gray-500 mb-1">
@@ -342,7 +343,7 @@ function PaymentCard({ payment, onApprove, onReject, actionLoading }: PaymentCar
             </div>
             <div className="flex justify-between">
               <span className="text-gray-400">Montant payé</span>
-              <span className="font-medium text-gray-800">{(payment.amount_paid || 0).toLocaleString('fr-FR')} FCFA</span>
+              <span className="font-medium text-gray-800">{formatCurrencyXOF(payment.amount_paid || 0)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-gray-400">Statut paiement</span>
@@ -404,7 +405,7 @@ function AuditTrail({ entries, loading }: AuditTrailProps) {
                 <span className="text-xs text-gray-400">{entry.phone_number}</span>
               </div>
               <div className="mt-1 flex items-center gap-3 flex-wrap">
-                <span className="text-sm font-bold text-gray-900">{entry.amount.toLocaleString('fr-FR')} {entry.currency}</span>
+                <span className="text-sm font-bold text-gray-900">{formatCurrencyXOF(entry.amount)}</span>
                 {entry.rejection_reason && (
                   <span className="text-xs text-red-600">— {entry.rejection_reason}</span>
                 )}

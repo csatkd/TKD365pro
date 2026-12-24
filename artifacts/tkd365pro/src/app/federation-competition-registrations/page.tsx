@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { getPermissions } from '@/lib/rolePermissions';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import { Users, Search, CheckCircle2, Clock, XCircle, CreditCard, Tag, Swords, Star, Zap, RefreshCw, Download, CheckSquare, Square, Shield, Trophy, Building2, CalendarDays, UserCheck, DollarSign, X, ChevronRight, FileText, Ban, Send } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -527,8 +528,8 @@ export default function FederationCompetitionRegistrationsPage() {
             { label: 'Annulés',          value: stats.cancelled,      icon: <XCircle size={14} />,      color: 'text-red-700',    bg: 'bg-red-100' },
             { label: 'Paiements reçus',  value: stats.paid,           icon: <CheckCircle2 size={14} />, color: 'text-green-700',  bg: 'bg-green-100' },
             { label: 'Paiements att.',   value: stats.unpaid,         icon: <CreditCard size={14} />,   color: 'text-amber-700',  bg: 'bg-amber-100' },
-            { label: 'Revenus perçus',   value: `${stats.totalRevenue.toLocaleString('fr-FR')} DA`,   icon: <DollarSign size={14} />, color: 'text-blue-700',   bg: 'bg-blue-100' },
-            { label: 'Revenus att.',     value: `${stats.pendingRevenue.toLocaleString('fr-FR')} DA`, icon: <DollarSign size={14} />, color: 'text-violet-700', bg: 'bg-violet-100' },
+            { label: 'Revenus perçus',   value: formatCurrencyXOF(stats.totalRevenue),   icon: <DollarSign size={14} />, color: 'text-blue-700',   bg: 'bg-blue-100' },
+            { label: 'Revenus att.',     value: formatCurrencyXOF(stats.pendingRevenue), icon: <DollarSign size={14} />, color: 'text-violet-700', bg: 'bg-violet-100' },
           ].map((kpi, i) => (
             <div key={i} className="bg-white rounded-xl border border-gray-200 p-3">
               <div className={`inline-flex items-center justify-center w-7 h-7 rounded-lg ${kpi.bg} ${kpi.color} mb-2`}>
@@ -711,7 +712,7 @@ export default function FederationCompetitionRegistrationsPage() {
                       </td>
                       <td className="px-3 py-3">
                         <span className={`text-sm font-semibold ${reg.payment_status === 'payé' ? 'text-green-700' : reg.payment_status === 'exonéré' ? 'text-blue-600' : 'text-gray-700'}`}>
-                          {reg.payment_status === 'exonéré' ? 'Exonéré' : `${reg.payment_amount.toLocaleString('fr-FR')} DA`}
+                          {reg.payment_status === 'exonéré' ? 'Exonéré' : formatCurrencyXOF(reg.payment_amount)}
                         </span>
                       </td>
                       <td className="px-3 py-3">
@@ -754,9 +755,9 @@ export default function FederationCompetitionRegistrationsPage() {
           {filtered.length > 0 && (
             <div className="px-4 py-3 border-t border-gray-100 bg-gray-50 flex items-center justify-between">
               <span className="text-xs text-gray-500">
-                Total paiements confirmés : <span className="font-semibold text-green-700">{stats.totalRevenue.toLocaleString('fr-FR')} DA</span>
+                Total paiements confirmés : <span className="font-semibold text-green-700">{formatCurrencyXOF(stats.totalRevenue)}</span>
                 <span className="mx-2 text-gray-300">|</span>
-                En attente : <span className="font-semibold text-amber-700">{stats.pendingRevenue.toLocaleString('fr-FR')} DA</span>
+                En attente : <span className="font-semibold text-amber-700">{formatCurrencyXOF(stats.pendingRevenue)}</span>
               </span>
               <button className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors">
                 <FileText size={12} />

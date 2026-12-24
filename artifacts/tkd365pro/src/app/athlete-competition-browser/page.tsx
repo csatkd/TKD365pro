@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -109,7 +110,7 @@ function fmtDate(d: string | null | undefined): string {
 function fmtAmount(n: number | null): string {
   if (n === null || n === undefined) return '—';
   if (n === 0) return 'Gratuit';
-  return n.toLocaleString('fr-FR') + ' FCFA';
+  return formatCurrencyXOF(n);
 }
 
 function daysUntil(d: string | null): number | null {

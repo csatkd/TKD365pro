@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -487,7 +488,7 @@ export default function FederationRecordLinkingPage() {
                       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                         <div>
                           <div className="font-semibold text-gray-900">Budget · {row.label}</div>
-                          <div className="mt-1 text-sm text-gray-600">{row.category} · {row.month}/{row.year} · {Number(row.allocated_amount).toLocaleString('fr-CI')} FCFA</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.category} · {row.month}/{row.year} · {formatCurrencyXOF(row.allocated_amount)}</div>
                         </div>
                         <OrphanClubPicker recordKey={`orphan:club_budgets:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_budgets', row.id)} />
                       </div>
@@ -498,7 +499,7 @@ export default function FederationRecordLinkingPage() {
                       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                         <div>
                           <div className="font-semibold text-gray-900">Transaction · {row.label}</div>
-                          <div className="mt-1 text-sm text-gray-600">{row.type} · {shortDate(row.transaction_date)} · {Number(row.amount).toLocaleString('fr-CI')} FCFA</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.type} · {shortDate(row.transaction_date)} · {formatCurrencyXOF(row.amount)}</div>
                         </div>
                         <OrphanClubPicker recordKey={`orphan:club_transactions:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_transactions', row.id)} />
                       </div>
@@ -520,7 +521,7 @@ export default function FederationRecordLinkingPage() {
                       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                         <div>
                           <div className="font-semibold text-gray-900">Plan d’abonnement · {row.name}</div>
-                          <div className="mt-1 text-sm text-gray-600">{row.billing_cycle} · {Number(row.amount).toLocaleString('fr-CI')} FCFA · {shortDate(row.created_at)}</div>
+                          <div className="mt-1 text-sm text-gray-600">{row.billing_cycle} · {formatCurrencyXOF(row.amount)} · {shortDate(row.created_at)}</div>
                         </div>
                         <OrphanClubPicker recordKey={`orphan:club_subscription_plans:${row.id}`} clubs={clubs} selectedClubs={selectedClubs} setSelectedClubs={setSelectedClubs} saving={saving} onLink={() => void saveOrphanClubRecord('club_subscription_plans', row.id)} />
                       </div>
@@ -632,7 +633,7 @@ export default function FederationRecordLinkingPage() {
                     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="font-semibold text-gray-900">{row.label}</div>
-                        <div className="mt-1 text-sm text-gray-600">{row.fee_type} · dû {Number(row.amount_due).toLocaleString('fr-FR')} FCFA · payé {Number(row.amount_paid).toLocaleString('fr-FR')} FCFA</div>
+                        <div className="mt-1 text-sm text-gray-600">{row.fee_type} · dû {formatCurrencyXOF(row.amount_due)} · payé {formatCurrencyXOF(row.amount_paid)}</div>
                       </div>
                       <span className="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600">{row.payment_status}</span>
                     </div>

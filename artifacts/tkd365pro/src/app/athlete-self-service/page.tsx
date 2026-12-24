@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -446,7 +447,7 @@ export default function AthleteSelfServicePage() {
                                 {paymentCfg.label}
                                 {entry.entry_fee != null && entry.entry_fee > 0 && (
                                   <span className="text-[hsl(var(--muted-foreground))] font-normal ml-1">
-                                    ({entry.entry_fee} FCFA)
+                                    ({formatCurrencyXOF(entry.entry_fee)})
                                   </span>
                                 )}
                               </span>

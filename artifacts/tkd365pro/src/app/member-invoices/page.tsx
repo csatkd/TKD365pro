@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
 import { FileText, Clock, CheckCircle2, AlertTriangle, Ban, CreditCard, ExternalLink, Copy, Check, RefreshCw, Lock, TrendingDown, TrendingUp, ChevronDown, ChevronUp, Search, Filter, X } from 'lucide-react';
 import type { FederationRole } from '@/contexts/AuthContext';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -126,8 +127,7 @@ export default function MemberInvoicesPage() {
     return new Date(dateStr).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
-  const formatAmount = (amount: number) =>
-    new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(amount);
+  const formatAmount = formatCurrencyXOF;
 
   // ─── Derived ────────────────────────────────────────────────────────────────
 

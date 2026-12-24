@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
@@ -54,7 +55,7 @@ interface ClubSettlement {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatFCFA(amount: number): string {
-  return new Intl.NumberFormat('fr-FR').format(amount) + ' FCFA';
+  return formatCurrencyXOF(amount);
 }
 
 function formatDate(dateStr: string | null): string {
@@ -262,15 +263,15 @@ function MobileTransactionCard({ record, onOpen }: { record: ReconciliationRecor
       <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-lg p-2.5">
         <div className="text-center">
           <p className="text-xs text-slate-400 mb-0.5">Dû</p>
-          <p className="text-xs font-bold text-slate-800 leading-tight">{new Intl.NumberFormat('fr-FR').format(record.amount_due)}</p>
+          <p className="text-xs font-bold text-slate-800 leading-tight">{formatCurrencyXOF(record.amount_due)}</p>
         </div>
         <div className="text-center border-x border-slate-200">
           <p className="text-xs text-slate-400 mb-0.5">Payé</p>
-          <p className="text-xs font-bold text-emerald-700 leading-tight">{new Intl.NumberFormat('fr-FR').format(record.amount_paid)}</p>
+          <p className="text-xs font-bold text-emerald-700 leading-tight">{formatCurrencyXOF(record.amount_paid)}</p>
         </div>
         <div className="text-center">
           <p className="text-xs text-slate-400 mb-0.5">Solde</p>
-          <p className={`text-xs font-bold leading-tight ${balanceColor}`}>{new Intl.NumberFormat('fr-FR').format(record.balance)}</p>
+          <p className={`text-xs font-bold leading-tight ${balanceColor}`}>{formatCurrencyXOF(record.balance)}</p>
         </div>
       </div>
 
@@ -757,15 +758,15 @@ export default function PaymentReconciliationPage() {
                     <div className="grid grid-cols-3 gap-2 bg-slate-50 rounded-lg p-2.5">
                       <div className="text-center">
                         <p className="text-xs text-slate-400 mb-0.5">Total dû</p>
-                        <p className="text-xs font-bold text-slate-800">{new Intl.NumberFormat('fr-FR').format(club.total_fees)}</p>
+                        <p className="text-xs font-bold text-slate-800">{formatCurrencyXOF(club.total_fees)}</p>
                       </div>
                       <div className="text-center border-x border-slate-200">
                         <p className="text-xs text-slate-400 mb-0.5">Payé</p>
-                        <p className="text-xs font-bold text-emerald-700">{new Intl.NumberFormat('fr-FR').format(club.paid)}</p>
+                        <p className="text-xs font-bold text-emerald-700">{formatCurrencyXOF(club.paid)}</p>
                       </div>
                       <div className="text-center">
                         <p className="text-xs text-slate-400 mb-0.5">Impayé</p>
-                        <p className="text-xs font-bold text-red-600">{new Intl.NumberFormat('fr-FR').format(club.outstanding)}</p>
+                        <p className="text-xs font-bold text-red-600">{formatCurrencyXOF(club.outstanding)}</p>
                       </div>
                     </div>
                   </div>

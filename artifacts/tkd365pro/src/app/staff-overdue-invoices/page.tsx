@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -69,8 +70,7 @@ const channelConfig: Record<ReminderChannel, { label: string; icon: React.Elemen
   manual:       { label: 'Manuel',       icon: FileText },
 };
 
-const formatAmount = (n: number) =>
-  new Intl.NumberFormat('fr-CI', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n) + ' FCFA';
+const formatAmount = formatCurrencyXOF;
 
 const formatDate = (d: string) =>
   new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });

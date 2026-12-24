@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -196,7 +197,7 @@ function CompetitionCard({
           </div>
           {comp.entry_fee != null && comp.entry_fee > 0 && (
             <div className="text-right shrink-0">
-              <div className="text-lg font-bold text-slate-800">{comp.entry_fee} FCFA</div>
+              <div className="text-lg font-bold text-slate-800">{formatCurrencyXOF(comp.entry_fee)}</div>
               <div className="text-xs text-slate-500">frais d'entrée</div>
             </div>
           )}
@@ -944,7 +945,7 @@ export default function PublicAthletePortalPage() {
                       <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
                         <CreditCard className="w-4 h-4 text-red-500" /> Paiement
                         {selectedComp?.entry_fee != null && selectedComp.entry_fee > 0 && (
-                          <span className="ml-auto text-base font-bold text-slate-800">{selectedComp.entry_fee} FCFA</span>
+                          <span className="ml-auto text-base font-bold text-slate-800">{formatCurrencyXOF(selectedComp.entry_fee)}</span>
                         )}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

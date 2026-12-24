@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Trophy, CheckCircle2, ChevronRight, ChevronLeft, AlertCircle, Loader2, Calendar, MapPin, Scale, Shield, Clock, XCircle, Search, Swords, Star, Layers } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { COUNTRY_PROFILE, formatCurrencyXOF } from '@/lib/countryProfile';
 
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 
@@ -857,7 +857,7 @@ export default function CompetitionEntryPage() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Frais</span>
-                    <span className="font-600 text-slate-800">{confirmation.entry_fee > 0 ? `${confirmation.entry_fee} FCFA` : 'Gratuit'}</span>
+                    <span className="font-600 text-slate-800">{confirmation.entry_fee > 0 ? formatCurrencyXOF(confirmation.entry_fee) : 'Gratuit'}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500">Statut inscription</span>

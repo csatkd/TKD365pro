@@ -834,7 +834,7 @@ export default function CompetitionWizardPage() {
                                 className={`${inputCls} bg-white`} />
                             </div>
                             <div>
-                              <label className={labelCls}>Frais d&apos;inscription (DA)</label>
+                              <label className={labelCls}>Frais d&apos;inscription (FCFA)</label>
                               <input type="text" value={cat.entryFee}
                                 onChange={e => updateCategory(cat.id, 'entryFee', e.target.value)}
                                 placeholder="500"

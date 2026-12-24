@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { Building2, Users, UserCheck, Phone, DollarSign, MessageSquare, Search, RefreshCw, Pencil, Save, X, Mail, MapPin, CheckCircle2, Clock, XCircle, AlertCircle, Send, Award, Star, Hash, Globe, Calendar } from 'lucide-react';
@@ -476,7 +477,7 @@ export default function StaffClubHubPage() {
             { label: 'Coachs', value: stats.totalCoaches, icon: UserCheck, color: 'bg-violet-50 text-violet-700', border: 'border-violet-100' },
             { label: 'Membres', value: stats.totalMembers, icon: Users, color: 'bg-sky-50 text-sky-700', border: 'border-sky-100' },
             { label: 'Frais Impayés', value: stats.pendingFees, icon: AlertCircle, color: 'bg-amber-50 text-amber-700', border: 'border-amber-100' },
-            { label: 'Montant Dû', value: `${stats.totalFeesDue.toLocaleString()} F`, icon: DollarSign, color: 'bg-red-50 text-red-700', border: 'border-red-100' },
+            { label: 'Montant Dû', value: formatCurrencyXOF(stats.totalFeesDue), icon: DollarSign, color: 'bg-red-50 text-red-700', border: 'border-red-100' },
           ].map(kpi => (
             <div key={kpi.label} className={`bg-white rounded-xl border ${kpi.border} p-4 flex flex-col gap-2`}>
               <div className={`w-8 h-8 rounded-lg ${kpi.color} flex items-center justify-center`}>
@@ -866,8 +867,8 @@ export default function StaffClubHubPage() {
                           <tr key={fee.id} className="hover:bg-slate-50 transition-colors">
                             <td className="py-3 px-4 font-medium text-slate-800">{fee.athlete_name || <span className="text-slate-300">—</span>}</td>
                             <td className="py-3 px-4 text-slate-600">{fee.event_title || <span className="text-slate-300">—</span>}</td>
-                            <td className="py-3 px-4 text-right font-semibold text-slate-900">{fee.amount_due.toLocaleString()} F</td>
-                            <td className="py-3 px-4 text-right text-emerald-700 font-medium">{fee.amount_paid.toLocaleString()} F</td>
+                            <td className="py-3 px-4 text-right font-semibold text-slate-900">{formatCurrencyXOF(fee.amount_due)}</td>
+                            <td className="py-3 px-4 text-right text-emerald-700 font-medium">{formatCurrencyXOF(fee.amount_paid)}</td>
                             <td className="py-3 px-4 text-slate-500 text-xs">
                               {fee.due_date ? new Date(fee.due_date).toLocaleDateString('fr-FR') : '—'}
                             </td>

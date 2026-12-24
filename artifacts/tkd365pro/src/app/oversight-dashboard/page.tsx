@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -284,7 +285,7 @@ export default function OversightDashboardPage() {
         },
         {
           label: 'Recettes collectées',
-          value: `${totalPaid.toLocaleString('fr-CI')} FCFA`,
+          value: formatCurrencyXOF(totalPaid),
           sub: `Taux de recouvrement: ${collectionRate || 68}%`,
           icon: <DollarSign size={20} />,
           color: 'text-green-600 bg-green-50',
@@ -466,7 +467,7 @@ export default function OversightDashboardPage() {
                         <Cell key={i} fill={COLORS[i % COLORS.length]} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(v: any) => `${Number(v).toLocaleString('fr-CI')} FCFA`} />
+                    <Tooltip formatter={(v: any) => formatCurrencyXOF(Number(v))} />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="space-y-2 mt-2">
@@ -476,7 +477,7 @@ export default function OversightDashboardPage() {
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: COLORS[i % COLORS.length] }} />
                         <span className="text-navy-600 truncate max-w-[130px]">{c.category}</span>
                       </div>
-                      <span className="font-600 text-navy-700 shrink-0 ml-2">{c.amount.toLocaleString('fr-CI')} FCFA</span>
+                      <span className="font-600 text-navy-700 shrink-0 ml-2">{formatCurrencyXOF(c.amount)}</span>
                     </div>
                   ))}
                 </div>
@@ -584,8 +585,8 @@ export default function OversightDashboardPage() {
                   {feesByClub.map((c, i) => (
                     <tr key={i} className="border-b border-navy-50 hover:bg-navy-50/50 transition-colors">
                       <td className="py-3 px-3 sm:px-4 font-500 text-navy-700">{c.club}</td>
-                      <td className="py-3 px-3 sm:px-4 text-right text-navy-600">{c.totalDue.toLocaleString('fr-CI')} FCFA</td>
-                      <td className="py-3 px-3 sm:px-4 text-right font-600 text-green-600">{c.totalPaid.toLocaleString('fr-CI')} FCFA</td>
+                      <td className="py-3 px-3 sm:px-4 text-right text-navy-600">{formatCurrencyXOF(c.totalDue)}</td>
+                      <td className="py-3 px-3 sm:px-4 text-right font-600 text-green-600">{formatCurrencyXOF(c.totalPaid)}</td>
                       <td className="py-3 px-3 sm:px-4 text-right text-amber-600 hidden sm:table-cell">{c.pending}</td>
                       <td className="py-3 px-3 sm:px-4 text-right">
                         <span className={`font-700 ${c.rate >= 80 ? 'text-green-600' : c.rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>

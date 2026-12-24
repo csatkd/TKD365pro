@@ -531,11 +531,11 @@ export default function AdminPaymentReconciliationPage() {
       'Lieu': c.location,
       'Statut': COMPETITION_STATUS_CONFIG[c.status]?.label ?? c.status,
       'Inscrits': c.total_registrations,
-      'Attendu (FCFA)': c.expected_amount,
-      'Reçu (FCFA)': c.paid_amount,
-      'En attente (FCFA)': c.pending_amount,
-      'Non payé (FCFA)': c.unpaid_amount,
-      'Écart (FCFA)': c.gap,
+      'Attendu (FCFA)': Math.round(Number(c.expected_amount) || 0),
+      'Reçu (FCFA)': Math.round(Number(c.paid_amount) || 0),
+      'En attente (FCFA)': Math.round(Number(c.pending_amount) || 0),
+      'Non payé (FCFA)': Math.round(Number(c.unpaid_amount) || 0),
+      'Écart (FCFA)': Math.round(Number(c.gap) || 0),
       'Taux collecte (%)': c.collection_rate.toFixed(1),
     }));
     downloadCSV(`reconciliation-paiements-${new Date().toISOString().split('T')[0]}.csv`, headers, rows as Record<string, unknown>[]);

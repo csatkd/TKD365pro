@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { getSiteUrl } from '@/lib/siteUrl';
 
@@ -254,7 +255,7 @@ export function alertPaymentReceipt(params: {
     details: {
       'N° Reçu':          params.receiptNumber,
       'Libellé':          params.label,
-      'Montant':          `${Math.round(params.amount).toLocaleString('fr-FR')} FCFA`,
+      'Montant':          formatCurrencyXOF(params.amount),
       'Mode de paiement': params.paymentMethod,
       'Date de paiement': params.paidDate,
       ...(params.eventName ? { 'Événement': params.eventName } : {}),

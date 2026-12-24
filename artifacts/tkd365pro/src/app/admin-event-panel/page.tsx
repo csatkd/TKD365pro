@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -826,7 +827,7 @@ function CategoriesTab() {
                     {c.gender} · {c.age_group}
                   </td>
                   <td className="px-4 py-3 hidden lg:table-cell text-[hsl(var(--muted-foreground))] text-xs">
-                    {c.entry_fee ? `${c.entry_fee} FCFA` : '—'}
+                    {c.entry_fee ? formatCurrencyXOF(c.entry_fee) : '—'}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${c.is_active ? 'bg-green-100 text-green-700 border-green-200' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
@@ -1437,7 +1438,7 @@ function RegistrationReviewTab() {
                           )}
                           {entry.fee_amount > 0 && (
                             <span className="text-xs font-medium text-[hsl(var(--foreground))]">
-                              {entry.fee_amount.toLocaleString()} XOF
+                              {formatCurrencyXOF(entry.fee_amount)}
                             </span>
                           )}
                         </div>
@@ -1551,7 +1552,7 @@ function RegistrationReviewTab() {
                                 </div>
                                 <div className="flex items-center justify-between">
                                   <span className="text-sm text-[hsl(var(--muted-foreground))]">Montant frais</span>
-                                  <span className="text-sm font-semibold">{entry.fee_amount > 0 ? `${entry.fee_amount.toLocaleString()} XOF` : '—'}</span>
+                                  <span className="text-sm font-semibold">{entry.fee_amount > 0 ? formatCurrencyXOF(entry.fee_amount) : '—'}</span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                   <span className="text-sm text-[hsl(var(--muted-foreground))]">Soumis le</span>

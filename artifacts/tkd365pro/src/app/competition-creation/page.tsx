@@ -815,7 +815,7 @@ export default function CompetitionCreationPage() {
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 bg-white" />
                             </div>
                             <div>
-                              <label className="block text-xs font-medium text-gray-600 mb-1">Frais d&apos;inscription (DA)</label>
+                              <label className="block text-xs font-medium text-gray-600 mb-1">Frais d&apos;inscription (FCFA)</label>
                               <input type="text" value={cat.entryFee}
                                 onChange={e => updateCategory(cat.id, 'entryFee', e.target.value)}
                                 placeholder="500"

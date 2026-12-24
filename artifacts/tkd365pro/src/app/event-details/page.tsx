@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -404,7 +405,7 @@ export default function EventDetailsPage() {
                     </div>
                     <div className="flex items-center gap-2 text-sm text-slate-600">
                       <Tag className="w-4 h-4 text-slate-400 shrink-0" />
-                      <span>{selectedComp.entry_fee != null ? `${selectedComp.entry_fee} FCFA` : 'Gratuit'}</span>
+                      <span>{selectedComp.entry_fee != null ? formatCurrencyXOF(selectedComp.entry_fee) : 'Gratuit'}</span>
                     </div>
                   </div>
                 </div>

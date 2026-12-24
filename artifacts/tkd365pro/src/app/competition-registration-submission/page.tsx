@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -512,7 +513,7 @@ export default function CompetitionRegistrationSubmission() {
                               </span>
                             )}
                             {entry.fee_amount > 0 && (
-                              <span className="text-xs text-slate-500">{entry.fee_amount.toLocaleString()} XOF</span>
+                              <span className="text-xs text-slate-500">{formatCurrencyXOF(entry.fee_amount)}</span>
                             )}
                           </div>
                         </div>
@@ -970,12 +971,12 @@ export default function CompetitionRegistrationSubmission() {
                           {feeSchedules.map((fee) => (
                             <div key={fee.id} className="flex items-center justify-between py-2 border-b border-slate-200 last:border-0">
                               <span className="text-sm text-slate-700">{fee.fee_label}</span>
-                              <span className="font-semibold text-slate-900">{fee.amount.toLocaleString()} {fee.currency}</span>
+                              <span className="font-semibold text-slate-900">{formatCurrencyXOF(fee.amount)}</span>
                             </div>
                           ))}
                           <div className="flex items-center justify-between pt-2">
                             <span className="text-sm font-semibold text-slate-700">Total</span>
-                            <span className="text-lg font-bold text-indigo-700">{totalFee.toLocaleString()} {feeSchedules[0]?.currency || 'XOF'}</span>
+                            <span className="text-lg font-bold text-indigo-700">{formatCurrencyXOF(totalFee)}</span>
                           </div>
                         </div>
                       ) : (
@@ -1010,7 +1011,7 @@ export default function CompetitionRegistrationSubmission() {
                         <p className="text-sm font-medium text-slate-900">Je confirme avoir pris connaissance des frais d'inscription</p>
                         <p className="text-xs text-slate-500 mt-0.5">
                           {totalFee > 0
-                            ? `Montant total : ${totalFee.toLocaleString()} ${feeSchedules[0]?.currency || 'XOF'} — payable après validation admin`
+                            ? `Montant total : ${formatCurrencyXOF(totalFee)} — payable après validation admin`
                             : 'Les frais seront communiqués après validation de votre dossier'}
                         </p>
                       </div>
@@ -1171,7 +1172,7 @@ export default function CompetitionRegistrationSubmission() {
                 {[
                   { icon: <Shield className="w-4 h-4 text-indigo-500" />, title: 'Vérification du dossier', desc: 'L\'admin vérifiera votre licence, ceinture et certificat médical' },
                   { icon: <BadgeCheck className="w-4 h-4 text-green-500" />, title: 'Approbation admin', desc: 'Vous serez notifié(e) par email de la décision d\'approbation' },
-                  { icon: <CreditCard className="w-4 h-4 text-blue-500" />, title: 'Paiement des frais', desc: `${totalFee > 0 ? `${totalFee.toLocaleString()} XOF` : 'Montant à confirmer'} — instructions envoyées après approbation` },
+                  { icon: <CreditCard className="w-4 h-4 text-blue-500" />, title: 'Paiement des frais', desc: `${totalFee > 0 ? formatCurrencyXOF(totalFee) : 'Montant à confirmer'} — instructions envoyées après approbation` },
                   { icon: <Trophy className="w-4 h-4 text-amber-500" />, title: 'Jour J', desc: 'Présentez-vous avec votre licence et certificat médical' },
                 ].map((item, i) => (
                   <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-slate-50">

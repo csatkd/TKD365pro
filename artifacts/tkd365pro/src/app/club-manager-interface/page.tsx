@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { Users, DollarSign, Trophy, MapPin, Search, RefreshCw, Shield, TrendingUp, TrendingDown, Minus, Calendar, Clock, CheckCircle2, XCircle, Medal, Hash, ChevronDown, ChevronUp, Building2, Award, Target, Layers } from 'lucide-react';
@@ -502,14 +503,14 @@ export default function ClubManagerInterfacePage() {
         <div className="grid grid-cols-2 gap-4 mb-8">
           <div className="bg-white rounded-2xl border border-navy-100 p-4 shadow-sm">
             <p className="text-xs text-navy-500 mb-1">Revenus Attendus</p>
-            <p className="text-xl font-bold text-navy-900">{kpis.totalRevenueDue.toLocaleString('fr-FR')} FCFA</p>
+            <p className="text-xl font-bold text-navy-900">{formatCurrencyXOF(kpis.totalRevenueDue)}</p>
             <div className="mt-2 h-1.5 bg-navy-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-primary-500 rounded-full transition-all"
                 style={{ width: kpis.totalRevenueDue > 0 ? `${Math.min(100, (kpis.totalRevenuePaid / kpis.totalRevenueDue) * 100)}%` : '0%' }}
               />
             </div>
-            <p className="text-xs text-navy-400 mt-1">{kpis.totalRevenuePaid.toLocaleString('fr-FR')} FCFA collectés</p>
+            <p className="text-xs text-navy-400 mt-1">{formatCurrencyXOF(kpis.totalRevenuePaid)} collectés</p>
           </div>
           <div className="bg-white rounded-2xl border border-navy-100 p-4 shadow-sm">
             <p className="text-xs text-navy-500 mb-1">Classement Club</p>
@@ -802,7 +803,7 @@ export default function ClubManagerInterfacePage() {
                           <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
                           <Tooltip
                             contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', fontSize: 12 }}
-                            formatter={(v: number) => [`${v.toLocaleString('fr-FR')} FCFA`]}
+                            formatter={(v: number) => [formatCurrencyXOF(v)]}
                           />
                           <Bar dataKey="due" name="Attendu" fill="#e2e8f0" radius={[4, 4, 0, 0]} />
                           <Bar dataKey="paid" name="Payé" fill="#f97316" radius={[4, 4, 0, 0]} />
@@ -856,8 +857,8 @@ export default function ClubManagerInterfacePage() {
                                 <td className="py-3 px-3 font-medium text-navy-800">{r.label}</td>
                                 <td className="py-3 px-3 text-navy-600">{r.athleteName || '—'}</td>
                                 <td className="py-3 px-3 text-navy-500 max-w-[140px] truncate">{r.eventTitle || '—'}</td>
-                                <td className="py-3 px-3 font-semibold text-navy-800">{r.amountDue.toLocaleString('fr-FR')}</td>
-                                <td className="py-3 px-3 font-semibold text-green-700">{r.amountPaid.toLocaleString('fr-FR')}</td>
+                                <td className="py-3 px-3 font-semibold text-navy-800">{formatCurrencyXOF(r.amountDue)}</td>
+                                <td className="py-3 px-3 font-semibold text-green-700">{formatCurrencyXOF(r.amountPaid)}</td>
                                 <td className="py-3 px-3 text-navy-500">
                                   {r.dueDate ? new Date(r.dueDate).toLocaleDateString('fr-FR') : '—'}
                                 </td>

@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -286,9 +287,9 @@ function EntryCard({ entry, onApprove, onReject, actionLoading }: EntryCardProps
             </div>
             <p className="text-sm font-bold text-gray-900">
               {entry.payment_amount != null
-                ? entry.payment_amount.toLocaleString('fr-FR') + ' FCFA'
+                ? formatCurrencyXOF(entry.payment_amount)
                 : entry.entry_fee != null
-                ? entry.entry_fee.toLocaleString('fr-FR') + ' FCFA'
+                ? formatCurrencyXOF(entry.entry_fee)
                 : '—'}
             </p>
           </div>
@@ -498,7 +499,7 @@ function HistoryPanel({ entries, loading }: HistoryPanelProps) {
                   </span>
                 )}
                 {entry.payment_amount != null && (
-                  <span className="text-sm font-bold text-gray-900">{entry.payment_amount.toLocaleString('fr-FR')} FCFA</span>
+                  <span className="text-sm font-bold text-gray-900">{formatCurrencyXOF(entry.payment_amount)}</span>
                 )}
                 {!isApproved && entry.payment_rejection_reason && (
                   <span className="text-xs text-red-600">— {entry.payment_rejection_reason}</span>

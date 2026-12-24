@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -84,7 +85,7 @@ function fmtDate(d: string | null | undefined): string {
 }
 
 function fmtAmount(n: number): string {
-  return n.toLocaleString('fr-FR') + ' FCFA';
+  return formatCurrencyXOF(n);
 }
 
 const REG_STATUS: Record<string, { label: string; color: string; icon: React.ReactNode }> = {

@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual from '@/components/EntityVisual';
@@ -979,7 +980,7 @@ function RenewalPaymentModal({ athlete, onClose, onRenewed, addToast }: RenewalP
                       </div>
                       <div className="text-right shrink-0 ml-3">
                         <p className={`text-base font-extrabold ${renewalType === type ? 'text-orange-700' : 'text-gray-700'}`}>
-                          {cfg.amount.toLocaleString('fr-FR')} FCFA
+                          {formatCurrencyXOF(cfg.amount)}
                         </p>
                         {renewalType === type && <CheckCircle2 size={14} className="text-orange-500 ml-auto mt-0.5" />}
                       </div>
@@ -1058,7 +1059,7 @@ function RenewalPaymentModal({ athlete, onClose, onRenewed, addToast }: RenewalP
                   </div>
                   <div className="flex justify-between border-t border-gray-200 pt-1.5 mt-1.5">
                     <span className="font-bold text-gray-700">Montant</span>
-                    <span className={`font-extrabold text-base ${operatorConfig.color}`}>{feeConfig.amount.toLocaleString('fr-FR')} FCFA</span>
+                    <span className={`font-extrabold text-base ${operatorConfig.color}`}>{formatCurrencyXOF(feeConfig.amount)}</span>
                   </div>
                 </div>
               </div>
@@ -1117,7 +1118,7 @@ function RenewalPaymentModal({ athlete, onClose, onRenewed, addToast }: RenewalP
                 </div>
                 <div className="flex justify-between border-t border-gray-200 pt-2 mt-1">
                   <span className="font-bold text-gray-700">Montant payé</span>
-                  <span className="font-extrabold text-base text-green-700">{feeConfig.amount.toLocaleString('fr-FR')} FCFA</span>
+                  <span className="font-extrabold text-base text-green-700">{formatCurrencyXOF(feeConfig.amount)}</span>
                 </div>
               </div>
 

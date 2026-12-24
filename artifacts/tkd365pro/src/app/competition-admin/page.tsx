@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { Trophy, Plus, Edit2, Trash2, EyeOff, Save, X, Search, Calendar, MapPin, Users, GitBranch, Tag, Swords, Star, Layers, CheckCircle2, AlertCircle, Clock, Globe, RefreshCw } from 'lucide-react';
@@ -831,7 +832,7 @@ export default function CompetitionAdminPage() {
                               <span className="text-xs text-gray-500">{BRACKET_TYPES.find(b => b.value === cat.bracket_format)?.label ?? cat.bracket_format ?? '—'}</span>
                             </td>
                             <td className="px-4 py-3 hidden md:table-cell">
-                              <span className="text-xs text-gray-600">{cat.entry_fee ? `${cat.entry_fee.toLocaleString()} FCFA` : '—'}</span>
+                              <span className="text-xs text-gray-600">{cat.entry_fee ? formatCurrencyXOF(cat.entry_fee) : '—'}</span>
                             </td>
                             <td className="px-4 py-3">
                               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-600 ${cat.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>

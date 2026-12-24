@@ -9,6 +9,7 @@ import { Users, Wallet, Calendar, FileText, TrendingUp, AlertCircle, CheckCircle
 import Link from '@/lib/next-compat/link';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Icon from '@/components/ui/AppIcon';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -184,7 +185,7 @@ export default function ClubSummaryDashboardPage() {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
-  const formatCurrency = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
+  const formatCurrency = formatCurrencyXOF;
   const formatDate = (d: string) => new Date(d).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const formatTime = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 

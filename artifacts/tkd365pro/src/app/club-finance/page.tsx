@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth, type FederationRole } from '@/contexts/AuthContext';
@@ -127,8 +128,7 @@ const defaultBudgetForm = (): BudgetFormData => ({
   notes: '',
 });
 
-const formatAmount = (n: number) =>
-  new Intl.NumberFormat('fr-CI', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n) + ' FCFA';
+const formatAmount = formatCurrencyXOF;
 
 // ─── Component ────────────────────────────────────────────────────────────────
 

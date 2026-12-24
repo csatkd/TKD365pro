@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
@@ -119,7 +120,7 @@ const paymentStatusConfig: Record<PaymentStatus, { label: string; icon: React.El
 const PAYMENT_METHODS = ['Virement bancaire', 'Espèces', 'Chèque', 'Carte bancaire'];
 
 function fmt(n: number) {
-  return `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+  return formatCurrencyXOF(n);
 }
 function fmtDate(d?: string | null) {
   if (!d) return '—';

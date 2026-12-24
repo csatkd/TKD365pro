@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
 import OrganizationLogoField from '@/components/OrganizationLogoField';
 import EntityVisual from '@/components/EntityVisual';
@@ -462,7 +463,7 @@ export default function ClubManagerPage() {
 
   const topPerformers = performanceMetrics.slice(0, 8);
 
-  const fmt = (n: number) => `${Math.round(n).toLocaleString('fr-FR')} FCFA`;
+  const fmt = formatCurrencyXOF;
   const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString('fr-FR') : '—';
 
   // ─── Render ─────────────────────────────────────────────────────────────────

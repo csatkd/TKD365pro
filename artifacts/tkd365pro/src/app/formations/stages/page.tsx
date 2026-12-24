@@ -5,6 +5,7 @@ import { GraduationCap, Plus, Search, Calendar, MapPin, X, Users, Award, CheckCi
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -252,7 +253,7 @@ function StageFormModal({ stage, onClose, onSaved }: StageFormProps) {
               <input type="number" min={1} value={form.max_participants} onChange={e => setField('max_participants', parseInt(e.target.value) || 30)} className="w-full px-3 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300" />
             </div>
             <div>
-              <label className="block text-xs font-600 text-navy-600 mb-1.5">Frais d'inscription (DA)</label>
+              <label className="block text-xs font-600 text-navy-600 mb-1.5">Frais d'inscription (FCFA)</label>
               <input type="number" min={0} value={form.price} onChange={e => setField('price', parseFloat(e.target.value) || 0)} className="w-full px-3 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 focus:outline-none focus:ring-2 focus:ring-primary-300" />
             </div>
           </div>
@@ -363,7 +364,7 @@ function RegisterModal({ stage, onClose, onSaved }: { stage: TechnicalStage; onC
             <div className="flex items-center gap-2 text-xs text-navy-600"><Calendar size={11} className="text-primary-400" /><span>{stage.start_date}{stage.end_date && stage.end_date !== stage.start_date ? ` → ${stage.end_date}` : ''}</span></div>
             <div className="flex items-center gap-2 text-xs text-navy-600"><MapPin size={11} className="text-primary-400" /><span>{stage.location}</span></div>
             <div className="flex items-center gap-2 text-xs text-navy-600"><Users size={11} className="text-primary-400" /><span>{stage.registrationCount ?? 0}/{stage.max_participants} places</span></div>
-            {stage.price && stage.price > 0 && <div className="flex items-center gap-2 text-xs text-navy-600"><DollarSign size={11} className="text-primary-400" /><span>{stage.price.toLocaleString()} DA</span></div>}
+            {stage.price && stage.price > 0 && <div className="flex items-center gap-2 text-xs text-navy-600"><DollarSign size={11} className="text-primary-400" /><span>{formatCurrencyXOF(stage.price)}</span></div>}
           </div>
           <div>
             <label className="block text-xs font-600 text-navy-600 mb-1.5">Nom complet <span className="text-red-500">*</span></label>
@@ -585,7 +586,7 @@ function StageCard({ stage, onEdit, onDelete, onViewParticipants, onRegister }: 
           <div className="flex items-center gap-2 text-xs text-navy-600"><Calendar size={11} className="text-primary-400 shrink-0" /><span>{stage.start_date}{stage.end_date && stage.end_date !== stage.start_date ? ` → ${stage.end_date}` : ''}</span></div>
           <div className="flex items-center gap-2 text-xs text-navy-600"><MapPin size={11} className="text-primary-400 shrink-0" /><span className="truncate">{stage.location}</span></div>
           <div className="flex items-center gap-2 text-xs text-navy-600"><GraduationCap size={11} className="text-primary-400 shrink-0" /><span className="truncate">{stage.instructor}</span></div>
-          {stage.price && stage.price > 0 && <div className="flex items-center gap-2 text-xs text-navy-600"><DollarSign size={11} className="text-primary-400 shrink-0" /><span>{stage.price.toLocaleString()} DA</span></div>}
+          {stage.price && stage.price > 0 && <div className="flex items-center gap-2 text-xs text-navy-600"><DollarSign size={11} className="text-primary-400 shrink-0" /><span>{formatCurrencyXOF(stage.price)}</span></div>}
         </div>
 
         {/* Certification badge */}

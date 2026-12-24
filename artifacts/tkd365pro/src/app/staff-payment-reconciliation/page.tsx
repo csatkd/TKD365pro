@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -319,8 +320,8 @@ export default function StaffPaymentReconciliationPage() {
       'Méthode': r.payment_method ?? '',
       'Référence': r.payment_ref ?? '',
       'Date Paiement': r.payment_date ?? '',
-      'Montant Attendu': `${r.entry_fee} FCFA`,
-      'Montant Payé': r.payment_amount != null ? `${r.payment_amount} FCFA` : '',
+      'Montant Attendu': formatCurrencyXOF(r.entry_fee),
+      'Montant Payé': r.payment_amount != null ? formatCurrencyXOF(r.payment_amount) : '',
       'Email': r.submitter_email,
       'Date Inscription': new Date(r.created_at).toLocaleDateString('fr-FR'),
     }));
@@ -392,8 +393,8 @@ export default function StaffPaymentReconciliationPage() {
             { label: 'Payés', value: fetchError ? '—' : totalPaid, icon: <CheckCircle2 className="w-4 h-4" />, color: 'text-green-700', bg: 'bg-green-50' },
             { label: 'En vérification', value: fetchError ? '—' : totalPending, icon: <Clock className="w-4 h-4" />, color: 'text-amber-700', bg: 'bg-amber-50' },
             { label: 'Non payés', value: fetchError ? '—' : totalUnpaid, icon: <XCircle className="w-4 h-4" />, color: 'text-red-700', bg: 'bg-red-50' },
-            { label: 'Montant encaissé', value: fetchError ? '—' : `${totalAmount.toLocaleString('fr-FR')} FCFA`, icon: <Banknote className="w-4 h-4" />, color: 'text-primary-700', bg: 'bg-primary-50' },
-            { label: 'Montant attendu', value: fetchError ? '—' : `${totalExpected.toLocaleString('fr-FR')} FCFA`, icon: <AlertCircle className="w-4 h-4" />, color: 'text-slate-600', bg: 'bg-slate-100' },
+            { label: 'Montant encaissé', value: fetchError ? '—' : formatCurrencyXOF(totalAmount), icon: <Banknote className="w-4 h-4" />, color: 'text-primary-700', bg: 'bg-primary-50' },
+            { label: 'Montant attendu', value: fetchError ? '—' : formatCurrencyXOF(totalExpected), icon: <AlertCircle className="w-4 h-4" />, color: 'text-slate-600', bg: 'bg-slate-100' },
           ].map((kpi) => (
             <div key={kpi.label} className={`${kpi.bg} rounded-xl border border-slate-200 p-4`}>
               <div className={`flex items-center gap-1.5 ${kpi.color} mb-1`}>
@@ -524,7 +525,7 @@ export default function StaffPaymentReconciliationPage() {
                         <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{row.payment_method ?? '—'}</td>
                         <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{row.payment_date ? new Date(row.payment_date).toLocaleDateString('fr-FR') : '—'}</td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <span className="font-semibold text-slate-800">{row.payment_amount != null ? `${row.payment_amount} FCFA` : `${row.entry_fee} FCFA`}</span>
+                          <span className="font-semibold text-slate-800">{formatCurrencyXOF(row.payment_amount ?? row.entry_fee)}</span>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1.5">
@@ -573,8 +574,8 @@ export default function StaffPaymentReconciliationPage() {
                 ['Méthode de paiement', selectedRow.payment_method ?? '—'],
                 ['Référence paiement', selectedRow.payment_ref ?? '—'],
                 ['Date de paiement', selectedRow.payment_date ? new Date(selectedRow.payment_date).toLocaleDateString('fr-FR') : '—'],
-                ['Montant attendu', `${selectedRow.entry_fee} FCFA`],
-                ['Montant payé', selectedRow.payment_amount != null ? `${selectedRow.payment_amount} FCFA` : '—'],
+                ['Montant attendu', formatCurrencyXOF(selectedRow.entry_fee)],
+                ['Montant payé', selectedRow.payment_amount != null ? formatCurrencyXOF(selectedRow.payment_amount) : '—'],
                 ['Notes', selectedRow.payment_notes ?? '—'],
                 ['Date inscription', new Date(selectedRow.created_at).toLocaleDateString('fr-FR')],
               ].map(([label, value]) => (
@@ -605,7 +606,7 @@ export default function StaffPaymentReconciliationPage() {
             <div className="px-6 py-5 space-y-4">
               <div className="bg-slate-50 rounded-xl p-3 text-sm">
                 <div className="font-medium text-slate-800">{reconcileModal.athlete_full_name}</div>
-                <div className="text-slate-500 text-xs mt-0.5">{reconcileModal.club_name} — {reconcileModal.category_name} — {reconcileModal.entry_fee} FCFA attendu</div>
+                <div className="text-slate-500 text-xs mt-0.5">{reconcileModal.club_name} — {reconcileModal.category_name} — {formatCurrencyXOF(reconcileModal.entry_fee)} attendu</div>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1.5">Statut paiement *</label>

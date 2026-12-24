@@ -7,6 +7,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
 import { runGuardedExport } from '@/lib/exportGuard';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 
 export const dynamic = 'force-dynamic';
 
@@ -224,7 +225,7 @@ function PaymentKPIs({ rows, failed }: { rows: PaymentRow[] | null; failed: bool
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
       {[
-        { label: 'Total Encaissé', value: missing ? '—' : `${totalAmount.toFixed(2)} FCFA`, sub: missing ? 'indisponible' : `${paid.length} paiements`, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
+        { label: 'Total Encaissé', value: missing ? '—' : formatCurrencyXOF(totalAmount), sub: missing ? 'indisponible' : `${paid.length} paiements`, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200' },
         { label: 'En Attente', value: missing ? '—' : `${pending.length}`, sub: 'paiements', color: 'text-amber-600', bg: 'bg-amber-50', border: 'border-amber-200' },
         { label: 'Remboursés', value: missing ? '—' : `${refunded.length}`, sub: 'dossiers', color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200' },
         { label: 'Total Inscrits', value: missing ? '—' : `${rows.length}`, sub: 'athlètes', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
@@ -386,7 +387,7 @@ export default function FederationCompetitionExportsPage() {
             'Licence': '—',
             'Club': '—',
             'Catégorie': '—',
-            'Montant (FCFA)': Number(p.total_amount ?? 0).toFixed(2),
+            'Montant (FCFA)': String(Math.round(Number(p.total_amount ?? 0))),
             'Statut Paiement': payMap[p.invoice_status] ?? (p.invoice_status ?? 'En attente'),
             'Méthode': p.payment_method ?? '—',
             'Date Paiement': p.payment_date ? new Date(p.payment_date).toLocaleDateString('fr-FR') : '—',

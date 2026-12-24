@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -70,7 +71,7 @@ const CustomTooltip = ({ active, payload, label }: { active?: boolean; payload?:
       {label && <p className="text-gray-400 mb-1 font-medium">{label}</p>}
       {payload.map((p, i) => (
         <p key={i} style={{ color: p.color }} className="font-semibold">
-          {p.name}: {typeof p.value === 'number' && p.name?.toLowerCase().includes('montant') ? `${p.value.toLocaleString('fr-FR')} €` : p.value}
+          {p.name}: {typeof p.value === 'number' && p.name?.toLowerCase().includes('montant') ? formatCurrencyXOF(p.value) : p.value}
         </p>
       ))}
     </div>
@@ -240,7 +241,7 @@ export default function StaffCompetitionMetrics() {
     },
     {
       label: 'Revenus Collectés',
-      value: kpis.totalRevenue === null ? '—' : `${kpis.totalRevenue.toLocaleString('fr-FR')} €`,
+      value: kpis.totalRevenue === null ? '—' : formatCurrencyXOF(kpis.totalRevenue),
       sub: 'tous modes de paiement',
       icon: <DollarSign size={20} />,
       color: 'text-sky-400',
@@ -418,7 +419,7 @@ export default function StaffCompetitionMetrics() {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(val: number) => [`${val.toLocaleString('fr-FR')} €`, 'Montant']}
+                      formatter={(val: number) => [formatCurrencyXOF(val), 'Montant']}
                       contentStyle={{ background: '#111827', border: '1px solid #374151', borderRadius: 8, fontSize: 12 }}
                       labelStyle={{ color: '#9ca3af' }}
                     />
@@ -431,7 +432,7 @@ export default function StaffCompetitionMetrics() {
                         <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: PAYMENT_COLORS[i % PAYMENT_COLORS.length] }} />
                         <span className="text-xs text-gray-400 truncate max-w-[90px]">{r.method}</span>
                       </div>
-                      <span className="text-xs font-semibold text-white">{r.amount.toLocaleString('fr-FR')} €</span>
+                      <span className="text-xs font-semibold text-white">{formatCurrencyXOF(r.amount)}</span>
                     </div>
                   ))}
                 </div>

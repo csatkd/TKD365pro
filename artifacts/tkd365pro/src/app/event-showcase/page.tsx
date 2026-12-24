@@ -1,4 +1,5 @@
 'use client';
+import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -488,7 +489,7 @@ function RegistrationModal({
                 {competition.entry_fee && competition.entry_fee > 0 && (
                   <div className="flex justify-between border-t border-navy-200 pt-3 mt-1">
                     <span className="text-navy-500">Frais d&apos;inscription</span>
-                    <span className="font-bold text-navy-900">{competition.entry_fee} FCFA</span>
+                    <span className="font-bold text-navy-900">{formatCurrencyXOF(competition.entry_fee)}</span>
                   </div>
                 )}
               </div>
@@ -695,7 +696,7 @@ function CompetitionCard({
           {competition.entry_fee && competition.entry_fee > 0 ? (
             <div>
               <p className="text-xs text-navy-400">Frais d&apos;inscription</p>
-              <p className="text-base font-bold text-navy-900">{competition.entry_fee} FCFA</p>
+              <p className="text-base font-bold text-navy-900">{formatCurrencyXOF(competition.entry_fee)}</p>
             </div>
           ) : <div />}
           <button
