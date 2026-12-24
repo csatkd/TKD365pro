@@ -5,6 +5,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 import { observeServiceWorkerUpdates } from '../../artifacts/tkd365pro/src/lib/serviceWorkerUpdateLifecycle.ts';
+import { setUnsavedWork } from '../../artifacts/tkd365pro/src/lib/unsavedWorkRegistry.ts';
 
 const serviceWorkerSource = await readFile(
   fileURLToPath(new URL('../../artifacts/tkd365pro/public/sw.js', import.meta.url)),
@@ -185,6 +186,26 @@ test('only an accepted update reloads the client, once', () => {
   assert.equal(reloadCount, 1);
 
   lifecycle.dispose();
+});
+
+test('unsaved edits block activation unless the user explicitly discards them', () => {
+  const oldWorker = new FakeWorker('activated');
+  const container = new FakeServiceWorkerContainer(oldWorker);
+  const registration = new FakeRegistration();
+  const newWorker = new FakeWorker('installed');
+  registration.waiting = newWorker;
+  const lifecycle = observeServiceWorkerUpdates(container, registration, () => {}, () => {});
+  setUnsavedWork('test-score-form', 'Score non soumis', true);
+
+  try {
+    assert.equal(lifecycle.activate(newWorker), false);
+    assert.equal(newWorker.messages.length, 0);
+    assert.equal(lifecycle.activate(newWorker, { discardUnsavedWork: true }), true);
+    assert.deepEqual(newWorker.messages, [{ type: 'SKIP_WAITING' }]);
+  } finally {
+    setUnsavedWork('test-score-form', 'Score non soumis', false);
+    lifecycle.dispose();
+  }
 });
 
 test('an initial installation without an active controller does not show an update prompt', () => {

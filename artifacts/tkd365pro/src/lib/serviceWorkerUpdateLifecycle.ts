@@ -1,5 +1,7 @@
+import { hasUnsavedWork } from './unsavedWorkRegistry';
+
 export interface ServiceWorkerUpdateLifecycle {
-  activate(worker: ServiceWorker): boolean;
+  activate(worker: ServiceWorker, options?: { discardUnsavedWork?: boolean }): boolean;
   dispose(): void;
 }
 
@@ -58,13 +60,18 @@ export function observeServiceWorkerUpdates(
   observeWorker(registration.installing);
 
   return {
-    activate(worker) {
+    activate(worker, options = {}) {
       if (
         acceptedWorker
         || worker.state !== 'installed'
         || !container.controller
         || (registration.waiting !== worker && registration.installing !== worker)
       ) {
+        publishWaitingWorker();
+        return false;
+      }
+
+      if (hasUnsavedWork() && !options.discardUnsavedWork) {
         return false;
       }
 

@@ -10,6 +10,7 @@ import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { Shield, Swords, Star, Zap, Plus, Minus, Save, RefreshCw, Wifi, WifiOff, AlertTriangle, CheckCircle2, Trophy, Flag, X, ChevronDown, Target, Crown, RotateCcw, Play, Pause, Send } from 'lucide-react';
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 import { clearSyncedSlotScores, enqueueSlotScore, getQueuedSlotScores, updateQueuedSlotScore, type QueuedSlotScore } from '@/lib/offlineSlotScoreQueue';
+import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type MatchType = 'kyorugi' | 'poomsae' | 'casse';
@@ -270,13 +271,15 @@ function NumInput({ label, value, onChange, min = 0, max, step = 1, disabled }: 
 // ─── Kyorugi Panel ────────────────────────────────────────────────────────────
 function KyorugiPanel({ slot, onSubmit, saving }: {
   slot: TatamiSlot | null;
-  onSubmit: (data: KyorugiState) => void;
+  onSubmit: (data: KyorugiState) => Promise<boolean>;
   saving: boolean;
 }) {
   const [state, setState] = useState<KyorugiState>(defaultKyorugi());
+  const [hasUnsavedScore, setHasUnsavedScore] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [autoAlert, setAutoAlert] = useState<string | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  useUnsavedWork('arbiter-score-kyorugi', 'Score Kyorugi non soumis', hasUnsavedScore);
 
   // Sync score from strikes
   const syncScore = useCallback((s: KyorugiState): KyorugiState => ({
@@ -286,6 +289,7 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
   }), []);
 
   const update = useCallback((patch: Partial<KyorugiState>) => {
+    setHasUnsavedScore(true);
     setState(prev => {
       const next = syncScore({ ...prev, ...patch });
       const { autoResult } = validateKyorugi(next);
@@ -318,6 +322,10 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
   const { warnings } = validateKyorugi(state);
   const redName = slot?.red_athlete || 'Rouge';
   const blueName = slot?.blue_athlete || 'Bleu';
+  const submitScore = async () => {
+    setShowConfirm(false);
+    if (await onSubmit(state)) setHasUnsavedScore(false);
+  };
 
   const timerColor = state.time_remaining <= 30
     ? 'text-red-600' : state.time_remaining <= 60 ?'text-amber-600' : 'text-slate-800';
@@ -445,7 +453,7 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
       {/* Notes */}
       <div>
         <label className="block text-xs font-semibold text-slate-600 mb-1">Notes arbitre</label>
-        <textarea rows={2} value={state.notes} onChange={e => setState(s => ({ ...s, notes: e.target.value }))}
+        <textarea rows={2} value={state.notes} onChange={e => { setHasUnsavedScore(true); setState(s => ({ ...s, notes: e.target.value })); }}
           placeholder="Observations, incidents, protestations..."
           className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-300 resize-none" />
       </div>
@@ -498,7 +506,7 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
             </div>
             <div className="flex gap-3 p-5 pt-0">
               <button onClick={() => setShowConfirm(false)} className="flex-1 py-3.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 touch-manipulation">Annuler</button>
-              <button onClick={() => { setShowConfirm(false); onSubmit(state); }} disabled={saving}
+              <button onClick={() => void submitScore()} disabled={saving}
                 className="flex-1 py-3.5 rounded-xl bg-[#1e3a5f] text-white text-sm font-bold hover:bg-[#2d5a8e] disabled:opacity-50 flex items-center justify-center gap-2 touch-manipulation">
                 {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
                 Confirmer
@@ -514,20 +522,23 @@ function KyorugiPanel({ slot, onSubmit, saving }: {
 // ─── Poomsae Panel ────────────────────────────────────────────────────────────
 function PoomsaePanel({ slot, onSubmit, saving }: {
   slot: TatamiSlot | null;
-  onSubmit: (scores: PoomsaeAthleteScore[]) => void;
+  onSubmit: (scores: PoomsaeAthleteScore[]) => Promise<boolean>;
   saving: boolean;
 }) {
   const [athletes, setAthletes] = useState<PoomsaeAthleteScore[]>([defaultPoomsae()]);
+  const [hasUnsavedScores, setHasUnsavedScores] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  useUnsavedWork('arbiter-score-poomsae', 'Scores Poomsae non soumis', hasUnsavedScores);
 
   const updateAthlete = (idx: number, patch: Partial<PoomsaeAthleteScore>) => {
+    setHasUnsavedScores(true);
     setAthletes(prev => prev.map((a, i) => i === idx ? { ...a, ...patch } : a));
   };
 
-  const addAthlete = () => setAthletes(prev => [...prev, defaultPoomsae()]);
-  const removeAthlete = (idx: number) => setAthletes(prev => prev.filter((_, i) => i !== idx));
+  const addAthlete = () => { setHasUnsavedScores(true); setAthletes(prev => [...prev, defaultPoomsae()]); };
+  const removeAthlete = (idx: number) => { setHasUnsavedScores(true); setAthletes(prev => prev.filter((_, i) => i !== idx)); };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const allErrors: string[] = [];
     athletes.forEach((a, i) => {
       const errs = validatePoomsae(a);
@@ -535,7 +546,7 @@ function PoomsaePanel({ slot, onSubmit, saving }: {
     });
     if (allErrors.length > 0) { setErrors(allErrors); return; }
     setErrors([]);
-    onSubmit(athletes);
+    if (await onSubmit(athletes)) setHasUnsavedScores(false);
   };
 
   const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-purple-300 bg-white';
@@ -626,20 +637,23 @@ function PoomsaePanel({ slot, onSubmit, saving }: {
 // ─── Casse Panel ──────────────────────────────────────────────────────────────
 function CassePanel({ slot, onSubmit, saving }: {
   slot: TatamiSlot | null;
-  onSubmit: (attempts: CasseAttempt[]) => void;
+  onSubmit: (attempts: CasseAttempt[]) => Promise<boolean>;
   saving: boolean;
 }) {
   const [attempts, setAttempts] = useState<CasseAttempt[]>([defaultCasse()]);
+  const [hasUnsavedAttempts, setHasUnsavedAttempts] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  useUnsavedWork('arbiter-score-casse', 'Score Casse non soumis', hasUnsavedAttempts);
 
   const updateAttempt = (idx: number, patch: Partial<CasseAttempt>) => {
+    setHasUnsavedAttempts(true);
     setAttempts(prev => prev.map((a, i) => i === idx ? { ...a, ...patch } : a));
   };
 
-  const addAttempt = () => setAttempts(prev => [...prev, defaultCasse()]);
-  const removeAttempt = (idx: number) => setAttempts(prev => prev.filter((_, i) => i !== idx));
+  const addAttempt = () => { setHasUnsavedAttempts(true); setAttempts(prev => [...prev, defaultCasse()]); };
+  const removeAttempt = (idx: number) => { setHasUnsavedAttempts(true); setAttempts(prev => prev.filter((_, i) => i !== idx)); };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const allErrors: string[] = [];
     attempts.forEach((a, i) => {
       const errs = validateCasse(a);
@@ -647,7 +661,7 @@ function CassePanel({ slot, onSubmit, saving }: {
     });
     if (allErrors.length > 0) { setErrors(allErrors); return; }
     setErrors([]);
-    onSubmit(attempts);
+    if (await onSubmit(attempts)) setHasUnsavedAttempts(false);
   };
 
   const inputCls = 'w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-300 bg-white';
@@ -1079,10 +1093,10 @@ export default function ArbiterScoreSubmissionPage() {
   };
 
   // Submit Kyorugi
-  const handleKyorugiSubmit = async (state: KyorugiState) => {
+  const handleKyorugiSubmit = async (state: KyorugiState): Promise<boolean> => {
     if (!selectedComp || !selectedSlot) {
       addToast({ type: 'error', message: 'Sélectionnez un match planifié avant de soumettre le score.' });
-      return;
+      return false;
     }
 
     setSaving(true);
@@ -1100,7 +1114,7 @@ export default function ArbiterScoreSubmissionPage() {
         });
         setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
         addToast({ type: 'success', message: 'Score conservé sur cet appareil; il sera synchronisé au retour du réseau.' });
-        return;
+        return true;
       }
       await persistKyorugiSlotScore(selectedSlot, state, new Date().toISOString());
       const progressionWarning = await advanceDoubleEliminationSlot(selectedSlot, state.winner, selectedComp);
@@ -1109,6 +1123,7 @@ export default function ArbiterScoreSubmissionPage() {
         ? { type: 'error', message: `Score enregistré, mais ${progressionWarning}` }
         : { type: 'success', message: 'Score enregistré; il est disponible pour soumission à la révision.' });
       await fetchSlots();
+      return true;
     } catch (err: any) {
       const networkFailure = !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed/i.test(String(err?.message ?? ''));
       if (networkFailure && user?.id && selectedSlot) {
@@ -1124,12 +1139,14 @@ export default function ArbiterScoreSubmissionPage() {
           });
           setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
           addToast({ type: 'success', message: 'Réseau interrompu; le score a été conservé localement.' });
+          return true;
         } catch (queueError) {
           addToast({ type: 'error', message: queueError instanceof Error ? queueError.message : 'Impossible de conserver le score localement.' });
         }
       } else {
         addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de l’enregistrement du score.' });
       }
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1208,61 +1225,75 @@ export default function ArbiterScoreSubmissionPage() {
   }, [isOnline, user?.id, queuedSlotScores.length]);
 
   // Submit Poomsae
-  const handlePoomsaeSubmit = async (_scores: PoomsaeAthleteScore[]) => {
+  const handlePoomsaeSubmit = async (_scores: PoomsaeAthleteScore[]): Promise<boolean> => {
     addToast({
       type: 'error',
       message: 'La notation Poomsae doit passer par les cinq juges affectés. Ouverture de la saisie officielle.',
     });
     window.location.assign('/staff-poomsae-scoring');
+    return false;
   };
 
   // Submit Casse
-  const handleCasseSubmit = async (attempts: CasseAttempt[]) => {
+  const handleCasseSubmit = async (attempts: CasseAttempt[]): Promise<boolean> => {
     if (!isOnline) {
       addToast({ type: 'error', message: 'Cette saisie Casse ne peut pas être envoyée hors ligne ici. Utilisez la file de saisie scores, qui conserve les actions localement.' });
-      return;
+      return false;
     }
     setSaving(true);
-    // Same flow as Poomsae: one referee_bouts row, then one referee_casse_scores row per attempt
-    const total = (a?: CasseAttempt) => (a ? a.power_score + a.technique_score : 0);
-    const boutPayload = {
-      competition_id: selectedComp || null,
-      bout_type: 'casse',
-      bout_status: 'completed',
-      tatami_number: selectedSlot?.tatami_number ?? 1,
-      category_name: selectedSlot?.category_name ?? null,
-      round_name: selectedSlot?.round_name ?? null,
-      red_athlete_name: attempts[0]?.athlete_name ?? null,
-      blue_athlete_name: attempts[1]?.athlete_name ?? null,
-      red_score: Math.round(total(attempts[0])),
-      blue_score: Math.round(total(attempts[1])),
-      red_gam_jeom: 0, blue_gam_jeom: 0,
-      winner: 'none' as BoutWinner,
-      referee_name: profile?.fullName ?? user?.email ?? null,
-      ended_at: new Date().toISOString(),
-    };
-    const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
-    if (boutError) { setSaving(false); addToast({ type: 'error', message: boutError.message }); return; }
+    try {
+      // Same flow as Poomsae: one referee_bouts row, then one referee_casse_scores row per attempt
+      const total = (a?: CasseAttempt) => (a ? a.power_score + a.technique_score : 0);
+      const boutPayload = {
+        competition_id: selectedComp || null,
+        bout_type: 'casse',
+        bout_status: 'completed',
+        tatami_number: selectedSlot?.tatami_number ?? 1,
+        category_name: selectedSlot?.category_name ?? null,
+        round_name: selectedSlot?.round_name ?? null,
+        red_athlete_name: attempts[0]?.athlete_name ?? null,
+        blue_athlete_name: attempts[1]?.athlete_name ?? null,
+        red_score: Math.round(total(attempts[0])),
+        blue_score: Math.round(total(attempts[1])),
+        red_gam_jeom: 0, blue_gam_jeom: 0,
+        winner: 'none' as BoutWinner,
+        referee_name: profile?.fullName ?? user?.email ?? null,
+        ended_at: new Date().toISOString(),
+      };
+      const { data: boutData, error: boutError } = await supabase.from('referee_bouts').insert(boutPayload).select('id').single();
+      if (boutError) {
+        addToast({ type: 'error', message: boutError.message });
+        return false;
+      }
 
-    const rows = attempts.map(a => ({
-      bout_id: boutData.id,
-      athlete_name: a.athlete_name,
-      athlete_club: a.club || null,
-      technique_name: `${a.technique} (${a.board_thickness} · ${a.boards_broken}/${a.boards_attempted}${a.success ? '' : ' · échec'})`,
-      power_score: a.power_score,
-      technique_score: a.technique_score,
-      final_score: total(a),
-      judge_name: profile?.fullName ?? user?.email ?? null,
-      notes: a.notes || null,
-    }));
-    const { error } = await supabase.from('referee_casse_scores').insert(rows);
-    setSaving(false);
-    if (error) { addToast({ type: 'error', message: error.message }); return; }
-    setSubmittedCount(c => c + attempts.length);
-    addToast({ type: 'success', message: `✅ ${attempts.length} tentative(s) Casse soumise(s)` });
-    if (selectedSlot?.id) {
-      await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
-      fetchSlots();
+      const rows = attempts.map(a => ({
+        bout_id: boutData.id,
+        athlete_name: a.athlete_name,
+        athlete_club: a.club || null,
+        technique_name: `${a.technique} (${a.board_thickness} · ${a.boards_broken}/${a.boards_attempted}${a.success ? '' : ' · échec'})`,
+        power_score: a.power_score,
+        technique_score: a.technique_score,
+        final_score: total(a),
+        judge_name: profile?.fullName ?? user?.email ?? null,
+        notes: a.notes || null,
+      }));
+      const { error } = await supabase.from('referee_casse_scores').insert(rows);
+      if (error) {
+        addToast({ type: 'error', message: error.message });
+        return false;
+      }
+      setSubmittedCount(c => c + attempts.length);
+      addToast({ type: 'success', message: `✅ ${attempts.length} tentative(s) Casse soumise(s)` });
+      if (selectedSlot?.id) {
+        await supabase.from('tatami_match_slots').update({ slot_status: 'completed' }).eq('id', selectedSlot.id);
+        fetchSlots();
+      }
+      return true;
+    } catch (error) {
+      addToast({ type: 'error', message: error instanceof Error ? error.message : 'Erreur lors de l’enregistrement du score Casse.' });
+      return false;
+    } finally {
+      setSaving(false);
     }
   };
 

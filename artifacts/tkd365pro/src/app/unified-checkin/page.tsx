@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { QrCode, Search, CheckCircle2, XCircle, AlertTriangle, RefreshCw, ChevronDown, User, Scale, Wifi, WifiOff, Clock, Download, ScanLine, X, Save, Loader2, CloudOff, CloudUpload, CheckCheck } from 'lucide-react';
 import { readCompetitionSnapshot, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
@@ -169,6 +170,25 @@ export default function UnifiedCheckinPage() {
   const [weighModal, setWeighModal] = useState<AthleteEntry | null>(null);
   const [measuredWeight, setMeasuredWeight] = useState('');
   const [weighNotes, setWeighNotes] = useState('');
+  const [weighBaseline, setWeighBaseline] = useState<{ entryId: string | null; measuredWeight: string; notes: string }>({
+    entryId: null,
+    measuredWeight: '',
+    notes: '',
+  });
+  const hasUnsavedWeighIn = Boolean(
+    weighModal
+    && weighBaseline.entryId === weighModal.id
+    && (measuredWeight !== weighBaseline.measuredWeight || weighNotes !== weighBaseline.notes),
+  );
+  useUnsavedWork('unified-checkin-weigh-in', 'Pesée en cours non enregistrée', hasUnsavedWeighIn);
+
+  const openWeighModal = (entry: AthleteEntry) => {
+    const initialWeight = entry.measured_weight?.toString() || '';
+    setWeighBaseline({ entryId: entry.id, measuredWeight: initialWeight, notes: '' });
+    setWeighModal(entry);
+    setMeasuredWeight(initialWeight);
+    setWeighNotes('');
+  };
 
   // ── Offline queue ──────────────────────────────────────────────────────────
   const [offlineQueue, setOfflineQueue] = useState<OfflineAction[]>([]);
@@ -637,6 +657,7 @@ export default function UnifiedCheckinPage() {
       setWeighModal(null);
       setMeasuredWeight('');
       setWeighNotes('');
+      setWeighBaseline({ entryId: null, measuredWeight: '', notes: '' });
     };
     if (!online) {
       if (queueOfflineAction(action)) {
@@ -1149,7 +1170,7 @@ export default function UnifiedCheckinPage() {
                                 <AlertTriangle size={16} />
                               </button>
                               {entry.discipline === 'kyorugi' && (
-                                <button onClick={() => { setWeighModal(entry); setMeasuredWeight(entry.measured_weight?.toString() || ''); setWeighNotes(''); }}
+                                <button onClick={() => openWeighModal(entry)}
                                   title="Pesée"
                                   className="p-1.5 rounded-lg hover:bg-blue-50 text-navy-400 hover:text-blue-600 transition-colors">
                                   <Scale size={16} />
@@ -1207,7 +1228,7 @@ export default function UnifiedCheckinPage() {
                           </span>
                         </div>
                         <div className="flex justify-end">
-                          <button onClick={() => { setWeighModal(entry); setMeasuredWeight(entry.measured_weight?.toString() || ''); setWeighNotes(''); }}
+                          <button onClick={() => openWeighModal(entry)}
                             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-600 hover:bg-blue-100 transition-colors border border-blue-200">
                             <Scale size={13} /> Peser
                           </button>

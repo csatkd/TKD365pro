@@ -1,12 +1,21 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { observeServiceWorkerUpdates } from '@/lib/serviceWorkerUpdateLifecycle';
+import { getUnsavedWork, subscribeToUnsavedWork, type UnsavedWorkItem } from '@/lib/unsavedWorkRegistry';
 
 export default function ServiceWorkerRegistration() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+  const [unsavedWork, setUnsavedWork] = useState<UnsavedWorkItem[]>(() => getUnsavedWork());
   const [showUpdateDetails, setShowUpdateDetails] = useState(true);
+  const [confirmDiscarding, setConfirmDiscarding] = useState(false);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const lifecycleRef = useRef<ReturnType<typeof observeServiceWorkerUpdates> | null>(null);
+
+  useEffect(() => subscribeToUnsavedWork(() => setUnsavedWork(getUnsavedWork())), []);
+
+  useEffect(() => {
+    if (unsavedWork.length === 0) setConfirmDiscarding(false);
+  }, [unsavedWork.length]);
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -53,13 +62,21 @@ export default function ServiceWorkerRegistration() {
     };
   }, []);
 
-  const applyUpdate = () => {
+  const applyUpdate = (discardUnsavedWork = false) => {
     if (!waitingWorker) return;
     setApplyingUpdate(true);
-    if (!lifecycleRef.current?.activate(waitingWorker)) {
+    if (!lifecycleRef.current?.activate(waitingWorker, { discardUnsavedWork })) {
       setApplyingUpdate(false);
-      setWaitingWorker(null);
+      setWaitingWorker((current) => current?.state === 'installed' ? current : null);
     }
+  };
+
+  const requestUpdate = () => {
+    if (unsavedWork.length > 0) {
+      setConfirmDiscarding(true);
+      return;
+    }
+    applyUpdate();
   };
 
   if (!waitingWorker) return null;
@@ -77,6 +94,37 @@ export default function ServiceWorkerRegistration() {
             <p className="mt-1 text-xs text-slate-600">
               Elle ne rechargera pas votre session sans votre accord. Vous pouvez continuer et l’appliquer plus tard.
             </p>
+            {unsavedWork.length > 0 && (
+              <div role="alert" className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                <p className="font-semibold">Saisie non enregistrée détectée</p>
+                <p className="mt-1">
+                  {unsavedWork.map((item) => item.label).join(' · ')}. Enregistrez-la avant la mise à jour, ou confirmez son abandon.
+                </p>
+                {confirmDiscarding && (
+                  <div className="mt-3 rounded-md border border-amber-300 bg-white p-2.5">
+                    <p className="font-semibold">Le rechargement abandonnera cette saisie.</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => applyUpdate(true)}
+                        disabled={applyingUpdate}
+                        className="rounded-md bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                      >
+                        Abandonner et mettre à jour
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDiscarding(false)}
+                        disabled={applyingUpdate}
+                        className="rounded-md border border-slate-300 px-3 py-2 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                      >
+                        Continuer la saisie
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             {applyingUpdate && (
               <p className="mt-1 text-xs font-medium text-slate-700">Activation de la mise à jour…</p>
             )}
@@ -84,15 +132,18 @@ export default function ServiceWorkerRegistration() {
           <div className="flex shrink-0 gap-2">
             <button
               type="button"
-              onClick={applyUpdate}
+              onClick={requestUpdate}
               disabled={applyingUpdate}
               className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:cursor-wait disabled:opacity-60"
             >
-              Mettre à jour
+              {unsavedWork.length > 0 ? 'Vérifier la saisie' : 'Mettre à jour'}
             </button>
             <button
               type="button"
-              onClick={() => setShowUpdateDetails(false)}
+              onClick={() => {
+                setConfirmDiscarding(false);
+                setShowUpdateDetails(false);
+              }}
               disabled={applyingUpdate}
               className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
             >
@@ -106,7 +157,9 @@ export default function ServiceWorkerRegistration() {
           onClick={() => setShowUpdateDetails(true)}
           className="w-full text-left text-xs font-semibold text-slate-800"
         >
-          Mise à jour disponible — afficher les options
+          {unsavedWork.length > 0
+            ? `Mise à jour prête · ${unsavedWork.length} saisie(s) à enregistrer`
+            : 'Mise à jour disponible — afficher les options'}
         </button>
       )}
     </div>
