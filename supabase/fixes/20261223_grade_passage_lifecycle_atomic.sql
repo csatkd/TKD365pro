@@ -542,6 +542,8 @@ ALTER TABLE public.exam_score_audit_trail ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exam_eligibility_audit ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "exam_sessions_all_authenticated" ON public.exam_sessions;
+DROP POLICY IF EXISTS "exam_sessions_staff_select" ON public.exam_sessions;
+DROP POLICY IF EXISTS "exam_sessions_staff_insert_draft" ON public.exam_sessions;
 CREATE POLICY "exam_sessions_staff_select"
   ON public.exam_sessions FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
@@ -553,6 +555,9 @@ CREATE POLICY "exam_sessions_staff_insert_draft"
   );
 
 DROP POLICY IF EXISTS "exam_session_candidates_all_authenticated" ON public.exam_session_candidates;
+DROP POLICY IF EXISTS "exam_session_candidates_staff_select" ON public.exam_session_candidates;
+DROP POLICY IF EXISTS "exam_session_candidates_staff_insert_manual" ON public.exam_session_candidates;
+DROP POLICY IF EXISTS "exam_session_candidates_staff_delete_unlinked" ON public.exam_session_candidates;
 CREATE POLICY "exam_session_candidates_staff_select"
   ON public.exam_session_candidates FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
@@ -699,36 +704,43 @@ CREATE POLICY "exam_session_candidates_staff_delete_unlinked"
   );
 
 DROP POLICY IF EXISTS "exam_session_approvals_all_authenticated" ON public.exam_session_approvals;
+DROP POLICY IF EXISTS "exam_session_approvals_staff_select" ON public.exam_session_approvals;
 CREATE POLICY "exam_session_approvals_staff_select"
   ON public.exam_session_approvals FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
 
 DROP POLICY IF EXISTS "staff_manage_exam_score_entries" ON public.exam_score_entries;
+DROP POLICY IF EXISTS "exam_score_entries_staff_select" ON public.exam_score_entries;
 CREATE POLICY "exam_score_entries_staff_select"
   ON public.exam_score_entries FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
 
 DROP POLICY IF EXISTS "staff_manage_exam_score_deductions" ON public.exam_score_deductions;
+DROP POLICY IF EXISTS "exam_score_deductions_staff_select" ON public.exam_score_deductions;
 CREATE POLICY "exam_score_deductions_staff_select"
   ON public.exam_score_deductions FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
 
 DROP POLICY IF EXISTS "staff_read_exam_round_aggregates" ON public.exam_candidate_round_aggregates;
+DROP POLICY IF EXISTS "exam_round_aggregates_staff_select" ON public.exam_candidate_round_aggregates;
 CREATE POLICY "exam_round_aggregates_staff_select"
   ON public.exam_candidate_round_aggregates FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
 
 DROP POLICY IF EXISTS "staff_manage_exam_final_rankings" ON public.exam_final_rankings;
+DROP POLICY IF EXISTS "exam_final_rankings_staff_select" ON public.exam_final_rankings;
 CREATE POLICY "exam_final_rankings_staff_select"
   ON public.exam_final_rankings FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
 
 DROP POLICY IF EXISTS "staff_read_exam_score_audit" ON public.exam_score_audit_trail;
+DROP POLICY IF EXISTS "exam_score_audit_staff_select" ON public.exam_score_audit_trail;
 CREATE POLICY "exam_score_audit_staff_select"
   ON public.exam_score_audit_trail FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
 
 DROP POLICY IF EXISTS "exam_eligibility_audit_all_authenticated" ON public.exam_eligibility_audit;
+DROP POLICY IF EXISTS "exam_eligibility_audit_staff_select" ON public.exam_eligibility_audit;
 CREATE POLICY "exam_eligibility_audit_staff_select"
   ON public.exam_eligibility_audit FOR SELECT TO authenticated
   USING (public.ap_can_manage_exam_sessions());
