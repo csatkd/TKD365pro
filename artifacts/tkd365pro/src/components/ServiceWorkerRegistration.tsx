@@ -1,7 +1,12 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { observeServiceWorkerUpdates, requestServiceWorkerUpdate } from '@/lib/serviceWorkerUpdateLifecycle';
-import { getUnsavedWork, subscribeToUnsavedWork, type UnsavedWorkItem } from '@/lib/unsavedWorkRegistry';
+import {
+  getUnsavedWork,
+  guardBeforeUnload,
+  subscribeToUnsavedWork,
+  type UnsavedWorkItem,
+} from '@/lib/unsavedWorkRegistry';
 
 export default function ServiceWorkerRegistration() {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
@@ -17,6 +22,15 @@ export default function ServiceWorkerRegistration() {
   const retryRef = useRef<(() => void) | null>(null);
 
   useEffect(() => subscribeToUnsavedWork(() => setUnsavedWork(getUnsavedWork())), []);
+
+  useLayoutEffect(() => {
+    if (unsavedWork.length === 0) return;
+    const preventUnsavedFormLoss = (event: BeforeUnloadEvent) => {
+      guardBeforeUnload(event);
+    };
+    window.addEventListener('beforeunload', preventUnsavedFormLoss);
+    return () => window.removeEventListener('beforeunload', preventUnsavedFormLoss);
+  }, [unsavedWork.length]);
 
   useEffect(() => {
     const markOnline = () => setIsOnline(true);

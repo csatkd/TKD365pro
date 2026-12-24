@@ -16,6 +16,15 @@ export function hasUnsavedWork(): boolean {
   return unsavedWork.size > 0;
 }
 
+export function guardBeforeUnload(
+  event: Pick<BeforeUnloadEvent, 'preventDefault' | 'returnValue'>,
+): boolean {
+  if (!hasUnsavedWork()) return false;
+  event.preventDefault();
+  event.returnValue = '';
+  return true;
+}
+
 export function setUnsavedWork(id: string, label: string, isUnsaved: boolean): void {
   const currentLabel = unsavedWork.get(id);
   const changed = isUnsaved ? currentLabel !== label : unsavedWork.has(id);
