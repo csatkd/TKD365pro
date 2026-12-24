@@ -349,10 +349,10 @@ VALUES (
   'disponible', 'Synthetic availability fixture; rolled back'
 );
 
-SELECT pg_temp.capture_sqlstate(format(
+SELECT COALESCE(pg_temp.capture_sqlstate(format(
   'INSERT INTO public.kyorugi_matches (id, competition_id, category_id, round_name, match_number, match_status) VALUES (%L::uuid, %L::uuid, %L::uuid, %L, 99, %L)',
   :'scheduled_probe_id', :'competition_id', :'legacy_category_id', 'Finale', 'scheduled'
-)) AS scheduled_status_state
+)), '') AS scheduled_status_state
 \gset
 
 SELECT CASE
