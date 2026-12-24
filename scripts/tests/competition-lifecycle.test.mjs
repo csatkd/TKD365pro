@@ -38,6 +38,14 @@ const casseMigration = readFileSync(
   path.join(root, "supabase/fixes/20261224_casse_results_lifecycle.sql"),
   "utf8",
 );
+const medalRefreshMigration = readFileSync(
+  path.join(root, "supabase/fixes/20261224_allow_published_medal_refresh.sql"),
+  "utf8",
+);
+const kyorugiLifecycleCheck = readFileSync(
+  path.join(root, "scripts/src/check-supabase-kyorugi-lifecycle.ts"),
+  "utf8",
+);
 const casseScoringPage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/staff-casse-scoring/page.tsx"),
   "utf8",
@@ -473,4 +481,15 @@ test("Casse result publication refreshes the official club leaderboard", () => {
   assert.match(casseMigration, /FROM public\.poomsae_final_results AS result/);
   assert.match(casseMigration, /FROM public\.competition_final_results AS result/);
   assert.match(casseMigration, /state\.phase IN \('published', 'archived'\)/);
+});
+
+test("official results publication refreshes club medals without phase bypasses or duplicate totals", () => {
+  assert.match(medalRefreshMigration, /refresh_club_medal_leaderboard\(uuid\)/);
+  assert.match(medalRefreshMigration, /refresh_club_medal_leaderboard_unchecked\(uuid\)/);
+  assert.match(medalRefreshMigration, /v_old_guard text := 'AND phase = ''results'''/);
+  assert.match(medalRefreshMigration, /v_new_guard text := 'AND phase IN \(''results'', ''published''\)'/);
+  assert.match(medalRefreshMigration, /public\.is_staff_user\(\)/);
+  assert.match(kyorugiLifecycleCheck, /\$\{medalRefreshMigrationSql\}/);
+  assert.match(kyorugiLifecycleCheck, /retrying medal refresh after publication does not duplicate club totals/);
+  assert.doesNotMatch(kyorugiLifecycleCheck, /bypass it only inside this rollback-only fixture/);
 });

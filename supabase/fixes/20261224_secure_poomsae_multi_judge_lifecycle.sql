@@ -1223,9 +1223,9 @@ BEGIN
     SELECT 1
     FROM public.competition_workflow_states
     WHERE competition_id = p_competition_id
-      AND phase = 'results'
+      AND phase IN ('results', 'published')
   ) THEN
-    RAISE EXCEPTION 'Club rankings can only be refreshed during the results phase'
+    RAISE EXCEPTION 'Club rankings can only be refreshed during results or published phases'
       USING ERRCODE = '22023';
   END IF;
 

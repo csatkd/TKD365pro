@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import process from "node:process";
 
 type ConnectionParts = {
@@ -36,11 +37,18 @@ if (!connection) {
   process.exit(2);
 }
 
+const medalRefreshMigrationSql = readFileSync(
+  new URL("../../supabase/fixes/20261224_allow_published_medal_refresh.sql", import.meta.url),
+  "utf8",
+);
+
 // This integration check deliberately uses one transaction and always rolls it
 // back. It exercises live database triggers/RPCs; route-specific transition
 // prerequisites are covered by test:competition-lifecycle.
 const sql = String.raw`\set ON_ERROR_STOP on
 BEGIN;
+
+${medalRefreshMigrationSql}
 
 CREATE OR REPLACE FUNCTION pg_temp.assert_true(p_condition boolean, p_message text)
 RETURNS void
@@ -491,37 +499,35 @@ SELECT 'RESULT|PASS|ranking snapshots are blocked before official publication';
 UPDATE public.competition_workflow_states SET phase = 'published'
 WHERE competition_id = :'competition_id';
 
-SELECT pg_temp.capture_sqlstate(format(
-  'UPDATE public.competition_final_results SET publish_status = %L WHERE competition_id = %L::uuid',
-  'published', :'competition_id'
-)) AS result_publication_state
-\gset
-SELECT CASE
-  WHEN :'result_publication_state' = ''
-    THEN 'RESULT|PASS|official publication updates final-result rows'
-  WHEN :'result_publication_state' = '22023'
-    THEN 'RESULT|WARN|club medal refresh rejects final-result updates after publication'
-  ELSE 'RESULT|FAIL|unexpected error while publishing final-result rows'
-END;
-
--- If the existing medal-refresh trigger blocks publication, bypass it only
--- inside this rollback-only fixture so downstream snapshot/archive checks run.
--- The warning above still makes the check fail until the production path works.
-RESET ROLE;
-SET LOCAL session_replication_role = replica;
 UPDATE public.competition_final_results
 SET publish_status = 'published'
 WHERE competition_id = :'competition_id' AND publish_status = 'draft';
-SET LOCAL session_replication_role = origin;
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', :'federation_user', true)
-\gset
 
 SELECT pg_temp.assert_true(
   (SELECT count(*) = 2 FROM public.competition_final_results
-   WHERE competition_id = :'competition_id' AND publish_status = 'published'),
-  'both final-result rows are available for downstream snapshot checks'
+   WHERE competition_id = :'competition_id' AND publish_status = 'published')
+  AND (SELECT count(*) = 1
+       AND min(gold_medals) = 1
+       AND min(silver_medals) = 1
+       AND min(total_medals) = 2
+       FROM public.club_medal_leaderboard
+       WHERE competition_id = :'competition_id'),
+  'official publication updates final results and club medal totals'
 );
+SELECT 'RESULT|PASS|official publication updates final-result rows and club medals';
+
+SELECT public.refresh_club_medal_leaderboard(:'competition_id'::uuid);
+SELECT public.refresh_club_medal_leaderboard(:'competition_id'::uuid);
+SELECT pg_temp.assert_true(
+  (SELECT count(*) = 1
+       AND min(gold_medals) = 1
+       AND min(silver_medals) = 1
+       AND min(total_medals) = 2
+       FROM public.club_medal_leaderboard
+       WHERE competition_id = :'competition_id'),
+  'retrying medal refresh after publication does not duplicate club totals'
+);
+SELECT 'RESULT|PASS|repeated club medal refresh remains idempotent after publication';
 UPDATE public.director_results_approvals
 SET published_at = now(), published_by = :'federation_user'
 WHERE competition_id = :'competition_id';

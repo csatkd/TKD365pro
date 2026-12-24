@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import process from "node:process";
 
 type ConnectionParts = {
@@ -36,8 +37,14 @@ if (!connection) {
   process.exit(2);
 }
 
+const medalRefreshMigrationSql = readFileSync(
+  new URL("../../supabase/fixes/20261224_allow_published_medal_refresh.sql", import.meta.url),
+  "utf8",
+);
+
 const sql = String.raw`\set ON_ERROR_STOP on
 BEGIN;
+${medalRefreshMigrationSql}
 SET LOCAL session_replication_role = replica;
 
 -- Fixtures are rolled back at the end. The test role must be able to assume
@@ -67,6 +74,12 @@ VALUES (
   'unfrozen', false, '[]'::jsonb
 )
 RETURNING id AS draft_category_id \gset
+
+INSERT INTO public.competitions (name, date_start)
+VALUES ('RLS lifecycle open ' || gen_random_uuid(), CURRENT_DATE)
+RETURNING id AS open_comp_id \gset
+INSERT INTO public.competition_workflow_states (competition_id, phase)
+VALUES (:'open_comp_id', 'open');
 
 INSERT INTO public.competitions (name, date_start)
 VALUES ('RLS lifecycle published ' || gen_random_uuid(), CURRENT_DATE)
@@ -223,6 +236,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'federation_user', true) AS claim \gset
 SELECT set_config('tkd365.results_comp_id', :'results_comp_id', true) AS test_id \gset
 SELECT set_config('tkd365.published_comp_id', :'published_comp_id', true) AS test_id \gset
+SELECT set_config('tkd365.open_comp_id', :'open_comp_id', true) AS test_id \gset
 SELECT set_config('tkd365.archive_comp_id', :'archive_comp_id', true) AS test_id \gset
 SELECT CASE WHEN public.is_staff_user() = true
   THEN 'PASS|active federation user is recognized as staff'
@@ -233,11 +247,11 @@ DECLARE
   blocked boolean := false;
 BEGIN
   BEGIN
-    PERFORM public.refresh_club_medal_leaderboard(current_setting('tkd365.published_comp_id')::uuid);
+    PERFORM public.refresh_club_medal_leaderboard(current_setting('tkd365.open_comp_id')::uuid);
   EXCEPTION WHEN invalid_parameter_value THEN
     blocked := true;
   END;
-  IF NOT blocked THEN RAISE EXCEPTION 'Club ranking RPC accepted a non-results phase'; END IF;
+  IF NOT blocked THEN RAISE EXCEPTION 'Club ranking RPC accepted a pre-results phase'; END IF;
   blocked := false;
   BEGIN
     PERFORM public.snapshot_federation_ranking_points(current_setting('tkd365.results_comp_id')::uuid);
@@ -248,6 +262,13 @@ BEGIN
 END
 $staff_wrong_phase_denied$;
 SELECT 'PASS|staff ranking RPCs reject incorrect phases';
+
+SELECT public.refresh_club_medal_leaderboard(:'published_comp_id'::uuid);
+SELECT public.refresh_club_medal_leaderboard(:'published_comp_id'::uuid);
+SELECT CASE WHEN count(*) = 1 AND min(gold_medals) = 1 AND min(total_medals) = 1
+  THEN 'PASS|published-phase club refresh succeeds without duplicate totals'
+  ELSE 'FAIL|published-phase club refresh succeeds without duplicate totals'
+END FROM public.club_medal_leaderboard WHERE competition_id = :'published_comp_id';
 
 -- Retry the club calculation and federal snapshot inside the transaction.
 SELECT public.refresh_club_medal_leaderboard(:'results_comp_id'::uuid);
