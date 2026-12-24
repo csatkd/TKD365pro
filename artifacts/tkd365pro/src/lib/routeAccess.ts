@@ -473,6 +473,40 @@ export function dashboardForUser(profile: GuardProfile | null): string {
 }
 
 /**
+ * Mirrors the role gate used by `resolveRedirect` for protected routes.
+ * Navigation can use this to hide destinations that would redirect a user.
+ */
+export function canAccessProtectedPathForProfile(
+  pathname: string,
+  profile: GuardProfile,
+): boolean {
+  const normalizedPath = normalizePathname(pathname);
+  if (normalizedPath === '/home-dashboard') return true;
+
+  const isSuperAdmin = profile.is_super_admin === true;
+  if (
+    SUPER_ADMIN_ONLY_PREFIXES.some((prefix) => matchesNamedPrefix(normalizedPath, prefix)) &&
+    !isSuperAdmin
+  ) {
+    return false;
+  }
+
+  const role = profile.role ?? '';
+  const isStaff =
+    isSuperAdmin ||
+    profile.is_admin === true ||
+    ['federation', 'ligue', 'maitre', 'arbitre', 'club'].includes(role);
+  if (isStaff) return true;
+  if (role === 'coach') {
+    return COACH_ALLOWED_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path));
+  }
+  if (role === 'athlete') {
+    return ATHLETE_ALLOWED_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path));
+  }
+  return false;
+}
+
+/**
  * Returns the path to redirect to, or null when access is allowed.
  * `profile` is the user's user_profiles row (null when not found / not loaded).
  */
@@ -526,21 +560,7 @@ export function resolveRedirect(
   }
 
   // Role-based access uses the server-owned profile row, never user-editable metadata.
-  const role = profile.role ?? '';
-  const isStaff =
-    isSuperAdmin ||
-    profile.is_admin === true ||
-    ['federation', 'ligue', 'maitre', 'arbitre', 'club'].includes(role);
-  if (isStaff) return null;
-  if (role === 'coach') {
-    return COACH_ALLOWED_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path))
-      ? null
-      : '/coach-dashboard';
-  }
-  if (role === 'athlete') {
-    return ATHLETE_ALLOWED_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path))
-      ? null
-      : '/athlete-dashboard';
-  }
-  return '/home-dashboard';
+  return canAccessProtectedPathForProfile(normalizedPath, profile)
+    ? null
+    : dashboardForUser(profile);
 }

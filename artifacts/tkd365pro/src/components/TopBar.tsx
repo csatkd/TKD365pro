@@ -8,6 +8,7 @@ import { useRouter, usePathname } from '@/lib/next-compat/navigation';
 import { createClient } from '@/lib/supabase/client';
 import GlobalSearchModal from '@/components/GlobalSearchModal';
 import { getPermissions } from '@/lib/rolePermissions';
+import { canAccessProtectedPathForProfile, isProtectedPath } from '@/lib/routeAccess';
 import StaffNotificationPanel from '@/components/StaffNotificationPanel';
 import { RoleContextualTip } from '@/components/RoleGettingStarted';
 
@@ -391,6 +392,54 @@ const navLinks = [
   { label: '✦ Suivi Tatamis Temps Réel — Assignations, Matchs Live & Progression (Kyorugi, Poomsae, Casse)', href: '/realtime-tatami-monitor', key: 'nav-realtime-tatami-monitor' },
 ];
 
+const restoredNavLinks: typeof navLinks = [
+  { label: 'Gestion du compte', href: '/account-management', key: 'nav-account-management' },
+  { label: 'Profil du compte', href: '/account-profile', key: 'nav-account-profile' },
+  { label: 'Historique des actions', href: '/activity-log', key: 'nav-activity-log' },
+  { label: 'Modèles d’emails', href: '/admin-email-templates', key: 'nav-admin-email-templates' },
+  { label: 'Rapports administrateur', href: '/admin-reporting-dashboard', key: 'nav-admin-reporting-dashboard' },
+  { label: 'Gestion des utilisateurs', href: '/admin-users', key: 'nav-admin-users' },
+  { label: 'Mes notifications', href: '/athlete-notifications', key: 'nav-athlete-notifications' },
+  { label: 'Notation Casse — Juges', href: '/casse-judge-scoring', key: 'nav-casse-judge-scoring' },
+  { label: 'Clubs & Ligues', href: '/clubs', key: 'nav-clubs' },
+  { label: 'Désignations', href: '/designations', key: 'nav-designations' },
+  { label: 'Référentiel documentaire', href: '/documents-repository', key: 'nav-documents-repository' },
+  { label: 'Exports', href: '/exports', key: 'nav-exports' },
+  { label: 'Comptes administrateurs fédéraux', href: '/federation-admin-users', key: 'nav-federation-admin-users' },
+  { label: 'Indicateurs fédéraux', href: '/federation-kpis', key: 'nav-federation-kpis' },
+  { label: 'Administration opérationnelle fédérale', href: '/federation-ops-admin', key: 'nav-federation-ops-admin' },
+  { label: 'Staff fédéral', href: '/federation-staff', key: 'nav-federation-staff' },
+  { label: 'Rôles du staff fédéral', href: '/federation-staff-roles', key: 'nav-federation-staff-roles' },
+  { label: 'Gestion financière', href: '/finance', key: 'nav-finance' },
+  { label: 'Formations', href: '/formations', key: 'nav-formations' },
+  { label: 'Frais de participation', href: '/frais-participation', key: 'nav-frais-participation' },
+  { label: 'Administration de la page d’accueil', href: '/landing-admin', key: 'nav-landing-admin' },
+  { label: 'Membres', href: '/members', key: 'nav-members' },
+  { label: 'Fil de notifications', href: '/notification-feed', key: 'nav-notification-feed' },
+  { label: 'Boîte de notifications', href: '/notification-inbox', key: 'nav-notification-inbox' },
+  { label: 'Factures & paiements', href: '/payment-invoices', key: 'nav-payment-invoices' },
+  { label: 'Rapprochement des paiements', href: '/payment-reconciliation', key: 'nav-payment-reconciliation' },
+  { label: 'Notation Poomsae — Juges', href: '/poomsae-judge-scoring', key: 'nav-poomsae-judge-scoring' },
+  { label: 'Rapports', href: '/reports', key: 'nav-reports' },
+  { label: 'Gestion des rôles', href: '/role-management', key: 'nav-role-management' },
+  { label: 'Paramètres du compte', href: '/settings', key: 'nav-settings' },
+  { label: 'Métriques des compétitions', href: '/staff-competition-metrics', key: 'nav-staff-competition-metrics' },
+  { label: 'Métriques opérationnelles', href: '/staff-metrics', key: 'nav-staff-metrics' },
+  { label: 'Profils du staff', href: '/staff-profile', key: 'nav-staff-profile' },
+  { label: 'Création de comptes — Super administrateur', href: '/super-admin-account-gen', key: 'nav-super-admin-account-gen' },
+  { label: 'Journal d’audit — Super administrateur', href: '/super-admin-audit-timeline', key: 'nav-super-admin-audit-timeline' },
+  { label: 'Clubs & Ligues — Super administrateur', href: '/super-admin-clubs', key: 'nav-super-admin-clubs' },
+  { label: 'Compétitions — Super administrateur', href: '/super-admin-competitions', key: 'nav-super-admin-competitions' },
+  { label: 'Espace Super administrateur', href: '/super-admin-hub', key: 'nav-super-admin-hub' },
+  { label: 'Rôles — Super administrateur', href: '/super-admin-roles', key: 'nav-super-admin-roles' },
+  { label: 'Staff — Super administrateur', href: '/super-admin-staff', key: 'nav-super-admin-staff' },
+  { label: 'Utilisateurs — Super administrateur', href: '/super-admin-users', key: 'nav-super-admin-users' },
+  { label: 'Mon profil', href: '/user-profile', key: 'nav-user-profile' },
+];
+
+navLinks.push(...restoredNavLinks);
+const navRoutePaths = new Set(navLinks.map((link) => link.href));
+
 // Group nav links into categories for the dropdown panel
 const navGroups = [
   {
@@ -466,6 +515,94 @@ const navGroups = [
     ),
   },
 ];
+
+// Pages added after the original categories are assigned to the closest existing section.
+// Any remaining competition workflow pages use the Compétitions section.
+const supplementalNavKeysByGroup: Record<string, string[]> = {
+  Espaces: [
+    'nav-public-athlete-portal',
+    'nav-athlete-central-hub',
+    'nav-athlete-profile-self',
+    'nav-athlete-private-dashboard',
+    'nav-athlete-coach-bracket-dashboard',
+    'nav-coach-interface',
+    'nav-coach-referee-interface',
+    'nav-coach-workspace',
+    'nav-coach-athlete-matching',
+    'nav-coach-management-dashboard',
+    'nav-coach-live-judging-dashboard',
+    'nav-coach-athlete-dashboard',
+  ],
+  'Athlètes & Membres': [
+    'nav-federation-clubs-athletes-management',
+    'nav-federation-athlete-profiles',
+    'nav-athlete-profile-management',
+    'nav-enrolled-athletes-overview',
+    'nav-athlete-career-stats',
+    'nav-athlete-performance-history',
+    'nav-athlete-match-results',
+    'nav-athlete-registration-profile',
+    'nav-athlete-analytics',
+    'nav-athlete-comprehensive-profile',
+    'nav-athlete-individual-record',
+    'nav-athlete-registry',
+  ],
+  'Événements & Docs': ['nav-event-reports'],
+  'Clubs & Formations': [
+    'nav-club-manager-personal-dashboard',
+    'nav-club-manager-interface',
+  ],
+  Outils: [
+    'nav-staff-channel',
+    'nav-member-invoices',
+    'nav-post-match-feedback',
+  ],
+  'Staff & Métriques': [
+    'nav-federation-executive-dashboard',
+    'nav-competition-consolidated-stats',
+    'nav-staff-reporting',
+  ],
+  Administration: [
+    'nav-federation-dispute-review',
+    'nav-federation-director-appeals',
+    'nav-director-match-dispute-review',
+    'nav-federation-director-admin',
+    'nav-federation-staff-scheduler',
+    'nav-staff-tatami-dashboard',
+    'nav-staff-bracket-generator',
+    'nav-federation-official-profiles',
+    'nav-federation-staff-match-assignments',
+    'nav-federation-management-panel',
+    'nav-federation-admin-hub',
+    'nav-staff-panel',
+    'nav-registration-review-admin',
+    'nav-admin-event-panel',
+    'nav-admin-event-config',
+    'nav-admin-control-panel',
+    'nav-federation-audit',
+  ],
+};
+
+const navGroupOwnerByKey = new Map<string, string>();
+for (const group of navGroups) {
+  for (const link of group.links) navGroupOwnerByKey.set(link.key, group.label);
+}
+const alreadyGroupedNavKeys = new Set(navGroupOwnerByKey.keys());
+const completedNavGroups = navGroups.map((group) => {
+  const existingLinks = group.links.filter((link) => navGroupOwnerByKey.get(link.key) === group.label);
+  const existingKeys = new Set(existingLinks.map((link) => link.key));
+  const additionalLinks = navLinks.filter((link) => {
+    if (existingKeys.has(link.key)) return false;
+    const assignedGroup = Object.entries(supplementalNavKeysByGroup).find(([, keys]) => keys.includes(link.key))?.[0];
+    if (assignedGroup) return assignedGroup === group.label;
+    return group.label === 'Compétitions' && !alreadyGroupedNavKeys.has(link.key);
+  });
+  return { ...group, links: [...existingLinks, ...additionalLinks] };
+});
+const newlyClassifiedNavKeys = new Set([
+  ...restoredNavLinks.map((link) => link.key),
+  ...Object.values(supplementalNavKeysByGroup).flat(),
+]);
 
 // Role-based nav group visibility
 const roleNavGroups: Record<string, string[]> = {
@@ -615,6 +752,117 @@ const linkPermissionMap: Record<string, keyof ReturnType<typeof getPermissions>>
   'nav-clubs-competition-portal': 'canRegisterForCompetitions',
 };
 
+const supplementalNavPermissionOverrides: Record<string, keyof ReturnType<typeof getPermissions>> = {
+  'nav-account-management': 'canAccessUserManagement',
+  'nav-activity-log': 'canAccessAuditLogs',
+  'nav-admin-email-templates': 'canManageStaff',
+  'nav-admin-control-panel': 'canAccessAdminGroup',
+  'nav-athlete-competition-enrollments': 'canRegisterForCompetitions',
+  'nav-athlete-competition-search-register': 'canRegisterForCompetitions',
+  'nav-athlete-competition-registration-form': 'canRegisterForCompetitions',
+  'nav-athlete-notifications': 'canAccessAthleteFeatures',
+  'nav-athlete-profile-management': 'canAccessAthleteManagement',
+  'nav-athlete-registry': 'canAccessAthleteManagement',
+  'nav-casse-judge-scoring': 'canScoreMatches',
+  'nav-club-manager-personal-dashboard': 'canAccessClubManagement',
+  'nav-club-manager-interface': 'canAccessClubManagement',
+  'nav-competition-command-center': 'canEditCompetitions',
+  'nav-competition-archive-gate': 'canEditCompetitions',
+  'nav-competition-consolidated-stats': 'canAccessStaffMetrics',
+  'nav-competition-day-attendance': 'canManageStaff',
+  'nav-competition-director-dashboard': 'canEditCompetitions',
+  'nav-competition-final-dashboard': 'canAccessCompetitionAdmin',
+  'nav-competition-instance-management': 'canCreateCompetitions',
+  'nav-competition-interactive-calendar': 'canAccessPublicPages',
+  'nav-competition-registration-brackets': 'canAccessCompetitionAdmin',
+  'nav-designations': 'canEditCompetitions',
+  'nav-documents-repository': 'canAccessFederationDocs',
+  'nav-director-match-dispute-review': 'canEditCompetitions',
+  'nav-event-reports': 'canAccessExports',
+  'nav-federation-athlete-profiles': 'canAccessAthleteManagement',
+  'nav-federation-clubs-athletes-management': 'canManageClubs',
+  'nav-federation-competition-calendar': 'canAccessCompetitionAdmin',
+  'nav-federation-director-admin': 'canManageStaff',
+  'nav-federation-executive-dashboard': 'canAccessStaffMetrics',
+  'nav-federation-management-panel': 'canManageStaff',
+  'nav-federation-official-profiles': 'canAccessRefereeFeatures',
+  'nav-federation-staff-match-assignments': 'canAccessRefereeFeatures',
+  'nav-federation-staff-scheduler': 'canEditCompetitions',
+  'nav-federation-competition-creation': 'canCreateCompetitions',
+  'nav-federation-competition-setup': 'canCreateCompetitions',
+  'nav-federation-ops-admin': 'canManageStaff',
+  'nav-federation-staff': 'canManageStaff',
+  'nav-federation-staff-roles': 'canManageRoles',
+  'nav-federation-kpis': 'canAccessStaffMetrics',
+  'nav-frais-participation': 'canViewFinancials',
+  'nav-kyorugi-multi-registration': 'canRegisterForCompetitions',
+  'nav-kyorugi-pairings': 'canEditCompetitions',
+  'nav-kyorugi-spectator-view': 'canAccessPublicPages',
+  'nav-kyorugi-judge-spectator-view': 'canAccessPublicPages',
+  'nav-kyorugi-tied-match-workflow': 'canScoreMatches',
+  'nav-landing-admin': 'canAccessAdminGroup',
+  'nav-live-match-score-recorder': 'canScoreMatches',
+  'nav-member-invoices': 'canAccessAthleteFeatures',
+  'nav-poomsae-casse-match-pairings': 'canEditCompetitions',
+  'nav-poomsae-judge-scoring': 'canScoreMatches',
+  'nav-poomsae-pairings': 'canEditCompetitions',
+  'nav-poomsae-spectator-view': 'canAccessPublicPages',
+  'nav-post-match-feedback': 'canAccessAthleteFeatures',
+  'nav-public-athlete-portal': 'canAccessAthleteFeatures',
+  'nav-public-registration': 'canRegisterForCompetitions',
+  'nav-public-spectator-view': 'canAccessPublicPages',
+  'nav-referee-interface': 'canAccessRefereeFeatures',
+  'nav-referee-judge-assignments': 'canAccessRefereeFeatures',
+  'nav-registration-review-admin': 'canApproveAthletes',
+  'nav-reports': 'canAccessExports',
+  'nav-results-visibility-admin': 'canEditCompetitions',
+  'nav-staff-bracket-generator': 'canEditCompetitions',
+  'nav-staff-casse-scoring': 'canScoreMatches',
+  'nav-staff-medical-incident': 'canManageStaff',
+  'nav-staff-poomsae-scoring': 'canScoreMatches',
+  'nav-staff-precompetition-validation': 'canEditCompetitions',
+  'nav-staff-profile': 'canManageStaff',
+  'nav-staff-results-recorder': 'canScoreMatches',
+  'nav-staff-tatami-dashboard': 'canEditCompetitions',
+  'nav-staff-forfeit-management': 'canEditCompetitions',
+  'nav-staff-reporting': 'canAccessExports',
+  'nav-tirages-au-sort-approval': 'canEditCompetitions',
+  'nav-tournament-bracket-management': 'canEditCompetitions',
+  'nav-tournament-bracket-config': 'canEditCompetitions',
+  'nav-tournament-control-panel': 'canEditCompetitions',
+  'nav-tournament-live-hub': 'canEditCompetitions',
+  'nav-tournament-match-calendar': 'canEditCompetitions',
+  'nav-unified-competition-results': 'canAccessPublicPages',
+  'nav-push-competition-results': 'canAccessCompetitionAdmin',
+};
+
+function inferSupplementalNavPermission(
+  link: (typeof navLinks)[number],
+): keyof ReturnType<typeof getPermissions> | undefined {
+  if (!newlyClassifiedNavKeys.has(link.key) || !isProtectedPath(link.href, navRoutePaths)) return undefined;
+  const exactPermission = supplementalNavPermissionOverrides[link.key];
+  if (exactPermission) return exactPermission;
+
+  const key = link.key;
+  if (key.startsWith('nav-athlete-')) return 'canAccessAthleteFeatures';
+  if (key.startsWith('nav-coach-')) return 'canAccessCoachFeatures';
+  if (key.startsWith('nav-club-manager-')) return 'canAccessClubManagement';
+  if (key.includes('scoring') || key.includes('score-recorder') || key.includes('scores-recorder')) {
+    return 'canScoreMatches';
+  }
+  if (key.startsWith('nav-referee-') || key.startsWith('nav-arbiter-')) return 'canAccessRefereeFeatures';
+  if (key.startsWith('nav-super-admin-') || key.startsWith('nav-admin-')) return 'canAccessAdminGroup';
+  if (key.startsWith('nav-federation-')) return 'canAccessAdminGroup';
+  if (key.startsWith('nav-staff-')) return 'canManageStaff';
+  if (key.startsWith('nav-tournament-') || key.startsWith('nav-bracket-') || key.endsWith('-pairings')) {
+    return 'canEditCompetitions';
+  }
+  if (key.startsWith('nav-competition-') || key.startsWith('nav-kyorugi-') || key.startsWith('nav-poomsae-') || key.startsWith('nav-casse-')) {
+    return 'canAccessCompetitionAdmin';
+  }
+  return undefined;
+}
+
 const roleColors: Record<string, string> = {
   federation: 'bg-blue-100 text-blue-700',
   ligue: 'bg-purple-100 text-purple-700',
@@ -722,26 +970,40 @@ export default function TopBar() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
 
-  const allowedGroupLabels = role ? (roleNavGroups[role] ?? navGroups.map((g) => g.label)) : navGroups.map((g) => g.label);
+  const allowedGroupLabels = role
+    ? (roleNavGroups[role] ?? completedNavGroups.map((group) => group.label))
+    : completedNavGroups.map((group) => group.label);
   const perms = getPermissions(profile?.role, profile?.isSuperAdmin ?? false);
 
   // Keep the mobile drawer and desktop menu aligned to the same role and
   // permission filters so a restricted link does not reappear on mobile.
-  const visibleNavGroups = navGroups
+  const canShowNavLink = (link: (typeof navLinks)[number]) => {
+    const protectedDestination = isProtectedPath(link.href, navRoutePaths);
+    if (!user) return !protectedDestination;
+    if (
+      protectedDestination &&
+      (!profile ||
+        !canAccessProtectedPathForProfile(link.href, {
+          role: profile.role,
+          is_admin: profile.isAdmin,
+          is_super_admin: profile.isSuperAdmin,
+        }))
+    ) {
+      return false;
+    }
+    const permissionKey = linkPermissionMap[link.key] ?? inferSupplementalNavPermission(link);
+    return !permissionKey || Boolean(perms[permissionKey]);
+  };
+
+  const visibleNavGroups = completedNavGroups
     .filter((group) => !user || allowedGroupLabels.includes(group.label))
     .map((group) => ({
       ...group,
-      links: user
-        ? group.links.filter((link) => {
-            const permKey = linkPermissionMap[link.key];
-            return !permKey || Boolean(perms[permKey]);
-          })
-        : group.links,
+      links: group.links.filter(canShowNavLink),
     }))
     .filter((group) => group.links.length > 0);
 
-  // Always render all groups before mount to avoid hydration mismatch.
-  const desktopNavGroups = mounted ? visibleNavGroups : navGroups;
+  const desktopNavGroups = visibleNavGroups;
   const mobileNavGroups = visibleNavGroups;
 
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
