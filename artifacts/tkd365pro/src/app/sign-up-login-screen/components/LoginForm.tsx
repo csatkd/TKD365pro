@@ -395,7 +395,7 @@ export default function LoginForm() {
   return (
     <div suppressHydrationWarning className="relative isolate flex-1 flex flex-col justify-center items-center bg-white px-4 sm:px-8 lg:px-14 xl:px-20 py-8 sm:py-12 overflow-y-auto">
       <img
-        src="/assets/images/taekwondo-front-split-watermark.png"
+        src="/assets/images/taekwondo-dollyo-chagi-watermark.png"
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 right-0 h-full w-[78%] max-w-[620px] object-contain object-center opacity-[0.075] grayscale select-none"
