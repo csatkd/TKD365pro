@@ -40,5 +40,12 @@
     "code": "42501",
     "message": "permission denied for table federation_record_link_audit",
     "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/club-agenda/page.tsx",
+    "table": "club_event_lifecycle_audit",
+    "code": "42501",
+    "message": "permission denied for table club_event_lifecycle_audit",
+    "count": 1
   }
 ]

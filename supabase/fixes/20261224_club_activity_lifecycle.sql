@@ -244,6 +244,7 @@ SET search_path = pg_catalog, public
 AS $$
 DECLARE
   v_event public.club_events%ROWTYPE;
+  v_check_registration_window boolean := false;
 BEGIN
   IF TG_OP = 'UPDATE' AND (
     NEW.event_id IS DISTINCT FROM OLD.event_id
@@ -255,7 +256,15 @@ BEGIN
     RAISE EXCEPTION 'L’activité et l’identité associées à une inscription ne peuvent pas être modifiées.';
   END IF;
 
-  IF NEW.status IN ('inscrit', 'liste_attente') THEN
+  IF TG_OP = 'INSERT' THEN
+    v_check_registration_window := NEW.status IN ('inscrit', 'liste_attente');
+  ELSIF TG_OP = 'UPDATE' THEN
+    v_check_registration_window :=
+      NEW.status IN ('inscrit', 'liste_attente')
+      AND NEW.status IS DISTINCT FROM OLD.status;
+  END IF;
+
+  IF v_check_registration_window THEN
     SELECT * INTO v_event
     FROM public.club_events
     WHERE id = NEW.event_id;

@@ -360,22 +360,30 @@ INSERT INTO public.club_members (club_id, full_name)
 VALUES (:'club_a_id', 'RLS activity direct-write probe') RETURNING id AS activity_probe_member_id \gset
 INSERT INTO public.club_events (
   club_id, created_by, title, event_type, event_status, start_datetime, end_datetime,
-  location, max_participants, registration_open
+  location, max_participants, registration_open, registration_visibility
 )
 VALUES (
   :'club_a_id', :'club_user_a1', 'RLS club activity', 'autre', 'confirme',
-  now() + interval '1 day', now() + interval '2 days', 'RLS test', 1, true
+  now() + interval '1 day', now() + interval '2 days', 'RLS test', 1, true, 'public'
 ) RETURNING id AS club_activity_id \gset
 SELECT set_config('test.club_activity_id', :'club_activity_id', true) AS activity_setting \gset
 INSERT INTO public.club_events (
   club_id, created_by, title, event_type, event_status, start_datetime, end_datetime,
-  location, registration_open
+  location, registration_open, registration_visibility
 )
 VALUES (
   :'club_a_id', :'club_user_a1', 'RLS private club activity', 'autre', 'confirme',
-  now() + interval '1 day', now() + interval '2 days', 'RLS private test', true
+  now() + interval '1 day', now() + interval '2 days', 'RLS private test', true, 'club'
 ) RETURNING id AS private_club_activity_id \gset
 SELECT set_config('test.private_club_activity_id', :'private_club_activity_id', true) AS private_activity_setting \gset
+INSERT INTO public.club_events (
+  club_id, created_by, title, event_type, event_status, start_datetime, end_datetime,
+  location, max_participants, registration_open, registration_visibility
+)
+VALUES (
+  :'club_a_id', :'club_user_a1', 'RLS public guest activity', 'autre', 'confirme',
+  now() + interval '1 day', now() + interval '2 days', 'RLS public test', 2, true, 'public'
+) RETURNING id AS public_activity_id \gset
 INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
 VALUES (:'club_a_id', :'plan_a_id', :'member_a_id', 'RLS-INV-A-' || gen_random_uuid(), current_date) RETURNING id AS invoice_a_id \gset
 INSERT INTO public.club_subscription_invoices (club_id, plan_id, member_id, invoice_number, due_date)
@@ -482,31 +490,28 @@ SELECT CASE WHEN public.cancel_club_event_registration(:'club_activity_id')->>'p
 -- A club account may see its own profile and club dossier, not another user's.
 RESET ROLE;
 SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
-UPDATE public.club_events
-SET event_status = 'confirme', registration_visibility = 'public', max_participants = 2
-WHERE id = :'club_activity_id';
-RESET ROLE;
-SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'club_user_a2', true) AS claim \gset
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|member status RPC returns only the signed-in member registration'
   ELSE 'FAIL|member status RPC returns only the signed-in member registration' END
 FROM public.get_my_public_club_activity_registrations(ARRAY[:'club_activity_id'::uuid]);
+SELECT CASE WHEN public.register_club_event_participant(:'public_activity_id')->>'status' = 'inscrit'
+  THEN 'PASS|active member registers for public club activity'
+  ELSE 'FAIL|active member registers for public club activity' END;
 RESET ROLE;
 SET LOCAL ROLE anon;
 SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|public list includes a confirmed open club activity' ELSE 'FAIL|public list includes a confirmed open club activity' END
-FROM public.get_public_club_activities() WHERE id = :'club_activity_id';
+FROM public.get_public_club_activities() WHERE id = :'public_activity_id';
 SELECT CASE WHEN count(*) = 0 THEN 'PASS|public list hides club-only activities' ELSE 'FAIL|public list hides club-only activities' END
 FROM public.get_public_club_activities() WHERE id = :'private_club_activity_id';
 SELECT CASE WHEN count(*) = 1 THEN 'PASS|public activity details omit participant contact fields' ELSE 'FAIL|public activity details omit participant contact fields' END
 FROM public.get_public_club_activities() activity
-WHERE id = :'club_activity_id'
+WHERE id = :'public_activity_id'
   AND NOT (to_jsonb(activity) ? 'email')
   AND NOT (to_jsonb(activity) ? 'full_name')
   AND NOT (to_jsonb(activity) ? 'phone');
 SELECT public.register_public_club_event_guest(
-  :'club_activity_id', 'RLS public guest A', 'rls-public-guest-a@example.invalid', NULL, NULL
+  :'public_activity_id', 'RLS public guest A', 'rls-public-guest-a@example.invalid', NULL, NULL
 ) AS activity_guest_a_result \gset
 SELECT (:'activity_guest_a_result'::jsonb->>'status') AS activity_guest_a_status \gset
 SELECT (:'activity_guest_a_result'::jsonb->>'cancel_token') AS activity_guest_a_token \gset
@@ -514,18 +519,18 @@ SELECT CASE WHEN :'activity_guest_a_status' = 'inscrit' AND length(:'activity_gu
   THEN 'PASS|public guest receives a confirmed seat and private cancellation token'
   ELSE 'FAIL|public guest receives a confirmed seat and private cancellation token' END;
 SELECT public.register_public_club_event_guest(
-  :'club_activity_id', 'RLS duplicate guest A', 'RLS-PUBLIC-GUEST-A@example.invalid', NULL, NULL
+  :'public_activity_id', 'RLS duplicate guest A', 'RLS-PUBLIC-GUEST-A@example.invalid', NULL, NULL
 ) AS activity_guest_duplicate_result \gset
 SELECT CASE WHEN (:'activity_guest_duplicate_result'::jsonb->>'already_registered') = 'true'
   THEN 'PASS|public guest duplicate email is rejected' ELSE 'FAIL|public guest duplicate email is rejected' END;
 SELECT public.register_public_club_event_guest(
-  :'club_activity_id', 'RLS member duplicate probe', :'activity_member_b_email', NULL, NULL
+  :'public_activity_id', 'RLS member duplicate probe', :'activity_member_b_email', NULL, NULL
 ) AS activity_member_duplicate_result \gset
 SELECT CASE WHEN (:'activity_member_duplicate_result'::jsonb->>'already_registered') = 'true'
   THEN 'PASS|public guest cannot duplicate an active member email'
   ELSE 'FAIL|public guest cannot duplicate an active member email' END;
 SELECT public.register_public_club_event_guest(
-  :'club_activity_id', 'RLS public guest B', 'rls-public-guest-b@example.invalid', NULL, 'Club invité'
+  :'public_activity_id', 'RLS public guest B', 'rls-public-guest-b@example.invalid', NULL, 'Club invité'
 ) AS activity_guest_b_result \gset
 SELECT (:'activity_guest_b_result'::jsonb->>'status') AS activity_guest_b_status \gset
 SELECT (:'activity_guest_b_result'::jsonb->>'cancel_token') AS activity_guest_b_token \gset
@@ -533,21 +538,17 @@ SELECT CASE WHEN :'activity_guest_b_status' = 'liste_attente' AND length(:'activ
   THEN 'PASS|public guests share the activity capacity and waitlist'
   ELSE 'FAIL|public guests share the activity capacity and waitlist' END;
 RESET ROLE;
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
-UPDATE public.club_events SET registration_visibility = 'club' WHERE id = :'club_activity_id';
-RESET ROLE;
 SET LOCAL ROLE anon;
 SELECT set_config('request.jwt.claim.sub', '', true) AS claim \gset
-SELECT CASE WHEN count(*) = 0 THEN 'PASS|switching to club-only hides the activity from the public list'
-  ELSE 'FAIL|switching to club-only hides the activity from the public list' END
-FROM public.get_public_club_activities() WHERE id = :'club_activity_id';
-SELECT CASE WHEN count(*) = 1 THEN 'PASS|guest can still recover cancellation for a private activity'
-  ELSE 'FAIL|guest can still recover cancellation for a private activity' END
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|public activity remains visible after guest registration'
+  ELSE 'FAIL|public activity remains visible after guest registration' END
+FROM public.get_public_club_activities() WHERE id = :'public_activity_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|guest can recover cancellation for their registration'
+  ELSE 'FAIL|guest can recover cancellation for their registration' END
 FROM public.get_public_club_activity_guest_cancellation(
-  :'club_activity_id', :'activity_guest_a_token'
+  :'public_activity_id', :'activity_guest_a_token'
 );
-SELECT public.cancel_public_club_event_guest(:'club_activity_id', :'activity_guest_a_token')
+SELECT public.cancel_public_club_event_guest(:'public_activity_id', :'activity_guest_a_token')
   AS activity_guest_cancel_result \gset
 SELECT CASE WHEN (:'activity_guest_cancel_result'::jsonb->>'promoted_from_waitlist') = 'true'
   THEN 'PASS|guest cancellation promotes the next guest' ELSE 'FAIL|guest cancellation promotes the next guest' END;
@@ -584,7 +585,7 @@ SELECT CASE WHEN count(*) = 1 THEN 'PASS|guest waitlist promotion keeps the conf
   ELSE 'FAIL|guest waitlist promotion keeps the confirmed counter accurate' END
 FROM public.club_events e
 JOIN public.club_event_registrations r ON r.event_id = e.id
-WHERE e.id = :'club_activity_id'
+WHERE e.id = :'public_activity_id'
   AND e.registered_count = 2
   AND r.email = 'rls-public-guest-b@example.invalid'
   AND r.status = 'inscrit'
@@ -593,10 +594,14 @@ WHERE e.id = :'club_activity_id'
   AND r.member_id IS NULL;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
-SELECT CASE WHEN count(*) = 4 THEN 'PASS|club manager reads member and guest activity history' ELSE 'FAIL|club manager reads member and guest activity history' END
+SELECT CASE WHEN count(*) = 2 THEN 'PASS|club manager reads member activity history' ELSE 'FAIL|club manager reads member activity history' END
 FROM public.club_event_registrations WHERE event_id = :'club_activity_id';
-SELECT CASE WHEN count(*) = 1 THEN 'PASS|activity counter tracks member and guest registrations' ELSE 'FAIL|activity counter tracks member and guest registrations' END
-FROM public.club_events WHERE id = :'club_activity_id' AND registered_count = 2;
+SELECT CASE WHEN count(*) = 3 THEN 'PASS|club manager reads guest activity history' ELSE 'FAIL|club manager reads guest activity history' END
+FROM public.club_event_registrations WHERE event_id = :'public_activity_id';
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|member activity counter stays accurate' ELSE 'FAIL|member activity counter stays accurate' END
+FROM public.club_events WHERE id = :'club_activity_id' AND registered_count = 1;
+SELECT CASE WHEN count(*) = 1 THEN 'PASS|guest activity counter stays accurate' ELSE 'FAIL|guest activity counter stays accurate' END
+FROM public.club_events WHERE id = :'public_activity_id' AND registered_count = 2;
 DO $$
 DECLARE
   blocked boolean := false;
@@ -652,11 +657,25 @@ BEGIN
   IF NOT blocked THEN RAISE EXCEPTION 'Club marked attendance before the activity ended'; END IF;
 END $$;
 SELECT 'PASS|attendance cannot be marked before the activity ends';
+SELECT public.transition_club_activity_event(:'club_activity_id', 'close_registrations')
+  AS activity_close_result \gset
+SELECT CASE WHEN (:'activity_close_result'::jsonb->>'registration_open') = 'false'
+  THEN 'PASS|activity registration closes before attendance'
+  ELSE 'FAIL|activity registration closes before attendance' END;
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
 UPDATE public.club_events
-SET event_status = 'termine',
-    start_datetime = now() - interval '1 hour',
+SET start_datetime = now() - interval '1 hour',
     end_datetime = now() - interval '30 minutes'
 WHERE id = :'club_activity_id';
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', :'club_user_a1', true) AS claim \gset
+SELECT public.transition_club_activity_event(:'club_activity_id', 'complete')
+  AS activity_complete_result \gset
+SELECT CASE WHEN (:'activity_complete_result'::jsonb->>'event_status') = 'termine'
+  THEN 'PASS|activity closes after its end time'
+  ELSE 'FAIL|activity closes after its end time' END;
 SELECT CASE WHEN result->>'status' = 'present'
   THEN 'PASS|club manager records attendance after the activity'
   ELSE 'FAIL|club manager records attendance after the activity' END
