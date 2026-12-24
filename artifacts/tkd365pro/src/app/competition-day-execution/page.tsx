@@ -7,6 +7,12 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { Users, CheckCircle2, XCircle, Clock, Search, Trophy, Swords, Star, Zap, RefreshCw, UserCheck, UserX, LayoutGrid, List, CalendarDays, Loader2, Shield, X, Wifi, WifiOff, CloudUpload, AlertTriangle } from 'lucide-react';
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 import {
+  readCompetitionDayAttendanceQueue,
+  writeCompetitionDayAttendanceQueue,
+  type CompetitionDayOfflineAttendanceAction,
+  type CompetitionDayOfflineAttendanceStatus,
+} from '@/lib/competitionDayOfflineAttendance';
+import {
   mapCompetitionDayParticipants,
   mapCompetitionDaySlots,
   mapKyorugiMatches,
@@ -36,22 +42,8 @@ interface Competition {
   city?: string;
 }
 
-type LocalAttendanceStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
-interface LocalAttendanceAction {
-  id: string;
-  userId: string;
-  competitionId: string;
-  participantId: string;
-  source: Participant['registration_source'];
-  discipline: Discipline;
-  status: CheckinStatus;
-  baseExists: boolean;
-  baseStatus: string | null;
-  baseMarkedAt: string | null;
-  createdAt: string;
-  state: LocalAttendanceStatus;
-  errorMessage?: string;
-}
+type LocalAttendanceStatus = CompetitionDayOfflineAttendanceStatus;
+type LocalAttendanceAction = CompetitionDayOfflineAttendanceAction;
 
 interface CompetitionDaySnapshotData {
   competition: Competition;
@@ -60,8 +52,6 @@ interface CompetitionDaySnapshotData {
   scheduledSlots: ScheduledMatchSlot[];
 }
 
-const ATTENDANCE_QUEUE_PREFIX = 'tkd365-competition-day-attendance-v1:';
-const attendanceQueueKey = (userId: string) => `${ATTENDANCE_QUEUE_PREFIX}${encodeURIComponent(userId)}`;
 const newAttendanceActionId = () => (typeof crypto !== 'undefined' && crypto.randomUUID)
   ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
@@ -691,6 +681,7 @@ export default function CompetitionDayExecutionPage() {
   const [snapshotInfo, setSnapshotInfo] = useState<{ savedAt: string; stale: boolean } | null>(null);
   const [dataWarning, setDataWarning] = useState('');
   const [attendanceQueue, setAttendanceQueue] = useState<LocalAttendanceAction[]>([]);
+  const [attendanceQueueStorageError, setAttendanceQueueStorageError] = useState(false);
   const [attendanceSyncing, setAttendanceSyncing] = useState(false);
   const dataRequestId = useRef(0);
 
@@ -708,28 +699,26 @@ export default function CompetitionDayExecutionPage() {
   useEffect(() => {
     if (!user?.id) {
       setAttendanceQueue([]);
+      setAttendanceQueueStorageError(false);
       return;
     }
     try {
-      const raw = localStorage.getItem(attendanceQueueKey(user.id));
-      const parsed = raw ? JSON.parse(raw) : [];
-      setAttendanceQueue(Array.isArray(parsed) ? parsed.filter((item: LocalAttendanceAction) => item?.userId === user.id) : []);
+      setAttendanceQueue(readCompetitionDayAttendanceQueue(user.id));
+      setAttendanceQueueStorageError(false);
     } catch {
+      setAttendanceQueueStorageError(true);
       setDataWarning('La file locale de pointage est illisible; aucune action n’a été supprimée.');
       setAttendanceQueue([]);
     }
   }, [user?.id]);
 
   const persistAttendanceQueue = (queue: LocalAttendanceAction[]) => {
-    if (!user?.id || queue.some(action => action.userId !== user.id)) {
-      throw new Error('La file de pointage ne correspond pas au compte connecté.');
+    if (attendanceQueueStorageError) {
+      throw new Error('La file locale de pointage est illisible et conservée; les nouveaux pointages sont suspendus pour éviter une perte.');
     }
-    try {
-      localStorage.setItem(attendanceQueueKey(user.id), JSON.stringify(queue));
-      setAttendanceQueue(queue);
-    } catch {
-      throw new Error('Le navigateur n’a pas pu conserver le pointage. Libérez de l’espace et réessayez.');
-    }
+    if (!user?.id) throw new Error('Connectez-vous pour conserver le pointage sur cet appareil.');
+    writeCompetitionDayAttendanceQueue(user.id, queue);
+    setAttendanceQueue(queue);
   };
 
   // Load competitions from `competitions` table
@@ -1050,7 +1039,7 @@ export default function CompetitionDayExecutionPage() {
   }, [supabase]);
 
   const syncAttendanceQueue = useCallback(async () => {
-    if (!isOnline || !user?.id || attendanceSyncing || attendanceQueue.every(action => action.state !== 'pending' && action.state !== 'failed')) return;
+    if (!isOnline || !user?.id || attendanceQueueStorageError || attendanceSyncing || attendanceQueue.every(action => action.state !== 'pending' && action.state !== 'failed')) return;
     setAttendanceSyncing(true);
     let updated = [...attendanceQueue];
     let successCount = 0;
@@ -1084,7 +1073,7 @@ export default function CompetitionDayExecutionPage() {
       await loadCompetitionData();
     }
     if (conflicts > 0) toastError(`${conflicts} conflit(s) de pointage conservé(s) pour vérification.`);
-  }, [isOnline, user?.id, attendanceSyncing, attendanceQueue, syncOneAttendanceAction, toastError, toastSuccess, loadCompetitionData]);
+  }, [isOnline, user?.id, attendanceQueueStorageError, attendanceSyncing, attendanceQueue, syncOneAttendanceAction, toastError, toastSuccess, loadCompetitionData]);
 
   useEffect(() => {
     if (isOnline && attendanceQueue.some(action => action.state === 'pending' || action.state === 'failed')) {
@@ -1190,7 +1179,7 @@ export default function CompetitionDayExecutionPage() {
         ? 'La table de présence n’est pas encore installée dans Supabase.'
         : `Impossible d’enregistrer le statut de présence : ${error?.message || 'erreur inconnue'}`);
     }
-  }, [participants, selectedComp, user, isOnline, attendanceQueue, matches, scheduledSlots, syncOneAttendanceAction, toastSuccess, toastError]);
+  }, [participants, selectedComp, user, isOnline, attendanceQueue, attendanceQueueStorageError, matches, scheduledSlots, syncOneAttendanceAction, toastSuccess, toastError]);
 
   const tabs: { key: ActiveTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { key: 'roster', label: 'Roster Participants', icon: <Users size={15} />, count: participants.length },
