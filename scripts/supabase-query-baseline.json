@@ -91,6 +91,27 @@
     "count": 1
   },
   {
+    "file": "artifacts/tkd365pro/src/app/poomsae-judge-assignments/page.tsx",
+    "table": "competitions",
+    "code": "42703",
+    "message": "column competitions.rule_profile_snapshot does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/poomsae-judge-assignments/page.tsx",
+    "table": "poomsae_judge_assignments",
+    "code": "42703",
+    "message": "column poomsae_judge_assignments.panel_size does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-poomsae-scoring/page.tsx",
+    "table": "poomsae_judge_assignments",
+    "code": "42703",
+    "message": "column poomsae_judge_assignments.panel_size does not exist",
+    "count": 1
+  },
+  {
     "file": "artifacts/tkd365pro/src/app/staff-poomsae-scoring/page.tsx",
     "table": "competitions",
     "code": "42703",

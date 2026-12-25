@@ -166,7 +166,6 @@ VALUES
     },
     "judges": {
       "allowedPanelSizes": [5, 7],
-      "implementedPanelSizes": [5],
       "dropHighest": 1,
       "dropLowest": 1,
       "trimEachComponentSeparately": true

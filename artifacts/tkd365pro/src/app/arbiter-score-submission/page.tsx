@@ -1460,7 +1460,7 @@ export default function ArbiterScoreSubmissionPage() {
   const handlePoomsaeSubmit = async (_scores: PoomsaeAthleteScore[]): Promise<boolean> => {
     addToast({
       type: 'error',
-      message: 'La notation Poomsae doit passer par les cinq juges affectés. Ouverture de la saisie officielle.',
+      message: 'La notation Poomsae doit passer par le jury officiel affecté de 5 ou 7 juges. Ouverture de la saisie officielle.',
     });
     window.location.assign('/staff-poomsae-scoring');
     return false;
@@ -1698,7 +1698,7 @@ export default function ArbiterScoreSubmissionPage() {
                           </p>
                           {isOfficialPoomsaeDraft && (
                             <p className="mt-1 text-xs text-blue-700">
-                              Brouillon de la notation officielle Poomsae à cinq juges.
+                              Brouillon de la notation officielle Poomsae à 5 ou 7 juges.
                             </p>
                           )}
                           {!isOfficialPoomsaeDraft && selectedComp === draft.competitionId && !loading && !activeSlot && (

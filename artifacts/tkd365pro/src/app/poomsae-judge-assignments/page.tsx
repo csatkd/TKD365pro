@@ -10,13 +10,14 @@ import type { FederationRole } from '@/contexts/AuthContext';
 
 type CompetitionOption = { id: string; name: string };
 type RefereeOption = { id: string; full_name: string | null; email: string | null };
-type Assignment = { judge_number: number; judge_id: string; tatami_label: string };
+type PanelSize = 5 | 7;
+type Assignment = { judge_number: number; judge_id: string; tatami_label: string; panel_size: PanelSize };
 
 const MANAGER_ROLES: FederationRole[] = ['federation', 'ligue'];
-const JUDGE_SLOTS = [1, 2, 3, 4, 5];
+const judgeSlots = (panelSize: PanelSize) => Array.from({ length: panelSize }, (_, index) => index + 1);
 
-function emptySlots(): Record<number, string> {
-  return Object.fromEntries(JUDGE_SLOTS.map((slot) => [slot, '']));
+function emptySlots(panelSize: PanelSize = 5): Record<number, string> {
+  return Object.fromEntries(judgeSlots(panelSize).map((slot) => [slot, '']));
 }
 
 export default function PoomsaeJudgeAssignmentsPage() {
@@ -28,7 +29,10 @@ export default function PoomsaeJudgeAssignmentsPage() {
   const [tatamis, setTatamis] = useState<string[]>([]);
   const [selectedCompetition, setSelectedCompetition] = useState('');
   const [selectedTatami, setSelectedTatami] = useState('');
-  const [slots, setSlots] = useState<Record<number, string>>(emptySlots);
+  const [panelSize, setPanelSize] = useState<PanelSize>(5);
+  const [allowedPanelSizes, setAllowedPanelSizes] = useState<PanelSize[]>([5]);
+  const [ruleProfileError, setRuleProfileError] = useState('');
+  const [slots, setSlots] = useState<Record<number, string>>(() => emptySlots(5));
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -55,10 +59,45 @@ export default function PoomsaeJudgeAssignmentsPage() {
   }, [isAuthorized]);
 
   useEffect(() => {
+    if (!selectedCompetition) {
+      setAllowedPanelSizes([5]);
+      setRuleProfileError('');
+      return;
+    }
+    let cancelled = false;
+    setAllowedPanelSizes([5]);
+    setPanelSize(5);
+    setRuleProfileError('');
+    void (async () => {
+      const { data, error } = await supabase
+        .from('competitions')
+        .select('rule_profile_snapshot')
+        .eq('id', selectedCompetition)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) {
+        setRuleProfileError('Le profil WT n’a pas pu être vérifié. Seul le jury de cinq juges reste disponible.');
+        return;
+      }
+      const snapshot = data?.rule_profile_snapshot as {
+        provider?: string;
+        discipline?: string;
+        rules?: { judges?: { allowedPanelSizes?: number[] } };
+      } | null;
+      const supportsSeven = snapshot?.provider === 'World Taekwondo'
+        && snapshot.discipline === 'Poomsae'
+        && snapshot.rules?.judges?.allowedPanelSizes?.includes(7);
+      setAllowedPanelSizes(supportsSeven ? [5, 7] : [5]);
+    })();
+    return () => { cancelled = true; };
+  }, [selectedCompetition]);
+
+  useEffect(() => {
     if (!isAuthorized || !selectedCompetition) {
       setTatamis([]);
       setSelectedTatami('');
-      setSlots(emptySlots());
+      setPanelSize(5);
+      setSlots(emptySlots(5));
       return;
     }
     let cancelled = false;
@@ -107,58 +146,67 @@ export default function PoomsaeJudgeAssignmentsPage() {
 
   const loadAssignments = useCallback(async () => {
     if (!selectedCompetition || !selectedTatami) {
-      setSlots(emptySlots());
+      setSlots(emptySlots(panelSize));
       return;
     }
     const { data, error } = await supabase
       .from('poomsae_judge_assignments')
-      .select('judge_number, judge_id, tatami_label')
+      .select('judge_number, judge_id, tatami_label, panel_size')
       .eq('competition_id', selectedCompetition)
       .eq('tatami_label', selectedTatami)
       .order('judge_number');
     if (error) {
       addToast(error.message || 'Impossible de charger les affectations', 'error');
-      setSlots(emptySlots());
+      setSlots(emptySlots(panelSize));
       return;
     }
-    const next = emptySlots();
-    for (const assignment of (data || []) as Assignment[]) {
+    const assignments = (data || []) as Assignment[];
+    const savedPanelSize = assignments[0]?.panel_size;
+    const activePanelSize: PanelSize = savedPanelSize === 7 ? 7 : 5;
+    if (assignments.length) setPanelSize(activePanelSize);
+    const next = emptySlots(assignments.length ? activePanelSize : panelSize);
+    for (const assignment of assignments) {
       next[assignment.judge_number] = assignment.judge_id;
     }
     setSlots(next);
-  }, [selectedCompetition, selectedTatami]);
+  }, [selectedCompetition, selectedTatami, panelSize]);
 
   useEffect(() => { void loadAssignments(); }, [loadAssignments]);
 
-  const assignedIds = useMemo(
-    () => JUDGE_SLOTS.map((slot) => slots[slot]).filter(Boolean),
-    [slots],
-  );
+  const activeSlots = useMemo(() => judgeSlots(panelSize), [panelSize]);
+  const assignedIds = useMemo(() => activeSlots.map((slot) => slots[slot]).filter(Boolean), [activeSlots, slots]);
+  const panelAllowed = allowedPanelSizes.includes(panelSize);
   const canSave = Boolean(
     selectedCompetition &&
     selectedTatami &&
-    JUDGE_SLOTS.every((slot) => slots[slot]) &&
-    new Set(assignedIds).size === JUDGE_SLOTS.length,
+    panelAllowed &&
+    activeSlots.every((slot) => slots[slot]) &&
+    new Set(assignedIds).size === activeSlots.length,
   );
 
   const saveAssignments = async () => {
+    if (!panelAllowed) {
+      addToast('Le profil de cette compétition ne permet pas un jury de cette taille.', 'error');
+      return;
+    }
     if (!canSave) {
-      addToast('Affectez cinq arbitres actifs différents avant d’enregistrer.', 'error');
+      addToast(`Affectez ${panelSize} arbitres actifs différents avant d’enregistrer.`, 'error');
       return;
     }
     setSaving(true);
     try {
-      const assignments = JUDGE_SLOTS.map((judge_number) => ({
+      const assignments = activeSlots.map((judge_number) => ({
         judge_number,
         judge_id: slots[judge_number],
       }));
       const { error } = await supabase.rpc('save_poomsae_judge_panel', {
         p_competition_id: selectedCompetition,
         p_tatami_label: selectedTatami,
+        p_panel_size: panelSize,
         p_assignments: assignments,
       });
       if (error) throw error;
-      addToast('Les cinq affectations officielles ont été enregistrées.', 'success');
+      addToast(`Les ${panelSize} affectations officielles ont été enregistrées.`, 'success');
       await loadAssignments();
     } catch (error) {
       addToast(error instanceof Error ? error.message : 'Échec de l’enregistrement des affectations', 'error');
@@ -191,7 +239,7 @@ export default function PoomsaeJudgeAssignmentsPage() {
             <div>
               <h1 className="text-xl font-bold text-slate-900">Affectations officielles — Poomsae</h1>
               <p className="mt-1 text-sm text-slate-600">
-                Affectez les cinq places de juge par compétition et par tatami.
+                Choisissez un jury de cinq ou sept juges, puis affectez chaque place par compétition et par tatami.
               </p>
             </div>
           </div>
@@ -230,6 +278,35 @@ export default function PoomsaeJudgeAssignmentsPage() {
             </label>
           </div>
 
+          <label className="block max-w-xs">
+            <span className="mb-2 block text-sm font-semibold text-slate-700">Taille officielle du jury WT</span>
+            <select
+              value={panelSize}
+              onChange={(event) => {
+                const nextSize = Number(event.target.value) as PanelSize;
+                if (!allowedPanelSizes.includes(nextSize)) return;
+                setPanelSize(nextSize);
+                setSlots((current) => Object.fromEntries(
+                  judgeSlots(nextSize).map((slot) => [slot, current[slot] || '']),
+                ));
+              }}
+              disabled={!selectedTatami || loading || saving}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm disabled:bg-slate-100"
+              data-testid="select-poomsae-panel-size"
+            >
+              <option value={5}>5 juges</option>
+              {allowedPanelSizes.includes(7) && <option value={7}>7 juges</option>}
+              {panelSize === 7 && !allowedPanelSizes.includes(7) && (
+                <option value={7} disabled>7 juges — profil à vérifier</option>
+              )}
+            </select>
+          </label>
+          {ruleProfileError && (
+            <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              {ruleProfileError}
+            </p>
+          )}
+
           {!loading && selectedCompetition && tatamis.length === 0 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
               Aucun tatami n’est défini. Générez ou planifiez d’abord les appariements Poomsae.
@@ -237,7 +314,7 @@ export default function PoomsaeJudgeAssignmentsPage() {
           )}
 
           <div className="space-y-3">
-            {JUDGE_SLOTS.map((slot) => (
+            {activeSlots.map((slot) => (
               <label key={slot} className="grid items-center gap-2 sm:grid-cols-[130px_1fr]">
                 <span className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                   <Users size={15} className="text-slate-400" />
@@ -251,7 +328,7 @@ export default function PoomsaeJudgeAssignmentsPage() {
                 >
                   <option value="">Sélectionner un arbitre actif</option>
                   {referees.map((referee) => {
-                    const usedInAnotherSlot = JUDGE_SLOTS.some(
+                    const usedInAnotherSlot = activeSlots.some(
                       (otherSlot) => otherSlot !== slot && slots[otherSlot] === referee.id,
                     );
                     return (
@@ -268,7 +345,7 @@ export default function PoomsaeJudgeAssignmentsPage() {
           <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="flex items-center gap-2 text-xs text-slate-500">
               <CheckCircle2 size={15} className="text-emerald-600" />
-              Les affectations sont verrouillées dès la première note saisie.
+              Le jury comprend {panelSize} juges. Les affectations sont verrouillées dès la première note saisie.
             </p>
             <button
               type="button"
@@ -277,7 +354,7 @@ export default function PoomsaeJudgeAssignmentsPage() {
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-              Enregistrer les cinq juges
+              Enregistrer les {panelSize} juges
             </button>
           </div>
         </section>

@@ -729,7 +729,7 @@ export default function PoomsaeFinalResultsPage() {
                   <p className="text-sm font-600 text-yellow-800">Avant de préparer le brouillon</p>
                   <ul className="text-xs text-yellow-700 mt-1 space-y-0.5 list-disc list-inside">
                     <li>Chaque juge doit être officiellement affecté au tatami</li>
-                    <li>Tous les tours attendus doivent avoir cinq notes finalisées</li>
+                    <li>Tous les tours attendus doivent avoir toutes les notes du jury officiel de 5 ou 7 juges finalisées</li>
                     <li>Les égalités doivent être départagées selon le règlement officiel</li>
                     <li>Confirmez le niveau de difficulté de la compétition</li>
                     <li>La publication définitive reste réservée au cycle signé par le directeur</li>

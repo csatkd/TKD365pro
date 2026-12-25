@@ -41,7 +41,6 @@ export interface PoomsaeRuleSet {
   }>;
   judges: {
     allowedPanelSizes: number[];
-    implementedPanelSizes: number[];
     dropHighest: number;
     dropLowest: number;
     trimEachComponentSeparately: boolean;
@@ -141,7 +140,6 @@ export const WT_RULE_PROFILE_SEEDS: Omit<RuleProfileRecord, 'id' | 'last_checked
       },
       judges: {
         allowedPanelSizes: [5, 7],
-        implementedPanelSizes: [5],
         dropHighest: 1,
         dropLowest: 1,
         trimEachComponentSeparately: true,

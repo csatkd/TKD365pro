@@ -55,6 +55,7 @@ interface PoomsaeScoreDraftValue {
   assignment: {
     judgeNumber: number | null;
     tatamiLabel: string | null;
+    panelSize: number | null;
   };
 }
 
@@ -78,6 +79,7 @@ interface SavedScore {
 interface JudgeAssignment {
   judge_number: number;
   tatami_label: string;
+  panel_size: 5 | 7;
 }
 
 interface PoomsaePairingAssignment {
@@ -311,6 +313,10 @@ export default function StaffPoomsaeScoringPage() {
     () => judgeAssignments.find(assignment => assignment.tatami_label === selectedTatami)?.judge_number ?? null,
     [judgeAssignments, selectedTatami],
   );
+  const assignedPanelSize = useMemo(
+    () => judgeAssignments.find(assignment => assignment.tatami_label === selectedTatami)?.panel_size ?? null,
+    [judgeAssignments, selectedTatami],
+  );
   const scoreDraftScope = useMemo<ScoreDraftScope | null>(() => {
     if (!user?.id || !selectedCompId || !selectedRegId || !selectedReg) {
       return null;
@@ -318,7 +324,7 @@ export default function StaffPoomsaeScoringPage() {
     return {
       userId: user.id,
       competitionId: selectedCompId,
-      slotId: `poomsae:${selectedRegId}:round:${activeRound}`,
+      slotId: `poomsae:${selectedRegId}:round:${activeRound}:panel:${assignedPanelSize ?? 'unknown'}`,
       discipline: 'poomsae',
       tatamiNumber: null,
       tatamiLabel: selectedTatami || null,
@@ -327,7 +333,7 @@ export default function StaffPoomsaeScoringPage() {
       roundName: ROUNDS.find(round => round.number === activeRound)?.label || `Tour ${activeRound}`,
       matchId: selectedRegId,
     };
-  }, [user?.id, selectedCompId, selectedRegId, selectedReg, selectedTatami, assignedJudgeNumber, activeRound]);
+  }, [user?.id, selectedCompId, selectedRegId, selectedReg, selectedTatami, assignedJudgeNumber, assignedPanelSize, activeRound]);
   const scoreContextKey = scoreDraftScope
     ? JSON.stringify([
         scoreDraftScope.userId,
@@ -352,9 +358,10 @@ export default function StaffPoomsaeScoringPage() {
       assignment: draftOriginAssignment ?? {
         judgeNumber: assignedJudgeNumber,
         tatamiLabel: selectedTatami || null,
+        panelSize: assignedPanelSize,
       },
     }),
-    [score, scoreBaselineUpdatedAt, draftOriginAssignment, assignedJudgeNumber, selectedTatami],
+    [score, scoreBaselineUpdatedAt, draftOriginAssignment, assignedJudgeNumber, selectedTatami, assignedPanelSize],
   );
   const scoreDraft = useScoreDraft(scoreDraftScope, scoreDraftValue, hasUnsavedScore);
   useUnsavedWork(
@@ -371,6 +378,7 @@ export default function StaffPoomsaeScoringPage() {
     && (
       draftOriginAssignment?.judgeNumber !== assignedJudgeNumber
       || draftOriginAssignment?.tatamiLabel !== (selectedTatami || null)
+      || draftOriginAssignment?.panelSize !== assignedPanelSize
     );
   const scoreDraftConflict = serverScoreConflict || assignmentConflict;
   const scoreInputDisabled = scoreDraft.recovery.status === 'available'
@@ -382,6 +390,7 @@ export default function StaffPoomsaeScoringPage() {
       setDraftOriginAssignment({
         judgeNumber: assignedJudgeNumber,
         tatamiLabel: selectedTatami || null,
+        panelSize: assignedPanelSize,
       });
     }
     setScore(updater);
@@ -452,7 +461,7 @@ export default function StaffPoomsaeScoringPage() {
           .order('athlete_name'),
         supabase
           .from('poomsae_judge_assignments')
-          .select('judge_number, tatami_label')
+          .select('judge_number, tatami_label, panel_size')
           .eq('competition_id', selectedCompId)
           .eq('judge_id', user.id),
         supabase
@@ -1081,9 +1090,9 @@ export default function StaffPoomsaeScoringPage() {
                         <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900" data-testid="status-poomsae-rule-profile">
                           Profil WT {selectedPerformance === 'freestyle' ? 'freestyle' : 'reconnu'} · {ruleSnapshot.version} · effet {new Date(`${ruleSnapshot.effectiveOn}T00:00:00`).toLocaleDateString('fr-FR')}
                         </div>
-                        {poomsaeRules && !poomsaeRules.judges.implementedPanelSizes.includes(7) && (
-                          <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" data-testid="notice-poomsae-seven-judge-gap">
-                            WT autorise un jury de 5 ou 7 juges. Cette application gère actuellement un jury de 5; sélectionnez 5 juges pour ce profil.
+                        {poomsaeRules && (
+                          <div role="note" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900" data-testid="notice-poomsae-panel-size">
+                            Le calcul officiel prend en charge les jurys de 5 ou 7 juges. Affectation actuelle : {assignedPanelSize ?? 'non définie'} juge(s).
                           </div>
                         )}
                       </div>

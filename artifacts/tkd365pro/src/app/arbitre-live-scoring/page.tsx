@@ -1528,7 +1528,7 @@ export default function ArbitreLiveScoringPage() {
     submitOrQueue('kyorugi', state, 1, 'Résultat Kyorugi soumis avec succès');
 
   const handlePoomsaeSubmit = (_scores: PoomsaeScore[]) => {
-    showToast('La notation Poomsae utilise les cinq juges affectés et les inscriptions approuvées. Ouverture du parcours officiel.', 'error');
+    showToast('La notation Poomsae utilise le jury officiel de 5 ou 7 juges affectés et les inscriptions approuvées. Ouverture du parcours officiel.', 'error');
     window.location.assign('/staff-poomsae-scoring');
   };
 

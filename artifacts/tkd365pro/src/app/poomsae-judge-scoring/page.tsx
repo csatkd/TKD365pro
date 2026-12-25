@@ -148,9 +148,16 @@ function DifficultySelector({ value, onChange, disabled }: { value: number; onCh
   );
 }
 
-function computeAggregate(scores: JudgeScore[], roundNumber: number, roundLabel: string, regId: string): RoundAggregate {
+function computeAggregate(
+  scores: JudgeScore[],
+  roundNumber: number,
+  roundLabel: string,
+  regId: string,
+  expectedPanelSize: 5 | 7 = 5,
+): RoundAggregate {
   const roundScores = scores.filter(s => s.round_number === roundNumber);
   const n = roundScores.length;
+  const panelComplete = n === expectedPanelSize && roundScores.every(score => score.is_locked);
   if (n === 0) return {
     registration_id: regId, round_number: roundNumber, round_label: roundLabel,
     judges_count: 0, raw_accuracy_sum: 0, raw_presentation_sum: 0,
@@ -166,8 +173,10 @@ function computeAggregate(scores: JudgeScore[], roundNumber: number, roundLabel:
   const techScores = roundScores.map(s => s.technique_quality).sort((a, b) => a - b);
   const deductions = roundScores.reduce((sum, s) => sum + s.deductions, 0);
 
-  // WT standard: drop highest + lowest if 5 judges
-  const trim = (arr: number[]) => n >= 5 ? arr.slice(1, -1).reduce((s, v) => s + v, 0) : arr.reduce((s, v) => s + v, 0);
+  // Official panels trim one high and one low score from each component.
+  const trim = (arr: number[]) => panelComplete
+    ? arr.slice(1, -1).reduce((s, v) => s + v, 0)
+    : arr.reduce((s, v) => s + v, 0);
 
   const trimmedAcc = trim(accScores);
   const trimmedPres = trim(presScores);
@@ -189,7 +198,7 @@ function computeAggregate(scores: JudgeScore[], roundNumber: number, roundLabel:
     trimmed_difficulty: parseFloat(trimmedDiff.toFixed(2)),
     trimmed_technique: parseFloat(trimmedTech.toFixed(2)),
     round_total: Math.max(0, total),
-    is_finalized: roundScores.every(s => s.is_locked),
+    is_finalized: panelComplete,
   };
 }
 

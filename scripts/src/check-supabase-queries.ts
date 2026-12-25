@@ -23,8 +23,9 @@
  * responsable de l’événement). Elles sont affichées
  * mais ne font pas échouer le contrôle ; seule une NOUVELLE erreur donne le code
  * de sortie 1. Ne pas accorder l'accès anonyme pour faire disparaître un refus
- * d'accès intentionnel, et les colonnes/tables du profil WT versionné restent
- * attendues jusqu'à l'application de leur correction SQL dédiée. Les lignes ne
+ * d'accès intentionnel, et les colonnes/tables des profils WT versionnés et des
+ * jurys Poomsae à sept restent attendues jusqu'à l'application de leurs corrections SQL.
+ * Les lignes ne
  * font pas partie de la clé (fichier + table + code + message), pour que déplacer
  * du code ne casse pas la comparaison.
  *   --update-baseline : réécrit la liste avec les erreurs actuelles

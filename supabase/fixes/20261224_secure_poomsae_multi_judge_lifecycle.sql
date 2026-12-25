@@ -1,4 +1,5 @@
--- Prepare only: apply to a dedicated Supabase development project after review.
+-- Prepare only: apply the WT rule-profile migration first, then this lifecycle migration.
+-- Use only the intended Supabase project after review.
 -- Poomsae scores use assigned judges, server-derived aggregates, and the
 -- director-signed workflow publication gate.
 
@@ -25,6 +26,15 @@ BEGIN
   IF to_regprocedure('public.refresh_club_medal_leaderboard_unchecked(uuid)') IS NULL
      OR to_regprocedure('public.is_staff_user()') IS NULL THEN
     RAISE EXCEPTION 'Poomsae lifecycle preflight failed: secure club-ranking helpers are missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'competitions'
+      AND column_name = 'rule_profile_snapshot'
+  ) THEN
+    RAISE EXCEPTION 'Poomsae lifecycle preflight failed: apply the WT competition rule profile migration first';
   END IF;
 END;
 $preflight$;
@@ -85,15 +95,37 @@ CREATE TABLE IF NOT EXISTS public.poomsae_judge_assignments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   competition_id uuid NOT NULL REFERENCES public.competitions(id) ON DELETE CASCADE,
   tatami_label text NOT NULL CHECK (btrim(tatami_label) <> ''),
-  judge_number integer NOT NULL CHECK (judge_number BETWEEN 1 AND 5),
+  judge_number integer NOT NULL,
+  panel_size integer NOT NULL DEFAULT 5,
   judge_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE CASCADE,
   assigned_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL,
   assigned_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT poomsae_judge_assignments_panel_and_number_check
+    CHECK (panel_size IN (5, 7) AND judge_number BETWEEN 1 AND panel_size),
   CONSTRAINT poomsae_judge_assignments_slot_unique
     UNIQUE (competition_id, tatami_label, judge_number),
   CONSTRAINT poomsae_judge_assignments_user_unique
     UNIQUE (competition_id, tatami_label, judge_id)
 );
+
+ALTER TABLE public.poomsae_judge_assignments
+  ADD COLUMN IF NOT EXISTS panel_size integer;
+
+UPDATE public.poomsae_judge_assignments
+SET panel_size = 5
+WHERE panel_size IS NULL;
+
+ALTER TABLE public.poomsae_judge_assignments
+  ALTER COLUMN panel_size SET DEFAULT 5,
+  ALTER COLUMN panel_size SET NOT NULL;
+
+ALTER TABLE public.poomsae_judge_assignments
+  DROP CONSTRAINT IF EXISTS poomsae_judge_assignments_judge_number_check,
+  DROP CONSTRAINT IF EXISTS poomsae_judge_assignments_panel_and_number_check;
+
+ALTER TABLE public.poomsae_judge_assignments
+  ADD CONSTRAINT poomsae_judge_assignments_panel_and_number_check
+  CHECK (panel_size IN (5, 7) AND judge_number BETWEEN 1 AND panel_size);
 
 CREATE INDEX IF NOT EXISTS idx_poomsae_judge_assignments_judge
   ON public.poomsae_judge_assignments (judge_id, competition_id);
@@ -158,6 +190,7 @@ CREATE POLICY poomsae_judge_assignments_delete_guard
 CREATE OR REPLACE FUNCTION public.save_poomsae_judge_panel(
   p_competition_id uuid,
   p_tatami_label text,
+  p_panel_size integer,
   p_assignments jsonb
 )
 RETURNS jsonb
@@ -171,6 +204,10 @@ DECLARE
   v_invalid_judges integer;
   v_has_scores boolean;
   v_phase text;
+  v_min_judge_number integer;
+  v_max_judge_number integer;
+  v_discipline text;
+  v_rule_snapshot jsonb;
 BEGIN
   IF NOT public.can_manage_poomsae_judge_assignments() THEN
     RAISE EXCEPTION 'Seuls la Fédération, les ligues et les superadmins peuvent affecter les juges Poomsae'
@@ -186,23 +223,48 @@ BEGIN
   IF v_phase IS NULL OR v_phase NOT IN ('draws', 'tatami', 'scoring') THEN
     RAISE EXCEPTION 'Les affectations de juges sont permises pendant la préparation ou la saisie des scores';
   END IF;
-  IF p_assignments IS NULL OR jsonb_typeof(p_assignments) IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'Le tableau Poomsae doit contenir exactement cinq juges';
+  IF p_panel_size IS NULL OR p_panel_size NOT IN (5, 7) THEN
+    RAISE EXCEPTION 'Un jury Poomsae doit compter 5 ou 7 juges';
   END IF;
-  IF jsonb_array_length(p_assignments) <> 5 THEN
-    RAISE EXCEPTION 'Le tableau Poomsae doit contenir exactement cinq juges';
+  SELECT comp_type::text, rule_profile_snapshot
+    INTO v_discipline, v_rule_snapshot
+  FROM public.competitions
+  WHERE id = p_competition_id
+  FOR SHARE;
+  IF NOT FOUND OR v_discipline IS DISTINCT FROM 'Poomsae' THEN
+    RAISE EXCEPTION 'Cette affectation est réservée à une compétition Poomsae';
+  END IF;
+  IF p_panel_size = 7 AND (
+    v_rule_snapshot->>'provider' IS DISTINCT FROM 'World Taekwondo'
+    OR v_rule_snapshot->>'discipline' IS DISTINCT FROM 'Poomsae'
+    OR NOT EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements_text(
+        COALESCE(v_rule_snapshot #> '{rules,judges,allowedPanelSizes}', '[]'::jsonb)
+      ) AS sizes(panel_size)
+      WHERE sizes.panel_size = '7'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Sept juges sont permis uniquement si le profil WT associé à cette compétition les autorise';
+  END IF;
+  IF p_assignments IS NULL OR jsonb_typeof(p_assignments) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Le tableau Poomsae doit contenir exactement % juges', p_panel_size;
+  END IF;
+  IF jsonb_array_length(p_assignments) <> p_panel_size THEN
+    RAISE EXCEPTION 'Le tableau Poomsae doit contenir exactement % juges', p_panel_size;
   END IF;
 
-  SELECT count(*), count(DISTINCT x.judge_number)
-    INTO v_expected, v_distinct_judges
+  SELECT count(*), count(DISTINCT x.judge_number), min(x.judge_number), max(x.judge_number)
+    INTO v_expected, v_distinct_judges, v_min_judge_number, v_max_judge_number
   FROM jsonb_to_recordset(p_assignments) AS x(judge_number integer, judge_id uuid);
-  IF v_expected <> 5 OR v_distinct_judges <> 5
+  IF v_expected <> p_panel_size OR v_distinct_judges <> p_panel_size
+     OR v_min_judge_number <> 1 OR v_max_judge_number <> p_panel_size
      OR EXISTS (
        SELECT 1
        FROM jsonb_to_recordset(p_assignments) AS x(judge_number integer, judge_id uuid)
-       WHERE x.judge_number NOT BETWEEN 1 AND 5 OR x.judge_id IS NULL
+        WHERE x.judge_number NOT BETWEEN 1 AND p_panel_size OR x.judge_id IS NULL
      ) THEN
-    RAISE EXCEPTION 'Les cinq places doivent être uniques et associées à un juge';
+    RAISE EXCEPTION 'Les % places doivent être numérotées sans trou et associées à un juge', p_panel_size;
   END IF;
 
   SELECT count(*) INTO v_distinct_judges
@@ -210,7 +272,7 @@ BEGIN
     SELECT DISTINCT x.judge_id
     FROM jsonb_to_recordset(p_assignments) AS x(judge_number integer, judge_id uuid)
   ) AS assigned;
-  IF v_distinct_judges <> 5 THEN
+  IF v_distinct_judges <> p_panel_size THEN
     RAISE EXCEPTION 'Un juge ne peut occuper qu’une seule place sur le même tatami';
   END IF;
 
@@ -252,11 +314,12 @@ BEGIN
     AND tatami_label = btrim(p_tatami_label);
 
   INSERT INTO public.poomsae_judge_assignments
-    (competition_id, tatami_label, judge_number, judge_id, assigned_by)
+    (competition_id, tatami_label, judge_number, panel_size, judge_id, assigned_by)
   SELECT
     p_competition_id,
     btrim(p_tatami_label),
     x.judge_number,
+    p_panel_size,
     x.judge_id,
     auth.uid()
   FROM jsonb_to_recordset(p_assignments) AS x(judge_number integer, judge_id uuid);
@@ -264,7 +327,33 @@ BEGIN
   RETURN jsonb_build_object(
     'competition_id', p_competition_id,
     'tatami_label', btrim(p_tatami_label),
-    'judge_count', 5
+    'judge_count', p_panel_size
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.save_poomsae_judge_panel(
+  p_competition_id uuid,
+  p_tatami_label text,
+  p_assignments jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $function$
+BEGIN
+  IF p_assignments IS NULL OR jsonb_typeof(p_assignments) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Le tableau Poomsae doit être une liste de cinq ou sept juges';
+  END IF;
+  RETURN public.save_poomsae_judge_panel(
+    p_competition_id,
+    p_tatami_label,
+    jsonb_array_length(p_assignments),
+    p_assignments
   );
 END;
 $function$;
@@ -546,7 +635,7 @@ BEGIN
     AND a.round_number = NEW.round_number;
 
   IF v_finalized1 IS DISTINCT FROM true OR v_finalized2 IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'Les deux agrégats officiels à cinq juges doivent être finalisés avant de terminer l’appariement';
+    RAISE EXCEPTION 'Les agrégats du jury officiel doivent être finalisés avant de terminer l’appariement';
   END IF;
 
   v_expected_winner := CASE
@@ -856,7 +945,7 @@ BEGIN
       AND a.round_number = NEW.round_number
       AND a.is_finalized = true
   ) THEN
-    RAISE EXCEPTION 'Les cinq notes de ce passage sont finalisées et verrouillées';
+    RAISE EXCEPTION 'Les notes du jury officiel de ce passage sont finalisées et verrouillées';
   END IF;
 
   IF TG_OP = 'UPDATE'
@@ -896,6 +985,10 @@ DECLARE
   v_competition_id uuid;
   v_round_number integer;
   v_round_label text;
+  v_expected_panel integer;
+  v_assigned_judges integer;
+  v_min_panel_size integer;
+  v_max_panel_size integer;
   v_judges integer;
   v_accuracy numeric[];
   v_presentation numeric[];
@@ -924,6 +1017,26 @@ BEGIN
   END IF;
 
   SELECT
+    count(DISTINCT assignment.judge_number)::integer,
+    min(assignment.panel_size),
+    max(assignment.panel_size)
+  INTO v_assigned_judges, v_min_panel_size, v_max_panel_size
+  FROM public.poomsae_match_pairings AS pairing
+  JOIN public.poomsae_judge_assignments AS assignment
+    ON assignment.competition_id = pairing.competition_id
+   AND assignment.tatami_label = btrim(pairing.tatami)
+  WHERE pairing.competition_id = v_competition_id
+    AND pairing.round_number = v_round_number
+    AND (pairing.athlete1_registration_id = v_registration_id
+      OR pairing.athlete2_registration_id = v_registration_id);
+
+  IF v_min_panel_size = v_max_panel_size
+     AND v_min_panel_size IN (5, 7)
+     AND v_assigned_judges = v_min_panel_size THEN
+    v_expected_panel := v_min_panel_size;
+  END IF;
+
+  SELECT
     count(*)::integer,
     array_agg(s.score_accuracy ORDER BY s.score_accuracy),
     array_agg(s.score_presentation ORDER BY s.score_presentation),
@@ -944,17 +1057,23 @@ BEGIN
     AND s.round_number = v_round_number
     AND s.entered_by IS NOT NULL;
 
-  v_finalized := v_judges = 5
-    AND cardinality(v_accuracy) = 5
-    AND cardinality(v_presentation) = 5
-    AND cardinality(v_difficulty) = 5
-    AND cardinality(v_technique) = 5;
+  v_finalized := COALESCE(v_expected_panel IN (5, 7), false)
+    AND v_judges = v_expected_panel
+    AND cardinality(v_accuracy) = v_expected_panel
+    AND cardinality(v_presentation) = v_expected_panel
+    AND cardinality(v_difficulty) = v_expected_panel
+    AND cardinality(v_technique) = v_expected_panel;
 
-  IF v_finalized THEN
+  IF v_finalized AND v_expected_panel = 5 THEN
     v_trimmed_accuracy := v_accuracy[2] + v_accuracy[3] + v_accuracy[4];
     v_trimmed_presentation := v_presentation[2] + v_presentation[3] + v_presentation[4];
     v_trimmed_difficulty := v_difficulty[2] + v_difficulty[3] + v_difficulty[4];
     v_trimmed_technique := v_technique[2] + v_technique[3] + v_technique[4];
+  ELSIF v_finalized AND v_expected_panel = 7 THEN
+    v_trimmed_accuracy := v_accuracy[2] + v_accuracy[3] + v_accuracy[4] + v_accuracy[5] + v_accuracy[6];
+    v_trimmed_presentation := v_presentation[2] + v_presentation[3] + v_presentation[4] + v_presentation[5] + v_presentation[6];
+    v_trimmed_difficulty := v_difficulty[2] + v_difficulty[3] + v_difficulty[4] + v_difficulty[5] + v_difficulty[6];
+    v_trimmed_technique := v_technique[2] + v_technique[3] + v_technique[4] + v_technique[5] + v_technique[6];
   ELSE
     v_trimmed_accuracy := v_accuracy_sum;
     v_trimmed_presentation := v_presentation_sum;
