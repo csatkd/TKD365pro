@@ -245,6 +245,66 @@ test("a later publication retries only failed email delivery", async () => {
   assert.equal(supabase.tables.notifications.length, 1);
 });
 
+test("a medal summary marker does not block retrying only failed club emails", async () => {
+  const callsByEmail = new Map();
+  let recovered = false;
+  const supabase = makeFakeSupabase(async (_functionName, { body }) => {
+    const email = body.recipientEmail;
+    callsByEmail.set(email, (callsByEmail.get(email) ?? 0) + 1);
+    if (email === "second-manager@example.test" && !recovered) {
+      return { data: { success: false, message: "temporary provider failure" }, error: null };
+    }
+    return { data: { success: true, emailId: `email-${email}` }, error: null };
+  });
+  const deliveries = [
+    oneClubDelivery,
+    {
+      ...oneClubDelivery,
+      recipientUserId: "club-manager-2",
+      recipientEmail: "second-manager@example.test",
+      emailPayload: {
+        ...oneClubDelivery.emailPayload,
+        recipientEmail: "second-manager@example.test",
+      },
+    },
+  ];
+
+  const first = await dispatchClubMedalDeliveries(
+    supabase,
+    "competition-3",
+    deliveries,
+    { wait: async () => {} },
+  );
+  assert.equal(first.emailsSent, 1);
+  assert.equal(first.emailsFailed, 1);
+  assert.equal(supabase.tables.notifications.length, 2);
+
+  supabase.tables.competition_workflow_notifications.push({
+    competition_id: "competition-3",
+    step: "results",
+    notification_type: "club_medal_summary",
+  });
+  recovered = true;
+
+  const retry = await dispatchClubMedalDeliveries(
+    supabase,
+    "competition-3",
+    deliveries,
+    { wait: async () => {} },
+  );
+
+  assert.equal(retry.emailsSent, 1);
+  assert.equal(retry.emailsFailed, 0);
+  assert.equal(retry.inAppSent, 0);
+  assert.equal(callsByEmail.get("manager@example.test"), 1);
+  assert.equal(callsByEmail.get("second-manager@example.test"), 3);
+  assert.equal(supabase.tables.notifications.length, 2);
+  assert.equal(
+    supabase.tables.competition_notification_deliveries.filter((row) => row.status === "sent").length,
+    4,
+  );
+});
+
 test("both publication routes use the shared delivery journal and SQL constrains duplicate claims", () => {
   assert.match(workflowRoute, /dispatchClubMedalDeliveries\(supabase, competition_id/);
   assert.match(autoPublishRoute, /dispatchClubMedalDeliveries\(supabase, competition_id/);
