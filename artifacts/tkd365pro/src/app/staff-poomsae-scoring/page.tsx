@@ -11,6 +11,13 @@ import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 import { useSearchParams } from '@/lib/next-compat/navigation';
 import type { ScoreDraftScope } from '@/lib/scoreDraftStore';
 import { hasScoreDraftConflict } from '@/lib/scoreDraftConflict';
+import {
+  calculatePoomsaeScore,
+  isCompetitionRuleSnapshot,
+  type CompetitionRuleSnapshot,
+  type PoomsaePerformance,
+  type PoomsaeRuleSet,
+} from '@/lib/competitionRuleProfiles';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -75,6 +82,7 @@ interface JudgeAssignment {
 
 interface PoomsaePairingAssignment {
   format: string;
+  performance_type: string;
   round_number: number;
   tatami: string | null;
   athlete1_registration_id: string | null;
@@ -229,6 +237,8 @@ export default function StaffPoomsaeScoringPage() {
   const [filteredRegs, setFilteredRegs] = useState<PoomsaeReg[]>([]);
   const [judgeAssignments, setJudgeAssignments] = useState<JudgeAssignment[]>([]);
   const [pairings, setPairings] = useState<PoomsaePairingAssignment[]>([]);
+  const [ruleSnapshot, setRuleSnapshot] = useState<CompetitionRuleSnapshot | null>(null);
+  const [ruleProfileError, setRuleProfileError] = useState('');
   const [roundAggregates, setRoundAggregates] = useState<RoundAggregate[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRegId, setSelectedRegId] = useState('');
@@ -249,10 +259,35 @@ export default function StaffPoomsaeScoringPage() {
   const requestedDraftSelectionRef = useRef('');
 
   // ── Computed ───────────────────────────────────────────────────────────────
-  const total = useMemo(() =>
-    Math.max(0, parseFloat((score.technique + score.presentation + score.accuracy - score.deductions).toFixed(2))),
-    [score]
-  );
+  const selectedPerformance = useMemo<PoomsaePerformance>(() => {
+    const pairing = pairings.find(item =>
+      item.round_number === activeRound
+      && (item.athlete1_registration_id === selectedRegId || item.athlete2_registration_id === selectedRegId),
+    );
+    return /free.?style/i.test(pairing?.performance_type ?? '') ? 'freestyle' : 'recognized';
+  }, [pairings, activeRound, selectedRegId]);
+  const poomsaeRules = ruleSnapshot?.discipline === 'Poomsae'
+    ? ruleSnapshot.rules as PoomsaeRuleSet
+    : null;
+  const scoreLimits = poomsaeRules?.scoring[selectedPerformance].components ?? null;
+  const scoreComponents = scoreLimits
+    ? ([
+        { key: 'technique' as const, label: 'Technique', color: 'purple' },
+        { key: 'presentation' as const, label: 'Présentation', color: 'blue' },
+        { key: 'accuracy' as const, label: 'Précision', color: 'primary' },
+      ] as const).filter(component => scoreLimits[component.key] > 0)
+    : [
+        { key: 'technique' as const, label: 'Technique', color: 'purple', max: 10 },
+        { key: 'presentation' as const, label: 'Présentation', color: 'blue', max: 10 },
+        { key: 'accuracy' as const, label: 'Précision', color: 'primary', max: 10 },
+      ];
+  const scoreMaximum = scoreLimits
+    ? scoreLimits.technique + scoreLimits.presentation + scoreLimits.accuracy
+    : 30;
+  const total = useMemo(() => poomsaeRules
+    ? calculatePoomsaeScore(score, poomsaeRules, selectedPerformance)
+    : Math.max(0, parseFloat((score.technique + score.presentation + score.accuracy - score.deductions).toFixed(2))),
+  [score, poomsaeRules, selectedPerformance]);
 
   const existingScore = useMemo(() =>
     savedScores.find(s =>
@@ -299,6 +334,7 @@ export default function StaffPoomsaeScoringPage() {
         scoreDraftScope.competitionId,
         scoreDraftScope.slotId,
         scoreDraftScope.discipline,
+        ruleSnapshot?.version ?? 'legacy-local',
       ])
     : '';
   const scoreContextKeyRef = useRef(scoreContextKey);
@@ -368,6 +404,34 @@ export default function StaffPoomsaeScoringPage() {
     })();
   }, []);
 
+  useEffect(() => {
+    if (!selectedCompId) {
+      setRuleSnapshot(null);
+      setRuleProfileError('');
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from('competitions')
+        .select('rule_profile_snapshot')
+        .eq('id', selectedCompId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) {
+        setRuleSnapshot(null);
+        setRuleProfileError(`Profil de règles non chargé : ${error.message}. Les scores ne sont pas liés à une version WT vérifiable.`);
+        return;
+      }
+      setRuleSnapshot(isCompetitionRuleSnapshot(data?.rule_profile_snapshot)
+        && data.rule_profile_snapshot.discipline === 'Poomsae'
+        ? data.rule_profile_snapshot
+        : null);
+      setRuleProfileError('');
+    })();
+    return () => { cancelled = true; };
+  }, [selectedCompId]);
+
   // ── Load registrations ─────────────────────────────────────────────────────
   useEffect(() => {
     if (!selectedCompId || !user?.id) {
@@ -393,7 +457,7 @@ export default function StaffPoomsaeScoringPage() {
           .eq('judge_id', user.id),
         supabase
           .from('poomsae_match_pairings')
-          .select('format, round_number, tatami, athlete1_registration_id, athlete2_registration_id, is_bye, status')
+          .select('format, performance_type, round_number, tatami, athlete1_registration_id, athlete2_registration_id, is_bye, status')
           .eq('competition_id', selectedCompId),
       ]);
       if (registrationResult.error || assignmentResult.error || pairingResult.error) {
@@ -602,6 +666,16 @@ export default function StaffPoomsaeScoringPage() {
   // ── Save score ─────────────────────────────────────────────────────────────
   const handleSave = async () => {
     if (!selectedRegId || !selectedReg) return;
+    if (scoreLimits && (
+      score.technique > scoreLimits.technique
+      || score.accuracy > scoreLimits.accuracy
+      || score.presentation > scoreLimits.presentation
+      || (scoreLimits.technique === 0 && score.technique !== 0)
+      || (scoreLimits.accuracy === 0 && score.accuracy !== 0)
+    )) {
+      addToast('Une composante dépasse le barème officiel du profil de cette compétition.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       if (!user?.id) throw new Error('Votre session doit être active pour enregistrer ce score.');
@@ -992,34 +1066,41 @@ export default function StaffPoomsaeScoringPage() {
                         Ce score est verrouillé. Les modifications et nouvelles soumissions sont désactivées.
                       </div>
                     )}
-                    <div className="grid grid-cols-3 gap-6 mb-6">
-                      <ScoreStepper
-                        label="Technique"
-                        value={score.technique}
-                        onChange={v => updateScore(s => ({ ...s, technique: v }))}
-                        max={10}
-                        step={0.1}
-                        color="purple"
-                        disabled={scoreInputDisabled}
-                      />
-                      <ScoreStepper
-                        label="Présentation"
-                        value={score.presentation}
-                        onChange={v => updateScore(s => ({ ...s, presentation: v }))}
-                        max={10}
-                        step={0.1}
-                        color="blue"
-                        disabled={scoreInputDisabled}
-                      />
-                      <ScoreStepper
-                        label="Précision"
-                        value={score.accuracy}
-                        onChange={v => updateScore(s => ({ ...s, accuracy: v }))}
-                        max={10}
-                        step={0.1}
-                        color="primary"
-                        disabled={scoreInputDisabled}
-                      />
+                    {ruleProfileError && (
+                      <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900" data-testid="warning-poomsae-rule-profile">
+                        {ruleProfileError}
+                      </div>
+                    )}
+                    {!ruleSnapshot && !ruleProfileError && (
+                      <div role="note" className="mb-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700" data-testid="notice-poomsae-legacy-rules">
+                        Aucun profil WT versionné n’est associé à cet événement. Le barème historique de l’application est utilisé.
+                      </div>
+                    )}
+                    {ruleSnapshot?.discipline === 'Poomsae' && (
+                      <div className="mb-4 space-y-2">
+                        <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900" data-testid="status-poomsae-rule-profile">
+                          Profil WT {selectedPerformance === 'freestyle' ? 'freestyle' : 'reconnu'} · {ruleSnapshot.version} · effet {new Date(`${ruleSnapshot.effectiveOn}T00:00:00`).toLocaleDateString('fr-FR')}
+                        </div>
+                        {poomsaeRules && !poomsaeRules.judges.implementedPanelSizes.includes(7) && (
+                          <div role="note" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" data-testid="notice-poomsae-seven-judge-gap">
+                            WT autorise un jury de 5 ou 7 juges. Cette application gère actuellement un jury de 5; sélectionnez 5 juges pour ce profil.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    <div className={`grid ${scoreComponents.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-6 mb-6`}>
+                      {scoreComponents.map(component => (
+                        <ScoreStepper
+                          key={component.key}
+                          label={component.label}
+                          value={score[component.key]}
+                          onChange={value => updateScore(current => ({ ...current, [component.key]: value }))}
+                          max={scoreLimits ? scoreLimits[component.key] : 10}
+                          step={0.1}
+                          color={component.color}
+                          disabled={scoreInputDisabled}
+                        />
+                      ))}
                     </div>
 
                     {/* Deductions */}
@@ -1044,13 +1125,13 @@ export default function StaffPoomsaeScoringPage() {
                       <div>
                         <p className="text-xs text-slate-400 uppercase tracking-wider">Score Total</p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {score.technique.toFixed(1)} + {score.presentation.toFixed(1)} + {score.accuracy.toFixed(1)}
+                          {scoreComponents.map(component => score[component.key].toFixed(1)).join(' + ')}
                           {score.deductions > 0 && ` − ${score.deductions.toFixed(1)}`}
                         </p>
                       </div>
                       <div className="text-right">
                         <p className="text-3xl font-bold text-white">{total.toFixed(2)}</p>
-                        <p className="text-xs text-slate-400">/ 30.00</p>
+                        <p className="text-xs text-slate-400">/ {scoreMaximum.toFixed(2)}</p>
                       </div>
                     </div>
 

@@ -5,6 +5,13 @@ import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { alertEventRegistrationConfirmation } from '@/lib/emailAlerts';
 import { COUNTRY_PROFILE, formatCurrencyXOF, formatDateCI } from '@/lib/countryProfile';
 import {
+  ageMatchesRange,
+  eventYearAge,
+  isCompetitionRuleSnapshot,
+  type CompetitionRuleSnapshot,
+  type PoomsaeRuleSet,
+} from '@/lib/competitionRuleProfiles';
+import {
   User, Mail, Phone, Calendar, Award, ChevronDown, CheckCircle2, AlertCircle,
   Loader2, Swords, Star, Layers, Shield, ArrowRight, Building2, Search,
   ClipboardList, Trophy, CreditCard, Banknote, Smartphone, Landmark, Wallet,
@@ -182,6 +189,7 @@ export default function AthleteRegistrationPortalPage() {
 
   // Data
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [selectedRuleSnapshot, setSelectedRuleSnapshot] = useState<CompetitionRuleSnapshot | null>(null);
   const [loadingComps, setLoadingComps] = useState(true);
   const [ageWeightTemplates, setAgeWeightTemplates] = useState<AgeWeightTemplate[]>([]);
   const [poomsaeCategories, setPoomsaeCategories] = useState<PoomsaeCategory[]>([]);
@@ -212,6 +220,26 @@ export default function AthleteRegistrationPortalPage() {
     };
     fetchCompetitions();
   }, []);
+
+  useEffect(() => {
+    if (!form.competition_id) {
+      setSelectedRuleSnapshot(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from('competitions')
+        .select('rule_profile_snapshot')
+        .eq('id', form.competition_id)
+        .maybeSingle();
+      if (cancelled) return;
+      setSelectedRuleSnapshot(!error && isCompetitionRuleSnapshot(data?.rule_profile_snapshot)
+        ? data.rule_profile_snapshot
+        : null);
+    })();
+    return () => { cancelled = true; };
+  }, [form.competition_id]);
 
   // ── Fetch age/weight categories when discipline + gender changes ─────────────
   useEffect(() => {
@@ -400,6 +428,24 @@ export default function AthleteRegistrationPortalPage() {
   const selectedClubObj = clubs.find(c => c.id === form.club_id);
   const disciplineObj = DISCIPLINES.find(d => d.id === form.discipline);
   const selectedPaymentMode = PAYMENT_MODES.find(p => p.id === form.payment_mode);
+  const wtEventAge = selectedRuleSnapshot && selectedComp
+    ? eventYearAge(form.date_of_birth, selectedComp.date_start)
+    : null;
+  const wtPoomsaeAgeRules = selectedRuleSnapshot?.discipline === 'Poomsae'
+    ? selectedRuleSnapshot.rules as PoomsaeRuleSet
+    : null;
+  const eligibleKyorugiTemplates = selectedRuleSnapshot?.discipline === 'Kyorugi'
+    ? ageWeightTemplates.filter(template => ageMatchesRange(wtEventAge, template.age_min, template.age_max))
+    : ageWeightTemplates;
+  const eligiblePoomsaeCategories = wtPoomsaeAgeRules
+    ? poomsaeCategories.filter(category => {
+        const group = category.age_group.toLowerCase();
+        if (group.includes('cadet')) return ageMatchesRange(wtEventAge, wtPoomsaeAgeRules.age.cadet.min, wtPoomsaeAgeRules.age.cadet.max);
+        if (group.includes('junior')) return ageMatchesRange(wtEventAge, wtPoomsaeAgeRules.age.junior.min, wtPoomsaeAgeRules.age.junior.max);
+        if (group.includes('senior')) return wtEventAge !== null && wtEventAge >= wtPoomsaeAgeRules.age.seniorFrom;
+        return true;
+      })
+    : poomsaeCategories;
 
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (
@@ -677,6 +723,11 @@ export default function AthleteRegistrationPortalPage() {
                         Catégorie d&apos;âge / poids <span className="text-red-500">*</span>
                         {!form.gender && <span className="text-amber-500 ml-1">(retournez à l&apos;étape précédente pour sélectionner le genre)</span>}
                       </label>
+                      {selectedRuleSnapshot && (
+                        <p className="mb-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900" data-testid="notice-wt-event-year-age">
+                          Profil WT {selectedRuleSnapshot.discipline} · l’âge est calculé selon l’année de la compétition ({selectedComp?.date_start?.slice(0, 4) || 'date à confirmer'}).
+                        </p>
+                      )}
 
                       {loadingCategories ? (
                         <div className="flex items-center gap-2 py-4 text-gray-400">
@@ -684,9 +735,9 @@ export default function AthleteRegistrationPortalPage() {
                         </div>
                       ) : form.discipline === 'kyorugi' ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
-                          {ageWeightTemplates.length === 0 ? (
-                            <p className="text-sm text-gray-400 col-span-2">Aucune catégorie disponible pour ce genre.</p>
-                          ) : ageWeightTemplates.map(tpl => {
+                          {eligibleKyorugiTemplates.length === 0 ? (
+                            <p className="text-sm text-gray-400 col-span-2">Aucune catégorie compatible avec l’âge WT de cette compétition.</p>
+                          ) : eligibleKyorugiTemplates.map(tpl => {
                             const isSelected = form.age_weight_template_id === tpl.id;
                             return (
                               <button key={tpl.id} type="button"
@@ -716,9 +767,9 @@ export default function AthleteRegistrationPortalPage() {
                         </div>
                       ) : form.discipline === 'poomsae' ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
-                          {poomsaeCategories.length === 0 ? (
+                          {eligiblePoomsaeCategories.length === 0 ? (
                             <p className="text-sm text-gray-400 col-span-2">Aucune catégorie disponible.</p>
-                          ) : poomsaeCategories.map(cat => {
+                          ) : eligiblePoomsaeCategories.map(cat => {
                             const isSelected = form.category === cat.name;
                             return (
                               <button key={cat.id} type="button"

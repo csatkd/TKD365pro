@@ -1,5 +1,12 @@
 [
   {
+    "file": "artifacts/tkd365pro/src/app/athlete-registration-portal/page.tsx",
+    "table": "competitions",
+    "code": "42703",
+    "message": "column competitions.rule_profile_snapshot does not exist",
+    "count": 1
+  },
+  {
     "file": "artifacts/tkd365pro/src/app/admin-audit-trail/page.tsx",
     "table": "live_score_conflict_archive_audit",
     "code": "PGRST205",
@@ -42,6 +49,13 @@
     "count": 1
   },
   {
+    "file": "artifacts/tkd365pro/src/app/competition-setup/page.tsx",
+    "table": "competition_rule_profiles",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.competition_rule_profiles' in the schema cache",
+    "count": 1
+  },
+  {
     "file": "artifacts/tkd365pro/src/app/federation-audit/page.tsx",
     "table": "federation_club_assignment_audit",
     "code": "42501",
@@ -70,6 +84,27 @@
     "count": 1
   },
   {
+    "file": "artifacts/tkd365pro/src/app/kyorugi-tied-match-workflow/page.tsx",
+    "table": "competitions",
+    "code": "42703",
+    "message": "column competitions.kyorugi_match_format does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/staff-poomsae-scoring/page.tsx",
+    "table": "competitions",
+    "code": "42703",
+    "message": "column competitions.rule_profile_snapshot does not exist",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/components/CompetitionRuleProfilesPanel.tsx",
+    "table": "competition_rule_profiles",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.competition_rule_profiles' in the schema cache",
+    "count": 2
+  },
+  {
     "file": "artifacts/tkd365pro/src/components/EventSponsorsPanel.tsx",
     "table": "event_sponsor_deliverables",
     "code": "42501",
@@ -82,5 +117,12 @@
     "code": "42501",
     "message": "permission denied for table event_sponsors",
     "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/hooks/useCompetitionRuleSnapshot.ts",
+    "table": "competitions",
+    "code": "42703",
+    "message": "column competitions.rule_profile_snapshot does not exist",
+    "count": 1
   }
 ]

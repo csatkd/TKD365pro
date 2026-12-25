@@ -1,11 +1,12 @@
 'use client';
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Trophy, Calendar, MapPin, Users, Clock, Shield, Plus, Trash2, Save, Send, ChevronDown, ChevronUp, ArrowLeft, CheckCircle2, AlertCircle, Swords, Star, Layers, Info, Hash, Tag, Globe, FileText, ToggleLeft, ToggleRight, GripVertical, Lock, Radio, Flag, PlayCircle, RefreshCw, Zap } from 'lucide-react';
+import type { RuleProfileRecord } from '@/lib/competitionRuleProfiles';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +49,11 @@ interface SetupForm {
   contactPhone: string;
   status: CompStatus;
   isPublic: boolean;
+  ruleSource: 'wt' | 'local';
+  ruleProfileId: string;
+  localRulesNote: string;
+  ruleSourceUrl: string;
+  kyorugiMatchFormat: 'standard' | 'best_of_three';
 }
 
 // ─── Status Workflow Config ───────────────────────────────────────────────────
@@ -575,6 +581,9 @@ export default function CompetitionSetupPage() {
   const [savedCompId, setSavedCompId] = useState<string | null>(null);
   const [initializingWorkflow, setInitializingWorkflow] = useState(false);
   const [workflowInitialized, setWorkflowInitialized] = useState(false);
+  const [ruleProfiles, setRuleProfiles] = useState<RuleProfileRecord[]>([]);
+  const [ruleProfileSchemaReady, setRuleProfileSchemaReady] = useState(false);
+  const [ruleProfileLoadError, setRuleProfileLoadError] = useState('');
 
   const [form, setForm] = useState<SetupForm>({
     name: '',
@@ -599,11 +608,42 @@ export default function CompetitionSetupPage() {
     contactPhone: '',
     status: 'draft',
     isPublic: false,
+    ruleSource: 'wt',
+    ruleProfileId: '',
+    localRulesNote: '',
+    ruleSourceUrl: '',
+    kyorugiMatchFormat: 'standard',
   });
 
   // ── Role guard ────────────────────────────────────────────────────────────────
 
   const isFederationRole = role === 'federation' || role === 'ligue' || profile?.isSuperAdmin;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from('competition_rule_profiles')
+        .select('id, discipline, version, effective_on, source_url, amendment_url, rules, status, last_checked_at')
+        .order('effective_on', { ascending: false });
+      if (cancelled) return;
+      if (error) {
+        setRuleProfileSchemaReady(false);
+        setRuleProfileLoadError(`Profils WT non disponibles : ${error.message}. Appliquez la migration de versionnement des règles avant d’ouvrir une compétition WT.`);
+        return;
+      }
+      const loadedProfiles = (data || []) as RuleProfileRecord[];
+      setRuleProfiles(loadedProfiles);
+      setRuleProfileSchemaReady(true);
+      setRuleProfileLoadError('');
+      setForm(current => {
+        if (current.ruleSource !== 'wt' || current.ruleProfileId) return current;
+        const active = loadedProfiles.find(item => item.discipline === current.discipline && item.status === 'active');
+        return active ? { ...current, ruleProfileId: active.id } : current;
+      });
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -628,11 +668,51 @@ export default function CompetitionSetupPage() {
   };
 
   const switchDiscipline = (d: Discipline) => {
+    const activeProfile = ruleProfiles.find(item => item.discipline === d && item.status === 'active');
     setForm(prev => ({
       ...prev,
       discipline: d,
+      ruleSource: d === 'Casse' ? 'local' : 'wt',
+      ruleProfileId: d === 'Casse' ? '' : (activeProfile?.id ?? ''),
+      localRulesNote: d === 'Casse' ? 'Barème local de Casse validé pour cet événement.' : '',
+      ruleSourceUrl: '',
+      kyorugiMatchFormat: 'standard',
       categories: prev.categories.map(c => ({ ...c, bracketFormat: BRACKET_FORMATS[d][0] })),
     }));
+  };
+
+  const buildRulePayload = () => {
+    if (!ruleProfileSchemaReady) {
+      if (form.ruleSource === 'wt') {
+        throw new Error('La migration des profils de règles doit être appliquée avant de créer une compétition WT.');
+      }
+      return {};
+    }
+    if (form.ruleSource === 'wt') {
+      const profile = ruleProfiles.find(item =>
+        item.id === form.ruleProfileId
+        && item.discipline === form.discipline
+        && item.status === 'active',
+      );
+      if (!profile) throw new Error('Sélectionnez un profil WT actif correspondant à la discipline.');
+      return {
+        rule_source: 'wt' as const,
+        rule_profile_id: profile.id,
+        rule_source_url: profile.source_url,
+        local_rules_note: null,
+        kyorugi_match_format: form.discipline === 'Kyorugi' ? form.kyorugiMatchFormat : 'standard',
+      };
+    }
+    if (!form.localRulesNote.trim()) {
+      throw new Error('Décrivez le règlement local appliqué à cette compétition.');
+    }
+    return {
+      rule_source: 'local' as const,
+      rule_profile_id: null,
+      rule_source_url: form.ruleSourceUrl.trim() || null,
+      local_rules_note: form.localRulesNote.trim(),
+      kyorugi_match_format: form.discipline === 'Kyorugi' ? form.kyorugiMatchFormat : 'standard',
+    };
   };
 
   // ── Validation ────────────────────────────────────────────────────────────────
@@ -649,6 +729,10 @@ export default function CompetitionSetupPage() {
       errs.registrationDeadline = 'La date limite doit être avant la date de début';
     if (!form.city.trim()) errs.city = 'La ville est requise';
     if (!form.venue.trim()) errs.venue = 'Le lieu est requis';
+    if (ruleProfileSchemaReady && form.ruleSource === 'wt' && !form.ruleProfileId)
+      errs.ruleProfileId = 'Sélectionnez un profil WT actif pour cette discipline';
+    if (ruleProfileSchemaReady && form.ruleSource === 'local' && !form.localRulesNote.trim())
+      errs.localRulesNote = 'Décrivez le règlement local de cette compétition';
     if (form.categories.length === 0) errs.categories = 'Ajoutez au moins une épreuve';
     form.categories.forEach((c, i) => {
       if (!c.name.trim()) errs[`cat_name_${i}`] = `Épreuve ${i + 1}: nom requis`;
@@ -700,7 +784,8 @@ export default function CompetitionSetupPage() {
         require_licence: form.requireLicence,
         require_federal_insurance: form.requireFederalInsurance,
         created_by: profile?.id ?? null,
-      };
+        ...buildRulePayload(),
+      } as any;
 
       if (savedCompId) {
         const { error } = await supabase.from('competitions').update(payload).eq('id', savedCompId);
@@ -804,7 +889,8 @@ export default function CompetitionSetupPage() {
           require_licence: form.requireLicence,
           require_federal_insurance: form.requireFederalInsurance,
           created_by: profile?.id ?? null,
-        };
+          ...buildRulePayload(),
+        } as any;
         const { data: comp, error: compErr } = await supabase
           .from('competitions').insert(payload).select('id').single();
         if (compErr) throw compErr;
@@ -1137,6 +1223,118 @@ export default function CompetitionSetupPage() {
                   </button>
                 );
               })}
+            </div>
+          </Section>
+
+          {/* ── Competition rules profile ─────────────────────────────────── */}
+          <Section title="Règlement applicable" icon={<Shield className="w-5 h-5" />}>
+            <div className="space-y-4">
+              <p className="text-sm text-gray-600">
+                Le choix est enregistré avec la compétition. Il ne modifie pas les versions déjà utilisées par d’autres événements.
+              </p>
+              {ruleProfileLoadError && (
+                <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-testid="warning-wt-rule-migration-required">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{ruleProfileLoadError}</span>
+                </div>
+              )}
+
+              {form.discipline !== 'Casse' && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Source du règlement">
+                  <button type="button" disabled={!isEditable || !ruleProfileSchemaReady}
+                    onClick={() => {
+                      const activeProfile = ruleProfiles.find(item => item.discipline === form.discipline && item.status === 'active');
+                      setForm(current => ({ ...current, ruleSource: 'wt', ruleProfileId: activeProfile?.id ?? '' }));
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-sm font-semibold ${form.ruleSource === 'wt' ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-gray-200 bg-white text-gray-600'}`}
+                    data-testid="button-select-wt-rules"
+                    aria-disabled={!ruleProfileSchemaReady}>
+                    Version officielle WT
+                  </button>
+                  <button type="button" disabled={!isEditable}
+                    onClick={() => setForm(current => ({ ...current, ruleSource: 'local', ruleProfileId: '' }))}
+                    className={`rounded-lg border px-3 py-2 text-sm font-semibold ${form.ruleSource === 'local' ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-gray-200 bg-white text-gray-600'}`}
+                    data-testid="button-select-local-rules">
+                    Règlement local
+                  </button>
+                </div>
+              )}
+
+              {form.ruleSource === 'wt' && form.discipline !== 'Casse' ? (
+                <div className="space-y-3">
+                  <Field label="Version WT active" required error={errors.ruleProfileId}>
+                    <select
+                      value={form.ruleProfileId}
+                      onChange={event => setField('ruleProfileId', event.target.value)}
+                      disabled={!isEditable || !ruleProfileSchemaReady}
+                      className={`${inputCls} ${!isEditable ? 'bg-gray-50 cursor-default' : ''}`}
+                      data-testid="select-competition-wt-rule-profile"
+                    >
+                      <option value="">Sélectionner une version active</option>
+                      {ruleProfiles
+                        .filter(item => item.discipline === form.discipline && item.status === 'active')
+                        .map(item => (
+                          <option key={item.id} value={item.id}>{item.version} · effet {item.effective_on}</option>
+                        ))}
+                    </select>
+                  </Field>
+                  {ruleProfiles.filter(item => item.id === form.ruleProfileId).map(item => (
+                    <div key={item.id} className="flex flex-wrap gap-x-4 gap-y-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
+                      <span>Source officielle · en vigueur depuis le {new Date(`${item.effective_on}T00:00:00`).toLocaleDateString('fr-FR')}</span>
+                      <a href={item.source_url} target="_blank" rel="noreferrer" className="font-semibold underline" data-testid="link-selected-wt-rule">
+                        Règlement WT
+                      </a>
+                      <a href={item.amendment_url} target="_blank" rel="noreferrer" className="font-semibold underline" data-testid="link-selected-wt-amendments">
+                        Amendements
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-xl border border-amber-100 bg-amber-50/50 p-3">
+                  <p className="text-xs text-amber-900">
+                    {form.discipline === 'Casse'
+                      ? 'Le Casse conserve le barème local de l’événement et reste indépendant des profils WT.'
+                      : 'Les événements déjà engagés ne sont pas remplacés par un profil WT. Décrivez ici les règles locales de cette compétition.'}
+                  </p>
+                  <Field label="Résumé du règlement appliqué" required error={errors.localRulesNote}>
+                    <textarea
+                      value={form.localRulesNote}
+                      onChange={event => setField('localRulesNote', event.target.value)}
+                      readOnly={!isEditable}
+                      rows={3}
+                      placeholder="Décrivez les règles et adaptations validées pour cet événement."
+                      className={`${inputCls} ${!isEditable ? 'bg-gray-50 cursor-default' : ''}`}
+                      data-testid="input-local-competition-rules"
+                    />
+                  </Field>
+                  <Field label="Lien source local (facultatif)">
+                    <input
+                      type="url"
+                      value={form.ruleSourceUrl}
+                      onChange={event => setField('ruleSourceUrl', event.target.value)}
+                      readOnly={!isEditable}
+                      placeholder="https://..."
+                      className={`${inputCls} ${!isEditable ? 'bg-gray-50 cursor-default' : ''}`}
+                      data-testid="input-local-competition-rule-source"
+                    />
+                  </Field>
+                </div>
+              )}
+              {form.discipline === 'Kyorugi' && (
+                <Field label="Format de combat" required>
+                  <select
+                    value={form.kyorugiMatchFormat}
+                    onChange={event => setField('kyorugiMatchFormat', event.target.value as SetupForm['kyorugiMatchFormat'])}
+                    disabled={!isEditable}
+                    className={`${inputCls} ${!isEditable ? 'bg-gray-50 cursor-default' : ''}`}
+                    data-testid="select-kyorugi-match-format"
+                  >
+                    <option value="standard">Format standard — décision possible en round en or</option>
+                    <option value="best_of_three">Best-of-Three — sans 4e round en or</option>
+                  </select>
+                </Field>
+              )}
             </div>
           </Section>
 

@@ -12,6 +12,8 @@ import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useCompetitionRealtime } from '@/hooks/useCompetitionRealtime';
+import { effectiveKyorugiScore, kyorugiPointGapApplies, kyorugiRuleSet } from '@/lib/competitionRuleProfiles';
+import { useCompetitionRuleSnapshot } from '@/hooks/useCompetitionRuleSnapshot';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type BoutType = 'kyorugi' | 'poomsae';
@@ -63,20 +65,19 @@ interface Competition {
 
 // ─── Business Rules Constants ─────────────────────────────────────────────────
 const GAM_JEOM_DISQUALIFICATION = 10;
-const TECHNICAL_SUPERIORITY_GAP = 12;
 const RSC_KNOCKDOWN_THRESHOLD = 3; // 3 knockdowns = RSC
 
 type VictoryType = 'points' | 'superiority' | 'disqualification' | 'rsc' | 'draw' | null;
 
 // ─── Business Rules Engine ────────────────────────────────────────────────────
-function evaluateBoutRules(bout: RefereeBout): {
+function evaluateBoutRules(bout: RefereeBout, kyorugiRules = kyorugiRuleSet(null)): {
   winner: BoutWinner;
   victoryType: VictoryType;
   autoEnd: boolean;
   message: string;
 } {
-  const redEffective = bout.red_score + Math.floor(bout.blue_gam_jeom / 2);
-  const blueEffective = bout.blue_score + Math.floor(bout.red_gam_jeom / 2);
+  const redEffective = effectiveKyorugiScore(bout.red_score, bout.blue_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints);
+  const blueEffective = effectiveKyorugiScore(bout.blue_score, bout.red_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints);
 
   // Disqualification: 10 Gam-Jeom
   if (bout.red_gam_jeom >= GAM_JEOM_DISQUALIFICATION) {
@@ -88,7 +89,7 @@ function evaluateBoutRules(bout: RefereeBout): {
 
   // Technical superiority: 12-point gap
   const gap = Math.abs(redEffective - blueEffective);
-  if (gap >= TECHNICAL_SUPERIORITY_GAP) {
+  if (kyorugiPointGapApplies(gap, bout.category_name, bout.round_name, kyorugiRules)) {
     const winner: BoutWinner = redEffective > blueEffective ? 'red' : 'blue';
     return { winner, victoryType: 'superiority', autoEnd: true, message: `Supériorité technique — écart de ${gap} points` };
   }
@@ -277,6 +278,7 @@ export default function MatchScoringInputPage() {
   const [newBout, setNewBout] = useState<Partial<RefereeBout>>({
     bout_type: 'kyorugi', duration_secs: 120, time_remaining_secs: 120, tatami_number: 1,
   });
+  const { snapshot: ruleSnapshot, kyorugiRules, error: ruleProfileError } = useCompetitionRuleSnapshot(activeBout?.competition_id ?? selectedComp);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const realtimeRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const workflowGuard = useWorkflowGuard(selectedComp, ['enrollment', 'validation', 'draws', 'tatami']);
@@ -401,7 +403,7 @@ export default function MatchScoringInputPage() {
     if (error) { addToast({ type: 'error', message: error.message }); return; }
 
     // ── Apply business rules after score update ──────────────────────────────
-    const rules = evaluateBoutRules(updatedBout);
+    const rules = evaluateBoutRules(updatedBout, kyorugiRules);
     if (rules.autoEnd && updatedBout.bout_status !== 'completed') {
       setShowRulesAlert({
         message: rules.message,
@@ -797,6 +799,16 @@ export default function MatchScoringInputPage() {
                     </div>
                   </div>
 
+                  {activeBout.bout_type === 'kyorugi' && (
+                    <p className={`mb-3 rounded-lg px-3 py-2 text-xs ${ruleProfileError ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-900'}`} data-testid="status-match-kyorugi-rules">
+                      {ruleProfileError
+                        ? `Profil de cette compétition non chargé : ${ruleProfileError}. Les paramètres WT par défaut sont affichés.`
+                        : ruleSnapshot?.discipline === 'Kyorugi'
+                          ? `Profil ${ruleSnapshot.version} · effet ${ruleSnapshot.effectiveOn}`
+                          : 'Aucun profil WT versionné sur cette compétition; paramètres WT actuels utilisés.'}
+                    </p>
+                  )}
+
                   {/* ── Kyorugi scoring ── */}
                   {activeBout.bout_type === 'kyorugi' && (
                     <>
@@ -844,16 +856,22 @@ export default function MatchScoringInputPage() {
                             {/* Effective score with Gam-Jeom bonus */}
                             {activeBout.blue_gam_jeom > 0 && (
                               <div className="text-xs text-orange-500 font-600 mt-0.5">
-                                Effectif: {activeBout.red_score + Math.floor(activeBout.blue_gam_jeom / 2)}
+                                Effectif: {effectiveKyorugiScore(activeBout.red_score, activeBout.blue_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints)}
                               </div>
                             )}
                           </div>
 
                           {/* Score buttons */}
-                          <div className="flex justify-center gap-3 mb-4">
-                            <ScoreBtn label={<span>+1</span>} onClick={() => updateField('red_score', 1)} color="bg-red-600 text-white hover:bg-red-700" size="lg" />
-                            <ScoreBtn label={<span>+2</span>} onClick={() => updateField('red_score', 2)} color="bg-red-700 text-white hover:bg-red-800" size="lg" />
-                            <ScoreBtn label={<span>+3</span>} onClick={() => updateField('red_score', 3)} color="bg-red-800 text-white hover:bg-red-900" size="lg" />
+                          <div className="grid grid-cols-5 justify-center gap-2 mb-4">
+                            {[
+                              kyorugiRules.points.punch,
+                              kyorugiRules.points.bodyKick,
+                              kyorugiRules.points.headKick,
+                              kyorugiRules.points.turningBodyKick,
+                              kyorugiRules.points.turningHeadKick,
+                            ].map((points, index) => (
+                              <ScoreBtn key={`red-${index}`} label={<span>+{points}</span>} onClick={() => updateField('red_score', points)} color={index < 2 ? 'bg-red-600 text-white hover:bg-red-700' : 'bg-red-800 text-white hover:bg-red-900'} size="lg" />
+                            ))}
                           </div>
                           <div className="flex justify-center">
                             <ScoreBtn label={<Minus size={16} />} onClick={() => updateField('red_score', -1)} color="bg-red-100 text-red-600 hover:bg-red-200 border border-red-300" size="sm" />
@@ -909,16 +927,22 @@ export default function MatchScoringInputPage() {
                             {/* Effective score with Gam-Jeom bonus */}
                             {activeBout.red_gam_jeom > 0 && (
                               <div className="text-xs text-orange-500 font-600 mt-0.5">
-                                Effectif: {activeBout.blue_score + Math.floor(activeBout.red_gam_jeom / 2)}
+                                Effectif: {effectiveKyorugiScore(activeBout.blue_score, activeBout.red_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints)}
                               </div>
                             )}
                           </div>
 
                           {/* Score buttons */}
-                          <div className="flex justify-center gap-3 mb-4">
-                            <ScoreBtn label={<span>+1</span>} onClick={() => updateField('blue_score', 1)} color="bg-blue-600 text-white hover:bg-blue-700" size="lg" />
-                            <ScoreBtn label={<span>+2</span>} onClick={() => updateField('blue_score', 2)} color="bg-blue-700 text-white hover:bg-blue-800" size="lg" />
-                            <ScoreBtn label={<span>+3</span>} onClick={() => updateField('blue_score', 3)} color="bg-blue-800 text-white hover:bg-blue-900" size="lg" />
+                          <div className="grid grid-cols-5 justify-center gap-2 mb-4">
+                            {[
+                              kyorugiRules.points.punch,
+                              kyorugiRules.points.bodyKick,
+                              kyorugiRules.points.headKick,
+                              kyorugiRules.points.turningBodyKick,
+                              kyorugiRules.points.turningHeadKick,
+                            ].map((points, index) => (
+                              <ScoreBtn key={`blue-${index}`} label={<span>+{points}</span>} onClick={() => updateField('blue_score', points)} color={index < 2 ? 'bg-blue-600 text-white hover:bg-blue-700' : 'bg-blue-800 text-white hover:bg-blue-900'} size="lg" />
+                            ))}
                           </div>
                           <div className="flex justify-center">
                             <ScoreBtn label={<Minus size={16} />} onClick={() => updateField('blue_score', -1)} color="bg-blue-100 text-blue-600 hover:bg-blue-200 border border-blue-300" size="sm" />
@@ -964,10 +988,10 @@ export default function MatchScoringInputPage() {
                           <div className="flex items-center justify-between text-xs">
                             <div className="flex items-center gap-4">
                               <span className="text-navy-500 font-600">Écart effectif:</span>
-                              <span className={`font-800 text-base ${Math.abs((activeBout.red_score + Math.floor(activeBout.blue_gam_jeom / 2)) - (activeBout.blue_score + Math.floor(activeBout.red_gam_jeom / 2))) >= 8 ? 'text-amber-600' : 'text-navy-700'}`}>
-                                {Math.abs((activeBout.red_score + Math.floor(activeBout.blue_gam_jeom / 2)) - (activeBout.blue_score + Math.floor(activeBout.red_gam_jeom / 2)))} pts
+                              <span className={`font-800 text-base ${Math.abs(effectiveKyorugiScore(activeBout.red_score, activeBout.blue_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints) - effectiveKyorugiScore(activeBout.blue_score, activeBout.red_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints)) >= kyorugiRules.penalties.pointGap ? 'text-amber-600' : 'text-navy-700'}`}>
+                                {Math.abs(effectiveKyorugiScore(activeBout.red_score, activeBout.blue_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints) - effectiveKyorugiScore(activeBout.blue_score, activeBout.red_gam_jeom * kyorugiRules.penalties.standardGamJeomPoints))} pts
                               </span>
-                              <span className="text-navy-400">/ {TECHNICAL_SUPERIORITY_GAP} pour supériorité</span>
+                              <span className="text-navy-400">/ {kyorugiRules.penalties.pointGap} pour supériorité</span>
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="text-navy-400">Gam-Jeom:</span>

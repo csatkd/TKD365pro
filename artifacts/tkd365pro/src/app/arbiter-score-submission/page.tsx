@@ -13,6 +13,8 @@ import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionF
 import { clearSyncedSlotScores, enqueueSlotScore, getQueuedSlotScores, updateQueuedSlotScore, type QueuedSlotScore } from '@/lib/offlineSlotScoreQueue';
 import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 import { useScoreDraft, type ScoreDraftRecovery } from '@/hooks/useScoreDraft';
+import { effectiveKyorugiScore, kyorugiPointGapApplies, kyorugiRuleSet } from '@/lib/competitionRuleProfiles';
+import { useCompetitionRuleSnapshot } from '@/hooks/useCompetitionRuleSnapshot';
 import {
   deleteScoreDraft,
   listScoreDrafts,
@@ -96,9 +98,13 @@ interface KyorugiState {
   red_punch: number;
   red_kick_body: number;
   red_kick_head: number;
+  red_turning_body: number;
+  red_turning_head: number;
   blue_punch: number;
   blue_kick_body: number;
   blue_kick_head: number;
+  blue_turning_body: number;
+  blue_turning_head: number;
   round: number;
   time_remaining: number;
   is_running: boolean;
@@ -133,12 +139,6 @@ interface CasseAttempt {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const GAM_JEOM_DISQ = 10;
-const SUPERIORITY_GAP = 12;
-
-const PUNCH_POINTS = 1;
-const KICK_BODY_POINTS = 2;
-const KICK_HEAD_POINTS = 3;
-
 const DECISION_LABELS: Record<DecisionType, string> = {
   points: 'Points',
   gam_jeom: 'Gam-Jeom',
@@ -176,8 +176,8 @@ function defaultKyorugi(): KyorugiState {
   return {
     red_score: 0, blue_score: 0,
     red_gam_jeom: 0, blue_gam_jeom: 0,
-    red_punch: 0, red_kick_body: 0, red_kick_head: 0,
-    blue_punch: 0, blue_kick_body: 0, blue_kick_head: 0,
+    red_punch: 0, red_kick_body: 0, red_kick_head: 0, red_turning_body: 0, red_turning_head: 0,
+    blue_punch: 0, blue_kick_body: 0, blue_kick_head: 0, blue_turning_body: 0, blue_turning_head: 0,
     round: 1, time_remaining: 120, is_running: false,
     winner: 'none', decision: 'points', notes: '',
   };
@@ -196,7 +196,12 @@ function defaultCasse(): CasseAttempt {
 }
 
 // ─── Validation Engine ────────────────────────────────────────────────────────
-function validateKyorugi(state: KyorugiState): { valid: boolean; warnings: string[]; autoResult: { winner: BoutWinner; decision: DecisionType; message: string } | null } {
+function validateKyorugi(
+  state: KyorugiState,
+  rules = kyorugiRuleSet(null),
+  categoryName = '',
+  roundName = '',
+): { valid: boolean; warnings: string[]; autoResult: { winner: BoutWinner; decision: DecisionType; message: string } | null } {
   const warnings: string[] = [];
   let autoResult: { winner: BoutWinner; decision: DecisionType; message: string } | null = null;
 
@@ -208,17 +213,25 @@ function validateKyorugi(state: KyorugiState): { valid: boolean; warnings: strin
   }
 
   // Technical superiority
-  const redEff = state.red_score + Math.floor(state.blue_gam_jeom / 2);
-  const blueEff = state.blue_score + Math.floor(state.red_gam_jeom / 2);
+  const redEff = effectiveKyorugiScore(state.red_score, state.blue_gam_jeom * rules.penalties.standardGamJeomPoints);
+  const blueEff = effectiveKyorugiScore(state.blue_score, state.red_gam_jeom * rules.penalties.standardGamJeomPoints);
   const gap = Math.abs(redEff - blueEff);
-  if (!autoResult && gap >= SUPERIORITY_GAP) {
+  if (!autoResult && kyorugiPointGapApplies(gap, categoryName, roundName, rules)) {
     const w: BoutWinner = redEff > blueEff ? 'red' : 'blue';
     autoResult = { winner: w, decision: 'superiority', message: `Supériorité technique — écart de ${gap} points` };
   }
 
   // Score consistency checks
-  const expectedRed = state.red_punch * PUNCH_POINTS + state.red_kick_body * KICK_BODY_POINTS + state.red_kick_head * KICK_HEAD_POINTS;
-  const expectedBlue = state.blue_punch * PUNCH_POINTS + state.blue_kick_body * KICK_BODY_POINTS + state.blue_kick_head * KICK_HEAD_POINTS;
+  const expectedRed = state.red_punch * rules.points.punch
+    + state.red_kick_body * rules.points.bodyKick
+    + state.red_kick_head * rules.points.headKick
+    + state.red_turning_body * rules.points.turningBodyKick
+    + state.red_turning_head * rules.points.turningHeadKick;
+  const expectedBlue = state.blue_punch * rules.points.punch
+    + state.blue_kick_body * rules.points.bodyKick
+    + state.blue_kick_head * rules.points.headKick
+    + state.blue_turning_body * rules.points.turningBodyKick
+    + state.blue_turning_head * rules.points.turningHeadKick;
   if (state.red_score !== expectedRed) warnings.push(`Score Rouge (${state.red_score}) ≠ somme des frappes (${expectedRed})`);
   if (state.blue_score !== expectedBlue) warnings.push(`Score Bleu (${state.blue_score}) ≠ somme des frappes (${expectedBlue})`);
 
@@ -360,6 +373,7 @@ function KyorugiPanel({ slot, userId, onSubmit, saving }: {
   onSubmit: (data: KyorugiState) => Promise<boolean>;
   saving: boolean;
 }) {
+  const { snapshot: ruleSnapshot, kyorugiRules, error: ruleProfileError } = useCompetitionRuleSnapshot(slot?.competition_id);
   const [state, setState] = useState<KyorugiState>(defaultKyorugi());
   const [hasUnsavedScore, setHasUnsavedScore] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -371,22 +385,30 @@ function KyorugiPanel({ slot, userId, onSubmit, saving }: {
   // Sync score from strikes
   const syncScore = useCallback((s: KyorugiState): KyorugiState => ({
     ...s,
-    red_score: s.red_punch * PUNCH_POINTS + s.red_kick_body * KICK_BODY_POINTS + s.red_kick_head * KICK_HEAD_POINTS,
-    blue_score: s.blue_punch * PUNCH_POINTS + s.blue_kick_body * KICK_BODY_POINTS + s.blue_kick_head * KICK_HEAD_POINTS,
-  }), []);
+    red_score: s.red_punch * kyorugiRules.points.punch
+      + s.red_kick_body * kyorugiRules.points.bodyKick
+      + s.red_kick_head * kyorugiRules.points.headKick
+      + s.red_turning_body * kyorugiRules.points.turningBodyKick
+      + s.red_turning_head * kyorugiRules.points.turningHeadKick,
+    blue_score: s.blue_punch * kyorugiRules.points.punch
+      + s.blue_kick_body * kyorugiRules.points.bodyKick
+      + s.blue_kick_head * kyorugiRules.points.headKick
+      + s.blue_turning_body * kyorugiRules.points.turningBodyKick
+      + s.blue_turning_head * kyorugiRules.points.turningHeadKick,
+  }), [kyorugiRules]);
 
   const update = useCallback((patch: Partial<KyorugiState>) => {
     setHasUnsavedScore(true);
     setState(prev => {
       const next = syncScore({ ...prev, ...patch });
-      const { autoResult } = validateKyorugi(next);
+      const { autoResult } = validateKyorugi(next, kyorugiRules, slot?.category_name, slot?.round_name);
       if (autoResult) {
         setAutoAlert(autoResult.message);
         return { ...next, winner: autoResult.winner, decision: autoResult.decision };
       }
       return next;
     });
-  }, [syncScore]);
+  }, [syncScore, kyorugiRules, slot?.category_name, slot?.round_name]);
 
   // Timer
   useEffect(() => {
@@ -406,7 +428,7 @@ function KyorugiPanel({ slot, userId, onSubmit, saving }: {
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, [state.is_running]);
 
-  const { warnings } = validateKyorugi(state);
+  const { warnings } = validateKyorugi(state, kyorugiRules, slot?.category_name, slot?.round_name);
   const redName = slot?.red_athlete || 'Rouge';
   const blueName = slot?.blue_athlete || 'Bleu';
   const submitScore = async () => {
@@ -483,6 +505,13 @@ function KyorugiPanel({ slot, userId, onSubmit, saving }: {
       </div>
 
       {/* Scoreboard */}
+      <div className={`rounded-lg px-3 py-2 text-xs ${ruleProfileError ? 'bg-amber-50 text-amber-800' : 'bg-blue-50 text-blue-900'}`} data-testid="status-arbiter-kyorugi-rule-profile">
+        {ruleProfileError
+          ? `Profil non chargé : ${ruleProfileError}. Valeurs WT actuelles utilisées.`
+          : ruleSnapshot?.discipline === 'Kyorugi'
+            ? `Profil ${ruleSnapshot.version} · points ${kyorugiRules.points.punch}/${kyorugiRules.points.bodyKick}/${kyorugiRules.points.headKick}/${kyorugiRules.points.turningBodyKick}/${kyorugiRules.points.turningHeadKick}`
+            : 'Aucun profil WT versionné associé; paramètres WT actuels utilisés.'}
+      </div>
       <div className="grid grid-cols-3 gap-3">
         {/* Red side */}
         <div className="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-3">
@@ -494,9 +523,11 @@ function KyorugiPanel({ slot, userId, onSubmit, saving }: {
           {/* Strike inputs */}
           <div className="space-y-2 pt-2 border-t border-red-200">
             <div className="text-xs font-bold text-red-500 text-center mb-1">Frappes</div>
-            <NumInput label={`Poing (+${PUNCH_POINTS}pt)`} value={state.red_punch} onChange={v => update({ red_punch: v })} />
-            <NumInput label={`Corps (+${KICK_BODY_POINTS}pts)`} value={state.red_kick_body} onChange={v => update({ red_kick_body: v })} />
-            <NumInput label={`Tête (+${KICK_HEAD_POINTS}pts)`} value={state.red_kick_head} onChange={v => update({ red_kick_head: v })} />
+            <NumInput label={`Poing (+${kyorugiRules.points.punch}pt)`} value={state.red_punch} onChange={v => update({ red_punch: v })} />
+            <NumInput label={`Corps (+${kyorugiRules.points.bodyKick}pts)`} value={state.red_kick_body} onChange={v => update({ red_kick_body: v })} />
+            <NumInput label={`Tête (+${kyorugiRules.points.headKick}pts)`} value={state.red_kick_head} onChange={v => update({ red_kick_head: v })} />
+            <NumInput label={`Tournant corps (+${kyorugiRules.points.turningBodyKick}pts)`} value={state.red_turning_body} onChange={v => update({ red_turning_body: v })} />
+            <NumInput label={`Tournant tête (+${kyorugiRules.points.turningHeadKick}pts)`} value={state.red_turning_head} onChange={v => update({ red_turning_head: v })} />
           </div>
           {/* Gam-Jeom */}
           <div className="pt-2 border-t border-red-200">
@@ -540,9 +571,11 @@ function KyorugiPanel({ slot, userId, onSubmit, saving }: {
           </div>
           <div className="space-y-2 pt-2 border-t border-blue-200">
             <div className="text-xs font-bold text-blue-500 text-center mb-1">Frappes</div>
-            <NumInput label={`Poing (+${PUNCH_POINTS}pt)`} value={state.blue_punch} onChange={v => update({ blue_punch: v })} />
-            <NumInput label={`Corps (+${KICK_BODY_POINTS}pts)`} value={state.blue_kick_body} onChange={v => update({ blue_kick_body: v })} />
-            <NumInput label={`Tête (+${KICK_HEAD_POINTS}pts)`} value={state.blue_kick_head} onChange={v => update({ blue_kick_head: v })} />
+            <NumInput label={`Poing (+${kyorugiRules.points.punch}pt)`} value={state.blue_punch} onChange={v => update({ blue_punch: v })} />
+            <NumInput label={`Corps (+${kyorugiRules.points.bodyKick}pts)`} value={state.blue_kick_body} onChange={v => update({ blue_kick_body: v })} />
+            <NumInput label={`Tête (+${kyorugiRules.points.headKick}pts)`} value={state.blue_kick_head} onChange={v => update({ blue_kick_head: v })} />
+            <NumInput label={`Tournant corps (+${kyorugiRules.points.turningBodyKick}pts)`} value={state.blue_turning_body} onChange={v => update({ blue_turning_body: v })} />
+            <NumInput label={`Tournant tête (+${kyorugiRules.points.turningHeadKick}pts)`} value={state.blue_turning_head} onChange={v => update({ blue_turning_head: v })} />
           </div>
           <div className="pt-2 border-t border-blue-200">
             <div className="text-xs font-bold text-blue-500 text-center mb-1">Gam-Jeom</div>
@@ -1914,8 +1947,7 @@ export default function ArbiterScoreSubmissionPage() {
           <div className="text-xs text-blue-700 space-y-0.5">
             <div className="font-semibold">Règles de validation automatique (Kyorugi)</div>
             <div>• Disqualification automatique à {GAM_JEOM_DISQ} Gam-Jeom</div>
-            <div>• Supériorité technique à {SUPERIORITY_GAP} points d'écart</div>
-            <div>• Poing: +{PUNCH_POINTS}pt · Coup de pied corps: +{KICK_BODY_POINTS}pts · Coup de pied tête: +{KICK_HEAD_POINTS}pts</div>
+            <div>• L’écart de points et les valeurs de frappe suivent la version de règles associée à la compétition.</div>
           </div>
         </div>
       </div>

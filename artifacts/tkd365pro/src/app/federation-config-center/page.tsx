@@ -5,13 +5,15 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { BookOpen, Award, Layers, Shield, Save, Plus, Trash2, Edit3, Check, X, ChevronDown, ChevronUp, ToggleLeft, ToggleRight, RefreshCw, Star, Swords, Activity, Settings2, Info, Lock,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import CompetitionRuleProfilesPanel from '@/components/CompetitionRuleProfilesPanel';
+import { WT_RULE_PROFILE_SEEDS } from '@/lib/competitionRuleProfiles';
 
 
 export const dynamic = 'force-dynamic';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Tab = 'competition-rules' | 'belt-grades' | 'disciplines' | 'refereeing';
+type Tab = 'competition-rules' | 'wt-rules' | 'belt-grades' | 'disciplines' | 'refereeing';
 
 interface CompetitionRule {
   id: string;
@@ -110,10 +112,10 @@ const INITIAL_REFEREEING: RefereeingParam[] = [
   { id: 'rp-2', discipline: 'Kyorugi', category: 'Temps', key: 'num_rounds', label: 'Nombre de rounds', description: 'Nombre de rounds par combat.', type: 'number', value: 3, unit: 'rounds', locked: false },
   { id: 'rp-3', discipline: 'Kyorugi', category: 'Temps', key: 'break_duration', label: 'Pause entre rounds', description: 'Durée de la pause entre chaque round.', type: 'number', value: 60, unit: 'sec', locked: false },
   // Kyorugi — Scoring
-  { id: 'rp-4', discipline: 'Kyorugi', category: 'Scoring', key: 'body_kick_pts', label: 'Points — Coup corps', description: 'Points attribués pour un coup de pied au corps.', type: 'number', value: 1, unit: 'pts', locked: false },
+  { id: 'rp-4', discipline: 'Kyorugi', category: 'Scoring', key: 'body_kick_pts', label: 'Points — Coup corps', description: 'Profil WT actuel : coup de pied au corps.', type: 'number', value: 2, unit: 'pts', locked: false },
   { id: 'rp-5', discipline: 'Kyorugi', category: 'Scoring', key: 'head_kick_pts', label: 'Points — Coup tête', description: 'Points attribués pour un coup de pied à la tête.', type: 'number', value: 3, unit: 'pts', locked: false },
-  { id: 'rp-6', discipline: 'Kyorugi', category: 'Scoring', key: 'spin_body_pts', label: 'Points — Tournant corps', description: 'Points pour un coup de pied tournant au corps.', type: 'number', value: 2, unit: 'pts', locked: false },
-  { id: 'rp-7', discipline: 'Kyorugi', category: 'Scoring', key: 'spin_head_pts', label: 'Points — Tournant tête', description: 'Points pour un coup de pied tournant à la tête.', type: 'number', value: 4, unit: 'pts', locked: false },
+  { id: 'rp-6', discipline: 'Kyorugi', category: 'Scoring', key: 'spin_body_pts', label: 'Points — Tournant corps', description: 'Profil WT actuel : coup de pied tournant au corps.', type: 'number', value: 4, unit: 'pts', locked: false },
+  { id: 'rp-7', discipline: 'Kyorugi', category: 'Scoring', key: 'spin_head_pts', label: 'Points — Tournant tête', description: 'Profil WT actuel : coup de pied tournant à la tête.', type: 'number', value: 6, unit: 'pts', locked: false },
   // Kyorugi — Pénalités
   { id: 'rp-8', discipline: 'Kyorugi', category: 'Pénalités', key: 'gam_jeom_threshold', label: 'Seuil Gam-Jeom → Point', description: 'Nombre de Gam-Jeom adverses pour obtenir un point.', type: 'number', value: 1, unit: 'GJ', locked: false },
   { id: 'rp-9', discipline: 'Kyorugi', category: 'Pénalités', key: 'kyong_go_threshold', label: 'Kyong-Go → Gam-Jeom', description: 'Nombre de Kyong-Go pour convertir en Gam-Jeom.', type: 'number', value: 2, unit: 'KG', locked: false },
@@ -124,8 +126,8 @@ const INITIAL_REFEREEING: RefereeingParam[] = [
   { id: 'rp-12', discipline: 'Poomsae', category: 'Jury', key: 'num_judges', label: 'Nombre de juges', description: 'Nombre de juges pour l\'évaluation Poomsae.', type: 'number', value: 5, unit: 'juges', locked: false },
   { id: 'rp-13', discipline: 'Poomsae', category: 'Jury', key: 'drop_min_max', label: 'Supprimer min/max', description: 'Supprimer la note la plus haute et la plus basse avant calcul.', type: 'boolean', value: true, locked: false },
   // Poomsae — Notation
-  { id: 'rp-14', discipline: 'Poomsae', category: 'Notation', key: 'accuracy_max', label: 'Note max — Précision', description: 'Score maximum pour la précision technique.', type: 'number', value: 5.0, unit: '/5.0', locked: false },
-  { id: 'rp-15', discipline: 'Poomsae', category: 'Notation', key: 'presentation_max', label: 'Note max — Présentation', description: 'Score maximum pour la présentation.', type: 'number', value: 5.0, unit: '/5.0', locked: false },
+  { id: 'rp-14', discipline: 'Poomsae', category: 'Notation', key: 'accuracy_max', label: 'Note max — Précision (reconnu)', description: 'Barème WT reconnu; le freestyle utilise un autre barème dans les profils WT.', type: 'number', value: 4.0, unit: '/4.0', locked: false },
+  { id: 'rp-15', discipline: 'Poomsae', category: 'Notation', key: 'presentation_max', label: 'Note max — Présentation (reconnu)', description: 'Barème WT reconnu; le freestyle utilise un autre barème dans les profils WT.', type: 'number', value: 6.0, unit: '/6.0', locked: false },
   // Casse — Règles
   { id: 'rp-16', discipline: 'Casse', category: 'Règles', key: 'max_attempts', label: 'Tentatives max', description: 'Nombre maximum de tentatives par brise.', type: 'number', value: 3, unit: 'essais', locked: false },
   { id: 'rp-17', discipline: 'Casse', category: 'Règles', key: 'difficulty_multiplier', label: 'Multiplicateur difficulté', description: 'Coefficient appliqué selon le niveau de difficulté.', type: 'number', value: 1.5, unit: 'x', locked: false },
@@ -833,6 +835,7 @@ export default function FederationConfigCenterPage() {
 
   const TABS: { key: Tab; label: string; icon: React.ElementType; count: number }[] = [
     { key: 'competition-rules', label: 'Règlement Compétition', icon: BookOpen, count: rules.length },
+    { key: 'wt-rules', label: 'Versions WT', icon: Shield, count: WT_RULE_PROFILE_SEEDS.length },
     { key: 'belt-grades', label: 'Grades Ceintures', icon: Award, count: belts.length },
     { key: 'disciplines', label: 'Catégories Disciplines', icon: Layers, count: categories.length },
     { key: 'refereeing', label: 'Paramètres Arbitrage', icon: Shield, count: params.length },
@@ -868,7 +871,7 @@ export default function FederationConfigCenterPage() {
         <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 mb-6">
           <Info size={15} className="text-blue-500 mt-0.5 shrink-0" />
           <p className="text-xs text-blue-700 leading-relaxed">
-            Les modifications apportées ici s'appliquent à l'ensemble des compétitions et événements de la fédération. Certains paramètres marqués <Lock size={11} className="inline mx-0.5" /> sont verrouillés et nécessitent une autorisation de niveau supérieur.
+            Les profils WT sont versionnés et sélectionnés compétition par compétition; une nouvelle version ne réécrit pas les événements déjà engagés. Les autres paramètres affichés dans ce centre restent des réglages fédéraux distincts.
           </p>
         </div>
 
@@ -890,6 +893,9 @@ export default function FederationConfigCenterPage() {
         <div>
           {activeTab === 'competition-rules' && (
             <CompetitionRulesTab rules={rules} setRules={setRules} />
+          )}
+          {activeTab === 'wt-rules' && (
+            <CompetitionRuleProfilesPanel />
           )}
           {activeTab === 'belt-grades' && (
             <BeltGradesTab belts={belts} setBelts={setBelts} />

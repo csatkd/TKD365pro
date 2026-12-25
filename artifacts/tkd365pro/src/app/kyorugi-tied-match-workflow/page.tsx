@@ -13,7 +13,7 @@ import {
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Phase = 'rounds' | 'golden_point' | 'arbitre_decision' | 'resolved';
 type Side = 'red' | 'blue';
-type DecisionType = 'priority' | 'benefit_point';
+type DecisionType = 'priority' | 'benefit_point' | 'best_of_three_tiebreak';
 
 interface RoundScore {
   round: number;
@@ -49,6 +49,7 @@ interface TiedMatchState {
 interface Competition {
   id: string;
   name: string;
+  kyorugi_match_format?: 'standard' | 'best_of_three';
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -174,6 +175,8 @@ export default function KyorugiTiedMatchWorkflow() {
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState('');
+  const [matchFormat, setMatchFormat] = useState<'standard' | 'best_of_three'>('standard');
+  const [matchFormatWarning, setMatchFormatWarning] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState<TiedMatchState[]>([]);
@@ -197,7 +200,7 @@ export default function KyorugiTiedMatchWorkflow() {
   ]);
   const [gpRed, setGpRed] = useState(0);
   const [gpBlue, setGpBlue] = useState(0);
-  const [gpTimer, setGpTimer] = useState(120); // 2 min golden point
+  const [gpTimer, setGpTimer] = useState(60);
   const [gpRunning, setGpRunning] = useState(false);
   const [decisionType, setDecisionType] = useState<DecisionType | null>(null);
   const [arbitreWinner, setArbitreWinner] = useState<Side | null>(null);
@@ -241,6 +244,31 @@ export default function KyorugiTiedMatchWorkflow() {
 
   useEffect(() => { loadHistory(); }, [loadHistory]);
 
+  useEffect(() => {
+    if (!selectedComp) {
+      setMatchFormat('standard');
+      setMatchFormatWarning('');
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await supabase
+        .from('competitions')
+        .select('kyorugi_match_format')
+        .eq('id', selectedComp)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error) {
+        setMatchFormat('standard');
+        setMatchFormatWarning('Le format WT de la compétition n’est pas disponible. Vérifiez que la migration est appliquée; le mode standard est utilisé pour cet écran.');
+      } else {
+        setMatchFormat(data?.kyorugi_match_format === 'best_of_three' ? 'best_of_three' : 'standard');
+        setMatchFormatWarning('');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedComp]);
+
   // ─── Golden point timer ──────────────────────────────────────────────────
   useEffect(() => {
     if (gpRunning && gpTimer > 0) {
@@ -271,15 +299,24 @@ export default function KyorugiTiedMatchWorkflow() {
   }, [roundScores]);
 
   const roundTotal = { red: roundScores.reduce((s, r) => s + r.red, 0), blue: roundScores.reduce((s, r) => s + r.blue, 0) };
+  const roundWins = {
+    red: roundScores.filter(round => round.red > round.blue).length,
+    blue: roundScores.filter(round => round.blue > round.red).length,
+    tied: roundScores.filter(round => round.red === round.blue).length,
+  };
 
   // ─── Advance to golden point ─────────────────────────────────────────────
   const advanceToGoldenPoint = useCallback(async () => {
+    if (matchFormat === 'best_of_three') {
+      showToast('Le format Best-of-Three ne permet pas de 4e round en or.', 'error');
+      return;
+    }
     if (!roundsAreTied()) {
       showToast('Les scores ne sont pas à égalité — vérifiez les rounds', 'error');
       return;
     }
     setPhase('golden_point');
-    setGpTimer(120);
+    setGpTimer(60);
     setGpRed(0);
     setGpBlue(0);
     showToast('Prolongation Golden Point activée', 'success');
@@ -291,7 +328,37 @@ export default function KyorugiTiedMatchWorkflow() {
         .update({ phase: 'golden_point', round_scores: roundScores })
         .eq('id', currentMatchId);
     }
-  }, [roundsAreTied, roundScores, currentMatchId]);
+  }, [matchFormat, roundsAreTied, roundScores, currentMatchId]);
+
+  const advanceBestOfThree = useCallback(async () => {
+    if (matchFormat !== 'best_of_three') return;
+    if (roundWins.red !== roundWins.blue) {
+      const winner: Side = roundWins.red > roundWins.blue ? 'red' : 'blue';
+      setFinalWinner(winner);
+      setPhase('resolved');
+      setGpRunning(false);
+      if (currentMatchId) {
+        await supabase.from('kyorugi_tied_match_workflow').update({
+          phase: 'resolved',
+          round_scores: roundScores,
+          final_winner: winner,
+          resolved_at: new Date().toISOString(),
+        }).eq('id', currentMatchId);
+      }
+      showToast(`Best-of-Three : ${winner === 'red' ? redAthlete : blueAthlete} gagne aux rounds.`, 'success');
+      loadHistory();
+      return;
+    }
+
+    setDecisionType('best_of_three_tiebreak');
+    setPhase('arbitre_decision');
+    if (currentMatchId) {
+      await supabase.from('kyorugi_tied_match_workflow').update({
+        phase: 'arbitre_decision',
+        round_scores: roundScores,
+      }).eq('id', currentMatchId);
+    }
+  }, [matchFormat, roundWins.red, roundWins.blue, currentMatchId, roundScores, redAthlete, blueAthlete, loadHistory]);
 
   // ─── Resolve via golden point ────────────────────────────────────────────
   const resolveGoldenPoint = useCallback(async () => {
@@ -325,6 +392,10 @@ export default function KyorugiTiedMatchWorkflow() {
       showToast('Sélectionnez le type de décision et le vainqueur', 'error');
       return;
     }
+    if (decisionType === 'best_of_three_tiebreak' && !justification.trim()) {
+      showToast('Consignez le critère WT appliqué et les éléments examinés.', 'error');
+      return;
+    }
     setSaving(true);
     try {
       setFinalWinner(arbitreWinner);
@@ -334,7 +405,7 @@ export default function KyorugiTiedMatchWorkflow() {
           .from('kyorugi_tied_match_workflow')
           .update({
             phase: 'resolved',
-            arbitre_decision_type: decisionType,
+            arbitre_decision_type: decisionType === 'best_of_three_tiebreak' ? null : decisionType,
             arbitre_winner: arbitreWinner,
             arbitre_justification: justification,
             final_winner: arbitreWinner,
@@ -370,7 +441,7 @@ export default function KyorugiTiedMatchWorkflow() {
         round_scores: roundScores,
         golden_point_red: 0,
         golden_point_blue: 0,
-        golden_point_duration_secs: 120,
+        golden_point_duration_secs: 60,
         golden_point_running: false,
         arbitre_decision_type: null,
         arbitre_winner: null,
@@ -512,10 +583,17 @@ export default function KyorugiTiedMatchWorkflow() {
                   value={selectedComp}
                   onChange={e => setSelectedComp(e.target.value)}
                   className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]/20"
+                  data-testid="select-competition-tiebreak"
                 >
                   <option value="">— Sélectionner —</option>
                   {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
+                {matchFormatWarning && <p role="alert" className="mt-1 text-xs text-amber-700" data-testid="warning-tiebreak-rule-profile">{matchFormatWarning}</p>}
+                {selectedComp && !matchFormatWarning && (
+                  <p role="status" className="mt-1 text-xs text-slate-500" data-testid="status-tiebreak-match-format">
+                    Format WT : {matchFormat === 'best_of_three' ? 'Best-of-Three, départage aux rounds, sans 4e round en or' : 'standard, round en or de 60 secondes'}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Référence match</label>
@@ -601,7 +679,11 @@ export default function KyorugiTiedMatchWorkflow() {
               <Swords size={20} className="text-amber-600 flex-shrink-0" />
               <div>
                 <p className="font-bold text-amber-800 text-sm">Phase 1 — Rounds à Score Égal</p>
-                <p className="text-xs text-amber-600">Saisissez les scores de chaque round. Si égalité totale → Golden Point.</p>
+                <p className="text-xs text-amber-600">
+                  {matchFormat === 'best_of_three'
+                    ? 'Saisissez chaque round séparément. Aucun 4e round en or ne sera ajouté.'
+                    : 'Saisissez les scores de chaque round. Une égalité à l’issue du format standard mène au round en or de 60 secondes.'}
+                </p>
               </div>
             </div>
 
@@ -639,32 +721,49 @@ export default function KyorugiTiedMatchWorkflow() {
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
               <div className="flex items-center justify-between">
                 <div className="text-center flex-1">
-                  <p className="text-xs font-semibold text-red-600 mb-1">Total Rouge</p>
-                  <p className="text-4xl font-black text-red-600">{roundTotal.red}</p>
+                  <p className="text-xs font-semibold text-red-600 mb-1">{matchFormat === 'best_of_three' ? 'Rounds gagnés — Rouge' : 'Total Rouge'}</p>
+                  <p className="text-4xl font-black text-red-600">{matchFormat === 'best_of_three' ? roundWins.red : roundTotal.red}</p>
                 </div>
                 <div className="px-4">
-                  <div className={`text-lg font-black ${roundTotal.red === roundTotal.blue ? 'text-amber-500' : 'text-slate-300'}`}>
-                    {roundTotal.red === roundTotal.blue ? '=' : 'vs'}
+                  <div className={`text-lg font-black ${(matchFormat === 'best_of_three' ? roundWins.red === roundWins.blue : roundTotal.red === roundTotal.blue) ? 'text-amber-500' : 'text-slate-300'}`}>
+                    {(matchFormat === 'best_of_three' ? roundWins.red === roundWins.blue : roundTotal.red === roundTotal.blue) ? '=' : 'vs'}
                   </div>
                 </div>
                 <div className="text-center flex-1">
-                  <p className="text-xs font-semibold text-blue-600 mb-1">Total Bleu</p>
-                  <p className="text-4xl font-black text-blue-600">{roundTotal.blue}</p>
+                  <p className="text-xs font-semibold text-blue-600 mb-1">{matchFormat === 'best_of_three' ? 'Rounds gagnés — Bleu' : 'Total Bleu'}</p>
+                  <p className="text-4xl font-black text-blue-600">{matchFormat === 'best_of_three' ? roundWins.blue : roundTotal.blue}</p>
                 </div>
               </div>
             </div>
 
-            <button
-              onClick={advanceToGoldenPoint}
-              disabled={!roundsAreTied()}
-              className="w-full h-12 rounded-xl bg-amber-500 text-white font-bold flex items-center justify-center gap-2 hover:bg-amber-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Zap size={18} />
-              Égalité confirmée → Prolongation Golden Point
-              <ChevronRight size={16} />
-            </button>
-            {!roundsAreTied() && roundTotal.red !== 0 && (
-              <p className="text-center text-xs text-slate-400">Les scores doivent être à égalité pour activer le Golden Point</p>
+            {matchFormat === 'best_of_three' ? (
+              <>
+                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-900" data-testid="notice-best-of-three-rules">
+                  Rounds à égalité : {roundWins.tied}. En cas d’égalité persistante, consignez le critère WT appliqué.
+                </div>
+                <button
+                  onClick={() => void advanceBestOfThree()}
+                  disabled={roundTotal.red === 0 && roundTotal.blue === 0}
+                  className="w-full h-12 rounded-xl bg-blue-700 text-white font-bold flex items-center justify-center gap-2 hover:bg-blue-800 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  data-testid="button-resolve-best-of-three"
+                >
+                  <Shield size={18} /> Appliquer l’issue Best-of-Three <ChevronRight size={16} />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={advanceToGoldenPoint}
+                  disabled={!roundsAreTied()}
+                  className="w-full h-12 rounded-xl bg-amber-500 text-white font-bold flex items-center justify-center gap-2 hover:bg-amber-600 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  data-testid="button-advance-to-golden-round"
+                >
+                  <Zap size={18} /> Égalité confirmée → Round en or (60 s) <ChevronRight size={16} />
+                </button>
+                {!roundsAreTied() && roundTotal.red !== 0 && (
+                  <p className="text-center text-xs text-slate-400">Les scores doivent être à égalité pour activer le round en or.</p>
+                )}
+              </>
             )}
           </div>
         )}
@@ -676,7 +775,7 @@ export default function KyorugiTiedMatchWorkflow() {
               <Zap size={20} className="text-yellow-600 flex-shrink-0 animate-pulse" />
               <div>
                 <p className="font-bold text-yellow-800 text-sm">Phase 2 — Prolongation Golden Point</p>
-                <p className="text-xs text-yellow-600">Le premier point marqué désigne le vainqueur. Durée max : 2 min.</p>
+                <p className="text-xs text-yellow-600">Le premier point marqué désigne le vainqueur. Durée max : 1 minute.</p>
               </div>
             </div>
 
@@ -694,7 +793,7 @@ export default function KyorugiTiedMatchWorkflow() {
                   {gpRunning ? <><Timer size={15} /> Pause</> : <><Radio size={15} className="animate-pulse" /> Démarrer</>}
                 </button>
                 <button
-                  onClick={() => { setGpTimer(120); setGpRunning(false); }}
+                  onClick={() => { setGpTimer(60); setGpRunning(false); }}
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition-all"
                 >
                   <RotateCcw size={14} /> Reset
@@ -737,14 +836,23 @@ export default function KyorugiTiedMatchWorkflow() {
             <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 flex items-center gap-3">
               <Shield size={20} className="text-purple-600 flex-shrink-0" />
               <div>
-                <p className="font-bold text-purple-800 text-sm">Phase 3 — Décision Arbitre</p>
-                <p className="text-xs text-purple-600">Toujours à égalité après Golden Point. L'arbitre désigne le vainqueur par priorité ou point de bénéfice.</p>
+                <p className="font-bold text-purple-800 text-sm">Phase 3 — Départage officiel</p>
+                <p className="text-xs text-purple-600">
+                  {decisionType === 'best_of_three_tiebreak'
+                    ? 'Best-of-Three : documentez le critère WT appliqué. Vérifiez les rounds gagnés, points de coups tournants, premier score PSS hors Gam-jeom, touches PSS si aucun point, première touche, puis décision du jury.'
+                    : 'Égalité après le round en or. Consignez la décision arbitrale et son fondement.'}
+                </p>
               </div>
             </div>
 
             {/* Decision type */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
               <p className="font-bold text-slate-800 text-sm">Type de décision arbitre</p>
+              {decisionType === 'best_of_three_tiebreak' ? (
+                <div className="rounded-xl border-2 border-blue-300 bg-blue-50 p-4 text-sm text-blue-900" data-testid="status-best-of-three-tiebreak">
+                  Départage Best-of-Three selon les critères WT. Le vainqueur et le critère appliqué doivent être enregistrés.
+                </div>
+              ) : (
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => setDecisionType('priority')}
@@ -767,6 +875,7 @@ export default function KyorugiTiedMatchWorkflow() {
                   <p className="text-xs text-slate-500">L'arbitre accorde un point de bénéfice à l'athlète le plus méritant</p>
                 </button>
               </div>
+              )}
 
               {/* Winner selection */}
               <div>
@@ -799,13 +908,16 @@ export default function KyorugiTiedMatchWorkflow() {
 
               {/* Justification */}
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Justification (optionnel)</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Justification {decisionType === 'best_of_three_tiebreak' ? '(obligatoire)' : '(facultative)'}
+                </label>
                 <textarea
                   value={justification}
                   onChange={e => setJustification(e.target.value)}
                   rows={3}
-                  placeholder="Motif de la décision arbitrale..."
+                  placeholder={decisionType === 'best_of_three_tiebreak' ? 'Critère WT appliqué et éléments examinés…' : 'Motif de la décision arbitrale…'}
                   className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-200 resize-none"
+                  data-testid="input-tiebreak-justification"
                 />
               </div>
 

@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Swords, Trophy, Play, CheckCircle2, Clock, X, Loader2, Wifi, WifiOff, RefreshCw, Plus, Minus, Crown, Save, Search, Zap, RotateCcw, Pause, Timer, ChevronRight, Shield, ListOrdered,  } from 'lucide-react';
+import { effectiveKyorugiScore } from '@/lib/competitionRuleProfiles';
+import { useCompetitionRuleSnapshot } from '@/hooks/useCompetitionRuleSnapshot';
 
 export const dynamic = 'force-dynamic';
 
@@ -180,25 +182,31 @@ function RoundTimer({ matchStatus }: { matchStatus: MatchStatus }) {
 // ─── Big Score Button ─────────────────────────────────────────────────────────
 
 function BigScoreButton({
-  value, onAdd, onSub, disabled, side,
+  value, onAdd, onSub, disabled, side, scoreValues,
 }: {
-  value: number; onAdd: () => void; onSub: () => void;
+  value: number; onAdd: (points: number) => void; onSub: () => void;
   disabled?: boolean; side: 'red' | 'blue';
+  scoreValues: number[];
 }) {
   const isRed = side === 'red';
   return (
     <div className="flex flex-col items-center gap-2">
-      <button
-        onClick={onAdd}
-        disabled={disabled}
-        className={`w-full py-5 rounded-2xl text-white font-black text-xl transition-all active:scale-95 shadow-lg disabled:opacity-40 disabled:cursor-not-allowed ${
-          isRed
-            ? 'bg-red-600 hover:bg-red-500 shadow-red-900/40'
-            : 'bg-blue-600 hover:bg-blue-500 shadow-blue-900/40'
-        }`}
-      >
-        <Plus size={28} className="mx-auto" />
-      </button>
+      <div className="grid grid-cols-5 gap-1.5 w-full">
+        {scoreValues.map(points => (
+          <button
+            key={points}
+            type="button"
+            onClick={() => onAdd(points)}
+            disabled={disabled}
+            className={`rounded-xl py-3 text-sm font-black transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+              isRed ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'
+            }`}
+            data-testid={`button-live-score-${side}-${points}`}
+          >
+            +{points}
+          </button>
+        ))}
+      </div>
       <div className={`text-7xl font-black tabular-nums leading-none ${isRed ? 'text-red-400' : 'text-blue-400'}`}>
         {value}
       </div>
@@ -376,11 +384,19 @@ function ActiveMatchWorkstation({
   const [notes, setNotes] = useState(match.notes || '');
   const [saving, setSaving] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const { snapshot: ruleSnapshot, kyorugiRules, error: ruleProfileError } = useCompetitionRuleSnapshot(match.competition_id);
 
   const isLocked = match.bout_status === 'completed' || match.bout_status === 'cancelled';
 
-  const redEffective = redScore + Math.floor(blueGamJeom / 2);
-  const blueEffective = blueScore + Math.floor(redGamJeom / 2);
+  const redEffective = effectiveKyorugiScore(redScore, blueGamJeom * kyorugiRules.penalties.standardGamJeomPoints);
+  const blueEffective = effectiveKyorugiScore(blueScore, redGamJeom * kyorugiRules.penalties.standardGamJeomPoints);
+  const scoreValues = [
+    kyorugiRules.points.punch,
+    kyorugiRules.points.bodyKick,
+    kyorugiRules.points.headKick,
+    kyorugiRules.points.turningBodyKick,
+    kyorugiRules.points.turningHeadKick,
+  ];
 
   // Auto-suggest winner based on effective score
   const suggestedWinner: WinnerSide = redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : '';
@@ -392,7 +408,7 @@ function ActiveMatchWorkstation({
     blue_gam_jeom: over.bg ?? blueGamJeom,
   });
 
-  const changePoints = (side: 'red' | 'blue', delta: 1 | -1) => {
+  const changePoints = (side: 'red' | 'blue', delta: number) => {
     if (isLocked) return;
     const cur = side === 'red' ? redScore : blueScore;
     const next = Math.max(0, Math.min(99, cur + delta));
@@ -492,6 +508,13 @@ function ActiveMatchWorkstation({
       {/* Main workstation */}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+          <p className={`rounded-lg px-3 py-2 text-xs ${ruleProfileError ? 'bg-amber-950/60 text-amber-200' : 'bg-slate-800 text-slate-300'}`} data-testid="status-live-match-rule-profile">
+            {ruleProfileError
+              ? `Profil WT non chargé : ${ruleProfileError}. Valeurs WT actuelles utilisées.`
+              : ruleSnapshot?.discipline === 'Kyorugi'
+                ? `Profil ${ruleSnapshot.version} · effet ${ruleSnapshot.effectiveOn}`
+                : 'Aucun profil WT versionné associé; valeurs WT actuelles utilisées.'}
+          </p>
 
           {/* Opponent summaries */}
           <div className="grid grid-cols-2 gap-4">
@@ -512,11 +535,11 @@ function ActiveMatchWorkstation({
             {/* Red score */}
             <div className="space-y-3">
               <p className="text-center text-xs font-bold text-red-400 uppercase tracking-widest">Rouge — Points</p>
-              <BigScoreButton
+                 <BigScoreButton
                 value={redScore}
-                onAdd={() => changePoints('red', 1)}
+                 onAdd={points => changePoints('red', points)}
                 onSub={() => changePoints('red', -1)}
-                disabled={isLocked} side="red"
+                 disabled={isLocked} side="red" scoreValues={scoreValues}
               />
               <div className="mt-2">
                 <p className="text-center text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Gam-Jeom</p>
@@ -549,11 +572,11 @@ function ActiveMatchWorkstation({
             {/* Blue score */}
             <div className="space-y-3">
               <p className="text-center text-xs font-bold text-blue-400 uppercase tracking-widest">Bleu — Points</p>
-              <BigScoreButton
+                 <BigScoreButton
                 value={blueScore}
-                onAdd={() => changePoints('blue', 1)}
+                 onAdd={points => changePoints('blue', points)}
                 onSub={() => changePoints('blue', -1)}
-                disabled={isLocked} side="blue"
+                 disabled={isLocked} side="blue" scoreValues={scoreValues}
               />
               <div className="mt-2">
                 <p className="text-center text-xs font-bold text-amber-400 uppercase tracking-widest mb-2">Gam-Jeom</p>
@@ -693,8 +716,8 @@ function MatchQueueItem({
 }: {
   match: LiveMatch; isActive: boolean; onClick: () => void;
 }) {
-  const redEffective = match.red_score + Math.floor(match.blue_gam_jeom / 2);
-  const blueEffective = match.blue_score + Math.floor(match.red_gam_jeom / 2);
+  const redEffective = effectiveKyorugiScore(match.red_score, match.blue_gam_jeom);
+  const blueEffective = effectiveKyorugiScore(match.blue_score, match.red_gam_jeom);
 
   const statusDot: Record<MatchStatus, string> = {
     pending: 'bg-slate-500',

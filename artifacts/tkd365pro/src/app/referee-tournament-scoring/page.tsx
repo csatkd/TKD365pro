@@ -8,6 +8,8 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Shield, Play, Pause, RotateCcw, Plus, Minus, X, Loader2, Wifi, WifiOff, RefreshCw, Trophy, CheckCircle2, Flag, Crown, Timer, Swords, ChevronRight, Search, Zap, Save, AlertCircle, Ban, Star, Clock, ListOrdered,  } from 'lucide-react';
 import BoutJournalTimeline from '@/components/BoutJournalTimeline';
 import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventInput } from '@/lib/boutJournal';
+import { effectiveKyorugiScore } from '@/lib/competitionRuleProfiles';
+import { useCompetitionRuleSnapshot } from '@/hooks/useCompetitionRuleSnapshot';
 
 export const dynamic = 'force-dynamic';
 
@@ -280,22 +282,24 @@ function WarningPanel({
 // ─── Score Column ─────────────────────────────────────────────────────────────
 
 function ScoreColumn({
-  side, athleteName, club, score, gamJeom, isWinner, isLocked,
-  onScoreAdd, onScoreSub, onAddWarning,
+  side, athleteName, club, score, gamJeom, gamJeomPointValue, isWinner, isLocked,
+  onScoreAdd, onScoreSub, onAddWarning, scoringValues,
 }: {
   side: 'red' | 'blue';
   athleteName: string;
   club: string;
   score: number;
   gamJeom: number;
+  gamJeomPointValue: number;
   isWinner: boolean;
   isLocked: boolean;
-  onScoreAdd: () => void;
-  onScoreSub: () => void;
+  onScoreAdd: (points: number) => void;
+  onScoreSub: (points: number) => void;
   onAddWarning: (type: WarningSeverity, reason: string) => void;
+  scoringValues: { value: number; label: string }[];
 }) {
   const isRed = side === 'red';
-  const effectiveScore = score + Math.floor(gamJeom / 2);
+  const effectiveScore = effectiveKyorugiScore(score, gamJeom * gamJeomPointValue);
 
   return (
     <div className={`flex flex-col gap-3 p-4 rounded-2xl border-2 transition-all ${
@@ -321,25 +325,31 @@ function ScoreColumn({
         <p className="text-xs text-slate-600">{score} pts bruts</p>
       </div>
 
-      {/* Score controls */}
+      {/* WT point values */}
       <div className="space-y-2">
+        <div className="grid grid-cols-3 gap-1.5" aria-label="Ajouter les points WT">
+          {scoringValues.map(point => (
+            <button
+              key={point.value}
+              type="button"
+              onClick={() => onScoreAdd(point.value)}
+              disabled={isLocked}
+              title={point.label}
+              className={`rounded-lg py-2 text-xs font-black transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                isRed ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'
+              }`}
+              data-testid={`button-score-${isRed ? 'red' : 'blue'}-${point.value}`}
+            >
+              +{point.value} <span className="block truncate text-[9px] font-medium opacity-80">{point.label}</span>
+            </button>
+          ))}
+        </div>
         <button
-          onClick={onScoreAdd}
-          disabled={isLocked}
-          className={`w-full py-4 rounded-xl font-black text-lg transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${
-            isRed
-              ? 'bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-900/30'
-              : 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-900/30'
-          }`}
-        >
-          <Plus size={24} className="mx-auto" />
-        </button>
-        <button
-          onClick={onScoreSub}
+          onClick={() => onScoreSub(1)}
           disabled={isLocked || score <= 0}
           className="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 font-bold transition-all active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
         >
-          <Minus size={16} className="mx-auto" />
+          <span className="inline-flex items-center gap-1"><Minus size={14} /> Retirer 1 point</span>
         </button>
       </div>
 
@@ -375,11 +385,19 @@ function ActiveBoutWorkstation({
   const [saving, setSaving] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [timeRemaining, setTimeRemaining] = useState(bout.time_remaining_secs || ROUND_DURATION);
+  const { snapshot: ruleSnapshot, kyorugiRules, error: ruleProfileError } = useCompetitionRuleSnapshot(bout.competition_id);
 
   const isLocked = bout.bout_status === 'completed' || bout.bout_status === 'cancelled';
 
-  const redEffective = redScore + Math.floor(blueGamJeom / 2);
-  const blueEffective = blueScore + Math.floor(redGamJeom / 2);
+  const redEffective = effectiveKyorugiScore(redScore, blueGamJeom * kyorugiRules.penalties.standardGamJeomPoints);
+  const blueEffective = effectiveKyorugiScore(blueScore, redGamJeom * kyorugiRules.penalties.standardGamJeomPoints);
+  const scoringValues = [
+    { value: kyorugiRules.points.punch, label: 'Poing' },
+    { value: kyorugiRules.points.bodyKick, label: 'Corps' },
+    { value: kyorugiRules.points.headKick, label: 'Tête' },
+    { value: kyorugiRules.points.turningBodyKick, label: 'Tournant corps' },
+    { value: kyorugiRules.points.turningHeadKick, label: 'Tournant tête' },
+  ];
   const suggestedWinner: WinnerSide = redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : 'none';
 
   const snapshot = (over: Partial<{ r: number; b: number; rg: number; bg: number }> = {}) => ({
@@ -389,7 +407,7 @@ function ActiveBoutWorkstation({
     blue_gam_jeom: over.bg ?? blueGamJeom,
   });
 
-  const changePoints = (side: 'red' | 'blue', delta: 1 | -1) => {
+  const changePoints = (side: 'red' | 'blue', delta: number) => {
     if (isLocked) return;
     const cur = side === 'red' ? redScore : blueScore;
     const next = Math.max(0, Math.min(99, cur + delta));
@@ -397,6 +415,7 @@ function ActiveBoutWorkstation({
     if (side === 'red') setRedScore(next); else setBlueScore(next);
     void onLogEvent(bout, {
       event_type: delta > 0 ? 'point' : 'point_removed', side, delta: next - cur,
+      note: `${Math.abs(next - cur)} point(s) WT`,
       ...snapshot(side === 'red' ? { r: next } : { b: next }),
     });
     void onUpdate(bout.id, side === 'red' ? { red_score: next } : { blue_score: next }, true);
@@ -511,6 +530,11 @@ function ActiveBoutWorkstation({
       {/* Main content */}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-5xl mx-auto px-4 py-5 space-y-4">
+          {ruleProfileError && (
+            <div role="alert" className="rounded-xl border border-amber-700/60 bg-amber-950/50 p-3 text-xs text-amber-200" data-testid="warning-kyorugi-rule-profile">
+              Profil WT non chargé ({ruleProfileError}). Les valeurs WT actuellement programmées sont utilisées; vérifiez la migration et la compétition avant de reprendre le score.
+            </div>
+          )}
 
           {/* Score columns + timer */}
           <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-start">
@@ -520,11 +544,13 @@ function ActiveBoutWorkstation({
               club={bout.red_club || ''}
               score={redScore}
               gamJeom={redGamJeom}
+              gamJeomPointValue={kyorugiRules.penalties.standardGamJeomPoints}
               isWinner={winner === 'red'}
               isLocked={isLocked}
-              onScoreAdd={() => changePoints('red', 1)}
-              onScoreSub={() => changePoints('red', -1)}
+              onScoreAdd={points => changePoints('red', points)}
+              onScoreSub={points => changePoints('red', -points)}
               onAddWarning={(type, reason) => handleAddWarning('red', type, reason)}
+              scoringValues={scoringValues}
             />
 
             {/* Center column */}
@@ -552,11 +578,13 @@ function ActiveBoutWorkstation({
               club={bout.blue_club || ''}
               score={blueScore}
               gamJeom={blueGamJeom}
+              gamJeomPointValue={kyorugiRules.penalties.standardGamJeomPoints}
               isWinner={winner === 'blue'}
               isLocked={isLocked}
-              onScoreAdd={() => changePoints('blue', 1)}
-              onScoreSub={() => changePoints('blue', -1)}
+              onScoreAdd={points => changePoints('blue', points)}
+              onScoreSub={points => changePoints('blue', -points)}
               onAddWarning={(type, reason) => handleAddWarning('blue', type, reason)}
+              scoringValues={scoringValues}
             />
           </div>
 
@@ -736,8 +764,8 @@ function BoutQueueItem({
   isActive: boolean;
   onClick: () => void;
 }) {
-  const redEff = bout.red_score + Math.floor(bout.blue_gam_jeom / 2);
-  const blueEff = bout.blue_score + Math.floor(bout.red_gam_jeom / 2);
+  const redEff = effectiveKyorugiScore(bout.red_score, bout.blue_gam_jeom);
+  const blueEff = effectiveKyorugiScore(bout.blue_score, bout.red_gam_jeom);
 
   const dotColors: Record<BoutStatus, string> = {
     pending: 'bg-slate-500',
