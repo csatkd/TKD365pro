@@ -327,6 +327,7 @@ export async function POST(req: NextRequest) {
       clubs_notified: clubsNotified,
       club_accounts_notified: clubAccountsNotified,
       club_medal_summary_already_sent: clubMedalNotificationAlreadySent,
+      club_medal_summary_in_progress: clubDeliveryResult?.inProgress ?? false,
       club_emails_sent: clubDeliveryResult?.emailsSent ?? 0,
       club_emails_retried: clubDeliveryResult?.emailsRetried ?? 0,
       club_emails_failed: clubDeliveryResult?.emailsFailed ?? 0,

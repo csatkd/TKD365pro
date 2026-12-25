@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+
 const DELIVERY_TABLE = 'competition_notification_deliveries';
+const CLAIM_TABLE = 'competition_notification_claims';
 const DELIVERY_TYPE = 'club_medal_summary';
 const CLAIM_LEASE_MS = 5 * 60 * 1000;
 const EMAIL_ATTEMPTS_PER_RUN = 2;
@@ -39,6 +42,7 @@ export interface ClubMedalDeliveryResult {
   emailsRetried: number;
   didWork: boolean;
   alreadySent: boolean;
+  inProgress: boolean;
   skippedLegacyMarker: boolean;
 }
 
@@ -104,15 +108,111 @@ function toDeliveryRows(competitionId: string, deliveries: ClubMedalDeliveryInpu
 }
 
 export async function ensureClubMedalDeliveryJournal(supabase: any, competitionId: string): Promise<void> {
-  const { error } = await supabase
-    .from(DELIVERY_TABLE)
-    .select('id')
+  for (const table of [DELIVERY_TABLE, CLAIM_TABLE]) {
+    const { error } = await supabase
+      .from(table)
+      .select('competition_id')
+      .eq('competition_id', competitionId)
+      .eq('notification_type', DELIVERY_TYPE)
+      .limit(1);
+    if (error) {
+      throw new Error(`Le journal ou la réservation des notifications de médailles est indisponible. Appliquez le correctif SQL Supabase : ${error.message}`);
+    }
+  }
+}
+
+async function reserveClubMedalSummary(supabase: any, competitionId: string) {
+  const now = new Date();
+  const claimedAt = now.toISOString();
+  const claimToken = randomUUID();
+  const leaseExpiresAt = new Date(now.getTime() + CLAIM_LEASE_MS).toISOString();
+
+  const { error: reservationError } = await supabase
+    .from(CLAIM_TABLE)
+    .upsert(
+      {
+        competition_id: competitionId,
+        notification_type: DELIVERY_TYPE,
+        status: 'pending',
+      },
+      {
+        onConflict: 'competition_id,notification_type',
+        ignoreDuplicates: true,
+      },
+    );
+  if (reservationError) throw new Error(`Impossible de préparer la réservation du bilan : ${reservationError.message}`);
+
+  const claimFields = {
+    status: 'sending',
+    claim_token: claimToken,
+    lease_expires_at: leaseExpiresAt,
+    last_error: null,
+    updated_at: claimedAt,
+  };
+  const { data: readyClaims, error: readyClaimError } = await supabase
+    .from(CLAIM_TABLE)
+    .update(claimFields)
+    .eq('competition_id', competitionId)
+    .eq('notification_type', DELIVERY_TYPE)
+    .in('status', ['pending', 'failed'])
+    .select('status, claim_token');
+  if (readyClaimError) throw new Error(`Impossible de réserver le bilan à livrer : ${readyClaimError.message}`);
+
+  let claim = (readyClaims ?? [])[0];
+  if (!claim) {
+    const { data: expiredClaims, error: expiredClaimError } = await supabase
+      .from(CLAIM_TABLE)
+      .update(claimFields)
+      .eq('competition_id', competitionId)
+      .eq('notification_type', DELIVERY_TYPE)
+      .eq('status', 'sending')
+      .lt('lease_expires_at', claimedAt)
+      .select('status, claim_token');
+    if (expiredClaimError) throw new Error(`Impossible de reprendre la réservation expirée : ${expiredClaimError.message}`);
+    claim = (expiredClaims ?? [])[0];
+  }
+
+  if (claim?.claim_token === claimToken) {
+    return { claimed: true, alreadySent: false, inProgress: false, claimToken };
+  }
+
+  const { data: currentClaim, error: currentClaimError } = await supabase
+    .from(CLAIM_TABLE)
+    .select('status')
     .eq('competition_id', competitionId)
     .eq('notification_type', DELIVERY_TYPE)
     .limit(1);
-  if (error) {
-    throw new Error(`Le journal des notifications de médailles est indisponible. Appliquez le correctif SQL Supabase : ${error.message}`);
-  }
+  if (currentClaimError) throw new Error(`Impossible de vérifier la réservation du bilan : ${currentClaimError.message}`);
+  const status = currentClaim?.[0]?.status;
+  return {
+    claimed: false,
+    alreadySent: status === 'sent',
+    inProgress: status === 'sending',
+    claimToken: null,
+  };
+}
+
+async function finishClubMedalSummaryClaim(
+  supabase: any,
+  competitionId: string,
+  claimToken: string,
+  sent: boolean,
+) {
+  const { error } = await supabase
+    .from(CLAIM_TABLE)
+    .update({
+      status: sent ? 'sent' : 'failed',
+      claim_token: null,
+      lease_expires_at: null,
+      completed_at: sent ? new Date().toISOString() : null,
+      last_error: sent ? null : 'Une ou plusieurs livraisons du bilan ont échoué',
+      updated_at: new Date().toISOString(),
+    })
+    .eq('competition_id', competitionId)
+    .eq('notification_type', DELIVERY_TYPE)
+    .eq('status', 'sending')
+    .eq('claim_token', claimToken);
+  if (error) throw new Error(`Impossible de terminer la réservation du bilan : ${error.message}`);
 }
 
 async function updateDelivery(supabase: any, deliveryId: string, update: Record<string, unknown>) {
@@ -168,6 +268,7 @@ export async function dispatchClubMedalDeliveries(
     emailsRetried: 0,
     didWork: false,
     alreadySent: false,
+    inProgress: false,
     skippedLegacyMarker: false,
   };
   const rows = toDeliveryRows(competitionId, deliveries);
@@ -200,6 +301,14 @@ export async function dispatchClubMedalDeliveries(
       return result;
     }
   }
+
+  const reservation = await reserveClubMedalSummary(supabase, competitionId);
+  if (!reservation.claimed) {
+    result.alreadySent = reservation.alreadySent;
+    result.inProgress = reservation.inProgress;
+    return result;
+  }
+  const claimToken = reservation.claimToken!;
 
   if (rows.length) {
     const { error: upsertError } = await supabase.from(DELIVERY_TABLE).upsert(rows, {
@@ -311,5 +420,6 @@ export async function dispatchClubMedalDeliveries(
 
   const finalStatuses = (finalHistory ?? []) as Array<{ status: string }>;
   result.alreadySent = finalStatuses.length > 0 && finalStatuses.every((row) => row.status === 'sent');
+  await finishClubMedalSummaryClaim(supabase, competitionId, claimToken, result.alreadySent);
   return result;
 }
