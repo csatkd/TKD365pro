@@ -112,6 +112,15 @@ interface ExamResult {
   };
 }
 
+interface PublishedGradeResult {
+  id: string;
+  session_title: string;
+  exam_date: string | null;
+  target_belt_id: string | null;
+  decision: 'reçu' | 'ajourné' | 'absent';
+  published_at: string | null;
+}
+
 interface Certificate {
   id: string;
   athlete_id?: string | null;
@@ -265,6 +274,8 @@ export default function AthleteDashboardCanonical() {
   const [competitionEntries, setCompetitionEntries] = useState<CompetitionEntry[]>([]);
   const [formations, setFormations] = useState<Formation[]>([]);
   const [examResults, setExamResults] = useState<ExamResult[]>([]);
+  const [publishedGradeResults, setPublishedGradeResults] = useState<PublishedGradeResult[]>([]);
+  const [publishedGradeResultsError, setPublishedGradeResultsError] = useState(false);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedComp, setExpandedComp] = useState<Set<string>>(new Set());
@@ -273,6 +284,8 @@ export default function AthleteDashboardCanonical() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setPublishedGradeResults([]);
+    setPublishedGradeResultsError(false);
     try {
       // Resolve athlete record
       let athleteData: AthleteProfile | null = null;
@@ -284,14 +297,6 @@ export default function AthleteDashboardCanonical() {
         const { data } = await supabase.from('athletes').select('*').eq('license_no', profile.tkdCode).maybeSingle();
         if (data) athleteData = data;
       }
-      if (!athleteData && profile?.fullName) {
-        const { data } = await supabase.from('athletes').select('*').ilike('name', `%${profile.fullName}%`).limit(1).maybeSingle();
-        if (data) athleteData = data;
-      }
-      if (!athleteData) {
-        const { data } = await supabase.from('athletes').select('*').limit(1).maybeSingle();
-        if (data) athleteData = data;
-      }
       setAthlete(athleteData);
 
       if (athleteData) {
@@ -301,13 +306,79 @@ export default function AthleteDashboardCanonical() {
           supabase.from('athlete_belt_history').select('*').eq('athlete_id', athleteData.id).order('exam_date', { ascending: true }),
           supabase.from('kyorugi_registrations').select('id, competition_id, athlete_name, athlete_license, weight_category, age_category, belt_grade, registration_status, payment_status, created_at, competitions(name, date_start, location, city)').or(`athlete_license.eq.${athleteData.license_no ?? ''},athlete_name.eq.${athleteData.name}`).order('created_at', { ascending: false }),
           supabase.from('athlete_competition_entries').select('*').eq('athlete_id', athleteData.id).order('competition_date', { ascending: false }),
-          supabase.from('belt_exam_candidates').select('*, session:belt_exam_sessions(title, exam_date, location, target_belt_id, results_published)').or(`athlete_id.eq.${athleteData.id},license_no.eq.${athleteData.license_no ?? ''}`).order('created_at', { ascending: false }),
+          supabase.from('belt_exam_candidates').select('*, session:belt_exam_sessions(title, exam_date, location, target_belt_id, results_published)').eq('athlete_id', athleteData.id).eq('result_published', true).order('created_at', { ascending: false }),
         ]);
 
         setBeltHistory(beltRes.data || []);
         setRegistrations((regRes.data as unknown as KyorugiRegistration[]) || []);
         setCompetitionEntries(compEntriesRes.data || []);
-        setExamResults((examRes.data as ExamResult[]) || []);
+        const publishedLegacyExams = ((examRes.data as ExamResult[]) || [])
+          .filter((exam) => exam.result_published && exam.session?.results_published);
+        setExamResults(publishedLegacyExams);
+
+        try {
+          const { data: candidates, error: candidatesError } = await supabase
+            .from('exam_session_candidates')
+            .select('id, session_id')
+            .eq('athlete_id', athleteData.id)
+            .not('grade_passage_id', 'is', null);
+
+          if (candidatesError) throw candidatesError;
+          const candidateRows = candidates ?? [];
+          if (candidateRows.length === 0) {
+            setPublishedGradeResults([]);
+            setPublishedGradeResultsError(false);
+          } else {
+            const candidateIds = candidateRows.map((candidate) => candidate.id);
+            const { data: rankings, error: rankingsError } = await supabase
+              .from('exam_final_rankings')
+              .select('id, candidate_id, decision, published_at')
+              .in('candidate_id', candidateIds)
+              .eq('published', true);
+
+            if (rankingsError) throw rankingsError;
+            const rankingRows = rankings ?? [];
+            const sessionIds = [...new Set(candidateRows.map((candidate) => candidate.session_id))];
+            const { data: sessions, error: sessionsError } = await supabase
+              .from('exam_sessions')
+              .select('id, title, exam_date, target_belt_id')
+              .in('id', sessionIds);
+
+            if (sessionsError) throw sessionsError;
+            const candidateById = new Map(candidateRows.map((candidate) => [candidate.id, candidate]));
+            const sessionById = new Map((sessions ?? []).map((session) => [session.id, session]));
+            const officialResults: PublishedGradeResult[] = rankingRows.flatMap((ranking) => {
+              const candidate = candidateById.get(ranking.candidate_id);
+              const session = candidate ? sessionById.get(candidate.session_id) : undefined;
+              const decision = ranking.decision === 'réussi'
+                ? 'reçu'
+                : ranking.decision === 'échoué'
+                  ? 'ajourné'
+                  : ranking.decision === 'absent'
+                    ? 'absent'
+                    : null;
+
+              if (!candidate || !session || !decision) return [];
+              return [{
+                id: ranking.id,
+                session_title: session.title,
+                exam_date: session.exam_date,
+                target_belt_id: session.target_belt_id,
+                decision,
+                published_at: ranking.published_at,
+              }];
+            }).sort((a, b) => (b.exam_date ?? '').localeCompare(a.exam_date ?? ''));
+
+            if (officialResults.length !== rankingRows.length) {
+              throw new Error('Un résultat publié est incomplet.');
+            }
+            setPublishedGradeResults(officialResults);
+            setPublishedGradeResultsError(false);
+          }
+        } catch {
+          setPublishedGradeResults([]);
+          setPublishedGradeResultsError(true);
+        }
 
         // Live results from competition_final_results
         const { data: liveRes } = await supabase
@@ -352,6 +423,10 @@ export default function AthleteDashboardCanonical() {
           return new Date(b.issued_at).getTime() - new Date(a.issued_at).getTime();
         });
         setCertificates(allCerts);
+      } else {
+        setPublishedGradeResults([]);
+        setPublishedGradeResultsError(false);
+        setExamResults([]);
       }
 
       // Formations — fetch from tkd_events (type formation) or formations table
@@ -405,7 +480,8 @@ export default function AthleteDashboardCanonical() {
   const approvedRegs = registrations.filter(r => r.registration_status === 'approved');
   const pendingRegs  = registrations.filter(r => r.registration_status === 'pending');
   const medals       = competitionEntries.filter(c => c.rank_position && c.rank_position <= 3).length;
-  const passedExams  = examResults.filter(e => e.exam_decision === 'reçu').length;
+  const passedExams  = examResults.filter(e => e.exam_decision === 'reçu').length
+    + publishedGradeResults.filter((result) => result.decision === 'reçu').length;
 
   // ─── Guard ──────────────────────────────────────────────────────────────────
 
@@ -909,6 +985,55 @@ export default function AthleteDashboardCanonical() {
                 </div>
 
                 {/* Exam Results */}
+                <div className="bg-white rounded-xl border border-navy-100 card-shadow overflow-hidden">
+                  <div className="p-5 border-b border-navy-50 flex items-center justify-between">
+                    <div>
+                      <h2 className="text-base font-700 text-navy-800">Résultats officiels publiés</h2>
+                      <p className="text-xs text-navy-400 mt-0.5">{publishedGradeResults.length} résultat(s)</p>
+                    </div>
+                    <Shield size={18} className="text-primary-400" />
+                  </div>
+                  {publishedGradeResultsError ? (
+                    <div className="p-6 text-sm text-red-700" role="alert" data-testid="status-grade-results-error">
+                      Impossible de charger vos résultats officiels pour le moment.
+                    </div>
+                  ) : publishedGradeResults.length === 0 ? (
+                    <EmptyState
+                      icon={<Award className="w-10 h-10 text-slate-300" />}
+                      message="Aucun résultat officiel publié"
+                      sub="Vos décisions apparaîtront ici après leur publication."
+                    />
+                  ) : (
+                    <div className="divide-y divide-navy-50">
+                      {publishedGradeResults.map((result) => {
+                        const ds = getDecisionStyle(result.decision);
+                        return (
+                          <div key={result.id} className="p-4" data-testid={`card-published-grade-result-${result.id}`}>
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="font-700 text-navy-900 text-sm">{result.session_title}</p>
+                                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-xs text-navy-500">
+                                  <span className="flex items-center gap-1">
+                                    <Calendar size={11} /> Session : {fmtDate(result.exam_date)}
+                                  </span>
+                                  <span>
+                                    Ceinture visée : <span className="font-600">{getBeltLabel(result.target_belt_id)}</span>
+                                  </span>
+                                  {result.published_at && <span>Publié le {fmtDate(result.published_at)}</span>}
+                                </div>
+                              </div>
+                              <span className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-700 border shrink-0 ${ds.bg} ${ds.text} ${ds.border}`}>
+                                {ds.icon}{result.decision.charAt(0).toUpperCase() + result.decision.slice(1)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Legacy exam results remain separate; unpublished entries are excluded. */}
                 <div className="bg-white rounded-xl border border-navy-100 card-shadow overflow-hidden">
                   <div className="p-5 border-b border-navy-50 flex items-center justify-between">
                     <div>
