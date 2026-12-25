@@ -16,15 +16,15 @@
  *
  * Erreurs connues : scripts/supabase-query-baseline.json liste les erreurs déjà
  * connues (corrections SQL en attente ou refus 42501 attendus lorsque le contrôle
- * anonyme sonde des journaux réservés au staff fédéral, les tables de badges club
+ * anonyme sonde des journaux réservés au staff fédéral, les écritures de profils
+ * WT réservées aux comptes authentifiés, les tables de badges club
  * réservées aux utilisateurs authentifiés et filtrées par club, ou le répertoire
  * confidentiel des partenaires fédéraux et les dossiers sponsors d’événement,
  * réservés aux comptes fédéraux actifs, aux super-administrateurs et au groupe
  * responsable de l’événement). Elles sont affichées
  * mais ne font pas échouer le contrôle ; seule une NOUVELLE erreur donne le code
  * de sortie 1. Ne pas accorder l'accès anonyme pour faire disparaître un refus
- * d'accès intentionnel, et les colonnes/tables des profils WT versionnés et des
- * jurys Poomsae à sept restent attendues jusqu'à l'application de leurs corrections SQL.
+ * d'accès intentionnel pour faire disparaître un refus intentionnel.
  * Les lignes ne
  * font pas partie de la clé (fichier + table + code + message), pour que déplacer
  * du code ne casse pas la comparaison.

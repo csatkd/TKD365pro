@@ -398,5 +398,8 @@ BEGIN
 END;
 $messages$;
 
+-- Pairing progression runs from the score-aggregate trigger, not as a client RPC.
+REVOKE ALL ON FUNCTION public.progress_poomsae_pairings(uuid, integer, uuid) FROM PUBLIC, anon, authenticated;
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;

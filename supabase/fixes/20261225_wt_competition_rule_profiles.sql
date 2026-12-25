@@ -48,6 +48,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS competition_rule_profiles_one_active_per_disci
   WHERE status = 'active';
 
 ALTER TABLE public.competition_rule_profiles ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.competition_rule_profiles FROM PUBLIC, anon;
 GRANT SELECT ON public.competition_rule_profiles TO authenticated;
 GRANT INSERT, UPDATE, DELETE ON public.competition_rule_profiles TO authenticated;
 
@@ -67,7 +68,7 @@ AS $function$
   );
 $function$;
 
-REVOKE ALL ON FUNCTION public.can_manage_competition_rule_profiles() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.can_manage_competition_rule_profiles() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_manage_competition_rule_profiles() TO authenticated;
 
 DROP POLICY IF EXISTS competition_rule_profiles_read ON public.competition_rule_profiles;
@@ -337,7 +338,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.mark_competition_rule_profile_checked(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.mark_competition_rule_profile_checked(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mark_competition_rule_profile_checked(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.activate_competition_rule_profile(p_profile_id uuid)
@@ -384,7 +385,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.activate_competition_rule_profile(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.activate_competition_rule_profile(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.activate_competition_rule_profile(uuid) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';

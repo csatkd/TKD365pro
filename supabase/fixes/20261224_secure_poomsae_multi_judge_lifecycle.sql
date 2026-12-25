@@ -818,7 +818,8 @@ BEGIN
   END LOOP;
 END;
 $function$;
-REVOKE ALL ON FUNCTION public.progress_poomsae_pairings(uuid, integer, uuid) FROM PUBLIC;
+-- The aggregate trigger calls this helper as its owner; it is not a client RPC.
+REVOKE ALL ON FUNCTION public.progress_poomsae_pairings(uuid, integer, uuid) FROM PUBLIC, anon, authenticated;
 
 -- Replace historical authenticated-wide score policies. The restrictive policy
 -- remains effective even if another permissive policy is added later.
