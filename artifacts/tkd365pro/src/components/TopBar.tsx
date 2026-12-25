@@ -1108,6 +1108,7 @@ export default function TopBar() {
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
+  const desktopNavTriggerRef = useRef<HTMLButtonElement>(null);
   const desktopNavSearchRef = useRef<HTMLInputElement>(null);
   const mobileNavSearchRef = useRef<HTMLInputElement>(null);
 
@@ -1321,6 +1322,9 @@ export default function TopBar() {
     if (!mobileOpen && !navOpen && !notifOpen && !userMenuOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (navOpen) {
+        window.requestAnimationFrame(() => desktopNavTriggerRef.current?.focus());
+      }
       setMobileOpen(false);
       setNavOpen(false);
       setNotifOpen(false);
@@ -1482,8 +1486,9 @@ export default function TopBar() {
               {/* ── "Tout" mega-dropdown ─────────────────────────────── */}
               <div className="relative shrink-0 ml-1">
                 <button
+                  ref={desktopNavTriggerRef}
                   onClick={() => setNavOpen(!navOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
                     navOpen
                       ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50 border-transparent hover:border-navy-200'
                   }`}
