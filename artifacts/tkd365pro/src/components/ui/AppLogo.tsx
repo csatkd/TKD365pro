@@ -1,8 +1,9 @@
 'use client';
 
-import React, { memo, useMemo } from 'react';
-import AppIcon from './AppIcon';
+import React, { lazy, memo, Suspense, useMemo } from 'react';
 import AppImage from './AppImage';
+
+const AppIcon = lazy(() => import('./AppIcon'));
 
 interface AppLogoProps {
   src?: string; // Image source (optional)
@@ -41,7 +42,17 @@ const AppLogo = memo(function AppLogo({
           unoptimized={src.endsWith('.svg')}
         />
       ) : (
-        <AppIcon name={iconName} size={size} className="flex-shrink-0" />
+        <Suspense
+          fallback={
+            <span
+              aria-hidden="true"
+              className="inline-flex flex-shrink-0 items-center justify-center"
+              style={{ width: size, height: size }}
+            />
+          }
+        >
+          <AppIcon name={iconName} size={size} className="flex-shrink-0" />
+        </Suspense>
       )}
     </div>
   );
