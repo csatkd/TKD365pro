@@ -884,6 +884,15 @@ const roleLabels: Record<string, string> = {
   athlete: 'Athlète',
 };
 
+function normalizeNavigationSearch(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9/]+/g, ' ')
+    .trim();
+}
+
 interface LiveNotif {
   id: string;
   title: string;
@@ -894,7 +903,7 @@ interface LiveNotif {
 }
 
 // Collapsible group for the mobile drawer
-function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose, isActive }: {
+function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose, isActive, searchActive }: {
   label: string;
   links: typeof navLinks;
   icon: React.ElementType;
@@ -902,9 +911,13 @@ function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose, isActi
   bg: string;
   onClose: () => void;
   isActive: (href: string) => boolean;
+  searchActive: boolean;
 }) {
   const groupId = `mobile-nav-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const [open, setOpen] = useState(() => links.some((link) => isActive(link.href)));
+  useEffect(() => {
+    if (searchActive) setOpen(true);
+  }, [searchActive]);
   if (links.length === 0) return null;
   return (
     <div className="border-b border-navy-100 last:border-0">
@@ -959,6 +972,7 @@ export default function TopBar() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [navigationQuery, setNavigationQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [liveNotifs, setLiveNotifs] = useState<LiveNotif[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -970,6 +984,8 @@ export default function TopBar() {
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
+  const desktopNavSearchRef = useRef<HTMLInputElement>(null);
+  const mobileNavSearchRef = useRef<HTMLInputElement>(null);
 
   const allowedGroupLabels = role
     ? (roleNavGroups[role] ?? completedNavGroups.map((group) => group.label))
@@ -1004,8 +1020,24 @@ export default function TopBar() {
     }))
     .filter((group) => group.links.length > 0);
 
-  const desktopNavGroups = visibleNavGroups;
-  const mobileNavGroups = visibleNavGroups;
+  const navigationSearchTerms = normalizeNavigationSearch(navigationQuery)
+    .split(/\s+/)
+    .filter(Boolean);
+  const filterNavigationGroups = (groups: typeof visibleNavGroups) => {
+    if (navigationSearchTerms.length === 0) return groups;
+    return groups
+      .map((group) => ({
+        ...group,
+        links: group.links.filter((link) => {
+          const searchableText = normalizeNavigationSearch(`${group.label} ${link.label} ${link.href}`);
+          return navigationSearchTerms.every((term) => searchableText.includes(term));
+        }),
+      }))
+      .filter((group) => group.links.length > 0);
+  };
+  const desktopNavGroups = filterNavigationGroups(visibleNavGroups);
+  const mobileNavGroups = desktopNavGroups;
+  const navigationSearchResultCount = desktopNavGroups.reduce((count, group) => count + group.links.length, 0);
 
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
 
@@ -1103,6 +1135,18 @@ export default function TopBar() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!navOpen && !mobileOpen) {
+      setNavigationQuery('');
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      (navOpen ? desktopNavSearchRef : mobileNavSearchRef).current?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [navOpen, mobileOpen]);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -1288,44 +1332,81 @@ export default function TopBar() {
                         <X size={14} />
                       </button>
                     </div>
+                    <div className="px-4 pt-3">
+                      <label htmlFor="desktop-navigation-search" className="sr-only">Rechercher une page dans les menus</label>
+                      <div className="flex items-center gap-2 rounded-xl border border-navy-200 bg-white px-3 py-2 focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-100">
+                        <Search size={16} className="shrink-0 text-navy-400" aria-hidden="true" />
+                        <input
+                          ref={desktopNavSearchRef}
+                          id="desktop-navigation-search"
+                          type="search"
+                          value={navigationQuery}
+                          onChange={(event) => setNavigationQuery(event.target.value)}
+                          placeholder="Rechercher une page..."
+                          autoComplete="off"
+                          className="min-w-0 flex-1 bg-transparent text-sm text-navy-800 outline-none placeholder:text-navy-400"
+                          data-testid="input-navigation-search-desktop"
+                        />
+                        {navigationQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setNavigationQuery('')}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-navy-400 transition-colors hover:bg-navy-100 hover:text-navy-700"
+                            aria-label="Effacer la recherche des pages"
+                            data-testid="button-clear-navigation-search"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <p className="sr-only" role="status" aria-live="polite">
+                        {navigationSearchResultCount} {navigationSearchResultCount === 1 ? 'page trouvée' : 'pages trouvées'}
+                      </p>
+                    </div>
                     {/* Dropdown body */}
                     <div className="p-4 max-h-[65vh] overflow-y-auto">
-                      <div className="grid grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-4">
-                        {desktopNavGroups.map((group) => {
-                          const GroupIcon = group.icon;
-                          return (
-                            <div key={group.label} className="min-w-0">
-                              <div className={`flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg ${group.bg}`}>
-                                <GroupIcon size={13} className={group.color} />
-                                <p className={`text-xs font-700 uppercase tracking-wider ${group.color}`}>
-                                  {group.label}
-                                </p>
+                      {desktopNavGroups.length === 0 ? (
+                        <p className="px-3 py-8 text-center text-sm text-navy-500" role="status" data-testid="text-navigation-search-empty">
+                          Aucune page ne correspond à « {navigationQuery.trim()} ».
+                        </p>
+                      ) : (
+                        <div className="grid grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-4">
+                          {desktopNavGroups.map((group) => {
+                            const GroupIcon = group.icon;
+                            return (
+                              <div key={group.label} className="min-w-0">
+                                <div className={`flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg ${group.bg}`}>
+                                  <GroupIcon size={13} className={group.color} />
+                                  <p className={`text-xs font-700 uppercase tracking-wider ${group.color}`}>
+                                    {group.label}
+                                  </p>
+                                </div>
+                                <div className="space-y-0.5">
+                                  {group.links.map((link) => {
+                                    const active = mounted && isActive(link.href);
+                                    const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                                    return (
+                                      <Link
+                                        key={link.key}
+                                        href={link.href}
+                                        onClick={() => setNavOpen(false)}
+                                        aria-current={active ? 'page' : undefined}
+                                        data-testid={`link-navigation-${groupId}-${link.key}`}
+                                        className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
+                                          active
+                                            ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
+                                        }`}
+                                      >
+                                        {link.label}
+                                      </Link>
+                                    );
+                                  })}
+                                </div>
                               </div>
-                              <div className="space-y-0.5">
-                                {group.links.map((link) => {
-                                  const active = mounted && isActive(link.href);
-                                  const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                                  return (
-                                    <Link
-                                      key={link.key}
-                                      href={link.href}
-                                      onClick={() => setNavOpen(false)}
-                                      aria-current={active ? 'page' : undefined}
-                                      data-testid={`link-navigation-${groupId}-${link.key}`}
-                                      className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
-                                        active
-                                          ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
-                                      }`}
-                                    >
-                                      {link.label}
-                                    </Link>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1655,20 +1736,61 @@ export default function TopBar() {
               </div>
             )}
 
-            {/* Scrollable nav groups */}
+            {/* Searchable navigation groups */}
             <nav className="flex-1 overflow-y-auto overscroll-contain" aria-label="Navigation mobile">
-              {mobileNavGroups.map((group) => (
-                <DrawerGroup
-                  key={group.label}
-                  label={group.label}
-                  links={group.links}
-                  icon={group.icon}
-                  color={group.color}
-                  bg={group.bg}
-                  onClose={() => setMobileOpen(false)}
-                  isActive={isActive}
-                />
-              ))}
+              <div className="sticky top-0 z-10 border-b border-navy-100 bg-white p-3">
+                <label htmlFor="mobile-navigation-search" className="sr-only">Rechercher une page dans les menus</label>
+                <div className="flex items-center gap-2 rounded-xl border border-navy-200 bg-white px-3 py-2 focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-100">
+                  <Search size={16} className="shrink-0 text-navy-400" aria-hidden="true" />
+                  <input
+                    ref={mobileNavSearchRef}
+                    id="mobile-navigation-search"
+                    type="search"
+                    value={navigationQuery}
+                    onChange={(event) => setNavigationQuery(event.target.value)}
+                    placeholder="Rechercher une page..."
+                    autoComplete="off"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-navy-800 outline-none placeholder:text-navy-400"
+                    data-testid="input-navigation-search-mobile"
+                  />
+                  {navigationQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setNavigationQuery('')}
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-navy-400 transition-colors hover:bg-navy-100 hover:text-navy-700"
+                      aria-label="Effacer la recherche des pages"
+                      data-testid="button-clear-navigation-search-mobile"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+                <p className="sr-only" role="status" aria-live="polite">
+                  {navigationSearchResultCount} {navigationSearchResultCount === 1 ? 'page trouvée' : 'pages trouvées'}
+                </p>
+              </div>
+              {mobileNavGroups.length === 0 ? (
+                <p className="px-4 py-8 text-center text-sm text-navy-500" role="status" data-testid="text-navigation-search-empty-mobile">
+                  Aucune page ne correspond à « {navigationQuery.trim()} ».
+                </p>
+              ) : (
+                mobileNavGroups.map((group) => (
+                  <DrawerGroup
+                    key={group.label}
+                    label={group.label}
+                    links={group.links}
+                    icon={group.icon}
+                    color={group.color}
+                    bg={group.bg}
+                    onClose={() => {
+                      setMobileOpen(false);
+                      setNavigationQuery('');
+                    }}
+                    isActive={isActive}
+                    searchActive={navigationSearchTerms.length > 0}
+                  />
+                ))
+              )}
             </nav>
 
             {/* Drawer footer */}
