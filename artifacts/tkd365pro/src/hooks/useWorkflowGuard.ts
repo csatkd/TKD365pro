@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { PHASE_ORDER, type CompetitionPhase } from '@/lib/competitionStateMachine';
 import {
@@ -25,7 +25,7 @@ export interface WorkflowGuardResult {
   dbCompletedSteps: WorkflowStep[];
   loading: boolean;
   loadError: string | null;
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }
 
 /**
@@ -45,8 +45,10 @@ export function useWorkflowGuard(
   const [dbCurrentStep, setDbCurrentStep] = useState<string | null>(null);
   const [dbCompletedSteps, setDbCompletedSteps] = useState<WorkflowStep[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
 
   const fetchState = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     if (!competitionId) {
       setLoading(false);
       setNoWorkflowState(false);
@@ -62,6 +64,8 @@ export function useWorkflowGuard(
         .select('phase')
         .eq('competition_id', competitionId)
         .maybeSingle();
+
+      if (requestId !== requestIdRef.current) return;
 
       if (error) {
         setNoWorkflowState(false);
@@ -88,12 +92,13 @@ export function useWorkflowGuard(
         }
       }
     } catch (error) {
+      if (requestId !== requestIdRef.current) return;
       setNoWorkflowState(false);
       setDbCurrentStep(null);
       setDbCompletedSteps([]);
       setLoadError(`Impossible de vérifier le cycle : ${error instanceof Error ? error.message : 'erreur inconnue'}`);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [competitionId, supabase]);
 
