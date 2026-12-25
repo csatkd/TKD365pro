@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, Trophy, FileText, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, BarChart2, Medal, Target, Eye,  } from 'lucide-react';
@@ -75,7 +76,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: R
   <tbody>${tableRows}</tbody>
 </table>
 <div class="footer">
-  <span class="footer-brand">TKD365 pro — Document Officiel Fédéral — Confidentiel</span>
+  <span class="footer-brand">${withStandardFooterText('Document Officiel Fédéral — Confidentiel')}</span>
   <span>Imprimé le ${new Date().toLocaleDateString('fr-FR')}</span>
 </div>
 <script>window.onload=()=>{window.print();}<\/script>

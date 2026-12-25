@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -377,7 +378,7 @@ export default function MatchOutcomesPage() {
           </thead>
           <tbody>${tableRows}</tbody>
         </table>
-        <div class="footer">TKD365 pro — ${COUNTRY_PROFILE.federation.name}</div>
+        <div class="footer">${withStandardFooterText(COUNTRY_PROFILE.federation.name)}</div>
         <script>window.onload = () => { window.print(); }</script>
       </body>
       </html>

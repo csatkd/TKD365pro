@@ -1,4 +1,5 @@
 'use client';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -175,7 +176,7 @@ function generateCertHTML(cert: CertificateLog): string {
 <div class="detail-item"><div class="detail-val">${cert.event_type}</div><div class="detail-key">Discipline</div></div>
 <div class="detail-item"><div class="detail-val">${dateStr}</div><div class="detail-key">Date</div></div>
 </div></div>
-<div class="footer"><div class="footer-left">Certificat généré le ${dateStr}</div><div class="footer-brand">TKD365 pro</div><div class="seal">🏅</div></div>
+<div class="footer"><div class="footer-left">Certificat généré le ${dateStr}</div><div class="footer-brand">${getStandardFooterText()}</div><div class="seal">🏅</div></div>
 </div></body></html>`;
 }
 

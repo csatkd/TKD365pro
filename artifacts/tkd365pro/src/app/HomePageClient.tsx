@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Link from '@/lib/next-compat/link';
 import Script from '@/lib/next-compat/script';
 import { createClient } from '@/lib/supabase/client';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { COUNTRY_PROFILE, formatDateCI, formatNumberCI } from '@/lib/countryProfile';
 import { getSiteBaseUrl } from '@/lib/siteUrl';
 import { Calendar, MapPin, ChevronRight, Swords, Star, Layers, Trophy, Users, Shield, Archive, BarChart2, FileText, Bell, ArrowRight, Activity, Award } from 'lucide-react';
@@ -427,7 +428,7 @@ export default function HomePageClient() {
           <div className="max-w-screen-xl mx-auto px-4 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <img src="/assets/images/tkd365-pro_logo-1787957938428.jpg" alt="TKD365 pro logo" className="h-7 w-auto opacity-70" />
-              <span className="text-sm font-500">TKD365 pro © {new Date().getFullYear()}</span>
+              <span className="text-sm font-500">{getStandardFooterText()}</span>
             </div>
             <nav aria-label="Liens de pied de page" className="flex items-center gap-4 text-xs">
               <Link href="/events-publics" className="hover:text-white transition-colors">Événements</Link>

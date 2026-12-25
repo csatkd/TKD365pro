@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { readOfflineCompetitionStatus, type OfflineCompetitionStatus, type OfflineQueueCounts } from '@/lib/competitionOfflineStatus';
 import {
   Activity, AlertTriangle, ArrowUpRight, CheckCircle2, Clock3, CloudOff,
@@ -324,7 +325,7 @@ export default function OfflinePage() {
         )}
 
         <footer className="mt-10 flex flex-col gap-2 border-t border-slate-200 pt-5 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <span>TKD365 Pro · Opérations de compétition en Côte d’Ivoire</span>
+          <span>Opérations de compétition en Côte d’Ivoire · {getStandardFooterText()}</span>
           <span data-testid="text-offline-inventory-disclaimer">Inventaire local uniquement — aucune synchronisation déclenchée</span>
         </footer>
       </div>

@@ -1,4 +1,5 @@
 'use client';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Trophy, Calendar, QrCode, Layers, Loader2, CheckCircle2, AlertCircle, ChevronDown, X, Shield, Lock, ShieldCheck, Package, Printer, Star, Medal, Clock, ArrowDownToLine, Zap, FileDown } from 'lucide-react';
@@ -214,7 +215,7 @@ function buildSchedulePDF(comp: Competition, scheduleRows: ScheduleRow[]): strin
     ${kpis}
     ${tables}
     <div class="footer">
-      <div class="footer-left">${FED_BRAND.website}<br/>Document officiel — Ne pas reproduire sans autorisation</div>
+      <div class="footer-left">${getStandardFooterText()}<br/>${FED_BRAND.website} · Document officiel — Ne pas reproduire sans autorisation</div>
       <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
@@ -266,7 +267,7 @@ function buildBracketPDF(comp: Competition, bracketRows: BracketRow[]): string {
     ${kpis}
     ${tables}
     <div class="footer">
-      <div class="footer-left">${FED_BRAND.website}<br/>Brackets générés automatiquement — Seeding par ${includeBelts ? 'grade et catégorie' : 'catégorie'}</div>
+      <div class="footer-left">${getStandardFooterText()}<br/>${FED_BRAND.website} · Brackets générés automatiquement — Seeding par ${includeBelts ? 'grade et catégorie' : 'catégorie'}</div>
       <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>
@@ -319,7 +320,7 @@ function buildRosterPDF(comp: Competition, rosterRows: RankedRosterRow[]): strin
     ${kpis}
     ${tables}
     <div class="footer">
-      <div class="footer-left">${FED_BRAND.website}<br/>Classement officiel — Seeding par ${includeBelts ? 'grade et catégorie' : 'catégorie'}</div>
+      <div class="footer-left">${getStandardFooterText()}<br/>${FED_BRAND.website} · Classement officiel — Seeding par ${includeBelts ? 'grade et catégorie' : 'catégorie'}</div>
       <div><div class="stamp">Document Officiel FTT</div><br/>Généré le ${new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}</div>
     </div>
     <script>window.onload = () => window.print();<\/script>

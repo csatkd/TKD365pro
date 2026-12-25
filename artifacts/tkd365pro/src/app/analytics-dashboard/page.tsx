@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { AreaChart, Area, BarChart, Bar, LineChart, Line, Funnel, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Legend,  } from 'recharts';
 import { TrendingUp, Minus, Trophy, Users, Target, Medal, BarChart2, Activity, ChevronUp, ChevronDown, Award, Building2, Zap,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
@@ -825,7 +826,7 @@ export default function AnalyticsDashboardPage() {
       <footer className="mt-8 border-t border-navy-100 bg-white">
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 2xl:px-16 py-5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-navy-400">Tableau de Bord Analytique — Fédération Nationale de Taekwondo</p>
-          <p className="text-xs text-navy-400">Données saison {currentSeasonYear} · Mis à jour en temps réel</p>
+          <p className="text-xs text-navy-400">Saison {currentSeasonYear} · Mis à jour en temps réel · {getStandardFooterText()}</p>
         </div>
       </footer>
     </div>

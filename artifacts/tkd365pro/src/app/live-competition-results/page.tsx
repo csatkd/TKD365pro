@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -356,7 +357,7 @@ function exportPDF(
   </div>
 </div>
 
-<div class="footer">Document généré le ${exportDate} · TKD365 pro · Archivage fédéral</div>
+<div class="footer">${withStandardFooterText(`Document généré le ${exportDate} · Archivage fédéral`)}</div>
 </body>
 </html>`;
 

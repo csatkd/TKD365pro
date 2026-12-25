@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from './footerBranding';
 
 // ─── Types (mirrored from competition-final-dashboard) ────────────────────────
 export type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -244,7 +245,7 @@ function addPdfFooter(
   const pageH = doc.internal.pageSize.getHeight();
   const lang = config?.language ?? 'fr';
   const L = LABELS[lang];
-  const footerText = config?.footerText?.trim() || L.footerDefault;
+  const footerText = withStandardFooterText(config?.footerText?.trim() || L.footerDefault);
 
   doc.setFillColor(248, 250, 252);
   doc.rect(0, pageH - 14, pageW, 14, 'F');
@@ -651,7 +652,7 @@ export async function exportCompleteFederationRecordPDF(
   });
 
   // Custom footer text on cover
-  const footerText = config?.footerText?.trim() || L.footerDefault;
+  const footerText = withStandardFooterText(config?.footerText?.trim() || L.footerDefault);
   doc.setFontSize(8);
   doc.setTextColor(51, 65, 85);
   doc.text(footerText, pageW / 2, 175, { align: 'center' });

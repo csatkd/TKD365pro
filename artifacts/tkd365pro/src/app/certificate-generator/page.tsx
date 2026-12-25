@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useRef, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
@@ -233,7 +234,7 @@ async function generateCertificatePDF(data: CertificateData, branding: BrandingC
   doc.setFontSize(7);
   doc.setFont('helvetica', 'italic');
   doc.setTextColor(150, 150, 150);
-  const footerLines = doc.splitTextToSize(branding.footerText, pageW - margin * 4);
+  const footerLines = doc.splitTextToSize(withStandardFooterText(branding.footerText), pageW - margin * 4);
   doc.text(footerLines, pageW / 2, y, { align: 'center' });
 
   // ── Signatures ──
@@ -398,7 +399,7 @@ function CertificatePreview({ data, branding }: { data: CertificateData; brandin
 
         {/* Footer */}
         <div data-preserve-small-type className={`${alignClass}`}>
-          <p className="text-[10px] text-gray-400 italic mb-4 max-w-xs mx-auto">{branding.footerText}</p>
+          <p className="text-[10px] text-gray-400 italic mb-4 max-w-xs mx-auto">{withStandardFooterText(branding.footerText)}</p>
           <div className="flex items-end justify-center gap-12 mt-2">
             <div className="text-center">
               <div className="w-24 border-t border-gray-300 mb-1" />

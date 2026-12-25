@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
+import { withStandardFooterText } from '@/lib/footerBranding';
 
 export type CredentialDocumentType = 'accreditation' | 'badge' | 'certificate' | 'license';
 
@@ -116,10 +117,10 @@ function renderLicenseCardSide(
       <div class="license-back-content">
         <div class="license-back-number">N° ${escapeHtml(recipient.license_number)}</div>
         <div class="license-back-grid">${detailRows}</div>
-        <p class="license-back-note">TKD365 pro · ${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</p>
+        <p class="license-back-note">${escapeHtml(withStandardFooterText(template.footer_text || 'Document officiel — Présenter en cas de contrôle.'))}</p>
       </div>
     `}
-    ${isFront ? `<div class="license-front-footer">TKD365 pro · ${escapeHtml(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</div>` : ''}
+    ${isFront ? `<div class="license-front-footer">${escapeHtml(withStandardFooterText(template.footer_text || 'Document officiel — Présenter en cas de contrôle.'))}</div>` : ''}
   </section>`;
 }
 
@@ -178,7 +179,7 @@ function renderCredentialFace(
   </div>
   <div class="footer">
     ${isCertificate ? '<div class="sig-row"><div class="sig-item"><div class="sig-line"></div><div class="sig-label">Président</div></div><div class="sig-item"><div class="sig-line"></div><div class="sig-label">Secrétaire Général</div></div></div>' : ''}
-    <div class="footer-text">${escapeHtml(template.footer_text || 'Document officiel — Non transférable')}</div>
+    <div class="footer-text">${escapeHtml(withStandardFooterText(template.footer_text || 'Document officiel — Non transférable'))}</div>
     <div class="accent-bar"></div>
   </div>
 </section>`;

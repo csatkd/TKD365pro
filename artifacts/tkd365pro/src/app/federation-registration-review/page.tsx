@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { Shield, Search, RefreshCw, CheckCircle2, XCircle, Clock, Filter, ChevronDown, ChevronUp, User, FileText, Building2, Award, Calendar, Mail, Swords, Star, Layers, CheckCheck, Users, Download } from 'lucide-react';
@@ -132,7 +133,7 @@ function downloadLicensePDF(reg: PublicRegistration, licenseNumber: string, issu
     </div>
     <div style="text-align:center;"><span class="valid">✓ LICENCE VALIDE</span></div>
   </div>
-  <div class="footer">TKD365 pro — Fédération Nationale de Taekwondo · Document officiel généré le ${formatDate(new Date().toISOString())}</div>
+  <div class="footer">${withStandardFooterText(`Fédération Nationale de Taekwondo · Document officiel généré le ${formatDate(new Date().toISOString())}`)}</div>
 </div>
 </body>
 </html>`;

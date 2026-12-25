@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import Link from '@/lib/next-compat/link';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { Trophy, Calendar, Users, Shield, ChevronRight, MapPin, Award, TrendingUp, Globe, Zap, ArrowRight, CheckCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useCurrentSeasonYear } from '@/lib/annualSeason';
@@ -631,7 +632,7 @@ export default function FederationLandingPage() {
               <Link href="/clubs-directory" className="text-xs text-slate-400 hover:text-white transition-colors">Clubs</Link>
               <Link href="/sign-up-login-screen" className="text-xs text-slate-400 hover:text-white transition-colors">Connexion</Link>
             </div>
-            <div className="text-xs text-slate-500">© {mounted ? new Date().getFullYear() : '2026'} FITKD. Tous droits réservés.</div>
+            <div className="text-xs text-slate-500">FITKD · {getStandardFooterText()}</div>
           </div>
         </div>
       </footer>

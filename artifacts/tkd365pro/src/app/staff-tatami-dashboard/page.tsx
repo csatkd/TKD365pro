@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
@@ -926,7 +927,7 @@ export default function StaffTatamiDashboard() {
 
         {/* ─── Print footer ────────────────────────────────────────────────────── */}
         <div className="hidden print:block mt-8 pt-4 border-t border-slate-200 text-xs text-slate-400 text-center">
-          Planning généré le {new Date().toLocaleDateString('fr-FR')} · TKD365 pro
+          {withStandardFooterText(`Planning généré le ${new Date().toLocaleDateString('fr-FR')}`)}
         </div>
       </div>
     </div>

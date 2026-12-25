@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from '@/lib/next-compat/link';
 import AppLogo from '@/components/ui/AppLogo';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy, Medal, Swords, Star, Zap, Search, RefreshCw, Loader2, Calendar, MapPin, GitBranch, ListChecks, LogIn, Users, CheckCircle2 } from 'lucide-react';
 
@@ -980,7 +981,7 @@ export default function PublicResultsPage() {
 
       <footer className="border-t border-slate-200 bg-white mt-10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 text-xs text-slate-400 text-center">
-          Résultats officiels publiés par la fédération · TKD365 pro
+          Résultats officiels publiés par la fédération · {getStandardFooterText()}
         </div>
       </footer>
     </div>

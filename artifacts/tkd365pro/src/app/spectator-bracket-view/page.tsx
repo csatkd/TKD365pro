@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from '@/lib/next-compat/link';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { Swords, Star, Zap, Trophy, RefreshCw, Radio, Clock, CheckCircle2, MapPin, Calendar, Activity, Eye, ChevronDown, Play, Wifi, WifiOff, Filter, Users, Award, Pause, Edit3, UserCheck, Timer, Save, X, Settings, AlertCircle, RotateCcw, Plus, Minus, Shield } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
@@ -1505,7 +1506,7 @@ export default function SpectatorBracketViewPage() {
       {/* ── Footer ──────────────────────────────────────────────────────────── */}
       <footer className="border-t border-slate-200 bg-white py-4 px-4 mt-auto">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <p className="text-xs text-slate-400">Mise à jour automatique toutes les 15 secondes</p>
+          <p className="text-xs text-slate-400">Mise à jour automatique toutes les 15 secondes · {getStandardFooterText()}</p>
           <div className="flex items-center gap-4 text-xs text-slate-400">
             <Link href="/kyorugi-spectator-view" className="hover:text-slate-600 transition-colors">Kyorugi Live</Link>
             <Link href="/poomsae-spectator-view" className="hover:text-slate-600 transition-colors">Poomsae Live</Link>

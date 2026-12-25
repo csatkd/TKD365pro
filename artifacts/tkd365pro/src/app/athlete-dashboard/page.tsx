@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import RoleGettingStarted from '@/components/RoleGettingStarted';
 import { createClient } from '@/lib/supabase/client';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAthleteGuard } from '@/hooks/useAthleteGuard';
 import { Trophy, Shield, Award, Calendar, MapPin, User, BookOpen, CheckCircle, XCircle, Clock, Star, Hash, Building2, Swords, FileText, BadgeCheck, Loader2, Activity, ChevronDown, ChevronRight, Scale, GraduationCap, RefreshCw, CheckCheck, Ban, Download, ExternalLink,  } from 'lucide-react';
@@ -1072,7 +1073,7 @@ export default function AthleteDashboardCanonical() {
       <footer className="mt-8 border-t border-navy-100 bg-white">
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-navy-400">Tableau de Bord Athlète · Fédération Nationale de Taekwondo</p>
-          <p className="text-xs text-navy-300">Données synchronisées en temps réel</p>
+          <p className="text-xs text-navy-300">Données synchronisées en temps réel · {getStandardFooterText()}</p>
         </div>
       </footer>
     </div>

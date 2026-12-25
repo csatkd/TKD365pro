@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
@@ -129,7 +130,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: s
     <div class="meta">Généré le ${now}</div>
   </div>
   <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table>
-  <div class="footer"><span class="footer-brand">TKD365 pro — Rapport Fédéral Officiel</span><span>Total : ${rows.length} enregistrement(s)</span></div>
+  <div class="footer"><span class="footer-brand">${withStandardFooterText('Rapport Fédéral Officiel')}</span><span>Total : ${rows.length} enregistrement(s)</span></div>
   </body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

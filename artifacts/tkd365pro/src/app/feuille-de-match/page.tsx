@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -596,7 +597,7 @@ async function exportMatchSheetToPDF(data: MatchSheetData) {
   doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(150, 150, 150);
-  doc.text('Document officiel — Fédération de Taekwondo', margin, footerY);
+  doc.text(withStandardFooterText('Document officiel — Fédération de Taekwondo'), margin, footerY);
   doc.text(`Match ID : ${data.match?.match_id || '___________'}`, pageW - margin, footerY, { align: 'right' });
 
   const filename = `feuille_match_${data.category || 'combat'}_${data.matchNumber || Date.now()}.pdf`;

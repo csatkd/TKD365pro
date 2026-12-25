@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import TopBar from '@/components/TopBar';
@@ -292,7 +293,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
                 </div>
               ))}
             </div>
-            <p data-preserve-small-type className="absolute bottom-1 left-3 right-3 truncate border-t border-slate-200 pt-1 text-center text-[5px] text-slate-500">{template.footer_text || 'Document officiel — Présenter en cas de contrôle.'}</p>
+            <p data-preserve-small-type className="absolute bottom-1 left-3 right-3 truncate border-t border-slate-200 pt-1 text-center text-[5px] text-slate-500">{withStandardFooterText(template.footer_text || 'Document officiel — Présenter en cas de contrôle.')}</p>
           </div>
         </div>
       </div>
@@ -348,7 +349,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
               </div>
             </div>
             <div data-preserve-small-type className="absolute bottom-0 left-0 right-0">
-              <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.footer_text || 'Document officiel — Non transférable'}</p>
+              <p className="px-4 py-2 text-center text-[8px] text-gray-400">{withStandardFooterText(template.footer_text || 'Document officiel — Non transférable')}</p>
               <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
             </div>
           </div>
@@ -381,7 +382,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
               {template.show_qr_code && <div className="rounded border border-gray-200 bg-white p-1">{qrPreview}</div>}
             </div>
             <div data-preserve-small-type className="absolute bottom-0 left-0 right-0">
-              <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.show_qr_code ? 'QR de vérification au verso' : (template.footer_text || 'Document officiel — Non transférable')}</p>
+              <p className="px-4 py-2 text-center text-[8px] text-gray-400">{template.show_qr_code ? withStandardFooterText(template.footer_text || 'QR de vérification au verso') : withStandardFooterText(template.footer_text || 'Document officiel — Non transférable')}</p>
               <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
             </div>
           </div>
@@ -468,7 +469,7 @@ function TemplatePreview({ template, sampleData }: { template: CredentialTemplat
               ))}
             </div>
           )}
-          <p className="text-[8px] text-gray-400">{template.footer_text || 'Document officiel — Non transférable'}</p>
+          <p className="text-[8px] text-gray-400">{withStandardFooterText(template.footer_text || 'Document officiel — Non transférable')}</p>
         </div>
         <div className="h-2 w-full" style={{ backgroundColor: template.accent_color }} />
       </div>

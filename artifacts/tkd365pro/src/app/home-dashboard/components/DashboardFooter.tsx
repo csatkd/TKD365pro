@@ -1,6 +1,7 @@
 import React from 'react';
 import AppLogo from '@/components/ui/AppLogo';
 import Link from '@/lib/next-compat/link';
+import { getStandardFooterText } from '@/lib/footerBranding';
 
 export default function DashboardFooter() {
   return (
@@ -17,7 +18,7 @@ export default function DashboardFooter() {
           <div className="flex items-center gap-6 text-xs text-navy-400">
             <Link href="/sign-up-login-screen" className="text-primary-600 font-600 hover:text-primary-700 transition-colors">Connexion</Link>
           </div>
-          <p className="text-xs text-navy-300">© 2026 CSA sarl. Tous droits réservés.</p>
+          <p className="text-xs text-navy-300">{getStandardFooterText()}</p>
         </div>
       </div>
     </footer>);

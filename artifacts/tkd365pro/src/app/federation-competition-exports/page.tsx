@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useCallback, useEffect } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, FileText, Users, Trophy, CreditCard, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, X, BarChart3, ClipboardList, Lock, ShieldCheck, Eye } from 'lucide-react';
@@ -134,7 +135,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>
   </table>
-  <div class="footer">TKD365 pro — Fédération — ${rows.length} enregistrement(s) — Document confidentiel — ${new Date().toLocaleDateString('fr-FR')}</div>
+  <div class="footer">${withStandardFooterText(`Fédération — ${rows.length} enregistrement(s) — Document confidentiel — ${new Date().toLocaleDateString('fr-FR')}`)}</div>
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;

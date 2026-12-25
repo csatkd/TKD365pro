@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -167,7 +168,7 @@ async function exportToPDF(competition: Competition, standings: CategoryStanding
     doc.setTextColor(148, 163, 184);
     doc.setFont('helvetica', 'normal');
     doc.text(
-      `Généré le ${new Date().toLocaleString('fr-FR')} — TKD365 pro · Plateforme fédérale`,
+      withStandardFooterText(`Généré le ${new Date().toLocaleString('fr-FR')} · Plateforme fédérale`),
       pageW / 2,
       doc.internal.pageSize.getHeight() - 8,
       { align: 'center' },

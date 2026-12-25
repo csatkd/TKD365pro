@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { Trophy, Zap, Medal, TrendingUp, Minus, RefreshCw, Radio, Users, ChevronUp, ChevronDown } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -681,7 +682,7 @@ export default function LiveResultsPage() {
 
       {/* ── Footer ─────────────────────────────────────────────────────────── */}
       <footer className="border-t border-white/[0.06] mt-12 py-6 text-center">
-        <p className="text-white/20 text-xs">TKD365 pro · Résultats en temps réel · Diffusion publique</p>
+        <p className="text-white/20 text-xs">Résultats en temps réel · Diffusion publique · {getStandardFooterText()}</p>
       </footer>
     </div>
   );

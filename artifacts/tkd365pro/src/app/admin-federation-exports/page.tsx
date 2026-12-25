@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import localities from '@/data/cote-ivoire-localities.json';
@@ -83,7 +84,7 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
     <thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead>
     <tbody>${tableRows}</tbody>
   </table>
-  <div class="footer">TKD365 pro — Rapport Fédéral Agrégé — Confidentiel</div>
+  <div class="footer">${withStandardFooterText('Rapport Fédéral Agrégé — Confidentiel')}</div>
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;

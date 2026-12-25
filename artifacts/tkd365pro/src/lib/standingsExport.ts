@@ -1,3 +1,5 @@
+import { withStandardFooterText } from './footerBranding';
+
 export type ExportFormat = 'pdf' | 'excel' | 'json';
 export type ExportDataset = 'standings' | 'medals' | 'athletes';
 
@@ -254,7 +256,7 @@ export async function exportStandings(
       const pageH = doc.internal.pageSize.getHeight();
       doc.setFontSize(7);
       doc.setTextColor(100, 116, 139);
-      doc.text('TKD365 pro — Document officiel pour archives fédérales', pageW / 2, pageH - 6, { align: 'center' });
+      doc.text(withStandardFooterText('Document officiel pour archives fédérales'), pageW / 2, pageH - 6, { align: 'center' });
     },
   });
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
+import { withStandardFooterText } from '@/lib/footerBranding';
 
 export interface ClubMemberBadgeDesign {
   background_color: string;
@@ -113,7 +114,7 @@ export function generateClubMemberBadgeHTML(
     <div class="member-grade">${escapeHtml(recipient.belt_grade || 'Membre')}</div>
     ${recipient.license_no ? `<div class="member-number">N° ${escapeHtml(recipient.license_no)}</div>` : ''}
     <div class="status">${memberStatus}</div>
-    <div class="footer">TKD365 pro · ${escapeHtml(design.footer_text || 'Membre du club')}</div>
+    <div class="footer">${escapeHtml(withStandardFooterText(design.footer_text || 'Membre du club'))}</div>
     <div class="bottom-accent"></div>
   </section>
   <section class="face back" aria-label="Verso du badge membre">
@@ -127,7 +128,7 @@ export function generateClubMemberBadgeHTML(
       <tr><td>Adhésion</td><td>${escapeHtml(formatDate(recipient.joined_at))}</td></tr>
       ${recipient.license_no ? `<tr><td>Licence</td><td>${escapeHtml(recipient.license_no)}</td></tr>` : ''}
     </tbody></table>
-    <div class="footer">TKD365 pro · ${escapeHtml(design.footer_text || 'Membre du club')}</div>
+    <div class="footer">${escapeHtml(withStandardFooterText(design.footer_text || 'Membre du club'))}</div>
     <div class="bottom-accent"></div>
   </section>
 </body>

@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useRef } from 'react';
 import AppLogo from '@/components/ui/AppLogo';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import Link from '@/lib/next-compat/link';
 import Image from '@/lib/next-compat/image';
 import { Trophy, Calendar, Users, Shield, ChevronRight, MapPin, Zap, ArrowRight, CheckCircle, QrCode, Scale, GitBranch, UserCheck, Monitor, BarChart2, Tv, Globe, Star, Swords, Activity, ClipboardList, Radio, Settings, ChevronDown, Menu, X, Clock, Target, Database, Wifi } from 'lucide-react';
@@ -806,7 +807,6 @@ export default function TKD365LandingPage() {
               <div>
                 <span className="text-base font-bold text-white">TKD</span>
                 <span className="text-base font-bold text-orange-400">365 pro</span>
-                <div className="text-xs text-white/30">un produit CSA sarl</div>
               </div>
             </div>
 
@@ -819,7 +819,7 @@ export default function TKD365LandingPage() {
             </div>
 
             <div className="text-xs text-white/20">
-              © {new Date().getFullYear()} TKD365 pro. Tous droits réservés.
+              {getStandardFooterText()}
             </div>
           </div>
         </div>

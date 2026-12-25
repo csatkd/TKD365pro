@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 
 import { Trophy, RefreshCw, Filter, Eye, ChevronDown, Wifi, WifiOff, Clock, Award, Users, Swords, Medal, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { getStandardFooterText } from '@/lib/footerBranding';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -830,7 +831,7 @@ export default function KyorugiFinalSpectatorViewPage() {
         <div className="max-w-6xl mx-auto px-4 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-2">
             <Eye className="w-4 h-4 text-navy-400" />
-            <span className="text-xs text-navy-400">Vue publique en lecture seule — Résultats Kyorugi</span>
+            <span className="text-xs text-navy-400">Vue publique en lecture seule — Résultats Kyorugi · {getStandardFooterText()}</span>
           </div>
           <div className="flex items-center gap-2">
             <div className={`w-2 h-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-red-400'}`} />

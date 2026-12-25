@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useCallback } from 'react';
 import { Copy, CheckCheck, Loader2, FileText } from 'lucide-react';
 
@@ -160,7 +161,7 @@ export default function ExportShareButtons({
       doc.setFontSize(7);
       doc.setTextColor(100, 116, 139);
       doc.text(
-        'TKD365 pro — Document officiel généré automatiquement. Valide pour archives fédérales.',
+        withStandardFooterText('Document officiel généré automatiquement. Valide pour archives fédérales.'),
         pageW / 2,
         pageH - 4,
         { align: 'center' },

@@ -1,4 +1,5 @@
 'use client';
+import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
@@ -169,7 +170,7 @@ async function exportConsolidatedPDF(stats: ConsolidatedStats): Promise<void> {
     doc.line(0, pageH - 14, pageW, pageH - 14);
     doc.setFontSize(7);
     doc.setTextColor(100, 116, 139);
-    doc.text('TKD365 pro — Statistiques consolidées de compétition. Document officiel.', pageW / 2, pageH - 5, { align: 'center' });
+    doc.text(withStandardFooterText('Statistiques consolidées de compétition. Document officiel.'), pageW / 2, pageH - 5, { align: 'center' });
     doc.text(`Page ${pageNum}`, pageW - 14, pageH - 5, { align: 'right' });
   };
 

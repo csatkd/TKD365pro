@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import AppLogo from '@/components/ui/AppLogo';
+import { getStandardFooterText } from '@/lib/footerBranding';
 import { Radio, RefreshCw, Wifi, WifiOff, Clock, Shield, Swords, Activity, ChevronDown, ChevronUp } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -641,7 +642,7 @@ export default function LiveMatchesPage() {
       <footer className="mt-12 border-t border-slate-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
           <p className="text-xs text-slate-400">
-            Affichage public en lecture seule · Mis à jour automatiquement via Supabase Realtime
+            Affichage public en lecture seule · Mis à jour automatiquement via Supabase Realtime · {getStandardFooterText()}
           </p>
           <div className="flex items-center gap-1.5">
             <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500 animate-pulse' : 'bg-red-400'}`} />
