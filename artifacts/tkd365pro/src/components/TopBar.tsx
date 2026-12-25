@@ -893,6 +893,41 @@ function normalizeNavigationSearch(value: string) {
     .trim();
 }
 
+interface NavigationSubgroup {
+  id: string;
+  label: string;
+  links: typeof navLinks;
+}
+
+const competitionSubgroupDefinitions = [
+  { id: 'kyorugi', label: 'Kyorugi' },
+  { id: 'poomsae', label: 'Poomsae' },
+  { id: 'casse', label: 'Casse' },
+  { id: 'results', label: 'Résultats' },
+  { id: 'organisation', label: 'Organisation générale' },
+] as const;
+
+function getCompetitionSubgroupId(link: (typeof navLinks)[number]) {
+  const searchable = normalizeNavigationSearch(`${link.key} ${link.href} ${link.label}`);
+  const disciplines = ['kyorugi', 'poomsae', 'casse'].filter((discipline) => searchable.includes(discipline));
+
+  if (disciplines.length === 1) return disciplines[0];
+  if (disciplines.length > 1) return 'organisation';
+  if (/result|classement|ranking|standing|outcome|medal|podium|archive|publication|palmares/.test(searchable)) {
+    return 'results';
+  }
+  return 'organisation';
+}
+
+function groupCompetitionLinks(links: typeof navLinks): NavigationSubgroup[] {
+  return competitionSubgroupDefinitions
+    .map((definition) => ({
+      ...definition,
+      links: links.filter((link) => getCompetitionSubgroupId(link) === definition.id),
+    }))
+    .filter((subgroup) => subgroup.links.length > 0);
+}
+
 interface LiveNotif {
   id: string;
   title: string;
@@ -902,10 +937,82 @@ interface LiveNotif {
   created_at: string;
 }
 
+function NavigationSubgroup({ subgroup, variant, onNavigate, isActive, searchActive }: {
+  subgroup: NavigationSubgroup;
+  variant: 'desktop' | 'mobile';
+  onNavigate: () => void;
+  isActive: (href: string) => boolean;
+  searchActive: boolean;
+}) {
+  const [open, setOpen] = useState(() => subgroup.links.some((link) => isActive(link.href)));
+  const panelId = `${variant}-navigation-subgroup-${subgroup.id}`;
+  const isMobile = variant === 'mobile';
+
+  useEffect(() => {
+    if (searchActive) setOpen(true);
+  }, [searchActive]);
+
+  return (
+    <section className={isMobile ? 'border-b border-navy-100 last:border-0' : 'rounded-lg border border-navy-100'}>
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className={`flex w-full items-center justify-between gap-2 text-left transition-colors ${
+          isMobile
+            ? 'min-h-[44px] px-4 py-2 text-sm hover:bg-white'
+            : 'min-h-[38px] px-2 py-2 text-xs hover:bg-navy-50'
+        }`}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        data-testid={`button-navigation-subgroup-${variant}-${subgroup.id}`}
+      >
+        <span className="font-semibold text-navy-700">{subgroup.label}</span>
+        <span className="ml-auto rounded-full bg-navy-100 px-1.5 py-0.5 text-[10px] font-semibold text-navy-500">
+          {subgroup.links.length}
+        </span>
+        <ChevronDown size={13} className={`shrink-0 text-navy-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div id={panelId} className={isMobile ? 'bg-white pb-1' : 'px-1 pb-1'}>
+          {subgroup.links.map((link) => {
+            const active = isActive(link.href);
+            return (
+              <Link
+                key={`subgroup-${variant}-${link.key}`}
+                href={link.href}
+                onClick={onNavigate}
+                aria-current={active ? 'page' : undefined}
+                title={link.label}
+                data-testid={`link-navigation-${variant}-${subgroup.id}-${link.key}`}
+                className={`block rounded-lg transition-colors ${
+                  isMobile
+                    ? `min-h-[42px] border-l-2 px-4 py-2 text-sm ${
+                        active
+                          ? 'border-primary-500 bg-primary-50 text-primary-700 font-semibold'
+                          : 'border-transparent text-navy-600 hover:border-primary-300 hover:bg-navy-50 hover:text-primary-600'
+                      }`
+                    : `min-h-[34px] px-2 py-1.5 text-xs leading-5 line-clamp-2 ${
+                        active
+                          ? 'bg-primary-50 text-primary-700 font-semibold'
+                          : 'text-navy-600 hover:bg-navy-50 hover:text-primary-600'
+                      }`
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 // Collapsible group for the mobile drawer
-function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose, isActive, searchActive }: {
+function DrawerGroup({ label, links, subgroups, icon: GroupIcon, color, bg, onClose, isActive, searchActive }: {
   label: string;
   links: typeof navLinks;
+  subgroups?: NavigationSubgroup[];
   icon: React.ElementType;
   color: string;
   bg: string;
@@ -942,25 +1049,40 @@ function DrawerGroup({ label, links, icon: GroupIcon, color, bg, onClose, isActi
       </button>
       {open && (
         <div id={groupId} className="pb-1 bg-navy-50/30">
-          {links.map((link) => {
-            const active = isActive(link.href);
-            return (
-              <Link
-                key={`drawer-${link.key}`}
-                href={link.href}
-                onClick={onClose}
-                aria-current={active ? 'page' : undefined}
-                data-testid={`link-navigation-${groupId}-${link.key}`}
-                className={`flex items-center px-5 py-2.5 text-sm font-500 transition-colors min-h-[44px] border-l-2 ml-4 ${
-                  active
-                    ? 'border-primary-500 bg-primary-50 text-primary-700 font-600'
-                    : 'border-transparent text-navy-600 hover:text-primary-600 hover:bg-white active:bg-navy-100 hover:border-primary-300'
-                }`}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
+          {subgroups?.length ? (
+            <div className="pl-3">
+              {subgroups.map((subgroup) => (
+                <NavigationSubgroup
+                  key={subgroup.id}
+                  subgroup={subgroup}
+                  variant="mobile"
+                  onNavigate={onClose}
+                  isActive={isActive}
+                  searchActive={searchActive}
+                />
+              ))}
+            </div>
+          ) : (
+            links.map((link) => {
+              const active = isActive(link.href);
+              return (
+                <Link
+                  key={`drawer-${link.key}`}
+                  href={link.href}
+                  onClick={onClose}
+                  aria-current={active ? 'page' : undefined}
+                  data-testid={`link-navigation-${groupId}-${link.key}`}
+                  className={`flex items-center px-5 py-2.5 text-sm font-500 transition-colors min-h-[44px] border-l-2 ml-4 ${
+                    active
+                      ? 'border-primary-500 bg-primary-50 text-primary-700 font-600'
+                      : 'border-transparent text-navy-600 hover:text-primary-600 hover:bg-white active:bg-navy-100 hover:border-primary-300'
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })
+          )}
         </div>
       )}
     </div>
@@ -1030,22 +1152,36 @@ export default function TopBar() {
     .filter((group) => group.links.length > 0)
     .sort((a, b) => allowedGroupLabels.indexOf(a.label) - allowedGroupLabels.indexOf(b.label));
 
+  const groupedNavGroups = visibleNavGroups.map((group) => ({
+    ...group,
+    subgroups: group.label === 'Compétitions' ? groupCompetitionLinks(group.links) : undefined,
+  }));
   const navigationSearchTerms = normalizeNavigationSearch(navigationQuery)
     .split(/\s+/)
     .filter(Boolean);
-  const filterNavigationGroups = (groups: typeof visibleNavGroups) => {
+  const filterNavigationGroups = (groups: typeof groupedNavGroups) => {
     if (navigationSearchTerms.length === 0) return groups;
-    return groups
-      .map((group) => ({
+    return groups.flatMap((group) => {
+      const subgroupLabelByKey = new Map(
+        group.subgroups?.flatMap((subgroup) => subgroup.links.map((link) => [link.key, subgroup.label] as const)) ?? [],
+      );
+      const matchingLinks = group.links.filter((link) => {
+        const subgroupLabel = subgroupLabelByKey.get(link.key) ?? '';
+        const searchableText = normalizeNavigationSearch(`${group.label} ${subgroupLabel} ${link.label} ${link.href}`);
+        return navigationSearchTerms.every((term) => searchableText.includes(term));
+      });
+      if (matchingLinks.length === 0) return [];
+      const matchingKeys = new Set(matchingLinks.map((link) => link.key));
+      return [{
         ...group,
-        links: group.links.filter((link) => {
-          const searchableText = normalizeNavigationSearch(`${group.label} ${link.label} ${link.href}`);
-          return navigationSearchTerms.every((term) => searchableText.includes(term));
-        }),
-      }))
-      .filter((group) => group.links.length > 0);
+        links: matchingLinks,
+        subgroups: group.subgroups
+          ?.map((subgroup) => ({ ...subgroup, links: subgroup.links.filter((link) => matchingKeys.has(link.key)) }))
+          .filter((subgroup) => subgroup.links.length > 0),
+      }];
+    });
   };
-  const desktopNavGroups = filterNavigationGroups(visibleNavGroups);
+  const desktopNavGroups = filterNavigationGroups(groupedNavGroups);
   const mobileNavGroups = desktopNavGroups;
   const navigationSearchResultCount = desktopNavGroups.reduce((count, group) => count + group.links.length, 0);
 
@@ -1394,27 +1530,42 @@ export default function TopBar() {
                                     {group.links.length}
                                   </span>
                                 </div>
-                                <div className="space-y-0.5">
-                                  {group.links.map((link) => {
-                                    const active = mounted && isActive(link.href);
-                                    const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                                    return (
-                                      <Link
-                                        key={link.key}
-                                        href={link.href}
-                                        onClick={() => setNavOpen(false)}
-                                        aria-current={active ? 'page' : undefined}
-                                        data-testid={`link-navigation-${groupId}-${link.key}`}
-                                        className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
-                                          active
-                                            ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
-                                        }`}
-                                      >
-                                        {link.label}
-                                      </Link>
-                                    );
-                                  })}
-                                </div>
+                                {group.subgroups?.length ? (
+                                  <div className="space-y-1">
+                                    {group.subgroups.map((subgroup) => (
+                                      <NavigationSubgroup
+                                        key={subgroup.id}
+                                        subgroup={subgroup}
+                                        variant="desktop"
+                                        onNavigate={() => setNavOpen(false)}
+                                        isActive={isActive}
+                                        searchActive={navigationSearchTerms.length > 0}
+                                      />
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="space-y-0.5">
+                                    {group.links.map((link) => {
+                                      const active = mounted && isActive(link.href);
+                                      const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                                      return (
+                                        <Link
+                                          key={link.key}
+                                          href={link.href}
+                                          onClick={() => setNavOpen(false)}
+                                          aria-current={active ? 'page' : undefined}
+                                          data-testid={`link-navigation-${groupId}-${link.key}`}
+                                          className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
+                                            active
+                                              ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
+                                          }`}
+                                        >
+                                          {link.label}
+                                        </Link>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -1792,6 +1943,7 @@ export default function TopBar() {
                     key={group.label}
                     label={group.label}
                     links={group.links}
+                    subgroups={group.subgroups}
                     icon={group.icon}
                     color={group.color}
                     bg={group.bg}
