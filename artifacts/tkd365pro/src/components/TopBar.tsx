@@ -1186,6 +1186,17 @@ export default function TopBar() {
   const navigationSearchResultCount = desktopNavGroups.reduce((count, group) => count + group.links.length, 0);
 
   const isActive = (href: string) => pathname === href || pathname?.startsWith(href + '/');
+  const activeNavigation = groupedNavGroups
+    .flatMap((group) =>
+      group.links
+        .filter((link) => isActive(link.href))
+        .map((link) => ({
+          group: group.label,
+          subgroup: group.subgroups?.find((item) => item.links.some((subgroupLink) => subgroupLink.key === link.key))?.label,
+          href: link.href,
+        })),
+    )
+    .sort((a, b) => b.href.length - a.href.length)[0] ?? null;
 
   const handleSkipToMainContent = (event: React.MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -1423,6 +1434,25 @@ export default function TopBar() {
 
             {/* ── Separator ────────────────────────────────────────────── */}
             <div className="hidden lg:block w-px h-6 bg-navy-200 shrink-0" />
+
+            {activeNavigation && (
+              <div
+                className="hidden min-w-0 max-w-[180px] flex-col leading-tight xl:flex 2xl:hidden"
+                role="group"
+                aria-label="Emplacement dans les menus"
+              >
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-navy-400">Rubrique active</span>
+                <span className="mt-0.5 flex min-w-0 items-center gap-1 text-xs font-semibold text-navy-700">
+                  <span className="truncate">{activeNavigation.group}</span>
+                  {activeNavigation.subgroup && (
+                    <>
+                      <ChevronRight size={11} className="shrink-0 text-navy-400" aria-hidden="true" />
+                      <span className="truncate">{activeNavigation.subgroup}</span>
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
 
             {/* ── Desktop Quick-Access Links ───────────────────────────── */}
             <nav className="hidden lg:flex items-center gap-0.5 flex-1 min-w-0" ref={navRef} aria-label="Navigation principale">
@@ -1849,6 +1879,20 @@ export default function TopBar() {
                 <X size={18} />
               </button>
             </div>
+            {activeNavigation && (
+              <div className="border-b border-navy-100 bg-navy-50/60 px-4 py-2.5" role="status" aria-label="Emplacement dans les menus">
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-navy-400">Page actuelle</p>
+                <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs font-semibold text-navy-700">
+                  <span className="truncate">{activeNavigation.group}</span>
+                  {activeNavigation.subgroup && (
+                    <>
+                      <ChevronRight size={11} className="shrink-0 text-navy-400" aria-hidden="true" />
+                      <span className="truncate">{activeNavigation.subgroup}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+            )}
 
             {/* User identity strip */}
             {mounted && user ? (
