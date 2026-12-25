@@ -1,5 +1,12 @@
-import OfficialDataPending from '@/components/OfficialDataPending';
+import FederalReport from '@/components/FederalReport';
 
 export default function ComprehensiveReportsPage() {
-  return <OfficialDataPending title="Rapports fédéraux" description="Les rapports de compétition, de grades et de finances attendent des sources de données vérifiées." />;
+  return (
+    <FederalReport
+      title="Rapports fédéraux"
+      description="Vue d’ensemble des compétitions, des grades et des finances."
+      kpis={['competitions', 'results', 'gradeSuccess', 'collected']}
+      datasets={['competitions', 'clubMedals', 'grades', 'financeSummary']}
+    />
+  );
 }

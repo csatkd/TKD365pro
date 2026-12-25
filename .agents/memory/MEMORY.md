@@ -28,3 +28,4 @@
 - [Independent organizer approval](independent-organizer-approval.md) — public applications stay inactive and low-privilege until the super administrator approves them.
 - [Client address behind proxy](client-ip-behind-proxy.md) — first X-Forwarded-For entry is the visitor; the last is loopback.
 - [Official federation data](federation-official-data.md) — only validated FITKD entries are official; older production fees, documents and leagues look like demo data.
+- [Federal reporting rules](federal-reporting.md) — federation-only totals, officially published results only, FCFA only.
