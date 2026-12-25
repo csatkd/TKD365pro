@@ -387,4 +387,5 @@ $function$;
 REVOKE ALL ON FUNCTION public.activate_competition_rule_profile(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.activate_competition_rule_profile(uuid) TO authenticated;
 
+NOTIFY pgrst, 'reload schema';
 COMMIT;

@@ -332,7 +332,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.save_poomsae_judge_panel(
@@ -358,7 +358,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_poomsae_judge_panel(uuid, text, jsonb) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.replace_poomsae_match_pairings(

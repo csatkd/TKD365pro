@@ -190,7 +190,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_poomsae_judge_panel(uuid, text, integer, jsonb) TO authenticated;
 
 -- Preserve the previous RPC contract for older clients; its payload determines 5 or 7.
@@ -217,7 +217,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.save_poomsae_judge_panel(uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_poomsae_judge_panel(uuid, text, jsonb) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.refresh_poomsae_round_aggregate()
@@ -398,4 +398,5 @@ BEGIN
 END;
 $messages$;
 
+NOTIFY pgrst, 'reload schema';
 COMMIT;
