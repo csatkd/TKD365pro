@@ -19,7 +19,7 @@ export interface PasswordRecoveryDependencies {
   checkRateLimit: (keys: PasswordRecoveryRateLimitKeys) => Promise<boolean>;
   findEmailByTkdCode: (code: string) => Promise<string | null>;
   sendResetLink: (email: string) => Promise<void>;
-  onFailure?: (stage: 'rate_limit' | 'profile_lookup' | 'email_delivery') => void;
+  onFailure?: (stage: 'rate_limit' | 'profile_lookup' | 'email_delivery', code?: string) => void;
 }
 
 function hmac(secret: string, purpose: string, value: string): string {
@@ -61,9 +61,12 @@ function createDecoyEmail(secret: string, identifierKey: string): string {
 function notifyFailure(
   callback: PasswordRecoveryDependencies['onFailure'],
   stage: 'rate_limit' | 'profile_lookup' | 'email_delivery',
+  error: unknown,
 ): void {
   try {
-    callback?.(stage);
+    // Only the short error code: messages can contain hosts, addresses or identifiers.
+    const code = (error as { code?: unknown } | null)?.code;
+    callback?.(stage, typeof code === 'string' ? code : undefined);
   } catch {
     // Monitoring must never make the public recovery response account-specific.
   }
@@ -71,7 +74,7 @@ function notifyFailure(
 
 /**
  * Always returns the same public result and always requests one recovery email.
- * Unknown, malformed, limited, or failed lookups use a reserved decoy address.
+ * Unknown, malformed, limited, or failed TKD lookups use a reserved decoy address.
  */
 export async function processPasswordRecoveryRequest(
   input: unknown,
@@ -83,14 +86,18 @@ export async function processPasswordRecoveryRequest(
   const keys = createPasswordRecoveryRateLimitKeys(secret, clientAddress, identifier);
 
   let allowed = false;
+  let limiterFailed = false;
   try {
     allowed = await dependencies.checkRateLimit(keys);
-  } catch {
-    notifyFailure(dependencies.onFailure, 'rate_limit');
+  } catch (error) {
+    limiterFailed = true;
+    notifyFailure(dependencies.onFailure, 'rate_limit', error);
   }
 
   let targetEmail: string | null = null;
-  if (allowed && identifier.kind === 'email') {
+  // A typed email stays usable during a limiter outage: the public Auth endpoint already accepts it
+  // directly and applies its own limits. TKD lookups stay closed.
+  if ((allowed || limiterFailed) && identifier.kind === 'email') {
     targetEmail = identifier.value;
   } else if (allowed && identifier.kind === 'tkd') {
     try {
@@ -99,15 +106,15 @@ export async function processPasswordRecoveryRequest(
         const normalizedCandidate = normalizePasswordRecoveryIdentifier(candidate);
         if (normalizedCandidate.kind === 'email') targetEmail = normalizedCandidate.value;
       }
-    } catch {
-      notifyFailure(dependencies.onFailure, 'profile_lookup');
+    } catch (error) {
+      notifyFailure(dependencies.onFailure, 'profile_lookup', error);
     }
   }
 
   try {
     await dependencies.sendResetLink(targetEmail ?? createDecoyEmail(secret, keys.identifier));
-  } catch {
-    notifyFailure(dependencies.onFailure, 'email_delivery');
+  } catch (error) {
+    notifyFailure(dependencies.onFailure, 'email_delivery', error);
   }
 
   return PASSWORD_RECOVERY_RESPONSE;

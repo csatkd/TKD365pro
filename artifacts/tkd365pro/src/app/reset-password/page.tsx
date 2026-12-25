@@ -70,7 +70,10 @@ function ResetPasswordForm() {
     const handleRecovery = async () => {
       // Check if there's already a session (e.g. user came via auth/callback)
       const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData?.session?.user) {
+      // A recovery link wins over a session already open in this browser.
+      const hasRecoveryLink =
+        new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+      if (!hasRecoveryLink && sessionData?.session?.user) {
         setUserEmail(sessionData.session.user.email ?? '');
         setUserId(sessionData.session.user.id);
         setSessionReady(true);

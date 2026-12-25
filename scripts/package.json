@@ -22,6 +22,7 @@
     "test:export-guards": "tsx --experimental-test-module-mocks --test ./tests/export-guards.test.mjs",
     "test:toast-api": "tsx --test ./tests/toast-api.test.mjs",
     "test:athlete-portal-submission": "tsx --test ./tests/athlete-portal-submission.test.mjs",
+    "test:password-recovery": "tsx --test ./tests/password-recovery.test.mjs",
     "test:api-route-access": "tsx --experimental-test-module-mocks --test ./tests/api-route-access.test.mjs",
     "test:api-club-isolation": "tsx --experimental-test-module-mocks --test ./tests/api-club-isolation.test.mjs",
     "test:grade-passage-requests": "tsx --test ./tests/grade-passage-request-access.test.mjs",
