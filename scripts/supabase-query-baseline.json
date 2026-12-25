@@ -1,17 +1,17 @@
 [
   {
+    "file": "artifacts/tkd365pro/src/app/admin-audit-trail/page.tsx",
+    "table": "live_score_conflict_archive_audit",
+    "code": "PGRST205",
+    "message": "Could not find the table 'public.live_score_conflict_archive_audit' in the schema cache",
+    "count": 1
+  },
+  {
     "file": "artifacts/tkd365pro/src/app/club-access-badges/page.tsx",
     "table": "club_member_access_badges",
     "code": "42501",
     "message": "permission denied for table club_member_access_badges",
     "count": 4
-  },
-  {
-    "file": "artifacts/tkd365pro/src/app/club-agenda/page.tsx",
-    "table": "club_event_registrations",
-    "code": "42501",
-    "message": "permission denied for table club_event_registrations",
-    "count": 1
   },
   {
     "file": "artifacts/tkd365pro/src/app/club-access-badges/page.tsx",
@@ -28,20 +28,6 @@
     "count": 1
   },
   {
-    "file": "artifacts/tkd365pro/src/app/federation-audit/page.tsx",
-    "table": "federation_club_assignment_audit",
-    "code": "42501",
-    "message": "permission denied for table federation_club_assignment_audit",
-    "count": 1
-  },
-  {
-    "file": "artifacts/tkd365pro/src/app/federation-record-linking/page.tsx",
-    "table": "federation_record_link_audit",
-    "code": "42501",
-    "message": "permission denied for table federation_record_link_audit",
-    "count": 1
-  },
-  {
     "file": "artifacts/tkd365pro/src/app/club-agenda/page.tsx",
     "table": "club_event_lifecycle_audit",
     "code": "42501",
@@ -49,10 +35,38 @@
     "count": 1
   },
   {
-    "file": "artifacts/tkd365pro/src/app/admin-audit-trail/page.tsx",
-    "table": "live_score_conflict_archive_audit",
-    "code": "PGRST205",
-    "message": "Could not find the table 'public.live_score_conflict_archive_audit' in the schema cache",
+    "file": "artifacts/tkd365pro/src/app/club-agenda/page.tsx",
+    "table": "club_event_registrations",
+    "code": "42501",
+    "message": "permission denied for table club_event_registrations",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-audit/page.tsx",
+    "table": "federation_club_assignment_audit",
+    "code": "42501",
+    "message": "permission denied for table federation_club_assignment_audit",
+    "count": 1
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-partners/page.tsx",
+    "table": "federation_partner_agreements",
+    "code": "42501",
+    "message": "permission denied for table federation_partner_agreements",
+    "count": 3
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-partners/page.tsx",
+    "table": "federation_partners",
+    "code": "42501",
+    "message": "permission denied for table federation_partners",
+    "count": 4
+  },
+  {
+    "file": "artifacts/tkd365pro/src/app/federation-record-linking/page.tsx",
+    "table": "federation_record_link_audit",
+    "code": "42501",
+    "message": "permission denied for table federation_record_link_audit",
     "count": 1
   }
 ]

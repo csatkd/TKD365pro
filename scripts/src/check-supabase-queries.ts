@@ -16,8 +16,10 @@
  *
  * Erreurs connues : scripts/supabase-query-baseline.json liste les erreurs déjà
  * connues (corrections SQL en attente ou refus 42501 attendus lorsque le contrôle
- * anonyme sonde des journaux réservés au staff fédéral ou les tables de badges
- * club réservées aux utilisateurs authentifiés et filtrées par club). Elles sont affichées
+ * anonyme sonde des journaux réservés au staff fédéral, les tables de badges club
+ * réservées aux utilisateurs authentifiés et filtrées par club, ou le répertoire
+ * confidentiel des partenaires fédéraux réservé aux comptes fédéraux actifs et
+ * aux super-administrateurs). Elles sont affichées
  * mais ne font pas échouer le contrôle ; seule une NOUVELLE erreur donne le code
  * de sortie 1. Ne pas accorder l'accès anonyme pour faire disparaître un refus
  * d'accès intentionnel. Les lignes ne font pas partie de la clé (fichier + table
