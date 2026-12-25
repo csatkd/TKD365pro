@@ -111,6 +111,7 @@ export const PROTECTED_ROUTES = [
   '/federation-profile',
   '/federation-kpis',
   '/federation-landing',
+  '/federation-partners',
   '/admin-users',
   '/admin-control-panel',
   '/admin-content',
@@ -409,6 +410,7 @@ const PUBLIC_ROUTE_PREFIXES = [
 ];
 
 const SUPER_ADMIN_ONLY_PREFIXES = ['/super-admin', '/master-admin'];
+const FEDERATION_ONLY_PREFIXES = ['/federation-partners'];
 
 function matchesPathPrefix(pathname: string, prefix: string): boolean {
   const normalizedPrefix = prefix.replace(/\/+$/, '') || '/';
@@ -484,6 +486,13 @@ export function canAccessProtectedPathForProfile(
   profile: GuardProfile,
 ): boolean {
   const normalizedPath = normalizePathname(pathname);
+  const isFederationOnlyPath = FEDERATION_ONLY_PREFIXES.some((prefix) =>
+    matchesPathPrefix(normalizedPath, prefix),
+  );
+  if (isFederationOnlyPath) {
+    if (profile.is_active !== true) return false;
+    if (profile.is_super_admin !== true && profile.role !== 'federation') return false;
+  }
   if (normalizedPath === '/home-dashboard') return true;
 
   const isSuperAdmin = profile.is_super_admin === true;

@@ -12,6 +12,7 @@ const knownRoutes = new Set([
   "/complete-profile",
   "/events-publics",
   "/federation-admin-dashboard",
+  "/federation-partners",
   "/super-admin-hub",
   "/tkd365-landing",
 ]);
@@ -164,6 +165,49 @@ test("super-admin profiles can access super-admin pages", () => {
       knownRoutes,
     ),
     null,
+  );
+});
+
+test("the federal partner directory is limited to federation profiles and super admins", () => {
+  assert.equal(
+    resolveRedirect(
+      "/federation-partners",
+      authenticatedUser("federation"),
+      profile("federation"),
+      "",
+      knownRoutes,
+    ),
+    null,
+  );
+  assert.equal(
+    resolveRedirect(
+      "/federation-partners",
+      authenticatedUser("ligue"),
+      profile("ligue"),
+      "",
+      knownRoutes,
+    ),
+    "/federation-admin-dashboard",
+  );
+  assert.equal(
+    resolveRedirect(
+      "/federation-partners",
+      authenticatedUser("athlete"),
+      profile("athlete", { is_super_admin: true }),
+      "",
+      knownRoutes,
+    ),
+    null,
+  );
+  assert.equal(
+    resolveRedirect(
+      "/federation-partners",
+      authenticatedUser("federation"),
+      profile("federation", { is_active: false }),
+      "",
+      knownRoutes,
+    ),
+    "/federation-admin-dashboard",
   );
 });
 

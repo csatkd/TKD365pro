@@ -39,6 +39,15 @@ interface RankedAthlete {
   silver: number;
 }
 
+interface PublicFederationPartner {
+  id: string;
+  organization_name: string;
+  category: string;
+  logo_url: string | null;
+  website_url: string | null;
+  public_sort_order: number;
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const TYPE_COLORS: Record<string, string> = {
@@ -83,10 +92,30 @@ export default function FederationLandingPage() {
   const [statsError, setStatsError] = useState(false);
   const [eventsError, setEventsError] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState(false);
+  const [publicPartners, setPublicPartners] = useState<PublicFederationPartner[]>([]);
+  const [publicPartnersLoading, setPublicPartnersLoading] = useState(true);
+  const [publicPartnersError, setPublicPartnersError] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     const supabase = createClient();
+    let partnerRequestCancelled = false;
+    const fetchPublicPartners = async () => {
+      try {
+        const { data, error } = await supabase.rpc('list_public_federation_partners');
+        if (error) throw error;
+        if (partnerRequestCancelled) return;
+        setPublicPartners((data ?? []) as PublicFederationPartner[]);
+        setPublicPartnersError(false);
+      } catch {
+        if (partnerRequestCancelled) return;
+        setPublicPartners([]);
+        setPublicPartnersError(true);
+      } finally {
+        if (!partnerRequestCancelled) setPublicPartnersLoading(false);
+      }
+    };
+    void fetchPublicPartners();
 
     // ── Fetch federation stats ──────────────────────────────────────────────
     let cancelled = false;
@@ -332,6 +361,7 @@ export default function FederationLandingPage() {
     }, 60_000);
     return () => {
       cancelled = true;
+      partnerRequestCancelled = true;
       window.clearInterval(refreshInterval);
     };
   }, [currentSeasonYear]);
@@ -428,6 +458,23 @@ export default function FederationLandingPage() {
           <p role="status" className="mt-4 text-center text-xs text-slate-500">
             {statsError ? 'Certaines statistiques ne sont pas disponibles actuellement.' : 'Données actualisées automatiquement chaque minute.'}
           </p>
+        </div>
+      </section>
+
+      {/* Public partner logos are sourced solely from the restricted Supabase RPC. */}
+      <section aria-label="Partenaires de la fédération" data-testid="section-public-federation-partners" className="border-b border-[#e4e9e4] bg-[#f6f7f2] py-8">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="shrink-0"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#bc6040]">À nos côtés</p><h2 className="mt-1 font-display text-lg font-bold text-[#243e43]">Partenaires officiels</h2></div>
+            {publicPartnersLoading ? <div data-testid="loading-public-federation-partners" className="flex flex-1 gap-3" aria-label="Chargement des partenaires">{[1, 2, 3].map((item) => <div key={item} className="h-[58px] flex-1 animate-pulse rounded-xl bg-[#e9ede7]" />)}</div>
+              : publicPartnersError ? <p role="status" data-testid="status-public-federation-partners-unavailable" className="text-sm text-[#788583]">Les logos des partenaires sont momentanément indisponibles.</p>
+                : publicPartners.length === 0 ? <p data-testid="empty-public-federation-partners" className="text-sm text-[#788583]">Aucun logo partenaire publié pour le moment.</p>
+                  : <div data-testid="list-public-federation-partners" className="flex min-w-0 flex-wrap items-center gap-3 sm:justify-end">{publicPartners.map((partner) => {
+                  const logo = partner.logo_url ? <img src={partner.logo_url} alt={partner.organization_name} loading="lazy" className="h-12 max-w-[160px] object-contain" /> : <span className="text-sm font-bold text-[#496267]">{partner.organization_name}</span>;
+                   return partner.website_url ? <a key={partner.id} data-testid={`link-public-partner-${partner.id}`} href={partner.website_url} target="_blank" rel="noopener noreferrer" aria-label={`Site de ${partner.organization_name}`} className="flex h-[62px] min-w-[124px] items-center justify-center rounded-xl border border-[#e1e7e1] bg-white px-4 transition hover:border-[#d4a18a] hover:shadow-sm">{logo}</a>
+                     : <div key={partner.id} data-testid={`card-public-partner-${partner.id}`} className="flex h-[62px] min-w-[124px] items-center justify-center rounded-xl border border-[#e1e7e1] bg-white px-4">{logo}</div>;
+                })}</div>}
+          </div>
         </div>
       </section>
 
