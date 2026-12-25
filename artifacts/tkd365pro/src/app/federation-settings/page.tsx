@@ -5,13 +5,15 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
 import { createClient } from '@/lib/supabase/client';
-import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell,  } from 'lucide-react';
+import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell, FileCheck } from 'lucide-react';
+
+import OfficialDataTab from './OfficialDataTab';
 
 export const dynamic = 'force-dynamic';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Tab = 'users' | 'roles' | 'templates' | 'system';
+type Tab = 'users' | 'roles' | 'templates' | 'system' | 'official';
 
 interface UserRecord {
   id: string;
@@ -1027,6 +1029,7 @@ export default function FederationSettingsPage() {
     { id: 'roles', label: 'Permissions & Rôles', icon: <ShieldCheck className="w-4 h-4" />, description: 'Matrice des droits d\'accès' },
     { id: 'templates', label: 'Modèles Compétitions', icon: <Trophy className="w-4 h-4" />, description: 'Discipline, niveau, règles d’inscription' },
     { id: 'system', label: 'Configuration Système', icon: <Settings2 className="w-4 h-4" />, description: 'Paramètres globaux de la plateforme' },
+    { id: 'official', label: 'Données officielles', icon: <FileCheck className="w-4 h-4" />, description: 'Tarifs, règlements, logo et communes' },
   ];
 
   return (
@@ -1076,6 +1079,7 @@ export default function FederationSettingsPage() {
         {activeTab === 'roles' && <RolePermissionsTab />}
         {activeTab === 'templates' && <CompetitionTemplatesTab />}
         {activeTab === 'system' && <SystemConfigTab />}
+        {activeTab === 'official' && <OfficialDataTab />}
       </div>
     </div>
   );

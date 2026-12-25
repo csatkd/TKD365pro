@@ -27,3 +27,4 @@
 - [FCFA amount display](fcfa-amount-display.md) — show financial amounts in whole FCFA units; retain decimals for sports scores and other non-currency values.
 - [Independent organizer approval](independent-organizer-approval.md) — public applications stay inactive and low-privilege until the super administrator approves them.
 - [Client address behind proxy](client-ip-behind-proxy.md) — first X-Forwarded-For entry is the visitor; the last is loopback.
+- [Official federation data](federation-official-data.md) — only validated FITKD entries are official; older production fees, documents and leagues look like demo data.
