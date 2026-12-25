@@ -27,6 +27,18 @@ import {
   snapshotPairingForScoreDraft,
   type PairingScoreSnapshot,
 } from '@/lib/liveScoreDraftConflict';
+import { insertBoutEvent } from '@/lib/boutJournal';
+import {
+  LATE_SPECIAL_GAMJEOM_REASONS,
+  effectiveKyorugiScore,
+  gamJeomAwardPoints,
+  gamJeomAwardPointsForEntries,
+  isKyorugiLastTenSeconds,
+  type KyorugiRuleSet,
+  type LateSpecialGamJeomEntry,
+  type LateSpecialGamJeomReason,
+} from '@/lib/competitionRuleProfiles';
+import { useCompetitionRuleSnapshot } from '@/hooks/useCompetitionRuleSnapshot';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type Discipline = 'kyorugi' | 'poomsae' | 'casse';
@@ -101,6 +113,8 @@ const PAIRING_TABLE: Record<Discipline, string> = {
 interface KyorugiState {
   red_score: number; blue_score: number;
   red_gam_jeom: number; blue_gam_jeom: number;
+  late_special_gam_jeoms: LateSpecialGamJeomEntry[];
+  kyorugi_rules_snapshot: KyorugiRuleSet | null;
   red_punch: number; red_kick_body: number; red_kick_head: number;
   blue_punch: number; blue_kick_body: number; blue_kick_head: number;
   round: number; time_remaining: number; is_running: boolean;
@@ -169,9 +183,11 @@ function formatTime(secs: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
-function defaultKyorugi(): KyorugiState {
+function defaultKyorugi(rulesSnapshot: KyorugiRuleSet | null = null): KyorugiState {
   return {
     red_score: 0, blue_score: 0, red_gam_jeom: 0, blue_gam_jeom: 0,
+    late_special_gam_jeoms: [],
+    kyorugi_rules_snapshot: rulesSnapshot,
     red_punch: 0, red_kick_body: 0, red_kick_head: 0,
     blue_punch: 0, blue_kick_body: 0, blue_kick_head: 0,
     round: 1, time_remaining: 120, is_running: false,
@@ -259,14 +275,20 @@ function LiveScoreDraftRecovery<T>({
 }
 
 // ─── Kyorugi Panel ────────────────────────────────────────────────────────────
-function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
+function KyorugiPanel({ pairing, scope, onSubmit, saving, rules, ruleProfileError }: {
   pairing: MatchPairing | null;
   scope: ScoreDraftScope | null;
   onSubmit: (data: KyorugiState) => Promise<boolean>;
   saving: boolean;
+  rules: KyorugiRuleSet;
+  ruleProfileError: string | null;
 }) {
-  const [state, setState] = useState<KyorugiState>(defaultKyorugi());
+  const [state, setState] = useState<KyorugiState>(() => defaultKyorugi(rules));
   const [hasEdited, setHasEdited] = useState(false);
+  const [lateGamJeomReasonBySide, setLateGamJeomReasonBySide] = useState<Record<'red' | 'blue', LateSpecialGamJeomReason>>({
+    red: 'boundary_crossing',
+    blue: 'boundary_crossing',
+  });
   const [draftBaseline, setDraftBaseline] = useState(() => snapshotPairingForScoreDraft(pairing));
   const [showConfirm, setShowConfirm] = useState(false);
   const [autoAlert, setAutoAlert] = useState<string | null>(null);
@@ -285,34 +307,88 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
 
   const syncScore = useCallback((s: KyorugiState): KyorugiState => ({
     ...s,
+    kyorugi_rules_snapshot: s.kyorugi_rules_snapshot ?? rules,
     red_score: s.red_punch * PUNCH_PTS + s.red_kick_body * KICK_BODY_PTS + s.red_kick_head * KICK_HEAD_PTS,
     blue_score: s.blue_punch * PUNCH_PTS + s.blue_kick_body * KICK_BODY_PTS + s.blue_kick_head * KICK_HEAD_PTS,
-  }), []);
+    late_special_gam_jeoms: Array.isArray(s.late_special_gam_jeoms)
+      ? s.late_special_gam_jeoms.map(entry => ({
+        ...entry,
+        awardedPoints: Number.isFinite(entry.awardedPoints) ? entry.awardedPoints : rules.penalties.lastTenSecondsSpecialGamJeomPoints,
+      }))
+      : [],
+  }), [rules]);
 
   const update = useCallback((patch: Partial<KyorugiState>) => {
     if (!hasEdited) setDraftBaseline(currentPairingSnapshot);
     setHasEdited(true);
     setState(prev => {
       const next = syncScore({ ...prev, ...patch });
+      const activeRules = next.kyorugi_rules_snapshot ?? rules;
+      const lateRedCount = next.late_special_gam_jeoms.filter(entry => entry.side === 'red').length;
+      const lateBlueCount = next.late_special_gam_jeoms.filter(entry => entry.side === 'blue').length;
+      next.red_gam_jeom = Math.max(next.red_gam_jeom, lateRedCount);
+      next.blue_gam_jeom = Math.max(next.blue_gam_jeom, lateBlueCount);
       // Auto disqualification
-      if (next.red_gam_jeom >= GAM_JEOM_DISQ) {
-        setAutoAlert(`🔴 Rouge disqualifié — ${GAM_JEOM_DISQ} Gam-Jeom atteints`);
+      if (next.red_gam_jeom >= activeRules.penalties.disqualificationAtGamJeom) {
+        setAutoAlert(`🔴 Rouge disqualifié — ${activeRules.penalties.disqualificationAtGamJeom} Gam-Jeom atteints`);
         return { ...next, winner: 'blue', decision: 'disqualification' };
       }
-      if (next.blue_gam_jeom >= GAM_JEOM_DISQ) {
-        setAutoAlert(`🔵 Bleu disqualifié — ${GAM_JEOM_DISQ} Gam-Jeom atteints`);
+      if (next.blue_gam_jeom >= activeRules.penalties.disqualificationAtGamJeom) {
+        setAutoAlert(`🔵 Bleu disqualifié — ${activeRules.penalties.disqualificationAtGamJeom} Gam-Jeom atteints`);
         return { ...next, winner: 'red', decision: 'disqualification' };
       }
       // Technical superiority
-      const gap = Math.abs(next.red_score - next.blue_score);
-      if (gap >= 12) {
-        const w: BoutWinner = next.red_score > next.blue_score ? 'red' : 'blue';
+      const redAward = gamJeomAwardPointsForEntries(
+        activeRules, next.blue_gam_jeom, next.late_special_gam_jeoms.filter(entry => entry.side === 'blue'),
+      );
+      const blueAward = gamJeomAwardPointsForEntries(
+        activeRules, next.red_gam_jeom, next.late_special_gam_jeoms.filter(entry => entry.side === 'red'),
+      );
+      const effectiveRed = effectiveKyorugiScore(next.red_score, redAward);
+      const effectiveBlue = effectiveKyorugiScore(next.blue_score, blueAward);
+      const gap = Math.abs(effectiveRed - effectiveBlue);
+      if (gap >= activeRules.penalties.pointGap) {
+        const w: BoutWinner = effectiveRed > effectiveBlue ? 'red' : 'blue';
         setAutoAlert(`Supériorité technique — écart de ${gap} points`);
         return { ...next, winner: w, decision: 'superiority' };
       }
       return next;
     });
-  }, [syncScore, hasEdited, currentPairingSnapshot]);
+  }, [syncScore, hasEdited, currentPairingSnapshot, rules]);
+
+  const activeRules = state.kyorugi_rules_snapshot ?? rules;
+  const redLateGamJeomCount = state.late_special_gam_jeoms.filter(entry => entry.side === 'red').length;
+  const blueLateGamJeomCount = state.late_special_gam_jeoms.filter(entry => entry.side === 'blue').length;
+  const redPenaltyPoints = gamJeomAwardPointsForEntries(
+    activeRules, state.blue_gam_jeom, state.late_special_gam_jeoms.filter(entry => entry.side === 'blue'),
+  );
+  const bluePenaltyPoints = gamJeomAwardPointsForEntries(
+    activeRules, state.red_gam_jeom, state.late_special_gam_jeoms.filter(entry => entry.side === 'red'),
+  );
+  const effectiveRedScore = effectiveKyorugiScore(state.red_score, redPenaltyPoints);
+  const effectiveBlueScore = effectiveKyorugiScore(state.blue_score, bluePenaltyPoints);
+
+  const addLateSpecialGamJeom = (side: 'red' | 'blue') => {
+    if (!isKyorugiLastTenSeconds(state.time_remaining)) return;
+    const currentCount = side === 'red' ? state.red_gam_jeom : state.blue_gam_jeom;
+    if (currentCount >= activeRules.penalties.disqualificationAtGamJeom) return;
+    const entry: LateSpecialGamJeomEntry = {
+      id: createOfflineActionId(),
+      side,
+      reason: lateGamJeomReasonBySide[side],
+      timeRemainingSeconds: state.time_remaining,
+      awardedPoints: gamJeomAwardPoints(activeRules, true, true),
+    };
+    const lateSpecials = [...state.late_special_gam_jeoms, entry];
+    if (side === 'red') update({ red_gam_jeom: currentCount + 1, late_special_gam_jeoms: lateSpecials });
+    else update({ blue_gam_jeom: currentCount + 1, late_special_gam_jeoms: lateSpecials });
+  };
+
+  const removeLateSpecialGamJeom = (entry: LateSpecialGamJeomEntry) => {
+    const lateSpecials = state.late_special_gam_jeoms.filter(item => item.id !== entry.id);
+    if (entry.side === 'red') update({ red_gam_jeom: Math.max(0, state.red_gam_jeom - 1), late_special_gam_jeoms: lateSpecials });
+    else update({ blue_gam_jeom: Math.max(0, state.blue_gam_jeom - 1), late_special_gam_jeoms: lateSpecials });
+  };
 
   useEffect(() => {
     if (state.is_running) {
@@ -338,7 +414,7 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
     && hasPairingScoreConflict(savedBaseline, currentPairingSnapshot);
   const discardDraft = () => {
     if (!scoreDraft.discard()) return;
-    setState(defaultKyorugi());
+    setState(defaultKyorugi(rules));
     setDraftBaseline(currentPairingSnapshot);
     setHasEdited(false);
     setAutoAlert(null);
@@ -355,7 +431,7 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
     setShowConfirm(false);
     if (!await onSubmit(state)) return;
     scoreDraft.clearAfterSubmit();
-    setState(defaultKyorugi());
+    setState(defaultKyorugi(rules));
     setDraftBaseline(currentPairingSnapshot);
     setHasEdited(false);
     setAutoAlert(null);
@@ -364,6 +440,9 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
   const redName = pairing?.athlete_red || 'Rouge';
   const blueName = pairing?.athlete_blue || 'Bleu';
   const timerColor = state.time_remaining <= 30 ? 'text-red-500' : state.time_remaining <= 60 ? 'text-amber-500' : 'text-white';
+  const inLateGamJeomWindow = isKyorugiLastTenSeconds(state.time_remaining);
+  const reasonLabel = (reason: LateSpecialGamJeomReason) =>
+    LATE_SPECIAL_GAMJEOM_REASONS.find(item => item.value === reason)?.label ?? reason;
 
   if (scoreDraft.recovery.status === 'available') {
     return (
@@ -380,6 +459,11 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
 
   return (
     <div className="space-y-4">
+      {ruleProfileError && (
+        <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          Profil WT non chargé ({ruleProfileError}). Les valeurs programmées sont utilisées; vérifiez le profil de la compétition avant de confirmer.
+        </div>
+      )}
       {scoreDraft.storageError && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {scoreDraft.storageError}
@@ -436,6 +520,11 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
           </button>
         </div>
       </div>
+      {inLateGamJeomWindow && (
+        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          Dernières 10 secondes : franchissement de la ligne, chute ou fuite/évitement = un Gam-Jeom et {activeRules.penalties.lastTenSecondsSpecialGamJeomPoints} points pour l’adversaire.
+        </div>
+      )}
 
       {/* Scoreboard */}
       <div className="grid grid-cols-1 min-[560px]:grid-cols-3 gap-3">
@@ -443,7 +532,8 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
         <div className="bg-gradient-to-b from-red-50 to-red-100/50 border border-red-200 rounded-2xl p-4 space-y-3">
           <div className="text-center">
             <div className="text-xs font-bold text-red-500 uppercase tracking-wide mb-1 truncate">🔴 {redName}</div>
-            <div className="text-5xl font-black text-red-600 tabular-nums">{state.red_score}</div>
+            <div className="text-5xl font-black text-red-600 tabular-nums">{effectiveRedScore}</div>
+            <div className="text-[10px] text-red-400">Effectif · {state.red_score} technique + {redPenaltyPoints} pénalité</div>
             <div className="text-xs text-red-400 mt-1 font-semibold">GJ: {state.red_gam_jeom}</div>
           </div>
           <div className="space-y-2 pt-2 border-t border-red-200">
@@ -454,7 +544,35 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
           </div>
           <div className="pt-2 border-t border-red-200">
             <div className="text-xs font-bold text-red-500 text-center mb-1">Gam-Jeom</div>
-            <NumInput label="Pénalités" value={state.red_gam_jeom} onChange={v => update({ red_gam_jeom: v })} max={GAM_JEOM_DISQ} />
+            <NumInput label="Pénalités" value={state.red_gam_jeom} onChange={v => update({ red_gam_jeom: Math.max(v, redLateGamJeomCount) })} max={activeRules.penalties.disqualificationAtGamJeom} />
+            <label className="mt-2 block text-[10px] font-semibold text-red-700">Motif du Gam-Jeom tardif</label>
+            <select
+              value={lateGamJeomReasonBySide.red}
+              onChange={e => setLateGamJeomReasonBySide(prev => ({ ...prev, red: e.target.value as LateSpecialGamJeomReason }))}
+              className="mt-1 w-full rounded-lg border border-red-200 bg-white px-2 py-2 text-xs text-slate-700"
+            >
+              {LATE_SPECIAL_GAMJEOM_REASONS.map(reason => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+            </select>
+            <button
+              type="button"
+              onClick={() => addLateSpecialGamJeom('red')}
+              disabled={!inLateGamJeomWindow || state.red_gam_jeom >= activeRules.penalties.disqualificationAtGamJeom || saving || pairingConflict}
+              className="mt-2 min-h-11 w-full rounded-lg border border-red-300 bg-red-50 px-2 py-2 text-xs font-bold text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Ajouter un Gam-Jeom tardif (+{activeRules.penalties.lastTenSecondsSpecialGamJeomPoints} pts)
+            </button>
+            {state.late_special_gam_jeoms.filter(entry => entry.side === 'red').map(entry => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => removeLateSpecialGamJeom(entry)}
+                aria-label={`Annuler le Gam-Jeom tardif: ${reasonLabel(entry.reason)}`}
+                className="mt-1 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg bg-red-100 px-2 py-1.5 text-left text-[10px] text-red-800"
+              >
+                <span>{reasonLabel(entry.reason)} · {formatTime(entry.timeRemainingSeconds)} · +{entry.awardedPoints}</span>
+                <X size={12} />
+              </button>
+            ))}
           </div>
         </div>
 
@@ -485,7 +603,8 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
         <div className="bg-gradient-to-b from-blue-50 to-blue-100/50 border border-blue-200 rounded-2xl p-4 space-y-3">
           <div className="text-center">
             <div className="text-xs font-bold text-blue-500 uppercase tracking-wide mb-1 truncate">🔵 {blueName}</div>
-            <div className="text-5xl font-black text-blue-600 tabular-nums">{state.blue_score}</div>
+            <div className="text-5xl font-black text-blue-600 tabular-nums">{effectiveBlueScore}</div>
+            <div className="text-[10px] text-blue-400">Effectif · {state.blue_score} technique + {bluePenaltyPoints} pénalité</div>
             <div className="text-xs text-blue-400 mt-1 font-semibold">GJ: {state.blue_gam_jeom}</div>
           </div>
           <div className="space-y-2 pt-2 border-t border-blue-200">
@@ -496,7 +615,35 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
           </div>
           <div className="pt-2 border-t border-blue-200">
             <div className="text-xs font-bold text-blue-500 text-center mb-1">Gam-Jeom</div>
-            <NumInput label="Pénalités" value={state.blue_gam_jeom} onChange={v => update({ blue_gam_jeom: v })} max={GAM_JEOM_DISQ} />
+            <NumInput label="Pénalités" value={state.blue_gam_jeom} onChange={v => update({ blue_gam_jeom: Math.max(v, blueLateGamJeomCount) })} max={activeRules.penalties.disqualificationAtGamJeom} />
+            <label className="mt-2 block text-[10px] font-semibold text-blue-700">Motif du Gam-Jeom tardif</label>
+            <select
+              value={lateGamJeomReasonBySide.blue}
+              onChange={e => setLateGamJeomReasonBySide(prev => ({ ...prev, blue: e.target.value as LateSpecialGamJeomReason }))}
+              className="mt-1 w-full rounded-lg border border-blue-200 bg-white px-2 py-2 text-xs text-slate-700"
+            >
+              {LATE_SPECIAL_GAMJEOM_REASONS.map(reason => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
+            </select>
+            <button
+              type="button"
+              onClick={() => addLateSpecialGamJeom('blue')}
+              disabled={!inLateGamJeomWindow || state.blue_gam_jeom >= activeRules.penalties.disqualificationAtGamJeom || saving || pairingConflict}
+              className="mt-2 min-h-11 w-full rounded-lg border border-blue-300 bg-blue-50 px-2 py-2 text-xs font-bold text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Ajouter un Gam-Jeom tardif (+{activeRules.penalties.lastTenSecondsSpecialGamJeomPoints} pts)
+            </button>
+            {state.late_special_gam_jeoms.filter(entry => entry.side === 'blue').map(entry => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => removeLateSpecialGamJeom(entry)}
+                aria-label={`Annuler le Gam-Jeom tardif: ${reasonLabel(entry.reason)}`}
+                className="mt-1 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg bg-blue-100 px-2 py-1.5 text-left text-[10px] text-blue-800"
+              >
+                <span>{reasonLabel(entry.reason)} · {formatTime(entry.timeRemainingSeconds)} · +{entry.awardedPoints}</span>
+                <X size={12} />
+              </button>
+            ))}
           </div>
         </div>
       </div>
@@ -534,13 +681,15 @@ function KyorugiPanel({ pairing, scope, onSubmit, saving }: {
               <div className="grid grid-cols-3 gap-3 bg-slate-50 rounded-xl p-4">
                 <div className="text-center">
                   <div className="text-xs font-semibold text-red-600 mb-1 truncate">🔴 {redName}</div>
-                  <div className="text-3xl font-black text-red-600">{state.red_score}</div>
+                  <div className="text-3xl font-black text-red-600">{effectiveRedScore}</div>
+                  <div className="text-[10px] text-slate-500">{state.red_score} technique + {redPenaltyPoints} pénalité</div>
                   {state.red_gam_jeom > 0 && <div className="text-xs text-red-400">GJ: {state.red_gam_jeom}</div>}
                 </div>
                 <div className="flex items-center justify-center"><span className="text-2xl font-black text-slate-300">—</span></div>
                 <div className="text-center">
                   <div className="text-xs font-semibold text-blue-600 mb-1 truncate">🔵 {blueName}</div>
-                  <div className="text-3xl font-black text-blue-600">{state.blue_score}</div>
+                  <div className="text-3xl font-black text-blue-600">{effectiveBlueScore}</div>
+                  <div className="text-[10px] text-slate-500">{state.blue_score} technique + {bluePenaltyPoints} pénalité</div>
                   {state.blue_gam_jeom > 0 && <div className="text-xs text-blue-400">GJ: {state.blue_gam_jeom}</div>}
                 </div>
               </div>
@@ -907,6 +1056,7 @@ export default function ArbitreLiveScoringPage() {
   const [discipline, setDiscipline] = useState<Discipline>('kyorugi');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>('');
+  const { kyorugiRules, error: kyorugiRuleProfileError } = useCompetitionRuleSnapshot(selectedCompId || null);
   const [pairings, setPairings] = useState<MatchPairing[]>([]);
   const [selectedPairing, setSelectedPairing] = useState<MatchPairing | null>(null);
   const [saving, setSaving] = useState(false);
@@ -1291,6 +1441,18 @@ export default function ArbitreLiveScoringPage() {
 
   // Persist helpers: each one is self-contained so queued items can be replayed later
   const persistKyorugi = async (actionId: string, competitionId: string, pairing: MatchPairing | null, state: KyorugiState) => {
+    const scoringRules = state.kyorugi_rules_snapshot ?? kyorugiRules;
+    const lateSpecials = Array.isArray(state.late_special_gam_jeoms) ? state.late_special_gam_jeoms : [];
+    const redLateSpecials = lateSpecials.filter(entry => entry.side === 'red');
+    const blueLateSpecials = lateSpecials.filter(entry => entry.side === 'blue');
+    const effectiveRed = effectiveKyorugiScore(
+      state.red_score,
+      gamJeomAwardPointsForEntries(scoringRules, state.blue_gam_jeom, blueLateSpecials),
+    );
+    const effectiveBlue = effectiveKyorugiScore(
+      state.blue_score,
+      gamJeomAwardPointsForEntries(scoringRules, state.red_gam_jeom, redLateSpecials),
+    );
     const winnerName = pairing
       ? state.winner === 'red' ? pairing.athlete_red
         : state.winner === 'blue' ? pairing.athlete_blue : null
@@ -1298,11 +1460,11 @@ export default function ArbitreLiveScoringPage() {
     const pairingPatch = {
       status: 'completed' as const,
       winner_name: winnerName ?? null,
-      score_athlete1: String(state.red_score),
-      score_athlete2: String(state.blue_score),
+      score_athlete1: String(effectiveRed),
+      score_athlete2: String(effectiveBlue),
     };
     await ensurePairingCanWrite('kyorugi', actionId, pairing, pairingPatch);
-    await createBout(actionId, 'kyorugi', competitionId, pairing, {
+    const boutId = await createBout(actionId, 'kyorugi', competitionId, pairing, {
       red_athlete_name: pairing?.athlete_red || null,
       blue_athlete_name: pairing?.athlete_blue || null,
       red_club: pairing?.club || null,
@@ -1314,6 +1476,57 @@ export default function ArbitreLiveScoringPage() {
       time_remaining_secs: state.time_remaining,
       notes: [`Round ${state.round}`, DECISION_LABELS[state.decision], state.notes].filter(Boolean).join(' — '),
     });
+    if (lateSpecials.length > 0) {
+      const { data: existingEvents, error: existingEventsError } = await supabase
+        .from('bout_events')
+        .select('side, note, round_clock_secs')
+        .eq('bout_id', boutId)
+        .eq('event_type', 'gam_jeom_late_special');
+      if (existingEventsError) throw existingEventsError;
+
+      const eventKey = (side: string, note: string, seconds: number) => JSON.stringify([side, note, seconds]);
+      const existingCounts = new Map<string, number>();
+      for (const event of (existingEvents || []) as { side: string | null; note: string | null; round_clock_secs: number | null }[]) {
+        if (event.side && event.note && event.round_clock_secs !== null) {
+          const key = eventKey(event.side, event.note, event.round_clock_secs);
+          existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1);
+        }
+      }
+      const persistedCounts = new Map<string, number>();
+      for (const entry of lateSpecials) {
+        const reason = LATE_SPECIAL_GAMJEOM_REASONS.find(item => item.value === entry.reason);
+        const note = `${reason?.label ?? entry.reason} — ${entry.awardedPoints} points à l’adversaire`;
+        const key = eventKey(entry.side, note, entry.timeRemainingSeconds);
+        const occurrence = persistedCounts.get(key) ?? 0;
+        const alreadySaved = existingCounts.get(key) ?? 0;
+        persistedCounts.set(key, occurrence + 1);
+        if (occurrence < alreadySaved) continue;
+
+        const errorMessage = await insertBoutEvent(
+          supabase,
+          {
+            boutId,
+            pairingId: pairing?.id ?? null,
+            competitionId: competitionId || null,
+            redAthleteName: pairing?.athlete_red ?? null,
+            blueAthleteName: pairing?.athlete_blue ?? null,
+          },
+          {
+            event_type: 'gam_jeom_late_special',
+            side: entry.side,
+            delta: 1,
+            round_clock_secs: entry.timeRemainingSeconds,
+            red_score: state.red_score,
+            blue_score: state.blue_score,
+            red_gam_jeom: state.red_gam_jeom,
+            blue_gam_jeom: state.blue_gam_jeom,
+            note,
+          },
+          { id: user?.id ?? null, name: officialName },
+        );
+        if (errorMessage) throw new Error(errorMessage);
+      }
+    }
     if (pairing) {
       await publishPairingResult('kyorugi', pairing, pairingPatch);
     }
@@ -1922,6 +2135,8 @@ export default function ArbitreLiveScoringPage() {
               scope={liveScoreDraftScope(user?.id ?? '', selectedCompId, 'kyorugi', selectedPairing)}
               onSubmit={handleKyorugiSubmit}
               saving={saving}
+              rules={kyorugiRules}
+              ruleProfileError={kyorugiRuleProfileError}
             />
           )}
           {discipline === 'poomsae' && (

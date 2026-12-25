@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type BoutEventType =
-  | 'point' |'point_removed' |'gam_jeom' |'gam_jeom_removed' |'bout_started' |'bout_saved' |'result_confirmed' |'bout_reopened';
+  | 'point' |'point_removed' |'gam_jeom' |'gam_jeom_late_special' |'gam_jeom_removed' |'bout_started' |'bout_saved' |'result_confirmed' |'bout_reopened';
 
 export interface BoutEvent {
   id: string;
@@ -16,6 +16,7 @@ export interface BoutEvent {
   blue_score: number;
   red_gam_jeom: number;
   blue_gam_jeom: number;
+  round_clock_secs: number | null;
   note: string | null;
   recorded_by_name: string | null;
   occurred_at: string;
@@ -25,6 +26,7 @@ export const BOUT_EVENT_LABELS: Record<BoutEventType, string> = {
   point: 'Point marqué',
   point_removed: 'Point retiré',
   gam_jeom: 'Gam-Jeom (pénalité)',
+  gam_jeom_late_special: 'Gam-Jeom tardif (+2 points)',
   gam_jeom_removed: 'Gam-Jeom retiré',
   bout_started: 'Match démarré',
   bout_saved: 'Match sauvegardé',
@@ -43,6 +45,7 @@ export interface BoutEventInput extends BoutEventSnapshot {
   event_type: BoutEventType;
   side?: 'red' | 'blue' | null;
   delta?: number;
+  round_clock_secs?: number | null;
   note?: string | null;
 }
 
@@ -100,6 +103,7 @@ export async function insertBoutEvent(
     blue_score: ev.blue_score,
     red_gam_jeom: ev.red_gam_jeom,
     blue_gam_jeom: ev.blue_gam_jeom,
+    round_clock_secs: ev.round_clock_secs ?? null,
     note: ev.note ?? null,
     recorded_by: actor.id ?? null,
     recorded_by_name: actor.name ?? null,
@@ -117,6 +121,7 @@ export async function loadBoutEvents(
   if (key.boutId) query = query.eq('bout_id', key.boutId);
   else if (key.pairingId) query = query.eq('pairing_id', key.pairingId);
   else return [];
-  const { data } = await query;
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
   return (data || []) as BoutEvent[];
 }

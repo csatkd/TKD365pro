@@ -8,7 +8,14 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Shield, Play, Pause, RotateCcw, Plus, Minus, X, Loader2, Wifi, WifiOff, RefreshCw, Trophy, CheckCircle2, Flag, Crown, Timer, Swords, ChevronRight, Search, Zap, Save, AlertCircle, Ban, Star, Clock, ListOrdered,  } from 'lucide-react';
 import BoutJournalTimeline from '@/components/BoutJournalTimeline';
 import { findAthleteIdByName, insertBoutEvent, loadBoutEvents, type BoutEvent, type BoutEventInput } from '@/lib/boutJournal';
-import { effectiveKyorugiScore } from '@/lib/competitionRuleProfiles';
+import {
+  effectiveKyorugiScore,
+  gamJeomAwardPoints,
+  isKyorugiLastTenSeconds,
+  LATE_SPECIAL_GAMJEOM_REASONS,
+  totalGamJeomAwardPoints,
+  type KyorugiRuleSet,
+} from '@/lib/competitionRuleProfiles';
 import { useCompetitionRuleSnapshot } from '@/hooks/useCompetitionRuleSnapshot';
 
 export const dynamic = 'force-dynamic';
@@ -63,6 +70,14 @@ interface WarningEntry {
   type: WarningSeverity;
   reason: string;
   timestamp: number;
+  timeRemainingSeconds: number;
+  specialLateGamJeom: boolean;
+}
+
+interface WarningReasonOption {
+  value: string;
+  label: string;
+  specialLateGamJeom?: boolean;
 }
 
 interface NewBoutForm {
@@ -81,7 +96,14 @@ interface NewBoutForm {
 const ROUND_DURATION = 120;
 const ROUND_OPTIONS = ['Préliminaires', 'Round 1', 'Round 2', 'Round 3', 'Quarts de finale', 'Demi-finales', 'Petite finale', 'Finale'];
 const CATEGORY_OPTIONS = ['-45kg', '-49kg', '-53kg', '-57kg', '-62kg', '-67kg', '-73kg', '-80kg', '+80kg', 'Poids léger', 'Poids moyen', 'Poids lourd'];
-const WARNING_REASONS = ['Sortie de zone', 'Saisie', 'Chute délibérée', 'Attaque illégale', 'Comportement antisportif', 'Retard de jeu', 'Autre'];
+const WARNING_REASONS: WarningReasonOption[] = [
+  ...LATE_SPECIAL_GAMJEOM_REASONS.map(reason => ({ ...reason, specialLateGamJeom: true })),
+  { value: 'grabbing', label: 'Saisie' },
+  { value: 'illegal_attack', label: 'Attaque illégale' },
+  { value: 'unsportsmanlike_conduct', label: 'Comportement antisportif' },
+  { value: 'delay', label: 'Retard de jeu' },
+  { value: 'other', label: 'Autre' },
+];
 
 const STATUS_LABELS: Record<BoutStatus, string> = {
   pending: 'En attente',
@@ -199,16 +221,18 @@ function RoundTimer({
 // ─── Warning Panel ────────────────────────────────────────────────────────────
 
 function WarningPanel({
-  side, gamJeom, onAddWarning, disabled,
+  side, gamJeom, timeRemaining, onAddWarning, disabled,
 }: {
   side: 'red' | 'blue';
   gamJeom: number;
-  onAddWarning: (type: WarningSeverity, reason: string) => void;
+  timeRemaining: number;
+  onAddWarning: (type: WarningSeverity, reason: WarningReasonOption) => void;
   disabled: boolean;
 }) {
   const [showReasons, setShowReasons] = useState(false);
   const [pendingType, setPendingType] = useState<WarningSeverity | null>(null);
   const isRed = side === 'red';
+  const inLateWindow = isKyorugiLastTenSeconds(timeRemaining);
 
   const handleTypeClick = (type: WarningSeverity) => {
     if (disabled) return;
@@ -216,7 +240,7 @@ function WarningPanel({
     setShowReasons(true);
   };
 
-  const handleReason = (reason: string) => {
+  const handleReason = (reason: WarningReasonOption) => {
     if (pendingType) {
       onAddWarning(pendingType, reason);
     }
@@ -258,13 +282,23 @@ function WarningPanel({
           <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider px-1 mb-1.5">
             Motif — {pendingType === 'kyong-go' ? 'Kyong-Go' : 'Gam-Jeom'}
           </p>
+          {inLateWindow && pendingType === 'gam-jeom' && (
+            <p className="px-1 pb-1 text-[10px] leading-relaxed text-amber-300" role="note">
+              Dans les 10 dernières secondes, limite, chute et fuite/évitement valent 2 points.
+            </p>
+          )}
           {WARNING_REASONS.map(r => (
             <button
-              key={r}
+              key={r.value}
               onClick={() => handleReason(r)}
-              className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
+              className="w-full flex items-center justify-between gap-2 text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
             >
-              {r}
+              <span>{r.label}</span>
+              {inLateWindow && pendingType === 'gam-jeom' && r.specialLateGamJeom && (
+                <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">
+                  2 points
+                </span>
+              )}
             </button>
           ))}
           <button
@@ -282,7 +316,7 @@ function WarningPanel({
 // ─── Score Column ─────────────────────────────────────────────────────────────
 
 function ScoreColumn({
-  side, athleteName, club, score, gamJeom, gamJeomPointValue, isWinner, isLocked,
+  side, athleteName, club, score, gamJeom, timeRemaining, effectiveScore, penaltyPointsAwarded, lateSpecialGamJeomCount, isWinner, isLocked,
   onScoreAdd, onScoreSub, onAddWarning, scoringValues,
 }: {
   side: 'red' | 'blue';
@@ -290,16 +324,18 @@ function ScoreColumn({
   club: string;
   score: number;
   gamJeom: number;
-  gamJeomPointValue: number;
+  timeRemaining: number;
+  effectiveScore: number | null;
+  penaltyPointsAwarded: number | null;
+  lateSpecialGamJeomCount: number | null;
   isWinner: boolean;
   isLocked: boolean;
   onScoreAdd: (points: number) => void;
   onScoreSub: (points: number) => void;
-  onAddWarning: (type: WarningSeverity, reason: string) => void;
+  onAddWarning: (type: WarningSeverity, reason: WarningReasonOption) => void;
   scoringValues: { value: number; label: string }[];
 }) {
   const isRed = side === 'red';
-  const effectiveScore = effectiveKyorugiScore(score, gamJeom * gamJeomPointValue);
 
   return (
     <div className={`flex flex-col gap-3 p-4 rounded-2xl border-2 transition-all ${
@@ -319,10 +355,17 @@ function ScoreColumn({
       {/* Effective score display */}
       <div className="text-center">
         <p className={`text-6xl font-black tabular-nums leading-none ${isRed ? 'text-red-400' : 'text-blue-400'}`}>
-          {effectiveScore}
+          {effectiveScore ?? '—'}
         </p>
         <p className="text-xs text-slate-500 mt-1">Score effectif</p>
-        <p className="text-xs text-slate-600">{score} pts bruts</p>
+        <p className="text-xs text-slate-600">
+          {score} pts marqués + {penaltyPointsAwarded === null ? '—' : penaltyPointsAwarded} pts de Gam-Jeom
+        </p>
+        {lateSpecialGamJeomCount !== null && lateSpecialGamJeomCount > 0 && (
+          <p className="text-[10px] font-semibold text-amber-400">
+            {lateSpecialGamJeomCount} Gam-Jeom tardif{lateSpecialGamJeomCount > 1 ? 's' : ''} à 2 points
+          </p>
+        )}
       </div>
 
       {/* WT point values */}
@@ -357,6 +400,7 @@ function ScoreColumn({
       <WarningPanel
         side={side}
         gamJeom={gamJeom}
+        timeRemaining={timeRemaining}
         onAddWarning={onAddWarning}
         disabled={isLocked}
       />
@@ -367,13 +411,16 @@ function ScoreColumn({
 // ─── Active Bout Workstation ──────────────────────────────────────────────────
 
 function ActiveBoutWorkstation({
-  bout, onUpdate, onClose, onLogEvent, events,
+  bout, onUpdate, onClose, onLogEvent, onRetryAudit, events, eventsLoading, eventsError,
 }: {
   bout: TournamentBout;
-  onUpdate: (id: string, updates: Partial<TournamentBout>, silent?: boolean) => Promise<void>;
+  onUpdate: (id: string, updates: Partial<TournamentBout>, silent?: boolean) => Promise<boolean>;
   onClose: () => void;
-  onLogEvent: (bout: TournamentBout, ev: BoutEventInput) => Promise<void>;
+  onLogEvent: (bout: TournamentBout, ev: BoutEventInput) => Promise<boolean>;
+  onRetryAudit: (boutId: string) => void;
   events: BoutEvent[];
+  eventsLoading: boolean;
+  eventsError: string | null;
 }) {
   const [redScore, setRedScore] = useState(bout.red_score);
   const [blueScore, setBlueScore] = useState(bout.blue_score);
@@ -383,14 +430,26 @@ function ActiveBoutWorkstation({
   const [notes, setNotes] = useState(bout.notes || '');
   const [warnings, setWarnings] = useState<WarningEntry[]>([]);
   const [saving, setSaving] = useState(false);
+  const [savingWarning, setSavingWarning] = useState(false);
+  const [scoreIntegrityError, setScoreIntegrityError] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [timeRemaining, setTimeRemaining] = useState(bout.time_remaining_secs || ROUND_DURATION);
+  const [timeRemaining, setTimeRemaining] = useState(bout.time_remaining_secs ?? ROUND_DURATION);
   const { snapshot: ruleSnapshot, kyorugiRules, error: ruleProfileError } = useCompetitionRuleSnapshot(bout.competition_id);
 
   const isLocked = bout.bout_status === 'completed' || bout.bout_status === 'cancelled';
+  const scoringBlocked = isLocked || savingWarning || eventsLoading || !!eventsError || !!scoreIntegrityError;
+  const redSpecialGamJeomCount = events.filter(ev => ev.event_type === 'gam_jeom_late_special' && ev.side === 'red').length;
+  const blueSpecialGamJeomCount = events.filter(ev => ev.event_type === 'gam_jeom_late_special' && ev.side === 'blue').length;
+  const scoresReliable = !savingWarning && !eventsLoading && !eventsError && !scoreIntegrityError;
+  const redGamJeomAward = scoresReliable
+    ? totalGamJeomAwardPoints(kyorugiRules, blueGamJeom, blueSpecialGamJeomCount)
+    : null;
+  const blueGamJeomAward = scoresReliable
+    ? totalGamJeomAwardPoints(kyorugiRules, redGamJeom, redSpecialGamJeomCount)
+    : null;
 
-  const redEffective = effectiveKyorugiScore(redScore, blueGamJeom * kyorugiRules.penalties.standardGamJeomPoints);
-  const blueEffective = effectiveKyorugiScore(blueScore, redGamJeom * kyorugiRules.penalties.standardGamJeomPoints);
+  const redEffective = redGamJeomAward === null ? null : effectiveKyorugiScore(redScore, redGamJeomAward);
+  const blueEffective = blueGamJeomAward === null ? null : effectiveKyorugiScore(blueScore, blueGamJeomAward);
   const scoringValues = [
     { value: kyorugiRules.points.punch, label: 'Poing' },
     { value: kyorugiRules.points.bodyKick, label: 'Corps' },
@@ -398,7 +457,9 @@ function ActiveBoutWorkstation({
     { value: kyorugiRules.points.turningBodyKick, label: 'Tournant corps' },
     { value: kyorugiRules.points.turningHeadKick, label: 'Tournant tête' },
   ];
-  const suggestedWinner: WinnerSide = redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : 'none';
+  const suggestedWinner: WinnerSide = redEffective === null || blueEffective === null
+    ? 'none'
+    : redEffective > blueEffective ? 'red' : blueEffective > redEffective ? 'blue' : 'none';
 
   const snapshot = (over: Partial<{ r: number; b: number; rg: number; bg: number }> = {}) => ({
     red_score: over.r ?? redScore,
@@ -408,7 +469,7 @@ function ActiveBoutWorkstation({
   });
 
   const changePoints = (side: 'red' | 'blue', delta: number) => {
-    if (isLocked) return;
+    if (scoringBlocked) return;
     const cur = side === 'red' ? redScore : blueScore;
     const next = Math.max(0, Math.min(99, cur + delta));
     if (next === cur) return;
@@ -416,37 +477,79 @@ function ActiveBoutWorkstation({
     void onLogEvent(bout, {
       event_type: delta > 0 ? 'point' : 'point_removed', side, delta: next - cur,
       note: `${Math.abs(next - cur)} point(s) WT`,
+      round_clock_secs: timeRemaining,
       ...snapshot(side === 'red' ? { r: next } : { b: next }),
     });
     void onUpdate(bout.id, side === 'red' ? { red_score: next } : { blue_score: next }, true);
   };
 
-  const addGamJeom = (side: 'red' | 'blue', note: string) => {
+  const addGamJeom = async (side: 'red' | 'blue', note: string, specialLateConduct = false): Promise<boolean> => {
+    if (scoringBlocked) return false;
     const cur = side === 'red' ? redGamJeom : blueGamJeom;
     const next = Math.min(99, cur + 1);
-    if (side === 'red') setRedGamJeom(next); else setBlueGamJeom(next);
-    void onLogEvent(bout, {
-      event_type: 'gam_jeom', side, delta: next - cur, note,
+    if (next === cur) return false;
+    const isSpecialLate = specialLateConduct && isKyorugiLastTenSeconds(timeRemaining);
+    const awardedPoints = gamJeomAwardPoints(kyorugiRules, isSpecialLate, isSpecialLate);
+    const eventNote = isSpecialLate
+      ? `${note} — ${awardedPoints} points à l’adversaire`
+      : note;
+    setSavingWarning(true);
+    const field = side === 'red' ? 'red_gam_jeom' : 'blue_gam_jeom';
+    const updated = await onUpdate(bout.id, { [field]: next }, true);
+    if (!updated) {
+      setSavingWarning(false);
+      return false;
+    }
+    const logged = await onLogEvent(bout, {
+      event_type: isSpecialLate ? 'gam_jeom_late_special' : 'gam_jeom',
+      side,
+      delta: next - cur,
+      note: eventNote,
+      round_clock_secs: timeRemaining,
       ...snapshot(side === 'red' ? { rg: next } : { bg: next }),
     });
-    void onUpdate(bout.id, side === 'red' ? { red_gam_jeom: next } : { blue_gam_jeom: next }, true);
+    if (!logged) {
+      const rolledBack = await onUpdate(bout.id, { [field]: cur }, true);
+      if (!rolledBack) {
+        setScoreIntegrityError('Le Gam-Jeom n’a pas pu être inscrit dans le journal et son annulation a échoué. Suspendre la saisie et faire vérifier le combat.');
+      }
+      setSavingWarning(false);
+      return false;
+    }
+    if (side === 'red') setRedGamJeom(next); else setBlueGamJeom(next);
+    setSavingWarning(false);
+    return true;
   };
 
-  const handleAddWarning = (side: 'red' | 'blue', type: WarningSeverity, reason: string) => {
-    if (isLocked) return;
-    setWarnings(w => [...w, { side, type, reason, timestamp: Date.now() }]);
+  const handleAddWarning = async (side: 'red' | 'blue', type: WarningSeverity, reason: WarningReasonOption) => {
+    if (scoringBlocked) return;
+    const specialLateGamJeom = type === 'gam-jeom'
+      && !!reason.specialLateGamJeom
+      && isKyorugiLastTenSeconds(timeRemaining);
+    const entry: WarningEntry = {
+      side,
+      type,
+      reason: reason.label,
+      timestamp: Date.now(),
+      timeRemainingSeconds: timeRemaining,
+      specialLateGamJeom,
+    };
     if (type === 'gam-jeom') {
-      addGamJeom(side, reason);
+      if (await addGamJeom(side, reason.label, specialLateGamJeom)) {
+        setWarnings(w => [...w, entry]);
+      }
     } else {
+      setWarnings(w => [...w, entry]);
       // 2 Kyong-Go = 1 Gam-Jeom
       const kyongGoCount = warnings.filter(w => w.side === side && w.type === 'kyong-go').length + 1;
       if (kyongGoCount % 2 === 0) {
-        addGamJeom(side, `2 Kyong-Go — ${reason}`);
+        await addGamJeom(side, `2 Kyong-Go — ${reason.label}`);
       }
     }
   };
 
   const handleSave = async (status: BoutStatus) => {
+    if (scoringBlocked) return;
     setSaving(true);
     try {
       const nowIso = new Date().toISOString();
@@ -467,6 +570,7 @@ function ActiveBoutWorkstation({
         event_type: status === 'completed' ? 'result_confirmed' : bout.bout_status === 'pending' ? 'bout_started' : 'bout_saved',
         side: status === 'completed' && (winner === 'red' || winner === 'blue') ? winner : null,
         ...snapshot(),
+        round_clock_secs: timeRemaining,
         note: status === 'completed' ? (notes || null) : null,
       });
     } finally {
@@ -476,6 +580,7 @@ function ActiveBoutWorkstation({
   };
 
   const handleConfirm = async () => {
+    if (scoringBlocked) return;
     await handleSave('completed');
     onClose();
   };
@@ -506,7 +611,7 @@ function ActiveBoutWorkstation({
           {bout.bout_status === 'pending' && (
             <button
               onClick={() => handleSave('in_progress')}
-              disabled={saving}
+              disabled={saving || scoringBlocked}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white text-xs font-bold rounded-xl transition-colors"
             >
               <Play size={11} /> Démarrer
@@ -515,7 +620,7 @@ function ActiveBoutWorkstation({
           {bout.bout_status === 'in_progress' && (
             <button
               onClick={() => handleSave('in_progress')}
-              disabled={saving}
+              disabled={saving || scoringBlocked}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold rounded-xl transition-colors"
             >
               {saving ? <Loader2 size={11} className="animate-spin" /> : <Save size={11} />} Sauvegarder
@@ -535,6 +640,33 @@ function ActiveBoutWorkstation({
               Profil WT non chargé ({ruleProfileError}). Les valeurs WT actuellement programmées sont utilisées; vérifiez la migration et la compétition avant de reprendre le score.
             </div>
           )}
+          {eventsLoading && (
+            <div role="status" className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-xs text-slate-300">
+              Chargement du journal officiel du combat. La saisie est temporairement suspendue.
+            </div>
+          )}
+          {eventsError && (
+            <div role="alert" className="rounded-xl border border-red-700 bg-red-950/50 p-3 text-xs text-red-200">
+              {eventsError} Le score reste en lecture seule tant que le journal n’est pas vérifiable.
+              <button
+                type="button"
+                onClick={() => onRetryAudit(bout.id)}
+                className="ml-2 rounded-lg border border-red-700 px-2 py-1 font-bold hover:bg-red-900/60"
+              >
+                Réessayer
+              </button>
+            </div>
+          )}
+          {scoreIntegrityError && (
+            <div role="alert" className="rounded-xl border border-red-700 bg-red-950/50 p-3 text-xs font-semibold text-red-200">
+              {scoreIntegrityError}
+            </div>
+          )}
+          {isKyorugiLastTenSeconds(timeRemaining) && (
+            <div role="status" className="rounded-xl border border-amber-700/60 bg-amber-950/40 p-3 text-xs text-amber-200">
+              Dernières 10 secondes : franchissement de la ligne, chute ou fuite/évitement = un Gam-Jeom et {kyorugiRules.penalties.lastTenSecondsSpecialGamJeomPoints} points pour l’adversaire.
+            </div>
+          )}
 
           {/* Score columns + timer */}
           <div className="grid grid-cols-[1fr_auto_1fr] gap-4 items-start">
@@ -544,9 +676,12 @@ function ActiveBoutWorkstation({
               club={bout.red_club || ''}
               score={redScore}
               gamJeom={redGamJeom}
-              gamJeomPointValue={kyorugiRules.penalties.standardGamJeomPoints}
+              timeRemaining={timeRemaining}
+              effectiveScore={redEffective}
+              penaltyPointsAwarded={redGamJeomAward}
+              lateSpecialGamJeomCount={scoresReliable ? Math.min(blueGamJeom, blueSpecialGamJeomCount) : null}
               isWinner={winner === 'red'}
-              isLocked={isLocked}
+              isLocked={scoringBlocked}
               onScoreAdd={points => changePoints('red', points)}
               onScoreSub={points => changePoints('red', -points)}
               onAddWarning={(type, reason) => handleAddWarning('red', type, reason)}
@@ -564,9 +699,9 @@ function ActiveBoutWorkstation({
               {/* Score comparison */}
               <div className="bg-slate-800/60 border border-slate-700 rounded-2xl px-4 py-3 text-center w-full">
                 <div className="flex items-center justify-center gap-3">
-                  <span className="text-2xl font-black text-red-400">{redEffective}</span>
+                  <span className="text-2xl font-black text-red-400">{redEffective ?? '—'}</span>
                   <span className="text-slate-600 font-bold">—</span>
-                  <span className="text-2xl font-black text-blue-400">{blueEffective}</span>
+                  <span className="text-2xl font-black text-blue-400">{blueEffective ?? '—'}</span>
                 </div>
                 <p className="text-[10px] text-slate-500 mt-1">Scores effectifs</p>
               </div>
@@ -578,9 +713,12 @@ function ActiveBoutWorkstation({
               club={bout.blue_club || ''}
               score={blueScore}
               gamJeom={blueGamJeom}
-              gamJeomPointValue={kyorugiRules.penalties.standardGamJeomPoints}
+              timeRemaining={timeRemaining}
+              effectiveScore={blueEffective}
+              penaltyPointsAwarded={blueGamJeomAward}
+              lateSpecialGamJeomCount={scoresReliable ? Math.min(redGamJeom, redSpecialGamJeomCount) : null}
               isWinner={winner === 'blue'}
-              isLocked={isLocked}
+              isLocked={scoringBlocked}
               onScoreAdd={points => changePoints('blue', points)}
               onScoreSub={points => changePoints('blue', -points)}
               onAddWarning={(type, reason) => handleAddWarning('blue', type, reason)}
@@ -604,6 +742,11 @@ function ActiveBoutWorkstation({
                       {w.type === 'gam-jeom' ? 'Gam-Jeom' : 'Kyong-Go'}
                     </span>
                     <span className="text-slate-400">{w.reason}</span>
+                    {w.specialLateGamJeom && (
+                      <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 font-bold text-amber-300">
+                        +{kyorugiRules.penalties.lastTenSecondsSpecialGamJeomPoints} pts · {String(Math.floor(w.timeRemainingSeconds / 60)).padStart(2, '0')}:{String(w.timeRemainingSeconds % 60).padStart(2, '0')}
+                      </span>
+                    )}
                     <span className="ml-auto text-slate-600 text-[10px]">
                       {w.side === 'red' ? 'Rouge' : 'Bleu'}
                     </span>
@@ -621,7 +764,7 @@ function ActiveBoutWorkstation({
           <BoutJournalTimeline events={events} />
 
           {/* Winner designation */}
-          {!isLocked && (
+          {!scoringBlocked && (
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Crown size={13} className="text-slate-400" />
@@ -635,6 +778,7 @@ function ActiveBoutWorkstation({
               <div className="grid grid-cols-3 gap-2">
                 <button
                   onClick={() => setWinner(winner === 'red' ? 'none' : 'red')}
+                  disabled={scoringBlocked}
                   className={`flex items-center gap-2 px-3 py-3 rounded-xl border-2 transition-all font-bold text-sm ${
                     winner === 'red' ? 'border-red-500 bg-red-950/40 text-red-300' : 'border-slate-700 bg-slate-800/40 text-slate-400 hover:border-red-700'
                   }`}
@@ -645,6 +789,7 @@ function ActiveBoutWorkstation({
                 </button>
                 <button
                   onClick={() => setWinner(winner === 'draw' ? 'none' : 'draw')}
+                  disabled={scoringBlocked}
                   className={`flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl border-2 transition-all font-bold text-xs ${
                     winner === 'draw' ? 'border-slate-400 bg-slate-700 text-white' : 'border-slate-700 bg-slate-800/40 text-slate-500 hover:border-slate-500'
                   }`}
@@ -653,6 +798,7 @@ function ActiveBoutWorkstation({
                 </button>
                 <button
                   onClick={() => setWinner(winner === 'blue' ? 'none' : 'blue')}
+                  disabled={scoringBlocked}
                   className={`flex items-center gap-2 px-3 py-3 rounded-xl border-2 transition-all font-bold text-sm ${
                     winner === 'blue' ? 'border-blue-500 bg-blue-950/40 text-blue-300' : 'border-slate-700 bg-slate-800/40 text-slate-400 hover:border-blue-700'
                   }`}
@@ -670,6 +816,7 @@ function ActiveBoutWorkstation({
             <textarea
               value={notes}
               onChange={e => setNotes(e.target.value)}
+              disabled={scoringBlocked}
               placeholder="Notes arbitre (DSQ, RSC, abandon, blessure, décision des juges…)"
               rows={2}
               className="w-full text-sm border border-slate-700 rounded-xl px-4 py-3 bg-slate-900 text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
@@ -698,7 +845,7 @@ function ActiveBoutWorkstation({
           {!isLocked && (
             <button
               onClick={() => setShowConfirm(true)}
-              disabled={winner === 'none' || saving}
+              disabled={winner === 'none' || saving || scoringBlocked}
               className="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base transition-all active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/30"
             >
               <CheckCircle2 size={18} /> Valider le résultat du match
@@ -722,12 +869,12 @@ function ActiveBoutWorkstation({
               <div className="bg-slate-800 rounded-xl p-3 flex items-center justify-around text-sm">
                 <div className="text-center">
                   <p className="text-xs text-slate-400 truncate max-w-[80px]">{bout.red_athlete_name}</p>
-                  <p className="text-2xl font-black text-red-400">{redEffective}</p>
+                  <p className="text-2xl font-black text-red-400">{redEffective ?? '—'}</p>
                 </div>
                 <span className="text-slate-600 font-bold">vs</span>
                 <div className="text-center">
                   <p className="text-xs text-slate-400 truncate max-w-[80px]">{bout.blue_athlete_name}</p>
-                  <p className="text-2xl font-black text-blue-400">{blueEffective}</p>
+                  <p className="text-2xl font-black text-blue-400">{blueEffective ?? '—'}</p>
                 </div>
               </div>
               <div className="flex gap-3">
@@ -740,7 +887,7 @@ function ActiveBoutWorkstation({
                 </button>
                 <button
                   onClick={handleConfirm}
-                  disabled={saving}
+                  disabled={saving || scoringBlocked}
                   className="flex-1 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black transition-colors flex items-center justify-center gap-2"
                 >
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
@@ -758,14 +905,23 @@ function ActiveBoutWorkstation({
 // ─── Bout Queue Item ──────────────────────────────────────────────────────────
 
 function BoutQueueItem({
-  bout, isActive, onClick,
+  bout, isActive, onClick, specialGamJeom, rules, scoreAuditReady,
 }: {
   bout: TournamentBout;
   isActive: boolean;
   onClick: () => void;
+  specialGamJeom: { red: number; blue: number };
+  rules: KyorugiRuleSet;
+  scoreAuditReady: boolean;
 }) {
-  const redEff = effectiveKyorugiScore(bout.red_score, bout.blue_gam_jeom);
-  const blueEff = effectiveKyorugiScore(bout.blue_score, bout.red_gam_jeom);
+  const redEff = effectiveKyorugiScore(
+    bout.red_score,
+    totalGamJeomAwardPoints(rules, bout.blue_gam_jeom, specialGamJeom.blue),
+  );
+  const blueEff = effectiveKyorugiScore(
+    bout.blue_score,
+    totalGamJeomAwardPoints(rules, bout.red_gam_jeom, specialGamJeom.red),
+  );
 
   const dotColors: Record<BoutStatus, string> = {
     pending: 'bg-slate-500',
@@ -803,12 +959,15 @@ function BoutQueueItem({
             <span className="text-xs text-slate-200 font-semibold truncate">{bout.blue_athlete_name || '—'}</span>
           </div>
         </div>
-        {bout.bout_status !== 'pending' && (
+        {bout.bout_status !== 'pending' && scoreAuditReady && (
           <div className="text-right shrink-0">
             <span className="text-sm font-black text-red-400">{redEff}</span>
             <span className="text-slate-600 mx-1">–</span>
             <span className="text-sm font-black text-blue-400">{blueEff}</span>
           </div>
+        )}
+        {bout.bout_status !== 'pending' && !scoreAuditReady && (
+          <span className="text-[10px] text-red-300">Journal indisponible</span>
         )}
         {bout.bout_status === 'completed' && bout.winner !== 'none' && (
           <Trophy size={11} className="text-amber-400 shrink-0" />
@@ -952,6 +1111,11 @@ export default function RefereeTournamentScoringPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeBoutId, setActiveBoutId] = useState<string | null>(null);
   const [events, setEvents] = useState<BoutEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const [eventAuditError, setEventAuditError] = useState<string | null>(null);
+  const [specialGamJeomByBout, setSpecialGamJeomByBout] = useState<Record<string, { red: number; blue: number }>>({});
+  const { kyorugiRules: listKyorugiRules } = useCompetitionRuleSnapshot(selectedCompId || null);
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
@@ -983,9 +1147,39 @@ export default function RefereeTournamentScoringPage() {
       .order('created_at', { ascending: false });
     if (selectedCompId) query = query.eq('competition_id', selectedCompId);
     const { data, error } = await query;
+    if (error) {
+      setLoading(false);
+      addToast({ type: 'error', message: error.message });
+      return;
+    }
+    const rows = (data || []) as TournamentBout[];
+    const counts: Record<string, { red: number; blue: number }> = {};
+    const boutIds = rows.map(bout => bout.id);
+    if (boutIds.length > 0) {
+      const { data: lateEvents, error: lateEventsError } = await supabase
+        .from('bout_events')
+        .select('bout_id, side')
+        .eq('event_type', 'gam_jeom_late_special')
+        .in('bout_id', boutIds);
+      if (lateEventsError) {
+        setEventAuditError(`Impossible de vérifier les Gam-Jeom tardifs (${lateEventsError.message}).`);
+        setSpecialGamJeomByBout({});
+      } else {
+        for (const event of (lateEvents || []) as { bout_id: string | null; side: string | null }[]) {
+          if (!event.bout_id || (event.side !== 'red' && event.side !== 'blue')) continue;
+          const count = counts[event.bout_id] ?? { red: 0, blue: 0 };
+          count[event.side] += 1;
+          counts[event.bout_id] = count;
+        }
+        setEventAuditError(null);
+        setSpecialGamJeomByBout(counts);
+      }
+    } else {
+      setEventAuditError(null);
+      setSpecialGamJeomByBout({});
+    }
+    setBouts(rows);
     setLoading(false);
-    if (error) { addToast({ type: 'error', message: error.message }); return; }
-    setBouts((data || []) as TournamentBout[]);
   }, [supabase, selectedCompId, addToast]);
 
   const setupRealtime = useCallback(() => {
@@ -993,6 +1187,12 @@ export default function RefereeTournamentScoringPage() {
     const channel = supabase
       .channel('referee-tournament-scoring')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'referee_bouts' }, () => loadBouts())
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'bout_events',
+        filter: 'event_type=eq.gam_jeom_late_special',
+      }, () => loadBouts())
       .subscribe(status => setIsOnline(status === 'SUBSCRIBED'));
     channelRef.current = channel;
   }, [supabase, loadBouts]);
@@ -1004,21 +1204,31 @@ export default function RefereeTournamentScoringPage() {
     return () => { if (channelRef.current) supabase.removeChannel(channelRef.current); };
   }, [loadBouts, setupRealtime]);
 
-  const handleUpdate = useCallback(async (id: string, updates: Partial<TournamentBout>, silent?: boolean) => {
+  const handleUpdate = useCallback(async (id: string, updates: Partial<TournamentBout>, silent?: boolean): Promise<boolean> => {
     const { error } = await supabase
       .from('referee_bouts')
       .update({ ...updates, updated_at: new Date().toISOString() })
       .eq('id', id);
-    if (error) { addToast({ type: 'error', message: error.message }); return; }
+    if (error) { addToast({ type: 'error', message: error.message }); return false; }
     if (!silent) addToast({ type: 'success', message: 'Match mis à jour' });
     await loadBouts();
+    return true;
   }, [supabase, addToast, loadBouts]);
 
   const refreshEvents = useCallback(async (boutId: string) => {
-    setEvents(await loadBoutEvents(supabase, { boutId }));
+    setEventsLoading(true);
+    setEventsError(null);
+    try {
+      setEvents(await loadBoutEvents(supabase, { boutId }));
+    } catch (error) {
+      setEvents([]);
+      setEventsError(error instanceof Error ? error.message : 'Erreur de lecture du journal.');
+    } finally {
+      setEventsLoading(false);
+    }
   }, [supabase]);
 
-  const handleLogEvent = useCallback(async (bout: TournamentBout, ev: BoutEventInput) => {
+  const handleLogEvent = useCallback(async (bout: TournamentBout, ev: BoutEventInput): Promise<boolean> => {
     const errMsg = await insertBoutEvent(
       supabase,
       {
@@ -1032,12 +1242,23 @@ export default function RefereeTournamentScoringPage() {
       ev,
       { id: user?.id ?? null, name: (user as { email?: string } | null)?.email ?? null },
     );
-    if (errMsg) { addToast({ type: 'error', message: errMsg }); return; }
+    if (errMsg) { addToast({ type: 'error', message: errMsg }); return false; }
     await refreshEvents(bout.id);
-  }, [supabase, user, addToast, refreshEvents]);
+    if (ev.event_type === 'gam_jeom_late_special') await loadBouts();
+    return true;
+  }, [supabase, user, addToast, refreshEvents, loadBouts]);
+
+  const retryAudit = useCallback((boutId: string) => {
+    void Promise.all([refreshEvents(boutId), loadBouts()]);
+  }, [refreshEvents, loadBouts]);
 
   useEffect(() => {
-    if (!activeBoutId) { setEvents([]); return; }
+    if (!activeBoutId) {
+      setEvents([]);
+      setEventsError(null);
+      setEventsLoading(false);
+      return;
+    }
     refreshEvents(activeBoutId);
     const ch = supabase.channel(`bout-events-${activeBoutId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bout_events', filter: `bout_id=eq.${activeBoutId}` }, () => refreshEvents(activeBoutId))
@@ -1059,6 +1280,12 @@ export default function RefereeTournamentScoringPage() {
   });
 
   const activeBout = activeBoutId ? bouts.find(b => b.id === activeBoutId) : null;
+  const toggleActiveBout = (boutId: string) => {
+    const nextId = activeBoutId === boutId ? null : boutId;
+    setEventsError(null);
+    setEventsLoading(!!nextId);
+    setActiveBoutId(nextId);
+  };
 
   if (guardLoading || !isAuthorized) return null;
 
@@ -1066,6 +1293,11 @@ export default function RefereeTournamentScoringPage() {
     <div className="min-h-screen bg-slate-950">
       <TopBar />
       <ToastContainer toasts={toasts} removeToast={removeToast} />
+      {eventAuditError && (
+        <div role="alert" className="mx-auto mt-3 max-w-6xl rounded-xl border border-red-700 bg-red-950/50 p-3 text-xs text-red-200">
+          {eventAuditError} Les scores concernés sont masqués et la saisie est suspendue.
+        </div>
+      )}
 
       {showNewModal && (
         <NewBoutModal
@@ -1082,7 +1314,10 @@ export default function RefereeTournamentScoringPage() {
           onUpdate={handleUpdate}
           onClose={() => setActiveBoutId(null)}
           onLogEvent={handleLogEvent}
+          onRetryAudit={retryAudit}
           events={events}
+          eventsLoading={eventsLoading}
+          eventsError={eventsError || eventAuditError}
         />
       )}
 
@@ -1216,7 +1451,10 @@ export default function RefereeTournamentScoringPage() {
                       key={b.id}
                       bout={b}
                       isActive={activeBoutId === b.id}
-                      onClick={() => setActiveBoutId(activeBoutId === b.id ? null : b.id)}
+                      onClick={() => toggleActiveBout(b.id)}
+                      specialGamJeom={specialGamJeomByBout[b.id] ?? { red: 0, blue: 0 }}
+                      rules={listKyorugiRules}
+                      scoreAuditReady={!eventAuditError}
                     />
                   ))
                 )}

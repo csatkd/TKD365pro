@@ -20,6 +20,7 @@
 - [Annual season calendar](annual-season-calendar.md) — TKD365 Pro seasons follow Côte d’Ivoire’s calendar year, January 1 through December 31.
 - [Route guard authority](route-guard-authority.md) — client access checks trust database profiles; API policies and Supabase RLS remain the security boundary.
 - [Poomsae official scoring](poomsae-score-source.md) — use assigned multi-judge scores, finalized aggregates, and the director-signed publication gate.
+- [Late Kyorugi Gam-jeom](late-gamjeom.md) — award two points only for WT’s three qualifying actions in the final ten seconds; keep the penalty reason and clock in the bout journal.
 - [Casse competition lifecycle](casse-competition-lifecycle.md) — keep 3–5 judges, three attempts, and the best attempt as the final score.
 - [Athlete license issuance](athlete-license-issuance.md) — only the Federation creates official athlete profiles; approval issues a system number, while direct federal creation issues it immediately.
 - [FCFA amount display](fcfa-amount-display.md) — show financial amounts in whole FCFA units; retain decimals for sports scores and other non-currency values.

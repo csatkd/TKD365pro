@@ -39,8 +39,12 @@ export default function BoutJournalTimeline({ events }: BoutJournalTimelineProps
                 </p>
                 <p className="text-xs text-slate-500">
                   {ev.red_score}–{ev.blue_score} pts · GJ {ev.red_gam_jeom}–{ev.blue_gam_jeom}
+                  {ev.round_clock_secs !== null && ev.round_clock_secs !== undefined
+                    ? ` · Chrono ${Math.floor(Math.max(0, ev.round_clock_secs) / 60)}:${String(Math.max(0, ev.round_clock_secs) % 60).padStart(2, '0')}`
+                    : ''}
                   {ev.recorded_by_name ? ` · par ${ev.recorded_by_name}` : ''}
                 </p>
+                {ev.note && <p className="mt-0.5 text-xs text-slate-400">{ev.note}</p>}
               </div>
               <span className="text-xs text-slate-500 tabular-nums shrink-0">{formatUtc(ev.occurred_at)}</span>
             </div>

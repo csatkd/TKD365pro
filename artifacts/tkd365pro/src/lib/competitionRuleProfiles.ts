@@ -30,6 +30,22 @@ export interface KyorugiRuleSet {
   bestOfThreeTieBreakOrder: string[];
 }
 
+export const LATE_SPECIAL_GAMJEOM_REASONS = [
+  { value: 'boundary_crossing', label: 'Franchissement de la ligne de limite' },
+  { value: 'falling_down', label: 'Chute' },
+  { value: 'running_away_or_avoiding', label: 'Fuite ou évitement' },
+] as const;
+
+export type LateSpecialGamJeomReason = typeof LATE_SPECIAL_GAMJEOM_REASONS[number]['value'];
+
+export interface LateSpecialGamJeomEntry {
+  id: string;
+  side: 'red' | 'blue';
+  reason: LateSpecialGamJeomReason;
+  timeRemainingSeconds: number;
+  awardedPoints: number;
+}
+
 export interface PoomsaeRuleSet {
   scoring: Record<PoomsaePerformance, {
     components: {
@@ -201,6 +217,37 @@ export function gamJeomAwardPoints(rules: KyorugiRuleSet, inLastTenSeconds: bool
   return inLastTenSeconds && specialLateConduct
     ? rules.penalties.lastTenSecondsSpecialGamJeomPoints
     : rules.penalties.standardGamJeomPoints;
+}
+
+export function isKyorugiLastTenSeconds(timeRemainingSeconds: number): boolean {
+  return Number.isFinite(timeRemainingSeconds)
+    && timeRemainingSeconds > 0
+    && timeRemainingSeconds <= 10;
+}
+
+export function totalGamJeomAwardPoints(
+  rules: KyorugiRuleSet,
+  gamJeomCount: number,
+  specialLateGamJeomCount: number,
+): number {
+  const total = Math.max(0, Math.floor(Number.isFinite(gamJeomCount) ? gamJeomCount : 0));
+  const special = Math.min(
+    total,
+    Math.max(0, Math.floor(Number.isFinite(specialLateGamJeomCount) ? specialLateGamJeomCount : 0)),
+  );
+  return (total - special) * rules.penalties.standardGamJeomPoints
+    + special * rules.penalties.lastTenSecondsSpecialGamJeomPoints;
+}
+
+export function gamJeomAwardPointsForEntries(
+  rules: KyorugiRuleSet,
+  gamJeomCount: number,
+  specialEntries: readonly LateSpecialGamJeomEntry[],
+): number {
+  const total = Math.max(0, Math.floor(Number.isFinite(gamJeomCount) ? gamJeomCount : 0));
+  const applicable = specialEntries.slice(0, total);
+  return (total - applicable.length) * rules.penalties.standardGamJeomPoints
+    + applicable.reduce((sum, entry) => sum + Math.max(0, Number.isFinite(entry.awardedPoints) ? entry.awardedPoints : rules.penalties.lastTenSecondsSpecialGamJeomPoints), 0);
 }
 
 export function effectiveKyorugiScore(rawScore: number, awardedGamJeomPoints: number): number {
