@@ -654,8 +654,14 @@ export default function ResultsPublicationGatePage() {
       const data = await res.json().catch(() => null);
       if (!res.ok || data?.success !== true || data?.to_phase !== 'published') {
         if (res.status === 409) {
-          await fetchResults(selectedComp);
-          await fetchCompetitions();
+          await Promise.allSettled([
+            fetchResults(selectedComp),
+            fetchCompetitions(),
+            workflowGuard.refresh(),
+          ]);
+          if (data?.code === 'LIVE_SCORE_CONFLICT') {
+            throw new Error('Un score Kyorugi a été enregistré au même moment. La publication est bloquée; vérifiez les combats et rechargez le contrôle avant de réessayer.');
+          }
         }
         throw new Error(data?.error ?? data?.message ?? 'La transition officielle vers « Publié » a échoué.');
       }
