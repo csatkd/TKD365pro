@@ -11,6 +11,7 @@
     "check:supabase-competition-security": "tsx ./src/check-supabase-competition-security.ts",
     "check:supabase-kyorugi-lifecycle": "tsx ./src/check-supabase-kyorugi-lifecycle.ts",
     "check:supabase-competition-notifications": "tsx ./src/check-supabase-competition-notifications.ts",
+    "test:grade-passage-cycle": "tsx --test ./tests/grade-passage-cycle.integration.test.mjs",
     "test:competition-lifecycle": "tsx --experimental-test-module-mocks --test ./tests/competition-*.test.mjs",
     "test:competition-offline": "tsx --test ./tests/competition-offline-storage.test.mjs ./tests/tatami-offline-queue.test.mjs",
     "test:score-conflict-archive": "tsx --experimental-test-module-mocks --test ./tests/score-conflict-archive-validation.test.mjs ./tests/score-conflict-archive-route.test.mjs",
@@ -34,5 +35,8 @@
     "@types/node": "catalog:",
     "tsx": "catalog:",
     "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }
