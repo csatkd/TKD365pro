@@ -4,6 +4,7 @@ import { mock, test } from "node:test";
 let state;
 const emailInvocations = [];
 const insertedNotifications = [];
+const certificateEmails = [];
 
 mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
   exports: {
@@ -15,13 +16,18 @@ mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
         }),
       },
       functions: {
-        invoke: async (_name, { body }) => {
-          emailInvocations.push(body);
+        invoke: async (name, { body }) => {
+          if (name === "send-email-alert" && body.alertType === "stage_certificate") {
+            certificateEmails.push(body);
+          } else {
+            emailInvocations.push(body);
+          }
           return { error: null };
         },
       },
       from(table) {
         const filters = [];
+        let updatePayload = null;
         const query = {
           select() {
             return query;
@@ -37,9 +43,24 @@ mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
             );
             return { data: row ?? null, error: null };
           },
+          update(payload) {
+            updatePayload = payload;
+            return query;
+          },
           insert(payload) {
             if (table === "notifications") insertedNotifications.push(payload);
             return Promise.resolve({ error: null });
+          },
+          then(resolve, reject) {
+            const rows = state.tables[table] ?? [];
+            if (updatePayload) {
+              for (const row of rows) {
+                if (filters.every(([column, value]) => row[column] === value)) {
+                  Object.assign(row, updatePayload);
+                }
+              }
+            }
+            return Promise.resolve({ error: null }).then(resolve, reject);
           },
         };
         return query;
@@ -50,6 +71,9 @@ mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
 
 const { POST } = await import(
   "../../artifacts/api-server/src/legacy/routes/coach/send-renewal-reminder/route.ts"
+);
+const { POST: sendStageCertificate } = await import(
+  "../../artifacts/api-server/src/legacy/routes/email/stage-certificate/route.ts"
 );
 
 const userA = { id: "coach-a" };
@@ -80,10 +104,47 @@ function resetState({ user = userA, profile, athletes = [athleteA, athleteB], ro
       }],
       athletes,
       coach_athlete_roster: roster,
+      stage_certificates: [
+        {
+          id: "certificate-a",
+          created_by: "coach-a",
+          participant_name: "Participant A vérifié",
+          participant_email: "participant-a@example.test",
+          club_name: "Club A",
+          instructor: "Coach A",
+          stage_title: "Stage A",
+          stage_type: "technique",
+          stage_level: "avancé",
+          start_date: "2026-06-01",
+          end_date: "2026-06-02",
+          location: "Abidjan",
+          certification_level: "Niveau A",
+          certificate_number: "CERT-A",
+          status: "generated",
+        },
+        {
+          id: "certificate-b",
+          created_by: "coach-b",
+          participant_name: "Participant B privé",
+          participant_email: "participant-b@example.test",
+          club_name: "Club B",
+          instructor: "Coach B",
+          stage_title: "Stage B privé",
+          stage_type: "technique",
+          stage_level: "débutant",
+          start_date: "2026-07-01",
+          end_date: "2026-07-02",
+          location: "Bouaké",
+          certification_level: "Niveau B",
+          certificate_number: "CERT-B",
+          status: "generated",
+        },
+      ],
     },
   };
   emailInvocations.length = 0;
   insertedNotifications.length = 0;
+  certificateEmails.length = 0;
 }
 
 function postReminder(overrides = {}) {
@@ -96,6 +157,19 @@ function postReminder(overrides = {}) {
       expiryDate: "2026-12-20",
       expiryType: "licence",
       daysUntilExpiry: 5,
+      ...overrides,
+    }),
+  });
+}
+
+function postStageCertificate(certificateId, overrides = {}) {
+  return sendStageCertificate({
+    json: async () => ({
+      certificateId,
+      participantName: "Nom falsifié",
+      participantEmail: "attacker@example.test",
+      stageTitle: "Stage falsifié",
+      certificateNumber: "CERT-FALSIFIÉ",
       ...overrides,
     }),
   });
@@ -221,5 +295,68 @@ test("coach renewal reminders are restricted to athletes linked to the caller's 
     assert.equal(response.status, 200);
     assert.equal(emailInvocations[0].recipientEmail, athleteB.email);
     assert.equal(insertedNotifications.length, 1);
+  });
+
+  await t.test("sends the coach's certificate using saved certificate details", async () => {
+    resetState();
+
+    const response = await postStageCertificate("certificate-a");
+
+    assert.equal(response.status, 200);
+    assert.equal(certificateEmails.length, 1);
+    assert.equal(certificateEmails[0].recipientEmail, "participant-a@example.test");
+    assert.equal(certificateEmails[0].recipientName, "Participant A vérifié");
+    assert.equal(certificateEmails[0].details["Stage"], "Stage A");
+    assert.equal(certificateEmails[0].details["N° Attestation"], "CERT-A");
+    assert.equal(state.tables.stage_certificates[0].status, "sent");
+    assert.equal(state.tables.stage_certificates[1].status, "generated");
+  });
+
+  await t.test("hides another club's certificate and leaves it unchanged", async () => {
+    resetState();
+
+    const response = await postStageCertificate("certificate-b");
+
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      error: "Certificate not found or outside your access",
+    });
+    assert.equal(certificateEmails.length, 0);
+    assert.equal(state.tables.stage_certificates[0].status, "generated");
+    assert.equal(state.tables.stage_certificates[1].status, "generated");
+  });
+
+  await t.test("rejects a club account before reading or changing a certificate", async () => {
+    const clubUser = { id: "club-admin-a" };
+    resetState({
+      user: clubUser,
+      profile: { id: clubUser.id, role: "club", club_id: "club-a", is_active: true },
+    });
+
+    const response = await postStageCertificate("certificate-a");
+
+    assert.equal(response.status, 403);
+    assert.equal(certificateEmails.length, 0);
+    assert.equal(state.tables.stage_certificates[0].status, "generated");
+  });
+
+  await t.test("keeps federation staff cross-club certificate access", async () => {
+    const federationUser = { id: "federation-staff" };
+    resetState({
+      user: federationUser,
+      profile: {
+        id: federationUser.id,
+        role: "federation",
+        is_active: true,
+      },
+    });
+
+    const response = await postStageCertificate("certificate-b");
+
+    assert.equal(response.status, 200);
+    assert.equal(certificateEmails.length, 1);
+    assert.equal(certificateEmails[0].recipientEmail, "participant-b@example.test");
+    assert.equal(state.tables.stage_certificates[1].status, "sent");
   });
 });
