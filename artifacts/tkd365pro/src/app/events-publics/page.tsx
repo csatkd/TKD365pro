@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSearchParams } from '@/lib/next-compat/navigation';
 import PublicClubActivities from '@/components/PublicClubActivities';
+import { PublicEventSponsors } from '@/components/EventSponsorsPanel';
 import { Calendar, MapPin, Users, Search, X, Swords, Star, Layers, Clock, CheckCircle2, AlertCircle, ChevronDown, ChevronUp, Send, User, Phone, Mail, Building2, Award, Filter, Eye, ArrowRight, CalendarDays, Info, GraduationCap, Tv, Trophy } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -717,6 +718,8 @@ function EventDetailPanel({ event, onClose, onRegister }: {event: TkdEvent;onClo
               </div>
             </div>
           }
+
+          <PublicEventSponsors eventType="activity" eventId={event.id} />
 
           {(event.contact_email || event.contact_phone) &&
           <div className="p-4 rounded-xl border border-navy-100 space-y-2">

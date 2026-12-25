@@ -3,8 +3,10 @@ import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
+import EventSponsorsPanel from '@/components/EventSponsorsPanel';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { Trophy, Calendar, MapPin, Users, Shield, GitBranch, ChevronDown, ChevronRight, Search, RefreshCw, Loader2, Swords, Star, Zap, AlertCircle, CheckCircle, ExternalLink, Tag, BarChart2, ArrowRight, Info, BookOpen, ListChecks } from 'lucide-react';
+import { Trophy, Calendar, MapPin, Users, Shield, GitBranch, ChevronDown, ChevronRight, Search, RefreshCw, Loader2, Swords, Star, Zap, AlertCircle, CheckCircle, ExternalLink, Tag, BarChart2, ArrowRight, Info, BookOpen, ListChecks, Handshake } from 'lucide-react';
 import Link from '@/lib/next-compat/link';
 import Icon from '@/components/ui/AppIcon';
 
@@ -120,13 +122,15 @@ const DISCIPLINE_LABELS: Record<Discipline, string> = {
   casse:   'Casse',
 };
 
-type ActiveTab = 'overview' | 'rules' | 'schedule' | 'teams';
+type ActiveTab = 'overview' | 'rules' | 'schedule' | 'teams' | 'sponsors';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function EventDetailsPage() {
   const supabase = createClient();
+  const { role, isSuperAdmin } = useAuth();
   const { addToast, toasts, removeToast } = useToast();
+  const canManageSponsors = isSuperAdmin || role === 'federation' || role === 'ligue' || role === 'club' || role === 'organisateur';
 
   // State
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -237,6 +241,7 @@ export default function EventDetailsPage() {
     { key: 'rules',    label: 'Règlement',       icon: BookOpen },
     { key: 'schedule', label: 'Programme',        icon: Calendar },
     { key: 'teams',    label: 'Équipes & Inscrits', icon: Users },
+    ...(canManageSponsors ? [{ key: 'sponsors' as const, label: 'Sponsors', icon: Handshake }] : []),
   ];
 
   const compTypeConf = selectedComp?.comp_type ? COMP_TYPE_CONFIG[selectedComp.comp_type] : null;
@@ -768,6 +773,15 @@ export default function EventDetailsPage() {
                             </div>
                           )}
                         </div>
+                      )}
+
+                      {activeTab === 'sponsors' && selectedComp && (
+                        <EventSponsorsPanel
+                          eventType="competition"
+                          eventId={selectedComp.id}
+                          eventName={selectedComp.name}
+                          canManage={canManageSponsors}
+                        />
                       )}
 
                     </div>

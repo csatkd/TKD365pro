@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { alertCompetitionRegistrationConfirmation } from '@/lib/emailAlerts';
+import { safePublicHttpsUrl } from '@/components/EventSponsorsPanel';
 import { Trophy, Calendar, MapPin, Users, Clock, CheckCircle2, AlertCircle, Swords, Star, Layers, ChevronDown, ChevronUp, X, Search, UserPlus, Shield, ArrowRight, Filter, Tag, Loader2, Info, Phone, Mail, User, Building2, ChevronRight } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -43,6 +44,14 @@ interface Category {
   max_weight?: number;
   max_participants?: number;
   current_participants?: number;
+}
+
+interface PublicSponsor {
+  sponsor_id: string;
+  event_id: string;
+  display_name: string;
+  recognition_level: string;
+  logo_url: string | null;
 }
 
 interface CompetitionQueryRow {
@@ -582,10 +591,12 @@ function ConfirmationModal({ code, competitionName, onClose }: { code: string; c
 function CompetitionCard({
   competition,
   categories,
+  sponsors,
   onRegister,
 }: {
   competition: Competition;
   categories: Category[];
+  sponsors: PublicSponsor[];
   onRegister: (comp: Competition) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -691,6 +702,26 @@ function CompetitionCard({
           <p className="text-sm text-navy-600 mb-3 leading-relaxed border-t border-navy-100 pt-3">{competition.description}</p>
         )}
 
+        {sponsors.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 border-t border-navy-100 pt-3" data-testid={`list-public-sponsors-${competition.id}`}>
+            <span className="text-xs font-semibold text-navy-500">Partenaires</span>
+            {sponsors.map((sponsor) => (
+              <span key={sponsor.sponsor_id} title={sponsor.recognition_level} className="inline-flex items-center gap-1.5 rounded-full bg-navy-50 px-2 py-1 text-xs text-navy-700">
+                {safePublicHttpsUrl(sponsor.logo_url) && (
+                  <img
+                    src={safePublicHttpsUrl(sponsor.logo_url) ?? undefined}
+                    alt={`Logo de ${sponsor.display_name}`}
+                    loading="lazy"
+                    className="h-5 w-7 object-contain"
+                    onError={(event) => { event.currentTarget.hidden = true; }}
+                  />
+                )}
+                {sponsor.display_name}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Entry fee + CTA */}
         <div className="flex items-center justify-between gap-3 pt-3 border-t border-navy-100">
           {competition.entry_fee && competition.entry_fee > 0 ? (
@@ -717,6 +748,8 @@ function CompetitionCard({
 export default function EventShowcasePage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [categoriesMap, setCategoriesMap] = useState<Record<string, Category[]>>({});
+  const [publicSponsorsMap, setPublicSponsorsMap] = useState<Record<string, PublicSponsor[]>>({});
+  const [publicSponsorError, setPublicSponsorError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -766,6 +799,21 @@ export default function EventShowcasePage() {
           entry_fee: c.entry_fee ?? undefined,
         }));
         setCompetitions(compList);
+
+        const { data: publicSponsors, error: sponsorsError } = await supabase.rpc('list_public_event_sponsors', {
+          p_event_type: 'competition',
+          p_event_id: null,
+        });
+        if (sponsorsError) {
+          setPublicSponsorError(true);
+        } else {
+          const byEvent: Record<string, PublicSponsor[]> = {};
+          (publicSponsors ?? []).forEach((row: PublicSponsor) => {
+            (byEvent[row.event_id] ??= []).push(row);
+          });
+          setPublicSponsorsMap(byEvent);
+          setPublicSponsorError(false);
+        }
 
         if (compList.length > 0) {
           const ids = compList.map(c => c.id);
@@ -918,6 +966,11 @@ export default function EventShowcasePage() {
 
       {/* Content */}
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        {publicSponsorError && (
+          <p role="status" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            L’affichage des partenaires sera disponible après l’activation du suivi des sponsors.
+          </p>
+        )}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20 text-navy-400">
             <Loader2 size={32} className="animate-spin mb-3" />
@@ -947,6 +1000,7 @@ export default function EventShowcasePage() {
                       key={comp.id}
                       competition={comp}
                       categories={categoriesMap[comp.id] || []}
+                      sponsors={publicSponsorsMap[comp.id] || []}
                       onRegister={setRegisterComp}
                     />
                   ))}
@@ -968,6 +1022,7 @@ export default function EventShowcasePage() {
                       key={comp.id}
                       competition={comp}
                       categories={categoriesMap[comp.id] || []}
+                      sponsors={publicSponsorsMap[comp.id] || []}
                       onRegister={setRegisterComp}
                     />
                   ))}

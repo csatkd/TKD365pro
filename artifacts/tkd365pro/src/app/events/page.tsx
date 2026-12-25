@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EventFilesSection from '@/components/EventFilesSection';
+import EventSponsorsPanel from '@/components/EventSponsorsPanel';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth, FederationRole } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -104,13 +105,14 @@ interface EventModalProps {
 
 function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, role, isSuperAdmin } = useAuth();
   const { success: toastSuccess, error: toastError } = useToast();
 
   const isView   = mode === 'view';
   const isDelete = mode === 'delete';
   const isCreate = mode === 'create';
   const isEdit   = mode === 'edit';
+  const canManageSponsors = isSuperAdmin || role === 'federation' || role === 'ligue' || role === 'club' || role === 'organisateur';
 
   const [saving, setSaving] = useState(false);
   const [catInput, setCatInput] = useState('');
@@ -342,6 +344,15 @@ function EventModal({ mode, event, onClose, onSaved }: EventModalProps) {
                   <p className="text-sm text-navy-600 bg-amber-50 border border-amber-100 rounded-xl p-3">{event.notes}</p>
                 </div>
               )}
+
+              <div className="border-t border-navy-100 pt-4">
+                <EventSponsorsPanel
+                  eventType="activity"
+                  eventId={event.id}
+                  eventName={event.title}
+                  canManage={canManageSponsors}
+                />
+              </div>
 
               {/* Files */}
               <div className="border-t border-navy-100 pt-4">
