@@ -343,12 +343,14 @@ STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
-  SELECT 'competition'::text, sponsor.competition_id, sponsor.id,
-         COALESCE(NULLIF(btrim(sponsor.public_name), ''), sponsor.organization_name),
-         sponsor.recognition_level,
-         CASE WHEN sponsor.logo_url ~* '^https://' THEN sponsor.logo_url ELSE NULL END,
-         CASE WHEN sponsor.website_url ~* '^https://' THEN sponsor.website_url ELSE NULL END,
-         sponsor.sort_order
+  SELECT 'competition'::text AS event_type,
+         sponsor.competition_id AS event_id,
+         sponsor.id AS sponsor_id,
+         COALESCE(NULLIF(btrim(sponsor.public_name), ''), sponsor.organization_name) AS display_name,
+         sponsor.recognition_level AS recognition_level,
+         CASE WHEN sponsor.logo_url ~* '^https://' THEN sponsor.logo_url ELSE NULL END AS logo_url,
+         CASE WHEN sponsor.website_url ~* '^https://' THEN sponsor.website_url ELSE NULL END AS website_url,
+         sponsor.sort_order AS sort_order
   FROM public.event_sponsors sponsor
   JOIN public.competitions event ON event.id = sponsor.competition_id
   WHERE sponsor.competition_id IS NOT NULL
@@ -359,12 +361,14 @@ AS $$
     AND (p_event_type IS NULL OR p_event_type = 'competition')
     AND (p_event_id IS NULL OR p_event_id = sponsor.competition_id)
   UNION ALL
-  SELECT 'activity'::text, sponsor.tkd_event_id, sponsor.id,
-         COALESCE(NULLIF(btrim(sponsor.public_name), ''), sponsor.organization_name),
-         sponsor.recognition_level,
-         CASE WHEN sponsor.logo_url ~* '^https://' THEN sponsor.logo_url ELSE NULL END,
-         CASE WHEN sponsor.website_url ~* '^https://' THEN sponsor.website_url ELSE NULL END,
-         sponsor.sort_order
+  SELECT 'activity'::text AS event_type,
+         sponsor.tkd_event_id AS event_id,
+         sponsor.id AS sponsor_id,
+         COALESCE(NULLIF(btrim(sponsor.public_name), ''), sponsor.organization_name) AS display_name,
+         sponsor.recognition_level AS recognition_level,
+         CASE WHEN sponsor.logo_url ~* '^https://' THEN sponsor.logo_url ELSE NULL END AS logo_url,
+         CASE WHEN sponsor.website_url ~* '^https://' THEN sponsor.website_url ELSE NULL END AS website_url,
+         sponsor.sort_order AS sort_order
   FROM public.event_sponsors sponsor
   JOIN public.tkd_events event ON event.id = sponsor.tkd_event_id
   WHERE sponsor.tkd_event_id IS NOT NULL
