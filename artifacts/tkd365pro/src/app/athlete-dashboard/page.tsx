@@ -350,7 +350,7 @@ export default function AthleteDashboardCanonical() {
             const officialResults: PublishedGradeResult[] = rankingRows.flatMap((ranking) => {
               const candidate = candidateById.get(ranking.candidate_id);
               const session = candidate ? sessionById.get(candidate.session_id) : undefined;
-              const decision = ranking.decision === 'réussi'
+              const decision: PublishedGradeResult['decision'] | null = ranking.decision === 'réussi'
                 ? 'reçu'
                 : ranking.decision === 'échoué'
                   ? 'ajourné'

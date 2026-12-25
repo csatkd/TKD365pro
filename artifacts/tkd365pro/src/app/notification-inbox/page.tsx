@@ -107,6 +107,7 @@ const roleRelevantTypes: Record<FederationRole, NotifType[]> = {
   arbitre:    ['match_result', 'competition', 'designation', 'score', 'system'],
   maitre:     ['grade', 'certification', 'formation', 'event_update', 'system'],
   athlete:    ['match_result', 'event_update', 'competition', 'grade', 'certification', 'payment', 'score', 'registration', 'insurance', 'license', 'system'],
+  organisateur: ['event_update', 'competition', 'message'],
 };
 
 const priorityOrder: Record<NotifPriority, number> = { high: 0, medium: 1, low: 2 };

@@ -126,6 +126,7 @@ function mapAuthRole(authRole: FederationRole | null): RoleKey {
     arbitre:    'Arbitre',
     maitre:     'Maître',
     athlete:    'Arbitre',
+    organisateur: 'Arbitre',
   };
   return authRole ? map[authRole] : 'Arbitre';
 }

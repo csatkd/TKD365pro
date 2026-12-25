@@ -100,12 +100,14 @@ const roleRelevantTypes: Record<FederationRole, NotifType[]> = {
   arbitre:    ['match_result', 'role_action', 'competition', 'designation', 'score', 'check_in_reminder', 'system_event', 'score_change', 'bracket_update'],
   maitre:     ['grade', 'certification', 'formation', 'event_update', 'role_action', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'system_event'],
   athlete:    ['match_result', 'event_update', 'role_action', 'competition', 'grade', 'certification', 'payment', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'system_event', 'score_change'],
+  organisateur: ['event_update', 'competition'],
 };
 
 // Role labels
 const roleLabel: Record<FederationRole, string> = {
   federation: 'Fédération', ligue: 'Ligue', club: 'Gestionnaire Club',
   coach: 'Coach', arbitre: 'Arbitre', maitre: 'Maître', athlete: 'Athlète',
+  organisateur: 'Organisateur indépendant',
 };
 
 // View tabs config

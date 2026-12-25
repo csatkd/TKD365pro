@@ -58,6 +58,7 @@ const roleColors: Record<FederationRole, string> = {
   arbitre: 'bg-amber-100 text-amber-700 border-amber-200',
   maitre: 'bg-red-100 text-red-700 border-red-200',
   athlete: 'bg-navy-100 text-navy-700 border-navy-200',
+  organisateur: 'bg-orange-100 text-orange-700 border-orange-200',
 };
 
 const statusConfig: Record<InvitationStatus, { label: string; color: string; icon: React.ReactNode }> = {
