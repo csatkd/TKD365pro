@@ -5,6 +5,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import ClientProviders from '@/components/ClientProviders';
 import GoogleAnalyticsTracker from '@/components/GoogleAnalytics';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
+import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import CountryLocalityDatalist from '@/components/CountryLocalityDatalist';
 import RouteGuard from '@/components/RouteGuard';
 import NotFound from '@/app/not-found';
@@ -84,6 +85,7 @@ function App() {
         <ClientProviders>
           <AppRoutes />
         </ClientProviders>
+        <PWAInstallPrompt />
         <ServiceWorkerRegistration />
       </WouterRouter>
     </QueryClientProvider>
