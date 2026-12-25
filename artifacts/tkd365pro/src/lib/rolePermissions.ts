@@ -205,6 +205,11 @@ const SPECTATOR_PERMISSIONS: FeaturePermissions = {
   showInternalNotes: false, showRankingPoints: true, showMedicalInfo: false,
 };
 
+const INDEPENDENT_ORGANIZER_PERMISSIONS: FeaturePermissions = {
+  ...SPECTATOR_PERMISSIONS,
+  canViewOwnProfileOnly: true,
+};
+
 const PERMISSION_MAP: Record<AppRole, FeaturePermissions> = {
   super_admin: SUPER_ADMIN_PERMISSIONS,
   federation: FEDERATION_PERMISSIONS,
@@ -214,6 +219,7 @@ const PERMISSION_MAP: Record<AppRole, FeaturePermissions> = {
   arbitre: ARBITRE_PERMISSIONS,
   maitre: MAITRE_PERMISSIONS,
   athlete: ATHLETE_PERMISSIONS,
+  organisateur: INDEPENDENT_ORGANIZER_PERMISSIONS,
   spectator: SPECTATOR_PERMISSIONS,
 };
 
@@ -254,6 +260,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   arbitre: 'Arbitre',
   maitre: 'Maître',
   athlete: 'Athlète',
+  organisateur: 'Organisateur indépendant',
   spectator: 'Spectateur',
 };
 
@@ -266,6 +273,7 @@ export const ROLE_BADGE_COLORS: Record<AppRole, { bg: string; text: string; bord
   arbitre:     { bg: 'bg-amber-50',   text: 'text-amber-700',   border: 'border-amber-200' },
   maitre:      { bg: 'bg-rose-50',    text: 'text-rose-700',    border: 'border-rose-200' },
   athlete:     { bg: 'bg-green-50',   text: 'text-green-700',   border: 'border-green-200' },
+  organisateur:{ bg: 'bg-amber-50',   text: 'text-amber-800',   border: 'border-amber-200' },
   spectator:   { bg: 'bg-slate-50',   text: 'text-slate-600',   border: 'border-slate-200' },
 };
 
@@ -819,6 +827,8 @@ export function getRoleDefaultDashboard(
       return '/referee-dashboard';
     case 'athlete':
       return '/athlete-dashboard';
+    case 'organisateur':
+      return '/home-dashboard';
     default:
       return '/home-dashboard';
   }

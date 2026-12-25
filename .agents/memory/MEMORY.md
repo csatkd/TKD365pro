@@ -23,3 +23,4 @@
 - [Casse competition lifecycle](casse-competition-lifecycle.md) — keep 3–5 judges, three attempts, and the best attempt as the final score.
 - [Athlete license issuance](athlete-license-issuance.md) — only the Federation creates official athlete profiles; approval issues a system number, while direct federal creation issues it immediately.
 - [FCFA amount display](fcfa-amount-display.md) — show financial amounts in whole FCFA units; retain decimals for sports scores and other non-currency values.
+- [Independent organizer approval](independent-organizer-approval.md) — public applications stay inactive and low-privilege until the super administrator approves them.

@@ -18,6 +18,7 @@ const SIGNUP_ROLES = [
   { value: 'arbitre',  label: 'Arbitre',  description: 'Arbitrage des compétitions',       icon: '⚖️' },
   { value: 'club',     label: 'Club / Centre', description: 'Gestion du club, du centre et des membres',   icon: '🏢' },
   { value: 'maitre', label: 'Maître / Instructeur', description: 'Passages de grades, formations', icon: '🎓' },
+  { value: 'independent_organizer', label: 'Organisateur indépendant', description: 'Compétitions et activités, après validation du super administrateur', icon: '📋' },
 ];
 
 // Role → dashboard route mapping
@@ -25,6 +26,7 @@ const ROLE_DASHBOARD_MAP: Record<string, string> = {
   super_admin:  '/super-admin-hub',
   federation:   '/federation-admin-dashboard',
   ligue:        '/federation-admin-dashboard',
+  organisateur: '/home-dashboard',
   club:         '/club-dashboard',
   coach:        '/coach-dashboard',
   arbitre:      '/referee-dashboard',
@@ -70,6 +72,9 @@ export default function LoginForm() {
   const [signUpEmail, setSignUpEmail] = useState('');
   const [signUpFullName, setSignUpFullName] = useState('');
   const [signUpRole, setSignUpRole] = useState('athlete');
+  const [organizerName, setOrganizerName] = useState('');
+  const [organizerPhone, setOrganizerPhone] = useState('');
+  const [organizerRegion, setOrganizerRegion] = useState('');
   const [signUpPassword, setSignUpPassword] = useState('');
   const [signUpConfirm, setSignUpConfirm] = useState('');
   const [signUpError, setSignUpError] = useState('');
@@ -275,6 +280,20 @@ export default function LoginForm() {
       setSignUpError('Adresse e-mail invalide.');
       return;
     }
+    if (signUpRole === 'independent_organizer') {
+      if (organizerName.trim().length < 2) {
+        setSignUpError('Indiquez le nom de votre structure ou de votre activité.');
+        return;
+      }
+      if (organizerPhone.trim().length < 8) {
+        setSignUpError('Indiquez un numéro de téléphone valide.');
+        return;
+      }
+      if (organizerRegion.trim().length < 2) {
+        setSignUpError('Indiquez votre ville ou région.');
+        return;
+      }
+    }
     if (signUpPassword.length < 6) {
       setSignUpError('Le mot de passe doit contenir au moins 6 caractères.');
       return;
@@ -287,13 +306,25 @@ export default function LoginForm() {
     setIsLoading(true);
     try {
       const supabase = createClient();
+      if (signUpRole === 'independent_organizer') {
+        const { data: approvalReady, error: readinessError } = await supabase.rpc('independent_organizer_signup_enabled');
+        if (readinessError || approvalReady !== true) {
+          setSignUpError('Les inscriptions d’organisateurs ne sont pas encore activées. Réessayez après la mise en place du processus de validation.');
+          return;
+        }
+      }
       const { error } = await supabase.auth.signUp({
         email: signUpEmail.trim().toLowerCase(),
         password: signUpPassword,
         options: {
           data: {
             full_name: uppercasePersonName(signUpFullName.trim()),
-            role: signUpRole,
+            // Keep the database role low-privilege until the super administrator approves.
+            role: signUpRole === 'independent_organizer' ? 'athlete' : signUpRole,
+            requested_account_type: signUpRole,
+            organizer_name: signUpRole === 'independent_organizer' ? organizerName.trim() : null,
+            organizer_phone: signUpRole === 'independent_organizer' ? organizerPhone.trim() : null,
+            organizer_region: signUpRole === 'independent_organizer' ? organizerRegion.trim() : null,
             is_super_admin: false,
           },
           emailRedirectTo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/auth/callback?type=signup`,
@@ -305,7 +336,9 @@ export default function LoginForm() {
       alertNewRegistration({
         memberName: signUpFullName.trim(),
         memberEmail: signUpEmail.trim().toLowerCase(),
-        memberRole: signUpRole,
+        memberRole: signUpRole === 'independent_organizer'
+          ? 'Organisateur indépendant — à valider'
+          : signUpRole,
         notifyAdmin: true,
       }).catch(() => {/* non-fatal */});
 
@@ -320,11 +353,14 @@ export default function LoginForm() {
       }).catch(() => {/* non-fatal */});
 
       toast.success('Inscription réussie !', {
-        description: 'Vérifiez votre e-mail pour confirmer votre compte.',
+        description: signUpRole === 'independent_organizer'
+          ? 'Vérifiez votre e-mail. Votre accès sera ouvert après validation du super administrateur.'
+          : 'Vérifiez votre e-mail pour confirmer votre compte.',
       });
 
       setTimeout(() => {
-        router.push(`/email-verification?email=${encodeURIComponent(signUpEmail.trim().toLowerCase())}&redirect=/first-login-tutorial`);
+        const nextPath = signUpRole === 'independent_organizer' ? '/home-dashboard' : '/first-login-tutorial';
+        router.push(`/email-verification?email=${encodeURIComponent(signUpEmail.trim().toLowerCase())}&redirect=${encodeURIComponent(nextPath)}`);
       }, 800);
     } catch (err: any) {
       const msg = err?.message || '';
@@ -583,9 +619,58 @@ export default function LoginForm() {
                   ))}
                 </div>
                 <p className="mt-2 text-xs text-navy-500">
-                  Les rôles Fédération et Ligue sont attribués par l&apos;administrateur.
+                  Les rôles Fédération et Ligue sont attribués par l&apos;administrateur. Un compte organisateur reste bloqué jusqu&apos;à sa validation.
                 </p>
               </div>
+
+              {signUpRole === 'independent_organizer' && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+                  <div>
+                    <p className="text-sm font-700 text-amber-950">Demande de compte organisateur</p>
+                    <p className="mt-1 text-xs text-amber-800">Ces renseignements seront examinés par le super administrateur. Aucun accès de gestion n&apos;est accordé avant approbation.</p>
+                  </div>
+                  <div>
+                    <label htmlFor="organizer-name" className="block text-sm font-600 text-navy-700 mb-1.5">Nom de la structure ou de l&apos;activité</label>
+                    <input
+                      id="organizer-name"
+                      type="text"
+                      autoComplete="organization"
+                      maxLength={120}
+                      value={organizerName}
+                      onChange={(e) => { setOrganizerName(e.target.value); setSignUpError(''); }}
+                      className="w-full px-4 py-3 rounded-xl border border-navy-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 focus-visible:outline-none text-sm text-navy-800 bg-white"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="organizer-phone" className="block text-sm font-600 text-navy-700 mb-1.5">Téléphone de contact</label>
+                    <input
+                      id="organizer-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      maxLength={40}
+                      placeholder="+225 ..."
+                      value={organizerPhone}
+                      onChange={(e) => { setOrganizerPhone(e.target.value); setSignUpError(''); }}
+                      className="w-full px-4 py-3 rounded-xl border border-navy-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 focus-visible:outline-none text-sm text-navy-800 bg-white"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="organizer-region" className="block text-sm font-600 text-navy-700 mb-1.5">Ville ou région d&apos;activité</label>
+                    <input
+                      id="organizer-region"
+                      type="text"
+                      autoComplete="address-level1"
+                      maxLength={120}
+                      value={organizerRegion}
+                      onChange={(e) => { setOrganizerRegion(e.target.value); setSignUpError(''); }}
+                      className="w-full px-4 py-3 rounded-xl border border-navy-200 focus:border-primary-400 focus:ring-2 focus:ring-primary-100 focus-visible:outline-none text-sm text-navy-800 bg-white"
+                      required
+                    />
+                  </div>
+                </div>
+              )}
 
               {/* Password */}
               <div>

@@ -18,6 +18,7 @@ export default function RouteGuard({
   const [location, setLocation] = useLocation();
   const [allowedPath, setAllowedPath] = useState<string | null>(null);
   const [accessBlocked, setAccessBlocked] = useState(false);
+  const [blockedOrganizerStatus, setBlockedOrganizerStatus] = useState<GuardProfile['organizer_application_status']>(null);
   const [authRevision, setAuthRevision] = useState(0);
   const profileCache = useRef<{ userId: string; profile: GuardProfile | null } | null>(null);
   const observedUserId = useRef<string | null>(null);
@@ -31,6 +32,7 @@ export default function RouteGuard({
         profileCache.current = null;
         setAllowedPath(null);
         setAccessBlocked(false);
+        setBlockedOrganizerStatus(null);
         setAuthRevision((revision) => revision + 1);
       }
     });
@@ -63,11 +65,19 @@ export default function RouteGuard({
               .eq('id', user.id)
               .single();
             profile = (data as GuardProfile) ?? null;
+            if (profile) {
+              const { data: organizerAccess } = await supabase.rpc('get_my_organizer_access');
+              if (organizerAccess && typeof organizerAccess === 'object' && !Array.isArray(organizerAccess)) {
+                profile = { ...profile, ...(organizerAccess as GuardProfile) };
+              }
+            }
           } catch {
             profile = null;
           }
           // Only cache completed profiles so finishing the profile is picked up immediately
-          if (profile?.profile_completed_at) profileCache.current = { userId: user.id, profile };
+          if (profile?.profile_completed_at && profile.is_active !== false) {
+            profileCache.current = { userId: user.id, profile };
+          }
         }
       }
 
@@ -75,11 +85,13 @@ export default function RouteGuard({
       const protectedPath = isProtectedPath(currentPath, knownRoutes);
       if (user && profile?.is_active === false && protectedPath) {
         setAccessBlocked(true);
+        setBlockedOrganizerStatus(profile.organizer_application_status ?? null);
         setAllowedPath(null);
         return;
       }
 
       setAccessBlocked(false);
+      setBlockedOrganizerStatus(null);
       const target = resolveRedirect(currentPath, user, profile, currentSearch, knownRoutes);
       if (target && target.split('?')[0] !== currentPath) {
         setLocation(target, { replace: true });
@@ -98,17 +110,38 @@ export default function RouteGuard({
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
         <div role="alert" className="max-w-md rounded-2xl border border-red-200 bg-white p-6 text-center shadow-sm">
-          <h1 className="text-lg font-bold text-slate-900">Accès suspendu</h1>
+          <h1 className="text-lg font-bold text-slate-900">
+            {blockedOrganizerStatus === 'pending'
+              ? 'Demande en cours de validation'
+              : blockedOrganizerStatus === 'rejected'
+                ? 'Demande non approuvée'
+                : 'Accès suspendu'}
+          </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Ce compte est désactivé. Contactez l’administration de votre fédération pour obtenir de l’aide.
+            {blockedOrganizerStatus === 'pending'
+              ? 'Votre demande de compte organisateur indépendant est en attente de vérification par le super administrateur. L’accès de gestion sera ouvert après approbation.'
+              : blockedOrganizerStatus === 'rejected'
+                ? 'Le super administrateur n’a pas approuvé cette demande. Contactez l’assistance pour connaître les suites possibles.'
+                : 'Ce compte est désactivé. Contactez l’administration de votre fédération pour obtenir de l’aide.'}
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              profileCache.current = null;
+              setAccessBlocked(false);
+              setAuthRevision((revision) => revision + 1);
+            }}
+            className="mt-5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Vérifier à nouveau
+          </button>
           <button
             type="button"
             onClick={async () => {
               await createClient().auth.signOut();
               setLocation('/sign-up-login-screen', { replace: true });
             }}
-            className="mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
+            className="ml-2 mt-5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
           >
             Se déconnecter
           </button>

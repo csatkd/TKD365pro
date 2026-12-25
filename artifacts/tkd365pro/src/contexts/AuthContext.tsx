@@ -8,7 +8,7 @@ import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { clearCompetitionSnapshotsForUser } from '@/lib/competitionOfflineStore';
 import { clearOfflineScoreCachesForUser } from '@/lib/offlineScoreQueue';
 
-export type FederationRole = 'federation' | 'ligue' | 'club' | 'coach' | 'arbitre' | 'maitre' | 'athlete';
+export type FederationRole = 'federation' | 'ligue' | 'club' | 'coach' | 'arbitre' | 'maitre' | 'athlete' | 'organisateur';
 
 export interface UserProfile {
   id: string;
@@ -22,6 +22,11 @@ export interface UserProfile {
   isActive: boolean;
   isAdmin: boolean;
   isSuperAdmin: boolean;
+  isIndependentOrganizer: boolean;
+  organizerApplicationStatus: 'pending' | 'approved' | 'rejected' | null;
+  organizerName: string | null;
+  organizerPhone: string | null;
+  organizerRegion: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -181,13 +186,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         email: data.email,
         fullName: uppercasePersonName(data.full_name),
         tkdCode: data.tkd_code,
-        role: data.role as FederationRole,
+        role: data.is_independent_organizer ? 'organisateur' : data.role as FederationRole,
         ligueId: data.ligue_id,
         clubId: data.club_id,
         avatarUrl: data.avatar_url,
         isActive: data.is_active,
         isAdmin: data.is_admin ?? false,
         isSuperAdmin: data.is_super_admin ?? false,
+        isIndependentOrganizer: data.is_independent_organizer ?? false,
+        organizerApplicationStatus: data.organizer_application_status ?? null,
+        organizerName: data.organizer_name ?? null,
+        organizerPhone: data.organizer_phone ?? null,
+        organizerRegion: data.organizer_region ?? null,
         createdAt: data.created_at,
         updatedAt: data.updated_at,
       };

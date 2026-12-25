@@ -454,6 +454,8 @@ export interface GuardProfile {
   profile_completed_at?: string | null;
   role?: string | null;
   is_active?: boolean | null;
+  is_independent_organizer?: boolean | null;
+  organizer_application_status?: 'pending' | 'approved' | 'rejected' | null;
   is_admin?: boolean | null;
   is_super_admin?: boolean | null;
 }
@@ -461,6 +463,7 @@ export interface GuardProfile {
 /** Dashboard selection uses the database profile, not user-editable auth metadata. */
 export function dashboardForUser(profile: GuardProfile | null): string {
   if (!profile) return '/complete-profile';
+  if (profile.is_independent_organizer === true) return '/home-dashboard';
   const role = profile.role ?? '';
   if (profile.is_super_admin === true) return '/super-admin-hub';
   if (profile.is_admin === true) return '/admin-control-panel';
@@ -488,6 +491,10 @@ export function canAccessProtectedPathForProfile(
     SUPER_ADMIN_ONLY_PREFIXES.some((prefix) => matchesNamedPrefix(normalizedPath, prefix)) &&
     !isSuperAdmin
   ) {
+    return false;
+  }
+
+  if (!isSuperAdmin && profile.is_independent_organizer === true) {
     return false;
   }
 

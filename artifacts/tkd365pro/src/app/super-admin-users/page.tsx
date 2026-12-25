@@ -4,7 +4,6 @@ import TopBar from '@/components/TopBar';
 import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
 import { uppercasePersonName } from '@/lib/normalizePersonName';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import type { FederationRole } from '@/contexts/AuthContext';
@@ -23,6 +22,11 @@ interface MemberUser {
   ligueId: string | null;
   isActive: boolean;
   isSuperAdmin: boolean;
+  isIndependentOrganizer: boolean;
+  organizerApplicationStatus: 'pending' | 'approved' | 'rejected' | null;
+  organizerName: string | null;
+  organizerPhone: string | null;
+  organizerRegion: string | null;
   createdAt: string;
 }
 
@@ -46,6 +50,12 @@ const ROLE_OPTIONS: { value: FederationRole; label: string; color: string }[] = 
   { value: 'athlete', label: 'Athlète', color: 'bg-navy-100 text-navy-700 border-navy-200' },
 ];
 
+const ORGANIZER_ROLE_CONFIG = {
+  value: 'organisateur',
+  label: 'Organisateur indépendant',
+  color: 'bg-amber-50 text-amber-800 border-amber-200',
+};
+
 function getRoleConfig(role: FederationRole) {
   return ROLE_OPTIONS.find((r) => r.value === role) || ROLE_OPTIONS[ROLE_OPTIONS.length - 1];
 }
@@ -62,11 +72,14 @@ function exportUsersCSV(users: MemberUser[]) {
     const s = String(v ?? '');
     return s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const headers = ['Nom complet', 'Email', 'Code TKD', 'Rôle', 'Téléphone', 'Statut', 'Super Admin', 'Date création'];
+  const headers = ['Nom complet', 'Email', 'Code TKD', 'Rôle', 'Structure', 'Ville / région', 'Téléphone', 'Validation', 'Statut', 'Super Admin', 'Date création'];
   const rows = users.map((u) => [
     u.fullName, u.email, u.tkdCode || '—',
-    ROLE_OPTIONS.find((r) => r.value === u.role)?.label || u.role,
-    u.phone || '—', u.isActive ? 'Actif' : 'Inactif',
+    u.isIndependentOrganizer || u.organizerApplicationStatus
+      ? ORGANIZER_ROLE_CONFIG.label
+      : ROLE_OPTIONS.find((r) => r.value === u.role)?.label || u.role,
+    u.organizerName || '—', u.organizerRegion || '—', u.organizerPhone || u.phone || '—',
+    u.organizerApplicationStatus || '—', u.isActive ? 'Actif' : 'Inactif',
     u.isSuperAdmin ? 'Oui' : 'Non', formatDate(u.createdAt),
   ]);
   const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map(escape).join(',')).join('\n');
@@ -238,14 +251,13 @@ function EditModal({ user, onClose, onSuccess }: EditModalProps) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function SuperAdminUsersPage() {
-  const { profile, isSuperAdmin } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useSuperAdminGuard();
   const { success, error, toasts, removeToast } = useToast();
 
   const [users, setUsers] = useState<MemberUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<FederationRole | 'all'>('all');
+  const [roleFilter, setRoleFilter] = useState<FederationRole | 'organisateur' | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [editUser, setEditUser] = useState<MemberUser | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -276,7 +288,7 @@ export default function SuperAdminUsersPage() {
 
   const applyFilter = (f: { search: string; roleFilter: string; statusFilter: string }) => {
     setSearch(f.search);
-    setRoleFilter(f.roleFilter as FederationRole | 'all');
+    setRoleFilter(f.roleFilter as FederationRole | 'organisateur' | 'all');
     setStatusFilter(f.statusFilter as 'all' | 'active' | 'inactive');
   };
 
@@ -295,10 +307,20 @@ export default function SuperAdminUsersPage() {
         .select('id, email, full_name, tkd_code, role, phone, club_id, ligue_id, is_active, is_super_admin, created_at')
         .order('created_at', { ascending: false });
       if (data) {
+        let organizerFieldsById: Record<string, any> = {};
+        if (data.length > 0) {
+          const { data: organizerFields } = await supabase.rpc('list_independent_organizer_applications');
+          organizerFieldsById = Object.fromEntries((organizerFields || []).map((fields: any) => [fields.user_id, fields]));
+        }
         setUsers(data.map((u: any) => ({
           id: u.id, email: u.email, fullName: u.full_name, tkdCode: u.tkd_code,
           role: u.role, phone: u.phone, clubId: u.club_id, ligueId: u.ligue_id,
           isActive: u.is_active, isSuperAdmin: u.is_super_admin, createdAt: u.created_at,
+          isIndependentOrganizer: organizerFieldsById[u.id]?.is_independent_organizer ?? false,
+          organizerApplicationStatus: organizerFieldsById[u.id]?.organizer_application_status ?? null,
+          organizerName: organizerFieldsById[u.id]?.organizer_name ?? null,
+          organizerPhone: organizerFieldsById[u.id]?.organizer_phone ?? null,
+          organizerRegion: organizerFieldsById[u.id]?.organizer_region ?? null,
         })));
       }
     } catch { /* ignore */ } finally {
@@ -327,17 +349,46 @@ export default function SuperAdminUsersPage() {
     }
   };
 
+  const reviewOrganizerApplication = async (user: MemberUser, decision: 'approved' | 'rejected') => {
+    if (user.organizerApplicationStatus !== 'pending') return;
+    if (decision === 'rejected' && !window.confirm(`Refuser la demande de ${user.fullName} ? Le compte restera désactivé.`)) return;
+    setActionLoading(user.id);
+    try {
+      const supabase = createClient();
+      const { data: reviewedApplication, error: dbErr } = await supabase.rpc(
+        'review_independent_organizer_application',
+        { p_user_id: user.id, p_decision: decision, p_review_note: null },
+      );
+      if (dbErr) throw dbErr;
+      if (reviewedApplication !== true) throw new Error('Cette demande a déjà été examinée. Actualisez la liste.');
+      success(decision === 'approved'
+        ? `Compte organisateur de ${user.fullName} approuvé.`
+        : `Demande de ${user.fullName} refusée.`);
+      await fetchUsers();
+    } catch (e: any) {
+      error(e?.message || 'La décision n’a pas pu être enregistrée.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const filteredUsers = users.filter((u) => {
     const matchSearch = !search ||
       u.fullName.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase()) ||
-      (u.tkdCode || '').toLowerCase().includes(search.toLowerCase());
-    const matchRole = roleFilter === 'all' || u.role === roleFilter;
+      (u.tkdCode || '').toLowerCase().includes(search.toLowerCase()) ||
+      (u.organizerName || '').toLowerCase().includes(search.toLowerCase()) ||
+      (u.organizerRegion || '').toLowerCase().includes(search.toLowerCase());
+    const matchRole = roleFilter === 'all'
+      || (roleFilter === 'organisateur'
+        ? u.isIndependentOrganizer || u.organizerApplicationStatus !== null
+        : u.role === roleFilter);
     const matchStatus = statusFilter === 'all' || (statusFilter === 'active' ? u.isActive : !u.isActive);
     return matchSearch && matchRole && matchStatus;
   });
 
   const hasFilters = search || roleFilter !== 'all' || statusFilter !== 'all';
+  const pendingOrganizerCount = users.filter((u) => u.organizerApplicationStatus === 'pending').length;
 
   return (
     <div className="min-h-screen bg-navy-50">
@@ -367,6 +418,17 @@ export default function SuperAdminUsersPage() {
             <button onClick={fetchUsers} className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-navy-200 text-sm font-600 text-navy-600 hover:bg-navy-50 transition-colors touch-manipulation min-h-[44px]">
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               <span className="hidden sm:inline">Actualiser</span>
+            </button>
+            <button
+              onClick={() => { setRoleFilter('organisateur'); setStatusFilter('all'); }}
+              className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm font-600 transition-colors touch-manipulation min-h-[44px] ${
+                roleFilter === 'organisateur'
+                  ? 'border-amber-300 bg-amber-100 text-amber-900'
+                  : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+              }`}
+            >
+              <span>Organisateurs</span>
+              <span className="rounded-full bg-white/80 px-2 py-0.5 text-xs">{pendingOrganizerCount} en attente</span>
             </button>
           </div>
         </div>
@@ -404,9 +466,10 @@ export default function SuperAdminUsersPage() {
             </div>
             <div className="flex gap-2 flex-wrap">
               <div className="relative">
-                <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as FederationRole | 'all')}
+                <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as FederationRole | 'organisateur' | 'all')}
                   className="appearance-none pl-3.5 pr-8 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-700 focus:outline-none focus:ring-2 focus:ring-primary-300 bg-white min-h-[44px]">
                   <option value="all">Tous les rôles</option>
+                  <option value="organisateur">Organisateurs indépendants</option>
                   {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
                 <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-navy-400 pointer-events-none" />
@@ -432,7 +495,10 @@ export default function SuperAdminUsersPage() {
           {/* Save filter */}
           <div className="flex items-center gap-2 mt-3 pt-3 border-t border-navy-100">
             <Filter size={13} className="text-navy-400" />
-            <span className="text-xs text-navy-500"><span className="font-600 text-navy-700">{filteredUsers.length}</span> utilisateur(s)</span>
+              <span className="text-xs text-navy-500">
+                <span className="font-600 text-navy-700">{filteredUsers.length}</span> utilisateur(s)
+                {pendingOrganizerCount > 0 && <span className="ml-2 text-amber-800">· {pendingOrganizerCount} demande(s) à examiner</span>}
+              </span>
             {hasFilters && (
               <div className="ml-auto flex items-center gap-2">
                 {showSaveFilter ? (
@@ -485,7 +551,20 @@ export default function SuperAdminUsersPage() {
                   </thead>
                   <tbody className="divide-y divide-navy-50">
                     {filteredUsers.map((u) => {
-                      const roleConfig = getRoleConfig(u.role);
+                      const hasOrganizerApplication = u.isIndependentOrganizer || u.organizerApplicationStatus !== null;
+                      const roleConfig = hasOrganizerApplication ? ORGANIZER_ROLE_CONFIG : getRoleConfig(u.role);
+                      const statusLabel = u.organizerApplicationStatus === 'pending'
+                        ? 'À valider'
+                        : u.organizerApplicationStatus === 'approved'
+                          ? 'Approuvé'
+                          : u.organizerApplicationStatus === 'rejected'
+                            ? 'Refusé'
+                            : u.isActive ? 'Actif' : 'Inactif';
+                      const statusClass = u.organizerApplicationStatus === 'pending'
+                        ? 'bg-amber-100 text-amber-800'
+                        : u.organizerApplicationStatus === 'approved' || (u.isActive && !u.organizerApplicationStatus)
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-red-100 text-red-600';
                       return (
                         <tr key={u.id} className="hover:bg-navy-50/40 transition-colors">
                           <td className="px-5 py-4">
@@ -498,6 +577,12 @@ export default function SuperAdminUsersPage() {
                                 </p>
                                 <p className="text-xs text-navy-400">{u.email}</p>
                                 {u.tkdCode && <p className="text-xs font-mono text-navy-400">{u.tkdCode}</p>}
+                                {hasOrganizerApplication && (
+                                  <p className="mt-1 text-xs text-amber-900">
+                                    {u.organizerName || 'Structure non renseignée'}
+                                    {u.organizerRegion ? ` · ${u.organizerRegion}` : ''}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -505,10 +590,10 @@ export default function SuperAdminUsersPage() {
                             <span className={`text-xs font-600 px-2.5 py-1 rounded-lg border ${roleConfig.color}`}>{roleConfig.label}</span>
                           </td>
                           <td className="px-4 py-4">
-                            {u.phone && (
+                            {(u.organizerPhone || u.phone) && (
                               <div className="flex items-center gap-1.5 text-xs text-navy-600">
                                 <Phone size={12} className="text-navy-400" />
-                                {u.phone}
+                                {u.organizerPhone || u.phone}
                               </div>
                             )}
                             {(u.clubId || u.ligueId) && (
@@ -517,29 +602,58 @@ export default function SuperAdminUsersPage() {
                                 {u.clubId || u.ligueId}
                               </div>
                             )}
-                            {!u.phone && !u.clubId && !u.ligueId && <span className="text-xs text-navy-300">—</span>}
+                            {!u.phone && !u.organizerPhone && !u.clubId && !u.ligueId && <span className="text-xs text-navy-300">—</span>}
                           </td>
                           <td className="px-4 py-4">
-                            <span className={`inline-flex items-center gap-1.5 text-xs font-600 px-2.5 py-1 rounded-lg ${u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
-                              {u.isActive ? <UserCheck size={12} /> : <UserX size={12} />}
-                              {u.isActive ? 'Actif' : 'Inactif'}
+                            <span className={`inline-flex items-center gap-1.5 text-xs font-600 px-2.5 py-1 rounded-lg ${statusClass}`}>
+                              {u.organizerApplicationStatus === 'pending'
+                                ? <RefreshCw size={12} />
+                                : u.isActive ? <UserCheck size={12} /> : <UserX size={12} />}
+                              {statusLabel}
                             </span>
                           </td>
                           <td className="px-4 py-4 text-xs text-navy-500">{formatDate(u.createdAt)}</td>
                           <td className="px-5 py-4">
                             <div className="flex items-center justify-end gap-2">
-                              <button onClick={() => setEditUser(u)}
-                                className="p-2 rounded-lg hover:bg-blue-50 text-blue-600 transition-colors touch-manipulation min-h-[36px] min-w-[36px] flex items-center justify-center"
-                                title="Modifier">
-                                <Edit2 size={14} />
-                              </button>
-                              <button
-                                onClick={() => toggleStatus(u)}
-                                disabled={actionLoading === u.id || u.isSuperAdmin}
-                                className={`p-2 rounded-lg transition-colors touch-manipulation min-h-[36px] min-w-[36px] flex items-center justify-center ${u.isActive ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-600'} disabled:opacity-40`}
-                                title={u.isActive ? 'Désactiver' : 'Activer'}>
-                                {actionLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : u.isActive ? <Ban size={14} /> : <CheckCircle2 size={14} />}
-                              </button>
+                              {u.organizerApplicationStatus === 'pending' ? (
+                                <>
+                                  <button
+                                    onClick={() => reviewOrganizerApplication(u, 'approved')}
+                                    disabled={actionLoading === u.id}
+                                    className="flex items-center gap-1 rounded-lg bg-green-50 px-2.5 py-2 text-xs font-600 text-green-700 hover:bg-green-100 disabled:opacity-50"
+                                    title="Approuver la demande"
+                                  >
+                                    {actionLoading === u.id ? <RefreshCw size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                                    Approuver
+                                  </button>
+                                  <button
+                                    onClick={() => reviewOrganizerApplication(u, 'rejected')}
+                                    disabled={actionLoading === u.id}
+                                    className="flex items-center gap-1 rounded-lg bg-red-50 px-2.5 py-2 text-xs font-600 text-red-700 hover:bg-red-100 disabled:opacity-50"
+                                    title="Refuser la demande"
+                                  >
+                                    <X size={13} />
+                                    Refuser
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  {!hasOrganizerApplication && (
+                                    <button onClick={() => setEditUser(u)}
+                                      className="p-2 rounded-lg hover:bg-blue-50 text-blue-600 transition-colors touch-manipulation min-h-[36px] min-w-[36px] flex items-center justify-center"
+                                      title="Modifier">
+                                      <Edit2 size={14} />
+                                    </button>
+                                  )}
+                                  <button
+                                    onClick={() => toggleStatus(u)}
+                                    disabled={actionLoading === u.id || u.isSuperAdmin}
+                                    className={`p-2 rounded-lg transition-colors touch-manipulation min-h-[36px] min-w-[36px] flex items-center justify-center ${u.isActive ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-600'} disabled:opacity-40`}
+                                    title={u.isActive ? 'Désactiver' : 'Activer'}>
+                                    {actionLoading === u.id ? <RefreshCw size={14} className="animate-spin" /> : u.isActive ? <Ban size={14} /> : <CheckCircle2 size={14} />}
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -552,7 +666,20 @@ export default function SuperAdminUsersPage() {
               {/* Mobile cards */}
               <div className="lg:hidden divide-y divide-navy-100">
                 {filteredUsers.map((u) => {
-                  const roleConfig = getRoleConfig(u.role);
+                  const hasOrganizerApplication = u.isIndependentOrganizer || u.organizerApplicationStatus !== null;
+                  const roleConfig = hasOrganizerApplication ? ORGANIZER_ROLE_CONFIG : getRoleConfig(u.role);
+                  const statusLabel = u.organizerApplicationStatus === 'pending'
+                    ? 'À valider'
+                    : u.organizerApplicationStatus === 'approved'
+                      ? 'Approuvé'
+                      : u.organizerApplicationStatus === 'rejected'
+                        ? 'Refusé'
+                        : u.isActive ? 'Actif' : 'Inactif';
+                  const statusClass = u.organizerApplicationStatus === 'pending'
+                    ? 'bg-amber-100 text-amber-800'
+                    : u.organizerApplicationStatus === 'approved' || (u.isActive && !u.organizerApplicationStatus)
+                      ? 'bg-green-100 text-green-700'
+                      : 'bg-red-100 text-red-600';
                   return (
                     <div key={u.id} className="p-4">
                       <div className="flex items-start gap-3">
@@ -565,26 +692,61 @@ export default function SuperAdminUsersPage() {
                           </div>
                           <p className="text-xs text-navy-400 mt-0.5 truncate">{u.email}</p>
                           {u.tkdCode && <p className="text-xs font-mono text-navy-400">{u.tkdCode}</p>}
+                          {hasOrganizerApplication && (
+                            <p className="mt-1 text-xs text-amber-900">
+                              {u.organizerName || 'Structure non renseignée'}
+                              {u.organizerRegion ? ` · ${u.organizerRegion}` : ''}
+                            </p>
+                          )}
                           <div className="flex items-center gap-3 mt-2 flex-wrap">
-                            <span className={`inline-flex items-center gap-1 text-xs font-600 px-2 py-0.5 rounded-lg ${u.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}>
-                              {u.isActive ? <UserCheck size={11} /> : <UserX size={11} />}
-                              {u.isActive ? 'Actif' : 'Inactif'}
+                            <span className={`inline-flex items-center gap-1 text-xs font-600 px-2 py-0.5 rounded-lg ${statusClass}`}>
+                              {u.organizerApplicationStatus === 'pending'
+                                ? <RefreshCw size={11} />
+                                : u.isActive ? <UserCheck size={11} /> : <UserX size={11} />}
+                              {statusLabel}
                             </span>
-                            {u.phone && <span className="text-xs text-navy-500 flex items-center gap-1"><Phone size={11} />{u.phone}</span>}
+                            {(u.organizerPhone || u.phone) && <span className="text-xs text-navy-500 flex items-center gap-1"><Phone size={11} />{u.organizerPhone || u.phone}</span>}
                             <span className="text-xs text-navy-400">{formatDate(u.createdAt)}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <button onClick={() => setEditUser(u)}
-                            className="p-2.5 rounded-xl bg-blue-50 text-blue-600 touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center">
-                            <Edit2 size={15} />
-                          </button>
-                          <button
-                            onClick={() => toggleStatus(u)}
-                            disabled={actionLoading === u.id || u.isSuperAdmin}
-                            className={`p-2.5 rounded-xl touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center ${u.isActive ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-600'} disabled:opacity-40`}>
-                            {actionLoading === u.id ? <RefreshCw size={15} className="animate-spin" /> : u.isActive ? <Ban size={15} /> : <CheckCircle2 size={15} />}
-                          </button>
+                          {u.organizerApplicationStatus === 'pending' ? (
+                            <>
+                              <button
+                                onClick={() => reviewOrganizerApplication(u, 'approved')}
+                                disabled={actionLoading === u.id}
+                                aria-label="Approuver la demande"
+                                className="p-2.5 rounded-xl bg-green-50 text-green-700 touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center disabled:opacity-50"
+                              >
+                                {actionLoading === u.id ? <RefreshCw size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                              </button>
+                              <button
+                                onClick={() => reviewOrganizerApplication(u, 'rejected')}
+                                disabled={actionLoading === u.id}
+                                aria-label="Refuser la demande"
+                                className="p-2.5 rounded-xl bg-red-50 text-red-700 touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center disabled:opacity-50"
+                              >
+                                <X size={15} />
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              {!hasOrganizerApplication && (
+                                <button onClick={() => setEditUser(u)}
+                                  aria-label="Modifier l’utilisateur"
+                                  className="p-2.5 rounded-xl bg-blue-50 text-blue-600 touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center">
+                                  <Edit2 size={15} />
+                                </button>
+                              )}
+                              <button
+                                onClick={() => toggleStatus(u)}
+                                disabled={actionLoading === u.id || u.isSuperAdmin}
+                                aria-label={u.isActive ? 'Désactiver le compte' : 'Activer le compte'}
+                                className={`p-2.5 rounded-xl touch-manipulation min-h-[44px] min-w-[44px] flex items-center justify-center ${u.isActive ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-600'} disabled:opacity-40`}>
+                                {actionLoading === u.id ? <RefreshCw size={15} className="animate-spin" /> : u.isActive ? <Ban size={15} /> : <CheckCircle2 size={15} />}
+                              </button>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
