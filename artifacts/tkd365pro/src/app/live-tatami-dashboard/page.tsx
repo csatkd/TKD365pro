@@ -9,7 +9,7 @@ import {
   Monitor, Shield, Users, Clock, RefreshCw, Wifi, WifiOff,
   ChevronDown, ChevronUp, AlertTriangle, Filter, Eye, Zap,
   Activity, CheckCircle2, XCircle, PlayCircle, PauseCircle,
-  LayoutGrid, List, Crown, User
+  LayoutGrid, List, Crown, User, Volume2, VolumeX
 } from 'lucide-react';
 import { useCompetitionRealtime } from '@/hooks/useCompetitionRealtime';
 
@@ -59,6 +59,7 @@ interface MatchSlot {
   tatami_number: number;
   scheduled_time: string;
   slot_status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
+  called_at?: string | null;
 }
 
 interface AthleteEntry {
@@ -465,7 +466,9 @@ export default function LiveTatamiDashboardPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [roleView, setRoleView] = useState<RoleView>('coordinator');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [voiceAnnouncementsEnabled, setVoiceAnnouncementsEnabled] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const announcedCallKeysRef = useRef(new Set<string>());
 
   const profileRole = profile?.role as string | undefined;
   const isCoordinator = roleView === 'coordinator' &&
@@ -737,6 +740,71 @@ export default function LiveTatamiDashboardPage() {
     : filteredSessions;
 
   const displayedSessions = roleView === 'arbiter' ? arbiterSessions : filteredSessions;
+  const visibleTatamiNumbers = roleView === 'arbiter'
+    ? new Set(arbiterSessions.map(session => session.tatami_number))
+    : null;
+  const calledSlots = matchSlots
+    .filter(slot =>
+      slot.competition_id === selectedCompId &&
+      slot.slot_status === 'scheduled' &&
+      Boolean(slot.called_at) &&
+      (!visibleTatamiNumbers || visibleTatamiNumbers.has(slot.tatami_number)),
+    )
+    .sort((a, b) => a.tatami_number - b.tatami_number || String(a.called_at).localeCompare(String(b.called_at)));
+  const voiceSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+  const selectedCompetitionName = competitions.find(competition => competition.id === selectedCompId)?.name ?? 'la compétition';
+
+  const speakTatamiCall = useCallback((slot: MatchSlot) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const utterance = new SpeechSynthesisUtterance(
+      `Appel de ${selectedCompetitionName}. Tatami numéro ${slot.tatami_number}. ` +
+      `${slot.category_name}, ${slot.round_name}. ${slot.red_athlete} et ${slot.blue_athlete}, ` +
+      `veuillez vous présenter au tatami maintenant.`,
+    );
+    utterance.lang = 'fr-FR';
+    utterance.rate = 0.9;
+    utterance.volume = 1;
+    window.speechSynthesis.speak(utterance);
+  }, [selectedCompetitionName]);
+
+  useEffect(() => {
+    announcedCallKeysRef.current.clear();
+  }, [selectedCompId]);
+
+  useEffect(() => {
+    if (!voiceAnnouncementsEnabled || !selectedCompId) return;
+    for (const slot of calledSlots) {
+      const callKey = `${slot.id}:${slot.called_at}`;
+      if (announcedCallKeysRef.current.has(callKey)) continue;
+      announcedCallKeysRef.current.add(callKey);
+      speakTatamiCall(slot);
+    }
+  }, [calledSlots, selectedCompId, speakTatamiCall, voiceAnnouncementsEnabled]);
+
+  const toggleVoiceAnnouncements = () => {
+    if (!voiceSupported) return;
+    if (voiceAnnouncementsEnabled) {
+      window.speechSynthesis.cancel();
+      setVoiceAnnouncementsEnabled(false);
+      return;
+    }
+
+    announcedCallKeysRef.current.clear();
+    if (calledSlots.length > 0) {
+      calledSlots.forEach(slot => {
+        announcedCallKeysRef.current.add(`${slot.id}:${slot.called_at}`);
+        speakTatamiCall(slot);
+      });
+    } else {
+      const activationNotice = new SpeechSynthesisUtterance(
+        'Annonces vocales activées. Les prochains appels aux tatamis seront annoncés.',
+      );
+      activationNotice.lang = 'fr-FR';
+      activationNotice.rate = 0.9;
+      window.speechSynthesis.speak(activationNotice);
+    }
+    setVoiceAnnouncementsEnabled(true);
+  };
 
   if (guardLoading) {
     return (
@@ -896,6 +964,81 @@ export default function LiveTatamiDashboardPage() {
             </div>
           ))}
         </div>
+
+        {selectedCompId && (
+          <section className="rounded-xl border border-amber-200 bg-amber-50 p-3 sm:p-4 shadow-sm" aria-labelledby="tatami-calls-title" data-testid="panel-automatic-tatami-calls">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <Volume2 size={17} className="shrink-0 text-amber-700" />
+                  <h2 id="tatami-calls-title" className="text-sm font-bold text-amber-950">Appels automatiques des compétiteurs</h2>
+                  <span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold text-amber-800" data-testid="count-pending-tatami-calls">
+                    {calledSlots.length}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-amber-900/75">
+                  Les appels en attente apparaissent ici dès leur création. L’arbitre confirme ensuite le départ du combat.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={toggleVoiceAnnouncements}
+                disabled={!voiceSupported}
+                aria-pressed={voiceAnnouncementsEnabled}
+                data-testid="button-toggle-tatami-voice-announcements"
+                className={`flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  voiceAnnouncementsEnabled
+                    ? 'border-amber-700 bg-amber-700 text-white hover:bg-amber-800'
+                    : 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+                }`}
+              >
+                {voiceAnnouncementsEnabled ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                {voiceSupported
+                  ? voiceAnnouncementsEnabled ? 'Couper les annonces vocales' : 'Activer les annonces vocales'
+                  : 'Voix non disponible'}
+              </button>
+            </div>
+
+            <p className="sr-only" role="status" aria-live="polite" data-testid="status-pending-tatami-calls">
+              {calledSlots.length} appel{calledSlots.length === 1 ? '' : 's'} en attente de confirmation.
+            </p>
+            {!isOnline && (
+              <p className="mt-3 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-700" role="alert" data-testid="warning-tatami-call-offline">
+                Hors ligne : les nouveaux appels ne peuvent pas être reçus en temps réel.
+              </p>
+            )}
+            {calledSlots.length === 0 ? (
+              <p className="mt-3 rounded-lg border border-amber-200/80 bg-white/80 px-3 py-3 text-sm text-amber-900/75" data-testid="text-no-pending-tatami-calls">
+                Aucun appel en attente. Le prochain combat sera affiché dès que la file automatique l’appellera.
+              </p>
+            ) : (
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="list-pending-tatami-calls">
+                {calledSlots.map(slot => (
+                  <article key={`${slot.id}:${slot.called_at}`} className="rounded-lg border border-amber-200 bg-white p-3" data-testid={`card-tatami-call-${slot.id}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Tatami {slot.tatami_number}</span>
+                      <span className="text-xs font-semibold text-amber-800">Appel à confirmer</span>
+                    </div>
+                    <p className="mt-2 text-xs font-medium text-slate-600">{slot.category_name} · {slot.round_name}</p>
+                    <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm font-bold">
+                      <span className="truncate text-right text-red-700">{slot.red_athlete}</span>
+                      <span className="text-xs font-semibold text-slate-400">vs</span>
+                      <span className="truncate text-blue-700">{slot.blue_athlete}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-500">
+                      Prévu à {new Date(slot.scheduled_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+            {voiceAnnouncementsEnabled && (
+              <p className="mt-2 text-xs text-amber-900/70" data-testid="text-tatami-voice-announcements-enabled">
+                Les appels affichés seront annoncés par la voix de cet appareil. Active le son sur un seul écran pour éviter les doublons.
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Progress bar */}
         {totalSlots > 0 && (
