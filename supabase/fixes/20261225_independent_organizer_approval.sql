@@ -311,3 +311,5 @@ REVOKE ALL ON FUNCTION public.independent_organizer_signup_enabled() FROM PUBLIC
 GRANT EXECUTE ON FUNCTION public.independent_organizer_signup_enabled() TO anon, authenticated;
 
 COMMIT;
+
+NOTIFY pgrst, 'reload schema';
