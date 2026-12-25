@@ -1016,9 +1016,19 @@ export default function TopBar() {
     .filter((group) => !user || allowedGroupLabels.includes(group.label))
     .map((group) => ({
       ...group,
-      links: group.links.filter(canShowNavLink),
+      links: group.links
+        .filter(canShowNavLink)
+        .sort((a, b) => {
+          const aActive = pathname === a.href || Boolean(pathname?.startsWith(`${a.href}/`));
+          const bActive = pathname === b.href || Boolean(pathname?.startsWith(`${b.href}/`));
+          if (aActive !== bActive) return aActive ? -1 : 1;
+          return a.label
+            .replace(/^✦\s*/, '')
+            .localeCompare(b.label.replace(/^✦\s*/, ''), 'fr', { sensitivity: 'base', numeric: true });
+        }),
     }))
-    .filter((group) => group.links.length > 0);
+    .filter((group) => group.links.length > 0)
+    .sort((a, b) => allowedGroupLabels.indexOf(a.label) - allowedGroupLabels.indexOf(b.label));
 
   const navigationSearchTerms = normalizeNavigationSearch(navigationQuery)
     .split(/\s+/)
@@ -1380,6 +1390,9 @@ export default function TopBar() {
                                   <p className={`text-xs font-700 uppercase tracking-wider ${group.color}`}>
                                     {group.label}
                                   </p>
+                                  <span className="ml-auto rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-navy-500" aria-label={`${group.links.length} pages`}>
+                                    {group.links.length}
+                                  </span>
                                 </div>
                                 <div className="space-y-0.5">
                                   {group.links.map((link) => {
