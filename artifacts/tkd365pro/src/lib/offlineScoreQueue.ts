@@ -66,6 +66,14 @@ const LEGACY_PAIRINGS_PREFIX = 'tkd365-pairings-cache-v1:';
 const LEGACY_COMPETITIONS_KEY = 'tkd365-competitions-cache-v1';
 const MAX_CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+const QUEUE_STATUSES = new Set<OfflineActionStatus>([
+  'pending',
+  'syncing',
+  'synced',
+  'failed',
+  'conflict',
+  'archived',
+]);
 
 function accountPrefix(userId: string): string {
   return `${STORAGE_PREFIX}${encodeURIComponent(userId)}:`;
@@ -122,14 +130,27 @@ export function getQueue(userId: string): QueuedScore[] {
   let queue: QueuedScore[];
   try {
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error('invalid queue');
-    queue = parsed;
+    if (
+      !Array.isArray(parsed)
+      || parsed.some((item) =>
+        !item
+        || typeof item !== 'object'
+        || Array.isArray(item)
+        || item.userId !== userId
+        || typeof item.id !== 'string'
+        || !['kyorugi', 'poomsae', 'casse'].includes(item.kind)
+        || typeof item.competitionId !== 'string'
+        || !(item.pairingId === null || typeof item.pairingId === 'string')
+        || !QUEUE_STATUSES.has(item.status)
+        || !Number.isFinite(item.attempts)
+        || !('payload' in item)
+      )
+    ) throw new Error('invalid queue');
+    queue = parsed as QueuedScore[];
   } catch {
     throw new Error('La file locale de scores est illisible; elle est conservée sur cet appareil.');
   }
-  return Array.isArray(queue)
-    ? queue.filter((item) => item?.userId === userId && typeof item.id === 'string')
-    : [];
+  return queue;
 }
 
 function saveQueue(userId: string, queue: QueuedScore[]): void {

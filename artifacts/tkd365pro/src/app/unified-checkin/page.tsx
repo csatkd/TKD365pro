@@ -8,6 +8,13 @@ import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { QrCode, Search, CheckCircle2, XCircle, AlertTriangle, RefreshCw, ChevronDown, User, Scale, Wifi, WifiOff, Clock, Download, ScanLine, X, Save, Loader2, CloudOff, CloudUpload, CheckCheck } from 'lucide-react';
 import { readCompetitionSnapshot, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
+import {
+  appendUnifiedCheckinOfflineActions,
+  clearSyncedUnifiedCheckinOfflineActions,
+  readUnifiedCheckinOfflineQueue,
+  updateUnifiedCheckinOfflineAction,
+  type UnifiedCheckinOfflineAction,
+} from '@/lib/unifiedCheckinOfflineQueue';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,31 +85,6 @@ interface WeighInRow {
   weigh_in_time?: string | null;
 }
 
-type OfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
-
-interface OfflineAction {
-  id: string;
-  userId: string;
-  type: 'checkin' | 'weighin';
-  entryId: string;
-  athleteName: string;
-  athleteLicense: string;
-  competitionId: string;
-  payload: Record<string, unknown>;
-  timestamp: string;
-  status: OfflineActionStatus;
-  attempts: number;
-  errorMessage?: string;
-  base: {
-    attendanceStatus?: string | null;
-    attendanceCheckedAt?: string | null;
-    weighInExists?: boolean;
-    weighInStatus?: string | null;
-    measuredWeight?: number | null;
-    categoryConfirmed?: boolean | null;
-  };
-}
-
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const ATTENDANCE_CONFIG: Record<AttendanceStatus, { label: string; color: string; bg: string; border: string }> = {
@@ -118,12 +100,7 @@ const WEIGHIN_CONFIG: Record<WeighInStatus, { label: string; color: string; bg: 
   absent:  { label: 'Absent',     color: 'text-slate-500',   bg: 'bg-slate-100' },
 };
 
-const OFFLINE_KEY_PREFIX = 'tkd365-unified-checkin-offline-v2:';
 const LEGACY_OFFLINE_KEY = 'tkd365_unified_checkin_offline';
-
-function offlineQueueKey(userId: string): string {
-  return `${OFFLINE_KEY_PREFIX}${encodeURIComponent(userId)}`;
-}
 
 function createActionId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -191,10 +168,11 @@ export default function UnifiedCheckinPage() {
   };
 
   // ── Offline queue ──────────────────────────────────────────────────────────
-  const [offlineQueue, setOfflineQueue] = useState<OfflineAction[]>([]);
+  const [offlineQueue, setOfflineQueue] = useState<UnifiedCheckinOfflineAction[]>([]);
   const [hasLegacyOfflineQueue, setHasLegacyOfflineQueue] = useState(false);
   const [queueStorageError, setQueueStorageError] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
 
   // ── Stats ──────────────────────────────────────────────────────────────────
   const [stats, setStats] = useState({ total: 0, present: 0, absent: 0, weighPassed: 0, weighPending: 0 });
@@ -218,10 +196,7 @@ export default function UnifiedCheckinPage() {
     }
     let queueFailed = false;
     try {
-      const raw = localStorage.getItem(offlineQueueKey(user.id));
-      const stored = raw ? JSON.parse(raw) : [];
-      if (raw && !Array.isArray(stored)) throw new Error('invalid queue');
-      setOfflineQueue(Array.isArray(stored) ? stored.filter((item: OfflineAction) => item?.userId === user.id) : []);
+      setOfflineQueue(readUnifiedCheckinOfflineQueue(user.id));
     } catch {
       queueFailed = true;
       setDataWarning('La file locale est illisible; aucune action en attente n’a été supprimée. Les nouvelles actions sont bloquées pour protéger les données.');
@@ -237,22 +212,9 @@ export default function UnifiedCheckinPage() {
     }
   }, [user?.id]);
 
-  const persistQueue = (queue: OfflineAction[]) => {
-    if (queueStorageError) throw new Error('La file locale existante est illisible et conservée. Les écritures sont suspendues pour éviter de perdre des actions.');
-    if (!user?.id || queue.some(action => action.userId !== user.id)) {
-      throw new Error('La file locale ne correspond pas au compte connecté.');
-    }
+  const queueOfflineAction = (action: UnifiedCheckinOfflineAction): boolean => {
     try {
-      localStorage.setItem(offlineQueueKey(user.id), JSON.stringify(queue));
-    } catch {
-      throw new Error('Le navigateur n’a pas pu enregistrer l’action hors ligne. Libérez de l’espace et réessayez.');
-    }
-    setOfflineQueue(queue);
-  };
-
-  const queueOfflineAction = (action: OfflineAction): boolean => {
-    try {
-      persistQueue([...offlineQueue, action]);
+      setOfflineQueue(appendUnifiedCheckinOfflineActions(action.userId, [action]));
       return true;
     } catch (error) {
       addToast(error instanceof Error ? error.message : 'Impossible de conserver cette action hors ligne.', 'error');
@@ -270,7 +232,7 @@ export default function UnifiedCheckinPage() {
       const raw = localStorage.getItem(LEGACY_OFFLINE_KEY);
       const legacy = raw ? JSON.parse(raw) : [];
       const now = new Date().toISOString();
-      const migrated: OfflineAction[] = (Array.isArray(legacy) ? legacy : [])
+      const migrated: UnifiedCheckinOfflineAction[] = (Array.isArray(legacy) ? legacy : [])
         .filter((item: { synced?: boolean; type?: string; competitionId?: string; entryId?: string }) =>
           !item.synced && (item.type === 'checkin' || item.type === 'weighin') && item.competitionId && item.entryId,
         )
@@ -295,7 +257,7 @@ export default function UnifiedCheckinPage() {
             categoryConfirmed: null,
           },
         }));
-      persistQueue([...offlineQueue, ...migrated]);
+      setOfflineQueue(appendUnifiedCheckinOfflineActions(user.id, migrated));
       localStorage.removeItem(LEGACY_OFFLINE_KEY);
       setHasLegacyOfflineQueue(false);
       addToast(`${migrated.length} ancienne(s) action(s) rattachée(s). Les conflits seront conservés sans écrasement.`, 'success');
@@ -540,7 +502,7 @@ export default function UnifiedCheckinPage() {
       setSubmitting(null);
       return;
     }
-    const action: OfflineAction = {
+    const action: UnifiedCheckinOfflineAction = {
       id: createActionId(),
       userId: user.id,
       type: 'checkin',
@@ -625,7 +587,7 @@ export default function UnifiedCheckinPage() {
       return;
     }
     const now = String(payload.weigh_in_time);
-    const action: OfflineAction = {
+    const action: UnifiedCheckinOfflineAction = {
       id: createActionId(),
       userId: user.id,
       type: 'weighin',
@@ -733,18 +695,20 @@ export default function UnifiedCheckinPage() {
 
   // ── Offline sync ───────────────────────────────────────────────────────────
   const syncOfflineQueue = async () => {
-    if (!online || !user?.id || offlineQueue.every(a => a.status !== 'pending' && a.status !== 'failed')) return;
+    if (!online || !user?.id || syncingRef.current
+      || offlineQueue.every(a => a.status !== 'pending' && a.status !== 'failed')) return;
+    syncingRef.current = true;
     setSyncing(true);
-    let updated = [...offlineQueue];
     let successCount = 0;
     let conflictCount = 0;
+    const processedIds = new Set<string>();
 
     const same = (left: unknown, right: unknown) =>
       (left == null && right == null) || String(left) === String(right);
     const filterExpected = (query: any, field: string, value: unknown) =>
       value == null ? query.is(field, null) : query.eq(field, value);
 
-    const syncCheckin = async (action: OfflineAction) => {
+    const syncCheckin = async (action: UnifiedCheckinOfflineAction) => {
       const { table, ...payload } = action.payload as { table: string; [key: string]: unknown };
       const { data: current, error: readError } = await supabase
         .from(table)
@@ -769,7 +733,7 @@ export default function UnifiedCheckinPage() {
       if (!data) throw new OfflineCheckinConflictError('Le pointage a changé pendant la synchronisation. Le statut local reste conservé.');
     };
 
-    const syncWeighIn = async (action: OfflineAction) => {
+    const syncWeighIn = async (action: UnifiedCheckinOfflineAction) => {
       const { data: current, error: readError } = await supabase
         .from('athlete_weigh_ins')
         .select('license_no, weigh_in_status, measured_weight, category_confirmed')
@@ -829,33 +793,42 @@ export default function UnifiedCheckinPage() {
     };
 
     try {
-      for (const action of offlineQueue) {
-        if (action.status !== 'pending' && action.status !== 'failed') continue;
-        updated = updated.map(item => item.id === action.id
-          ? { ...item, status: 'syncing', attempts: item.attempts + 1, errorMessage: undefined }
-          : item);
-        persistQueue(updated);
+      while (true) {
+        const currentQueue = readUnifiedCheckinOfflineQueue(user.id);
+        setOfflineQueue(currentQueue);
+        const action = currentQueue.find(item =>
+          !processedIds.has(item.id) && (item.status === 'pending' || item.status === 'failed'),
+        );
+        if (!action) break;
+        processedIds.add(action.id);
+        setOfflineQueue(updateUnifiedCheckinOfflineAction(user.id, action.id, {
+          status: 'syncing',
+          attempts: action.attempts + 1,
+          errorMessage: undefined,
+        }));
         try {
           if (action.type === 'checkin') await syncCheckin(action);
           else await syncWeighIn(action);
-          updated = updated.map(item => item.id === action.id
-            ? { ...item, status: 'synced', errorMessage: undefined }
-            : item);
+          setOfflineQueue(updateUnifiedCheckinOfflineAction(user.id, action.id, {
+            status: 'synced',
+            errorMessage: undefined,
+          }));
           successCount += 1;
         } catch (error) {
           const conflict = error instanceof OfflineCheckinConflictError;
           const message = error instanceof Error ? error.message : 'Échec de synchronisation.';
-          updated = updated.map(item => item.id === action.id
-            ? { ...item, status: conflict ? 'conflict' : 'failed', errorMessage: message }
-            : item);
+          setOfflineQueue(updateUnifiedCheckinOfflineAction(user.id, action.id, {
+            status: conflict ? 'conflict' : 'failed',
+            errorMessage: message,
+          }));
           if (conflict) conflictCount += 1;
           if (!navigator.onLine) break;
         }
-        persistQueue(updated);
       }
     } catch (error) {
       addToast(error instanceof Error ? error.message : 'Impossible de mettre à jour la file de synchronisation.', 'error');
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
     }
 
@@ -1292,7 +1265,14 @@ export default function UnifiedCheckinPage() {
               )}
 
               {offlineQueue.some(a => a.status === 'synced') && (
-                <button onClick={() => persistQueue(offlineQueue.filter(a => a.status !== 'synced'))}
+                <button onClick={() => {
+                  if (!user?.id) return;
+                  try {
+                    setOfflineQueue(clearSyncedUnifiedCheckinOfflineActions(user.id));
+                  } catch (error) {
+                    addToast(error instanceof Error ? error.message : 'Impossible de nettoyer les actions synchronisées.', 'error');
+                  }
+                }}
                   className="mt-3 text-xs text-navy-400 hover:text-navy-600 transition-colors">
                   Effacer les actions synchronisées
                 </button>

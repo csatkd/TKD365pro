@@ -7,8 +7,9 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { Users, CheckCircle2, XCircle, Clock, Search, Trophy, Swords, Star, Zap, RefreshCw, UserCheck, UserX, LayoutGrid, List, CalendarDays, Loader2, Shield, X, Wifi, WifiOff, CloudUpload, AlertTriangle } from 'lucide-react';
 import { getLastCompetitionForUser, readCompetitionSnapshot, setLastCompetitionForUser, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
 import {
+  appendCompetitionDayAttendanceActions,
   readCompetitionDayAttendanceQueue,
-  writeCompetitionDayAttendanceQueue,
+  updateCompetitionDayAttendanceAction,
   type CompetitionDayOfflineAttendanceAction,
   type CompetitionDayOfflineAttendanceStatus,
 } from '@/lib/competitionDayOfflineAttendance';
@@ -683,6 +684,7 @@ export default function CompetitionDayExecutionPage() {
   const [attendanceQueue, setAttendanceQueue] = useState<LocalAttendanceAction[]>([]);
   const [attendanceQueueStorageError, setAttendanceQueueStorageError] = useState(false);
   const [attendanceSyncing, setAttendanceSyncing] = useState(false);
+  const attendanceSyncingRef = useRef(false);
   const dataRequestId = useRef(0);
 
   useEffect(() => {
@@ -711,15 +713,6 @@ export default function CompetitionDayExecutionPage() {
       setAttendanceQueue([]);
     }
   }, [user?.id]);
-
-  const persistAttendanceQueue = (queue: LocalAttendanceAction[]) => {
-    if (attendanceQueueStorageError) {
-      throw new Error('La file locale de pointage est illisible et conservée; les nouveaux pointages sont suspendus pour éviter une perte.');
-    }
-    if (!user?.id) throw new Error('Connectez-vous pour conserver le pointage sur cet appareil.');
-    writeCompetitionDayAttendanceQueue(user.id, queue);
-    setAttendanceQueue(queue);
-  };
 
   // Load competitions from `competitions` table
   useEffect(() => {
@@ -1039,33 +1032,47 @@ export default function CompetitionDayExecutionPage() {
   }, [supabase]);
 
   const syncAttendanceQueue = useCallback(async () => {
-    if (!isOnline || !user?.id || attendanceQueueStorageError || attendanceSyncing || attendanceQueue.every(action => action.state !== 'pending' && action.state !== 'failed')) return;
+    if (!isOnline || !user?.id || attendanceQueueStorageError || attendanceSyncingRef.current
+      || attendanceQueue.every(action => action.state !== 'pending' && action.state !== 'failed')) return;
+    attendanceSyncingRef.current = true;
     setAttendanceSyncing(true);
-    let updated = [...attendanceQueue];
     let successCount = 0;
     let conflicts = 0;
+    const processedIds = new Set<string>();
     try {
-      for (const action of attendanceQueue) {
-        if (action.state !== 'pending' && action.state !== 'failed') continue;
-        updated = updated.map(item => item.id === action.id ? { ...item, state: 'syncing', errorMessage: undefined } : item);
-        persistAttendanceQueue(updated);
+      while (true) {
+        const currentQueue = readCompetitionDayAttendanceQueue(user.id);
+        setAttendanceQueue(currentQueue);
+        const action = currentQueue.find(item =>
+          !processedIds.has(item.id) && (item.state === 'pending' || item.state === 'failed'),
+        );
+        if (!action) break;
+        processedIds.add(action.id);
+        setAttendanceQueue(updateCompetitionDayAttendanceAction(user.id, action.id, {
+          state: 'syncing',
+          errorMessage: undefined,
+        }));
         try {
           await syncOneAttendanceAction(action);
-          updated = updated.map(item => item.id === action.id ? { ...item, state: 'synced', errorMessage: undefined } : item);
+          setAttendanceQueue(updateCompetitionDayAttendanceAction(user.id, action.id, {
+            state: 'synced',
+            errorMessage: undefined,
+          }));
           successCount += 1;
         } catch (error) {
           const conflict = error instanceof OfflineAttendanceConflictError;
-          updated = updated.map(item => item.id === action.id
-            ? { ...item, state: conflict ? 'conflict' : 'failed', errorMessage: error instanceof Error ? error.message : 'Échec de synchronisation.' }
-            : item);
+          setAttendanceQueue(updateCompetitionDayAttendanceAction(user.id, action.id, {
+            state: conflict ? 'conflict' : 'failed',
+            errorMessage: error instanceof Error ? error.message : 'Échec de synchronisation.',
+          }));
           if (conflict) conflicts += 1;
           if (!navigator.onLine) break;
         }
-        persistAttendanceQueue(updated);
       }
     } catch (error) {
       toastError(error instanceof Error ? error.message : 'La file de pointage ne peut pas être mise à jour.');
     } finally {
+      attendanceSyncingRef.current = false;
       setAttendanceSyncing(false);
     }
     if (successCount > 0) {
@@ -1073,7 +1080,7 @@ export default function CompetitionDayExecutionPage() {
       await loadCompetitionData();
     }
     if (conflicts > 0) toastError(`${conflicts} conflit(s) de pointage conservé(s) pour vérification.`);
-  }, [isOnline, user?.id, attendanceQueueStorageError, attendanceSyncing, attendanceQueue, syncOneAttendanceAction, toastError, toastSuccess, loadCompetitionData]);
+  }, [isOnline, user?.id, attendanceQueueStorageError, attendanceQueue, syncOneAttendanceAction, toastError, toastSuccess, loadCompetitionData]);
 
   useEffect(() => {
     if (isOnline && attendanceQueue.some(action => action.state === 'pending' || action.state === 'failed')) {
@@ -1109,9 +1116,8 @@ export default function CompetitionDayExecutionPage() {
       state: 'pending',
     };
     const applyLocal = (state: LocalAttendanceStatus, errorMessage?: string) => {
-      const updatedQueue = [...attendanceQueue, { ...action, state, errorMessage }];
       try {
-        persistAttendanceQueue(updatedQueue);
+        setAttendanceQueue(appendCompetitionDayAttendanceActions(user.id, [{ ...action, state, errorMessage }]));
       } catch (error) {
         toastError(error instanceof Error ? error.message : 'Impossible de conserver le pointage hors ligne.');
         return false;
