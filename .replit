@@ -28,6 +28,10 @@ args = "supabase-role-access"
 task = "workflow.run"
 args = "api-route-access"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "media-library"
+
 [[workflows.workflow]]
 name = "supabase-queries"
 author = "agent"
@@ -57,6 +61,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm --filter @workspace/scripts run test:api-route-access"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "media-library"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/scripts run test:media-library"
 
 [workflows.workflow.metadata]
 isValidation = true

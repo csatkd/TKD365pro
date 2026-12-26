@@ -37,10 +37,12 @@
     "check:supabase-weigh-in-sync": "tsx ./src/check-supabase-weigh-in-sync.ts",
     "check:toast-api": "tsx ./src/check-toast-api.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:federal-reporting": "tsx --test ./tests/federal-reporting.test.mjs"
+    "test:federal-reporting": "tsx --test ./tests/federal-reporting.test.mjs",
+    "test:media-library": "tsx --test ./tests/media-library.test.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "playwright-core": "^1.66.1",
     "tsx": "catalog:",
     "typescript": "~5.9.3"
   },

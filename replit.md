@@ -9,6 +9,7 @@ French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, C
 - `pnpm --filter @workspace/tkd365pro run typecheck` — typechecks the integration layer only (see Gotchas)
 - `pnpm --filter @workspace/tkd365pro run typecheck:all` — full typecheck of the ported pages (~1200 pre-existing errors, ~2 min)
 - `pnpm --filter @workspace/api-server run typecheck`
+- `pnpm --filter @workspace/scripts run test:media-library` — media library browser tests (needs system Chromium; uses an in-memory Storage fake, no real Supabase)
 - Env (shared): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (browser), `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server), `FROM_EMAIL`, `ADMIN_EMAIL`
 - Optional env: `VITE_GA_MEASUREMENT_ID`, `VITE_SITE_URL`, `SITE_URL` (absolute links in emails; defaults to the request origin)
 - Secrets used by API routes: `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `CRON_SECRET`, `PSS_WEBHOOK_API_KEY`
