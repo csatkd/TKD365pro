@@ -5,6 +5,10 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { Archive, CheckCircle2, XCircle, AlertTriangle, Loader2, Shield, Trophy, Users, BarChart2, Medal, ChevronDown, ChevronUp, Swords, Star, Layers, Building2, Hash, Calendar, MapPin, ClipboardCheck, Lock, Stamp, CheckCheck, AlertCircle, BookOpen } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import {
+  partitionArchiveCompetitions,
+  retryArchivedCompetitionLegacySync,
+} from '@/lib/competitionArchiveRecovery';
 
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +25,9 @@ interface Competition {
   status: string;
   comp_type?: string | null;
   level?: string | null;
+  is_archived?: boolean | null;
+  archived_at?: string | null;
+  workflowPhase?: 'published' | 'archived';
 }
 
 interface FinalResult {
@@ -112,9 +119,12 @@ export default function CompetitionArchiveGatePage() {
 
   // Competition selection
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [pendingArchiveSync, setPendingArchiveSync] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>('');
   const [competition, setCompetition] = useState<Competition | null>(null);
   const [loadingComps, setLoadingComps] = useState(true);
+  const [syncingArchiveId, setSyncingArchiveId] = useState<string | null>(null);
+  const [archiveSyncErrors, setArchiveSyncErrors] = useState<Record<string, string>>({});
 
   // Data
   const [finalResults, setFinalResults] = useState<FinalResult[]>([]);
@@ -143,37 +153,50 @@ export default function CompetitionArchiveGatePage() {
     try {
       const { data: publishedStates, error: workflowError } = await supabase
         .from('competition_workflow_states')
-        .select('competition_id')
-        .eq('phase', 'published');
+        .select('competition_id, phase')
+        .in('phase', ['published', 'archived']);
 
       if (workflowError) {
         setCompetitions([]);
+        setPendingArchiveSync([]);
         addToast(`Erreur lors du chargement des phases : ${workflowError.message}`, 'error');
         return;
       }
 
-      const eligibleIds = (publishedStates ?? []).map(
+      const workflowStates = (publishedStates ?? []) as {
+        competition_id: string;
+        phase: string;
+      }[];
+      const eligibleIds = workflowStates.map(
         (s: { competition_id: string }) => s.competition_id
       );
       if (eligibleIds.length === 0) {
         setCompetitions([]);
+        setPendingArchiveSync([]);
         return;
       }
 
       const { data, error: compError } = await supabase
         .from('competitions')
-        .select('id, name, date_start, date_end, city, venue, status, comp_type, level, is_archived')
+        .select('id, name, date_start, date_end, city, venue, status, comp_type, level, is_archived, archived_at')
         .in('id', eligibleIds)
         .or('is_archived.is.null,is_archived.eq.false')
         .order('date_start', { ascending: false });
 
       if (compError) {
         setCompetitions([]);
+        setPendingArchiveSync([]);
         addToast(`Erreur lors du chargement des compétitions : ${compError.message}`, 'error');
         return;
       }
 
-      setCompetitions(data ?? []);
+      const partitioned = partitionArchiveCompetitions(
+        workflowStates,
+        (data ?? []) as Competition[],
+      );
+      setCompetitions(partitioned.published);
+      setPendingArchiveSync(partitioned.pendingSync);
+      setArchiveSyncErrors({});
     } catch {
       addToast('Erreur lors du chargement des compétitions', 'error');
     } finally {
@@ -182,6 +205,50 @@ export default function CompetitionArchiveGatePage() {
   }, [supabase, addToast]);
 
   useEffect(() => { loadCompetitions(); }, [loadCompetitions]);
+
+  const retryArchiveSync = async (candidate: Competition) => {
+    setSyncingArchiveId(candidate.id);
+    setArchiveSyncErrors((current) => {
+      const next = { ...current };
+      delete next[candidate.id];
+      return next;
+    });
+
+    try {
+      const result = await retryArchivedCompetitionLegacySync(supabase, candidate.id);
+      if (!result.success) {
+        setArchiveSyncErrors((current) => ({
+          ...current,
+          [candidate.id]: result.error,
+        }));
+        addToast(result.error, 'error');
+        return;
+      }
+
+      setPendingArchiveSync((current) => current.filter((item) => item.id !== candidate.id));
+      setCompetitions((current) => current.filter((item) => item.id !== candidate.id));
+      setArchiveSyncErrors((current) => {
+        const next = { ...current };
+        delete next[candidate.id];
+        return next;
+      });
+      if (selectedCompId === candidate.id) {
+        setCompetition((current) =>
+          current?.id === candidate.id
+            ? { ...current, status: 'terminée', is_archived: true, archived_at: result.archivedAt }
+            : current,
+        );
+        setArchiveError(null);
+      }
+      addToast('Synchronisation rétablie sans rejouer la transition d’archivage.', 'success');
+    } catch {
+      const message = 'La synchronisation de la fiche a échoué. Réessayez après avoir actualisé la liste.';
+      setArchiveSyncErrors((current) => ({ ...current, [candidate.id]: message }));
+      addToast(message, 'error');
+    } finally {
+      setSyncingArchiveId(null);
+    }
+  };
 
   // ── Load competition data ───────────────────────────────────────────────────
   const loadCompetitionData = useCallback(async (compId: string) => {
@@ -501,15 +568,22 @@ export default function CompetitionArchiveGatePage() {
       if (legacyStatusError) {
         const message = `Le cycle est archivé, mais la fiche de compétition n’a pas été synchronisée : ${legacyStatusError.message}`;
         setArchiveError(message);
+        setArchiveSyncErrors((current) => ({
+          ...current,
+          [selectedCompId]: message,
+        }));
+        setPendingArchiveSync((current) => [
+          ...current.filter((item) => item.id !== selectedCompId),
+          { ...competition, is_archived: false, workflowPhase: 'archived' },
+        ]);
         addToast(message, 'error');
       } else {
         addToast('Compétition archivée avec succès — snapshot capturé', 'success');
       }
 
-      // Keep a partial-sync failure visible in this session for support follow-up.
-      if (!legacyStatusError) {
-        setCompetitions(prev => prev.filter(c => c.id !== selectedCompId));
-      }
+      // The transition is terminal. Keep failed metadata sync in the recovery list,
+      // never in the list that can start a new archive transition.
+      setCompetitions((prev) => prev.filter((item) => item.id !== selectedCompId));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erreur lors de l\'archivage';
       setArchiveError(msg);
@@ -567,6 +641,61 @@ export default function CompetitionArchiveGatePage() {
             </p>
           </div>
         </div>
+
+        {pendingArchiveSync.length > 0 && (
+          <section
+            className="bg-amber-50 border border-amber-200 rounded-xl p-5 mb-6"
+            aria-labelledby="archive-sync-recovery-title"
+          >
+            <div className="flex items-start gap-3 mb-4">
+              <AlertTriangle className="w-5 h-5 text-amber-700 mt-0.5 shrink-0" />
+              <div>
+                <h2 id="archive-sync-recovery-title" className="text-sm font-semibold text-amber-900">
+                  Synchronisation d’archive à terminer
+                </h2>
+                <p className="text-xs text-amber-800 mt-1">
+                  La transition officielle a déjà réussi. Réessayer ici met à jour uniquement la fiche de compétition, sans rejouer l’archivage.
+                </p>
+              </div>
+            </div>
+            <ul className="space-y-3">
+              {pendingArchiveSync.map((candidate) => (
+                <li
+                  key={candidate.id}
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-lg border border-amber-200 bg-white p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-slate-900">{candidate.name}</p>
+                    <p className="text-xs text-slate-600">
+                      {candidate.date_start
+                        ? new Date(candidate.date_start).toLocaleDateString('fr-FR')
+                        : 'Date inconnue'}
+                      {candidate.city ? ` · ${candidate.city}` : ''}
+                      {' · '}Cycle officiellement archivé
+                    </p>
+                    {archiveSyncErrors[candidate.id] && (
+                      <p className="mt-1 text-xs text-red-700" role="alert">
+                        {archiveSyncErrors[candidate.id]}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => retryArchiveSync(candidate)}
+                    disabled={syncingArchiveId === candidate.id}
+                    className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-amber-800 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {syncingArchiveId === candidate.id ? (
+                      <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Synchronisation...</>
+                    ) : (
+                      <><Archive className="w-3.5 h-3.5" /> Réessayer la synchronisation</>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Competition selector */}
         <div className="bg-white rounded-xl border border-slate-200 p-5 mb-6">

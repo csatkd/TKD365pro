@@ -23,6 +23,10 @@ import {
   completedStepsForPhase,
   getWorkflowGuardState,
 } from "../../artifacts/tkd365pro/src/lib/competitionWorkflowProgress.ts";
+import {
+  partitionArchiveCompetitions,
+  retryArchivedCompetitionLegacySync,
+} from "../../artifacts/tkd365pro/src/lib/competitionArchiveRecovery.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const routeTable = readFileSync(path.join(root, "artifacts/api-server/src/legacy/routeTable.ts"), "utf8");
@@ -62,6 +66,50 @@ const archivePage = readFileSync(
   path.join(root, "artifacts/tkd365pro/src/app/competition-archive-gate/page.tsx"),
   "utf8",
 );
+
+function createArchiveRecoveryClient({
+  phase = "archived",
+  snapshot = { archived_at: "2026-12-16T12:00:00.000Z" },
+  updateResult = { id: "competition-a" },
+  workflowError = null,
+  snapshotError = null,
+  updateError = null,
+} = {}) {
+  const calls = [];
+  const client = {
+    from(table) {
+      const chain = {
+        select(columns) {
+          calls.push({ table, operation: "select", columns });
+          return chain;
+        },
+        update(values) {
+          calls.push({ table, operation: "update", values });
+          return chain;
+        },
+        eq(column, value) {
+          calls.push({ table, operation: "eq", column, value });
+          return chain;
+        },
+        or(filters) {
+          calls.push({ table, operation: "or", filters });
+          return chain;
+        },
+        async maybeSingle() {
+          if (table === "competition_workflow_states") {
+            return { data: phase ? { phase } : null, error: workflowError };
+          }
+          if (table === "competition_archive_snapshots") {
+            return { data: snapshot, error: snapshotError };
+          }
+          return { data: updateResult, error: updateError };
+        },
+      };
+      return chain;
+    },
+  };
+  return { client, calls };
+}
 
 test("empty final results cannot pass publication or archival", () => {
   assert.deepEqual(evaluateCategoryWinners([]), {
@@ -242,7 +290,77 @@ test("competition gates use competition entries and publication/archive callers 
   assert.match(archivePage, /target_phase: 'archived'/);
   assert.match(archivePage, /payload\?\.success !== true \|\| payload\?\.to_phase !== 'archived'/);
   assert.match(archivePage, /Le cycle est archivé, mais la fiche de compétition n’a pas été synchronisée/);
-  assert.match(archivePage, /if \(!legacyStatusError\) \{\s*setCompetitions/);
+  assert.match(archivePage, /workflowPhase: 'archived'/);
+  assert.match(archivePage, /setCompetitions\(\(prev\) => prev\.filter/);
+});
+
+test("archived competitions with an unsynced legacy flag remain in a separate recovery list", () => {
+  const workflowStates = [
+    { competition_id: "published-a", phase: "published" },
+    { competition_id: "archived-pending", phase: "archived" },
+    { competition_id: "archived-done", phase: "archived" },
+    { competition_id: "not-eligible", phase: "results" },
+  ];
+  const competitions = [
+    { id: "published-a", is_archived: false },
+    { id: "archived-pending", is_archived: null },
+    { id: "archived-done", is_archived: true },
+    { id: "not-eligible", is_archived: false },
+  ];
+
+  const partitioned = partitionArchiveCompetitions(workflowStates, competitions);
+  assert.deepEqual(partitioned.published.map(({ id }) => id), ["published-a"]);
+  assert.deepEqual(partitioned.pendingSync.map(({ id }) => id), ["archived-pending"]);
+  assert.match(archivePage, /\.in\('phase', \['published', 'archived'\]\)/);
+  assert.match(archivePage, /Synchronisation d’archive à terminer/);
+});
+
+test("retry repairs only legacy archive metadata after confirming phase and snapshot", async () => {
+  const { client, calls } = createArchiveRecoveryClient();
+  const result = await retryArchivedCompetitionLegacySync(client, "competition-a");
+
+  assert.deepEqual(result, {
+    success: true,
+    archivedAt: "2026-12-16T12:00:00.000Z",
+  });
+  assert.deepEqual(
+    calls.filter((call) => call.operation === "update"),
+    [{
+      table: "competitions",
+      operation: "update",
+      values: {
+        status: "terminée",
+        is_archived: true,
+        archived_at: "2026-12-16T12:00:00.000Z",
+      },
+    }],
+  );
+  assert.equal(
+    calls.some((call) => call.table === "competition_workflow_states" && call.operation === "update"),
+    false,
+    "retry must never replay the terminal workflow transition",
+  );
+  assert.equal(
+    calls.some((call) => call.table === "competitions" && call.operation === "or"),
+    true,
+    "retry must only update rows whose legacy archive flag is still false or null",
+  );
+});
+
+test("archive metadata retry refuses non-archived phases and missing snapshots", async () => {
+  const wrongPhase = createArchiveRecoveryClient({ phase: "published" });
+  assert.equal(
+    (await retryArchivedCompetitionLegacySync(wrongPhase.client, "competition-a")).success,
+    false,
+  );
+  assert.equal(wrongPhase.calls.some((call) => call.operation === "update"), false);
+
+  const missingSnapshot = createArchiveRecoveryClient({ snapshot: null });
+  assert.equal(
+    (await retryArchivedCompetitionLegacySync(missingSnapshot.client, "competition-a")).success,
+    false,
+  );
+  assert.equal(missingSnapshot.calls.some((call) => call.operation === "update"), false);
 });
 
 test("formal workflow only allows the configured adjacent phases", () => {
