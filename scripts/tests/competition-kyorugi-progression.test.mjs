@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { generateBracketData } from "../../artifacts/api-server/src/legacy/routes/competition/auto-seed-brackets/bracketGeneration.ts";
 import {
   AUTO_CANCEL_NOTE,
   planKyorugiProgression,
 } from "../../artifacts/api-server/src/legacy/routes/competition/sync-kyorugi-progression/progression.ts";
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const source = relative => readFileSync(path.join(root, relative), "utf8");
 const entrants = count => Array.from({ length: count }, (_, index) => ({
   id: `entry-${index + 1}`, athlete_id: `athlete-${index + 1}`, name: `Athlete ${index + 1}`, club: `Club ${index + 1}`,
 }));
@@ -86,4 +91,22 @@ test("a whole double-elimination draw can be played bout by bout", () => {
     // The rematch is skipped because the unbeaten side always wins here.
     assert.equal(rows.length, 2 * count - 2, `bouts played with ${count} athletes`);
   }
+});
+
+test("validated results from referee and management screens trigger progression sync", () => {
+  const apiRoute = source("artifacts/api-server/src/legacy/routes/competition/auto-advance-bracket/route.ts");
+  const routeTable = source("artifacts/api-server/src/legacy/routeTable.ts");
+  const scoreEntry = source("artifacts/tkd365pro/src/app/arbiter-score-submission/page.tsx");
+  const resultEntry = source("artifacts/tkd365pro/src/app/match-result-entry/page.tsx");
+  const liveBracket = source("artifacts/tkd365pro/src/app/live-bracket-view/page.tsx");
+  const manage = source("artifacts/tkd365pro/src/app/kyorugi-manage/page.tsx");
+
+  assert.match(apiRoute, /syncKyorugiProgression\(await createClient\(\), body\.competition_id\)/);
+  assert.match(apiRoute, /progression_warnings/);
+  assert.match(routeTable, /path: '\/competition\/sync-kyorugi-progression'.*policy: 'score_entry'/);
+  assert.doesNotMatch(scoreEntry, /if \(!slot\.notes\?\.toLowerCase\(\)\.includes\('double élimination'\)/);
+  assert.match(scoreEntry, /\/api\/competition\/auto-advance-bracket/);
+  assert.match(resultEntry, /syncKyorugiProgression\(pairing\.competition_id\)/);
+  assert.match(liveBracket, /syncKyorugiProgression\(selectedComp\.id\)/);
+  assert.match(manage, /syncKyorugiProgression\(scoringMatch\.competition_id\)/);
 });

@@ -674,6 +674,16 @@ textarea {
   min-height: 44px;
 }
 
+@keyframes belt-loader-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-5px) rotate(1deg); }
+}
+
+.belt-loader-motion {
+  animation: belt-loader-float 1.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
 /* Exception: inline links in text don't need 44px */
 p a,
 span a,

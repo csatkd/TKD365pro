@@ -6,7 +6,8 @@ import { syncKyorugiProgression } from './sync';
 /** POST /api/competition/sync-kyorugi-progression — safe to call repeatedly. */
 export async function POST(req: NextRequest) {
   try {
-    const competitionId = (await req.json())?.competition_id;
+    const body = await req.json().catch(() => ({})) as { competition_id?: unknown };
+    const competitionId = body?.competition_id;
     if (typeof competitionId !== 'string' || !competitionId.trim()) {
       return NextResponse.json({ success: false, error: 'competition_id est requis' }, { status: 400 });
     }

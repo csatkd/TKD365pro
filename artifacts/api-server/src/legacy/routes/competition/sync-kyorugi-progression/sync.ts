@@ -22,7 +22,7 @@ export async function syncKyorugiProgression(supabase: Supabase, competitionId: 
       .eq('competition_id', competitionId),
     supabase.from('kyorugi_categories').select('id, name').eq('competition_id', competitionId),
     supabase.from('kyorugi_matches')
-      .select('id, category_id, round_name, match_number, red_athlete_id, blue_athlete_id, red_score, blue_score, winner_side, win_method, match_status, notes')
+      .select('id, category_id, round_name, match_number, red_athlete_id, blue_athlete_id, red_score, blue_score, red_penalties, blue_penalties, duration_secs, winner_side, win_method, match_status, notes')
       .eq('competition_id', competitionId),
     supabase.from('tatami_match_slots').select('id, bracket_id, match_id, red_athlete, blue_athlete')
       .eq('competition_id', competitionId).eq('slot_status', 'completed'),
@@ -90,6 +90,12 @@ export async function syncKyorugiProgression(supabase: Supabase, competitionId: 
         .eq('id', update.id)
         .eq('match_status', update.expectedStatus)
         .is('winner_side', null)
+        .or('red_score.is.null,red_score.eq.0')
+        .or('blue_score.is.null,blue_score.eq.0')
+        .or('red_penalties.is.null,red_penalties.eq.0')
+        .or('blue_penalties.is.null,blue_penalties.eq.0')
+        .or('duration_secs.is.null,duration_secs.eq.0')
+        .or('win_method.is.null,win_method.eq.')
         .select('id')
         .maybeSingle();
       if (error || !changed) {

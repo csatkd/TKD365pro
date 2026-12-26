@@ -175,8 +175,6 @@ export default function KyorugiManagePage() {
     if (matchError) addToast({ type: 'error', message: matchError.message });
     else {
       addToast({ type: 'success', message: 'Combat sauvegardé' });
-      const warning = await syncKyorugiProgression(selectedComp.id);
-      if (warning) addToast({ type: 'error', message: warning });
       setEditingMatch(null);
       fetchData();
     }

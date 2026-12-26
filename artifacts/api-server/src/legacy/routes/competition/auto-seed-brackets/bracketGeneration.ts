@@ -59,6 +59,9 @@ export interface ExistingKyorugiMatch {
   blue_athlete_id: string | null;
   red_score: number | null;
   blue_score: number | null;
+  red_penalties?: number | null;
+  blue_penalties?: number | null;
+  duration_secs?: number | null;
   winner_side: string | null;
   win_method: string | null;
   match_status: string | null;

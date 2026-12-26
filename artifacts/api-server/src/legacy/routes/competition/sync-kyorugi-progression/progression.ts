@@ -29,7 +29,13 @@ const FINAL_STATUSES = ['completed', 'walkover', 'disqualified'];
 const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase('fr') === b.trim().toLocaleLowerCase('fr');
 
 function isUnplayed(row: ProgressionMatch): boolean {
-  return !row.red_score && !row.blue_score && !row.winner_side && !row.win_method;
+  return !row.red_score &&
+    !row.blue_score &&
+    !row.red_penalties &&
+    !row.blue_penalties &&
+    !row.duration_secs &&
+    !row.winner_side &&
+    !row.win_method;
 }
 
 /**
