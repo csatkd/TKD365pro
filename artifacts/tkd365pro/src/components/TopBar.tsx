@@ -519,14 +519,15 @@ const navGroups = [
   },
 ];
 
-// Pages added after the original categories are assigned to the closest existing section.
-// Any remaining competition workflow pages use the Compétitions section.
+// Give every new destination an explicit category; never funnel unknown pages into Compétitions.
 const supplementalNavKeysByGroup: Record<string, string[]> = {
   Espaces: [
     'nav-public-athlete-portal',
     'nav-athlete-central-hub',
     'nav-athlete-profile-self',
     'nav-athlete-private-dashboard',
+    'nav-athlete-competition-enrollments',
+    'nav-athlete-competition-search-register',
     'nav-athlete-coach-bracket-dashboard',
     'nav-coach-interface',
     'nav-coach-referee-interface',
@@ -545,12 +546,79 @@ const supplementalNavKeysByGroup: Record<string, string[]> = {
     'nav-athlete-performance-history',
     'nav-athlete-match-results',
     'nav-athlete-registration-profile',
+    'nav-athlete-competition-registration-form',
     'nav-athlete-analytics',
     'nav-athlete-comprehensive-profile',
     'nav-athlete-individual-record',
     'nav-athlete-registry',
+    'nav-validation-centralisee',
   ],
-  'Événements & Docs': ['nav-event-reports'],
+  'Événements & Docs': [
+    'nav-event-reports',
+    'nav-competition-day-attendance',
+    'nav-competition-interactive-calendar',
+    'nav-competitions-publiques',
+    'nav-event-details',
+    'nav-event-showcase',
+    'nav-federation-competition-calendar',
+    'nav-public-registration',
+  ],
+  Compétitions: [
+    'nav-arbiter-tatami-assignment',
+    'nav-athlete-coach-live-scores',
+    'nav-bout-scores-recorder',
+    'nav-bracket-visual-editor',
+    'nav-casse-pairings',
+    'nav-category-leaderboard',
+    'nav-club-medal-leaderboard',
+    'nav-coach-score-dispute-review',
+    'nav-competition-archive-gate',
+    'nav-competition-command-center',
+    'nav-competition-creation',
+    'nav-competition-definition',
+    'nav-competition-design',
+    'nav-competition-director-dashboard',
+    'nav-competition-entry',
+    'nav-competition-final-dashboard',
+    'nav-competition-instance-management',
+    'nav-competition-registration-brackets',
+    'nav-director-results-approval',
+    'nav-federation-competition-creation',
+    'nav-federation-competition-setup',
+    'nav-federation-tournament-brackets',
+    'nav-kyorugi-judge-spectator-view',
+    'nav-kyorugi-multi-registration',
+    'nav-kyorugi-pairings',
+    'nav-kyorugi-spectator-view',
+    'nav-kyorugi-tied-match-workflow',
+    'nav-live-competition-results',
+    'nav-live-match-countdown',
+    'nav-live-match-score-recorder',
+    'nav-official-competition-results',
+    'nav-official-final-standings',
+    'nav-poomsae-casse-match-pairings',
+    'nav-poomsae-pairings',
+    'nav-poomsae-spectator-view',
+    'nav-public-spectator-view',
+    'nav-push-competition-results',
+    'nav-referee-interface',
+    'nav-referee-judge-assignments',
+    'nav-results-visibility-admin',
+    'nav-staff-casse-scoring',
+    'nav-staff-forfeit-management',
+    'nav-staff-medical-incident',
+    'nav-staff-poomsae-scoring',
+    'nav-staff-precompetition-validation',
+    'nav-staff-results-recorder',
+    'nav-tirages-au-sort-approval',
+    'nav-tournament-bracket-config',
+    'nav-tournament-bracket-management',
+    'nav-tournament-control-panel',
+    'nav-tournament-live-hub',
+    'nav-tournament-match-calendar',
+    'nav-tournament-public-results',
+    'nav-unified-competition-results',
+  ],
   'Clubs & Formations': [
     'nav-club-manager-personal-dashboard',
     'nav-club-manager-interface',
@@ -598,7 +666,7 @@ const completedNavGroups = navGroups.map((group) => {
     if (existingKeys.has(link.key)) return false;
     const assignedGroup = Object.entries(supplementalNavKeysByGroup).find(([, keys]) => keys.includes(link.key))?.[0];
     if (assignedGroup) return assignedGroup === group.label;
-    return group.label === 'Compétitions' && !alreadyGroupedNavKeys.has(link.key);
+    return false;
   });
   return { ...group, links: [...existingLinks, ...additionalLinks] };
 });
@@ -837,6 +905,7 @@ const supplementalNavPermissionOverrides: Record<string, keyof ReturnType<typeof
   'nav-tournament-control-panel': 'canEditCompetitions',
   'nav-tournament-live-hub': 'canEditCompetitions',
   'nav-tournament-match-calendar': 'canEditCompetitions',
+  'nav-tournament-public-results': 'canAccessPublicPages',
   'nav-unified-competition-results': 'canAccessPublicPages',
   'nav-push-competition-results': 'canAccessCompetitionAdmin',
 };
@@ -913,13 +982,13 @@ const competitionSubgroupDefinitions = [
 
 function getCompetitionSubgroupId(link: (typeof navLinks)[number]) {
   const searchable = normalizeNavigationSearch(`${link.key} ${link.href} ${link.label}`);
+  if (/result|classement|ranking|standing|outcome|medal|medaille|podium|archive|publication|palmares|dispute|litige|appeal|appel/.test(searchable)) {
+    return 'results';
+  }
   const disciplines = ['kyorugi', 'poomsae', 'casse'].filter((discipline) => searchable.includes(discipline));
 
   if (disciplines.length === 1) return disciplines[0];
   if (disciplines.length > 1) return 'organisation';
-  if (/result|classement|ranking|standing|outcome|medal|podium|archive|publication|palmares/.test(searchable)) {
-    return 'results';
-  }
   return 'organisation';
 }
 
