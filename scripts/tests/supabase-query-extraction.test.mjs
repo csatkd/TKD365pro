@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import ts from "typescript";
-import { extractStaticLiterals, extractWritePayload } from "../src/check-supabase-queries.ts";
+import {
+  extractStaticLiterals,
+  extractWritePayload,
+  partitionProbeFailures,
+} from "../src/check-supabase-queries.ts";
 
 function parseExpression(text) {
   const source = ts.createSourceFile(
@@ -87,4 +91,16 @@ test("keeps null-valued columns but skips null as a filter literal", () => {
   assert.deepEqual(result.cols, ["nullable", "status"]);
   assert.deepEqual(result.literalValues, [["status", "INVALID_ENUM"]]);
   assert.deepEqual(extractStaticLiterals(parseExpression("null").expression), []);
+});
+
+test("treats statement timeouts as inconclusive instead of schema mismatches", () => {
+  const failures = [
+    { result: { code: "57014", message: "statement timeout" } },
+    { result: { code: "PGRST204", message: "column not found" } },
+    { result: { code: "42501", message: "permission denied" } },
+  ];
+
+  const partitioned = partitionProbeFailures(failures);
+  assert.deepEqual(partitioned.inconclusive, [failures[0]]);
+  assert.deepEqual(partitioned.verifiable, [failures[1], failures[2]]);
 });

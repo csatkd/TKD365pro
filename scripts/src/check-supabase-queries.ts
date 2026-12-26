@@ -25,6 +25,9 @@
  * mais ne font pas échouer le contrôle ; seule une NOUVELLE erreur donne le code
  * de sortie 1. Ne pas accorder l'accès anonyme pour faire disparaître un refus
  * d'accès intentionnel pour faire disparaître un refus intentionnel.
+ * Les dépassements de délai 57014 sont inconclusifs : les sondes remplacent les
+ * filtres dynamiques par `is.null` et ne lisent aucune ligne. Ils ne sont donc pas
+ * comparés au baseline ni enregistrés comme des erreurs de schéma.
  * Les lignes ne
  * font pas partie de la clé (fichier + table + code + message), pour que déplacer
  * du code ne casse pas la comparaison.
@@ -365,6 +368,16 @@ function collectSites(): Site[] {
 }
 
 type Result = { status: number; code: string; message: string } | null;
+type ProbeFailure = { result: NonNullable<Result> };
+
+export function partitionProbeFailures<T extends ProbeFailure>(
+  failures: readonly T[],
+): { verifiable: T[]; inconclusive: T[] } {
+  return {
+    verifiable: failures.filter((failure) => failure.result.code !== "57014"),
+    inconclusive: failures.filter((failure) => failure.result.code === "57014"),
+  };
+}
 
 async function runProbe(baseUrl: string, key: string, probe: Probe): Promise<Result> {
   const qs = probe.params.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
@@ -440,6 +453,7 @@ async function main() {
     .filter((e) => e.result)
     .flatMap((e) => e.sites.map((s) => ({ site: s, result: e.result! })))
     .sort((a, b) => a.site.file.localeCompare(b.site.file) || a.site.line - b.site.line);
+  const { verifiable, inconclusive } = partitionProbeFailures(failures);
 
   // Compare with the baseline of known errors (multiset by key).
   const baseline: BaselineEntry[] = existsSync(BASELINE_PATH)
@@ -450,7 +464,7 @@ async function main() {
 
   const known: typeof failures = [];
   const fresh: typeof failures = [];
-  for (const f of failures) {
+  for (const f of verifiable) {
     const k = failureKey({ file: f.site.file, table: f.site.table, ...f.result });
     const n = remaining.get(k) ?? 0;
     if (n > 0) {
@@ -471,18 +485,25 @@ async function main() {
     console.log(`\nNOUVELLES erreurs (${fresh.length}) :`);
     fresh.forEach(print);
   }
+  if (inconclusive.length) {
+    console.log(
+      `\nSondes inconclusives (${inconclusive.length}) — délai dépassé; elles ne prouvent pas une erreur de schéma :`,
+    );
+    inconclusive.forEach(print);
+  }
 
   const byCode = new Map<string, number>();
   for (const f of failures) byCode.set(f.result.code, (byCode.get(f.result.code) ?? 0) + 1);
   console.log(
-    `\n${sites.length} requêtes analysées (${entries.length} distinctes), ${failures.length} en erreur` +
+      `\n${sites.length} requêtes analysées (${entries.length} distinctes), ${failures.length} réponses en erreur` +
+      ` (${verifiable.length} vérifiables, ${inconclusive.length} inconclusives)` +
       (byCode.size ? ` (${[...byCode].map(([c, n]) => `${c}: ${n}`).join(", ")})` : "") +
       ` — ${fresh.length} nouvelle(s), ${known.length} connue(s), ${resolved} corrigée(s) depuis la liste.`,
   );
 
   if (process.argv.includes("--update-baseline")) {
     const counts = new Map<string, BaselineEntry>();
-    for (const f of failures) {
+    for (const f of verifiable) {
       const e = { file: f.site.file, table: f.site.table, code: f.result.code, message: f.result.message };
       const k = failureKey(e);
       const cur = counts.get(k);
@@ -501,6 +522,7 @@ async function main() {
     console.log("Des erreurs connues ont disparu : lancez avec --update-baseline pour retirer ces entrées de la liste.");
   }
   if (fresh.some((f) => f.result.code === "NETWORK")) process.exit(2);
+  if (inconclusive.length > 0) process.exit(2);
   process.exit(fresh.length > 0 ? 1 : 0);
 }
 
