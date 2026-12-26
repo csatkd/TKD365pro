@@ -8,6 +8,7 @@ import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { QrCode, Search, CheckCircle2, XCircle, AlertTriangle, RefreshCw, ChevronDown, User, Scale, Wifi, WifiOff, Clock, Download, ScanLine, X, Save, Loader2, CloudOff, CloudUpload, CheckCheck } from 'lucide-react';
 import { readCompetitionSnapshot, writeCompetitionSnapshot } from '@/lib/competitionOfflineStore';
+import { offlineQueueKey, parseAccountOfflineQueue } from '@/lib/offlineQueueIntegrity';
 
 export const dynamic = 'force-dynamic';
 
@@ -118,11 +119,10 @@ const WEIGHIN_CONFIG: Record<WeighInStatus, { label: string; color: string; bg: 
   absent:  { label: 'Absent',     color: 'text-slate-500',   bg: 'bg-slate-100' },
 };
 
-const OFFLINE_KEY_PREFIX = 'tkd365-unified-checkin-offline-v2:';
 const LEGACY_OFFLINE_KEY = 'tkd365_unified_checkin_offline';
 
-function offlineQueueKey(userId: string): string {
-  return `${OFFLINE_KEY_PREFIX}${encodeURIComponent(userId)}`;
+function checkinQueueKey(userId: string): string {
+  return offlineQueueKey('checkinActions', userId);
 }
 
 function createActionId(): string {
@@ -191,7 +191,9 @@ export default function UnifiedCheckinPage() {
   };
 
   // ── Offline queue ──────────────────────────────────────────────────────────
-  const [offlineQueue, setOfflineQueue] = useState<OfflineAction[]>([]);
+  const [localQueue, setLocalQueue] = useState<{ owner: string; actions: OfflineAction[] }>({ owner: '', actions: [] });
+  const queueOwner = localQueue.owner;
+  const offlineQueue = queueOwner === user?.id ? localQueue.actions : [];
   const [hasLegacyOfflineQueue, setHasLegacyOfflineQueue] = useState(false);
   const [queueStorageError, setQueueStorageError] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -212,20 +214,19 @@ export default function UnifiedCheckinPage() {
   // ── Load this account's offline queue ─────────────────────────────────────
   useEffect(() => {
     if (!user?.id) {
-      setOfflineQueue([]);
+      setLocalQueue({ owner: '', actions: [] });
+      setHasLegacyOfflineQueue(false);
       setQueueStorageError(false);
       return;
     }
     let queueFailed = false;
     try {
-      const raw = localStorage.getItem(offlineQueueKey(user.id));
-      const stored = raw ? JSON.parse(raw) : [];
-      if (raw && !Array.isArray(stored)) throw new Error('invalid queue');
-      setOfflineQueue(Array.isArray(stored) ? stored.filter((item: OfflineAction) => item?.userId === user.id) : []);
+      const raw = localStorage.getItem(checkinQueueKey(user.id));
+      setLocalQueue({ owner: user.id, actions: parseAccountOfflineQueue<OfflineAction>(raw, user.id, 'checkinActions') });
     } catch {
       queueFailed = true;
       setDataWarning('La file locale est illisible; aucune action en attente n’a été supprimée. Les nouvelles actions sont bloquées pour protéger les données.');
-      setOfflineQueue([]);
+      setLocalQueue({ owner: user.id, actions: [] });
     }
     setQueueStorageError(queueFailed);
     try {
@@ -239,15 +240,23 @@ export default function UnifiedCheckinPage() {
 
   const persistQueue = (queue: OfflineAction[]) => {
     if (queueStorageError) throw new Error('La file locale existante est illisible et conservée. Les écritures sont suspendues pour éviter de perdre des actions.');
-    if (!user?.id || queue.some(action => action.userId !== user.id)) {
+    if (!user?.id || queueOwner !== user.id || queue.some(action => action.userId !== user.id)) {
       throw new Error('La file locale ne correspond pas au compte connecté.');
     }
     try {
-      localStorage.setItem(offlineQueueKey(user.id), JSON.stringify(queue));
+      parseAccountOfflineQueue(localStorage.getItem(checkinQueueKey(user.id)), user.id, 'checkinActions');
+    } catch {
+      setQueueStorageError(true);
+      throw new Error('La file locale existante est illisible et conservée. Les écritures sont suspendues.');
+    }
+    try {
+      const serialized = JSON.stringify(queue);
+      parseAccountOfflineQueue(serialized, user.id, 'checkinActions');
+      localStorage.setItem(checkinQueueKey(user.id), serialized);
     } catch {
       throw new Error('Le navigateur n’a pas pu enregistrer l’action hors ligne. Libérez de l’espace et réessayez.');
     }
-    setOfflineQueue(queue);
+    setLocalQueue({ owner: user.id, actions: queue });
   };
 
   const queueOfflineAction = (action: OfflineAction): boolean => {
@@ -733,7 +742,7 @@ export default function UnifiedCheckinPage() {
 
   // ── Offline sync ───────────────────────────────────────────────────────────
   const syncOfflineQueue = async () => {
-    if (!online || !user?.id || offlineQueue.every(a => a.status !== 'pending' && a.status !== 'failed')) return;
+    if (!online || !user?.id || queueOwner !== user.id || queueStorageError || offlineQueue.every(a => a.status !== 'pending' && a.status !== 'failed')) return;
     setSyncing(true);
     let updated = [...offlineQueue];
     let successCount = 0;
@@ -870,12 +879,12 @@ export default function UnifiedCheckinPage() {
 
   // Auto-sync when coming back online
   useEffect(() => {
-    if (online && user?.id && offlineQueue.some(a => a.status === 'pending' || a.status === 'failed')) {
+    if (online && user?.id && queueOwner === user.id && !queueStorageError && offlineQueue.some(a => a.status === 'pending' || a.status === 'failed')) {
       syncOfflineQueue();
     }
     // Length changes catch newly queued actions without retrying the same failed row on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [online, user?.id, offlineQueue.length]);
+  }, [online, user?.id, queueOwner, queueStorageError, offlineQueue.length]);
 
   // ── Filtered entries ───────────────────────────────────────────────────────
   const filtered = entries.filter(e => {
@@ -1292,7 +1301,10 @@ export default function UnifiedCheckinPage() {
               )}
 
               {offlineQueue.some(a => a.status === 'synced') && (
-                <button onClick={() => persistQueue(offlineQueue.filter(a => a.status !== 'synced'))}
+                <button onClick={() => {
+                  try { persistQueue(offlineQueue.filter(a => a.status !== 'synced')); }
+                  catch (error) { addToast(error instanceof Error ? error.message : 'Impossible de modifier la file locale.', 'error'); }
+                }}
                   className="mt-3 text-xs text-navy-400 hover:text-navy-600 transition-colors">
                   Effacer les actions synchronisées
                 </button>

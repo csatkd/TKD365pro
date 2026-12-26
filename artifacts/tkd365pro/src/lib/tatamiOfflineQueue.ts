@@ -1,3 +1,5 @@
+import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+
 export type TatamiOfflineField =
   | 'red_score'
   | 'red_gam_jeom'
@@ -42,7 +44,6 @@ export interface TatamiOfflineQueueRead {
 
 export type TatamiOfflineDecision = 'already_applied' | 'safe_to_apply' | 'conflict';
 
-const QUEUE_KEY_PREFIX = 'tkd365-tatami-session-outbox-v1:';
 const LEGACY_QUEUE_KEY = 'tkd365_offline_sessions';
 const OFFLINE_FIELDS: TatamiOfflineField[] = [
   'red_score',
@@ -55,7 +56,7 @@ const OFFLINE_FIELDS: TatamiOfflineField[] = [
 ];
 
 function queueKey(userId: string): string {
-  return `${QUEUE_KEY_PREFIX}${encodeURIComponent(userId)}`;
+  return offlineQueueKey('tatamiActions', userId);
 }
 
 function createId(): string {
@@ -67,20 +68,7 @@ export function readTatamiOfflineQueue(userId: string): TatamiOfflineQueueRead {
   if (typeof window === 'undefined' || !userId) return { actions: [] };
   try {
     const raw = window.localStorage.getItem(queueKey(userId));
-    if (!raw) return { actions: [] };
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error('Invalid queue');
-    return {
-      actions: parsed.filter((action): action is TatamiOfflineAction =>
-        action?.userId === userId
-        && typeof action.sessionId === 'string'
-        && typeof action.competitionId === 'string'
-        && typeof action.id === 'string'
-        && ['pending', 'syncing', 'failed', 'conflict'].includes(action.state)
-        && action.base
-        && action.changes
-      ),
-    };
+    return { actions: parseAccountOfflineQueue<TatamiOfflineAction>(raw, userId, 'tatamiActions') };
   } catch {
     return { actions: [], error: 'La file hors ligne des tatamis est illisible; elle n’a pas été modifiée.' };
   }
@@ -89,7 +77,10 @@ export function readTatamiOfflineQueue(userId: string): TatamiOfflineQueueRead {
 function writeQueue(userId: string, actions: TatamiOfflineAction[]): boolean {
   if (typeof window === 'undefined' || !userId) return false;
   try {
-    window.localStorage.setItem(queueKey(userId), JSON.stringify(actions));
+    parseAccountOfflineQueue(window.localStorage.getItem(queueKey(userId)), userId, 'tatamiActions');
+    const serialized = JSON.stringify(actions);
+    parseAccountOfflineQueue(serialized, userId, 'tatamiActions');
+    window.localStorage.setItem(queueKey(userId), serialized);
     return true;
   } catch {
     return false;

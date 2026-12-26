@@ -1,3 +1,5 @@
+import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+
 export type SlotScoreStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
 export interface QueuedSlotScore<TSlot = unknown, TPayload = unknown> {
@@ -14,8 +16,7 @@ export interface QueuedSlotScore<TSlot = unknown, TPayload = unknown> {
   errorMessage?: string;
 }
 
-const PREFIX = 'tkd365-offline-slot-score-v1:';
-const keyForUser = (userId: string) => `${PREFIX}${encodeURIComponent(userId)}`;
+const keyForUser = (userId: string) => offlineQueueKey('slotScoreActions', userId);
 
 function readQueue<T>(userId: string): QueuedSlotScore<T>[] {
   if (typeof window === 'undefined' || !userId) return [];
@@ -25,10 +26,8 @@ function readQueue<T>(userId: string): QueuedSlotScore<T>[] {
   } catch {
     throw new Error('La file locale de scores est inaccessible.');
   }
-  if (!raw) return [];
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item) => item?.userId === userId && item?.slotId) : [];
+    return parseAccountOfflineQueue<QueuedSlotScore<T>>(raw, userId, 'slotScoreActions');
   } catch {
     throw new Error('La file locale de scores est illisible; elle n’a pas été supprimée.');
   }
@@ -37,6 +36,12 @@ function readQueue<T>(userId: string): QueuedSlotScore<T>[] {
 function saveQueue<T>(userId: string, queue: QueuedSlotScore<T>[]): void {
   if (typeof window === 'undefined' || !userId || queue.some((item) => item.userId !== userId)) {
     throw new Error('La file locale ne correspond pas au compte connecté.');
+  }
+  readQueue(userId);
+  try {
+    parseAccountOfflineQueue(JSON.stringify(queue), userId, 'slotScoreActions');
+  } catch {
+    throw new Error('La nouvelle file locale de scores est invalide; la file existante est conservée.');
   }
   try {
     window.localStorage.setItem(keyForUser(userId), JSON.stringify(queue));

@@ -1,3 +1,4 @@
+import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
 import type {
   CompetitionDayCheckinStatus,
   CompetitionDayDiscipline,
@@ -27,10 +28,8 @@ export interface CompetitionDayOfflineAttendanceAction {
   errorMessage?: string;
 }
 
-const ATTENDANCE_QUEUE_PREFIX = 'tkd365-competition-day-attendance-v1:';
-
 function attendanceQueueKey(userId: string): string {
-  return `${ATTENDANCE_QUEUE_PREFIX}${encodeURIComponent(userId)}`;
+  return offlineQueueKey('attendanceActions', userId);
 }
 
 export function readCompetitionDayAttendanceQueue(
@@ -44,14 +43,8 @@ export function readCompetitionDayAttendanceQueue(
   } catch {
     throw new Error('La file locale de pointage est inaccessible; aucune action en attente n’a été supprimée.');
   }
-  if (!raw) return [];
-
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) throw new Error('Invalid queue');
-    return parsed.filter((item): item is CompetitionDayOfflineAttendanceAction =>
-      item?.userId === userId && typeof item.id === 'string',
-    );
+    return parseAccountOfflineQueue<CompetitionDayOfflineAttendanceAction>(raw, userId, 'attendanceActions');
   } catch {
     throw new Error('La file locale de pointage est illisible; elle est conservée sur cet appareil.');
   }
@@ -70,12 +63,14 @@ export function writeCompetitionDayAttendanceQueue(
   const key = attendanceQueueKey(userId);
   try {
     const existing = window.localStorage.getItem(key);
-    if (existing) {
-      const parsed: unknown = JSON.parse(existing);
-      if (!Array.isArray(parsed)) throw new Error('Invalid queue');
-    }
+    parseAccountOfflineQueue(existing, userId, 'attendanceActions');
   } catch {
     throw new Error('La file locale de pointage est illisible et conservée; les nouvelles écritures sont suspendues.');
+  }
+  try {
+    parseAccountOfflineQueue(JSON.stringify(queue), userId, 'attendanceActions');
+  } catch {
+    throw new Error('La nouvelle file de pointage est invalide; la file existante est conservée.');
   }
   try {
     window.localStorage.setItem(key, JSON.stringify(queue));
