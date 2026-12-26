@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
-import { ROLE_GETTING_STARTED } from '@/lib/roleGettingStarted';
+import { getRoleGettingStartedTip, ROLE_GETTING_STARTED } from '@/lib/roleGettingStarted';
 import {
   canRenderRoleGettingStarted,
   getRoleGettingStartedStorageKey,
@@ -177,14 +177,9 @@ export default function RoleGettingStarted() {
 export function RoleContextualTip({ pathname }: { pathname: string }) {
   const { profile } = useAuth();
   const role = profile?.role ?? '';
-  const guide = ROLE_GETTING_STARTED[role];
-  const currentPath = pathname.replace(/\/+$/, '') || '/';
-  if (!guide) return null;
-
-  const index = guide.steps.findIndex(step => (step.href.replace(/\/+$/, '') || '/') === currentPath);
-  if (index < 0) return null;
-  const step = guide.steps[index];
-  const nextStep = guide.steps[index + 1];
+  const contextualTip = getRoleGettingStartedTip(role, pathname);
+  if (!contextualTip) return null;
+  const { guide, step, nextStep } = contextualTip;
 
   return (
     <aside className="border-b border-blue-100 bg-blue-50/90" aria-label={`Conseil pour ${guide.label}`}>
