@@ -1,6 +1,10 @@
 import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { uppercasePersonNamesInPayload } from '@/lib/normalizePersonName';
+import {
+  shouldFormatPersonNamesForRequest,
+  uppercasePersonNamesForDisplay,
+  uppercasePersonNamesInPayload,
+} from '@/lib/normalizePersonName';
 
 const PFX = 'sb_';
 const STALE_FLAG_KEY = '__sb_session_stale__';
@@ -173,7 +177,39 @@ function patchFetch() {
         // Leave non-JSON request bodies unchanged.
       }
     }
-    return orig(input, init);
+    return orig(input, init).then(async (response) => {
+      try {
+        const requestUrl = new URL(url, window.location.origin);
+        const isSupabaseRest = /\/rest\/v1\//i.test(requestUrl.pathname);
+        const isAppApi = requestUrl.origin === window.location.origin && /\/api\//i.test(requestUrl.pathname);
+        const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+        if (
+          (!isSupabaseRest && !isAppApi) ||
+          !contentType.includes('json') ||
+          !shouldFormatPersonNamesForRequest(url)
+        ) {
+          return response;
+        }
+
+        const payload = await response.clone().json();
+        const formattedPayload = uppercasePersonNamesForDisplay(payload, url);
+        const formattedJson = JSON.stringify(formattedPayload);
+        if (formattedJson === JSON.stringify(payload)) return response;
+
+        const headers = new Headers(response.headers);
+        headers.delete('content-length');
+        headers.delete('content-encoding');
+        headers.delete('transfer-encoding');
+        return new Response(formattedJson, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      } catch {
+        // Preserve the original response if it is not a JSON payload we can normalize.
+        return response;
+      }
+    });
   };
 }
 
