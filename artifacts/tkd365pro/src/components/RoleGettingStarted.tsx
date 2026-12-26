@@ -5,8 +5,8 @@ import Link from '@/lib/next-compat/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { ROLE_GETTING_STARTED } from '@/lib/roleGettingStarted';
 import {
+  canRenderRoleGettingStarted,
   getRoleGettingStartedStorageKey,
-  isRoleGettingStartedProgressReady,
   loadRoleGettingStartedProgress,
   saveRoleGettingStartedProgress,
 } from '@/lib/roleGettingStartedProgress';
@@ -59,11 +59,12 @@ export default function RoleGettingStarted() {
   );
 
   if (
-    !profileId ||
-    !guide ||
-    role === 'federation' ||
-    !currentStorageKey ||
-    !isRoleGettingStartedProgressReady(profileId, role, loadedStorageKey)
+    !canRenderRoleGettingStarted(
+      profileId,
+      role,
+      Boolean(guide),
+      loadedStorageKey,
+    )
   ) return null;
 
   const saveProgress = (next: string[]) => {

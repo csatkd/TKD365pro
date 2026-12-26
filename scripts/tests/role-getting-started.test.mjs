@@ -129,6 +129,53 @@ test("progress survives a reload and stays scoped to the account and role", () =
   assert.equal(progress.isRoleGettingStartedProgressReady("account-a", "athlete", accountAKey), false);
 });
 
+test("every role guide waits for the matching account and role progress to load", () => {
+  for (const role of expectedRoles) {
+    const loadedKey = progress.getRoleGettingStartedStorageKey("account-a", role);
+    assert.equal(
+      progress.canRenderRoleGettingStarted(
+        "account-a",
+        role,
+        Boolean(ROLE_GETTING_STARTED[role]),
+        loadedKey,
+      ),
+      true,
+      `${role} guide should render after its own progress loads`,
+    );
+    assert.equal(
+      progress.canRenderRoleGettingStarted(
+        "account-a",
+        role,
+        Boolean(ROLE_GETTING_STARTED[role]),
+        progress.getRoleGettingStartedStorageKey("account-b", role),
+      ),
+      false,
+      `${role} must not briefly show another account's progress`,
+    );
+  }
+
+  assert.equal(
+    progress.canRenderRoleGettingStarted(
+      "account-a",
+      "federation",
+      false,
+      progress.getRoleGettingStartedStorageKey("account-a", "federation"),
+    ),
+    false,
+    "roles without a guide should not render an empty guide",
+  );
+  assert.equal(
+    progress.canRenderRoleGettingStarted(
+      null,
+      "federation",
+      true,
+      progress.getRoleGettingStartedStorageKey("account-a", "federation"),
+    ),
+    false,
+    "the guide must wait until a profile is available",
+  );
+});
+
 test("invalid saved steps are discarded and unavailable storage is reported", () => {
   const storage = new MemoryStorage();
   const key = progress.getRoleGettingStartedStorageKey("account-a", "federation");
