@@ -26,6 +26,7 @@
     "test:password-recovery": "tsx --test ./tests/password-recovery.test.mjs",
     "test:api-route-access": "tsx --experimental-test-module-mocks --test ./tests/api-route-access.test.mjs",
     "test:api-session-integration": "tsx --test ./tests/api-session-integration.test.mjs",
+    "test:staff-verification-token": "tsx --experimental-test-module-mocks --test ./tests/staff-verification-token.test.mjs",
     "test:api-club-isolation": "tsx --experimental-test-module-mocks --test ./tests/api-club-isolation.test.mjs",
     "test:grade-passage-requests": "tsx --test ./tests/grade-passage-request-access.test.mjs",
     "test:pending-validation-queue": "tsx --test ./tests/pending-validation-queue.test.mjs",
