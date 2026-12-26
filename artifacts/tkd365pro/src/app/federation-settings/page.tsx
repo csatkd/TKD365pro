@@ -5,6 +5,7 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
 import { createClient } from '@/lib/supabase/client';
+import { loadRolePermissionRows, saveRolePermissionChanges } from './rolePermissionPersistence';
 import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell, FileCheck } from 'lucide-react';
 
 import OfficialDataTab from './OfficialDataTab';
@@ -406,13 +407,10 @@ function RolePermissionsTab() {
     const loadRoles = async () => {
       setLoading(true);
       setLoadError(null);
-      const { data, error } = await supabase.from('role_permissions').select('*').order('role');
-      if (cancelled) return;
-      if (error) {
-        setLoadError(error.message);
-        setRoles([]);
-      } else {
-        const loaded = (data ?? []).map((row: any): RolePermission => {
+      try {
+        const data = await loadRolePermissionRows(supabase);
+        if (cancelled) return;
+        const loaded = data.map((row): RolePermission => {
           const role = String(row.role ?? '');
           const style = ROLE_STYLES[role] ?? { color: 'text-slate-700', bgColor: 'border-slate-200 bg-slate-50' };
           return {
@@ -427,8 +425,13 @@ function RolePermissionsTab() {
         });
         setRoles(loaded);
         setExpandedRole((current) => current ?? loaded.find((role) => role.role !== 'super_admin')?.id ?? loaded[0]?.id ?? null);
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError((error as { message?: string } | null)?.message ?? String(error));
+        setRoles([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     };
     void loadRoles();
     return () => { cancelled = true; };
@@ -445,24 +448,20 @@ function RolePermissionsTab() {
   };
 
   const savePermissions = async (role: RolePermission) => {
-    const changes = Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, role.permissions[key] ?? false]));
     setSavingRole(role.id);
-    const { data, error } = await supabase
-      .from('role_permissions')
-      .update({ ...changes, updated_at: new Date().toISOString() })
-      .eq('id', role.id)
-      .select('*')
-      .single();
+    const savedPermissions = await saveRolePermissionChanges({
+      supabase,
+      roleId: role.id,
+      roleLabel: role.label,
+      permissions: role.permissions,
+      permissionKeys: PERMISSION_KEYS.map(({ key }) => key),
+      notify: addToast,
+    });
     setSavingRole(null);
-    if (error) {
-      addToast(`Erreur lors de la sauvegarde : ${error.message}`, 'error');
-      return;
-    }
-    const saved = data as Record<string, unknown>;
+    if (!savedPermissions) return;
     setRoles((current) => current.map((item) => item.id === role.id
-      ? { ...item, permissions: Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, Boolean(saved[key])])) }
+      ? { ...item, permissions: savedPermissions }
       : item));
-    addToast(`Permissions du rôle « ${role.label} » enregistrées`, 'success');
   };
 
   return (
