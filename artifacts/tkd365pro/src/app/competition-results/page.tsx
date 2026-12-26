@@ -7,7 +7,8 @@ import CompetitionWorkflowBanner from '@/components/CompetitionWorkflowBanner';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { Trophy, Medal, Star, RefreshCw, Download, Bell, BellRing, ChevronDown, Search, Minus, CheckCircle2, AlertCircle, Users, Swords, X, Send, Crown, ArrowUp, ArrowDown, Globe } from 'lucide-react';
+import ClubRecipientPreview from './ClubRecipientPreview';
+import { Building2, Trophy, Medal, Star, RefreshCw, Download, Bell, BellRing, ChevronDown, Search, Minus, CheckCircle2, AlertCircle, Users, Swords, X, Send, Crown, ArrowUp, ArrowDown, Globe } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Competition {
@@ -182,7 +183,9 @@ async function exportToPDF(competition: Competition, standings: CategoryStanding
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function CompetitionResultsPage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const isStaff = Boolean(profile && (profile.role === 'federation' || profile.role === 'ligue' || profile.isAdmin || profile.isSuperAdmin));
+  const [showRecipients, setShowRecipients] = useState(false);
   const { toasts, addToast, removeToast } = useToast();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -255,6 +258,10 @@ export default function CompetitionResultsPage() {
       setActiveComp(null);
     }
   }, [selectedComp, competitions, fetchResults]);
+
+  const refreshAfterRelink = useCallback(() => {
+    if (selectedComp) void fetchResults(selectedComp);
+  }, [selectedComp, fetchResults]);
 
   // ── Filtered standings ──────────────────────────────────────────────────────
   const filteredStandings = standings.filter((cat) => {
@@ -413,6 +420,16 @@ export default function CompetitionResultsPage() {
                     <Globe className="w-4 h-4" />
                     Porte officielle de publication
                   </Link>
+                  {isStaff && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRecipients(true)}
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-medium transition-colors"
+                    >
+                      <Building2 className="w-4 h-4" />
+                      Vérifier les destinataires clubs
+                    </button>
+                  )}
                   <button
                     onClick={prepareNotifications}
                     className="flex items-center gap-2 px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-sm font-medium transition-colors"
@@ -473,6 +490,15 @@ export default function CompetitionResultsPage() {
             )}
           </div>
         </div>
+
+        {isStaff && showRecipients && selectedComp && (
+          <ClubRecipientPreview
+            key={selectedComp}
+            competitionId={selectedComp}
+            onClose={() => setShowRecipients(false)}
+            onChanged={refreshAfterRelink}
+          />
+        )}
 
         {/* ── Stats Bar ────────────────────────────────────────────────────── */}
         {activeComp && standings.length > 0 && (
