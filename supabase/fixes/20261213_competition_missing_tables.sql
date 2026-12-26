@@ -61,7 +61,7 @@ CREATE POLICY federations_write_staff ON public.federations
 -- ligne initiale si la table est vide. Les informations sont ensuite
 -- modifiables depuis le Panneau admin › Fédération.
 INSERT INTO public.federations (name)
-SELECT 'Fédération de Taekwondo'
+SELECT 'Fédération Ivoirienne de Taekwondo'
 WHERE NOT EXISTS (SELECT 1 FROM public.federations);
 
 -- ─── 2. permission_matrix_overrides ───────────────────────────────────────────

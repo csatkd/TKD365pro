@@ -164,7 +164,7 @@ function generateCertHTML(cert: CertificateLog): string {
 .footer-brand{grid-column:2;grid-row:1;text-align:center;font-size:11px;color:#64748b;font-weight:700;white-space:nowrap;}
 .seal{grid-column:3;justify-self:end;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#1e3a5f,#2d5a8e);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;}
 </style></head><body><div class="page">
-<div class="header"><h1>🥋 Fédération de Taekwondo</h1><p>Certificat Officiel de Résultat de Compétition</p></div>
+ <div class="header"><h1>🥋 Fédération Ivoirienne de Taekwondo</h1><p>Certificat Officiel de Résultat de Compétition</p></div>
 <div class="body">
 <div class="label">Décerné à</div>
 <div class="name">${cert.athlete_name}</div>
