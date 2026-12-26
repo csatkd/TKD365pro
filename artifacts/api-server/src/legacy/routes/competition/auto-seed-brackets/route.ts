@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { logger } from '../../../../lib/logger';
 import {
+  buildLegacyKyorugiCategory,
   generateBracketData,
   groupEntriesByCategory,
   planScheduledKyorugiMatches,
@@ -138,7 +139,7 @@ export async function POST(req: NextRequest) {
 
     const { data: categories, error: categoriesError } = await supabase
       .from('competition_categories')
-      .select('id, name, comp_type, bracket_type, is_active, max_participants')
+      .select('id, name, comp_type, bracket_type, is_active, max_participants, gender, age_group, weight_min, weight_max')
       .eq('competition_id', competition_id)
       .eq('is_active', true);
 
@@ -442,6 +443,19 @@ export async function POST(req: NextRequest) {
         continue;
       }
 
+      if (!legacyKyorugiCategories.some(item =>
+        resolveLegacyKyorugiCategoryId(categoryName, [item]).categoryId,
+      )) {
+        const mirror = buildLegacyKyorugiCategory(competition_id, category);
+        const { error: mirrorError } = await supabase
+          .from('kyorugi_categories')
+          .upsert(mirror, { onConflict: 'id', ignoreDuplicates: true });
+        if (mirrorError) {
+          errors.push({ category: categoryName, error: `Impossible de créer la catégorie Kyorugi : ${mirrorError.message}` });
+          continue;
+        }
+        legacyKyorugiCategories.push({ id: mirror.id, name: mirror.name });
+      }
       const legacyCategory = resolveLegacyKyorugiCategoryId(categoryName, legacyKyorugiCategories);
       if (!legacyCategory.categoryId) {
         errors.push({ category: categoryName, error: legacyCategory.error ?? 'Catégorie Kyorugi introuvable' });

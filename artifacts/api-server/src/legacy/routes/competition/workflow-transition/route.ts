@@ -1608,6 +1608,8 @@ export async function POST(req: NextRequest) {
             headers: {
               'Content-Type': 'application/json',
               cookie: req.headers.get('cookie') ?? '',
+              // Browsers that block cookies send the session in this header instead.
+              'x-sb-token': req.headers.get('x-sb-token') ?? '',
             },
             body: JSON.stringify({ competition_id }),
           });

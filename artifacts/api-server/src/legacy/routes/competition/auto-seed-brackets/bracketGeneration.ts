@@ -29,6 +29,10 @@ export interface CompetitionCategory {
   bracket_type: string | null;
   is_active: boolean;
   max_participants?: number | null;
+  gender?: string | null;
+  age_group?: string | null;
+  weight_min?: number | string | null;
+  weight_max?: number | string | null;
 }
 
 export interface ResolvedCategoryGroup {
@@ -115,6 +119,27 @@ export function resolveLegacyKyorugiCategoryId(
     error: matches.length === 0
       ? 'Aucune catégorie Kyorugi correspondante n’existe pour enregistrer les combats'
       : 'Plusieurs catégories Kyorugi correspondent à ce nom; le rattachement des combats est ambigu',
+  };
+}
+
+/**
+ * The Kyorugi screens read categories from kyorugi_categories. Mirror an official
+ * category there under the same id, so that a retry cannot create a second copy.
+ */
+export function buildLegacyKyorugiCategory(competitionId: string, category: CompetitionCategory) {
+  const gender = normalize(category.gender);
+  return {
+    id: category.id,
+    competition_id: competitionId,
+    name: category.name,
+    gender: ['h', 'm', 'homme', 'male'].includes(gender)
+      ? 'H'
+      : ['f', 'femme', 'female'].includes(gender) ? 'F' : 'Mixte',
+    age_group: category.age_group ?? '',
+    weight_min: Number(category.weight_min ?? 0),
+    weight_max: Number(category.weight_max ?? 999),
+    format: 'individual',
+    is_active: true,
   };
 }
 

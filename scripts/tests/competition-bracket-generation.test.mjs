@@ -5,6 +5,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { shuffleForDraw } from "../../artifacts/tkd365pro/src/lib/randomDraw.ts";
 import {
+  buildLegacyKyorugiCategory,
   generateBracketData,
   planScheduledKyorugiMatches,
   resolveLegacyKyorugiCategoryId,
@@ -288,6 +289,16 @@ test("Kyorugi draw sync rejects deterministic-ID collisions and ambiguous catego
   ]).error, /ambigu/i);
 });
 
+test("a missing Kyorugi screen category is mirrored under the official category id", () => {
+  const mirror = buildLegacyKyorugiCategory("competition-1", {
+    id: "category-1", name: "Senior Femme -53kg", comp_type: "Kyorugi", bracket_type: null,
+    is_active: true, gender: "F", age_group: "Senior", weight_min: "0", weight_max: "53",
+  });
+  assert.equal(mirror.id, "category-1");
+  assert.equal(mirror.gender, "F");
+  assert.equal(mirror.weight_max, 53);
+});
+
 test("ranking archive protection serializes writes with archive transitions", () => {
   assert.match(archivedRankingMigration, /FOR SHARE/);
   assert.match(archivedRankingMigration, /BEFORE INSERT OR UPDATE OR DELETE/);
@@ -303,7 +314,7 @@ test("staff may insert scheduled unscored bouts without gaining score-write acce
   assert.match(scheduledKyorugiInsertMigration, /COALESCE\(blue_score, 0\) = 0/);
   assert.match(scheduledKyorugiInsertMigration, /winner_side IS NULL/);
   assert.match(scheduledKyorugiInsertMigration, /FOR INSERT TO authenticated/);
-  assert.match(scheduledKyorugiInsertMigration, /FOR UPDATE TO authenticated/);
+  assert.doesNotMatch(scheduledKyorugiInsertMigration, /CREATE POLICY kyorugi_matches_score_entry_(update|delete)/);
 });
 
 test("federal ranking snapshot resolves only canonical Kyorugi athlete ids", () => {
