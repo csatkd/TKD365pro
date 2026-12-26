@@ -5,6 +5,7 @@ import { Download, FileText, Users, Trophy, Medal, Printer, FileSpreadsheet, Loa
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -108,7 +109,7 @@ function downloadExcel(filename: string, title: string, headers: string[], rows:
   URL.revokeObjectURL(url);
 }
 
-function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], dateRange?: string) {
+function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], dateRange?: string): boolean {
   const tableRows = rows.map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`).join('');
   const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>${title}</title>
 <style>
@@ -127,13 +128,10 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
 <tbody>${tableRows}</tbody></table>
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`;
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
-function printAthleteCards(roster: RosterEntry[], competition: string, includeBelt: boolean) {
+function printAthleteCards(roster: RosterEntry[], competition: string, includeBelt: boolean): boolean {
   const cards = roster.map((a) => `
     <div class="card">
       <div class="card-header">
@@ -192,13 +190,10 @@ function printAthleteCards(roster: RosterEntry[], competition: string, includeBe
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`;
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
-function printPodiumCards(results: ResultEntry[], competition: string) {
+function printPodiumCards(results: ResultEntry[], competition: string): boolean {
   const medalColors: Record<string, string> = {
     '🥇': '#f59e0b',
     '🥈': '#94a3b8',
@@ -249,10 +244,7 @@ function printPodiumCards(results: ResultEntry[], competition: string) {
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`;
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
 // ─── Format Button ────────────────────────────────────────────────────────────
@@ -475,8 +467,9 @@ export default function CompetitionExportsPage() {
       const suffix = `_${filters.season.replace('-', '_')}`;
 
       const hideBelts = filters.discipline.toLowerCase() === 'kyorugi';
+      let opened = true;
       if (format === 'cards') {
-        printAthleteCards(data, compName, !hideBelts);
+        opened = printAthleteCards(data, compName, !hideBelts);
       } else {
         const headers = ['#', 'Athlète', 'Licence', 'Club', 'Ligue', 'Catégorie', 'Genre', ...(!hideBelts ? ['Ceinture'] : []), 'Statut'];
         const rows = data.map((r) => ({
@@ -487,7 +480,13 @@ export default function CompetitionExportsPage() {
         const title = `Effectif Compétition — ${compName}`;
         if (format === 'csv') downloadCSV(`effectif${suffix}.csv`, rowsToCSV(headers, rows));
         else if (format === 'excel') downloadExcel(`effectif${suffix}.xls`, title, headers, rows);
-        else downloadPDF(title, headers, rows);
+        else opened = downloadPDF(title, headers, rows);
+      }
+
+      if (!opened) {
+        setJob('roster', 'idle');
+        toastError(PRINT_BLOCKED_MESSAGE);
+        return;
       }
 
       setJob('roster', 'done');
@@ -512,8 +511,9 @@ export default function CompetitionExportsPage() {
       const compName = filters.competition || 'Compétition TKD';
       const suffix = `_${filters.season.replace('-', '_')}`;
 
+      let opened = true;
       if (format === 'cards') {
-        printPodiumCards(data, compName);
+        opened = printPodiumCards(data, compName);
       } else {
         const headers = ['Classement', 'Athlète', 'Club', 'Catégorie', 'Score', 'Discipline', 'Compétition', 'Date'];
         const rows = data.map((r) => ({
@@ -524,7 +524,13 @@ export default function CompetitionExportsPage() {
         const title = `Résultats Compétitions — ${compName}`;
         if (format === 'csv') downloadCSV(`resultats${suffix}.csv`, rowsToCSV(headers, rows));
         else if (format === 'excel') downloadExcel(`resultats${suffix}.xls`, title, headers, rows);
-        else downloadPDF(title, headers, rows);
+        else opened = downloadPDF(title, headers, rows);
+      }
+
+      if (!opened) {
+        setJob('results', 'idle');
+        toastError(PRINT_BLOCKED_MESSAGE);
+        return;
       }
 
       setJob('results', 'done');
@@ -555,6 +561,7 @@ export default function CompetitionExportsPage() {
       }));
       const title = `Classement Général des Clubs — Saison ${filters.season}`;
 
+      let opened = true;
       if (format === 'cards') {
         // Standings as printable ranking sheet
         const cardHtml = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/><title>${title}</title>
@@ -584,16 +591,19 @@ export default function CompetitionExportsPage() {
 </table>
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`;
-        const blob = new Blob([cardHtml], { type: 'text/html;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank');
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        opened = openPrintWindow(cardHtml);
       } else if (format === 'csv') {
         downloadCSV(`classement${suffix}.csv`, rowsToCSV(headers, rows));
       } else if (format === 'excel') {
         downloadExcel(`classement${suffix}.xls`, title, headers, rows);
       } else {
-        downloadPDF(title, headers, rows);
+        opened = downloadPDF(title, headers, rows);
+      }
+
+      if (!opened) {
+        setJob('standings', 'idle');
+        toastError(PRINT_BLOCKED_MESSAGE);
+        return;
       }
 
       setJob('standings', 'done');

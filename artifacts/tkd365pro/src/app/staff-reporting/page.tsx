@@ -8,6 +8,7 @@ import { runGuardedExport } from '@/lib/exportGuard';
 import { downloadCSV, rowsToCSV } from '@/lib/csv';
 
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,7 +26,7 @@ interface Filters {
 
 // ─── CSV / PDF Helpers ────────────────────────────────────────────────────────
 
-function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], dateRange?: string) {
+function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], dateRange?: string): boolean {
   const tableRows = rows
     .map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`)
     .join('');
@@ -55,10 +56,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
 function formatDateRange(from: string, to: string): string {
@@ -234,7 +232,11 @@ export default function StaffReportingPage() {
         downloadCSV(`${filename}.csv`, rowsToCSV(headers, exportRows as Record<string, unknown>[]));
         showToast(`Export CSV "${sectionLabel}" téléchargé (${exportRows.length} lignes)`, 'success');
       } else {
-        downloadPDF(`Rapport — ${sectionLabel}`, headers, exportRows as Record<string, unknown>[], dateRange || undefined);
+        if (!downloadPDF(`Rapport — ${sectionLabel}`, headers, exportRows as Record<string, unknown>[], dateRange || undefined)) {
+          setExportStatus((prev) => ({ ...prev, [activeSection]: 'idle' }));
+          showToast(PRINT_BLOCKED_MESSAGE, 'error');
+          return;
+        }
         showToast(`Rapport PDF "${sectionLabel}" ouvert pour impression (${exportRows.length} lignes)`, 'success');
       }
       setExportStatus((prev) => ({ ...prev, [activeSection]: 'done' }));

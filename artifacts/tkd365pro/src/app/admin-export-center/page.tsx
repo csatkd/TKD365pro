@@ -6,6 +6,7 @@ import { Download, Trophy, FileText, FileSpreadsheet, Loader2, CheckCircle2, Ale
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,7 +45,7 @@ function downloadCSV(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function downloadPDF(title: string, subtitle: string, headers: string[], rows: Record<string, unknown>[]) {
+function downloadPDF(title: string, subtitle: string, headers: string[], rows: Record<string, unknown>[]): boolean {
   const tableRows = rows.map((r, i) => {
     const bg = i % 2 === 0 ? '#f8fafc' : '#ffffff';
     return `<tr>${headers.map((h) => `<td style="background:${bg};">${r[h] ?? ''}</td>`).join('')}</tr>`;
@@ -82,10 +83,7 @@ function downloadPDF(title: string, subtitle: string, headers: string[], rows: R
 <script>window.onload=()=>{window.print();}<\/script>
 </body></html>`;
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
 // ─── Status Icon ──────────────────────────────────────────────────────────────
@@ -320,7 +318,11 @@ export default function AdminExportCenterPage() {
         downloadCSV(`${meta.file}-${filters.season}.csv`, rowsToCSV(headers, filtered));
         showToast(`Export CSV — ${meta.label} généré (${filtered.length} lignes)`, 'success');
       } else {
-        downloadPDF(meta.title, subtitle, headers, filtered);
+        if (!downloadPDF(meta.title, subtitle, headers, filtered)) {
+          setStatus(key, 'idle');
+          showToast(PRINT_BLOCKED_MESSAGE, 'error');
+          return;
+        }
         showToast(`Export PDF — ${meta.label} ouvert pour impression`, 'success');
       }
       setStatus(key, 'done');

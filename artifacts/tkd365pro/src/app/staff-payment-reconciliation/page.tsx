@@ -26,6 +26,7 @@ import {
   RotateCcw,
   Minus,
 } from 'lucide-react';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -89,7 +90,7 @@ function downloadCSV(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[]) {
+function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[]): boolean {
   const tableRows = rows
     .map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`)
     .join('');
@@ -119,10 +120,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
 // ─── Status Config ────────────────────────────────────────────────────────────
@@ -328,7 +326,7 @@ export default function StaffPaymentReconciliationPage() {
     if (format === 'csv') {
       downloadCSV(`paiements-inscriptions-${new Date().toISOString().slice(0, 10)}.csv`, rowsToCSV(headers, exportRows));
     } else {
-      downloadPDF('Réconciliation Paiements — Inscriptions Compétition', headers, exportRows);
+      if (!downloadPDF('Réconciliation Paiements — Inscriptions Compétition', headers, exportRows)) toastError(PRINT_BLOCKED_MESSAGE);
     }
     setTimeout(() => setExportLoading(false), 600);
   };

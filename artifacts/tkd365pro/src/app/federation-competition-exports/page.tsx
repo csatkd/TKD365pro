@@ -10,6 +10,7 @@ import { getPermissions } from '@/lib/rolePermissions';
 import { runGuardedExport } from '@/lib/exportGuard';
 import { downloadCSV, rowsToCSV } from '@/lib/csv';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,7 @@ const PARTICIPATION_HEADERS = ['Athlète', 'Licence', 'Club', 'Ligue', 'Catégor
 
 // ─── CSV / PDF Helpers ────────────────────────────────────────────────────────
 
-function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], subtitle?: string) {
+function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], subtitle?: string): boolean {
   const tableRows = rows
     .map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`)
     .join('');
@@ -117,10 +118,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
 </body>
 </html>`;
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 12000);
+  return openPrintWindow(html, 12000);
 }
 
 // ─── Tab Config ───────────────────────────────────────────────────────────────
@@ -460,7 +458,11 @@ export default function FederationCompetitionExportsPage() {
     runGuardedExport(rows, failed, (exportRows) => {
       setPdfStatus('loading');
       const subtitle = `${selectedComp?.name ?? ''} — ${selectedComp?.date ?? ''} — ${selectedComp?.location ?? ''}`;
-      downloadPDF(`${label} — ${selectedComp?.name ?? ''}`, headers, exportRows as Record<string, unknown>[], subtitle);
+      if (!downloadPDF(`${label} — ${selectedComp?.name ?? ''}`, headers, exportRows as Record<string, unknown>[], subtitle)) {
+        setPdfStatus('idle');
+        showToast(PRINT_BLOCKED_MESSAGE, 'error');
+        return;
+      }
       setPdfStatus('done');
       showToast(`Export PDF ouvert dans un nouvel onglet (${exportRows.length} lignes)`, 'success');
       setTimeout(() => setPdfStatus('idle'), 3000);
