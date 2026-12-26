@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { generateBracketData, seedParticipants } from '@workspace/api-zod';
+import { generateBracketData, resolveBracketProgression, seedParticipants } from '@workspace/api-zod';
 
 export { generateBracketData, seedParticipants };
 export type {
@@ -7,10 +7,11 @@ export type {
   BracketMatch,
   BracketSide,
   BracketType,
+  MatchOutcomeRecord,
   Participant,
   Round,
 } from '@workspace/api-zod';
-import type { BracketData, BracketType, Participant } from '@workspace/api-zod';
+import type { BracketData, BracketType, MatchOutcomeRecord, Participant } from '@workspace/api-zod';
 
 export interface ApprovedEntry {
   id: string;
@@ -148,7 +149,7 @@ function isPlaceholderName(value: string | null | undefined): boolean {
     /^(?:bye|vainqueur|perdant|winner|loser|tbd|à déterminer|a determiner)\b/i.test(value.trim());
 }
 
-function deterministicMatchId(competitionId: string, categoryId: string, matchId: string): string {
+export function deterministicKyorugiMatchId(competitionId: string, categoryId: string, matchId: string): string {
   const digest = createHash('sha1')
     .update(`tkd365-kyorugi-match|${competitionId}|${categoryId}|${matchId}`)
     .digest('hex')
@@ -158,6 +159,52 @@ function deterministicMatchId(competitionId: string, categoryId: string, matchId
   digest[16] = ((Number.parseInt(digest[16], 16) & 0x3) | 0x8).toString(16);
   const hex = digest.join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function materializeResolvedKyorugiProgression(
+  bracketData: BracketData,
+  outcomes: Record<string, MatchOutcomeRecord>,
+): { bracketData: BracketData; readyMatchIds: string[]; errors: string[] } {
+  const progression = new Map(
+    resolveBracketProgression(bracketData, outcomes).map(item => [item.match.match_id, item]),
+  );
+  const readyMatchIds: string[] = [];
+  const errors: string[] = [];
+  const rounds = bracketData.rounds.map(round => ({
+    ...round,
+    matches: round.matches.map(match => {
+      if (match.winner) return match;
+      const resolved = progression.get(match.match_id);
+      if (!resolved?.active || !resolved.ready || !resolved.red || !resolved.blue) return match;
+      if (!resolved.red.athlete_id || !resolved.blue.athlete_id) {
+        errors.push(`Le combat ${match.match_id} est prêt, mais il manque un identifiant d’athlète`);
+        return match;
+      }
+      if (resolved.red.athlete_id === resolved.blue.athlete_id) {
+        errors.push(`Le combat ${match.match_id} contient deux fois le même athlète`);
+        return match;
+      }
+      readyMatchIds.push(match.match_id);
+      return {
+        ...match,
+        red: resolved.red.name,
+        blue: resolved.blue.name,
+        red_id: resolved.red.athlete_id,
+        blue_id: resolved.blue.athlete_id,
+        red_from_match_id: undefined,
+        blue_from_match_id: undefined,
+        red_from_outcome: undefined,
+        blue_from_outcome: undefined,
+        conditional_on_match_id: undefined,
+        conditional_winner_side: undefined,
+      };
+    }),
+  }));
+  return {
+    bracketData: { ...bracketData, rounds },
+    readyMatchIds,
+    errors,
+  };
 }
 
 function matchesSamePair(
@@ -224,7 +271,7 @@ export function planScheduledKyorugiMatches(
         continue;
       }
 
-      const id = deterministicMatchId(competitionId, categoryId, match.match_id);
+      const id = deterministicKyorugiMatchId(competitionId, categoryId, match.match_id);
       if (plannedIds.has(id)) {
         errors.push(`L’identifiant de combat ${match.match_id} apparaît plusieurs fois dans le tirage`);
         continue;

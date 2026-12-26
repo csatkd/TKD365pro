@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import { shuffleForDraw } from "../../artifacts/tkd365pro/src/lib/randomDraw.ts";
 import {
   buildLegacyKyorugiCategory,
+  deterministicKyorugiMatchId,
   generateBracketData,
+  materializeResolvedKyorugiProgression,
   planScheduledKyorugiMatches,
   resolveLegacyKyorugiCategoryId,
   seedParticipants,
@@ -197,10 +199,12 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(drawPage, /double_elimination: .*supported: true/);
   assert.match(autoDistributeRoute, /progression_pending/);
   assert.match(autoDistributeRoute, /slot_status: 'cancelled'/);
-  assert.match(autoAdvanceRoute, /advanceDoubleElimination/);
+  assert.match(autoAdvanceRoute, /advanceGeneratedBracket/);
   assert.match(autoAdvanceRoute, /resolveBracketProgression/);
+  assert.match(autoAdvanceRoute, /materializeResolvedKyorugiProgression/);
+  assert.match(autoAdvanceRoute, /planScheduledKyorugiMatches/);
   assert.match(autoAdvanceRoute, /Le score doit être enregistré et le créneau clôturé/);
-  assert.match(scoringPage, /advanceDoubleEliminationSlot/);
+  assert.match(scoringPage, /advanceKyorugiBracketSlot/);
   assert.match(routeTable, /path: '\/competition\/auto-advance-bracket', mod: r3, policy: 'score_entry'/);
   assert.doesNotMatch(drawPage, /Ali Hassan|Club Olympique|function generateParticipants/);
   assert.match(drawPage, /\/api\/competition\/auto-seed-brackets/);
@@ -297,6 +301,201 @@ test("a missing Kyorugi screen category is mirrored under the official category 
   assert.equal(mirror.id, "category-1");
   assert.equal(mirror.gender, "F");
   assert.equal(mirror.weight_max, 53);
+});
+
+test("a single-elimination next bout stays unresolved until both source fights finish", () => {
+  const participants = Array.from({ length: 4 }, (_, index) => ({
+    id: `entry-${index + 1}`,
+    athlete_id: `athlete-${index + 1}`,
+    name: `Athlete ${index + 1}`,
+    club: "",
+  }));
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const firstRoundMatches = bracket.rounds[0].matches;
+  const oneOutcome = {
+    [firstRoundMatches[0].match_id]: {
+      winner_side: "red",
+      red_name: firstRoundMatches[0].red,
+      blue_name: firstRoundMatches[0].blue,
+      red_id: firstRoundMatches[0].red_id,
+      blue_id: firstRoundMatches[0].blue_id,
+    },
+  };
+  const materialized = materializeResolvedKyorugiProgression(bracket, oneOutcome);
+  const finalMatch = materialized.bracketData.rounds.at(-1).matches[0];
+
+  assert.equal(materialized.errors.length, 0);
+  assert.equal(materialized.readyMatchIds.includes(finalMatch.match_id), false);
+  assert.equal(finalMatch.red_id, undefined);
+  assert.equal(finalMatch.blue_id, undefined);
+});
+
+test("the next single-elimination bout receives both verified winner IDs", () => {
+  const participants = Array.from({ length: 4 }, (_, index) => ({
+    id: `entry-${index + 1}`,
+    athlete_id: `athlete-${index + 1}`,
+    name: `Athlete ${index + 1}`,
+    club: "",
+  }));
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const outcomes = Object.fromEntries(bracket.rounds[0].matches.map((match, index) => [
+    match.match_id,
+    {
+      winner_side: index === 0 ? "red" : "blue",
+      red_name: match.red,
+      blue_name: match.blue,
+      red_id: match.red_id,
+      blue_id: match.blue_id,
+    },
+  ]));
+  const materialized = materializeResolvedKyorugiProgression(bracket, outcomes);
+  const finalMatch = materialized.bracketData.rounds.at(-1).matches[0];
+  const expectedWinners = bracket.rounds[0].matches.map((match, index) =>
+    index === 0 ? match.red_id : match.blue_id,
+  );
+
+  assert.equal(materialized.errors.length, 0);
+  assert.deepEqual([finalMatch.red_id, finalMatch.blue_id].sort(), expectedWinners.sort());
+  assert.ok(materialized.readyMatchIds.includes(finalMatch.match_id));
+});
+
+test("a BYE winner advances without creating a BYE bout", () => {
+  const participants = Array.from({ length: 3 }, (_, index) => ({
+    id: `entry-${index + 1}`,
+    athlete_id: `athlete-${index + 1}`,
+    name: `Athlete ${index + 1}`,
+    club: "",
+  }));
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const firstRoundMatches = bracket.rounds[0].matches;
+  const bye = firstRoundMatches.find(match => match.winner);
+  const actualFight = firstRoundMatches.find(match => !match.winner);
+  const outcomes = {
+    [bye.match_id]: {
+      winner_side: bye.winner,
+      red_name: bye.red,
+      blue_name: bye.blue,
+      red_id: bye.red_id ?? null,
+      blue_id: bye.blue_id ?? null,
+    },
+    [actualFight.match_id]: {
+      winner_side: "red",
+      red_name: actualFight.red,
+      blue_name: actualFight.blue,
+      red_id: actualFight.red_id,
+      blue_id: actualFight.blue_id,
+    },
+  };
+  const materialized = materializeResolvedKyorugiProgression(bracket, outcomes);
+  const nextMatch = materialized.bracketData.rounds.at(-1).matches[0];
+  const byeWinnerId = bye.winner === "red" ? bye.red_id : bye.blue_id;
+
+  assert.equal(materialized.errors.length, 0);
+  assert.ok([nextMatch.red_id, nextMatch.blue_id].includes(byeWinnerId));
+  assert.equal(materialized.readyMatchIds.includes(bye.match_id), false);
+});
+
+test("a double-elimination reset activates only after the lower-bracket finalist wins", () => {
+  const bracket = {
+    bracket_type: "double_elimination",
+    participants: [
+      { id: "entry-a", athlete_id: "athlete-a", name: "Athlete A", club: "" },
+      { id: "entry-b", athlete_id: "athlete-b", name: "Athlete B", club: "" },
+      { id: "entry-c", athlete_id: "athlete-c", name: "Athlete C", club: "" },
+      { id: "entry-d", athlete_id: "athlete-d", name: "Athlete D", club: "" },
+    ],
+    rounds: [{
+      round_number: 1,
+      round_name: "Finale",
+      matches: [
+        { match_id: "w1", position: 1, red: "Athlete A", blue: "Athlete B", red_id: "athlete-a", blue_id: "athlete-b", winner: null },
+        { match_id: "l1", position: 2, red: "Athlete C", blue: "Athlete D", red_id: "athlete-c", blue_id: "athlete-d", winner: null },
+        { match_id: "gf", position: 3, red: "Vainqueur w1", blue: "Vainqueur l1", red_from_match_id: "w1", blue_from_match_id: "l1", winner: null },
+        { match_id: "reset", position: 4, red: "Vainqueur gf", blue: "Perdant gf", red_from_match_id: "gf", red_from_outcome: "winner", blue_from_match_id: "gf", blue_from_outcome: "loser", conditional_on_match_id: "gf", conditional_winner_side: "blue", winner: null },
+      ],
+    }],
+  };
+  const baseOutcomes = {
+    w1: { winner_side: "red", red_name: "Athlete A", blue_name: "Athlete B", red_id: "athlete-a", blue_id: "athlete-b" },
+    l1: { winner_side: "red", red_name: "Athlete C", blue_name: "Athlete D", red_id: "athlete-c", blue_id: "athlete-d" },
+  };
+  const gf = { winner_side: "red", red_name: "Athlete A", blue_name: "Athlete C", red_id: "athlete-a", blue_id: "athlete-c" };
+  const inactive = materializeResolvedKyorugiProgression(bracket, { ...baseOutcomes, gf });
+  const active = materializeResolvedKyorugiProgression(bracket, {
+    ...baseOutcomes,
+    gf: { ...gf, winner_side: "blue" },
+  });
+
+  assert.equal(inactive.readyMatchIds.includes("reset"), false);
+  assert.equal(active.readyMatchIds.includes("reset"), true);
+  assert.deepEqual(
+    [active.bracketData.rounds[0].matches[3].red_id, active.bracketData.rounds[0].matches[3].blue_id].sort(),
+    ["athlete-a", "athlete-c"],
+  );
+});
+
+test("a newly resolved Kyorugi bout gets a scheduled record without duplicating earlier fights", () => {
+  const participants = Array.from({ length: 4 }, (_, index) => ({
+    id: `entry-${index + 1}`,
+    athlete_id: `athlete-${index + 1}`,
+    name: `Athlete ${index + 1}`,
+    club: `Club ${index + 1}`,
+  }));
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const initial = planScheduledKyorugiMatches(bracket, "competition-3", "category-3", [], 1);
+  const outcomes = Object.fromEntries(bracket.rounds[0].matches.map((match, index) => [
+    match.match_id,
+    {
+      winner_side: index === 0 ? "red" : "blue",
+      red_name: match.red,
+      blue_name: match.blue,
+      red_id: match.red_id,
+      blue_id: match.blue_id,
+    },
+  ]));
+  const materialized = materializeResolvedKyorugiProgression(bracket, outcomes);
+  const next = planScheduledKyorugiMatches(
+    materialized.bracketData,
+    "competition-3",
+    "category-3",
+    initial.matches,
+    initial.nextMatchNumber,
+  );
+  const finalMatch = bracket.rounds.at(-1).matches[0];
+
+  assert.equal(initial.matches.length, 2);
+  assert.equal(next.matches.length, 1);
+  assert.equal(next.matches[0].bracket_match_id, finalMatch.match_id);
+  assert.equal(next.matches[0].match_status, "scheduled");
+  assert.equal(next.matches[0].id, deterministicKyorugiMatchId("competition-3", "category-3", finalMatch.match_id));
+  assert.equal(next.reused, 2);
+});
+
+test("replaying results preserves the scores on an already completed bout", () => {
+  const participants = [
+    { id: "entry-a", athlete_id: "athlete-a", name: "Athlete A", club: "" },
+    { id: "entry-b", athlete_id: "athlete-b", name: "Athlete B", club: "" },
+  ];
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const first = planScheduledKyorugiMatches(bracket, "competition-4", "category-4", [], 1);
+  const completed = first.matches.map(match => ({
+    ...match,
+    red_score: 12,
+    blue_score: 4,
+    winner_side: "red",
+    match_status: "completed",
+  }));
+  const retry = planScheduledKyorugiMatches(
+    bracket,
+    "competition-4",
+    "category-4",
+    completed,
+    first.nextMatchNumber,
+  );
+
+  assert.equal(retry.matches.length, 0);
+  assert.equal(retry.reused, 1);
+  assert.equal(completed[0].red_score, 12);
 });
 
 test("ranking archive protection serializes writes with archive transitions", () => {
