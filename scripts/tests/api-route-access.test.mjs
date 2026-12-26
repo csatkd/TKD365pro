@@ -126,7 +126,6 @@ const EXPECTED_ROUTE_POLICIES = {
   "POST /competition/auto-distribute-tatami": "staff",
   "POST /competition/auto-publish": "staff",
   "POST /competition/auto-seed-brackets": "staff",
-  "POST /competition/sync-kyorugi-progression": "score_entry",
   "GET /competition/compute-club-rankings": "authenticated",
   "POST /competition/compute-club-rankings": "staff",
   "GET /competition/compute-federal-rankings": "authenticated",

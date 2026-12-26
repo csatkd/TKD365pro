@@ -59,9 +59,6 @@ export interface ExistingKyorugiMatch {
   blue_athlete_id: string | null;
   red_score: number | null;
   blue_score: number | null;
-  red_penalties?: number | null;
-  blue_penalties?: number | null;
-  duration_secs?: number | null;
   winner_side: string | null;
   win_method: string | null;
   match_status: string | null;
@@ -151,7 +148,7 @@ function isPlaceholderName(value: string | null | undefined): boolean {
     /^(?:bye|vainqueur|perdant|winner|loser|tbd|à déterminer|a determiner)\b/i.test(value.trim());
 }
 
-export function deterministicMatchId(competitionId: string, categoryId: string, matchId: string): string {
+function deterministicMatchId(competitionId: string, categoryId: string, matchId: string): string {
   const digest = createHash('sha1')
     .update(`tkd365-kyorugi-match|${competitionId}|${categoryId}|${matchId}`)
     .digest('hex')

@@ -2,7 +2,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { Swords, Plus, Trophy, Clock, CheckCircle2, X, Save, RefreshCw, Award, Play, Grid3X3, Pencil, Trash2 } from 'lucide-react';
-import { syncKyorugiProgression } from '@/lib/syncKyorugiProgression';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
@@ -173,11 +172,7 @@ export default function KyorugiManagePage() {
     const matchError = matchResult.error;
     setSaving(false);
     if (matchError) addToast({ type: 'error', message: matchError.message });
-    else {
-      addToast({ type: 'success', message: 'Combat sauvegardé' });
-      setEditingMatch(null);
-      fetchData();
-    }
+    else { addToast({ type: 'success', message: 'Combat sauvegardé' }); setEditingMatch(null); fetchData(); }
   };
 
   const updateMatchScore = async () => {
@@ -196,13 +191,7 @@ export default function KyorugiManagePage() {
     }).eq('id', scoringMatch.id);
     setSaving(false);
     if (error) addToast({ type: 'error', message: error.message });
-    else {
-      addToast({ type: 'success', message: 'Score mis à jour' });
-      const warning = await syncKyorugiProgression(scoringMatch.competition_id);
-      if (warning) addToast({ type: 'error', message: warning });
-      setScoringMatch(null);
-      fetchData();
-    }
+    else { addToast({ type: 'success', message: 'Score mis à jour' }); setScoringMatch(null); fetchData(); }
   };
 
   const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all bg-white';

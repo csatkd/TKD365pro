@@ -4,7 +4,6 @@ import TopBar from '@/components/TopBar';
 import { Trophy, Swords, Crown, Medal, RefreshCw, CheckCircle2, Filter, Users, ArrowRight, Edit3, Save, X, AlertCircle, Play } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { syncKyorugiProgression } from '@/lib/syncKyorugiProgression';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type MatchStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
@@ -550,7 +549,6 @@ export default function LiveBracketViewPage() {
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const [editingMatch, setEditingMatch] = useState<BracketMatch | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [progressionWarning, setProgressionWarning] = useState('');
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
 
   const role = profile?.role || '';
@@ -641,11 +639,7 @@ export default function LiveBracketViewPage() {
     if (error) throw error;
     setMatches(prev => prev.map(m => m.id === editingMatch.id ? { ...m, ...updated } : m));
     setLastSync(new Date());
-    const warning = selectedComp
-      ? await syncKyorugiProgression(selectedComp.id)
-      : null;
-    setProgressionWarning(warning ?? '');
-  }, [editingMatch, selectedComp, supabase]);
+  }, [editingMatch, supabase]);
 
   // Derived data
   const allBrackets = groupByWeightClass(matches);
@@ -659,11 +653,6 @@ export default function LiveBracketViewPage() {
   return (
     <div className="min-h-screen bg-slate-50">
       <TopBar />
-      {progressionWarning && (
-        <div role="alert" className="mx-auto mt-4 max-w-screen-2xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {progressionWarning}
-        </div>
-      )}
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6">
 
         {/* Page header */}

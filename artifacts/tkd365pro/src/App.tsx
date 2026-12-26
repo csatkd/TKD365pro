@@ -8,9 +8,7 @@ import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
 import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import CountryLocalityDatalist from '@/components/CountryLocalityDatalist';
 import RouteGuard from '@/components/RouteGuard';
-import BeltLoader from '@/components/BeltLoader';
 import NotFound from '@/app/not-found';
-import { ToastAnnouncer } from '@/components/ui/Toast';
 
 const queryClient = new QueryClient();
 
@@ -27,7 +25,7 @@ const routes = Object.entries(pageModules)
 function PageFallback() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
-      <BeltLoader label="Chargement de la page…" size={144} />
+      <div className="h-10 w-10 rounded-full border-4 border-primary-200 border-t-primary animate-spin" />
     </div>
   );
 }
@@ -89,7 +87,6 @@ function App() {
         </ClientProviders>
         <PWAInstallPrompt />
         <ServiceWorkerRegistration />
-        <ToastAnnouncer />
       </WouterRouter>
     </QueryClientProvider>
   );

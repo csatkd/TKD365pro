@@ -2,7 +2,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { syncKyorugiProgression } from '@/lib/syncKyorugiProgression';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
@@ -137,10 +136,6 @@ function ResultForm({ pairing, canEdit, onSaved, onError, onSuccess }: ResultFor
     setBusy(false);
     if (error) { onError(error.message); return; }
     onSuccess('Résultat enregistré');
-    if (pairing.competition_id) {
-      const warning = await syncKyorugiProgression(pairing.competition_id);
-      if (warning) onError(warning);
-    }
     onSaved();
   };
 

@@ -50,7 +50,7 @@ async function advanceDoubleEliminationSlot(
   winner: BoutWinner,
   competitionId: string,
 ): Promise<string | null> {
-  if (!slot.match_id || (winner !== 'red' && winner !== 'blue')) {
+  if (!slot.notes?.toLowerCase().includes('double élimination') || (winner !== 'red' && winner !== 'blue')) {
     return null;
   }
 
@@ -72,10 +72,7 @@ async function advanceDoubleEliminationSlot(
         }),
       });
       const result = await response.json().catch(() => null);
-      if (response.ok && result?.progression_warnings?.length) {
-        return `Le résultat est enregistré. Tour suivant à vérifier : ${result.progression_warnings.join(' ; ')}`;
-      }
-      if (response.ok && result?.success) return null;
+      if (response.ok && result?.success && result?.advanced) return null;
       lastError = result?.error || result?.message || 'Le tableau n’a pas avancé après l’enregistrement du score.';
       if (response.status < 500 && response.status !== 409) return lastError;
     } catch {

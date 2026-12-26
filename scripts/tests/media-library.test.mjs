@@ -223,9 +223,6 @@ const emptyMessage = (page) => page.getByText("Aucun média disponible.");
 const card = (page, name) => page.getByRole("button", { name: `Supprimer ${name}`, exact: true });
 const thumbnail = (page, name) => page.getByRole("img", { name, exact: true });
 const loadErrorAlert = (page) => page.getByRole("alert").filter({ hasText: "Impossible de charger la médiathèque." });
-// The text inside the visible toast; the screen-reader announcer repeats it elsewhere.
-const toast = (page, text) =>
-  page.getByRole("button", { name: "Fermer la notification" }).locator("..").getByText(text);
 
 /** The thumbnail must really load, not merely carry a src attribute. */
 async function assertThumbnailLoads(page, name) {
@@ -277,7 +274,7 @@ test("an uploaded file is stored and still listed after a page reload", { timeou
   const storage = createStorage();
   await withLibrary(storage, async (page) => {
     await upload(page, "affiche finale.png");
-    await toast(page, "Fichier ajouté à la médiathèque.").waitFor();
+    await page.getByText("Fichier ajouté à la médiathèque.").waitFor();
 
     assert.equal(storage.objects.size, 1);
     const [[key, object]] = storage.objects;
@@ -296,7 +293,7 @@ test("a failed upload reports the error and stores nothing", { timeout: 60_000 }
   storage.fail.upload = "Import refusé (test)";
   await withLibrary(storage, async (page) => {
     await upload(page, "affiche.png");
-    await toast(page, "Import refusé (test)").waitFor();
+    await page.getByText("Import refusé (test)").waitFor();
     assert.equal(storage.objects.size, 0);
     assert.equal(await page.getByText("Fichier ajouté à la médiathèque.").count(), 0);
   });
@@ -307,7 +304,7 @@ test("deleting a file removes the stored object, also after reload", { timeout: 
   await withLibrary(storage, async (page) => {
     page.on("dialog", (dialog) => dialog.accept());
     await card(page, "podium.png").click();
-    await toast(page, "Fichier supprimé de la médiathèque.").waitFor();
+    await page.getByText("Fichier supprimé de la médiathèque.").waitFor();
     assert.deepEqual([...storage.objects.keys()], [`${FOLDER}/tatami.png`]);
 
     await page.reload();
@@ -323,7 +320,7 @@ test("a failed delete reports the error and keeps the file", { timeout: 60_000 }
   await withLibrary(storage, async (page) => {
     page.on("dialog", (dialog) => dialog.accept());
     await card(page, "podium.png").click();
-    await toast(page, "Suppression refusée (test)").waitFor();
+    await page.getByText("Suppression refusée (test)").waitFor();
     assert.equal(storage.objects.size, 1);
     assert.equal(await card(page, "podium.png").count(), 1);
     assert.equal(await page.getByText("Fichier supprimé de la médiathèque.").count(), 0);

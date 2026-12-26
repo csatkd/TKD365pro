@@ -1,7 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
-import { syncKyorugiProgression } from '@/lib/syncKyorugiProgression';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
@@ -405,8 +404,6 @@ export default function RefereeCompetitionHubPage() {
       .eq('id', state.matchId);
     if (error) { toastError('Erreur lors de la sauvegarde'); return; }
     toastSuccess('Score enregistré ✓');
-    const warning = await syncKyorugiProgression(selectedCompId);
-    if (warning) toastError(warning);
     setScoreModal(null);
     await fetchMatches();
   };

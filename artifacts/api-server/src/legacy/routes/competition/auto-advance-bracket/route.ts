@@ -3,7 +3,6 @@
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { resolveBracketProgression } from '@workspace/api-zod';
-import { syncKyorugiProgression } from '../sync-kyorugi-progression/sync';
 
 function isResolvedName(name: string | null | undefined): boolean {
   return Boolean(name?.trim()) &&
@@ -359,8 +358,9 @@ async function advanceDoubleElimination(
  * }
  */
 
-async function advanceBracket(req: NextRequest, body: any) {
+export async function POST(req: NextRequest) {
   try {
+    const body = await req.json();
     const {
       competition_id,
       bout_id,
@@ -578,30 +578,4 @@ async function advanceBracket(req: NextRequest, body: any) {
     console.error('[auto-advance-bracket] Error:', message);
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
-}
-
-export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({})) as { competition_id?: string };
-  const response = await advanceBracket(req, body);
-  if (response.ok) {
-    // A tatami result also creates the next bout shown on the Kyorugi screens.
-    try {
-      const progression = await syncKyorugiProgression(await createClient(), body.competition_id);
-      if (progression.warnings.length) {
-        console.warn('[auto-advance-bracket] Kyorugi progression:', progression.warnings.join(' ; '));
-        return NextResponse.json({
-          ...(await response.json()),
-          progression_warnings: progression.warnings,
-        }, { status: response.status });
-      }
-    } catch (err) {
-      const warning = err instanceof Error ? err.message : 'Synchronisation du tour suivant impossible';
-      console.error('[auto-advance-bracket] Kyorugi progression failed:', warning);
-      return NextResponse.json({
-        ...(await response.json()),
-        progression_warnings: [warning],
-      }, { status: response.status });
-    }
-  }
-  return response;
 }

@@ -31,35 +31,6 @@ interface ToastContainerProps {
 
 let containerSeq = 0;
 
-const TYPE_LABELS: Record<ToastType, string> = {
-  success: 'Succès',
-  error: 'Erreur',
-  warning: 'Avertissement',
-  info: 'Information',
-};
-
-/**
- * Screen-reader announcements for every toast. Mount once, at the app root:
- * live regions must already be in the page when a message is added to them,
- * which the visible containers (per page, removed when empty) cannot guarantee.
- */
-export function ToastAnnouncer() {
-  const toasts = useSyncExternalStore(subscribe, getToastSnapshot, getServerToastSnapshot);
-  const isUrgent = (toast: ToastMessage) => toast.type === 'error' || toast.type === 'warning';
-  const messages = (urgent: boolean) =>
-    toasts
-      .filter((toast) => isUrgent(toast) === urgent)
-      .map((toast) => <p key={toast.id}>{`${TYPE_LABELS[toast.type]} : ${toast.message}`}</p>);
-
-  // aria-atomic="false": only the new message is read, not the ones already there.
-  return (
-    <div className="sr-only">
-      <div role="status" aria-atomic="false">{messages(false)}</div>
-      <div role="alert" aria-atomic="false">{messages(true)}</div>
-    </div>
-  );
-}
-
 function ToastItem({ toast, onRemove }: { toast: ToastMessage; onRemove: (id: string) => void }) {
   useEffect(() => {
     const timer = setTimeout(() => onRemove(toast.id), 4000);
@@ -96,13 +67,10 @@ function ToastItem({ toast, onRemove }: { toast: ToastMessage; onRemove: (id: st
 
   return (
     <div className={`flex items-start gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-500 animate-fade-in max-w-sm w-full ${styles}`}>
-      <StatusIcon size={16} aria-hidden="true" className={`${iconColor} shrink-0 mt-0.5`} />
-      <span className="flex-1 leading-snug">
-        <span className="sr-only">{TYPE_LABELS[toast.type]} : </span>
-        {toast.message}
-      </span>
-      <button type="button" aria-label="Fermer la notification" onClick={() => onRemove(toast.id)} className={`p-0.5 rounded transition-colors shrink-0 ${btnHover}`}>
-        <X size={13} aria-hidden="true" />
+      <StatusIcon size={16} className={`${iconColor} shrink-0 mt-0.5`} />
+      <span className="flex-1 leading-snug">{toast.message}</span>
+      <button onClick={() => onRemove(toast.id)} className={`p-0.5 rounded transition-colors shrink-0 ${btnHover}`}>
+        <X size={13} />
       </button>
     </div>
   );
