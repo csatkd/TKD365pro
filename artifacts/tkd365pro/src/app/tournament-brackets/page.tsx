@@ -8,6 +8,7 @@ import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { runGuardedExport } from '@/lib/exportGuard';
 import { useMultiRealtimeSync } from '@/hooks/useRealtimeSync';
+import { syncKyorugiProgression } from '@/lib/syncKyorugiProgression';
 import { createClient } from '@/lib/supabase/client';
 import { shuffleForDraw } from '@/lib/randomDraw';
 
@@ -618,6 +619,8 @@ export default function TournamentBracketsPage() {
     }) : prev);
     setLastUpdated(new Date());
     addToast({ type: 'success', message: 'Résultat enregistré et confirmé par la base de données.' });
+    const warning = await syncKyorugiProgression(selectedCategory.competition_id!);
+    if (warning) addToast({ type: 'error', message: warning });
     return true;
   }, [selectedCategory.id, selectedCategory.competition_id, isSuperAdmin, supabase, addToast]);
 

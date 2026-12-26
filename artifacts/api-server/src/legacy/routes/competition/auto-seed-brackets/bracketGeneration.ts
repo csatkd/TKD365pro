@@ -148,7 +148,7 @@ function isPlaceholderName(value: string | null | undefined): boolean {
     /^(?:bye|vainqueur|perdant|winner|loser|tbd|à déterminer|a determiner)\b/i.test(value.trim());
 }
 
-function deterministicMatchId(competitionId: string, categoryId: string, matchId: string): string {
+export function deterministicMatchId(competitionId: string, categoryId: string, matchId: string): string {
   const digest = createHash('sha1')
     .update(`tkd365-kyorugi-match|${competitionId}|${categoryId}|${matchId}`)
     .digest('hex')

@@ -11,6 +11,7 @@ import * as r5 from './routes/competition/auto-close-registrations/route';
 import * as r6 from './routes/competition/auto-distribute-tatami/route';
 import * as r7 from './routes/competition/auto-publish/route';
 import * as r8 from './routes/competition/auto-seed-brackets/route';
+import * as r40 from './routes/competition/sync-kyorugi-progression/route';
 import * as r9 from './routes/competition/compute-club-rankings/route';
 import * as r10 from './routes/competition/compute-federal-rankings/route';
 import * as r11 from './routes/competition/workflow-step-notify/route';
@@ -61,6 +62,7 @@ export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/competition/auto-distribute-tatami', mod: r6, policy: 'staff' },
   { path: '/competition/auto-publish', mod: r7, policy: 'staff' },
   { path: '/competition/auto-seed-brackets', mod: r8, policy: 'staff' },
+  { path: '/competition/sync-kyorugi-progression', mod: r40, policy: 'score_entry' },
   { path: '/competition/compute-club-rankings', mod: r9, policy: { GET: 'authenticated', POST: 'staff' } },
   { path: '/competition/compute-federal-rankings', mod: r10, policy: { GET: 'authenticated', POST: 'staff' } },
   { path: '/competition/workflow-step-notify', mod: r11, policy: 'staff' },
