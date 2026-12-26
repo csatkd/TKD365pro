@@ -119,7 +119,9 @@ export default function ClubRecipientPreview({ competitionId, onClose, onChanged
                         <li key={athlete.resultId} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-sm">
                           <span>{athlete.athleteName} <span className="text-slate-500">— {athlete.categoryName}</span></span>
                           {!preview.editable ? null : athlete.linkedByProfile ? (
-                            <span className="text-xs text-slate-500">Club issu du profil de l’athlète</span>
+                            <Link href="/federation-record-linking" className="text-xs text-blue-700 underline">
+                              Corriger le rattachement officiel du profil
+                            </Link>
                           ) : (
                             <span className="flex flex-col gap-1">
                               {athlete.candidates && athlete.candidates.length > 0 && (

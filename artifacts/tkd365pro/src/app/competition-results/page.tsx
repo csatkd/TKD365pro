@@ -183,7 +183,7 @@ async function exportToPDF(competition: Competition, standings: CategoryStanding
 // ─── Main Component ───────────────────────────────────────────────────────────
 export default function CompetitionResultsPage() {
   const supabase = createClient();
-  const { user, profile } = useAuth();
+  const { profile } = useAuth();
   const isStaff = Boolean(profile && (profile.role === 'federation' || profile.role === 'ligue' || profile.isAdmin || profile.isSuperAdmin));
   const [showRecipients, setShowRecipients] = useState(false);
   const { toasts, addToast, removeToast } = useToast();
