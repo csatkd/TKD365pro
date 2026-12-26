@@ -14,6 +14,7 @@ export const PROTECTED_ROUTES = [
   '/activity-log',
   '/settings',
   '/staff-admin',
+  '/validation-centralisee',
   '/staff-reporting',
   '/staff-audit-changes',
   '/staff-channel',
@@ -235,6 +236,7 @@ export const PROTECTED_ROUTES = [
 ];
 
 export const COACH_ALLOWED_PREFIXES = [
+  '/validation-centralisee',
   '/passage-grades',
   '/coach-athlete-pool',
   '/coach-athlete-results',
