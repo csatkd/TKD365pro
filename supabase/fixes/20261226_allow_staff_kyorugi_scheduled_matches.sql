@@ -1,6 +1,6 @@
 -- Allow competition staff to create scheduled, zero-score Kyorugi bouts.
 -- Referees and super-administrators retain the existing score-write path.
--- Apply to production only after explicit user authorization.
+-- Applied to production on 2026-12-26 with explicit user authorization.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
