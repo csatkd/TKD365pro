@@ -5,6 +5,7 @@ import { Trophy, Users, Shield, Download, Filter, FileText, FileSpreadsheet, Che
 import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { runGuardedExport } from '@/lib/exportGuard';
+import { downloadCSV, rowsToCSV } from '@/lib/csv';
 
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 
@@ -23,30 +24,6 @@ interface Filters {
 }
 
 // ─── CSV / PDF Helpers ────────────────────────────────────────────────────────
-
-function escapeCSV(val: unknown): string {
-  const str = val == null ? '' : String(val);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
-function rowsToCSV(headers: string[], rows: Record<string, unknown>[]): string {
-  const head = headers.map(escapeCSV).join(',');
-  const body = rows.map((r) => headers.map((h) => escapeCSV(r[h])).join(',')).join('\n');
-  return `${head}\n${body}`;
-}
-
-function downloadCSV(filename: string, content: string) {
-  const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[], dateRange?: string) {
   const tableRows = rows

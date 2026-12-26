@@ -5,6 +5,7 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { createClient } from '@/lib/supabase/client';
 import { runGuardedExport } from '@/lib/exportGuard';
+import { downloadCSV, rowsToCSV } from '@/lib/csv';
 
 import { Download, FileText, FileSpreadsheet, Filter, Search, Trophy, Users, ClipboardList, Loader2, CheckCircle2, AlertCircle, Eye, RefreshCw, Calendar, SlidersHorizontal, Table2, FileDown, Shield,  } from 'lucide-react';
 
@@ -71,27 +72,7 @@ interface Filters {
   status: string;
 }
 
-// ─── CSV Helpers ──────────────────────────────────────────────────────────────
-
-function toCSV(rows: Record<string, unknown>[]): string {
-  if (!rows.length) return '';
-  const headers = Object.keys(rows[0]);
-  const escape = (v: unknown) => {
-    const s = String(v ?? '');
-    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [headers.join(','), ...rows.map((r) => headers.map((h) => escape(r[h])).join(','))].join('\n');
-}
-
-function downloadCSV(content: string, filename: string) {
-  const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+// ─── PDF Helpers ──────────────────────────────────────────────────────────────
 
 function downloadPDF(title: string, headers: string[], rows: string[][], filename: string) {
   const now = new Date().toLocaleDateString('fr-FR');
@@ -290,7 +271,7 @@ export default function AdminDataExportPage() {
           'Date': r.date, 'Rang': r.rank, 'Score': r.score, 'Médaille': r.medal,
         }));
         if (format === 'csv') {
-          downloadCSV(toCSV(rows), `resultats_competitions_${Date.now()}.csv`);
+          downloadCSV(`resultats_competitions_${Date.now()}.csv`, rowsToCSV(Object.keys(rows[0]), rows));
         } else {
           const headers = Object.keys(rows[0]);
           downloadPDF('Résultats des Compétitions', headers, rows.map((r) => Object.values(r).map(String)), `resultats_competitions_${Date.now()}.pdf`);
@@ -303,7 +284,7 @@ export default function AdminDataExportPage() {
           'Médailles': String(r.medals), 'Points': String(r.points), 'Statut': r.status,
         }));
         if (format === 'csv') {
-          downloadCSV(toCSV(rows), `dossiers_athletes_${Date.now()}.csv`);
+          downloadCSV(`dossiers_athletes_${Date.now()}.csv`, rowsToCSV(Object.keys(rows[0]), rows));
         } else {
           const headers = Object.keys(rows[0]);
           downloadPDF('Dossiers des Athlètes', headers, rows.map((r) => Object.values(r).map(String)), `dossiers_athletes_${Date.now()}.pdf`);
@@ -315,7 +296,7 @@ export default function AdminDataExportPage() {
           'Paiement': r.payment_status, 'Approbation': r.approval_status, 'Catégorie poids': r.weight_class,
         }));
         if (format === 'csv') {
-          downloadCSV(toCSV(rows), `inscriptions_${Date.now()}.csv`);
+          downloadCSV(`inscriptions_${Date.now()}.csv`, rowsToCSV(Object.keys(rows[0]), rows));
         } else {
           const headers = Object.keys(rows[0]);
           downloadPDF('Données d\'Inscription', headers, rows.map((r) => Object.values(r).map(String)), `inscriptions_${Date.now()}.pdf`);
