@@ -1,7 +1,7 @@
 - [Next.js → Vite port](nextjs-port.md) — compat-module approach, scoped typecheck.
 - [Supabase schema drift](supabase-schema-drift.md) — pages queried wrong columns/enums/tables; live schema wins; how to audit; DB fixes go in supabase/fixes/.
 - [Supabase environment identity](supabase-environment-identity.md) — verify sanitized endpoint identity before SQL writes; dev and production secret names may target the same database.
-- [Production-first workflow](production-workflow.md) — target the published app and production Supabase, but confirm each live deployment or database write.
+- [Production-only workflow](production-workflow.md) — use production only; ignore development, and confirm each deployment or database write.
 - [QR access at weigh-ins](weigh-in-qr-access.md) — only federation and league roles may identify athletes by QR during weigh-ins.
 - [pnpm audit fix side effects](pnpm-audit-fix.md) — review workspace YAML after audit fixes because pnpm may normalize keys and remove comments.
 - [Tatami scheduling bridge](tatami-scheduling-bridge.md) — generated brackets use nullable legacy links; slot UUIDs keep score retries idempotent.
