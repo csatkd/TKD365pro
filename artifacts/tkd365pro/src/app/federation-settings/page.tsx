@@ -6,6 +6,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
 import { createClient } from '@/lib/supabase/client';
 import { loadRolePermissionRows, saveRolePermissionChanges } from './rolePermissionPersistence';
+import {
+  deleteCompetitionTemplate,
+  duplicateCompetitionTemplate,
+  loadCompetitionTemplates,
+  runCompetitionTemplateMutation,
+  saveCompetitionTemplate,
+  type CompetitionTemplate,
+  type CompetitionTemplateForm,
+} from './competitionTemplatePersistence';
 import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell, FileCheck } from 'lucide-react';
 
 import OfficialDataTab from './OfficialDataTab';
@@ -36,25 +45,6 @@ interface RolePermission {
   bgColor: string;
   description: string;
   permissions: Record<string, boolean>;
-}
-
-interface CompetitionTemplate {
-  id: string;
-  name: string;
-  description: string | null;
-  comp_type: string;
-  level: string | null;
-  location: string | null;
-  city: string | null;
-  venue: string | null;
-  organizer: string | null;
-  capacity: number | null;
-  tatami_count: number | null;
-  require_medical_cert: boolean;
-  require_licence: boolean;
-  registration_duration_days: number | null;
-  is_active: boolean;
-  created_at: string;
 }
 
 interface SystemSetting {
@@ -106,8 +96,6 @@ const ROLE_STYLES: Record<string, { color: string; bgColor: string }> = {
   maitre: { color: 'text-rose-700', bgColor: 'border-rose-200 bg-rose-50' },
   athlete: { color: 'text-green-700', bgColor: 'border-green-200 bg-green-50' },
 };
-
-type CompetitionTemplateForm = Omit<CompetitionTemplate, 'id' | 'created_at'>;
 
 const EMPTY_COMPETITION_TEMPLATE: CompetitionTemplateForm = {
   name: '',
@@ -577,12 +565,12 @@ function CompetitionTemplatesTab() {
   const loadTemplates = async () => {
     setLoading(true);
     setLoadError(null);
-    const { data, error } = await supabase.from('competition_templates').select('*').order('created_at', { ascending: false });
+    const { data, error } = await loadCompetitionTemplates(supabase);
     if (error) {
       setLoadError(error.message);
       setTemplates([]);
     } else {
-      setTemplates((data ?? []) as CompetitionTemplate[]);
+      setTemplates(data ?? []);
     }
     setLoading(false);
   };
@@ -592,13 +580,13 @@ function CompetitionTemplatesTab() {
     const fetchTemplates = async () => {
       setLoading(true);
       setLoadError(null);
-      const { data, error } = await supabase.from('competition_templates').select('*').order('created_at', { ascending: false });
+      const { data, error } = await loadCompetitionTemplates(supabase);
       if (cancelled) return;
       if (error) {
         setLoadError(error.message);
         setTemplates([]);
       } else {
-        setTemplates((data ?? []) as CompetitionTemplate[]);
+        setTemplates(data ?? []);
       }
       setLoading(false);
     };
@@ -662,58 +650,51 @@ function CompetitionTemplatesTab() {
       registration_duration_days: form.registration_duration_days,
       is_active: form.is_active,
     };
-    const result = editingTemplate
-      ? await supabase.from('competition_templates').update(payload).eq('id', editingTemplate.id).select('*').single()
-      : await supabase.from('competition_templates').insert(payload).select('*').single();
+    const saved = await runCompetitionTemplateMutation({
+      supabase,
+      mutate: () => saveCompetitionTemplate(supabase, editingTemplate?.id ?? null, payload),
+      successMessage: editingTemplate ? 'Modèle mis à jour.' : 'Modèle créé.',
+      errorPrefix: 'Erreur lors de l’enregistrement :',
+      onTemplatesLoaded: (rows, error) => {
+        setTemplates(rows);
+        setLoadError(error);
+      },
+      notify: addToast,
+    });
     setSaving(false);
-    if (result.error) {
-      addToast(`Erreur lors de l’enregistrement : ${result.error.message}`, 'error');
-      return;
-    }
-    const saved = result.data as CompetitionTemplate;
-    setTemplates((current) => editingTemplate
-      ? current.map((template) => template.id === saved.id ? saved : template)
-      : [saved, ...current]);
+    if (!saved) return;
     setShowEditor(false);
-    addToast(editingTemplate ? 'Modèle mis à jour.' : 'Modèle créé.', 'success');
   };
 
   const duplicateTemplate = async (template: CompetitionTemplate) => {
     setSaving(true);
-    const { data, error } = await supabase.from('competition_templates').insert({
-      name: `${template.name} (copie)`,
-      description: template.description,
-      comp_type: template.comp_type,
-      level: template.level,
-      location: template.location,
-      city: template.city,
-      venue: template.venue,
-      organizer: template.organizer,
-      capacity: template.capacity,
-      tatami_count: template.tatami_count,
-      require_medical_cert: template.require_medical_cert,
-      require_licence: template.require_licence,
-      registration_duration_days: template.registration_duration_days,
-      is_active: template.is_active,
-    }).select('*').single();
+    await runCompetitionTemplateMutation({
+      supabase,
+      mutate: () => duplicateCompetitionTemplate(supabase, template),
+      successMessage: 'Modèle dupliqué.',
+      errorPrefix: 'Erreur lors de la duplication :',
+      onTemplatesLoaded: (rows, error) => {
+        setTemplates(rows);
+        setLoadError(error);
+      },
+      notify: addToast,
+    });
     setSaving(false);
-    if (error) {
-      addToast(`Erreur lors de la duplication : ${error.message}`, 'error');
-      return;
-    }
-    setTemplates((current) => [data as CompetitionTemplate, ...current]);
-    addToast('Modèle dupliqué.', 'success');
   };
 
   const deleteTemplate = async (template: CompetitionTemplate) => {
     if (!window.confirm(`Supprimer le modèle « ${template.name} » ?`)) return;
-    const { error } = await supabase.from('competition_templates').delete().eq('id', template.id);
-    if (error) {
-      addToast(`Erreur lors de la suppression : ${error.message}`, 'error');
-      return;
-    }
-    setTemplates((current) => current.filter((item) => item.id !== template.id));
-    addToast('Modèle supprimé.', 'success');
+    await runCompetitionTemplateMutation({
+      supabase,
+      mutate: () => deleteCompetitionTemplate(supabase, template.id),
+      successMessage: 'Modèle supprimé.',
+      errorPrefix: 'Erreur lors de la suppression :',
+      onTemplatesLoaded: (rows, error) => {
+        setTemplates(rows);
+        setLoadError(error);
+      },
+      notify: addToast,
+    });
   };
 
   return (
