@@ -9,6 +9,7 @@ import PWAInstallPrompt from '@/components/PWAInstallPrompt';
 import CountryLocalityDatalist from '@/components/CountryLocalityDatalist';
 import RouteGuard from '@/components/RouteGuard';
 import NotFound from '@/app/not-found';
+import { ToastAnnouncer } from '@/components/ui/Toast';
 
 const queryClient = new QueryClient();
 
@@ -87,6 +88,7 @@ function App() {
         </ClientProviders>
         <PWAInstallPrompt />
         <ServiceWorkerRegistration />
+        <ToastAnnouncer />
       </WouterRouter>
     </QueryClientProvider>
   );
