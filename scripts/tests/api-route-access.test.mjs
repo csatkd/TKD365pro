@@ -109,6 +109,61 @@ const ALLOWED_ROLES_BY_POLICY = {
   staff_or_coach: [...STAFF_ROLES, "club", "coach", "maitre"],
 };
 
+// Reviewed access policy of every API handler. Kept separate from routeTable.ts on
+// purpose: the role matrix above cannot detect a route moved to a weaker policy.
+// Update an entry only when the access change is intentional.
+const EXPECTED_ROUTE_POLICIES = {
+  "POST /auth/password-recovery": "public",
+  "POST /ai/chat-completion": "authenticated",
+  "POST /bracket/validate-result": "staff_or_referee",
+  "POST /coach/send-renewal-reminder": "staff_or_coach",
+  "POST /competition/auto-advance-bracket": "score_entry",
+  "GET /competition/auto-advance-status": "staff",
+  "POST /competition/auto-advance-status": "staff",
+  "PATCH /competition/auto-advance-status": "staff",
+  "GET /competition/auto-close-registrations": "staff_or_cron",
+  "POST /competition/auto-close-registrations": "staff_or_cron",
+  "POST /competition/auto-distribute-tatami": "staff",
+  "POST /competition/auto-publish": "staff",
+  "POST /competition/auto-seed-brackets": "staff",
+  "GET /competition/compute-club-rankings": "authenticated",
+  "POST /competition/compute-club-rankings": "staff",
+  "GET /competition/compute-federal-rankings": "authenticated",
+  "POST /competition/compute-federal-rankings": "staff",
+  "POST /competition/workflow-step-notify": "staff",
+  "POST /competition/workflow-transition": "staff",
+  "POST /competition/score-conflict-archive": "score_entry",
+  "POST /email/athlete-approval": "staff",
+  "POST /email/belt-exam-invitation": "staff_or_maitre",
+  "POST /email/belt-exam-results": "staff_or_maitre",
+  "POST /email/competition-certificates": "staff",
+  "POST /email/competition-notification": "staff",
+  "POST /email/competition-phase-transition": "staff",
+  "POST /email/competition-registration-reminders": "staff_or_cron",
+  "GET /email/competition-reminders-cron": "staff_or_cron",
+  "POST /email/competition-update": "staff",
+  "POST /email/enrollment-confirmed": "staff_or_club",
+  "POST /email/event-assignment": "staff",
+  "POST /email/exam-approval-certificates": "staff",
+  "GET /email/expiry-notifications": "staff_or_cron",
+  "POST /email/expiry-notifications": "staff_or_cron",
+  "POST /email/invoice-notification": "staff_or_club",
+  "POST /email/kyorugi-registration-review": "staff",
+  "GET /email/license-expiry-cron": "staff_or_cron",
+  "POST /email/license-generated": "staff",
+  "POST /email/match-result": "staff_or_referee",
+  "POST /email/payment-approved": "staff",
+  "POST /email/registration-welcome": "authenticated",
+  "POST /email/signup-welcome": "authenticated",
+  "POST /email/stage-certificate": "staff_or_coach",
+  "POST /email/tatami-assignment": "staff",
+  "POST /email/test": "staff",
+  "GET /pss/webhook": "public",
+  "POST /pss/webhook": "pss_webhook",
+  "POST /staff/confirm-verification": "public_token",
+  "POST /staff/send-verification": "staff",
+};
+
 let handlerCallCount = 0;
 
 function discoverDiskRoutePaths() {
@@ -234,6 +289,20 @@ test("API route policies reject unauthorized roles and allow authorized access",
     );
     assert.ok(archiveRoute, "score conflict archive route must be registered");
     assert.equal(resolvePolicy(archiveRoute.policy, "POST"), "score_entry");
+  });
+
+  await t.test("every handler keeps its reviewed access policy", () => {
+    const actual = {};
+    for (const route of legacyRoutes) {
+      for (const method of getRouteMethods(route)) {
+        actual[`${method} ${route.path}`] = resolvePolicy(route.policy, method);
+      }
+    }
+    assert.deepEqual(
+      actual,
+      EXPECTED_ROUTE_POLICIES,
+      "route access changed: review it, then update EXPECTED_ROUTE_POLICIES",
+    );
   });
 
   await t.test("every registered handler has a valid policy and anonymous requests get 401", async () => {

@@ -24,6 +24,10 @@ args = "supabase-queries"
 task = "workflow.run"
 args = "supabase-role-access"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "api-route-access"
+
 [[workflows.workflow]]
 name = "supabase-queries"
 author = "agent"
@@ -42,6 +46,17 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "pnpm --filter @workspace/scripts run check:supabase-role-access"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[workflows.workflow]]
+name = "api-route-access"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "pnpm --filter @workspace/scripts run test:api-route-access"
 
 [workflows.workflow.metadata]
 isValidation = true
