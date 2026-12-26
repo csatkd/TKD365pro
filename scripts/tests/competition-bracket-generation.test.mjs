@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { shuffleForDraw } from "../../artifacts/tkd365pro/src/lib/randomDraw.ts";
 import {
   generateBracketData,
+  planScheduledKyorugiMatches,
+  resolveLegacyKyorugiCategoryId,
   seedParticipants,
 } from "../../artifacts/api-server/src/legacy/routes/competition/auto-seed-brackets/bracketGeneration.ts";
 import { resolveBracketProgression } from "../../lib/api-zod/src/bracket-engine.ts";
@@ -43,6 +45,10 @@ const archivedRankingMigration = readFileSync(
 );
 const federalSnapshotMigration = readFileSync(
   path.join(root, "supabase/fixes/20261223_fix_federal_ranking_snapshot_registration_ids.sql"),
+  "utf8",
+);
+const scheduledKyorugiInsertMigration = readFileSync(
+  path.join(root, "supabase/fixes/20261226_allow_staff_kyorugi_scheduled_matches.sql"),
   "utf8",
 );
 
@@ -184,7 +190,8 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(autoSeedRoute, /\.from\('competition_workflow_states'\)/);
   assert.match(autoSeedRoute, /\.from\('competition_public_entries'\)/);
   assert.match(autoSeedRoute, /\.is\('bracket_data', null\)/);
-  assert.match(autoSeedRoute, /write\.error\.code === '23505'/);
+  assert.match(autoSeedRoute, /write\.error\?\.code === '23505'/);
+  assert.match(autoSeedRoute, /\.from\('kyorugi_matches'\)[\s\S]*?\.upsert\(rowsToInsert, \{ onConflict: 'id', ignoreDuplicates: true \}\)/);
   assert.match(autoSeedRoute, /'double_elimination'/);
   assert.match(drawPage, /double_elimination: .*supported: true/);
   assert.match(autoDistributeRoute, /progression_pending/);
@@ -198,11 +205,105 @@ test("official draw uses approved registrations and real athlete profiles, not d
   assert.match(drawPage, /\/api\/competition\/auto-seed-brackets/);
 });
 
+test("Kyorugi draw sync creates only resolved athlete pairings and safely reuses them", () => {
+  const participants = Array.from({ length: 3 }, (_, index) => ({
+    id: `entry-${index + 1}`,
+    athlete_id: `athlete-${index + 1}`,
+    name: `Athlete ${index + 1}`,
+    club: `Club ${index + 1}`,
+  }));
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const firstPlan = planScheduledKyorugiMatches(bracket, "competition-1", "legacy-category-1", [], 1);
+
+  assert.equal(firstPlan.errors.length, 0);
+  assert.equal(firstPlan.matches.length, 1, "only the known first-round pairing becomes a match");
+  assert.equal(firstPlan.skippedByes, 1, "the bye is not stored as a real bout");
+  assert.equal(firstPlan.skippedUnresolved, 1, "the next round waits for its athletes");
+  assert.equal(firstPlan.matches[0].match_status, "scheduled");
+  const readyPair = bracket.rounds.flatMap(round => round.matches).find(match =>
+    match.red_id && match.blue_id && !match.red_from_match_id && !match.blue_from_match_id && !match.winner,
+  );
+  assert.deepEqual(
+    [firstPlan.matches[0].red_athlete_id, firstPlan.matches[0].blue_athlete_id].sort(),
+    [readyPair.red_id, readyPair.blue_id].sort(),
+  );
+  assert.match(firstPlan.matches[0].id, /^[0-9a-f]{8}-[0-9a-f-]{27}$/i);
+
+  const existingRows = firstPlan.matches.map(({ bracket_match_id: _bracketMatchId, ...row }) => row);
+  const retryPlan = planScheduledKyorugiMatches(
+    bracket,
+    "competition-1",
+    "legacy-category-1",
+    existingRows,
+    firstPlan.nextMatchNumber,
+  );
+  assert.equal(retryPlan.matches.length, 0, "rerunning the same draw does not duplicate the bout");
+  assert.equal(retryPlan.reused, 1);
+
+  const scoredExisting = existingRows.map(row => ({
+    ...row,
+    match_status: "completed",
+    red_score: 8,
+    blue_score: 3,
+    winner_side: "red",
+  }));
+  const scoredRetry = planScheduledKyorugiMatches(
+    bracket,
+    "competition-1",
+    "legacy-category-1",
+    scoredExisting,
+    firstPlan.nextMatchNumber,
+  );
+  assert.equal(scoredRetry.matches.length, 0, "an existing result is never replaced");
+  assert.equal(scoredRetry.errors.length, 0);
+});
+
+test("Kyorugi draw sync rejects deterministic-ID collisions and ambiguous category links", () => {
+  const participants = [
+    { id: "entry-1", athlete_id: "athlete-1", name: "Athlete 1", club: "" },
+    { id: "entry-2", athlete_id: "athlete-2", name: "Athlete 2", club: "" },
+  ];
+  const bracket = generateBracketData(participants, "single_elimination", () => 0.5);
+  const firstPlan = planScheduledKyorugiMatches(bracket, "competition-2", "legacy-category-2", [], 1);
+  const collision = {
+    ...firstPlan.matches[0],
+    red_athlete_id: "different-athlete",
+  };
+  const collisionPlan = planScheduledKyorugiMatches(
+    bracket,
+    "competition-2",
+    "legacy-category-2",
+    [collision],
+    2,
+  );
+
+  assert.equal(collisionPlan.matches.length, 0);
+  assert.match(collisionPlan.errors.join(" "), /aucune donnée n’a été remplacée/i);
+  assert.deepEqual(resolveLegacyKyorugiCategoryId("Cadets -44kg", [
+    { id: "legacy-1", name: "cadets -44kg" },
+  ]), { categoryId: "legacy-1", error: null });
+  assert.match(resolveLegacyKyorugiCategoryId("Cadets -44kg", [
+    { id: "legacy-1", name: "Cadets -44kg" },
+    { id: "legacy-2", name: "Cadets -44kg" },
+  ]).error, /ambigu/i);
+});
+
 test("ranking archive protection serializes writes with archive transitions", () => {
   assert.match(archivedRankingMigration, /FOR SHARE/);
   assert.match(archivedRankingMigration, /BEFORE INSERT OR UPDATE OR DELETE/);
   assert.match(archivedRankingMigration, /phase = 'archived'/);
   assert.match(archivedRankingMigration, /AS RESTRICTIVE/);
+});
+
+test("staff may insert scheduled unscored bouts without gaining score-write access", () => {
+  assert.match(scheduledKyorugiInsertMigration, /public\.can_enter_match_scores\(\)/);
+  assert.match(scheduledKyorugiInsertMigration, /public\.is_staff_user\(\)/);
+  assert.match(scheduledKyorugiInsertMigration, /match_status IN \('pending', 'scheduled'\)/);
+  assert.match(scheduledKyorugiInsertMigration, /COALESCE\(red_score, 0\) = 0/);
+  assert.match(scheduledKyorugiInsertMigration, /COALESCE\(blue_score, 0\) = 0/);
+  assert.match(scheduledKyorugiInsertMigration, /winner_side IS NULL/);
+  assert.match(scheduledKyorugiInsertMigration, /FOR INSERT TO authenticated/);
+  assert.match(scheduledKyorugiInsertMigration, /FOR UPDATE TO authenticated/);
 });
 
 test("federal ranking snapshot resolves only canonical Kyorugi athlete ids", () => {

@@ -6,8 +6,11 @@ import { logger } from '../../../../lib/logger';
 import {
   generateBracketData,
   groupEntriesByCategory,
+  planScheduledKyorugiMatches,
+  resolveLegacyKyorugiCategoryId,
   type BracketType,
   type CompetitionCategory,
+  type ExistingKyorugiMatch,
   type Participant,
 } from './bracketGeneration';
 
@@ -232,7 +235,7 @@ export async function POST(req: NextRequest) {
 
     const { data: existingBrackets, error: existingError } = await supabase
       .from('competition_brackets')
-      .select('id, category_name, bracket_data, publication_status, red_score, blue_score, winner_side')
+      .select('id, category_name, bracket_type, bracket_data, publication_status, red_score, blue_score, winner_side')
       .eq('competition_id', competition_id);
 
     if (existingError) {
@@ -247,120 +250,257 @@ export async function POST(req: NextRequest) {
     );
     const generated: Array<{ category_id: string; category: string; participants_count: number; bracket_type: string }> = [];
     const skipped: string[] = [];
+    const isKyorugiGroup = (group: { category: CompetitionCategory; entries: Array<{ competition_type?: string | null; discipline?: string | null }> }) => {
+      const normalizeDiscipline = (value: string | null | undefined) => (value ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+      return normalizeDiscipline(group.category.comp_type) === 'kyorugi' ||
+        group.entries.some(entry =>
+          normalizeDiscipline(entry.discipline || entry.competition_type) === 'kyorugi',
+        );
+    };
+    const kyorugiGroups = groups.filter(isKyorugiGroup);
+    let legacyKyorugiCategories: Array<{ id: string; name: string }> = [];
+    let existingKyorugiMatches: ExistingKyorugiMatch[] = [];
+    let nextKyorugiMatchNumber = 1;
+
+    if (kyorugiGroups.length > 0) {
+      const [legacyCategoriesResult, existingMatchesResult] = await Promise.all([
+        supabase
+          .from('kyorugi_categories')
+          .select('id, name')
+          .eq('competition_id', competition_id),
+        supabase
+          .from('kyorugi_matches')
+          .select('id, category_id, round_name, match_number, red_athlete_id, blue_athlete_id, red_score, blue_score, winner_side, win_method, match_status')
+          .eq('competition_id', competition_id),
+      ]);
+      if (legacyCategoriesResult.error || existingMatchesResult.error) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Impossible de préparer les combats Kyorugi : ${
+              legacyCategoriesResult.error?.message ?? existingMatchesResult.error?.message
+            }`,
+          },
+          { status: 500 },
+        );
+      }
+      legacyKyorugiCategories = legacyCategoriesResult.data ?? [];
+      existingKyorugiMatches = (existingMatchesResult.data ?? []) as ExistingKyorugiMatch[];
+      nextKyorugiMatchNumber = Math.max(
+        0,
+        ...existingKyorugiMatches.map(match => Number(match.match_number) || 0),
+      ) + 1;
+    }
+
+    let matchesCreated = 0;
+    let matchesReused = 0;
 
     for (const { category, entries: categoryEntries } of groups) {
       const categoryName = category.name;
       const existing = existingByCategory.get(categoryName);
-
-      if (
-        existing?.bracket_data ||
+      const protectedExistingBracket =
         (existing?.publication_status != null && existing.publication_status !== 'draft') ||
         existing?.red_score != null ||
         existing?.blue_score != null ||
-        existing?.winner_side != null
-      ) {
+        existing?.winner_side != null;
+      let bracketData = existing?.bracket_data ?? null;
+      let bracketId = existing?.id ?? null;
+      let bracketType = (existing?.bracket_type || requestedBracketType || category.bracket_type || 'single_elimination') as BracketType;
+
+      if (bracketData && (!Array.isArray(bracketData.rounds) || !Array.isArray(bracketData.participants))) {
+        errors.push({ category: categoryName, error: 'Le tableau existant ne contient pas une structure exploitable' });
+        continue;
+      }
+      if (bracketData) {
+        bracketType = bracketData.bracket_type || bracketType;
+        skipped.push(categoryName);
+      } else if (protectedExistingBracket) {
         skipped.push(categoryName);
         continue;
-      }
-
-      const participants: Participant[] = [];
-      let missingAthlete = false;
-      for (const entry of categoryEntries) {
-        const profile = athleteMap.get(entry.athlete_id);
-        if (!profile?.name) {
-          missingAthlete = true;
-          break;
+      } else {
+        const participants: Participant[] = [];
+        let missingAthlete = false;
+        for (const entry of categoryEntries) {
+          const profile = athleteMap.get(entry.athlete_id);
+          if (!profile?.name) {
+            missingAthlete = true;
+            break;
+          }
+          participants.push({
+            id: entry.id,
+            athlete_id: entry.athlete_id,
+            name: profile.name,
+            club: profile.club,
+          });
         }
-        participants.push({
-          id: entry.id,
-          athlete_id: entry.athlete_id,
-          name: profile.name,
-          club: profile.club,
-        });
-      }
 
-      if (missingAthlete) {
-        errors.push({
-          category: categoryName,
-          error: 'Au moins un athlète approuvé n’a pas de profil nominatif lisible',
-        });
-        continue;
-      }
-      if (participants.length < 2) {
-        errors.push({ category: categoryName, error: 'Moins de 2 athlètes approuvés' });
-        continue;
-      }
-      if (category.max_participants && participants.length > category.max_participants) {
-        errors.push({
-          category: categoryName,
-          error: `${participants.length} athlètes approuvés dépassent le maximum de ${category.max_participants}`,
-        });
-        continue;
-      }
+        if (missingAthlete) {
+          errors.push({
+            category: categoryName,
+            error: 'Au moins un athlète approuvé n’a pas de profil nominatif lisible',
+          });
+          continue;
+        }
+        if (participants.length < 2) {
+          errors.push({ category: categoryName, error: 'Moins de 2 athlètes approuvés' });
+          continue;
+        }
+        if (category.max_participants && participants.length > category.max_participants) {
+          errors.push({
+            category: categoryName,
+            error: `${participants.length} athlètes approuvés dépassent le maximum de ${category.max_participants}`,
+          });
+          continue;
+        }
 
-      const bracketType = (requestedBracketType || category.bracket_type || 'single_elimination') as BracketType;
-      let bracketData;
-      try {
-        bracketData = generateBracketData(participants, bracketType);
-      } catch (error) {
-        errors.push({
-          category: categoryName,
-          error: error instanceof Error ? error.message : 'Format de tableau non pris en charge',
-        });
-        continue;
-      }
+        bracketType = (requestedBracketType || category.bracket_type || 'single_elimination') as BracketType;
+        try {
+          bracketData = generateBracketData(participants, bracketType);
+        } catch (error) {
+          errors.push({
+            category: categoryName,
+            error: error instanceof Error ? error.message : 'Format de tableau non pris en charge',
+          });
+          continue;
+        }
 
-      const payload = {
-        competition_id,
-        category_name: categoryName,
-        bracket_type: bracketType,
-        bracket_data: bracketData,
-        participants_count: participants.length,
-        is_generated: true,
-        generated_at: new Date().toISOString(),
-        generated_by: user.id,
-        auto_seeded: true,
-        seeded_from_phase: 'closed',
-        publication_status: 'draft',
-        notes: `Tirage Fisher–Yates depuis ${participants.length} inscriptions approuvées`,
-      };
+        const payload = {
+          competition_id,
+          category_name: categoryName,
+          bracket_type: bracketType,
+          bracket_data: bracketData,
+          participants_count: participants.length,
+          is_generated: true,
+          generated_at: new Date().toISOString(),
+          generated_by: user.id,
+          auto_seeded: true,
+          seeded_from_phase: 'closed',
+          publication_status: 'draft',
+          notes: `Tirage Fisher–Yates depuis ${participants.length} inscriptions approuvées`,
+        };
 
-      const write = existing
-        ? await (async () => {
-            let update = supabase
-              .from('competition_brackets')
-              .update(payload)
-              .eq('id', existing.id)
-              .is('bracket_data', null)
-              .is('red_score', null)
-              .is('blue_score', null)
-              .is('winner_side', null)
-              .is('approval_request_id', null);
-            update = existing.publication_status === 'draft'
-              ? update.eq('publication_status', 'draft')
-              : update.is('publication_status', null);
-            return update.select('id').maybeSingle();
-          })()
-        : await supabase.from('competition_brackets').insert(payload).select('id').maybeSingle();
-      if (write.error) {
-        if (write.error.code === '23505') {
+        const write = existing
+          ? await (async () => {
+              let update = supabase
+                .from('competition_brackets')
+                .update(payload)
+                .eq('id', existing.id)
+                .is('bracket_data', null)
+                .is('red_score', null)
+                .is('blue_score', null)
+                .is('winner_side', null)
+                .is('approval_request_id', null);
+              update = existing.publication_status === 'draft'
+                ? update.eq('publication_status', 'draft')
+                : update.is('publication_status', null);
+              return update.select('id').maybeSingle();
+            })()
+          : await supabase.from('competition_brackets').insert(payload).select('id').maybeSingle();
+        if (write.error && write.error.code !== '23505') {
+          errors.push({ category: categoryName, error: write.error.message });
+          continue;
+        }
+        if (write.data?.id) {
+          bracketId = write.data.id;
+          generated.push({
+            category_id: category.id,
+            category: categoryName,
+            participants_count: participants.length,
+            bracket_type: bracketType,
+          });
+        } else if (write.error?.code === '23505' || !write.error) {
+          const { data: latestBracket, error: latestBracketError } = await supabase
+            .from('competition_brackets')
+            .select('id, bracket_type, bracket_data')
+            .eq('competition_id', competition_id)
+            .eq('category_name', categoryName)
+            .maybeSingle();
+          if (latestBracketError || !latestBracket?.bracket_data) {
+            skipped.push(categoryName);
+            if (latestBracketError) {
+              errors.push({ category: categoryName, error: `Impossible de relire le tableau créé en parallèle : ${latestBracketError.message}` });
+            }
+            continue;
+          }
+          bracketData = latestBracket.bracket_data;
+          bracketId = latestBracket.id;
+          bracketType = latestBracket.bracket_type || bracketType;
+          skipped.push(categoryName);
+        } else {
           skipped.push(categoryName);
           continue;
         }
-        errors.push({ category: categoryName, error: write.error.message });
-        continue;
       }
-      if (!write.data) {
-        skipped.push(categoryName);
+
+      if (!isKyorugiGroup({ category, entries: categoryEntries })) continue;
+      if (!bracketData || !bracketId) {
+        errors.push({ category: categoryName, error: 'Le tableau ne peut pas être rattaché à des combats Kyorugi' });
         continue;
       }
 
-      generated.push({
-        category_id: category.id,
-        category: categoryName,
-        participants_count: participants.length,
-        bracket_type: bracketType,
+      const legacyCategory = resolveLegacyKyorugiCategoryId(categoryName, legacyKyorugiCategories);
+      if (!legacyCategory.categoryId) {
+        errors.push({ category: categoryName, error: legacyCategory.error ?? 'Catégorie Kyorugi introuvable' });
+        continue;
+      }
+
+      const plan = planScheduledKyorugiMatches(
+        bracketData,
+        competition_id,
+        legacyCategory.categoryId,
+        existingKyorugiMatches,
+        nextKyorugiMatchNumber,
+      );
+      matchesReused += plan.reused;
+      if (plan.errors.length > 0) {
+        errors.push({ category: categoryName, error: plan.errors.join(' ; ') });
+        continue;
+      }
+      if (plan.matches.length === 0) continue;
+
+      const rowsToInsert = plan.matches.map(({ bracket_match_id: _bracketMatchId, ...row }) => row);
+      const { data: insertedMatches, error: matchWriteError } = await supabase
+        .from('kyorugi_matches')
+        .upsert(rowsToInsert, { onConflict: 'id', ignoreDuplicates: true })
+        .select('id');
+      if (matchWriteError) {
+        errors.push({ category: categoryName, error: `Impossible d’enregistrer les combats planifiés : ${matchWriteError.message}` });
+        continue;
+      }
+
+      const plannedIds = plan.matches.map(match => match.id);
+      const { data: persistedMatches, error: persistedReadError } = await supabase
+        .from('kyorugi_matches')
+        .select('id, category_id, round_name, red_athlete_id, blue_athlete_id')
+        .eq('competition_id', competition_id)
+        .in('id', plannedIds);
+      const persistedById = new Map((persistedMatches ?? []).map(match => [match.id, match]));
+      const mismatch = plan.matches.find(match => {
+        const persisted = persistedById.get(match.id);
+        return !persisted ||
+          persisted.category_id !== match.category_id ||
+          persisted.round_name !== match.round_name ||
+          persisted.red_athlete_id !== match.red_athlete_id ||
+          persisted.blue_athlete_id !== match.blue_athlete_id;
       });
+      if (persistedReadError || mismatch) {
+        errors.push({
+          category: categoryName,
+          error: persistedReadError
+            ? `Impossible de confirmer les combats enregistrés : ${persistedReadError.message}`
+            : `Le combat ${mismatch?.bracket_match_id} a été enregistré avec des données différentes; aucune donnée existante n’a été remplacée`,
+        });
+        continue;
+      }
+
+      matchesCreated += insertedMatches?.length ?? 0;
+      matchesReused += plan.matches.length - (insertedMatches?.length ?? 0);
+      nextKyorugiMatchNumber = plan.nextMatchNumber;
+      existingKyorugiMatches = [...existingKyorugiMatches, ...plan.matches];
     }
 
     // The workflow transition writes the lifecycle audit. Category-specific
@@ -372,11 +512,13 @@ export async function POST(req: NextRequest) {
         to_step: 'draws',
         transitioned_by: user.id,
         transitioned_at: new Date().toISOString(),
-        notes: `Auto-génération : ${generated.length} catégorie(s), ${skipped.length} déjà existante(s), ${errors.length} erreur(s)`,
+        notes: `Auto-génération : ${generated.length} catégorie(s), ${matchesCreated} combat(s) créé(s), ${skipped.length} catégorie(s) déjà existante(s), ${errors.length} erreur(s)`,
         prerequisites_checked: {},
         metadata: {
           auto_seeded: true,
           generated_categories: generated.map(item => item.category),
+          created_kyorugi_matches: matchesCreated,
+          reused_kyorugi_matches: matchesReused,
           skipped_categories: skipped,
           error_categories: errors.map(item => item.category),
           user_email: user.email ?? '',
@@ -389,7 +531,9 @@ export async function POST(req: NextRequest) {
       generated,
       skipped,
       errors,
-      message: `${generated.length} tableau(x) généré(s) depuis les inscriptions approuvées`,
+      matches_created: matchesCreated,
+      matches_reused: matchesReused,
+      message: `${generated.length} tableau(x) généré(s), ${matchesCreated} combat(s) Kyorugi créé(s) et ${matchesReused} réutilisé(s)`,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Erreur interne du serveur';
