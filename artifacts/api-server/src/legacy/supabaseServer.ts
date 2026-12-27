@@ -49,7 +49,9 @@ async function defaultCreateClient(explicitBearerToken?: string | null) {
       : {}),
     cookies: {
       getAll() {
-        return cookies;
+        // An explicit validated Bearer identity must never inherit another
+        // account's cookie session. Cookie-only requests retain existing behavior.
+        return explicitBearerToken && bearerToken ? [] : cookies;
       },
       setAll() {
         // API responses don't write auth cookies; the browser client owns the session.

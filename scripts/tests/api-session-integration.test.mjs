@@ -144,6 +144,7 @@ test('real router and Supabase SSR client accept valid cookie, x-sb-token and Be
   const restoreRoutes = [
     overrideRoute('/competition/auto-advance-bracket', 'POST'),
     overrideRoute('/competition/auto-advance-status', 'POST'),
+    overrideRoute('/pss/webhook', 'POST'),
   ];
   globalThis.fetch = async (input, init) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -256,6 +257,30 @@ test('real router and Supabase SSR client accept valid cookie, x-sb-token and Be
       tokens.bearerFederation,
     );
     await expectStatus(scoreRoute, { authorization: 'Bearer malformed' }, 401, null);
+  });
+
+  await t.test('PSS explicit Bearer identity wins over a competing cookie and cannot fall back', async () => {
+    const pssRoute = '/pss/webhook';
+    const refereeCookie = `${cookieName}=${makeSessionCookie(tokens.cookieReferee)}`;
+    const athleteCookie = `${cookieName}=${makeSessionCookie(tokens.cookieAthlete)}`;
+    const assertPinned = (token) => {
+      assert.ok(supabaseRequests.length > 0);
+      assert.ok(supabaseRequests.every((entry) => entry.token === token),
+        'Every Supabase request must use only the explicit Bearer identity');
+    };
+    await expectStatus(pssRoute, {
+      cookie: athleteCookie, authorization: `Bearer ${tokens.bearerReferee}`,
+    }, 200, tokens.bearerReferee);
+    assertPinned(tokens.bearerReferee);
+    await expectStatus(pssRoute, {
+      cookie: refereeCookie, authorization: `Bearer ${tokens.bearerAthlete}`,
+    }, 403, tokens.bearerAthlete);
+    assertPinned(tokens.bearerAthlete);
+    await expectStatus(pssRoute, {
+      cookie: refereeCookie, authorization: `Bearer ${tokens.bearerExpired}`,
+    }, 401, tokens.bearerExpired);
+    assertPinned(tokens.bearerExpired);
+    await expectStatus(pssRoute, { cookie: refereeCookie }, 200, tokens.cookieReferee);
   });
 
   await t.test('expired cookie, x-sb-token and Bearer sessions return 401', async () => {

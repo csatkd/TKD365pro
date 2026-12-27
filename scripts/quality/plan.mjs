@@ -1,8 +1,9 @@
 // Deterministic, allow-listed quality checks. No deploy, migration, or live
-// database check may be added to this plan.
+// database check may be added to this plan. The RLS fixture creates and destroys
+// a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-pss-webhook',
+  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-pss-webhook', 'release-pss-manual',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -14,6 +15,7 @@ export function qualityPlan(mode) {
   if (mode === 'quick') return quick;
   return [
     ...quick,
+    step('rls-fixture','Recette RLS sur PostgreSQL local jetable',['node','scripts/security/run-rls-fixture.mjs'],{fixture:true,networkGuard:true}),
     step('install','Installation conforme au fichier verrouillé',['pnpm','install','--frozen-lockfile']),
     step('audit','Audit des dépendances : niveau élevé ou critique',['pnpm','audit','--audit-level','high'],{dependencies:['install']}),
     step('libs','Compilation TypeScript des bibliothèques',['pnpm','run','typecheck:libs'],{dependencies:['install'],fixture:true}),
@@ -22,6 +24,9 @@ export function qualityPlan(mode) {
     step('api-types','Contrôle TypeScript API',['pnpm','--filter','@workspace/api-server','run','typecheck'],{dependencies:['install','libs'],fixture:true}),
     step('lifecycle','Régression complète du cycle de compétition',['pnpm','--filter','@workspace/scripts','run','test:competition-lifecycle'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('access','Tests simulés des autorisations API',['pnpm','--filter','@workspace/scripts','run','test:api-route-access'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('session-access','Sessions API et identité PSS réelle avec transport simulé',['pnpm','--filter','@workspace/scripts','run','test:api-session-integration'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('club-isolation','Isolation des données et courriels entre clubs',['pnpm','--filter','@workspace/scripts','run','test:api-club-isolation'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('score-archive','Archivage des conflits de score et validation des données',['pnpm','--filter','@workspace/scripts','run','test:score-conflict-archive'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('routes','Contrôle des routes et de la navigation',['pnpm','--filter','@workspace/scripts','run','test:ui-route-access'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('roles','Tests des permissions fédérales',['pnpm','--filter','@workspace/scripts','run','test:federation-role-permissions'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('onboarding','Tests du démarrage guidé par rôle',['pnpm','--filter','@workspace/scripts','run','test:role-getting-started'],{dependencies:['install'],fixture:true,networkGuard:true}),
