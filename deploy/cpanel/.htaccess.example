@@ -1,0 +1,18 @@
+# Root installation only; copy as .htaccess AFTER reviewing host configuration.
+# This is SPA fallback, not an API reverse proxy. The hosting provider must
+# route /api/* to the private Node application, preserving the /api prefix.
+DirectoryIndex index.html
+RewriteEngine On
+RewriteRule ^(?:api|rest/v1|auth/v1|storage/v1|functions/v1|graphql/v1)(?:/|$) - [L]
+RewriteRule ^assets(?:/|$) - [L]
+RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+RewriteRule \.[a-zA-Z0-9]+$ - [L]
+RewriteRule ^ index.html [L]
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|sw\.js|manifest\.json)$">
+    Header always set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>

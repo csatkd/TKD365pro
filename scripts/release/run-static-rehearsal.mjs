@@ -1,0 +1,11 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { exerciseStaticBuild } from './static-rehearsal.mjs';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
+const report=await exerciseStaticBuild(resolve(root,'artifacts/tkd365pro/dist/public'));
+const out=resolve(root,'quality-results/full');
+await mkdir(out,{recursive:true});
+await writeFile(resolve(out,'static-rehearsal.json'),JSON.stringify(report,null,2)+'\n');
+console.log(JSON.stringify(report));
+process.exitCode=report.errors===0&&report.deniedPathsCorrect?0:1;
