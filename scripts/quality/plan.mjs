@@ -2,7 +2,7 @@
 // database check may be added to this plan.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix',
+  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-pss-webhook',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -28,6 +28,8 @@ export function qualityPlan(mode) {
     step('exports','Tests des garde-fous des exports',['pnpm','--filter','@workspace/scripts','run','test:export-guards'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('web-build','Compilation Vite de la version isolée',['pnpm','--filter','@workspace/tkd365pro','run','build'],{dependencies:['install'],fixture:true}),
     step('api-build','Compilation API (aucun démarrage du serveur)',['pnpm','--filter','@workspace/api-server','run','build'],{dependencies:['install'],fixture:true}),
+    step('artifact-integrity','Inventaire SHA-256, configuration fictive et budget initial',['node','scripts/release/audit-build.mjs','fixture'],{dependencies:['web-build','api-build'],fixture:true,networkGuard:true}),
+    step('static-rehearsal','Charge synthétique locale et routage de secours',['node','scripts/release/run-static-rehearsal.mjs'],{dependencies:['artifact-integrity'],fixture:true,networkGuard:true}),
     step('chromium','Installation du navigateur de recette',['pnpm','--filter','@workspace/scripts','exec','playwright-core','install','--with-deps','chromium'],{dependencies:['install']}),
     step('browser','Recette navigateur : accès et responsive sur build isolé',['node','--test','./tests/quality-browser.test.mjs'],{dependencies:['web-build','chromium'],cwd:'scripts',fixture:true,networkGuard:true}),
   ];
