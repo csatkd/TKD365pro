@@ -1,0 +1,153 @@
+// Real compiled UI, synthetic HTTP fixtures, no live Supabase or API access.
+import assert from 'node:assert/strict';
+import { test, before, after } from 'node:test';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { FIXTURE_ORIGIN } from '../quality/plan.mjs';
+
+const dist=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../artifacts/tkd365pro/dist/public');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2','.woff':'font/woff','.ico':'image/x-icon'};
+let server,browser,appUrl;
+before(async()=>{
+  const html=await readFile(path.join(dist,'index.html'),'utf8');
+  assert.match(html,/id=["']root["']/,'Vite build required before browser checks');
+  server=createServer(async(req,res)=>{
+    try{
+      const pathname=decodeURIComponent(new URL(req.url,'http://127.0.0.1').pathname);
+      if(!['GET','HEAD'].includes(req.method)||pathname.startsWith('/api/')){res.writeHead(403);res.end();return;}
+      const candidate=path.resolve(dist,'.'+pathname);
+      if(candidate!==dist&&!candidate.startsWith(dist+path.sep)){res.writeHead(403);res.end();return;}
+      let file=candidate;
+      const info=await stat(file).catch(()=>null);
+      if(!info?.isFile()){
+        if(path.extname(pathname)){res.writeHead(404);res.end();return;}
+        file=path.join(dist,'index.html');
+      }
+      const bytes=await readFile(file);
+      res.writeHead(200,{'content-type':mime[path.extname(file)]??'application/octet-stream','cache-control':'no-store'});
+      res.end(req.method==='HEAD'?undefined:bytes);
+    }catch{res.writeHead(500);res.end();}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  appUrl='http://127.0.0.1:'+server.address().port;
+  browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,
+    args:['--disable-background-networking','--disable-component-update','--no-first-run']});
+},{timeout:120000});
+after(async()=>{await browser?.close();if(server)await new Promise(resolve=>server.close(resolve));});
+
+const user={id:'00000000-0000-4000-8000-000000000011',aud:'authenticated',role:'authenticated',email:'quality@example.invalid',
+  email_confirmed_at:'2026-01-01T00:00:00Z',app_metadata:{},user_metadata:{},created_at:'2026-01-01T00:00:00Z'};
+const compId='00000000-0000-4000-8000-000000000012';
+const profile={id:user.id,email:user.email,full_name:'Personnel Recette',role:'federation',is_active:true,is_admin:true,is_super_admin:true,profile_completed_at:'2026-01-01T00:00:00Z'};
+const fixtureSlot='00000000-0000-4000-8000-000000000013';
+
+function fixtureRows(table,active){
+  if(table==='user_profiles')return [{...profile,is_active:active}];
+  if(table==='competitions')return [{id:compId,name:'Compétition synthétique',date_start:new Date().toISOString(),status:'en cours'}];
+  if(table==='tatami_sessions')return [{id:'session-fixture',competition_id:compId,tatami_number:1,tatami_name:'Recette',tatami_status:'idle',is_running:false,current_match_id:null,updated_at:new Date().toISOString()}];
+  if(table==='tatami_match_slots')return [{id:fixtureSlot,competition_id:compId,tatami_number:1,category_name:'Seniors',match_id:'match-fixture',red_athlete:'Athlète fictif A',blue_athlete:'Athlète fictif B',round_name:'Tour',scheduled_time:new Date(Date.now()+300000).toISOString(),duration_minutes:5,slot_status:'scheduled',called_at:null}];
+  if(table==='competition_categories')return [{id:'category-fixture',competition_id:compId,name:'Seniors',comp_type:'Combat'}];
+  return [];
+}
+async function withFixture({viewport,session=false,active=true},run){
+  const context=await browser.newContext({viewport,serviceWorkers:'block'});
+  const dataReads=[],writeAttempts=[],pageErrors=[];
+  try{
+    context.setDefaultTimeout(30000);
+    await context.routeWebSocket(/.*/,()=>{}); // do not connect to any WebSocket server
+    await context.route('**/*',async route=>{
+      const req=route.request();
+      const url=new URL(req.url());
+      const method=req.method();
+      if(url.origin===appUrl && !url.pathname.startsWith('/api/') && ['GET','HEAD'].includes(method))return route.continue();
+      if(url.origin!==FIXTURE_ORIGIN){
+        if(url.origin===appUrl && url.pathname.startsWith('/api/') && method==='GET')return route.fulfill({status:200,contentType:'application/json',body:'[]'});
+        return route.abort();
+      }
+      const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,HEAD,OPTIONS,POST','access-control-expose-headers':'content-range,range-unit'};
+      const json=(data,status=200,extra={})=>route.fulfill({status,headers:{...cors,...extra},contentType:'application/json',body:method==='HEAD'?'':JSON.stringify(data)});
+      if(method==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      if(url.pathname==='/auth/v1/user'&&method==='GET')return session?json(user):json({message:'No session'},401);
+      if(url.pathname==='/rest/v1/rpc/get_my_organizer_access'&&method==='POST')return json({});
+      if(!['GET','HEAD'].includes(method)){writeAttempts.push(method+' '+url.pathname);return json({message:'Read-only fixture'},403);}
+      if(url.pathname.startsWith('/rest/v1/')){
+        const table=url.pathname.slice('/rest/v1/'.length);
+        const rows=fixtureRows(table,active);
+        dataReads.push(table);
+        const headers={'content-range':rows.length?'0-'+(rows.length-1)+'/'+rows.length:'*/0','range-unit':'items'};
+        return json(req.headers().accept?.includes('pgrst.object')?(rows[0]??null):rows,200,headers);
+      }
+      return json({message:'Fixture not implemented'},404);
+    });
+    if(session){
+      const payload=Buffer.from(JSON.stringify({aud:'authenticated',role:'authenticated',sub:user.id,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url');
+      const fakeToken='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'+payload+'.Zml4dHVyZQ';
+      const auth={access_token:fakeToken,refresh_token:'fixture-refresh-token',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user};
+      await context.addCookies([{name:'sb-'+new URL(FIXTURE_ORIGIN).hostname.split('.')[0]+'-auth-token',value:encodeURIComponent(JSON.stringify(auth)),url:appUrl}]);
+    }
+    const page=await context.newPage();
+    page.on('pageerror',error=>pageErrors.push(error.message));
+    await run(page,dataReads,writeAttempts);
+    assert.deepEqual(writeAttempts,[],'fixture must remain read only');
+    assert.deepEqual(pageErrors,[],'uncaught browser errors');
+  }finally{await context.close();}
+}
+async function noHorizontalOverflow(page){
+  const size=await page.evaluate(()=>({actual:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  assert.ok(size.actual<=size.viewport+2,'Horizontal viewport overflow: '+JSON.stringify(size));
+}
+for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:1440,height:900}]){
+  test('login and protected route redirect at '+viewport.width+'×'+viewport.height,{timeout:90000},async()=>{
+    await withFixture({viewport},async(page,reads)=>{
+      await page.goto(appUrl+'/competition-command-center');
+      await page.waitForURL(/\/sign-up-login-screen(?:\?|$)/);
+      await page.getByRole('heading',{name:'Connexion',exact:true}).waitFor();
+      await page.getByRole('form',{name:'Formulaire de connexion'}).waitFor();
+      await page.getByLabel('Afficher le mot de passe').click();
+      await page.getByLabel('Masquer le mot de passe').waitFor();
+      await noHorizontalOverflow(page);
+      assert.equal(reads.includes('tatami_match_slots'),false,'guest accessed competition data');
+    });
+  });
+}
+test('inactive staff cannot load protected competition data',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:1440,height:900},session:true,active:false},async(page,reads)=>{
+    await page.goto(appUrl+'/competition-command-center');
+    await page.getByRole('heading',{name:'Accès suspendu'}).waitFor();
+    assert.equal(reads.includes('tatami_match_slots'),false);
+  });
+});
+for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:1440,height:900}]){
+  test('staff command center and projected athlete at '+viewport.width+'×'+viewport.height,{timeout:90000},async()=>{
+    await withFixture({viewport,session:true},async page=>{
+      await page.goto(appUrl+'/competition-command-center');
+      await page.getByRole('heading',{name:'Centre de Commandement'}).waitFor();
+      await page.getByRole('heading',{name:'Assistant intelligent de compétition'}).waitFor();
+      const search=page.getByRole('textbox',{name:'Rechercher un athlète ou une catégorie'});
+      await search.waitFor();
+      await search.fill('Athlète fictif A');
+      await page.getByText(/Athlète fictif A\s*\/\s*Athlète fictif B/i).first().waitFor();
+      await page.getByLabel('Intervalle entre les créneaux').selectOption('5');
+      await noHorizontalOverflow(page);
+    });
+  });
+}
+test('queued local score suspends assistant until cleared and reread',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:1440,height:900},session:true},async page=>{
+    await page.goto(appUrl+'/competition-command-center');
+    const search=page.getByRole('textbox',{name:'Rechercher un athlète ou une catégorie'});
+    await search.waitFor();
+    const key='tkd365-offline-score-v2:'+encodeURIComponent(user.id)+':queue';
+    await page.evaluate(({key,owner,competition})=>localStorage.setItem(key,JSON.stringify([{id:'test-local',userId:owner,competitionId:competition,kind:'kyorugi',pairingId:'pairing-fixture',attempts:0,payload:{},createdAt:new Date().toISOString(),status:'pending'}])),{key,owner:user.id,competition:compId});
+    await page.getByText(/1 action\(s\) locale\(s\) non résolue\(s\)/).first().waitFor();
+    assert.equal(await search.count(),0);
+    await page.evaluate(key=>localStorage.removeItem(key),key);
+    // Polling may already have performed the new read; if not, use Actualiser.
+    await page.waitForFunction(()=>document.body.innerText.includes('Files locales lisibles')||document.querySelector('[aria-label="Rechercher un athlète ou une catégorie"]'));
+    if(!await search.count())await page.getByRole('button',{name:'Actualiser',exact:true}).first().click();
+    await search.waitFor();
+  });
+});
