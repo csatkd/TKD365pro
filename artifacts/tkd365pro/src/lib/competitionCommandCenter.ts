@@ -55,6 +55,14 @@ export function sameCommandScope(a: CommandScope | null, b: CommandScope | null)
   return Boolean(a && b && a.ownerId && a.competitionId && a.ownerId === b.ownerId && a.competitionId === b.competitionId);
 }
 
+/** Do not display a cached catalogue after a change of authenticated account. */
+export function commandCatalogueForOwner<T>(
+  ownerId: string | null | undefined,
+  catalogue: { ownerId: string; result: CommandRead<T[]> } | null,
+): CommandRead<T[]> | null {
+  return ownerId && catalogue && catalogue.ownerId === ownerId ? catalogue.result : null;
+}
+
 export const unavailable = <T>(reason: string): CommandRead<T> => ({ ok: false, reason });
 
 function exactCount(value: unknown): value is number {
@@ -180,6 +188,12 @@ export function commandTime(value: unknown): number {
   return Date.parse(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(timestamp) ? timestamp + 'Z' : timestamp);
 }
 
+/** null means explicitly not called; missing or malformed values are unknown. */
+export function commandCallVerified(slot: CommandSlot): boolean {
+  return Object.prototype.hasOwnProperty.call(slot, 'called_at')
+    && (slot.called_at === null || Number.isFinite(commandTime(slot.called_at)));
+}
+
 export type CommandAlert = {
   id: string;
   severity: 'critical' | 'warning';
@@ -192,34 +206,60 @@ export type CommandAlert = {
 export interface CommandTatamiQueue extends TatamiQueue {
   delayed: number;
   invalidTime: number;
+  callDataKnown: boolean;
 }
 
 export function commandSchedule(slots: CommandSlot[], sessions: CommandSession[] | null, observedAt: string, delayMinutes: number) {
   const now = commandTime(observedAt);
   const threshold = Number.isFinite(delayMinutes) && delayMinutes > 0 ? delayMinutes : 10;
-  const scheduled = slots.filter(slot => slot.slot_status === 'scheduled');
-  const isDelayed = (slot: CommandSlot) => {
-    const start = commandTime(slot.scheduled_time);
-    return Number.isFinite(now) && Number.isFinite(start) && now - start >= threshold * 60000;
-  };
-  const delayed = scheduled.filter(isDelayed);
-  const invalidTime = scheduled.filter(slot => !Number.isFinite(commandTime(slot.scheduled_time)));
-  const open = slots.filter(slot => slot.slot_status === 'scheduled' || slot.slot_status === 'in_progress');
-  const unassigned = open.filter(slot => !validTatamiNumber(slot.tatami_number));
-  const callDataKnown = slots.every(slot => Object.prototype.hasOwnProperty.call(slot, 'called_at'));
-  const eligible: TatamiQueueEntry[] = slots.filter(slot => validTatamiNumber(slot.tatami_number))
-    .map(slot => ({
-      ...slot, tatami_number: slot.tatami_number!,
+  const scheduled: CommandSlot[] = [];
+  const delayed: CommandSlot[] = [];
+  const invalidTime: CommandSlot[] = [];
+  const unassigned: CommandSlot[] = [];
+  const times = new Map<CommandSlot, number>();
+  const counts = new Map<number, { delayed: number; invalidTime: number; callDataKnown: boolean }>();
+  const eligible: TatamiQueueEntry[] = [];
+  let callDataKnown = true;
+  for (const slot of slots) {
+    const time = commandTime(slot.scheduled_time);
+    times.set(slot, Number.isFinite(time) ? time : Infinity);
+    const pending = slot.slot_status === 'scheduled';
+    const assigned = validTatamiNumber(slot.tatami_number) ? slot.tatami_number : null;
+    const validTime = Number.isFinite(time);
+    const late = pending && Number.isFinite(now) && validTime && now - time >= threshold * 60000;
+    const known = !pending || commandCallVerified(slot);
+    if (pending) {
+      scheduled.push(slot);
+      if (late) delayed.push(slot);
+      if (!validTime) invalidTime.push(slot);
+      if (!known) callDataKnown = false;
+    }
+    if (assigned === null) {
+      if (pending || slot.slot_status === 'in_progress') unassigned.push(slot);
+      continue;
+    }
+    let count = counts.get(assigned);
+    if (!count) {
+      count = { delayed: 0, invalidTime: 0, callDataKnown: true };
+      counts.set(assigned, count);
+    }
+    if (late) count.delayed++;
+    if (pending && !validTime) count.invalidTime++;
+    if (!known) count.callDataKnown = false;
+    eligible.push({
+      ...slot, tatami_number: assigned,
       match_id: String(slot.match_id ?? slot.id), category_name: String(slot.category_name ?? ''),
-      scheduled_time: Number.isFinite(commandTime(slot.scheduled_time)) ? new Date(commandTime(slot.scheduled_time)).toISOString() : '',
+      scheduled_time: validTime ? new Date(time).toISOString() : '',
+      called_at: known ? slot.called_at : undefined,
       red_athlete: String(slot.red_athlete ?? ''), blue_athlete: String(slot.blue_athlete ?? ''),
       round_name: String(slot.round_name ?? ''),
-    }));
+    });
+  }
   const queues: CommandTatamiQueue[] = buildTatamiQueues(eligible).map(queue => ({
     ...queue,
-    delayed: delayed.filter(slot => slot.tatami_number === queue.tatamiNumber).length,
-    invalidTime: invalidTime.filter(slot => slot.tatami_number === queue.tatamiNumber).length,
+    ...(counts.get(queue.tatamiNumber) ?? { delayed: 0, invalidTime: 0, callDataKnown: true }),
   }));
+  const nonClosedTatamis = new Set(sessions?.filter(session => session.tatami_status !== 'closed').map(session => session.tatami_number));
   const alerts: CommandAlert[] = [];
   for (const queue of queues) {
     if (queue.conflict) alerts.push({
@@ -234,7 +274,7 @@ export function commandSchedule(slots: CommandSlot[], sessions: CommandSession[]
       detail: `${queue.delayed} créneau(x) encore planifié(s) au moins ${threshold} min après l’heure prévue.`,
       href: '/tatami-scheduling',
     });
-    if (sessions && (queue.active || queue.called) && !sessions.some(session => session.tatami_number === queue.tatamiNumber && session.tatami_status !== 'closed')) {
+    if (sessions && (queue.active || queue.called) && !nonClosedTatamis.has(queue.tatamiNumber)) {
       alerts.push({ id: `missing-session-${queue.tatamiNumber}`, severity: 'warning', tatamiNumber: queue.tatamiNumber,
         title: `Session non disponible — Tatami ${queue.tatamiNumber}`,
         detail: 'Un appel ou un match en cours est visible, sans session tatami non fermée. Vérifiez le terrain.',
@@ -251,7 +291,7 @@ export function commandSchedule(slots: CommandSlot[], sessions: CommandSession[]
   });
   if (!callDataKnown) alerts.push({
     id: 'call-data', severity: 'warning', title: 'Appels non vérifiables',
-    detail: 'La source ne fournit pas les informations d’appel pour tous les créneaux; certains conflits ne sont pas détectables.', href: '/live-tatami-dashboard',
+    detail: 'Des informations d’appel de créneaux planifiés sont absentes ou invalides; certains conflits ne sont pas détectables.', href: '/live-tatami-dashboard',
   });
   if (sessions) {
     const counts = new Map<number, number>();
@@ -261,12 +301,8 @@ export function commandSchedule(slots: CommandSlot[], sessions: CommandSession[]
       title: `Sessions multiples — Tatami ${number}`, detail: `${count} sessions sont visibles pour ce même numéro. Vérifiez leur état.`, href: '/live-tatami-dashboard',
     });
   }
-  const upcoming = [...scheduled].sort((a, b) => {
-    const aTime = commandTime(a.scheduled_time);
-    const bTime = commandTime(b.scheduled_time);
-    return (Number.isFinite(aTime) ? aTime : Infinity) - (Number.isFinite(bTime) ? bTime : Infinity)
-      || a.id.localeCompare(b.id);
-  });
+  const upcoming = [...scheduled].sort((a, b) =>
+    (times.get(a) ?? Infinity) - (times.get(b) ?? Infinity) || a.id.localeCompare(b.id));
   alerts.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical') || a.title.localeCompare(b.title, 'fr'));
   return { queues, alerts, delayed, invalidTime, unassigned, upcoming, callDataKnown };
 }

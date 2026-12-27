@@ -21,18 +21,24 @@ export interface TatamiQueue {
 }
 
 export function buildTatamiQueues(slots: TatamiQueueEntry[]): TatamiQueue[] {
-  const tatamiNumbers = [...new Set(slots.map(slot => slot.tatami_number))]
-    .filter(Number.isFinite)
-    .sort((a, b) => a - b);
+  // Group once; keep cancelled-only tatamis visible and parse each time once.
+  const groups = new Map<number, { slot: TatamiQueueEntry; time: number }[]>();
+  for (const slot of slots) {
+    if (!Number.isFinite(slot.tatami_number)) continue;
+    let group = groups.get(slot.tatami_number);
+    if (!group) {
+      group = [];
+      groups.set(slot.tatami_number, group);
+    }
+    if (slot.slot_status !== 'cancelled') {
+      const time = Date.parse(slot.scheduled_time);
+      group.push({ slot, time: Number.isFinite(time) ? time : Infinity });
+    }
+  }
 
-  return tatamiNumbers.map(tatamiNumber => {
-    const ordered = slots
-      .filter(slot => slot.tatami_number === tatamiNumber && slot.slot_status !== 'cancelled')
-      .sort((a, b) => {
-        const timeDifference = Date.parse(a.scheduled_time) - Date.parse(b.scheduled_time);
-        return (Number.isFinite(timeDifference) ? timeDifference : 0)
-          || a.match_id.localeCompare(b.match_id);
-      });
+  return [...groups.entries()].sort(([a], [b]) => a - b).map(([tatamiNumber, group]) => {
+    const ordered = group.sort((a, b) => a.time - b.time
+      || a.slot.match_id.localeCompare(b.slot.match_id)).map(entry => entry.slot);
     const activeSlots = ordered.filter(slot => slot.slot_status === 'in_progress');
     const scheduledSlots = ordered.filter(slot => slot.slot_status === 'scheduled');
     const calledSlots = scheduledSlots.filter(slot => Boolean(slot.called_at));

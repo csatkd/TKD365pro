@@ -10,7 +10,7 @@ import { useCompetitionCommandData } from '@/hooks/useCompetitionCommandData';
 import { useCompetitionLocalIntegrity } from '@/hooks/useCompetitionLocalIntegrity';
 import { competitionIntegrityVerdict, integrityMessage } from '@/lib/competitionReleaseIntegrity';
 import {
-  commandProgress, commandSchedule, commandTime, readCommandRows,
+  commandProgress, commandSchedule, commandTime, readCommandRows, commandCatalogueForOwner,
   type CommandRead, type CommandSession,
 } from '@/lib/competitionCommandCenter';
 import { Monitor, AlertTriangle, Activity, Wifi, WifiOff, RefreshCw, Clock, Trophy, PauseCircle,
@@ -110,7 +110,7 @@ export default function CompetitionCommandCenter() {
     return () => { current = false; controller.abort(); };
   }, [ownerId, catalogueRefresh]);
 
-  const catalog = ownerId && catalogue?.ownerId === ownerId ? catalogue.result : null;
+  const catalog = commandCatalogueForOwner(ownerId, catalogue);
   const competitions = catalog?.ok ? catalog.data : [];
   const selected = competitions.find(c => selection?.ownerId === ownerId && c.id === selection?.id) ?? competitions[0];
   const scope = ownerId && selected ? { ownerId, competitionId: selected.id } : null;
@@ -214,9 +214,9 @@ export default function CompetitionCommandCenter() {
                     <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-sm">Tatami {q.tatamiNumber}
                       {q.conflict && <span className="text-rose-300 text-xs">Conflit à vérifier</span>}</div>
                     {([{ label: 'En cours', slot: q.active }, { label: 'Appelé', slot: q.called }, { label: 'Prochain', slot: q.next && q.next.id !== q.called?.id ? q.next : null }]).map(({ label, slot }) => <div key={label} className="text-xs mt-2">
-                      <span className="text-slate-400">{label} : </span>{slot ? (slot.red_athlete || '—') + ' / ' + (slot.blue_athlete || '—') : (label === 'Appelé' && !schedule.callDataKnown ? 'Non vérifiable' : '—')}
+                      <span className="text-slate-400">{label} : </span>{q.conflict || (label !== 'En cours' && !q.callDataKnown) || (label === 'Prochain' && q.invalidTime > 0) ? 'Non vérifiable' : slot ? (slot.red_athlete || '—') + ' / ' + (slot.blue_athlete || '—') : '—'}
                     </div>)}
-                    <p className="text-xs mt-3 text-slate-300">{q.waiting.length} en attente · {q.delayed} en retard{q.invalidTime > 0 ? ' · ' + q.invalidTime + ' sans horaire lisible' : ''}</p>
+                    <p className="text-xs mt-3 text-slate-300">{q.callDataKnown && !q.conflict && q.invalidTime === 0 ? q.waiting.length + ' en attente' : 'File à vérifier'} · {q.delayed} en retard{q.invalidTime > 0 ? ' · ' + q.invalidTime + ' sans horaire lisible' : ''}</p>
                   </article>)}</div>}
                 {schedule && !schedule.callDataKnown && <p className="text-xs text-amber-300 mt-3">Données d'appel incomplètes : ordre de passage à vérifier dans le module officiel.</p>}
               </section>

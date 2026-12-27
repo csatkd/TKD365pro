@@ -1,5 +1,5 @@
 import {
-  commandProgress, commandTime, validTatamiNumber,
+  commandProgress, commandTime, validTatamiNumber, commandCallVerified,
   type CommandSnapshot, type CommandSession, type CommandSlot,
 } from './competitionCommandCenter';
 
@@ -62,10 +62,6 @@ export function assistantDuration(value: unknown): number | null {
 
 function called(slot: CommandSlot): boolean {
   return typeof slot.called_at === 'string' && !!slot.called_at.trim();
-}
-function validCall(slot: CommandSlot): boolean {
-  return Object.prototype.hasOwnProperty.call(slot, 'called_at')
-    && (slot.called_at === null || (called(slot) && Number.isFinite(commandTime(slot.called_at))));
 }
 function identityMatches(session: CommandSession, slot: CommandSlot) {
   return !!session.current_match_id
@@ -169,7 +165,7 @@ export function buildCompetitionAssistant(snapshot: CommandSnapshot, selectedBuf
     else if (sessionRows.length > 1) tatami.reason = 'Plusieurs sessions pour ce tatami.';
     else if (open.length && !sessionAvailable) tatami.reason = 'Session absente, en pause ou fermée.';
     else if (active.length > 1 || pending.filter(called).length > 1 || (active.length > 0 && pending.some(called))) tatami.reason = 'Conflit dans la file officielle.';
-    else if (pending.some(s => !validCall(s))) tatami.reason = 'État des appels non vérifiable.';
+    else if (pending.some(s => !commandCallVerified(s))) tatami.reason = 'État des appels non vérifiable.';
     else if (durations.some(v => v === null) || open.some(s => !Number.isFinite(commandTime(s.scheduled_time)))) tatami.reason = 'Horaire ou durée manquant(e) dans la file.';
     else if (active.length && (!session || session.tatami_status !== 'active' || !identityMatches(session, active[0]))) tatami.reason = 'Identité du match en cours non concordante.';
     else if (session && !active.length && (session.is_running

@@ -44,9 +44,9 @@ export function loadRoleGettingStartedProgress(
     const saved = JSON.parse(raw) as StoredRoleProgress | null;
     const validIds = new Set(validStepIds);
     const completedStepIds = Array.isArray(saved?.completedStepIds)
-      ? saved.completedStepIds.filter(
+      ? [...new Set(saved.completedStepIds.filter(
           (id): id is string => typeof id === 'string' && validIds.has(id),
-        )
+        ))]
       : [];
 
     return { completedStepIds, storageAvailable: true };
@@ -64,7 +64,7 @@ export function saveRoleGettingStartedProgress(
   try {
     storage.setItem(
       getRoleGettingStartedStorageKey(userId, role),
-      JSON.stringify({ completedStepIds }),
+      JSON.stringify({ completedStepIds: [...new Set(completedStepIds)] }),
     );
     return true;
   } catch {

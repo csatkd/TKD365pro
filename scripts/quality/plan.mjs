@@ -2,7 +2,7 @@
 // database check may be added to this plan.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-assistant', 'competition-release-integrity',
+  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -23,6 +23,7 @@ export function qualityPlan(mode) {
     step('lifecycle','Régression complète du cycle de compétition',['pnpm','--filter','@workspace/scripts','run','test:competition-lifecycle'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('access','Tests simulés des autorisations API',['pnpm','--filter','@workspace/scripts','run','test:api-route-access'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('roles','Tests des permissions fédérales',['pnpm','--filter','@workspace/scripts','run','test:federation-role-permissions'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('onboarding','Tests du démarrage guidé par rôle',['pnpm','--filter','@workspace/scripts','run','test:role-getting-started'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('exports','Tests des garde-fous des exports',['pnpm','--filter','@workspace/scripts','run','test:export-guards'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('web-build','Compilation Vite de la version isolée',['pnpm','--filter','@workspace/tkd365pro','run','build'],{dependencies:['install'],fixture:true}),
     step('api-build','Compilation API (aucun démarrage du serveur)',['pnpm','--filter','@workspace/api-server','run','build'],{dependencies:['install'],fixture:true}),
