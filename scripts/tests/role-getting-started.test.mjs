@@ -59,7 +59,7 @@ test("the five roles receive three distinct, reachable guide steps", () => {
         resolveRedirect(
           step.href,
           { email_confirmed_at: "2026-01-01", user_metadata: { role } },
-        { profile_completed_at: "2026-01-01", role },
+        { profile_completed_at: "2026-01-01", role, is_active: true },
         ),
         null,
         `${role} is redirected away from ${step.href}`,
@@ -226,4 +226,11 @@ test("invalid saved steps are discarded and unavailable storage is reported", ()
     progress.saveRoleGettingStartedProgress(unavailableStorage, "account-a", "club", ["members"]),
     false,
   );
+});
+
+test("inactive referee must not reach the guide scoring destination", () => {
+  assert.equal(resolveRedirect("/arbitre-live-scoring",
+    { email_confirmed_at: "2026-01-01", user_metadata: { role: "arbitre" } },
+    { profile_completed_at: "2026-01-01", role: "arbitre", is_active: false }),
+    "/referee-dashboard");
 });
