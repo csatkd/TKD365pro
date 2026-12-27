@@ -11,12 +11,12 @@ test('quick plan is dependency-free and uses only explicit synthetic suites', ()
   const plan=qualityPlan('quick');
   assert.equal(plan.length,1);
   assert.equal(plan[0].command[0],'node');
-  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,7);
+  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,8);
   assert.equal(plan[0].networkGuard,true);
 });
 test('full plan includes install, audit, complete typecheck, web/API build and browser', () => {
   const plan=qualityPlan('full');
-  for (const id of ['install','audit','all-types','web-types','api-types','web-build','api-build','browser']) assert.ok(plan.some(s=>s.id===id));
+  for (const id of ['install','audit','all-types','web-types','api-types','onboarding','web-build','api-build','browser']) assert.ok(plan.some(s=>s.id===id));
   assert.ok(plan.find(s=>s.id==='install').command.includes('--frozen-lockfile'));
   assert.ok(plan.find(s=>s.id==='audit').command.includes('high'));
   for (const item of plan) assert.doesNotMatch(item.command.join(' '),/check:supabase|apply-supabase|deploy|migration|\.sql|psql|supabase db/i);

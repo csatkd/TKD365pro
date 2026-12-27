@@ -44,15 +44,15 @@ const compId='00000000-0000-4000-8000-000000000012';
 const profile={id:user.id,email:user.email,full_name:'Personnel Recette',role:'federation',is_active:true,is_admin:true,is_super_admin:true,profile_completed_at:'2026-01-01T00:00:00Z'};
 const fixtureSlot='00000000-0000-4000-8000-000000000013';
 
-function fixtureRows(table,active){
+function fixtureRows(table,active,unknownCall=false){
   if(table==='user_profiles')return [{...profile,is_active:active}];
   if(table==='competitions')return [{id:compId,name:'Compétition synthétique',date_start:new Date().toISOString(),status:'en cours'}];
   if(table==='tatami_sessions')return [{id:'session-fixture',competition_id:compId,tatami_number:1,tatami_name:'Recette',tatami_status:'idle',is_running:false,current_match_id:null,updated_at:new Date().toISOString()}];
-  if(table==='tatami_match_slots')return [{id:fixtureSlot,competition_id:compId,tatami_number:1,category_name:'Seniors',match_id:'match-fixture',red_athlete:'Athlète fictif A',blue_athlete:'Athlète fictif B',round_name:'Tour',scheduled_time:new Date(Date.now()+300000).toISOString(),duration_minutes:5,slot_status:'scheduled',called_at:null}];
+  if(table==='tatami_match_slots')return [{id:fixtureSlot,competition_id:compId,tatami_number:1,category_name:'Seniors',match_id:'match-fixture',red_athlete:'Athlète fictif A',blue_athlete:'Athlète fictif B',round_name:'Tour',scheduled_time:new Date(Date.now()+300000).toISOString(),duration_minutes:5,slot_status:'scheduled',called_at:unknownCall?'invalid-call-time':null}];
   if(table==='competition_categories')return [{id:'category-fixture',competition_id:compId,name:'Seniors',comp_type:'Combat'}];
   return [];
 }
-async function withFixture({viewport,session=false,active=true},run){
+async function withFixture({viewport,session=false,active=true,unknownCall=false},run){
   const context=await browser.newContext({viewport,serviceWorkers:'block'});
   const dataReads=[],writeAttempts=[],pageErrors=[];
   try{
@@ -75,7 +75,7 @@ async function withFixture({viewport,session=false,active=true},run){
       if(!['GET','HEAD'].includes(method)){writeAttempts.push(method+' '+url.pathname);return json({message:'Read-only fixture'},403);}
       if(url.pathname.startsWith('/rest/v1/')){
         const table=url.pathname.slice('/rest/v1/'.length);
-        const rows=fixtureRows(table,active);
+        const rows=fixtureRows(table,active,unknownCall);
         dataReads.push(table);
         const headers={'content-range':rows.length?'0-'+(rows.length-1)+'/'+rows.length:'*/0','range-unit':'items'};
         return json(req.headers().accept?.includes('pgrst.object')?(rows[0]??null):rows,200,headers);
@@ -149,5 +149,17 @@ test('queued local score suspends assistant until cleared and reread',{timeout:9
     await page.waitForFunction(()=>document.body.innerText.includes('Files locales lisibles')||document.querySelector('[aria-label="Rechercher un athlète ou une catégorie"]'));
     if(!await search.count())await page.getByRole('button',{name:'Actualiser',exact:true}).first().click();
     await search.waitFor();
+  });
+});
+
+test('malformed call source displays unverified queue, never a confirmed call',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:390,height:844},session:true,unknownCall:true},async page=>{
+    await page.goto(appUrl+'/competition-command-center');
+    const queue=page.locator('section').filter({has:page.getByRole('heading',{name:"File d'appel par tatami",exact:true})});
+    await queue.getByText('File à vérifier',{exact:false}).waitFor();
+    assert.equal(await queue.getByText(/Appelé\s*:\s*Non vérifiable/).count(),1);
+    assert.equal(await queue.getByText(/Prochain\s*:\s*Non vérifiable/).count(),1);
+    assert.equal(await queue.getByText(/Athlète fictif A/).count(),0);
+    await noHorizontalOverflow(page);
   });
 });

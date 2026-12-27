@@ -58,14 +58,7 @@ export default function RoleGettingStarted() {
     [guide, completedStepIds],
   );
 
-  if (
-    !canRenderRoleGettingStarted(
-      profileId,
-      role,
-      Boolean(guide),
-      loadedStorageKey,
-    )
-  ) return null;
+  if (!profileId || !guide || !canRenderRoleGettingStarted(profileId, role, true, loadedStorageKey)) return null;
 
   const saveProgress = (next: string[]) => {
     setCompletedStepIds(next);
