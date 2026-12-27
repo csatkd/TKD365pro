@@ -1,9 +1,14 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import PrecompetitionAnomalyCenter from '@/components/PrecompetitionAnomalyCenter';
+import {
+  completeCount, completeRows, precompetitionDecision, sameValidationScope,
+  type PrecompetitionCheckId, type ValidationObservation, type ValidationScope,
+} from '@/lib/precompetitionAnomalies';
 import { CheckCircle2, XCircle, Clock, AlertTriangle, RefreshCw, ChevronDown, Shield, Scale, FileCheck, Layers, Play, Info, Loader2, MapPin, ClipboardList } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -20,10 +25,11 @@ interface Competition {
 type CheckStatus = 'loading' | 'ok' | 'warning' | 'error' | 'idle';
 
 interface CheckItem {
-  id: string;
+  id: PrecompetitionCheckId;
   label: string;
   description: string;
   status: CheckStatus;
+  source?: 'verified' | 'unavailable';
   detail: string;
   count?: number;
   total?: number;
@@ -31,14 +37,6 @@ interface CheckItem {
   color: string;
   bg: string;
   border: string;
-}
-
-interface ValidationSummary {
-  brackets: { assigned: number; total: number };
-  tatami: { ready: number; total: number };
-  referees: { confirmed: number; total: number };
-  weighIn: { complete: number; total: number };
-  medical: { verified: number; total: number };
 }
 
 // ─── Status Config ─────────────────────────────────────────────────────────────
@@ -51,22 +49,7 @@ const statusConfig: Record<CheckStatus, { icon: React.ElementType; color: string
   error: { icon: XCircle, color: 'text-rose-600', bg: 'bg-rose-50', label: 'Non conforme' },
 };
 
-// ─── Component ─────────────────────────────────────────────────────────────────
-
-export default function StaffPrecompetitionValidation() {
-  const { user } = useAuth();
-  const { isLoading: guardLoading } = useStaffGuard();
-
-  const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>('');
-  const [loadingCompetitions, setLoadingCompetitions] = useState(true);
-  const [validating, setValidating] = useState(false);
-  const [validated, setValidated] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [goNoGo, setGoNoGo] = useState<'go' | 'no-go' | null>(null);
-
-  const [checks, setChecks] = useState<CheckItem[]>([
+const INITIAL_CHECKS: CheckItem[] = [
     {
       id: 'payments',
       label: 'Paiements des inscriptions publiques validés',
@@ -133,66 +116,125 @@ export default function StaffPrecompetitionValidation() {
       bg: 'bg-rose-50',
       border: 'border-rose-200',
     },
-  ]);
+  ];
+
+// ─── Component ─────────────────────────────────────────────────────────────────
+
+export default function StaffPrecompetitionValidation() {
+  const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
+  const ownerId = user?.id ? String(user.id) : '';
+
+  const [competitionList, setCompetitionList] = useState<{ ownerId: string; items: Competition[]; error: string } | null>(null);
+  const currentList = isAuthorized && competitionList?.ownerId === ownerId ? competitionList : null;
+  const competitions = currentList?.items ?? [];
+  const [listRetry, setListRetry] = useState(0);
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>('');
+  const loadingCompetitions = !currentList;
+  const [validatingScope, setValidatingScope] = useState<ValidationScope | null>(null);
+  const [validation, setValidation] = useState<(ValidationObservation & { checks: CheckItem[] }) | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const scope: ValidationScope | null = isAuthorized && currentList?.items.some(item => item.id === selectedCompetitionId)
+    ? { ownerId, competitionId: selectedCompetitionId } : null;
+  const currentValidation = sameValidationScope(validation, scope) ? validation : null;
+  const validating = sameValidationScope(validatingScope, scope);
+  const validated = Boolean(currentValidation);
+  const checks: CheckItem[] = currentValidation?.checks ?? INITIAL_CHECKS.map(check => validating
+    ? { ...check, status: 'loading' as const, detail: 'Vérification en cours...' }
+    : check);
+  const goNoGo = currentValidation ? precompetitionDecision(checks) : null;
+  const runIdRef = useRef(0);
+  const lockedRunRef = useRef<number | null>(null);
+  const scopeRef = useRef<ValidationScope | null>(null);
+  scopeRef.current = scope;
+
 
   const showToast = useCallback((message: string, type: 'success' | 'error' | 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   }, []);
 
-  // Load competitions
+  // Load only for an authorized account. An old async response is never shared
+  // across accounts or confused with the currently selected competition.
   useEffect(() => {
+    let cancelled = false;
+    setCompetitionList(null);
+    setSelectedCompetitionId('');
+    setValidation(null);
+    setValidatingScope(null);
+    setShowDropdown(false);
+    runIdRef.current += 1;
+    lockedRunRef.current = null;
+    if (!isAuthorized || !ownerId) return;
     const fetchCompetitions = async () => {
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from('competitions')
-        .select('id, name, date_start, status')
-        .in('status', ['à venir', 'en cours'])
-        .order('date_start', { ascending: true })
-        .limit(30);
-
-      if (!error && data) {
-        setCompetitions(data);
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('competitions')
+          .select('id, name, date_start, status')
+          .in('status', ['à venir', 'en cours'])
+          .order('date_start', { ascending: true })
+          .limit(30);
+        if (cancelled) return;
+        if (error || !Array.isArray(data)) throw new Error('Lecture des compétitions impossible.');
+        setCompetitionList({ ownerId, items: data, error: '' });
         if (data.length > 0) setSelectedCompetitionId(data[0].id);
+      } catch {
+        if (!cancelled) setCompetitionList({ ownerId, items: [], error: 'Impossible de charger les compétitions. Réessayez.' });
       }
-      setLoadingCompetitions(false);
     };
     fetchCompetitions();
-  }, []);
+    return () => { cancelled = true; runIdRef.current += 1; lockedRunRef.current = null; };
+  }, [ownerId, isAuthorized, listRetry]);
 
-  const updateCheck = (id: string, updates: Partial<CheckItem>) => {
-    setChecks(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+  const selectCompetition = (competitionId: string) => {
+    if (validating) return;
+    runIdRef.current += 1;
+    lockedRunRef.current = null;
+    // Invalidate synchronously in case an old promise settles before React renders.
+    scopeRef.current = null;
+    setSelectedCompetitionId(competitionId);
+    setShowDropdown(false);
+    setValidation(null);
+    setValidatingScope(null);
   };
 
   const runValidation = useCallback(async () => {
-    if (!selectedCompetitionId) {
-      showToast('Veuillez sélectionner une compétition', 'info');
+    const activeScope = scopeRef.current;
+    if (!activeScope || lockedRunRef.current !== null) {
+      if (!activeScope) showToast('Veuillez sélectionner une compétition', 'info');
       return;
     }
+    const runId = ++runIdRef.current;
+    lockedRunRef.current = runId;
+    const isCurrentRun = () => runIdRef.current === runId && sameValidationScope(scopeRef.current, activeScope);
+    setValidatingScope(activeScope);
+    setValidation(null);
 
-    setValidating(true);
-    setValidated(false);
-    setGoNoGo(null);
-
-    // Reset all to loading
-    setChecks(prev => prev.map(c => ({ ...c, status: 'loading' as CheckStatus, detail: 'Vérification en cours...' })));
+    let results: CheckItem[] = INITIAL_CHECKS.map(check => ({
+      ...check, status: 'loading' as const, detail: 'Vérification en cours...',
+    }));
+    const updateCheck = (id: PrecompetitionCheckId, updates: Partial<CheckItem>) => {
+      results = results.map(check => check.id === id ? { ...check, source: 'verified' as const, ...updates } : check);
+    };
+    const readFailed = (id: PrecompetitionCheckId, subject: string, message: string) =>
+      updateCheck(id, { status: 'error' as const, source: 'unavailable' as const, detail: `Lecture impossible ${subject} : ${message}`, count: undefined, total: undefined });
+    const incompleteMessage = 'Réponse incomplète; aucune absence de donnée ne peut être confirmée.';
 
     try {
       const supabase = createClient();
-      const compId = selectedCompetitionId;
+      const compId = activeScope.competitionId;
       const countOf = (table: string) =>
         supabase.from(table).select('id', { count: 'exact', head: true }).eq('competition_id', compId);
-      // A failed read is a blocking error: the checklist never reports GO on data it could not see.
-      const readFailed = (id: string, subject: string, message: string) =>
-        updateCheck(id, { status: 'error', detail: `Lecture impossible ${subject} : ${message}`, count: undefined, total: undefined });
 
       // ── 0. Public registration payments ──────────────────────────────────────
       const pendingPayments = await countOf('competition_public_entries')
         .eq('payment_status', 'pending_verification');
-      if (pendingPayments.error) {
-        readFailed('payments', 'des paiements publics', pendingPayments.error.message);
+      if (pendingPayments.error || !completeCount(pendingPayments.count)) {
+        readFailed('payments', 'des paiements publics', pendingPayments.error?.message ?? incompleteMessage);
       } else {
-        const count = pendingPayments.count ?? 0;
+        const count = pendingPayments.count;
         updateCheck('payments', {
           status: count === 0 ? 'ok' : 'error',
           detail: count === 0
@@ -203,6 +245,8 @@ export default function StaffPrecompetitionValidation() {
         });
       }
 
+      if (!isCurrentRun()) return;
+
       // ── 1. Draws published ─────────────────────────────────────────────────────
       // Same sources as the server prerequisite for the tatami phase.
       const [legacyDraws, sessionDraws] = await Promise.all([
@@ -210,27 +254,30 @@ export default function StaffPrecompetitionValidation() {
         countOf('bracket_generation_sessions').eq('status', 'published'),
       ]);
       const drawsError = legacyDraws.error ?? sessionDraws.error;
-      if (drawsError) {
-        readFailed('brackets', 'des tirages', drawsError.message);
+      if (drawsError || !completeCount(legacyDraws.count) || !completeCount(sessionDraws.count)) {
+        readFailed('brackets', 'des tirages', drawsError?.message ?? incompleteMessage);
       } else {
-        const published = (legacyDraws.count ?? 0) + (sessionDraws.count ?? 0);
+        const published = legacyDraws.count + sessionDraws.count;
         updateCheck('brackets', published > 0
           ? { status: 'ok', detail: `${published} tirage(s) publié(s)`, count: published, total: published }
           : { status: 'error', detail: 'Aucun tirage publié pour cette compétition', count: 0, total: 0 });
       }
 
+      if (!isCurrentRun()) return;
+
       // ── 2. Tatami slots ────────────────────────────────────────────────────────
-      const { data: slotRows, error: slotsError } = await supabase
+      const { data: slotRows, error: slotsError, count: slotsCount } = await supabase
         .from('tatami_match_slots')
-        .select('tatami_number')
+        .select('tatami_number', { count: 'exact' })
         .eq('competition_id', compId)
         .neq('slot_status', 'cancelled');
-      const slots: Array<{ tatami_number: number | null }> = slotRows ?? [];
+      const slotsReadable = !slotsError && completeRows(slotRows, slotsCount);
+      const slots: Array<{ tatami_number: number | null }> = slotsReadable ? slotRows : [];
       const scheduledTatamis = [...new Set(
         slots.map(s => s.tatami_number).filter((n): n is number => typeof n === 'number'),
       )].sort((a, b) => a - b);
-      if (slotsError) {
-        readFailed('tatami', 'des créneaux tatamis', slotsError.message);
+      if (!slotsReadable) {
+        readFailed('tatami', 'des créneaux tatamis', slotsError?.message ?? incompleteMessage);
       } else if (slots.length === 0) {
         updateCheck('tatami', { status: 'error', detail: 'Aucun match planifié sur les tatamis', count: 0, total: 0 });
       } else {
@@ -244,21 +291,23 @@ export default function StaffPrecompetitionValidation() {
         });
       }
 
+      if (!isCurrentRun()) return;
+
       // ── 3. Referees ────────────────────────────────────────────────────────────
       // A tatami is covered when an arbiter confirmed availability ('disponible') on it.
-      if (slotsError) {
-        readFailed('referees', 'des tatamis planifiés', slotsError.message);
+      if (!slotsReadable) {
+        readFailed('referees', 'des tatamis planifiés', slotsError?.message ?? incompleteMessage);
       } else if (scheduledTatamis.length === 0) {
         updateCheck('referees', { status: 'error', detail: 'Planifiez les tatamis avant de confirmer les arbitres', count: 0, total: 0 });
       } else {
-        const { data: confirmedRows, error } = await supabase
+        const { data: confirmedRows, error, count: confirmedCount } = await supabase
           .from('arbiter_availability_slots')
-          .select('tatami_number')
+          .select('tatami_number', { count: 'exact' })
           .eq('competition_id', compId)
           .eq('status', 'disponible')
           .in('tatami_number', scheduledTatamis);
-        if (error) {
-          readFailed('referees', 'des arbitres', error.message);
+        if (error || !completeRows(confirmedRows, confirmedCount)) {
+          readFailed('referees', 'des arbitres', error?.message ?? incompleteMessage);
         } else {
           const confirmed = new Set((confirmedRows ?? []).map((r: { tatami_number: number }) => r.tatami_number));
           const missing = scheduledTatamis.filter(t => !confirmed.has(t));
@@ -272,15 +321,17 @@ export default function StaffPrecompetitionValidation() {
         }
       }
 
+      if (!isCurrentRun()) return;
+
       // ── 4. Weigh-in (approved Kyorugi entries only) ────────────────────────────
-      const { data: kyorugiEntries, error: weighInError } = await supabase
+      const { data: kyorugiEntries, error: weighInError, count: weighInCount } = await supabase
         .from('athlete_competition_entries')
-        .select('id, weigh_in_status')
+        .select('id, weigh_in_status', { count: 'exact' })
         .eq('competition_id', compId)
         .eq('admin_approval_status', 'approved')
         .ilike('competition_type', 'kyorugi');
-      if (weighInError) {
-        readFailed('weighIn', 'des pesées', weighInError.message);
+      if (weighInError || !completeRows(kyorugiEntries, weighInCount)) {
+        readFailed('weighIn', 'des pesées', weighInError?.message ?? incompleteMessage);
       } else if (!kyorugiEntries || kyorugiEntries.length === 0) {
         updateCheck('weighIn', { status: 'ok', detail: 'Non requis : aucun athlète Kyorugi approuvé', count: 0, total: 0 });
       } else {
@@ -299,18 +350,20 @@ export default function StaffPrecompetitionValidation() {
         });
       }
 
+      if (!isCurrentRun()) return;
+
       // ── 5. Medical certificates (approved entries) ─────────────────────────────
-      const [{ data: competition, error: competitionError }, { data: entries, error: entriesError }] = await Promise.all([
+      const [{ data: competition, error: competitionError }, { data: entries, error: entriesError, count: entriesCount }] = await Promise.all([
         supabase.from('competitions').select('require_medical_cert').eq('id', compId).maybeSingle(),
         supabase
           .from('athlete_competition_entries')
-          .select('id, medical_cert_status, medical_cert_valid')
+          .select('id, medical_cert_status, medical_cert_valid', { count: 'exact' })
           .eq('competition_id', compId)
           .eq('admin_approval_status', 'approved'),
       ]);
       const medicalError = competitionError ?? entriesError;
-      if (medicalError) {
-        readFailed('medical', 'des certificats médicaux', medicalError.message);
+      if (medicalError || !competition || !completeRows(entries, entriesCount)) {
+        readFailed('medical', 'des certificats médicaux', medicalError?.message ?? incompleteMessage);
       } else if (!entries || entries.length === 0) {
         updateCheck('medical', { status: 'error', detail: 'Aucune inscription approuvée pour cette compétition', count: 0, total: 0 });
       } else {
@@ -326,26 +379,24 @@ export default function StaffPrecompetitionValidation() {
         });
       }
 
-      setValidated(true);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'erreur inconnue';
-      setChecks(prev => prev.map(c => c.status === 'loading'
-        ? { ...c, status: 'error' as CheckStatus, detail: `Vérification interrompue : ${message}` }
-        : c));
-      setValidated(true);
-      showToast('La validation n’a pas pu être terminée.', 'error');
+      results = results.map(check => check.status === 'loading'
+        ? { ...check, status: 'error' as const, source: 'unavailable' as const, detail: `Vérification interrompue : ${message}`, count: undefined, total: undefined }
+        : check);
+      if (isCurrentRun()) showToast('La validation n’a pas pu être terminée.', 'error');
     } finally {
-      setValidating(false);
+      if (isCurrentRun()) {
+        // Fail closed even if a control was unexpectedly skipped.
+        results = results.map(check => check.status === 'loading' || check.status === 'idle'
+          ? { ...check, status: 'error' as const, source: 'unavailable' as const, detail: 'Contrôle non terminé; relancez la vérification.' }
+          : check);
+        setValidation({ ...activeScope, checkedAt: new Date().toISOString(), checks: results });
+        setValidatingScope(null);
+      }
+      if (lockedRunRef.current === runId) lockedRunRef.current = null;
     }
-  }, [selectedCompetitionId, showToast]);
-
-  // Compute go/no-go after validation
-  useEffect(() => {
-    if (!validated) return;
-    const allOk = checks.every(c => c.status === 'ok' || c.status === 'warning');
-    const hasError = checks.some(c => c.status === 'error');
-    setGoNoGo(hasError ? 'no-go' : 'go');
-  }, [validated, checks]);
+  }, [showToast]);
 
   const selectedCompetition = competitions.find(c => c.id === selectedCompetitionId);
 
@@ -353,7 +404,7 @@ export default function StaffPrecompetitionValidation() {
   const warnCount = checks.filter(c => c.status === 'warning').length;
   const errorCount = checks.filter(c => c.status === 'error').length;
 
-  if (guardLoading) {
+  if (guardLoading || !isAuthorized) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
@@ -402,12 +453,17 @@ export default function StaffPrecompetitionValidation() {
             <div className="flex items-center gap-2 text-slate-400 text-sm py-2">
               <Loader2 className="w-4 h-4 animate-spin" /> Chargement des compétitions...
             </div>
+          ) : currentList?.error ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50 p-3 text-xs text-rose-800" role="alert">
+              {currentList.error}<button type="button" onClick={() => setListRetry(value => value + 1)} className="rounded-lg border border-rose-200 px-3 py-2 font-semibold">Réessayer</button>
+            </div>
           ) : competitions.length === 0 ? (
             <p className="text-sm text-slate-400 py-2">Aucune compétition active disponible</p>
           ) : (
             <div className="relative">
               <button
                 onClick={() => setShowDropdown(!showDropdown)}
+                disabled={validating}
                 className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 hover:border-blue-400 transition-colors"
               >
                 <span className="font-medium">
@@ -420,7 +476,8 @@ export default function StaffPrecompetitionValidation() {
                   {competitions.map(c => (
                     <button
                       key={c.id}
-                      onClick={() => { setSelectedCompetitionId(c.id); setShowDropdown(false); setValidated(false); setGoNoGo(null); setChecks(prev => prev.map(ch => ({ ...ch, status: 'idle' as CheckStatus, detail: 'Sélectionnez une compétition pour vérifier' }))); }}
+                      onClick={() => selectCompetition(c.id)}
+                      disabled={validating}
                       className={`w-full text-left px-4 py-3 text-sm hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 ${c.id === selectedCompetitionId ? 'bg-blue-50 text-blue-700 font-medium' : 'text-slate-700'}`}
                     >
                       <div className="font-medium">{c.name}</div>
@@ -434,7 +491,7 @@ export default function StaffPrecompetitionValidation() {
 
           <button
             onClick={runValidation}
-            disabled={validating || !selectedCompetitionId}
+            disabled={validating || !scope}
             className="mt-4 w-full flex items-center justify-center gap-2 px-5 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-semibold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
           >
             {validating ? (
@@ -460,12 +517,12 @@ export default function StaffPrecompetitionValidation() {
             </div>
             <div>
               <div className={`text-xl font-bold ${goNoGo === 'go' ? 'text-emerald-800' : 'text-rose-800'}`}>
-                {goNoGo === 'go' ? '✓ GO — Compétition prête à démarrer' : '✗ NO-GO — Actions requises avant démarrage'}
+                {goNoGo === 'go' ? '✓ GO indicatif — Checklist conforme' : '✗ NO-GO — Actions requises avant démarrage'}
               </div>
               <div className={`text-sm mt-1 ${goNoGo === 'go' ? 'text-emerald-600' : 'text-rose-600'}`}>
                 {goNoGo === 'go'
-                  ? `${okCount} point(s) validés${warnCount > 0 ? `, ${warnCount} avertissement(s) à surveiller` : ''} — La compétition peut démarrer`
-                  : `${errorCount} point(s) non conforme(s) — Résolvez les problèmes avant de démarrer`
+                  ? `${okCount} point(s) validés${warnCount > 0 ? `, ${warnCount} avertissement(s) à surveiller` : ''} — Autorisation officielle à confirmer`
+                  : `${errorCount} point(s) bloquant(s) ou non vérifiables — Consultez le centre des anomalies`
                 }
               </div>
             </div>
@@ -488,6 +545,18 @@ export default function StaffPrecompetitionValidation() {
               <div className="text-xs text-slate-500 mt-1">Non conformes</div>
             </div>
           </div>
+        )}
+
+        {scope && selectedCompetition && (
+          <PrecompetitionAnomalyCenter
+            key={`${ownerId}:${selectedCompetitionId}`}
+            ownerId={ownerId}
+            competitionId={selectedCompetitionId}
+            competitionName={selectedCompetition.name}
+            observation={currentValidation}
+            validating={validating}
+            onRecheck={runValidation}
+          />
         )}
 
         {/* Checklist */}
@@ -523,7 +592,7 @@ export default function StaffPrecompetitionValidation() {
                       {/* Status Badge */}
                       <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${statusConfig[check.status].bg} ${statusConfig[check.status].color}`}>
                         <StatusIcon className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-                        {statusConfig[check.status].label}
+                        {check.source === 'unavailable' ? 'Lecture impossible' : statusConfig[check.status].label}
                       </div>
                     </div>
 
@@ -567,8 +636,8 @@ export default function StaffPrecompetitionValidation() {
         <div className="mt-6 bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3">
           <Info className="w-4 h-4 text-blue-500 mt-0.5 flex-shrink-0" />
           <p className="text-xs text-blue-700">
-            Cette checklist vérifie en temps réel l'état de préparation de la compétition sélectionnée.
-            Un statut <strong>GO</strong> indique que tous les prérequis critiques sont satisfaits.
+            Cette checklist présente les contrôles réalisés lors de la dernière vérification de la compétition sélectionnée.
+            Un statut <strong>GO indicatif</strong> indique que les contrôles de cet écran sont conformes ; la transition officielle reste régie par le workflow serveur.
             Les avertissements (<strong>Attention</strong>) n'empêchent pas le démarrage mais doivent être surveillés.
           </p>
         </div>

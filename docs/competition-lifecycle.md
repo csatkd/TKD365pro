@@ -24,3 +24,22 @@ The competition workflow uses competition-entry records and their approval field
 ## Failure behavior
 
 Prerequisite read errors block transitions instead of becoming zero counts. Client workflow guards read the formal `phase` and remain locked if the row is absent, unknown, or unreadable. Category edits retain saved rows until replacement writes succeed. Results are presented as official only after the formal publication transition succeeds. A blocked archive transition leaves the competition in `published` and eligible for retry; a failure to synchronize the secondary competition status after a successful archive is reported as a partial synchronization, not as a successful write.
+
+## Centre personnel des anomalies pré-compétition
+
+Accessible dans **Validation Pré-Compétition** (`/staff-precompetition-validation`). Le centre utilise les six contrôles déjà présents sur l'écran : paiements publics, tirages, affectations tatamis, arbitres, pesées Kyorugi approuvées et certificats médicaux. Il ne crée aucun prérequis de transition et ne déclenche ni correction ni démarrage de compétition.
+
+- Sélectionner la compétition, puis lancer la validation. Les dossiers sont classés par lecture impossible, non-conformité bloquante ou avertissement.
+- Une requête échouée, un nombre exact absent, une réponse tronquée (plus de lignes que le serveur renvoie), ou un contrôle interrompu reste **non vérifiable** : jamais de zéro déduit ni de résolution automatique. Le GO affiché est indicatif; le workflow serveur demeure l'autorité.
+- « Suivre » ajoute le dossier au filtre « Mes anomalies en cours ». Le suivi n'est pas une assignation fédérale, ne modifie aucun statut officiel et ne masque jamais un blocage. Les dates de détection sur cet appareil, de dernière évolution et de dernière observation, ainsi que le tri, facilitent la reprise des dossiers.
+- Une nouvelle observation vérifiée et positive lève le dossier. Une lecture impossible ne le clôture pas. Un dossier rouvert reçoit une nouvelle date de détection.
+- Les renseignements enregistrés dans le navigateur sont limités aux identifiants des contrôles, états, dates, et marque personnelle; aucune pièce justificative, donnée médicale ou description des erreurs n'y est copiée. Clé isolée par compte et compétition, sans écriture Supabase. Le stockage illisible est conservé et bloqué en écriture. Une observation ancienne est explicitement datée; lancer un nouveau contrôle avant toute décision.
+- Les liens ouvrent les modules existants; sélectionner la même compétition dans chaque module selon les droits de l'utilisateur.
+
+### Vérification avant publication
+
+```sh
+pnpm --filter @workspace/scripts run test:precompetition-anomalies
+```
+
+Les tests sont exécutés avec des données fictives en mémoire : ils ne modifient pas la base de production. Vérifier également le build et, sans créer ni modifier de données officielles, le rendu du centre avec un compte autorisé, la sélection de compétition, la revérification, les filtres, les liens, le changement de compte et le mode de lecture indisponible. Ne pas effacer le stockage personnel d'un appareil de compétition. Après validation de la publication par le responsable, les corrections de données continuent d'emprunter les parcours officiels.
