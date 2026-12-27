@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import TopBar from '@/components/TopBar';
 import CompetitionAssistantPanel from '@/components/CompetitionAssistantPanel';
+import CompetitionSupervisionPanel from '@/components/CompetitionSupervisionPanel';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -191,6 +192,9 @@ export default function CompetitionCommandCenter() {
             <span>{integrityMessage(integrityVerdict, localIntegrity)} <span className="text-xs">Ce contrôle ne couvre pas les autres appareils.</span></span>
             <Link href="/offline" className="text-sm font-semibold text-orange-300">Centre hors ligne <ArrowUpRight size={13} className="inline" /></Link>
           </div>
+          <CompetitionSupervisionPanel key={'supervision:' + scope.ownerId + ':' + scope.competitionId}
+            scope={scope} snapshot={snapshot} local={localIntegrity} online={online} realtime={realtime}
+            refreshing={refreshing} readWarning={readWarning} onRefresh={refresh} />
           <CompetitionAssistantPanel key={scope.ownerId + ':' + scope.competitionId}
             snapshot={integrityVerdict === 'ready' && !readWarning ? snapshot : null} competitionName={selected?.name ?? ''} online={online} refreshing={refreshing}
             integrityBlockedReason={readWarning || (integrityVerdict !== 'ready' ? integrityMessage(integrityVerdict, localIntegrity) : '')} />
