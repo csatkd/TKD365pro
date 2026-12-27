@@ -127,6 +127,8 @@ for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:144
       await page.goto(appUrl+'/competition-command-center');
       await page.getByRole('heading',{name:'Centre de Commandement'}).waitFor();
       await page.getByRole('heading',{name:'Assistant intelligent de compétition'}).waitFor();
+      await page.getByRole('heading',{name:'Supervision technique et reprise'}).waitFor();
+      await page.getByText('Non mesuré',{exact:true}).waitFor();
       const search=page.getByRole('textbox',{name:'Rechercher un athlète ou une catégorie'});
       await search.waitFor();
       await search.fill('Athlète fictif A');
@@ -173,6 +175,7 @@ test('network interruption hides actionable projection; reconnection requires a 
     const previous=reads.filter(t=>t==='tatami_match_slots').length;
     await page.context().setOffline(true);
     await page.getByText('Connexion interrompue : dernier relevé conservé.',{exact:false}).first().waitFor();
+    await page.getByText('Rapprochement suspendu tant que les deux sources ne sont pas récentes et lisibles.',{exact:true}).waitFor();
     await search.waitFor({state:'detached'});
     await page.context().setOffline(false);
     await search.waitFor();
@@ -236,3 +239,20 @@ for(const role of ['federation','ligue','arbitre']){
     });
   });
 }
+
+test('technical supervision reports corrupt PSS journal, preserves it and records operator notes without writes',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:390,height:844},session:true},async page=>{
+    await page.goto(appUrl+'/competition-command-center');
+    const panel=page.getByRole('region',{name:'Supervision technique et reprise'});
+    await panel.getByText('Aucun envoi ouvert détecté',{exact:true}).waitFor();
+    await panel.getByText('Récent (sessions et créneaux)',{exact:true}).waitFor();
+    const key='tkd365-pss-manual-journal-v1:'+encodeURIComponent(user.id);
+    await page.evaluate(key=>localStorage.setItem(key,'invalid-journal'),key);
+    await panel.getByText('Journal PSS non vérifiable',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),'invalid-journal');
+    await panel.getByRole('button',{name:'Noter la prise en charge'}).click();
+    await panel.getByText(/Prise en charge déclarée par l’opérateur/).waitFor();
+    await panel.getByText('Journal PSS non vérifiable',{exact:true}).waitFor();
+    await noHorizontalOverflow(page);
+  });
+});
