@@ -99,3 +99,11 @@ exécute une proposition relationnelle limitée à 17 tables dans un PostgreSQL
 jetable avec RLS forcée et aucun accès client. Voir
 [le périmètre et les limites](phase18-schema-bootstrap.md). Aucun SQL
 historique n'est rejoué, aucune base Supabase n'est contactée.
+
+### Phase 19 — couverture métier et contrôle précoce du contrat SQL
+
+Les inventaires du dépôt et la nouvelle recette des 45 tables sont exécutés
+dans un job GitHub dédié, bloquant avant la recette complète. Le mode complet
+réexécute ces contrôles, pour un total de 28 étapes. Le rapport
+`schema-consumer-inventory.json` est heuristique et ne certifie pas la
+compatibilité des appels. Consulter [la phase 19](phase19-business-schema.md).

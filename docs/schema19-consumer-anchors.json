@@ -1,0 +1,10 @@
+[
+  {"path":"artifacts/tkd365pro/src/app/accreditation-scan/page.tsx","relations":["accreditation_badges","accreditation_scan_logs"]},
+  {"path":"artifacts/tkd365pro/src/app/competition-payment-management/page.tsx","relations":["club_competition_dossiers","club_competition_registrants","participation_fees"]},
+  {"path":"artifacts/tkd365pro/src/app/federation-payment-admin/page.tsx","relations":["payment_admin_audit_trail","payment_receipts","payment_status_overrides","payment_verifications"]},
+  {"path":"artifacts/tkd365pro/src/app/federation-rankings/page.tsx","relations":["historical_leaderboard"]},
+  {"path":"artifacts/tkd365pro/src/app/kyorugi-final-results/page.tsx","relations":["competition_categories","competition_final_results","federation_ranking_points_history"]},
+  {"path":"artifacts/tkd365pro/src/app/poomsae-final-results/page.tsx","relations":["poomsae_final_results","poomsae_match_pairings","poomsae_registrations","poomsae_round_aggregates"]},
+  {"path":"artifacts/tkd365pro/src/app/poomsae-registration-management/page.tsx","relations":["poomsae_registrations"]},
+  {"path":"artifacts/tkd365pro/src/app/public-competition-results/page.tsx","relations":["bracket_matches","competition_final_results","competition_workflow_states","match_scores"]}
+]
