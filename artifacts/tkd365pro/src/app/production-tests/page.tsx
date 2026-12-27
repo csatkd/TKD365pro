@@ -91,7 +91,6 @@ export default function ProductionTestsPage() {
           { name: 'VITE_SITE_URL', status: 'idle', message: '' },
           { name: 'RESEND_API_KEY (via /api/email/test)', status: 'idle', message: '' },
           { name: 'FROM_EMAIL', status: 'idle', message: '' },
-          { name: 'ANTHROPIC_API_KEY', status: 'idle', message: '' },
         ],
       },
       {
@@ -293,11 +292,6 @@ export default function ProductionTestsPage() {
       detail: 'Assurez-vous que FROM_EMAIL est un domaine vérifié dans Resend',
     });
 
-    updateTest(cat, 'ANTHROPIC_API_KEY', {
-      status: 'warn',
-      message: 'Vérification côté serveur uniquement — voir .env',
-      detail: 'Requis pour les fonctionnalités IA (chat, analyse performance)',
-    });
   }
 
   // ── Auth Tests ──────────────────────────────────────────────────────────────

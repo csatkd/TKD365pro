@@ -98,7 +98,7 @@ export function buildCompetitionSupervision(input: {
         'Session déclarée en marche, mais dernière modification ancienne ou illisible. Vérifier le terrain ; aucune panne matérielle n’est déduite.', '/live-tatami-dashboard');
       const matches = active.get(num) ?? [];
       if (s.tatami_status === 'active' && matches.length === 1 && typeof matches[0].match_id === 'string' && matches[0].match_id.trim()
-        && typeof s.current_match_id === 'string' && s.current_match_id.trim() && matches[0].match_id !== s.current_match_id) add('match-' + num, 'warning',
+        && typeof s.current_match_id === 'string' && s.current_match_id.trim() && matches[0].match_id !== s.current_match_id && matches[0].id !== s.current_match_id) add('match-' + num, 'warning',
         'Tatami ' + num + ' : références du match divergentes',
         'Session et créneau en cours indiquent des matchs différents dans le relevé. Relire les modules officiels (lectures non simultanées).', '/live-tatami-dashboard');
     }

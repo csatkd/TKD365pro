@@ -109,6 +109,7 @@ test('match divergence is a warning only for comparable active references', () =
     assert.ok(!has(report({snapshot:snapshot({slots:ok(slots)})}),'match-1'));
   }
   assert.ok(!has(report({snapshot:snapshot({sessions:ok([row({current_match_id:null})]),slots:ok([divergent])})}),'match-1'));
+  assert.ok(!has(report({snapshot:snapshot({sessions:ok([row({current_match_id:divergent.id})]),slots:ok([divergent])})}),'match-1'));
 });
 test('journal inspection reads only the account key; foreign competition pending hides details', () => {
   const map=new Map();

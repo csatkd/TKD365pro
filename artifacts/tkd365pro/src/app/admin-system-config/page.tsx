@@ -4,7 +4,7 @@ import TopBar from '@/components/TopBar';
 import { COUNTRY_PROFILE } from '@/lib/countryProfile';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import { Palette, Settings2, Plug, Save, RefreshCw, Upload, Eye, EyeOff, ToggleLeft, ToggleRight, Mail, BarChart2, Bot, AlertCircle, Globe, Shield, Zap, Image, Type, Droplets, ChevronDown, ChevronUp, CheckCircle, XCircle, Info, ExternalLink,  } from 'lucide-react';
+import { Palette, Settings2, Plug, Save, RefreshCw, Upload, Eye, EyeOff, ToggleLeft, ToggleRight, Mail, BarChart2, AlertCircle, Globe, Shield, Zap, Image, Type, Droplets, ChevronDown, ChevronUp, CheckCircle, XCircle, Info, ExternalLink,  } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
 import LoginBackgroundEditor from './components/LoginBackgroundEditor';
 
@@ -182,19 +182,7 @@ const INITIAL_INTEGRATIONS: Integration[] = [
       { key: 'NEXT_PUBLIC_GA_MEASUREMENT_ID', label: 'Measurement ID (GA4)', type: 'text', value: '', placeholder: 'G-XXXXXXXXXX', required: true },
     ],
   },
-  {
-    id: 'int-anthropic',
-    name: 'Anthropic Claude',
-    description: 'IA générative pour l\'analyse de performance, suggestions tactiques et rapports automatisés',
-    icon: Bot,
-    color: '#c96442',
-    status: 'disconnected',
-    docsUrl: 'https://docs.anthropic.com',
-    fields: [
-      { key: 'ANTHROPIC_API_KEY', label: 'Clé API Anthropic', type: 'password', value: '', placeholder: 'sk-ant-xxxxxxxxxxxx', required: true },
-      { key: 'ai_model', label: 'Modèle Claude', type: 'select', value: 'claude-3-5-sonnet-20241022', placeholder: '', required: false, options: ['claude-3-5-sonnet-20241022', 'claude-3-haiku-20240307', 'claude-3-opus-20240229'] },
-    ],
-  },
+
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -740,7 +728,7 @@ export default function AdminSystemConfigPage() {
               </div>
               <h1 className="text-xl font-bold text-slate-800">Configuration Admin — Système</h1>
             </div>
-            <p className="text-sm text-slate-500 ml-11.5">Branding fédéral · Préférences système · Intégrations Resend, Analytics & Anthropic</p>
+            <p className="text-sm text-slate-500 ml-11.5">Branding fédéral · Préférences système · Intégrations Resend et Analytics</p>
           </div>
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-2">
