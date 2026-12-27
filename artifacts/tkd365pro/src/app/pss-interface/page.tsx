@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { canEnterMatchScores } from '@/lib/routeAccess';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { beginManualPssAttempt, finishManualPssAttempt, manualPssJournalKey, readManualPssAttempt, type ManualPssAttempt } from '@/lib/manualPssJournal';
 import { selectPssTarget, buildManualPssPayload, classifyManualPssOutcome, type PssTarget } from '@/lib/pssManualSubmission';
 
 type PssSource = 'daedo' | 'kpnp' | 'manual';
@@ -70,11 +71,29 @@ export default function PssInterfacePage() {
   const [manualTarget, setManualTarget] = useState<PssTarget | null>(null);
   const [targetLoading, setTargetLoading] = useState(false);
   const [targetVersion, refreshTarget] = useState(0);
-  const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const [journal, setJournal] = useState<ManualPssAttempt | null>(null);
+  const [journalOwner, setJournalOwner] = useState('');
+  const [journalError, setJournalError] = useState(false);
+  const currentAttempt = journal?.owner === user?.id && journal?.state === 'pending' ? journal : null;
+  const submissionUncertain = journalOwner !== (user?.id ?? '') || journalError || !!currentAttempt;
   const submittingRef = useRef(false);
   const chosenCompetition = manualFeed.competition_id ?? selectedComp;
   const chosenTatami = manualFeed.tatami_number;
-  useEffect(() => { setShowManualModal(false); setManualFeed({}); setManualTarget(null); setSubmissionUncertain(false); }, [user?.id]);
+  useEffect(() => {
+    setShowManualModal(false); setManualFeed({}); setManualTarget(null);
+    const owner = user?.id ?? '';
+    const read = () => {
+      try { setJournal(owner ? readManualPssAttempt(window.localStorage, owner) : null); setJournalError(false); }
+      catch { setJournal(null); setJournalError(true); }
+      setJournalOwner(owner);
+    };
+    read();
+    const onStorage = (event: StorageEvent) => {
+      if (owner && (event.key === null || event.key === manualPssJournalKey(owner))) read();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [user?.id]);
   const manualScope = { owner: user?.id ?? '', competition_id: chosenCompetition, tatami_number: chosenTatami };
   const [connectionStatus, setConnectionStatus] = useState<Record<PssSource, 'connected' | 'disconnected' | 'testing'>>({ daedo: 'disconnected', kpnp: 'disconnected', manual: 'connected' });
 
@@ -149,46 +168,116 @@ export default function PssInterfacePage() {
     const operatorId = user.id;
     submittingRef.current = true;
     setSaving(true);
+    let attempt: ManualPssAttempt | null = null;
     try {
-      const { data: { session }, error } = await supabase.auth.getSession();
-      if (error || !session?.access_token || session.user.id !== operatorId) {
-        if (operatorRef.current.id === operatorId) addToast({ type: 'error', message: 'Session de saisie indisponible. Reconnectez-vous.' });
-        return;
-      }
-      if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
-      const response = await fetch('/api/pss/webhook', {
-        method: 'POST', credentials: 'omit',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-        body: JSON.stringify(manualPayload),
-      });
-      const body: unknown = await response.json().catch(() => null);
-      if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
-      const outcome = classifyManualPssOutcome(response.status, body);
-      if (outcome === 'synchronized' || outcome === 'recorded') {
-        addToast(outcome === 'synchronized'
-          ? { type: 'success', message: 'Données PSS enregistrées et propagées au scoreboard' }
-          : { type: 'warning', message: 'Flux enregistré ; propagation non confirmée. Vérifiez le scoreboard avant un nouvel envoi.' });
-        setShowManualModal(false);
-        setManualFeed({});
-        fetchData();
-      } else if (outcome === 'conflict') {
-        addToast({ type: 'warning', message: 'Le combat, le round ou le score a changé. Vérifiez le scoreboard avant d’envoyer.' });
-        setManualFeed(p => ({ competition_id: p.competition_id, tatami_number: p.tatami_number }));
-        refreshTarget(v => v + 1);
-      } else if (outcome === 'denied') {
-        addToast({ type: 'error', message: 'Envoi refusé. Vérifiez la session, les droits et les valeurs saisies.' });
-      } else {
-        setSubmissionUncertain(true);
-        addToast({ type: 'warning', message: 'Résultat de l’envoi incertain. Vérifiez le flux et le scoreboard ; ne renvoyez pas automatiquement.' });
-      }
+      const transmit = async () => {
+        const { data: { session }, error } = await supabase.auth.getSession();
+        if (error || !session?.access_token || session.user.id !== operatorId) {
+          if (operatorRef.current.id === operatorId) addToast({ type: 'error', message: 'Session de saisie indisponible. Reconnectez-vous.' });
+          return;
+        }
+        if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
+        // Durable write-ahead marker before sending any request. Use a browser
+        // lock when available to prevent two tabs claiming the same account.
+        const claim = () => {
+          if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return null;
+          return beginManualPssAttempt(window.localStorage, operatorId, crypto.randomUUID(), manualPayload);
+        };
+        attempt = claim();
+        if (!attempt) return;
+        if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
+        setJournal(attempt);
+        const response = await fetch('/api/pss/webhook', {
+          method: 'POST', credentials: 'omit',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+          body: JSON.stringify(attempt.payload),
+          signal: AbortSignal.timeout(20000),
+        });
+        const body: unknown = await response.json().catch(() => null);
+        const outcome = classifyManualPssOutcome(response.status, body);
+        // Record a definitive outcome for the original account even if the user
+        // has switched accounts. Partial propagation and lost replies stay open.
+        const settled = outcome === 'synchronized' || outcome === 'denied' || outcome === 'conflict'
+          ? finishManualPssAttempt(window.localStorage, operatorId, attempt.id,
+            outcome === 'synchronized' ? 'confirmed' : 'rejected') : attempt;
+        if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
+        setJournal(settled);
+        if (outcome === 'synchronized' || outcome === 'recorded') {
+          addToast(outcome === 'synchronized'
+            ? { type: 'success', message: 'Données PSS enregistrées et propagées au scoreboard' }
+            : { type: 'warning', message: 'Flux enregistré ; propagation non confirmée. Vérification requise avant un nouvel envoi.' });
+          setShowManualModal(false);
+          setManualFeed({});
+          fetchData();
+        } else if (outcome === 'conflict') {
+          addToast({ type: 'warning', message: 'Le combat, le round ou le score a changé. Vérifiez le scoreboard avant d’envoyer.' });
+          setManualFeed(p => ({ competition_id: p.competition_id, tatami_number: p.tatami_number }));
+          refreshTarget(v => v + 1);
+        } else if (outcome === 'denied') {
+          addToast({ type: 'error', message: 'Envoi refusé. Vérifiez la session, les droits et les valeurs saisies.' });
+        } else {
+          addToast({ type: 'warning', message: 'Résultat incertain. Le journal conserve la saisie ; aucune relance automatique.' });
+        }
+      };
+      if (navigator.locks) {
+        await navigator.locks.request(manualPssJournalKey(operatorId), { ifAvailable: true }, async lock => {
+          if (!lock) throw new Error('Un autre onglet vérifie déjà cet envoi.');
+          await transmit();
+        });
+      } else await transmit();
     } catch {
       if (operatorRef.current.id === operatorId && operatorRef.current.canScore) {
-        setSubmissionUncertain(true);
-        addToast({ type: 'warning', message: 'Connexion interrompue. Vérifiez le flux et le scoreboard avant toute nouvelle saisie.' });
+        try { setJournal(readManualPssAttempt(window.localStorage, operatorId)); }
+        catch { setJournalError(true); }
+        addToast({ type: 'warning', message: attempt
+          ? 'Connexion ou confirmation interrompue. Vérifiez le flux et le scoreboard avant toute nouvelle saisie.'
+          : 'Saisie non envoyée : le journal doit être disponible et sans envoi en attente.' });
       }
     } finally {
       submittingRef.current = false;
       setSaving(false);
+    }
+  };
+  const acknowledgeManualReview = async () => {
+    if (!canScore || !user?.id || !currentAttempt || saving || submittingRef.current) return;
+    if (!navigator.onLine) {
+      addToast({ type: 'warning', message: 'Reconnectez-vous et vérifiez le flux et le tableau de scores.' });
+      return;
+    }
+    try {
+      const owner = user.id;
+      const review = async () => {
+        if (operatorRef.current.id !== owner || !operatorRef.current.canScore) return null;
+        // Confirm that the server is reachable and a current scoped session can
+        // actually be read; this alone does not certify the historical score.
+        const { data, error } = await supabase.from('tatami_sessions')
+          .select('id,competition_id,tatami_number,updated_at')
+          .eq('competition_id', currentAttempt.payload.competition_id)
+          .eq('tatami_number', currentAttempt.payload.tatami_number).limit(2);
+        if (error || data?.length !== 1 || typeof data[0].updated_at !== 'string'
+            || !Number.isFinite(Date.parse(data[0].updated_at))) {
+          addToast({ type: 'warning', message: 'Lecture du tableau impossible ou ambiguë. Le journal reste ouvert.' });
+          return null;
+        }
+        if (operatorRef.current.id !== owner || !operatorRef.current.canScore) return null;
+        return finishManualPssAttempt(window.localStorage, owner, currentAttempt.id, 'reviewed');
+      };
+      const reviewed = navigator.locks
+        ? await navigator.locks.request(manualPssJournalKey(owner), { ifAvailable: true }, lock => lock ? review() : null)
+        : await review();
+      if (!reviewed || operatorRef.current.id !== owner) {
+        addToast({ type: 'warning', message: 'Vérification non confirmée ; le journal reste ouvert.' });
+        return;
+      }
+      setJournal(reviewed);
+      // No retry, no substitution of the prior payload, no claim of synchronization.
+      setManualFeed({ competition_id: reviewed.payload.competition_id, tatami_number: reviewed.payload.tatami_number });
+      setManualTarget(null);
+      refreshTarget(v => v + 1);
+      addToast({ type: 'info', message: 'Vérification déclarée par l’opérateur. Relisez le combat avant une nouvelle saisie.' });
+    } catch {
+      setJournalError(true);
+      addToast({ type: 'error', message: 'Le journal ne peut pas être modifié. Vérifiez le stockage local.' });
     }
   };
 
@@ -224,9 +313,9 @@ export default function PssInterfacePage() {
                 <option value="">Toutes les compétitions</option>
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-navy-800 bg-white">{c.name}</option>)}
               </select>
-              {canScore && <button onClick={() => { setManualFeed({}); setManualTarget(null); setSubmissionUncertain(false); setShowManualModal(true); }}
+              {canScore && <button onClick={() => { setManualFeed({}); setManualTarget(null); setShowManualModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 text-white text-sm font-600 hover:bg-cyan-600 transition-all">
-                <Plus size={14} /> Saisie manuelle
+                <Plus size={14} /> {submissionUncertain ? 'Vérifier la saisie PSS' : 'Saisie manuelle'}
               </button>}
               <button onClick={() => setShowConfigModal(true)}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-600 hover:bg-white/20 transition-all">
@@ -373,7 +462,14 @@ export default function PssInterfacePage() {
                 {targetLoading ? 'Vérification du combat en cours…' : manualTarget && manualTarget.owner === user?.id && manualTarget.competition_id === chosenCompetition && manualTarget.tatami_number === chosenTatami
                   ? `Combat vérifié : ${manualTarget.red_athlete || 'Rouge'} / ${manualTarget.blue_athlete || 'Bleu'} — round ${manualTarget.round_number}`
                   : 'Sélectionnez une compétition et un tatami avec un combat identifié et un round actif.'}
-                {submissionUncertain && <p className="mt-1 text-amber-700">Envoi incertain : fermez, contrôlez le flux et le scoreboard avant une nouvelle saisie.</p>}
+                {submissionUncertain && <div role="alert" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+                  {journalError || !currentAttempt ? 'Journal local indisponible : aucune saisie ne sera envoyée.' : <>
+                    <p className="font-medium">Envoi à vérifier — tatami {currentAttempt.payload.tatami_number}, round {currentAttempt.payload.round_number}</p>
+                    <p>Score tenté : rouge {currentAttempt.payload.red_score} – bleu {currentAttempt.payload.blue_score}. Identifiant du combat : {currentAttempt.payload.match_id}.</p>
+                    <p>Contrôlez le flux et le tableau du combat concerné. Cette action ne confirme pas une synchronisation et ne renvoie aucun score.</p>
+                    <button type="button" disabled={saving} onClick={acknowledgeManualReview} className="mt-2 rounded-lg border border-amber-300 px-3 py-2 font-medium hover:bg-amber-100">J’ai vérifié le flux et le tableau</button>
+                  </>}
+                </div>}
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Score Rouge</label>

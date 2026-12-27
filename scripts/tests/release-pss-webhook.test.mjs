@@ -74,3 +74,45 @@ test('manual PSS must carry the exact version from its verified preview',async()
   const accepted=await processPssFeed(next.client,parsed({pss_source:'manual',expected_session_version:timestamp}));
   assert.equal(accepted.body.synchronized,true);assert.equal(next.calls[1].insert.expected_session_version,undefined);
 });
+
+const eventId='50000000-0000-0000-0000-000000000001';
+test('transactional PSS opt-in requires a stable UUID, active score and exact version',()=>{
+  const v2={...base,event_id:eventId,expected_session_version:timestamp};
+  assert.equal(parsePssScorePayload(v2).value.event_id,eventId);
+  for(const patch of [{event_id:null},{event_id:'invalid'},{event_id:undefined},{expected_session_version:null},{is_active:false},{match_id:null},{round_number:undefined}])
+    assert.equal(parsePssScorePayload({...v2,...patch}).ok,false);
+  assert.equal('event_id' in parsed(),false);
+});
+test('transactional event uses exactly one RPC; replay never falls back to legacy writes',async()=>{
+  const calls=[];
+  const client={from(){assert.fail('Legacy write attempted');},rpc:async(name,args)=>{
+    calls.push({name,args});
+    return {data:{outcome:calls.length===1?'applied':'replayed',feed_id:eventId},error:null};
+  }};
+  const feed=parsed({event_id:eventId,expected_session_version:timestamp,api_key:'not-persisted',raw_payload:{secret:'not-persisted'}});
+  const first=await processPssFeed(client,feed),second=await processPssFeed(client,feed);
+  assert.equal(first.body.replayed,false);assert.equal(second.body.replayed,true);assert.equal(second.body.synchronized,true);
+  assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].name,'tkd365_submit_pss_v2');
+  assert.equal(calls[0].args.p_expected_version,timestamp);assert.equal(calls[0].args.p_event_id,eventId);
+  assert.doesNotMatch(JSON.stringify(calls),/not-persisted|api_key|raw_payload/);
+});
+test('transactional denied/conflict/unavailable/malformed responses never report false success',async()=>{
+  const feed=parsed({event_id:eventId,expected_session_version:timestamp});
+  for(const [data,error,status] of [
+    [{outcome:'denied'},null,403],[{outcome:'invalid'},null,400],[{outcome:'conflict'},null,409],
+    [null,{code:'PGRST202',message:'private'},503],[{outcome:'applied',feed_id:'wrong'},null,503],
+    [{outcome:'unexpected'},null,503],
+  ]){
+    const result=await processPssFeed({from(){assert.fail('Legacy fallback');},rpc:async()=>({data,error})},feed);
+    assert.equal(result.status,status);assert.notEqual(result.body.synchronized,true);assert.doesNotMatch(JSON.stringify(result),/private/);
+  }
+});
+test('the RPC proposal keeps invoker RLS and is only loaded by the synthetic fixture',()=>{
+  const proposal=readFileSync(new URL('../../docs/sql/phase12-pss-atomic-proposal.sql',import.meta.url),'utf8');
+  const fixture=readFileSync(new URL('../security/pss-atomic-fixture.sql',import.meta.url),'utf8');
+  assert.match(proposal,/SECURITY INVOKER SET search_path TO ''/);
+  assert.doesNotMatch(proposal,/SECURITY DEFINER|GRANT (?:SELECT|INSERT|UPDATE|DELETE)/i);
+  assert.match(proposal,/FOR UPDATE/);assert.match(proposal,/ON CONFLICT \(id\) DO NOTHING/);
+  assert.match(proposal,/EXCEPTION WHEN SQLSTATE 'P1201'/);
+  assert.match(fixture,/PSS_ATOMIC_FIXTURE_PASSED/);
+});

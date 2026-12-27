@@ -3,6 +3,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sources = ['daedo', 'kpnp', 'manual'] as const;
 type Source = typeof sources[number];
 type Payload = {
+  event_id?: string;
   competition_id: string; tatami_number: number; pss_source: Source; match_id: string | null;
   red_score: number; blue_score: number; red_gam_jeom: number; blue_gam_jeom: number;
   time_remaining_secs: number | null; round_number: number; is_active: boolean; expected_session_version: string | null;
@@ -39,9 +40,35 @@ export function parsePssScorePayload(input: unknown): ParseResult {
       (is_active && pss_source === 'manual' && expected_session_version === null)) {
     return { ok: false, error: 'Manual score requires the verified session version' };
   }
-  return { ok: true, value: { competition_id: body.competition_id.toLowerCase(), tatami_number, match_id, pss_source: pss_source as Source, red_score, blue_score, red_gam_jeom, blue_gam_jeom, time_remaining_secs, round_number, is_active, expected_session_version } };
+  // Event IDs opt in to the new transaction; never fall back to the legacy
+  // two-write path for an explicit event, even when the RPC is unavailable.
+  const event_id = 'event_id' in body ? body.event_id : undefined;
+  if ('event_id' in body && (typeof event_id !== 'string' || !UUID.test(event_id) ||
+      !is_active || expected_session_version === null)) {
+    return { ok: false, error: 'Transactional score requires event_id (UUID), active score and exact session version' };
+  }
+  return { ok: true, value: { ...(typeof event_id === 'string' ? { event_id: event_id.toLowerCase() } : {}), competition_id: body.competition_id.toLowerCase(), tatami_number, match_id, pss_source: pss_source as Source, red_score, blue_score, red_gam_jeom, blue_gam_jeom, time_remaining_secs, round_number, is_active, expected_session_version } };
+}
+/** The RPC owns both writes, idempotency and row-level authorization. */
+async function processAtomicPssFeed(supabase: SupabaseClient, feed: Payload) {
+  const { data, error } = await supabase.rpc('tkd365_submit_pss_v2', {
+    p_event_id: feed.event_id, p_competition_id: feed.competition_id, p_tatami_number: feed.tatami_number,
+    p_match_id: feed.match_id, p_round_number: feed.round_number, p_expected_version: feed.expected_session_version,
+    p_source: feed.pss_source, p_red_score: feed.red_score, p_blue_score: feed.blue_score,
+    p_red_gam_jeom: feed.red_gam_jeom, p_blue_gam_jeom: feed.blue_gam_jeom, p_time_remaining_secs: feed.time_remaining_secs,
+  });
+  // Missing RPC is a deployment mismatch, not permission to attempt legacy writes.
+  if (error) return { status: 503, body: { error: 'Transactional score outcome not confirmed; reconcile using the same event ID' } };
+  if (data?.outcome === 'denied') return { status: 403, body: { error: 'Score write denied' } };
+  if (data?.outcome === 'invalid') return { status: 400, body: { error: 'Invalid transactional score' } };
+  if (data?.outcome === 'conflict') return { status: 409, body: { error: 'Event or scoreboard version conflicts with verified state' } };
+  if ((data?.outcome === 'applied' || data?.outcome === 'replayed') && data.feed_id === feed.event_id) {
+    return { status: 200, body: { success: true, synchronized: true, feed_id: data.feed_id, replayed: data.outcome === 'replayed' } };
+  }
+  return { status: 503, body: { error: 'Transactional score outcome not confirmed; reconcile using the same event ID' } };
 }
 export async function processPssFeed(supabase: SupabaseClient, feed: Payload) {
+  if (feed.event_id !== undefined) return processAtomicPssFeed(supabase, feed);
   const { data: sessions, error: lookupError } = await supabase.from('tatami_sessions')
     .select('id,current_match_id,round_number,updated_at').eq('competition_id', feed.competition_id).eq('tatami_number', feed.tatami_number).limit(2);
   if (lookupError) return { status: 500, body: { error: 'Unable to validate the tatami session' } };
