@@ -6,7 +6,7 @@ const competition='12345678-1234-4234-9234-123456789012';
 const match='23456789-2345-4234-9234-234567890123';
 const otherMatch='34567890-3456-4234-9234-345678901234';
 const timestamp='2027-01-01T10:00:00.000Z';
-const session={id:'session-1',current_match_id:match,round_number:1,updated_at:timestamp};
+const session={id:'session-1',current_match_id:match,round_number:1,updated_at:timestamp,tatami_status:'active'};
 const base={competition_id:competition,tatami_number:1,match_id:match,round_number:1,red_score:4,blue_score:8,red_gam_jeom:1,blue_gam_jeom:0};
 const parsed=(extra={})=>{const result=parsePssScorePayload({...base,...extra});assert.equal(result.ok,true);return result.value;};
 function mock({sessions=[session],updated=[{id:'session-1'}],lookupError=null,insertError=null,syncError=null}={}){
@@ -25,7 +25,7 @@ test('PSS normalizes numeric strings without retaining credential or unknown dat
 test('PSS only updates the unique target within the same competition and tatami',async()=>{
   const {client,calls}=mock();const result=await processPssFeed(client,parsed({api_key:'fake-credential',raw_payload:{key:'fake-credential'},time_remaining_secs:10}));
   assert.equal(result.body.synchronized,true);assert.deepEqual(calls[0].filters,[['competition_id',competition],['tatami_number',1]]);assert.equal(calls[0].limit,2);
-  assert.deepEqual(calls[2].filters,[['id','session-1'],['competition_id',competition],['tatami_number',1],['current_match_id',match],['round_number',1],['updated_at',timestamp]]);assert.equal(calls[2].update.time_remaining_secs,10);assert.doesNotMatch(JSON.stringify(calls),/fake-credential|api_key/);
+  assert.deepEqual(calls[2].filters,[['id','session-1'],['competition_id',competition],['tatami_number',1],['current_match_id',match],['round_number',1],['updated_at',timestamp],['tatami_status','active']]);assert.equal(calls[2].update.time_remaining_secs,10);assert.doesNotMatch(JSON.stringify(calls),/fake-credential|api_key/);
 });
 test('PSS ambiguous and inaccessible sessions fail before writes',async()=>{
   for(const sessions of [[],[{id:'a'},{id:'b'}]]){const {client,calls}=mock({sessions});assert.equal((await processPssFeed(client,parsed())).status,409);assert.equal(calls.length,1);}
@@ -61,9 +61,25 @@ test('PSS rejects a different match, different round, missing match or missing v
 test('PSS concurrent session change retains feed but never reports score propagated',async()=>{
   const {client,calls}=mock({updated:[]}); const result=await processPssFeed(client,parsed());
   assert.equal(result.body.synchronized,false);assert.equal(calls[1].insert.match_id,match);
-  assert.deepEqual(calls[2].filters.slice(-3),[['current_match_id',match],['round_number',1],['updated_at',timestamp]]);
+  assert.deepEqual(calls[2].filters.slice(-4),[['current_match_id',match],['round_number',1],['updated_at',timestamp],['tatami_status','active']]);
 });
 
+test('active scoring never reopens a closed, paused, idle or unknown tatami',async()=>{
+  for(const tatami_status of ['closed','break','idle',null,undefined,'unexpected']){
+    const {client,calls}=mock({sessions:[{...session,tatami_status}]});
+    const result=await processPssFeed(client,parsed());
+    assert.equal(result.status,409);assert.equal(calls.length,1);
+  }
+});
+test('legacy score version must be valid and strictly monotonic even with clock drift',async()=>{
+  const bad=mock({sessions:[{...session,updated_at:'invalid'}]});
+  assert.equal((await processPssFeed(bad.client,parsed())).status,409);
+  assert.equal(bad.calls.length,1);
+  const future='2099-01-01T00:00:00.123456Z';
+  const next=mock({sessions:[{...session,updated_at:future}]});
+  assert.equal((await processPssFeed(next.client,parsed())).body.synchronized,true);
+  assert.ok(Date.parse(next.calls[2].update.updated_at)>Date.parse(future));
+});
 test('manual PSS must carry the exact version from its verified preview',async()=>{
   assert.equal(parsePssScorePayload({...base,pss_source:'manual'}).ok,false);
   assert.equal(parsePssScorePayload({...base,pss_source:'manual',expected_session_version:'bad'}).ok,false);

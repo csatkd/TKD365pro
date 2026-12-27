@@ -191,7 +191,7 @@ function setIdentity({ user = null, profile = null, bearerUser = null, profileEr
   authState = {
     cookieUser: user,
     bearerUser,
-    profile,
+    profile: profile ? { account_locked: false, ...profile } : null,
     profileError,
   };
 }
@@ -596,6 +596,21 @@ test("API route policies reject unauthorized roles and allow authorized access",
     const failedLookup = await authorizePssScoreWrite(request());
     assert.equal(failedLookup.authorized, false);
     assert.equal(failedLookup.response.status, 403);
+  });
+
+  await t.test("Locked or unverified score accounts cannot use PSS or other score-entry routes", async () => {
+    const user = { id: "locked-score-user" };
+    for (const account_locked of [true, null, undefined]) {
+      for (const profile of [{ role: "arbitre" }, { role: "federation", is_super_admin: true }]) {
+        setIdentity({ user, profile: { ...profile, id: user.id, is_active: true, account_locked } });
+        const req = new Request("https://api.test/pss/webhook", { method: "POST", body: "{}" });
+        const result = await authorizePssScoreWrite(req);
+        assert.equal(result.authorized, false);
+        assert.equal(result.response.status, 403);
+        const response = await enforceRoutePolicy(new Request("https://api.test/competition/auto-advance-bracket", { method: "POST", body: "{}" }), "score_entry");
+        assert.equal(response.status, 403);
+      }
+    }
   });
 
   await t.test("Bearer JWTs and profile lookup failures are handled safely", async () => {

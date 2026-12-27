@@ -2,11 +2,14 @@
 import { getSiteUrl } from '../../../requestContext';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
+import { resolvePhaseStaffRecipient } from '../../competition/phase-recipient';
 
 /**
  * POST /api/email/competition-phase-transition
  *
- * Sends automated emails to clubs and staff when a competition transitions
+ * Sends the scoped staff email to the verified competition creator only.
+ * Participant and club messages remain in workflow-step-notify.
+ * Triggered when a competition transitions
  * between phases:
  *   draft → open       : Ouverture des inscriptions
  *   open  → closed     : Clôture des inscriptions
@@ -20,7 +23,7 @@ import { createClient } from '../../../supabaseServer';
  *   competition_id: string,
  *   from_phase: string,
  *   to_phase: string,
- *   competition_name?: string,   // optional override
+ *   competition_name?: string,   // ignored: use persisted name
  *   notes?: string,
  * }
  */
@@ -52,8 +55,6 @@ interface PhaseEmailConfig {
   title: string;
   body: string;
   alertType: string;
-  /** Which DB roles receive this email */
-  targetRoles: string[];
   emoji: string;
   ctaLabel: string;
   ctaPath: string;
@@ -66,7 +67,6 @@ const PHASE_EMAIL_CONFIG: Partial<Record<PhaseKey, PhaseEmailConfig>> = {
     subject: '[TKD365] 🟢 Inscriptions ouvertes — {competition}',
     title: '🟢 Inscriptions ouvertes — {competition}',
     body: 'Les inscriptions pour la compétition "{competition}" sont désormais ouvertes. Connectez-vous à la plateforme TKD365 pour inscrire vos athlètes avant la date limite.',
-    targetRoles: ['club', 'coach', 'federation', 'ligue', 'staff', 'admin'],
     ctaLabel: 'Inscrire mes athlètes',
     ctaPath: '/athlete-competition-browser',
   },
@@ -76,7 +76,6 @@ const PHASE_EMAIL_CONFIG: Partial<Record<PhaseKey, PhaseEmailConfig>> = {
     subject: '[TKD365] 🔴 Inscriptions clôturées — {competition}',
     title: '🔴 Clôture des inscriptions — {competition}',
     body: 'Les inscriptions pour la compétition "{competition}" sont maintenant clôturées. La phase de validation des dossiers et des paiements est en cours.',
-    targetRoles: ['club', 'coach', 'federation', 'ligue', 'staff', 'admin'],
     ctaLabel: 'Voir les inscriptions',
     ctaPath: '/staff-registration-review',
   },
@@ -86,7 +85,6 @@ const PHASE_EMAIL_CONFIG: Partial<Record<PhaseKey, PhaseEmailConfig>> = {
     subject: '[TKD365] 🎯 Tirages au sort publiés — {competition}',
     title: '🎯 Tirages au sort publiés — {competition}',
     body: 'Les tableaux de compétition pour "{competition}" ont été générés et publiés. Consultez les tirages pour connaître les adversaires et la composition des poules.',
-    targetRoles: ['club', 'coach', 'federation', 'ligue', 'staff', 'admin', 'arbitre'],
     ctaLabel: 'Voir les tirages',
     ctaPath: '/tirages-au-sort',
   },
@@ -96,7 +94,6 @@ const PHASE_EMAIL_CONFIG: Partial<Record<PhaseKey, PhaseEmailConfig>> = {
     subject: '[TKD365] ⚔️ Compétition en cours — Notation ouverte — {competition}',
     title: '⚔️ Notation ouverte — {competition}',
     body: 'La compétition "{competition}" est maintenant en cours. La saisie des scores est ouverte sur tous les tatamis. Suivez les résultats en direct sur la plateforme.',
-    targetRoles: ['club', 'coach', 'federation', 'ligue', 'staff', 'admin', 'arbitre'],
     ctaLabel: 'Suivre en direct',
     ctaPath: '/live-competition-results',
   },
@@ -106,7 +103,6 @@ const PHASE_EMAIL_CONFIG: Partial<Record<PhaseKey, PhaseEmailConfig>> = {
     subject: '[TKD365] 🏆 Résultats officiels publiés — {competition}',
     title: '🏆 Résultats officiels — {competition}',
     body: 'Les résultats officiels de la compétition "{competition}" ont été publiés par la fédération. Consultez le palmarès complet et les classements mis à jour.',
-    targetRoles: ['club', 'coach', 'federation', 'ligue', 'staff', 'admin', 'athlete'],
     ctaLabel: 'Voir les résultats',
     ctaPath: '/official-competition-results',
   },
@@ -123,7 +119,6 @@ export async function POST(req: NextRequest) {
       competition_id,
       from_phase: fromRaw,
       to_phase: toRaw,
-      competition_name: nameOverride,
       notes,
     } = body as {
       competition_id: string;
@@ -163,18 +158,22 @@ export async function POST(req: NextRequest) {
     // ── Fetch competition details ─────────────────────────────────────────────
     const { data: competition, error: compErr } = await supabase
       .from('competitions')
-      .select('name, discipline, start_date, end_date, location, registration_deadline')
+      .select('name, comp_type, date_start, location, registration_deadline, created_by')
       .eq('id', competition_id)
       .maybeSingle();
 
     if (compErr || !competition) {
       return NextResponse.json(
-        { success: false, error: compErr?.message ?? 'Competition not found' },
+        { success: false, error: 'Competition not found or not accessible' },
         { status: 404 }
       );
     }
 
-    const competitionName = nameOverride ?? competition.name ?? 'Compétition';
+    const { data: workflow, error: workflowError } = await supabase
+      .from('competition_workflow_states').select('phase').eq('competition_id', competition_id).maybeSingle();
+    if (workflowError) return NextResponse.json({ success: false, error: 'Unable to verify competition phase' }, { status: 503 });
+    if (workflow?.phase !== toPhase) return NextResponse.json({ success: false, error: 'Requested phase is not the persisted competition phase' }, { status: 409 });
+    const competitionName = competition.name ?? 'Compétition';
     const siteUrl = getSiteUrl();
 
     // ── Build email details block ─────────────────────────────────────────────
@@ -182,9 +181,9 @@ export async function POST(req: NextRequest) {
       'Compétition': competitionName,
       'Phase': interpolate(emailConfig.title, competitionName),
     };
-    if (competition.discipline) details['Discipline'] = competition.discipline;
-    if (competition.start_date) {
-      details['Date de compétition'] = new Date(competition.start_date).toLocaleDateString('fr-FR', {
+    if (competition.comp_type) details['Discipline'] = competition.comp_type;
+    if (competition.date_start && Number.isFinite(Date.parse(competition.date_start))) {
+      details['Date de compétition'] = new Date(competition.date_start).toLocaleDateString('fr-FR', {
         day: '2-digit', month: 'long', year: 'numeric',
       });
     }
@@ -196,34 +195,15 @@ export async function POST(req: NextRequest) {
     }
     if (notes) details['Note'] = notes;
 
-    // ── Fetch recipients: profiles with target roles ──────────────────────────
-    const { data: profiles, error: profilesErr } = await supabase
-      .from('profiles')
-      .select('id, email, full_name, role')
-      .in('role', emailConfig.targetRoles)
-      .not('email', 'is', null);
-
-    if (profilesErr) {
-      return NextResponse.json(
-        { success: false, error: profilesErr.message },
-        { status: 500 }
-      );
+    // Exact persisted creator, no unscoped role broadcast or guessed identity alias.
+    const resolution = await resolvePhaseStaffRecipient(supabase, competition.created_by);
+    if (resolution.status === 'lookup_failed') {
+      return NextResponse.json({ success: false, error: 'Unable to verify notification recipient' }, { status: 503 });
     }
-
-    const recipients = (profiles ?? []) as {
-      id: string;
-      email: string;
-      full_name: string | null;
-      role: string;
-    }[];
-
+    const recipient = resolution.recipient;
+    const recipients = recipient?.email ? [{ ...recipient, email: recipient.email }] : [];
     if (recipients.length === 0) {
-      return NextResponse.json({
-        success: true,
-        sent: 0,
-        skipped: true,
-        reason: 'No recipients found for target roles',
-      });
+      return NextResponse.json({ success: true, sent: 0, skipped: true, reason: 'No verified staff recipient for this competition' });
     }
 
     // ── Send emails via send-email-alert edge function ────────────────────────
@@ -252,13 +232,12 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
       const batch = recipients.slice(i, i + BATCH_SIZE);
       const results = await Promise.allSettled(batch.map(sendOne));
-      results.forEach((r, idx) => {
+      results.forEach((r) => {
         if (r.status === 'fulfilled' && !r.value.error) {
           sent++;
         } else {
           failed++;
-          const errMsg = r.status === 'rejected' ? r.reason?.message ??'Unknown error' : r.value.error?.message ??'Send error';
-          errors.push(`${batch[idx].email}: ${errMsg}`);
+          errors.push('Notification delivery failed');
         }
       });
     }
@@ -291,8 +270,6 @@ export async function POST(req: NextRequest) {
       ...(errors.length > 0 ? { errors: errors.slice(0, 5) } : {}),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Internal server error';
-    console.error('[competition-phase-transition email] Error:', message);
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Unable to dispatch verified phase notification' }, { status: 500 });
   }
 }

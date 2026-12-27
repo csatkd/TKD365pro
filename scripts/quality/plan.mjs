@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory', 'schema-consumer-inventory', 'schema-service-inventory',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory', 'schema-consumer-inventory', 'schema-service-inventory', 'schema-privilege-audit', 'phase-recipient',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -22,6 +22,8 @@ export function qualityPlan(mode) {
     step('schema-business-fixture','Recette métier et isolation des accès sur PostgreSQL local jetable',['node','scripts/security/run-schema-business-fixture.mjs'],{dependencies:['schema-core-fixture','schema-consumer-inventory'],fixture:true,networkGuard:true}),
     step('schema-service-inventory','Inventaire lexical des RPC et du stockage',['node','scripts/release/run-schema-service-inventory.mjs'],{dependencies:['schema-consumer-inventory'],fixture:true,networkGuard:true}),
     step('schema-completion-fixture','Recette des contrats métier et publication contrôlée sur PostgreSQL local jetable',['node','scripts/security/run-schema-completion-fixture.mjs'],{dependencies:['schema-business-fixture','schema-service-inventory'],fixture:true,networkGuard:true}),
+    step('schema-privilege-audit','Audit lexical des signatures RPC, octrois et usages du stockage',['node','scripts/release/run-schema-privilege-audit.mjs'],{dependencies:['schema-service-inventory'],fixture:true,networkGuard:true}),
+    step('schema-document-fixture','Recette documentaire privée sur PostgreSQL local jetable',['node','scripts/security/run-schema-document-fixture.mjs'],{dependencies:['schema-completion-fixture','schema-privilege-audit'],fixture:true,networkGuard:true}),
     step('install','Installation conforme au fichier verrouillé',['pnpm','install','--frozen-lockfile']),
     step('audit','Audit des dépendances : niveau élevé ou critique',['pnpm','audit','--audit-level','high'],{dependencies:['install']}),
     step('libs','Compilation TypeScript des bibliothèques',['pnpm','run','typecheck:libs'],{dependencies:['install'],fixture:true}),
