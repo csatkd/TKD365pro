@@ -4,6 +4,7 @@ import { Clock, MapPin, Users, ChevronRight, ChevronLeft, AlertTriangle } from '
 import { Award, UserCheck, Trophy, Shield, BookOpen, Bell } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useRealtimeSync } from '@/hooks/useRealtimeSync';
+import Link from '@/lib/next-compat/link';
 import LiveCompetitionFeed from './LiveCompetitionFeed';
 
 interface ActivityItem {
@@ -47,7 +48,9 @@ const notifTypeMap: Record<string, { icon: React.ElementType; color: string }> =
 };
 
 function timeAgo(ts: string): string {
-  const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+  const timestamp = new Date(ts).getTime();
+  if (!Number.isFinite(timestamp)) return 'Date indisponible';
+  const diff = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
   if (diff < 60) return `Il y a ${diff}s`;
   if (diff < 3600) return `Il y a ${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `Il y a ${Math.floor(diff / 3600)}h`;
@@ -209,9 +212,9 @@ export default function ActivityAndFormations() {
           </div>
 
           <div className="p-4 border-t border-navy-50">
-            <button className="w-full text-xs font-600 text-primary-600 hover:text-primary-700 transition-colors flex items-center justify-center gap-1 min-h-[36px]">
+            <Link href="/activity-log" className="w-full text-xs font-600 text-primary-600 hover:text-primary-700 transition-colors flex items-center justify-center gap-1 min-h-[36px]">
               Voir tout l&apos;historique <ChevronRight size={14} />
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -222,9 +225,9 @@ export default function ActivityAndFormations() {
               <h3 className="text-sm sm:text-base font-700 text-navy-800">Formations à venir</h3>
               <p className="text-xs text-navy-400 mt-0.5">Coaches, arbitres, instructeurs, maîtres</p>
             </div>
-            <button className="text-xs font-600 text-primary-600 hover:text-primary-700 transition-colors flex items-center gap-1 min-h-[36px]">
+            <Link href="/formations" className="text-xs font-600 text-primary-600 hover:text-primary-700 transition-colors flex items-center gap-1 min-h-[36px]">
               Tout voir <ChevronRight size={14} />
-            </button>
+            </Link>
           </div>
 
           {loadingFormations ? (

@@ -12,6 +12,7 @@ French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, C
 - `pnpm --filter @workspace/scripts run test:media-library` — media library browser tests (needs system Chromium; uses an in-memory Storage fake, no real Supabase)
 - Env (shared): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (browser), `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server), `FROM_EMAIL`, `ADMIN_EMAIL`
 - Optional env: `VITE_GA_MEASUREMENT_ID`, `VITE_SITE_URL`, `SITE_URL` (absolute links in emails; defaults to the request origin)
+- API hardening: `CORS_ORIGINS` (comma-separated production origins; `SITE_URL`/`VITE_SITE_URL` are also accepted), `JSON_BODY_LIMIT` and `FORM_BODY_LIMIT` (default `1mb`)
 - Secrets used by API routes: `RESEND_API_KEY`, `CRON_SECRET`, `PSS_WEBHOOK_API_KEY`
 
 ## Stack

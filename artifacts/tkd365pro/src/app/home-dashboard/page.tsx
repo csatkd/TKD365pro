@@ -51,19 +51,19 @@ function LiveCompetitionBanner({ broadcastCount, broadcastTitle }: {broadcastCou
               </> :
 
             <>
-                <span className="hidden sm:inline">Compétitions en direct — </span>
-                <span className="font-700">2 événements actifs</span>
-                <span className="hidden sm:inline text-green-100"> · Championnat National Kyorugi &amp; Open Poomsae</span>
+                <span className="hidden sm:inline">Diffusion en direct — </span>
+                <span className="font-700">Aucune diffusion active</span>
+                <span className="hidden sm:inline text-green-100"> · Consultez le calendrier pour les prochains événements</span>
               </>
             }
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Link
-            href={hasActiveBroadcast ? '/federation-broadcast-center' : '/event-orchestration'}
+            href={hasActiveBroadcast ? '/federation-broadcast-center' : '/competitions-publiques'}
             className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-600 transition-colors border border-white/30 min-h-[32px]">
             <Swords className="w-3.5 h-3.5" />
-            <span className="hidden xs:inline">{hasActiveBroadcast ? 'Broadcasts' : 'Orchestration'}</span>
+            <span className="hidden xs:inline">{hasActiveBroadcast ? 'Broadcasts' : 'Calendrier'}</span>
             <ChevronRight className="w-3 h-3" />
           </Link>
           <button
@@ -121,7 +121,7 @@ function RealtimeLivePills({
 }
 
 // ── Mobile Quick-Action Bar ────────────────────────────────────────────────────
-function MobileQuickBar() {
+function MobileQuickBar({ unreadMessages }: { unreadMessages: number }) {
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white border-t border-navy-200 shadow-lg safe-area-pb">
       <div className="grid grid-cols-4 divide-x divide-navy-100">
@@ -139,7 +139,7 @@ function MobileQuickBar() {
         </Link>
         <Link href="/notification-inbox" className="flex flex-col items-center gap-1 py-3 px-2 text-center hover:bg-navy-50 active:bg-navy-100 transition-colors relative">
           <Bell className="w-5 h-5 text-navy-600" />
-          <span className="absolute top-2 right-4 w-2 h-2 rounded-full bg-red-500" />
+          {unreadMessages > 0 && <span className="absolute top-2 right-4 w-2 h-2 rounded-full bg-red-500" />}
           <span className="text-[10px] font-600 text-navy-700 leading-tight">Alertes</span>
         </Link>
       </div>
@@ -439,7 +439,7 @@ export default function HomeDashboardPage() {
         }
       </div>
       <DashboardFooter />
-      <MobileQuickBar />
+      <MobileQuickBar unreadMessages={rtDashboard.unreadMessageCount} />
     </div>);
 
 }
