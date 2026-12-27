@@ -83,3 +83,7 @@ La nouvelle étape CI prépare une copie isolée de véritables builds de test, 
 Si une vérification échoue : suspendre l'ouverture ; conserver journaux et files locales. Si une publication autorisée doit être annulée, remettre ensemble les anciens artefacts web et API compatibles avec la configuration et les données actuelles, conserver les assets nécessaires aux anciens clients et revalider les accès. Ne pas restaurer la base automatiquement : une restauration DB/Storage est une décision distincte du propriétaire et doit tenir compte des nouvelles écritures et de la perte potentielle de données. Les objectifs RTO/RPO de phase 10 restent des propositions à mesurer.
 
 **Verdict de publication : NO GO tant que les validations réelles, la sauvegarde/restauration et l'accord explicite ne sont pas obtenus.**
+
+## Extension Phase 16
+
+Voir [la recette de préproduction et de résilience](phase16-preproduction-readiness.md) pour contrôler la paire de livraisons distinctes, les attestations de recette et les mesures de reprise. Le vérificateur est local, en lecture seule, et ne donne jamais d'autorisation de publication.

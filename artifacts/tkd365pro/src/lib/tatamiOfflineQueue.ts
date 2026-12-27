@@ -253,3 +253,16 @@ export function countLegacyTatamiSessions(): number {
     return 0;
   }
 }
+
+/** A conditional update may affect zero rows when another operator has already
+ * applied the same score. Only a fresh successful read of the identical
+ * competition/session/match/round with EVERY requested value confirms it.
+ * Never issue a second conditional or unconditional write from this result. */
+export function resolveTatamiReplayAfterConditionalMiss(
+  latest: Partial<TatamiOfflineSession> | null | undefined,
+  readSucceeded: boolean,
+  action: TatamiOfflineAction,
+): 'already_applied' | 'conflict' {
+  return readSucceeded && latest && planTatamiOfflineReplay(latest, action).decision === 'already_applied'
+    ? 'already_applied' : 'conflict';
+}

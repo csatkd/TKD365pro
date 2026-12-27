@@ -85,3 +85,6 @@ Le contrôle rapide inclut le retrait des clients de complétion payante et vér
 
 ### Extension Phase 15 — préparation d'une livraison isolée
 Le mode rapide couvre le refus d'un manifeste ou d'une révision non conforme, la séparation des builds et la détection de fichiers altérés/supplémentaires/manquants ou liens symboliques. Le mode complet ajoute `handoff-rehearsal` après l'audit d'artefacts : copie privée des builds fictifs dans un dossier temporaire, vérification des empreintes, API copiée démarrée sur boucle locale avec configuration strictement synthétique, santé et 404 ; la copie est ensuite supprimée. Le résultat `handoff-rehearsal.json` n'autorise aucune publication. Voir [le guide de consolidation](phase15-release-consolidation.md).
+
+### Phase 16
+La recette autonome inclut la simulation de deux postes tatami et les tests du registre de préproduction (livraisons distinctes, intégrité, attestations, refus des preuves incomplètes ou obsolètes). La CI utilise exclusivement des données de test et ne remplit pas les reçus d'un environnement réel. Voir [le registre](phase16-preproduction-readiness.md).
