@@ -45,16 +45,16 @@ interface TatamiSlot {
   notes: string | null;
 }
 
-async function advanceDoubleEliminationSlot(
+async function advanceKyorugiBracketSlot(
   slot: TatamiSlot,
   winner: BoutWinner,
   competitionId: string,
 ): Promise<string | null> {
-  if (!slot.notes?.toLowerCase().includes('double élimination') || (winner !== 'red' && winner !== 'blue')) {
+  if (winner !== 'red' && winner !== 'blue') {
     return null;
   }
 
-  let lastError = 'Le score est enregistré, mais la progression du tableau n’a pas pu être confirmée.';
+  let lastError = 'Le score est enregistré, mais la progression Kyorugi n’a pas pu être confirmée.';
   for (const delayMs of [0, 350, 900]) {
     if (delayMs) await new Promise(resolve => window.setTimeout(resolve, delayMs));
     try {
@@ -72,7 +72,7 @@ async function advanceDoubleEliminationSlot(
         }),
       });
       const result = await response.json().catch(() => null);
-      if (response.ok && result?.success && result?.advanced) return null;
+      if (response.ok && result?.success) return null;
       lastError = result?.error || result?.message || 'Le tableau n’a pas avancé après l’enregistrement du score.';
       if (response.status < 500 && response.status !== 409) return lastError;
     } catch {
@@ -1349,7 +1349,7 @@ export default function ArbiterScoreSubmissionPage() {
         return true;
       }
       await persistKyorugiSlotScore(selectedSlot, state, new Date().toISOString());
-      const progressionWarning = await advanceDoubleEliminationSlot(selectedSlot, state.winner, selectedComp);
+      const progressionWarning = await advanceKyorugiBracketSlot(selectedSlot, state.winner, selectedComp);
       setSubmittedCount(c => c + 1);
       addToast(progressionWarning
         ? { type: 'error', message: `Score enregistré, mais ${progressionWarning}` }
@@ -1410,7 +1410,7 @@ export default function ArbiterScoreSubmissionPage() {
         setQueuedSlotScores(getQueuedSlotScores<TatamiSlot, KyorugiState>(user.id));
         try {
           await persistKyorugiSlotScore(item.slot, item.payload, item.createdAt);
-          const progressionWarning = await advanceDoubleEliminationSlot(
+          const progressionWarning = await advanceKyorugiBracketSlot(
             item.slot,
             item.payload.winner,
             item.competitionId,

@@ -6,7 +6,7 @@ import { getSiteUrl } from '@/lib/siteUrl';
 export type AlertType =
   | 'federation_event' |'formation_registration' |'designation_assignment' |'schedule_change'
   | 'athlete_certified'| 'grade_passage_approved' |'event_registration_confirmation' | 'match_assignment' | 'training_reminder' | 'roster_change' |'payment_receipt' | 'official_summons' |'dossier_approved' | 'dossier_rejected' | 'competition_registration_confirmation'
-  | 'email_confirmation'| 'new_registration' | 'new_registration_admin' |'registration_approved' | 'bracket_published' | 'tatami_assigned' | 'match_result';
+  | 'email_confirmation'| 'new_registration' | 'new_registration_admin' |'registration_approved' | 'bracket_published' | 'tatami_assigned' | 'match_result' | 'password_changed';
 
 export interface EmailAlertPayload {
   alertType: AlertType;
@@ -636,6 +636,21 @@ export function alertEmailConfirmation(params: {
     ctaLabel: 'Confirmer mon adresse e-mail',
     ctaUrl: params.verificationUrl ?? getSiteUrl('/auth/callback'),
   } as any);
+}
+
+/** Fired after the account owner successfully changes their password */
+export function alertPasswordChanged(params: {
+  recipientEmail: string;
+}) {
+  return sendEmailAlert({
+    alertType: 'password_changed',
+    subject: '[TKD365 pro] Votre mot de passe a été modifié',
+    title: 'Modification du mot de passe',
+    body: "Le mot de passe associé à votre compte TKD365 pro vient d’être modifié. Si vous n’êtes pas à l’origine de cette action, contactez immédiatement l’administration pour sécuriser votre compte.",
+    recipientEmail: params.recipientEmail,
+    ctaLabel: 'Accéder à mon compte',
+    ctaUrl: getSiteUrl('/sign-up-login-screen'),
+  });
 }
 
 /**

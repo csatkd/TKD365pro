@@ -7,6 +7,8 @@ import {
   ensureClubMedalDeliveryJournal,
   type ClubMedalDeliveryInput,
 } from '../club-medal-deliveries';
+import { indexClubsByName, loadClubDirectory, normalizeClubName } from '../club-recipients';
+import { handleClubPreview, type ClubPreviewRequest } from './club-preview';
 
 /**
  * POST /api/competition/auto-publish
@@ -14,10 +16,13 @@ import {
  * and sends notifications to all athletes and clubs.
  *
  * Body: { competition_id: string, published_by?: string }
+ *
+ * { competition_id, preview: true } lists medalist clubs that would not be
+ * notified, without sending anything; `relink` fixes a result before publication.
  */
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json() as { competition_id?: string; published_by?: string };
+    const body = await req.json() as Partial<ClubPreviewRequest> & { published_by?: string };
     const { competition_id, published_by } = body;
 
     if (!competition_id) {
@@ -25,6 +30,10 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = await createClient();
+
+    if (body.preview === true) {
+      return handleClubPreview(supabase, { competition_id, preview: true, relink: body.relink });
+    }
 
     // ── 1. Fetch competition details ──────────────────────────────────────────
     const { data: competition, error: compError } = await supabase
@@ -150,9 +159,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const clubNames = [...new Set(medalResults.map((result) => result.athlete_club?.trim()).filter(Boolean))];
-    const { data: clubs, error: clubsError } = clubNames.length
-      ? await supabase.from('clubs').select('id, name').in('name', clubNames)
+    const { data: clubs, error: clubsError } = medalResults.length
+      ? await loadClubDirectory(supabase)
       : { data: [], error: null };
     if (clubsError) {
       return NextResponse.json(
@@ -161,17 +169,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const normalizeClubName = (value: string | null | undefined) => (value ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim()
-      .toLocaleLowerCase();
     const athleteClubIds = new Map((athleteProfiles ?? []).map((profile) => [profile.id, profile.club_id]));
-    const clubIdByName = new Map<string, string | null>();
-    for (const club of clubs ?? []) {
-      const name = normalizeClubName(club.name);
-      clubIdByName.set(name, clubIdByName.has(name) ? null : club.id);
-    }
+    const clubIdByName = indexClubsByName(clubs);
     const clubNameById = new Map((clubs ?? []).map((club) => [club.id, club.name]));
     const clubMedalMap = new Map<string, { gold: number; silver: number; bronze: number }>();
     let clubAccountsNotified = 0;
@@ -327,6 +326,7 @@ export async function POST(req: NextRequest) {
       clubs_notified: clubsNotified,
       club_accounts_notified: clubAccountsNotified,
       club_medal_summary_already_sent: clubMedalNotificationAlreadySent,
+      club_medal_summary_in_progress: clubDeliveryResult?.inProgress ?? false,
       club_emails_sent: clubDeliveryResult?.emailsSent ?? 0,
       club_emails_retried: clubDeliveryResult?.emailsRetried ?? 0,
       club_emails_failed: clubDeliveryResult?.emailsFailed ?? 0,

@@ -42,9 +42,19 @@ const medalRefreshMigrationSql = readFileSync(
   "utf8",
 );
 
+// Preview only the checked-in fix, inside the fixture transaction. Reject any
+// unexpected transaction boundary so a preview can never commit the fixtures.
+let preview = "";
+if (process.argv.includes("--preview-ranking-fix")) {
+  const fix = readFileSync(new URL("../../supabase/fixes/20261225_federal_ranking_snapshot.sql", import.meta.url), "utf8");
+  preview = fix.replace(/^BEGIN;$/m, "").replace(/COMMIT;\s*$/, "");
+  if (/\b(COMMIT|ROLLBACK)\b/i.test(preview)) throw new Error("Unexpected transaction boundary");
+}
+
 const sql = String.raw`\set ON_ERROR_STOP on
 BEGIN;
 ${medalRefreshMigrationSql}
+${preview}
 SET LOCAL session_replication_role = replica;
 
 -- Fixtures are rolled back at the end. The test role must be able to assume
@@ -82,7 +92,7 @@ INSERT INTO public.competition_workflow_states (competition_id, phase)
 VALUES (:'open_comp_id', 'open');
 
 INSERT INTO public.competitions (name, date_start)
-VALUES ('RLS lifecycle published ' || gen_random_uuid(), CURRENT_DATE)
+VALUES ('RLS lifecycle published ' || gen_random_uuid(), '  ')
 RETURNING id AS published_comp_id \gset
 INSERT INTO public.competition_workflow_states (competition_id, phase)
 VALUES (:'published_comp_id', 'published');
@@ -93,14 +103,6 @@ INSERT INTO public.competition_final_results (
 VALUES (
   :'published_comp_id', 'RLS Published Category', 'Kyorugi', 'RLS Published Athlete',
   'RLS Published Club', 1, 'gold', 'published'
-);
-INSERT INTO public.kyorugi_final_results (
-  competition_id, registration_id, category_name, athlete_name, athlete_club,
-  final_rank, medal
-)
-VALUES (
-  :'published_comp_id', gen_random_uuid(), 'RLS Published Category',
-  'RLS Published Athlete', 'RLS Published Club', 1, 'gold'
 );
 INSERT INTO public.competition_standings_publications (
   competition_id, category_key, category_label, status, standings
@@ -277,39 +279,79 @@ SELECT CASE WHEN count(*) = 1 AND min(gold_medals) = 1
   THEN 'PASS|retrying the club calculation replaces rows without duplicates'
   ELSE 'FAIL|retrying the club calculation replaces rows without duplicates'
 END FROM public.club_medal_leaderboard WHERE competition_id = :'results_comp_id';
-SELECT set_config('tkd365.federal_snapshot_call', 'not_run', true);
-DO $federal_snapshot_first_attempt$
-BEGIN
-  BEGIN
-    PERFORM public.snapshot_federation_ranking_points(current_setting('tkd365.published_comp_id')::uuid);
-    PERFORM set_config('tkd365.federal_snapshot_call', 'ok', true);
-  EXCEPTION WHEN undefined_column THEN
-    PERFORM set_config('tkd365.federal_snapshot_call', 'undefined_column', true);
-  END;
-END
-$federal_snapshot_first_attempt$;
-SELECT CASE current_setting('tkd365.federal_snapshot_call')
-  WHEN 'ok' THEN 'PASS|federal snapshot RPC reads the live discipline schema'
-  WHEN 'undefined_column' THEN 'FAIL|federal snapshot RPC references a missing discipline-result column'
-  ELSE 'FAIL|federal snapshot RPC completes successfully'
-END;
-SELECT count(*)::text AS first_snapshot_count
-  FROM public.federation_ranking_points_history WHERE competition_id = :'published_comp_id' \gset
-DO $federal_snapshot_retry$
-BEGIN
-  IF current_setting('tkd365.federal_snapshot_call') = 'ok' THEN
-    PERFORM public.snapshot_federation_ranking_points(current_setting('tkd365.published_comp_id')::uuid);
-  END IF;
-END
-$federal_snapshot_retry$;
-SELECT CASE
-  WHEN current_setting('tkd365.federal_snapshot_call') <> 'ok'
-    THEN 'SKIP|federal snapshot retry idempotence depends on a successful first snapshot'
-  WHEN count(*) = :'first_snapshot_count'::integer AND count(*) > 0
-    THEN 'PASS|retrying the federal snapshot does not duplicate history rows'
-  ELSE 'FAIL|retrying the federal snapshot does not duplicate history rows'
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
+SELECT gen_random_uuid() AS ranking_profile, gen_random_uuid() AS other_profile,
+       gen_random_uuid() AS licence, gen_random_uuid() AS other_licence \gset
+INSERT INTO public.user_profiles(id, email, role) VALUES
+  (:'ranking_profile', :'ranking_profile' || '@example.invalid', 'athlete'),
+  (:'other_profile', :'other_profile' || '@example.invalid', 'athlete');
+INSERT INTO public.athletes(name, license_no, user_id)
+VALUES ('RLS Published Athlete', :'licence', :'ranking_profile') RETURNING id AS fiche \gset
+INSERT INTO public.athletes(name, license_no, user_id)
+VALUES ('RLS Published Athlete', :'other_licence', :'other_profile');
+INSERT INTO public.kyorugi_registrations(competition_id, athlete_id, registrant_type)
+VALUES (:'published_comp_id', :'fiche', 'individual') RETURNING id AS kr \gset
+INSERT INTO public.poomsae_registrations(competition_id, athlete_license, club_name, registrant_type)
+VALUES (:'published_comp_id', :'licence', 'RLS Published Club', 'individual') RETURNING id AS pr \gset
+INSERT INTO public.casse_registrations(competition_id, athlete_license)
+VALUES (:'published_comp_id', :'other_licence') RETURNING id AS cr \gset
+INSERT INTO public.kyorugi_final_results(competition_id, registration_id, category_name, athlete_name, athlete_club, final_rank, medal)
+VALUES (:'published_comp_id', :'kr', 'RLS Published Category', 'RLS Published Athlete', 'RLS Published Club', 1, 'gold');
+INSERT INTO public.poomsae_final_results(competition_id, registration_id, category_name, athlete_name, athlete_club, final_rank, medal)
+VALUES (:'published_comp_id', :'pr', 'RLS Published Category', 'RLS Published Athlete', 'RLS Published Club', NULL, 'silver');
+INSERT INTO public.casse_final_results(competition_id, registration_id, category_name, athlete_name, athlete_club, final_rank, medal)
+VALUES (:'published_comp_id', :'cr', 'RLS Published Category', 'RLS Published Athlete', 'RLS Published Club', 3, 'bronze');
+-- Une inscription étrangère à la compétition ne doit jamais fournir le profil.
+INSERT INTO public.kyorugi_registrations(competition_id, athlete_id)
+VALUES (:'results_comp_id', :'fiche') RETURNING id AS foreign_kr \gset
+INSERT INTO public.kyorugi_final_results(competition_id, registration_id, category_name, athlete_name, final_rank)
+VALUES (:'published_comp_id', :'foreign_kr', 'Open', 'RLS Unlinked', 4);
+-- Check real foreign keys during the snapshots, not just fixture inserts.
+RESET ROLE;
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE authenticated;
+SELECT public.snapshot_federation_ranking_points(:'published_comp_id') AS partial_count \gset
+SELECT id AS original_entry FROM public.federation_ranking_points_history
+WHERE competition_id = :'published_comp_id' AND athlete_id = :'ranking_profile' \gset
+-- Resume after one additional result becomes eligible.
+RESET ROLE;
+SET LOCAL session_replication_role = replica;
+UPDATE public.poomsae_final_results SET final_rank = 2 WHERE registration_id = :'pr';
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE authenticated;
+SELECT public.snapshot_federation_ranking_points(:'published_comp_id') AS covered \gset
+SELECT CASE WHEN :partial_count = 3 AND :covered = 4 AND count(*) = 1
+  THEN 'PASS|partial retry adds only the newly ranked result'
+  ELSE 'FAIL|partial retry adds only the newly ranked result'
+END FROM public.federation_ranking_points_history WHERE id = :'original_entry' AND cumulative_points = 100;
+SELECT public.refresh_athlete_federal_rankings();
+SELECT CASE WHEN :covered = 4 AND count(*) = 4 AND bool_and(competition_date IS NOT DISTINCT FROM current_date)
+  AND count(*) FILTER (WHERE athlete_id = :'ranking_profile' AND discipline = 'Kyorugi' AND computed_points = 100) = 1
+  AND count(*) FILTER (WHERE athlete_id = :'ranking_profile' AND discipline = 'Poomsae' AND computed_points = 70 AND cumulative_points = 170) = 1
+  AND count(*) FILTER (WHERE athlete_id = :'other_profile' AND discipline = 'Casse' AND cumulative_points = 50) = 1
+  AND count(*) FILTER (WHERE athlete_id IS NULL AND athlete_name = 'RLS Unlinked' AND computed_points = 35) = 1
+  THEN 'PASS|three disciplines preserve identities, isolate unrelated registrations and handle blank dates'
+  ELSE 'FAIL|three disciplines preserve identities, isolate unrelated registrations and handle blank dates'
 END FROM public.federation_ranking_points_history WHERE competition_id = :'published_comp_id';
-
+SELECT md5(jsonb_agg(h ORDER BY id)::text) AS first_snapshot
+FROM public.federation_ranking_points_history h WHERE competition_id = :'published_comp_id' \gset
+SELECT public.snapshot_federation_ranking_points(:'published_comp_id') AS retry_covered \gset
+SELECT public.refresh_athlete_federal_rankings();
+SELECT CASE WHEN :retry_covered = 4 AND md5(jsonb_agg(h ORDER BY id)::text) = :'first_snapshot'
+  THEN 'PASS|retry preserves all history rows and reports covered results'
+  ELSE 'FAIL|retry preserves all history rows and reports covered results'
+END FROM public.federation_ranking_points_history h WHERE competition_id = :'published_comp_id';
+SELECT CASE WHEN count(*) = 3
+  AND count(*) FILTER (WHERE athlete_id = :'ranking_profile' AND total_points = 170 AND kyorugi_points = 100
+    AND poomsae_points = 70 AND casse_points = 0 AND competitions_count = 1) = 1
+  AND count(*) FILTER (WHERE athlete_id = :'other_profile' AND total_points = 50 AND casse_points = 50
+    AND kyorugi_points = 0 AND poomsae_points = 0) = 1
+  THEN 'PASS|retry keeps homonyms separate and counts each medal in one discipline'
+  ELSE 'FAIL|retry keeps homonyms separate and counts each medal in one discipline'
+END FROM public.athlete_federal_rankings WHERE last_competition_id = :'published_comp_id';
+RESET ROLE;
+SET LOCAL ROLE authenticated;
 -- The official category page remains usable for staff during the published phase.
 UPDATE public.competition_standings_publications
 SET notes = 'staff update before archive'

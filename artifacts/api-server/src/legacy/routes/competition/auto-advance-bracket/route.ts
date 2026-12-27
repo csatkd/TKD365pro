@@ -3,10 +3,16 @@
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { resolveBracketProgression } from '@workspace/api-zod';
+import {
+  deterministicKyorugiMatchId,
+  materializeResolvedKyorugiProgression,
+  planScheduledKyorugiMatches,
+  resolveLegacyKyorugiCategoryId,
+} from '../auto-seed-brackets/bracketGeneration';
 
 function isResolvedName(name: string | null | undefined): boolean {
   return Boolean(name?.trim()) &&
-    !/^(?:vainqueur|perdant|winner|loser|tbd|à déterminer|a determiner)\b/i.test(name.trim());
+    !/^(?:bye|vainqueur|perdant|winner|loser|tbd|à déterminer|a determiner)\b/i.test(name.trim());
 }
 
 async function nextProgressionSchedule(
@@ -71,7 +77,7 @@ async function nextProgressionSchedule(
   };
 }
 
-async function advanceDoubleElimination(
+async function advanceGeneratedBracket(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   competitionId: string,
@@ -106,12 +112,75 @@ async function advanceDoubleElimination(
       { status: 500 },
     );
   }
+  const bracketData = bracket?.bracket_data;
   if (
-    bracket?.bracket_type !== 'double_elimination' &&
-    bracket?.bracket_data?.bracket_type !== 'double_elimination'
+    !Array.isArray(bracketData?.rounds) ||
+    !bracketData.rounds.some(round => round.matches?.some(match => match.match_id === currentSlot.match_id))
   ) return null;
 
+  const { data: legacyCategories, error: legacyCategoriesError } = await supabase
+    .from('kyorugi_categories')
+    .select('id, name')
+    .eq('competition_id', competitionId);
+  if (legacyCategoriesError) {
+    return NextResponse.json(
+      { success: false, error: `Impossible de vérifier la catégorie Kyorugi : ${legacyCategoriesError.message}` },
+      { status: 500 },
+    );
+  }
+  const categoryResolution = resolveLegacyKyorugiCategoryId(
+    currentSlot.category_name ?? '',
+    legacyCategories ?? [],
+  );
+  if (!categoryResolution.categoryId) return null;
+
+  const { data: existingMatches, error: existingMatchesError } = await supabase
+    .from('kyorugi_matches')
+    .select('id, category_id, round_name, match_number, red_athlete_id, blue_athlete_id, red_name, blue_name, red_score, blue_score, winner_side, win_method, match_status')
+    .eq('competition_id', competitionId);
+  if (existingMatchesError) {
+    return NextResponse.json(
+      { success: false, error: `Impossible de vérifier les combats Kyorugi : ${existingMatchesError.message}` },
+      { status: 500 },
+    );
+  }
+  const existingKyorugiMatches = existingMatches ?? [];
+  const currentMatchId = deterministicKyorugiMatchId(
+    competitionId,
+    categoryResolution.categoryId,
+    currentSlot.match_id,
+  );
+  const currentKyorugiMatch = existingKyorugiMatches.find(match => match.id === currentMatchId);
+  if (!currentKyorugiMatch) {
+    return NextResponse.json(
+      { success: false, error: 'Le combat Kyorugi du tirage est introuvable; synchronisez les combats avant de poursuivre.' },
+      { status: 409 },
+    );
+  }
   const normalized = (value: string | null | undefined) => value?.trim().toLocaleLowerCase() ?? '';
+  if (
+    normalized(currentKyorugiMatch.red_name) !== normalized(currentSlot.red_athlete) ||
+    normalized(currentKyorugiMatch.blue_name) !== normalized(currentSlot.blue_athlete)
+  ) {
+    return NextResponse.json(
+      { success: false, error: 'Les athlètes du combat Kyorugi ne correspondent plus au créneau; vérifiez le tableau.' },
+      { status: 409 },
+    );
+  }
+  const currentBracketMatch = bracketData.rounds
+    .flatMap(round => round.matches)
+    .find(match => match.match_id === currentSlot.match_id);
+  if (
+    currentKyorugiMatch.category_id !== categoryResolution.categoryId ||
+    (currentBracketMatch?.red_id && currentKyorugiMatch.red_athlete_id !== currentBracketMatch.red_id) ||
+    (currentBracketMatch?.blue_id && currentKyorugiMatch.blue_athlete_id !== currentBracketMatch.blue_id)
+  ) {
+    return NextResponse.json(
+      { success: false, error: 'Les identifiants du combat Kyorugi ne correspondent plus au tirage; vérifiez-le avant de continuer.' },
+      { status: 409 },
+    );
+  }
+
   if (
     (redAthleteName && normalized(redAthleteName) !== normalized(currentSlot.red_athlete)) ||
     (blueAthleteName && normalized(blueAthleteName) !== normalized(currentSlot.blue_athlete))
@@ -127,11 +196,6 @@ async function advanceDoubleElimination(
       { success: false, error: 'Le score doit être enregistré et le créneau clôturé avant la progression.' },
       { status: 409 },
     );
-  }
-
-  const bracketData = bracket.bracket_data;
-  if (!Array.isArray(bracketData?.rounds)) {
-    return NextResponse.json({ success: false, error: 'La structure du tableau est invalide.' }, { status: 422 });
   }
 
   const { data: bracketSlots, error: slotsError } = await supabase
@@ -193,21 +257,166 @@ async function advanceDoubleElimination(
   }
 
   const slotsByMatchId = new Map(slotList.map(slot => [slot.match_id, slot]));
+  const bracketMatches = bracketData.rounds.flatMap(round => round.matches);
+  const bracketMatchById = new Map(bracketMatches.map(match => [match.match_id, match]));
+  const kyorugiMatchByBracketMatchId = new Map(
+    bracketMatches.map(match => [
+      match.match_id,
+      existingKyorugiMatches.find(row =>
+        row.id === deterministicKyorugiMatchId(
+          competitionId,
+          categoryResolution.categoryId,
+          match.match_id,
+        ),
+      ),
+    ]),
+  );
   const outcomes = {};
+  for (const match of bracketMatches) {
+    if ((match.winner === 'red' || match.winner === 'blue') && match.match_id) {
+      outcomes[match.match_id] = {
+        winner_side: match.winner,
+        red_name: match.red,
+        blue_name: match.blue,
+        red_id: match.red_id ?? null,
+        blue_id: match.blue_id ?? null,
+      };
+    }
+  }
   for (const slot of slotList) {
     if (slot.slot_status !== 'completed') continue;
     const result = winnerBySlotId.get(slot.id);
     if (!result || !slot.match_id) continue;
+    const matchRecord = kyorugiMatchByBracketMatchId.get(slot.match_id);
+    const bracketMatch = bracketMatchById.get(slot.match_id);
     outcomes[slot.match_id] = {
       winner_side: result,
       red_name: slot.red_athlete,
       blue_name: slot.blue_athlete,
+      red_id: matchRecord?.red_athlete_id ?? bracketMatch?.red_id ?? null,
+      blue_id: matchRecord?.blue_athlete_id ?? bracketMatch?.blue_id ?? null,
     };
   }
 
   const progression = resolveBracketProgression(bracketData, outcomes);
+  const inactiveConditionalMatch = progression.find(resolved =>
+    resolved.match.conditional_on_match_id &&
+    resolved.condition_known &&
+    !resolved.active &&
+    existingKyorugiMatches.some(match =>
+      match.id === deterministicKyorugiMatchId(
+        competitionId,
+        categoryResolution.categoryId,
+        resolved.match.match_id,
+      ) &&
+      match.match_status !== 'cancelled',
+    ),
+  );
+  if (inactiveConditionalMatch) {
+    return NextResponse.json(
+      { success: false, error: 'Une finale conditionnelle existe déjà malgré un résultat qui la rend inactive; aucun combat n’a été supprimé.' },
+      { status: 409 },
+    );
+  }
+  const materialized = materializeResolvedKyorugiProgression(bracketData, outcomes);
+  if (materialized.errors.length > 0) {
+    return NextResponse.json(
+      { success: false, error: materialized.errors.join(' ; ') },
+      { status: 409 },
+    );
+  }
+  const nextMatchNumber = Math.max(
+    0,
+    ...existingKyorugiMatches.map(match => Number(match.match_number) || 0),
+  ) + 1;
+  const syncPlan = planScheduledKyorugiMatches(
+    materialized.bracketData,
+    competitionId,
+    categoryResolution.categoryId,
+    existingKyorugiMatches,
+    nextMatchNumber,
+  );
+  if (syncPlan.errors.length > 0) {
+    return NextResponse.json(
+      { success: false, error: syncPlan.errors.join(' ; ') },
+      { status: 409 },
+    );
+  }
+
+  let createdKyorugiMatches = 0;
+  if (syncPlan.matches.length > 0) {
+    const rowsToInsert = syncPlan.matches.map(({ bracket_match_id: _bracketMatchId, ...row }) => row);
+    const { data: insertedMatches, error: insertMatchesError } = await supabase
+      .from('kyorugi_matches')
+      .upsert(rowsToInsert, { onConflict: 'id', ignoreDuplicates: true })
+      .select('id');
+    if (insertMatchesError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible de créer les combats du tour suivant : ${insertMatchesError.message}` },
+        { status: 500 },
+      );
+    }
+
+    const plannedIds = syncPlan.matches.map(match => match.id);
+    const { data: persistedMatches, error: persistedMatchesError } = await supabase
+      .from('kyorugi_matches')
+      .select('id, category_id, round_name, red_athlete_id, blue_athlete_id')
+      .eq('competition_id', competitionId)
+      .in('id', plannedIds);
+    const persistedById = new Map((persistedMatches ?? []).map(match => [match.id, match]));
+    const mismatchedMatch = syncPlan.matches.find(match => {
+      const persisted = persistedById.get(match.id);
+      return !persisted ||
+        persisted.category_id !== match.category_id ||
+        persisted.round_name !== match.round_name ||
+        persisted.red_athlete_id !== match.red_athlete_id ||
+        persisted.blue_athlete_id !== match.blue_athlete_id;
+    });
+    if (persistedMatchesError || mismatchedMatch) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: persistedMatchesError
+            ? `Impossible de confirmer les combats créés : ${persistedMatchesError.message}`
+            : `Le combat ${mismatchedMatch?.bracket_match_id} existe avec des données différentes; il a été préservé`,
+        },
+        { status: persistedMatchesError ? 500 : 409 },
+      );
+    }
+    createdKyorugiMatches = insertedMatches?.length ?? 0;
+  }
+
   let advancedMatches = 0;
   let cancelledResets = 0;
+
+  for (const match of bracketMatches) {
+    if (!match.winner || !match.match_id) continue;
+    const isBye = match.red === 'BYE' || match.blue === 'BYE';
+    if (!isBye) continue;
+    const byeSlot = slotsByMatchId.get(match.match_id);
+    if (!byeSlot || byeSlot.slot_status === 'completed' || byeSlot.slot_status === 'cancelled') continue;
+    if (byeSlot.slot_status === 'in_progress') {
+      return NextResponse.json(
+        { success: false, error: `Le créneau ${match.match_id} semble en cours malgré le BYE; vérifiez-le avant de continuer.` },
+        { status: 409 },
+      );
+    }
+    const { error: cancelByeError } = await supabase
+      .from('tatami_match_slots')
+      .update({
+        slot_status: 'cancelled',
+        notes: 'BYE — aucun combat réel à planifier',
+      })
+      .eq('id', byeSlot.id)
+      .eq('competition_id', competitionId)
+      .eq('slot_status', byeSlot.slot_status);
+    if (cancelByeError) {
+      return NextResponse.json(
+        { success: false, error: `Impossible d’annuler le créneau BYE : ${cancelByeError.message}` },
+        { status: 500 },
+      );
+    }
+  }
 
   for (const resolved of progression) {
     const targetSlot = slotsByMatchId.get(resolved.match.match_id);
@@ -264,7 +473,7 @@ async function advanceDoubleElimination(
       red_athlete: resolved.red.name,
       blue_athlete: resolved.blue.name,
       slot_status: 'scheduled',
-      notes: `Double élimination — participants confirmés — Récupération min. ${recoveryIntervalMinutes} min — Pause ${breakBetweenMatchesMinutes} min`,
+      notes: `${bracketData.bracket_type === 'double_elimination' ? 'Double élimination' : 'Progression Kyorugi'} — participants confirmés — Récupération min. ${recoveryIntervalMinutes} min — Pause ${breakBetweenMatchesMinutes} min`,
       ...(schedule ? schedule : {}),
     };
     const { data: updatedSlot, error: updateError } = await supabase
@@ -313,7 +522,7 @@ async function advanceDoubleElimination(
     to_step: 'scoring',
     transitioned_by: userId,
     transitioned_at: new Date().toISOString(),
-    notes: `Progression double élimination après ${currentSlot.match_id}`,
+    notes: `Progression automatique Kyorugi après ${currentSlot.match_id}`,
     prerequisites_checked: {},
     metadata: {
       bracket_id: currentSlot.bracket_id,
@@ -321,6 +530,7 @@ async function advanceDoubleElimination(
       winner_side: winnerSide,
       advanced_matches: advancedMatches,
       cancelled_resets: cancelledResets,
+      created_kyorugi_matches: createdKyorugiMatches,
     },
   });
 
@@ -329,9 +539,12 @@ async function advanceDoubleElimination(
     advanced: true,
     match_id: currentSlot.match_id,
     advanced_matches: advancedMatches,
+    created_kyorugi_matches: createdKyorugiMatches,
     cancelled_resets: cancelledResets,
     message: advancedMatches > 0
-      ? `${advancedMatches} match(s) du tableau des gagnants/perdants mis à jour`
+      ? `${advancedMatches} créneau(x) Kyorugi mis à jour; ${createdKyorugiMatches} combat(s) créé(s)`
+      : createdKyorugiMatches > 0
+        ? `${createdKyorugiMatches} combat(s) du tour suivant créé(s)`
       : 'Résultat enregistré; les prochains matchs restent en attente des résultats nécessaires',
   });
 }
@@ -401,7 +614,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: 'Non authentifié' }, { status: 401 });
     }
 
-    const doubleEliminationResponse = await advanceDoubleElimination(
+    const generatedBracketResponse = await advanceGeneratedBracket(
       supabase,
       user.id,
       competition_id,
@@ -410,7 +623,7 @@ export async function POST(req: NextRequest) {
       red_athlete_name,
       blue_athlete_name,
     );
-    if (doubleEliminationResponse) return doubleEliminationResponse;
+    if (generatedBracketResponse) return generatedBracketResponse;
 
     const winnerName = winner === 'red' ? red_athlete_name : blue_athlete_name;
     const loserName = winner === 'red' ? blue_athlete_name : red_athlete_name;

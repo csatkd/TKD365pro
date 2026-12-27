@@ -1,5 +1,12 @@
-import OfficialDataPending from '@/components/OfficialDataPending';
+import FederalReport from '@/components/FederalReport';
 
 export default function FederationReportingPage() {
-  return <OfficialDataPending title="Reporting fédéral" description="Les rapports d’athlètes et de clubs ne doivent pas utiliser de statistiques ou de dossiers de démonstration." />;
+  return (
+    <FederalReport
+      title="Reporting fédéral"
+      description="Athlètes et clubs tels qu’enregistrés dans la base fédérale."
+      kpis={['athletes', 'activeAthletes', 'activeLicenses', 'activeClubs']}
+      datasets={['athletesByLeague', 'athletesByBelt', 'clubRegistry', 'athleteRegistry']}
+    />
+  );
 }

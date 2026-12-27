@@ -77,6 +77,13 @@
     "count": 1
   },
   {
+    "file": "artifacts/tkd365pro/src/app/federation-settings/OfficialDataTab.tsx",
+    "table": "federation_official_data",
+    "code": "42501",
+    "message": "permission denied for table federation_official_data",
+    "count": 2
+  },
+  {
     "file": "artifacts/tkd365pro/src/components/CompetitionRuleProfilesPanel.tsx",
     "table": "competition_rule_profiles",
     "code": "42501",

@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy, AlertTriangle, CheckCircle2, Clock, XCircle, Search, RefreshCw, Download, ChevronDown, ChevronUp, BarChart3, Users, Filter, X, Loader2, Calendar, Target, Wallet, BadgeCheck, CircleDollarSign,  } from 'lucide-react';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -78,7 +79,7 @@ function downloadCSV(filename: string, headers: string[], rows: Record<string, u
   URL.revokeObjectURL(url);
 }
 
-function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[]) {
+function downloadPDF(title: string, headers: string[], rows: Record<string, unknown>[]): boolean {
   const tableRows = rows
     .map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`)
     .join('');
@@ -114,10 +115,7 @@ function downloadPDF(title: string, headers: string[], rows: Record<string, unkn
   <script>window.onload = () => { window.print(); }<\/script>
 </body>
 </html>`;
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
 }
 
 // ─── Status Config ────────────────────────────────────────────────────────────
@@ -342,7 +340,7 @@ function CompetitionRow({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AdminPaymentReconciliationPage() {
-  const { success: toastSuccess, warning: toastWarning, toasts, removeToast } = useToast();
+  const { success: toastSuccess, warning: toastWarning, error: toastError, toasts, removeToast } = useToast();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [detailErrors, setDetailErrors] = useState<Record<string, boolean>>({});
   const [competitions, setCompetitions] = useState<CompetitionReconciliation[]>([]);
@@ -561,8 +559,11 @@ export default function AdminPaymentReconciliationPage() {
         'Écart': fmt(c.gap),
         'Taux %': `${c.collection_rate.toFixed(1)}%`,
       }));
-      downloadPDF('Réconciliation Paiements — Vue Admin', headers, rows as Record<string, unknown>[]);
-      toastSuccess('Rapport PDF ouvert dans un nouvel onglet');
+      if (downloadPDF('Réconciliation Paiements — Vue Admin', headers, rows as Record<string, unknown>[])) {
+        toastSuccess('Rapport PDF ouvert dans un nouvel onglet');
+      } else {
+        toastError(PRINT_BLOCKED_MESSAGE);
+      }
     } finally {
       setExportLoading(false);
     }

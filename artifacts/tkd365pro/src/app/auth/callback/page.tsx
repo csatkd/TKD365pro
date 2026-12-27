@@ -30,6 +30,11 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     const run = async () => {
+      // Recovery links requested through the server return their session in the URL fragment.
+      if (new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery') {
+        return router.replace(`/reset-password${window.location.hash}`);
+      }
+
       const params = new URLSearchParams(window.location.search);
       const code = params.get('code');
       const next = params.get('next');

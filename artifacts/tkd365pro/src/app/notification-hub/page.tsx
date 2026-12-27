@@ -94,18 +94,20 @@ const priorityConfig: Record<NotifPriority, { label: string; color: string; dot:
 // Role-based relevant types
 const roleRelevantTypes: Record<FederationRole, NotifType[]> = {
   federation: ['match_result', 'event_update', 'certification', 'role_action', 'designation', 'formation', 'competition', 'grade', 'payment', 'score', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'system_event', 'score_change', 'competition_update', 'bracket_update', 'admin_alert'],
-  ligue:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'payment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'bracket_update', 'admin_alert'],
-  club:       ['match_result', 'event_update', 'role_action', 'competition', 'formation', 'payment', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'competition_update', 'score_change', 'club_alert', 'bracket_update'],
-  coach:      ['match_result', 'event_update', 'competition', 'designation', 'formation', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'score_change', 'competition_update', 'coach_alert', 'bracket_update'],
-  arbitre:    ['match_result', 'competition', 'designation', 'score', 'check_in_reminder', 'score_change', 'bracket_update'],
-  maitre:     ['grade', 'certification', 'formation', 'event_update', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'system_event'],
-  athlete:    ['match_result', 'event_update', 'competition', 'grade', 'certification', 'payment', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'score_change'],
+  ligue:      ['match_result', 'event_update', 'role_action', 'competition', 'designation', 'formation', 'payment', 'registration_confirmation', 'check_in_reminder', 'system_event', 'competition_update', 'bracket_update', 'admin_alert'],
+  club:       ['match_result', 'event_update', 'role_action', 'competition', 'formation', 'payment', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'system_event', 'competition_update', 'score_change', 'club_alert', 'bracket_update'],
+  coach:      ['match_result', 'event_update', 'role_action', 'competition', 'designation', 'formation', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'system_event', 'score_change', 'competition_update', 'coach_alert', 'bracket_update'],
+  arbitre:    ['match_result', 'role_action', 'competition', 'designation', 'score', 'check_in_reminder', 'system_event', 'score_change', 'bracket_update'],
+  maitre:     ['grade', 'certification', 'formation', 'event_update', 'role_action', 'training_assignment', 'registration_confirmation', 'check_in_reminder', 'system_event'],
+  athlete:    ['match_result', 'event_update', 'role_action', 'competition', 'grade', 'certification', 'payment', 'score', 'training_assignment', 'performance_alert', 'registration_confirmation', 'check_in_reminder', 'system_event', 'score_change'],
+  organisateur: ['event_update', 'competition'],
 };
 
 // Role labels
 const roleLabel: Record<FederationRole, string> = {
   federation: 'Fédération', ligue: 'Ligue', club: 'Gestionnaire Club',
   coach: 'Coach', arbitre: 'Arbitre', maitre: 'Maître', athlete: 'Athlète',
+  organisateur: 'Organisateur indépendant',
 };
 
 // View tabs config

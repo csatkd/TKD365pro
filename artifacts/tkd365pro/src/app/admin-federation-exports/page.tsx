@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Icon from '@/components/ui/AppIcon';
 import { getAnnualSeasonLabel, getAnnualSeasonOptions, getCurrentSeasonYear, useCurrentSeasonYear } from '@/lib/annualSeason';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -50,7 +51,7 @@ function downloadCSV(filename: string, content: string) {
   URL.revokeObjectURL(url);
 }
 
-function downloadPDF(filename: string, title: string, headers: string[], rows: Record<string, unknown>[], subtitle?: string) {
+function downloadPDF(filename: string, title: string, headers: string[], rows: Record<string, unknown>[], subtitle?: string): boolean {
   const tableRows = rows
     .map((r) => `<tr>${headers.map((h) => `<td>${r[h] ?? ''}</td>`).join('')}</tr>`)
     .join('');
@@ -89,10 +90,7 @@ function downloadPDF(filename: string, title: string, headers: string[], rows: R
 </body>
 </html>`;
 
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return openPrintWindow(html);
   void filename;
 }
 
@@ -244,7 +242,11 @@ export default function AdminFederationExportsPage() {
       if (format === 'csv') {
         downloadCSV(`${meta.file}-${filters.season}.csv`, rowsToCSV(headers, rows));
       } else {
-        downloadPDF(`${meta.file}.pdf`, meta.title, headers, rows, `Saison ${filters.season}`);
+        if (!downloadPDF(`${meta.file}.pdf`, meta.title, headers, rows, `Saison ${filters.season}`)) {
+          setStatus(key, 'idle');
+          showToast(PRINT_BLOCKED_MESSAGE, 'error');
+          return;
+        }
       }
       setStatus(key, 'done');
       showToast(`Export ${format.toUpperCase()} — ${meta.label} généré (${rows.length} lignes)`, 'success');

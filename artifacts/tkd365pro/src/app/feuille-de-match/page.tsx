@@ -109,7 +109,7 @@ function MatchSheetDocument({ data }: { data: MatchSheetData }) {
       <div className="border-b-2 border-gray-800 pb-3 mb-4">
         <div className="flex items-start justify-between">
           <div>
-            <div className="text-xs text-gray-500 uppercase tracking-widest font-semibold mb-0.5">Fédération de Taekwondo</div>
+            <div className="text-xs text-gray-500 uppercase tracking-widest font-semibold mb-0.5">Fédération Ivoirienne de Taekwondo</div>
             <h1 className="text-xl font-black uppercase tracking-wide text-gray-900">Feuille de Match Officielle</h1>
             <div className="text-xs text-gray-500 mt-0.5">Document officiel — Kyorugi</div>
           </div>
@@ -340,7 +340,7 @@ function MatchSheetDocument({ data }: { data: MatchSheetData }) {
 
       {/* Footer */}
       <div className="mt-3 pt-2 border-t border-gray-300 flex justify-between text-xs text-gray-400">
-        <span>Document officiel — Fédération de Taekwondo</span>
+        <span>Document officiel — Fédération Ivoirienne de Taekwondo</span>
         <span>Match ID : {data.match?.match_id || '___________'}</span>
       </div>
     </div>
@@ -366,7 +366,7 @@ async function exportMatchSheetToPDF(data: MatchSheetData) {
   doc.text('FEUILLE DE MATCH OFFICIELLE — KYORUGI', pageW / 2, 13, { align: 'center' });
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
-  doc.text('Fédération de Taekwondo', pageW / 2, 19, { align: 'center' });
+  doc.text('Fédération Ivoirienne de Taekwondo', pageW / 2, 19, { align: 'center' });
   doc.setFontSize(8);
   const compName = data.competition?.name || '___________________________';
   const venue = data.venue || data.competition?.city || '___________________________';
@@ -597,7 +597,7 @@ async function exportMatchSheetToPDF(data: MatchSheetData) {
   doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(150, 150, 150);
-  doc.text(withStandardFooterText('Document officiel — Fédération de Taekwondo'), margin, footerY);
+  doc.text(withStandardFooterText('Document officiel — Fédération Ivoirienne de Taekwondo'), margin, footerY);
   doc.text(`Match ID : ${data.match?.match_id || '___________'}`, pageW - margin, footerY, { align: 'right' });
 
   const filename = `feuille_match_${data.category || 'combat'}_${data.matchNumber || Date.now()}.pdf`;

@@ -5,13 +5,25 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
 import { createClient } from '@/lib/supabase/client';
-import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell,  } from 'lucide-react';
+import { loadRolePermissionRows, saveRolePermissionChanges } from './rolePermissionPersistence';
+import {
+  deleteCompetitionTemplate,
+  duplicateCompetitionTemplate,
+  loadCompetitionTemplates,
+  runCompetitionTemplateMutation,
+  saveCompetitionTemplate,
+  type CompetitionTemplate,
+  type CompetitionTemplateForm,
+} from './competitionTemplatePersistence';
+import { Users, ShieldCheck, Trophy, Settings2, Plus, Edit3, Trash2, Save, Search, ChevronDown, ChevronUp, Check, X, AlertCircle, Lock, Unlock, Copy, UserPlus, Crown, Zap, Globe, Clock, Weight, Layers, Tag, BarChart2, Bell, FileCheck } from 'lucide-react';
+
+import OfficialDataTab from './OfficialDataTab';
 
 export const dynamic = 'force-dynamic';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Tab = 'users' | 'roles' | 'templates' | 'system';
+type Tab = 'users' | 'roles' | 'templates' | 'system' | 'official';
 
 interface UserRecord {
   id: string;
@@ -33,25 +45,6 @@ interface RolePermission {
   bgColor: string;
   description: string;
   permissions: Record<string, boolean>;
-}
-
-interface CompetitionTemplate {
-  id: string;
-  name: string;
-  description: string | null;
-  comp_type: string;
-  level: string | null;
-  location: string | null;
-  city: string | null;
-  venue: string | null;
-  organizer: string | null;
-  capacity: number | null;
-  tatami_count: number | null;
-  require_medical_cert: boolean;
-  require_licence: boolean;
-  registration_duration_days: number | null;
-  is_active: boolean;
-  created_at: string;
 }
 
 interface SystemSetting {
@@ -103,8 +96,6 @@ const ROLE_STYLES: Record<string, { color: string; bgColor: string }> = {
   maitre: { color: 'text-rose-700', bgColor: 'border-rose-200 bg-rose-50' },
   athlete: { color: 'text-green-700', bgColor: 'border-green-200 bg-green-50' },
 };
-
-type CompetitionTemplateForm = Omit<CompetitionTemplate, 'id' | 'created_at'>;
 
 const EMPTY_COMPETITION_TEMPLATE: CompetitionTemplateForm = {
   name: '',
@@ -404,13 +395,10 @@ function RolePermissionsTab() {
     const loadRoles = async () => {
       setLoading(true);
       setLoadError(null);
-      const { data, error } = await supabase.from('role_permissions').select('*').order('role');
-      if (cancelled) return;
-      if (error) {
-        setLoadError(error.message);
-        setRoles([]);
-      } else {
-        const loaded = (data ?? []).map((row: any): RolePermission => {
+      try {
+        const data = await loadRolePermissionRows(supabase);
+        if (cancelled) return;
+        const loaded = data.map((row): RolePermission => {
           const role = String(row.role ?? '');
           const style = ROLE_STYLES[role] ?? { color: 'text-slate-700', bgColor: 'border-slate-200 bg-slate-50' };
           return {
@@ -425,8 +413,13 @@ function RolePermissionsTab() {
         });
         setRoles(loaded);
         setExpandedRole((current) => current ?? loaded.find((role) => role.role !== 'super_admin')?.id ?? loaded[0]?.id ?? null);
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError((error as { message?: string } | null)?.message ?? String(error));
+        setRoles([]);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      setLoading(false);
     };
     void loadRoles();
     return () => { cancelled = true; };
@@ -443,24 +436,20 @@ function RolePermissionsTab() {
   };
 
   const savePermissions = async (role: RolePermission) => {
-    const changes = Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, role.permissions[key] ?? false]));
     setSavingRole(role.id);
-    const { data, error } = await supabase
-      .from('role_permissions')
-      .update({ ...changes, updated_at: new Date().toISOString() })
-      .eq('id', role.id)
-      .select('*')
-      .single();
+    const savedPermissions = await saveRolePermissionChanges({
+      supabase,
+      roleId: role.id,
+      roleLabel: role.label,
+      permissions: role.permissions,
+      permissionKeys: PERMISSION_KEYS.map(({ key }) => key),
+      notify: addToast,
+    });
     setSavingRole(null);
-    if (error) {
-      addToast(`Erreur lors de la sauvegarde : ${error.message}`, 'error');
-      return;
-    }
-    const saved = data as Record<string, unknown>;
+    if (!savedPermissions) return;
     setRoles((current) => current.map((item) => item.id === role.id
-      ? { ...item, permissions: Object.fromEntries(PERMISSION_KEYS.map(({ key }) => [key, Boolean(saved[key])])) }
+      ? { ...item, permissions: savedPermissions }
       : item));
-    addToast(`Permissions du rôle « ${role.label} » enregistrées`, 'success');
   };
 
   return (
@@ -576,12 +565,12 @@ function CompetitionTemplatesTab() {
   const loadTemplates = async () => {
     setLoading(true);
     setLoadError(null);
-    const { data, error } = await supabase.from('competition_templates').select('*').order('created_at', { ascending: false });
+    const { data, error } = await loadCompetitionTemplates(supabase);
     if (error) {
       setLoadError(error.message);
       setTemplates([]);
     } else {
-      setTemplates((data ?? []) as CompetitionTemplate[]);
+      setTemplates(data ?? []);
     }
     setLoading(false);
   };
@@ -591,13 +580,13 @@ function CompetitionTemplatesTab() {
     const fetchTemplates = async () => {
       setLoading(true);
       setLoadError(null);
-      const { data, error } = await supabase.from('competition_templates').select('*').order('created_at', { ascending: false });
+      const { data, error } = await loadCompetitionTemplates(supabase);
       if (cancelled) return;
       if (error) {
         setLoadError(error.message);
         setTemplates([]);
       } else {
-        setTemplates((data ?? []) as CompetitionTemplate[]);
+        setTemplates(data ?? []);
       }
       setLoading(false);
     };
@@ -661,58 +650,51 @@ function CompetitionTemplatesTab() {
       registration_duration_days: form.registration_duration_days,
       is_active: form.is_active,
     };
-    const result = editingTemplate
-      ? await supabase.from('competition_templates').update(payload).eq('id', editingTemplate.id).select('*').single()
-      : await supabase.from('competition_templates').insert(payload).select('*').single();
+    const saved = await runCompetitionTemplateMutation({
+      supabase,
+      mutate: () => saveCompetitionTemplate(supabase, editingTemplate?.id ?? null, payload),
+      successMessage: editingTemplate ? 'Modèle mis à jour.' : 'Modèle créé.',
+      errorPrefix: 'Erreur lors de l’enregistrement :',
+      onTemplatesLoaded: (rows, error) => {
+        setTemplates(rows);
+        setLoadError(error);
+      },
+      notify: addToast,
+    });
     setSaving(false);
-    if (result.error) {
-      addToast(`Erreur lors de l’enregistrement : ${result.error.message}`, 'error');
-      return;
-    }
-    const saved = result.data as CompetitionTemplate;
-    setTemplates((current) => editingTemplate
-      ? current.map((template) => template.id === saved.id ? saved : template)
-      : [saved, ...current]);
+    if (!saved) return;
     setShowEditor(false);
-    addToast(editingTemplate ? 'Modèle mis à jour.' : 'Modèle créé.', 'success');
   };
 
   const duplicateTemplate = async (template: CompetitionTemplate) => {
     setSaving(true);
-    const { data, error } = await supabase.from('competition_templates').insert({
-      name: `${template.name} (copie)`,
-      description: template.description,
-      comp_type: template.comp_type,
-      level: template.level,
-      location: template.location,
-      city: template.city,
-      venue: template.venue,
-      organizer: template.organizer,
-      capacity: template.capacity,
-      tatami_count: template.tatami_count,
-      require_medical_cert: template.require_medical_cert,
-      require_licence: template.require_licence,
-      registration_duration_days: template.registration_duration_days,
-      is_active: template.is_active,
-    }).select('*').single();
+    await runCompetitionTemplateMutation({
+      supabase,
+      mutate: () => duplicateCompetitionTemplate(supabase, template),
+      successMessage: 'Modèle dupliqué.',
+      errorPrefix: 'Erreur lors de la duplication :',
+      onTemplatesLoaded: (rows, error) => {
+        setTemplates(rows);
+        setLoadError(error);
+      },
+      notify: addToast,
+    });
     setSaving(false);
-    if (error) {
-      addToast(`Erreur lors de la duplication : ${error.message}`, 'error');
-      return;
-    }
-    setTemplates((current) => [data as CompetitionTemplate, ...current]);
-    addToast('Modèle dupliqué.', 'success');
   };
 
   const deleteTemplate = async (template: CompetitionTemplate) => {
     if (!window.confirm(`Supprimer le modèle « ${template.name} » ?`)) return;
-    const { error } = await supabase.from('competition_templates').delete().eq('id', template.id);
-    if (error) {
-      addToast(`Erreur lors de la suppression : ${error.message}`, 'error');
-      return;
-    }
-    setTemplates((current) => current.filter((item) => item.id !== template.id));
-    addToast('Modèle supprimé.', 'success');
+    await runCompetitionTemplateMutation({
+      supabase,
+      mutate: () => deleteCompetitionTemplate(supabase, template.id),
+      successMessage: 'Modèle supprimé.',
+      errorPrefix: 'Erreur lors de la suppression :',
+      onTemplatesLoaded: (rows, error) => {
+        setTemplates(rows);
+        setLoadError(error);
+      },
+      notify: addToast,
+    });
   };
 
   return (
@@ -1027,6 +1009,7 @@ export default function FederationSettingsPage() {
     { id: 'roles', label: 'Permissions & Rôles', icon: <ShieldCheck className="w-4 h-4" />, description: 'Matrice des droits d\'accès' },
     { id: 'templates', label: 'Modèles Compétitions', icon: <Trophy className="w-4 h-4" />, description: 'Discipline, niveau, règles d’inscription' },
     { id: 'system', label: 'Configuration Système', icon: <Settings2 className="w-4 h-4" />, description: 'Paramètres globaux de la plateforme' },
+    { id: 'official', label: 'Données officielles', icon: <FileCheck className="w-4 h-4" />, description: 'Tarifs, règlements, logo et communes' },
   ];
 
   return (
@@ -1076,6 +1059,7 @@ export default function FederationSettingsPage() {
         {activeTab === 'roles' && <RolePermissionsTab />}
         {activeTab === 'templates' && <CompetitionTemplatesTab />}
         {activeTab === 'system' && <SystemConfigTab />}
+        {activeTab === 'official' && <OfficialDataTab />}
       </div>
     </div>
   );

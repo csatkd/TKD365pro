@@ -390,39 +390,20 @@ export default function LoginForm() {
 
     setIsLoading(true);
     try {
-      const supabase = createClient();
-      let accountEmail = isResetEmail ? identifierToReset.toLowerCase() : null;
-
-      if (isResetTkdCode) {
-        const { data, error: lookupError } = await supabase
-          .from('user_profiles')
-          .select('email')
-          .ilike('tkd_code', identifierToReset)
-          .maybeSingle();
-        if (lookupError) {
-          throw new Error('Impossible de vérifier le code TKD pour le moment. Réessayez plus tard.');
-        }
-        accountEmail = data?.email?.trim().toLowerCase() || null;
-      }
-
-      if (accountEmail) {
-        const { error } = await supabase.auth.resetPasswordForEmail(accountEmail, {
-          redirectTo: `${import.meta.env.VITE_SITE_URL || window.location.origin}/auth/callback?next=/account-settings`,
-        });
-        if (error) throw error;
-      }
+      // The server resolves TKD codes so the registered address never reaches this browser.
+      const response = await fetch('/api/auth/password-recovery', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: identifierToReset }),
+      });
+      if (!response.ok) throw new Error('recovery request failed');
 
       setResetSent(true);
       toast.success('Demande traitée', {
         description: 'Si un compte correspond, un lien a été envoyé à son adresse e-mail enregistrée.',
       });
-    } catch (err: any) {
-      const msg = err?.message || '';
-      if (msg.includes('rate limit') || msg.includes('Too many')) {
-        setResetError('Trop de tentatives. Veuillez patienter quelques minutes.');
-      } else {
-        setResetError(msg || "Échec de l'envoi. Veuillez réessayer.");
-      }
+    } catch {
+      setResetError("Échec de l'envoi. Veuillez réessayer.");
     } finally {
       setIsLoading(false);
     }

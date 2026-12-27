@@ -115,6 +115,74 @@ test("all statically discoverable internal links resolve to registered app pages
   assert.deepEqual([...unresolved].sort(), []);
 });
 
+test("every navigation destination has an explicit and relevant menu category", () => {
+  const topBarPath = resolve(sourceRoot, "components/TopBar.tsx");
+  const topBar = readFileSync(topBarPath, "utf8");
+  const readBlock = (start, end) => {
+    const startIndex = topBar.indexOf(start);
+    assert.notEqual(startIndex, -1, `missing navigation block: ${start}`);
+    const endIndex = topBar.indexOf(end, startIndex + start.length);
+    assert.notEqual(endIndex, -1, `missing end marker for navigation block: ${start}`);
+    return topBar.slice(startIndex + start.length, endIndex);
+  };
+
+  const mainLinks = readBlock("const navLinks = [", "];\n\nconst restoredNavLinks:");
+  const restoredLinks = readBlock("const restoredNavLinks: typeof navLinks = [", "];\n\nnavLinks.push");
+  const baseGroups = readBlock("const navGroups = [", "];\n\n// Give every new destination");
+  const supplementalGroups = readBlock(
+    "const supplementalNavKeysByGroup: Record<string, string[]> = {",
+    "\n};\n\nconst navGroupOwnerByKey",
+  );
+  const menuEntries = [mainLinks, restoredLinks].flatMap((block) =>
+    [...block.matchAll(/href:\s*'([^']+)',\s*key:\s*'([^']+)'/g)].map((match) => ({
+      href: match[1],
+      key: match[2],
+    })),
+  );
+  const menuKeys = new Set(menuEntries.map((entry) => entry.key));
+  const menuHrefs = new Set(menuEntries.map((entry) => entry.href));
+  const categorizedKeys = new Set([
+    ...[...baseGroups.matchAll(/'(nav-[^']+)'/g)].map((match) => match[1]),
+    ...[...supplementalGroups.matchAll(/'(nav-[^']+)'/g)].map((match) => match[1]),
+  ]);
+  const uncategorized = [...menuKeys].filter((key) => !categorizedKeys.has(key)).sort();
+
+  assert.ok(menuEntries.length > 400, "the navigation audit must include the main and restored menu links");
+  assert.equal(menuKeys.size, menuEntries.length, "every menu entry needs a unique key");
+  assert.equal(menuHrefs.size, menuEntries.length, "every page should appear only once in the global menu");
+  assert.deepEqual(uncategorized, [], "every page must be deliberately assigned to a menu group");
+  assert.doesNotMatch(
+    topBar,
+    /return group\.label === 'Compétitions' && !alreadyGroupedNavKeys\.has\(link\.key\)/,
+    "new pages must not silently fall into the Compétitions category",
+  );
+
+  const groupKeys = (label) => {
+    const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const group = supplementalGroups.match(new RegExp(`(?:'${escapedLabel}'|${escapedLabel}):\\s*\\[([\\s\\S]*?)\\]`));
+    assert.ok(group, `expected supplemental category ${label}`);
+    return new Set([...group[1].matchAll(/'(nav-[^']+)'/g)].map((match) => match[1]));
+  };
+  assert.ok(groupKeys("Espaces").has("nav-athlete-competition-search-register"));
+  assert.ok(groupKeys("Athlètes & Membres").has("nav-athlete-competition-registration-form"));
+  assert.ok(groupKeys("Événements & Docs").has("nav-event-showcase"));
+  assert.ok(groupKeys("Compétitions").has("nav-competition-archive-gate"));
+
+  const subgroupDefinitions = readBlock("const competitionSubgroupDefinitions = [", "] as const");
+  const subgroupIds = new Set([...subgroupDefinitions.matchAll(/id:\s*'([^']+)'/g)].map((match) => match[1]));
+  for (const id of ["kyorugi", "poomsae", "casse", "results"]) {
+    assert.ok(subgroupIds.has(id), `the Compétitions menu needs its ${id} subgroup`);
+  }
+  const competitionClassifier = readBlock(
+    "function getCompetitionSubgroupId(",
+    "\nfunction groupCompetitionLinks",
+  );
+  const resultsCheck = competitionClassifier.indexOf("return 'results'");
+  const disciplineCheck = competitionClassifier.indexOf("const disciplines =");
+  assert.ok(resultsCheck >= 0 && resultsCheck < disciplineCheck, "final results must be grouped before discipline matches");
+  assert.match(competitionClassifier, /medaille/, "medal pages belong in Résultats");
+});
+
 test("anonymous users are sent to login for a registered private page", () => {
   assert.equal(
     resolveRedirect("/admin-system-config", null, null, "", knownRoutes),

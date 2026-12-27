@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import Icon from '@/components/ui/AppIcon';
 import { normalizeExternalUrl } from '@/lib/externalUrl';
+import MediaImageField from '@/components/media/MediaImageField';
+import { parseMediaRef } from '@/lib/mediaLibrary';
 
 
 type LandingTab = 'content' | 'partners' | 'ads';
@@ -290,11 +292,7 @@ export default function LandingAdminPage() {
                     <textarea rows={3} value={editingContent.body || ''} onChange={(e) => setEditingContent({ ...editingContent, body: e.target.value })}
                       placeholder="Texte principal de la section..." className={textareaClass} />
                   </div>
-                  <div>
-                    <label className="block text-xs font-600 text-navy-600 mb-1.5">URL de l'image</label>
-                    <input type="url" value={editingContent.image_url || ''} onChange={(e) => setEditingContent({ ...editingContent, image_url: e.target.value })}
-                      placeholder="https://..." className={inputClass} />
-                  </div>
+                  <MediaImageField label="Image" value={editingContent.image_url || ''} onChange={(image_url) => setEditingContent((current) => current && { ...current, image_url })} />
                   <div>
                     <label className="block text-xs font-600 text-navy-600 mb-1.5">Texte alternatif image</label>
                     <input type="text" value={editingContent.image_alt || ''} onChange={(e) => setEditingContent({ ...editingContent, image_alt: e.target.value })}
@@ -352,7 +350,7 @@ export default function LandingAdminPage() {
                     {c.image_url && (
                       <div className="mt-2 flex items-center gap-1.5 text-xs text-blue-600">
                         <Image size={12} />
-                        <span className="truncate max-w-xs">{c.image_url}</span>
+                        <span className="truncate max-w-xs">{parseMediaRef(c.image_url) ? `Médiathèque : ${c.image_url.split('/').pop()}` : c.image_url}</span>
                       </div>
                     )}
                   </div>

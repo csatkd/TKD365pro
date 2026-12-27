@@ -9,6 +9,7 @@ import { generateCredentialBatchHTML, generateCredentialHTML, type CredentialDoc
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { CreditCard, Award, Plus, Edit2, Trash2, Eye, Save, X, RefreshCw, Printer, Check, AlertCircle, Users, Tag, ToggleLeft, ToggleRight, Star, Layers, Download, Mail, FileText, Zap, ChevronDown, ChevronUp, Settings2, Database, Play, CheckCircle2, Calendar, Clock, Repeat, Bell, BarChart2, Pause, StopCircle, AlarmClock, Send } from 'lucide-react';
+import { PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -182,9 +183,11 @@ interface ExportQueueItem {
   download_url?: string;
 }
 
+const PRINT_FALLBACK_MESSAGE = `${PRINT_BLOCKED_MESSAGE} Le document a été téléchargé au format HTML.`;
+
 // ─── PDF Generation Utility ───────────────────────────────────────────────────
 
-function downloadCredentialPDF(template: CredentialTemplate, recipient: RecipientRecord) {
+function downloadCredentialPDF(template: CredentialTemplate, recipient: RecipientRecord): boolean {
   const html = generateCredentialHTML(template as CredentialDocumentTemplate, recipient as CredentialDocumentRecipient);
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
@@ -198,6 +201,7 @@ function downloadCredentialPDF(template: CredentialTemplate, recipient: Recipien
     link.click();
   }
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return win !== null;
 }
 
 function downloadBatchHTML(template: CredentialTemplate, recipients: RecipientRecord[]) {
@@ -491,7 +495,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
   const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10));
   const [validUntil, setValidUntil] = useState('');
   const [zoneAccessInput, setZoneAccessInput] = useState('');
-  const { error: toastError } = useToast();
+  const { error: toastError, warning: toastWarning } = useToast();
 
   useEffect(() => {
     let cancelled = false;
@@ -683,7 +687,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
 
     if (mode === 'download') {
       if (documents.length === 1) {
-        downloadCredentialPDF(selectedTemplate, documents[0]);
+        if (!downloadCredentialPDF(selectedTemplate, documents[0])) toastWarning(PRINT_FALLBACK_MESSAGE);
       } else {
         downloadBatchHTML(selectedTemplate, documents);
       }
@@ -1493,7 +1497,7 @@ function BatchSchedulingPanel({ templates }: { templates: CredentialTemplate[] }
 
 export default function AdminTemplatesPage() {
   const supabase = createClient();
-  const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
+  const { toasts, removeToast, success: toastSuccess, error: toastError, warning: toastWarning } = useToast();
   const { profile } = useAuth();
 
   const [templates, setTemplates] = useState<CredentialTemplate[]>([]);
@@ -2015,11 +2019,11 @@ export default function AdminTemplatesPage() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => downloadCredentialPDF(previewTemplate, previewRecipient)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">
+                <button onClick={() => { if (!downloadCredentialPDF(previewTemplate, previewRecipient)) toastWarning(PRINT_FALLBACK_MESSAGE); }} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all">
                   <Printer size={13} /> Imprimer{previewTemplate.template_type === 'certificate' ? '' : ' recto verso'}
                 </button>
                 <button
-                  onClick={() => downloadCredentialPDF(previewTemplate, previewRecipient)}
+                  onClick={() => { if (!downloadCredentialPDF(previewTemplate, previewRecipient)) toastWarning(PRINT_FALLBACK_MESSAGE); }}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary-50 text-primary-700 border border-primary-200 hover:bg-primary-100 transition-all"
                 >
                   <Download size={13} /> Télécharger

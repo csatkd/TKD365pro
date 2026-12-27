@@ -285,6 +285,7 @@ const navLinks = [
   { label: '✦ Centre de Commandement Temps Réel — Tatamis, Matchs Live, Disciplines, Incidents & Actions Rapides', href: '/competition-command-center', key: 'nav-competition-command-center' },
   { label: '✦ Incidents Médicaux Tatami — Blessure, Disqualification, Abandon · Notification Médicale & Avancement Bracket', href: '/staff-medical-incident', key: 'nav-staff-medical-incident' },
   { label: '✦ Validation Pré-Compétition — Brackets, Tatamis, Arbitres, Pesées & Certificats Médicaux · Checklist Go/No-Go', href: '/staff-precompetition-validation', key: 'nav-staff-precompetition-validation' },
+  { label: 'Validations en attente', href: '/validation-centralisee', key: 'nav-validation-centralisee' },
   { label: '✦ Gestion Forfaits — Absences Pesée/Check-in, Avancement Bracket & Suivi Statuts', href: '/staff-forfeit-management', key: 'nav-staff-forfeit-management' },
   { label: '✦ Workflow Matchs à Égalité Kyorugi — Rounds Égaux, Golden Point & Décision Arbitre (Priorité / Point de Bénéfice)', href: '/kyorugi-tied-match-workflow', key: 'nav-kyorugi-tied-match-workflow' },
   { label: '✦ Approbation Directeur — Révision Scores Finaux, Signature Numérique & Publication Officielle vers Athlètes & Classements', href: '/director-results-approval', key: 'nav-director-results-approval' },
@@ -518,14 +519,15 @@ const navGroups = [
   },
 ];
 
-// Pages added after the original categories are assigned to the closest existing section.
-// Any remaining competition workflow pages use the Compétitions section.
+// Give every new destination an explicit category; never funnel unknown pages into Compétitions.
 const supplementalNavKeysByGroup: Record<string, string[]> = {
   Espaces: [
     'nav-public-athlete-portal',
     'nav-athlete-central-hub',
     'nav-athlete-profile-self',
     'nav-athlete-private-dashboard',
+    'nav-athlete-competition-enrollments',
+    'nav-athlete-competition-search-register',
     'nav-athlete-coach-bracket-dashboard',
     'nav-coach-interface',
     'nav-coach-referee-interface',
@@ -544,12 +546,79 @@ const supplementalNavKeysByGroup: Record<string, string[]> = {
     'nav-athlete-performance-history',
     'nav-athlete-match-results',
     'nav-athlete-registration-profile',
+    'nav-athlete-competition-registration-form',
     'nav-athlete-analytics',
     'nav-athlete-comprehensive-profile',
     'nav-athlete-individual-record',
     'nav-athlete-registry',
+    'nav-validation-centralisee',
   ],
-  'Événements & Docs': ['nav-event-reports'],
+  'Événements & Docs': [
+    'nav-event-reports',
+    'nav-competition-day-attendance',
+    'nav-competition-interactive-calendar',
+    'nav-competitions-publiques',
+    'nav-event-details',
+    'nav-event-showcase',
+    'nav-federation-competition-calendar',
+    'nav-public-registration',
+  ],
+  Compétitions: [
+    'nav-arbiter-tatami-assignment',
+    'nav-athlete-coach-live-scores',
+    'nav-bout-scores-recorder',
+    'nav-bracket-visual-editor',
+    'nav-casse-pairings',
+    'nav-category-leaderboard',
+    'nav-club-medal-leaderboard',
+    'nav-coach-score-dispute-review',
+    'nav-competition-archive-gate',
+    'nav-competition-command-center',
+    'nav-competition-creation',
+    'nav-competition-definition',
+    'nav-competition-design',
+    'nav-competition-director-dashboard',
+    'nav-competition-entry',
+    'nav-competition-final-dashboard',
+    'nav-competition-instance-management',
+    'nav-competition-registration-brackets',
+    'nav-director-results-approval',
+    'nav-federation-competition-creation',
+    'nav-federation-competition-setup',
+    'nav-federation-tournament-brackets',
+    'nav-kyorugi-judge-spectator-view',
+    'nav-kyorugi-multi-registration',
+    'nav-kyorugi-pairings',
+    'nav-kyorugi-spectator-view',
+    'nav-kyorugi-tied-match-workflow',
+    'nav-live-competition-results',
+    'nav-live-match-countdown',
+    'nav-live-match-score-recorder',
+    'nav-official-competition-results',
+    'nav-official-final-standings',
+    'nav-poomsae-casse-match-pairings',
+    'nav-poomsae-pairings',
+    'nav-poomsae-spectator-view',
+    'nav-public-spectator-view',
+    'nav-push-competition-results',
+    'nav-referee-interface',
+    'nav-referee-judge-assignments',
+    'nav-results-visibility-admin',
+    'nav-staff-casse-scoring',
+    'nav-staff-forfeit-management',
+    'nav-staff-medical-incident',
+    'nav-staff-poomsae-scoring',
+    'nav-staff-precompetition-validation',
+    'nav-staff-results-recorder',
+    'nav-tirages-au-sort-approval',
+    'nav-tournament-bracket-config',
+    'nav-tournament-bracket-management',
+    'nav-tournament-control-panel',
+    'nav-tournament-live-hub',
+    'nav-tournament-match-calendar',
+    'nav-tournament-public-results',
+    'nav-unified-competition-results',
+  ],
   'Clubs & Formations': [
     'nav-club-manager-personal-dashboard',
     'nav-club-manager-interface',
@@ -597,7 +666,7 @@ const completedNavGroups = navGroups.map((group) => {
     if (existingKeys.has(link.key)) return false;
     const assignedGroup = Object.entries(supplementalNavKeysByGroup).find(([, keys]) => keys.includes(link.key))?.[0];
     if (assignedGroup) return assignedGroup === group.label;
-    return group.label === 'Compétitions' && !alreadyGroupedNavKeys.has(link.key);
+    return false;
   });
   return { ...group, links: [...existingLinks, ...additionalLinks] };
 });
@@ -824,6 +893,7 @@ const supplementalNavPermissionOverrides: Record<string, keyof ReturnType<typeof
   'nav-staff-medical-incident': 'canManageStaff',
   'nav-staff-poomsae-scoring': 'canScoreMatches',
   'nav-staff-precompetition-validation': 'canEditCompetitions',
+  'nav-validation-centralisee': 'canAccessAthleteManagement',
   'nav-staff-profile': 'canManageStaff',
   'nav-staff-results-recorder': 'canScoreMatches',
   'nav-staff-tatami-dashboard': 'canEditCompetitions',
@@ -835,6 +905,7 @@ const supplementalNavPermissionOverrides: Record<string, keyof ReturnType<typeof
   'nav-tournament-control-panel': 'canEditCompetitions',
   'nav-tournament-live-hub': 'canEditCompetitions',
   'nav-tournament-match-calendar': 'canEditCompetitions',
+  'nav-tournament-public-results': 'canAccessPublicPages',
   'nav-unified-competition-results': 'canAccessPublicPages',
   'nav-push-competition-results': 'canAccessCompetitionAdmin',
 };
@@ -911,13 +982,13 @@ const competitionSubgroupDefinitions = [
 
 function getCompetitionSubgroupId(link: (typeof navLinks)[number]) {
   const searchable = normalizeNavigationSearch(`${link.key} ${link.href} ${link.label}`);
+  if (/result|classement|ranking|standing|outcome|medal|medaille|podium|archive|publication|palmares|dispute|litige|appeal|appel/.test(searchable)) {
+    return 'results';
+  }
   const disciplines = ['kyorugi', 'poomsae', 'casse'].filter((discipline) => searchable.includes(discipline));
 
   if (disciplines.length === 1) return disciplines[0];
   if (disciplines.length > 1) return 'organisation';
-  if (/result|classement|ranking|standing|outcome|medal|podium|archive|publication|palmares/.test(searchable)) {
-    return 'results';
-  }
   return 'organisation';
 }
 
@@ -1004,6 +1075,100 @@ function NavigationSubgroup({ subgroup, variant, onNavigate, isActive, searchAct
               </Link>
             );
           })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DesktopNavigationGroup({
+  label,
+  links,
+  subgroups,
+  icon: GroupIcon,
+  color,
+  bg,
+  onNavigate,
+  isActive,
+  searchActive,
+}: {
+  label: string;
+  links: typeof navLinks;
+  subgroups?: NavigationSubgroup[];
+  icon: React.ElementType;
+  color: string;
+  bg: string;
+  onNavigate: () => void;
+  isActive: (href: string) => boolean;
+  searchActive: boolean;
+}) {
+  const groupId = `desktop-nav-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  const [open, setOpen] = useState(() => links.some((link) => isActive(link.href)));
+
+  useEffect(() => {
+    if (searchActive) setOpen(true);
+  }, [searchActive]);
+
+  if (links.length === 0) return null;
+  return (
+    <section className="min-w-0 overflow-hidden rounded-xl border border-navy-100 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      <button
+        type="button"
+        onClick={() => setOpen((current) => !current)}
+        className="flex min-h-[48px] w-full items-center gap-2.5 border-b border-navy-100/80 px-3 py-2 text-left transition-colors hover:bg-navy-50/70 focus-visible:bg-navy-50"
+        aria-expanded={open}
+        aria-controls={open ? groupId : undefined}
+        data-testid={`button-navigation-group-${groupId}`}
+      >
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${bg}`}>
+          <GroupIcon size={14} className={color} />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-bold uppercase tracking-[0.08em] text-navy-700">
+          {label}
+        </span>
+        <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-navy-500">
+          {links.length}
+        </span>
+        <ChevronDown size={14} className={`shrink-0 text-navy-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div id={groupId} className="p-2">
+          {subgroups?.length ? (
+            <div className="space-y-1.5">
+              {subgroups.map((subgroup) => (
+                <NavigationSubgroup
+                  key={subgroup.id}
+                  subgroup={subgroup}
+                  variant="desktop"
+                  onNavigate={onNavigate}
+                  isActive={isActive}
+                  searchActive={searchActive}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="max-h-[34vh] space-y-0.5 overflow-y-auto pr-1">
+              {links.map((link) => {
+                const active = isActive(link.href);
+                return (
+                  <Link
+                    key={link.key}
+                    href={link.href}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    data-testid={`link-navigation-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${link.key}`}
+                    className={`block min-h-[36px] rounded-lg px-2.5 py-2 text-xs leading-[1.35rem] transition-colors ${
+                      active
+                        ? 'bg-primary-50 font-semibold text-primary-700'
+                        : 'text-navy-600 hover:bg-navy-50 hover:text-primary-700'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </section>
@@ -1108,6 +1273,7 @@ export default function TopBar() {
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
+  const desktopNavTriggerRef = useRef<HTMLButtonElement>(null);
   const desktopNavSearchRef = useRef<HTMLInputElement>(null);
   const mobileNavSearchRef = useRef<HTMLInputElement>(null);
 
@@ -1321,6 +1487,9 @@ export default function TopBar() {
     if (!mobileOpen && !navOpen && !notifOpen && !userMenuOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      if (navOpen) {
+        window.requestAnimationFrame(() => desktopNavTriggerRef.current?.focus());
+      }
       setMobileOpen(false);
       setNavOpen(false);
       setNotifOpen(false);
@@ -1418,7 +1587,7 @@ export default function TopBar() {
       >
         Aller au contenu principal
       </a>
-      <header className="sticky top-0 z-50 w-full border-b border-navy-200/70 bg-white/96 backdrop-blur-md shadow-sm" suppressHydrationWarning>
+      <header className="sticky top-0 z-50 w-full border-b-2 border-primary-200 bg-[#fffdf9]/95 shadow-[0_4px_18px_rgba(15,23,42,0.06)] backdrop-blur-md" suppressHydrationWarning>
         <div className="max-w-screen-2xl mx-auto px-4 lg:px-6 xl:px-10" suppressHydrationWarning>
           <div className="flex items-center h-16 gap-2 lg:gap-4" suppressHydrationWarning>
 
@@ -1482,8 +1651,9 @@ export default function TopBar() {
               {/* ── "Tout" mega-dropdown ─────────────────────────────── */}
               <div className="relative shrink-0 ml-1">
                 <button
+                  ref={desktopNavTriggerRef}
                   onClick={() => setNavOpen(!navOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border ${
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
                     navOpen
                       ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50 border-transparent hover:border-navy-200'
                   }`}
@@ -1498,10 +1668,13 @@ export default function TopBar() {
                 </button>
 
                 {navOpen && (
-                  <div id="desktop-navigation-panel" className="absolute left-0 top-full mt-2 w-[760px] max-w-[calc(100vw-3rem)] bg-white rounded-2xl border border-navy-200 shadow-xl animate-fade-in z-50 overflow-hidden">
+                  <div id="desktop-navigation-panel" className="absolute left-0 top-full z-50 mt-2 w-[min(1000px,calc(100vw-12rem))] overflow-hidden rounded-2xl border border-navy-200 bg-[#fffdf9] shadow-[0_20px_60px_rgba(15,23,42,0.18)] animate-fade-in">
                     {/* Dropdown header */}
-                    <div className="px-5 py-3 border-b border-navy-100 bg-navy-50/50 flex items-center justify-between">
-                      <p className="text-xs font-700 uppercase tracking-widest text-navy-500">Navigation complète</p>
+                    <div className="flex items-center justify-between border-b border-navy-100 bg-gradient-to-r from-orange-50/80 via-white to-white px-5 py-3">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary-700">TKD365 pro · Navigation</p>
+                        <p className="mt-0.5 text-sm font-semibold text-navy-800">Choisissez une rubrique</p>
+                      </div>
                       <button
                         onClick={() => setNavOpen(false)}
                         className="p-1 rounded-lg hover:bg-navy-200 text-navy-400 transition-colors"
@@ -1542,63 +1715,27 @@ export default function TopBar() {
                       </p>
                     </div>
                     {/* Dropdown body */}
-                    <div className="p-4 max-h-[65vh] overflow-y-auto">
+                      <div className="max-h-[78dvh] overflow-y-auto p-4 lg:p-5">
                       {desktopNavGroups.length === 0 ? (
                         <p className="px-3 py-8 text-center text-sm text-navy-500" role="status" data-testid="text-navigation-search-empty">
                           Aucune page ne correspond à « {navigationQuery.trim()} ».
                         </p>
                       ) : (
-                        <div className="grid grid-cols-2 xl:grid-cols-3 gap-x-4 gap-y-4">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                           {desktopNavGroups.map((group) => {
-                            const GroupIcon = group.icon;
                             return (
-                              <div key={group.label} className="min-w-0">
-                                <div className={`flex items-center gap-2 mb-2 px-2 py-1.5 rounded-lg ${group.bg}`}>
-                                  <GroupIcon size={13} className={group.color} />
-                                  <p className={`text-xs font-700 uppercase tracking-wider ${group.color}`}>
-                                    {group.label}
-                                  </p>
-                                  <span className="ml-auto rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-navy-500" aria-label={`${group.links.length} pages`}>
-                                    {group.links.length}
-                                  </span>
-                                </div>
-                                {group.subgroups?.length ? (
-                                  <div className="space-y-1">
-                                    {group.subgroups.map((subgroup) => (
-                                      <NavigationSubgroup
-                                        key={subgroup.id}
-                                        subgroup={subgroup}
-                                        variant="desktop"
-                                        onNavigate={() => setNavOpen(false)}
-                                        isActive={isActive}
-                                        searchActive={navigationSearchTerms.length > 0}
-                                      />
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <div className="space-y-0.5">
-                                    {group.links.map((link) => {
-                                      const active = mounted && isActive(link.href);
-                                      const groupId = group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                                      return (
-                                        <Link
-                                          key={link.key}
-                                          href={link.href}
-                                          onClick={() => setNavOpen(false)}
-                                          aria-current={active ? 'page' : undefined}
-                                          data-testid={`link-navigation-${groupId}-${link.key}`}
-                                          className={`block px-2 py-1.5 rounded-lg text-sm font-500 transition-all duration-100 truncate ${
-                                            active
-                                              ? 'bg-primary-50 text-primary-700 font-600' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50'
-                                          }`}
-                                        >
-                                          {link.label}
-                                        </Link>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                              </div>
+                              <DesktopNavigationGroup
+                                key={group.label}
+                                label={group.label}
+                                links={group.links}
+                                subgroups={group.subgroups}
+                                icon={group.icon}
+                                color={group.color}
+                                bg={group.bg}
+                                onNavigate={() => setNavOpen(false)}
+                                isActive={isActive}
+                                searchActive={navigationSearchTerms.length > 0}
+                              />
                             );
                           })}
                         </div>
@@ -1862,13 +1999,13 @@ export default function TopBar() {
 
           <div
             id="mobile-navigation-drawer"
-            className="lg:hidden fixed top-0 left-0 z-50 h-full w-[88vw] max-w-[360px] bg-white shadow-2xl flex flex-col topbar-slide-in"
+            className="lg:hidden fixed left-0 top-0 z-50 flex h-[100dvh] w-[88vw] max-w-[440px] flex-col bg-[#fffdf9] shadow-2xl topbar-slide-in md:w-[55vw] md:max-w-[460px]"
             role="dialog"
             aria-modal="true"
             aria-label="Menu de navigation"
           >
             {/* Drawer header */}
-            <div className="flex items-center justify-between px-4 py-3.5 border-b border-navy-100 bg-white shrink-0">
+            <div className="flex shrink-0 items-center justify-between border-b border-navy-100 bg-white px-4 py-3.5">
               <Link href="/home-dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2.5">
                 <AppLogo size={30} />
                 <span className="font-display font-800 text-lg tracking-tight text-gradient-og">TKD365 pro</span>
@@ -1919,9 +2056,9 @@ export default function TopBar() {
 
             {/* Quick links */}
             {quickLinks.length > 0 && (
-              <div className="px-3 pt-3 pb-2 border-b border-navy-100 shrink-0">
+              <div className="shrink-0 border-b border-navy-100 bg-white px-3 pb-3 pt-3">
                 <p className="text-[10px] font-700 uppercase tracking-widest text-navy-400 px-1 mb-2">Accès rapide</p>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {quickLinks.map(({ href, label, icon }) => {
                     const QuickLinkIconMobile = icon;
                     const active = mounted && isActive(href);
@@ -1947,8 +2084,8 @@ export default function TopBar() {
             )}
 
             {/* Searchable navigation groups */}
-            <nav className="flex-1 overflow-y-auto overscroll-contain" aria-label="Navigation mobile">
-              <div className="sticky top-0 z-10 border-b border-navy-100 bg-white p-3">
+            <nav className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Navigation mobile">
+              <div className="sticky top-0 z-10 border-b border-navy-100 bg-[#fffdf9]/95 p-3 backdrop-blur-sm">
                 <label htmlFor="mobile-navigation-search" className="sr-only">Rechercher une page dans les menus</label>
                 <div className="flex items-center gap-2 rounded-xl border border-navy-200 bg-white px-3 py-2 focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-100">
                   <Search size={16} className="shrink-0 text-navy-400" aria-hidden="true" />

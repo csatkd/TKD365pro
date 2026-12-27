@@ -1,5 +1,12 @@
-import OfficialDataPending from '@/components/OfficialDataPending';
+import FederalReport from '@/components/FederalReport';
 
 export default function AdminExportDashboardPage() {
-  return <OfficialDataPending title="Exports fédéraux" description="Les exports ne peuvent pas être fiables tant qu’ils reposent sur des enregistrements d’exemple. Aucun fichier n’est généré à partir de données fictives." />;
+  return (
+    <FederalReport
+      title="Exports fédéraux"
+      description="Résultats homologués, classements, journal d’audit et statistiques, au format CSV ou PDF."
+      kpis={[]}
+      datasets={['results', 'athleteRanking', 'auditLog', 'federalStats']}
+    />
+  );
 }

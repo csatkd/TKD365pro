@@ -141,6 +141,7 @@ const ENTITY_STATUS_CONFIG: Record<EntityStatus, { label: string; color: string;
 const ROLE_LABELS: Record<FederationRole, string> = {
   federation: 'Fédération', ligue: 'Ligue', club: 'Club',
   coach: 'Coach', arbitre: 'Arbitre', maitre: 'Maître', athlete: 'Athlète',
+  organisateur: 'Organisateur indépendant',
 };
 
 const EMPTY_COMP: CompetitionForm = {

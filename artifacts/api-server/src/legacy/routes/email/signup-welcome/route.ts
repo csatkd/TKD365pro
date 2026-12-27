@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
                   <tr>
                     <td style="background:#f8fafc;padding:24px 40px;text-align:center;border-top:1px solid #e2e8f0;">
                       <p style="color:#94a3b8;font-size:12px;margin:0;">
-                        © 2025 TKD365 — Fédération de Taekwondo<br/>
+                        © 2025 TKD365 — Fédération Ivoirienne de Taekwondo<br/>
                         Cet e-mail a été envoyé automatiquement, merci de ne pas y répondre.
                       </p>
                     </td>

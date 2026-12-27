@@ -149,3 +149,27 @@ export const ROLE_GETTING_STARTED: Partial<Record<string, RoleGettingStartedGuid
     ],
   },
 };
+
+export function getRoleGettingStartedTip(
+  role: string,
+  pathname: string,
+): {
+  guide: RoleGettingStartedGuide;
+  step: GettingStartedStep;
+  nextStep: GettingStartedStep | null;
+} | null {
+  const guide = ROLE_GETTING_STARTED[role];
+  if (!guide) return null;
+
+  const currentPath = pathname.replace(/\/+$/, '') || '/';
+  const index = guide.steps.findIndex(
+    (step) => (step.href.replace(/\/+$/, '') || '/') === currentPath,
+  );
+  if (index < 0) return null;
+
+  return {
+    guide,
+    step: guide.steps[index],
+    nextStep: guide.steps[index + 1] ?? null,
+  };
+}

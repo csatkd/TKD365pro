@@ -63,6 +63,7 @@ const roleRelevantTypes: Record<FederationRole, NotifType[]> = {
   arbitre:    ['match_result', 'competition', 'designation', 'message'],
   maitre:     ['grade', 'certification', 'formation', 'event_update', 'message'],
   athlete:    ['match_result', 'event_update', 'competition', 'grade', 'certification', 'message'],
+  organisateur: ['event_update', 'competition', 'message'],
 };
 
 const ALL_TYPES: NotifType[] = [

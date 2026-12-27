@@ -34,7 +34,7 @@ function hasExpectedFields(kind: OfflineQueueKind, item: Record<string, unknown>
     case 'scoreActions':
       return ['kyorugi', 'poomsae', 'casse'].includes(String(item.kind))
         && (item.pairingId === null || nonEmptyString(item.pairingId))
-        && 'payload' in item && 'pairing' in item;
+        && Number.isFinite(item.attempts) && 'payload' in item;
     case 'slotScoreActions':
       return nonEmptyString(item.slotId) && 'slot' in item && 'payload' in item;
     case 'tatamiActions':
@@ -44,18 +44,19 @@ function hasExpectedFields(kind: OfflineQueueKind, item: Record<string, unknown>
         && ['athlete_competition_entries', 'kyorugi_registrations'].includes(String(item.source))
         && ['kyorugi', 'poomsae', 'casse'].includes(String(item.discipline))
         && ['checked_in', 'absent', 'pending', 'withdrawn'].includes(String(item.status))
-        && typeof item.baseExists === 'boolean';
+        && typeof item.baseExists === 'boolean'
+        && typeof item.createdAt === 'string' && Number.isFinite(Date.parse(item.createdAt));
     case 'checkinActions':
       return nonEmptyString(item.entryId) && ['checkin', 'weighin'].includes(String(item.type))
-        && isRecord(item.payload) && isRecord(item.base);
+        && Number.isFinite(item.attempts) && isRecord(item.payload) && isRecord(item.base);
   }
 }
 
 /**
  * Fail closed instead of silently filtering malformed or foreign-account entries.
  * A caller must not save a filtered array over the original raw value.
- * Date fields are deliberately not required: unreadable dates impair diagnostics,
- * but should not make an otherwise recoverable older record inaccessible.
+ * Attendance retains the stricter date requirement already present on main.
+ * For other queues, an unreadable date makes the oldest-action metric unknown.
  */
 export function parseAccountOfflineQueue<T = Record<string, unknown>>(
   raw: string | null, userId: string, kind: OfflineQueueKind,

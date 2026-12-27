@@ -19,6 +19,18 @@ export function isRoleGettingStartedProgressReady(
   return Boolean(userId && loadedStorageKey === getRoleGettingStartedStorageKey(userId, role));
 }
 
+export function canRenderRoleGettingStarted(
+  userId: string | null | undefined,
+  role: string,
+  hasGuide: boolean,
+  loadedStorageKey: string | null,
+): boolean {
+  return Boolean(
+    hasGuide &&
+    isRoleGettingStartedProgressReady(userId, role, loadedStorageKey),
+  );
+}
+
 export function loadRoleGettingStartedProgress(
   storage: RoleGettingStartedStorage,
   userId: string,

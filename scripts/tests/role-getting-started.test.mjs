@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const workspaceRoot = fileURLToPath(new URL("../..", import.meta.url));
 const appRoot = join(workspaceRoot, "artifacts/tkd365pro/src/app");
-const [{ ROLE_GETTING_STARTED }, progress, { resolveRedirect }] = await Promise.all([
+const [{ ROLE_GETTING_STARTED, getRoleGettingStartedTip }, progress, { resolveRedirect }] = await Promise.all([
   import("../../artifacts/tkd365pro/src/lib/roleGettingStarted.ts"),
   import("../../artifacts/tkd365pro/src/lib/roleGettingStartedProgress.ts"),
   import("../../artifacts/tkd365pro/src/lib/routeAccess.ts"),
@@ -97,6 +97,12 @@ test("the five roles receive three distinct, reachable guide steps", () => {
     "utf8",
   );
   assert.match(topBar, /<RoleContextualTip pathname=\{pathname\}\s*\/>/);
+
+  const guideComponent = readFileSync(
+    join(workspaceRoot, "artifacts/tkd365pro/src/components/RoleGettingStarted.tsx"),
+    "utf8",
+  );
+  assert.match(guideComponent, /grid gap-2 md:grid-cols-3/);
 });
 
 test("progress survives a reload and stays scoped to the account and role", () => {
@@ -127,6 +133,71 @@ test("progress survives a reload and stays scoped to the account and role", () =
   assert.equal(progress.isRoleGettingStartedProgressReady("account-a", "club", accountAKey), true);
   assert.equal(progress.isRoleGettingStartedProgressReady("account-b", "club", accountAKey), false);
   assert.equal(progress.isRoleGettingStartedProgressReady("account-a", "athlete", accountAKey), false);
+});
+
+test("every role guide waits for the matching account and role progress to load", () => {
+  for (const role of expectedRoles) {
+    const loadedKey = progress.getRoleGettingStartedStorageKey("account-a", role);
+    assert.equal(
+      progress.canRenderRoleGettingStarted(
+        "account-a",
+        role,
+        Boolean(ROLE_GETTING_STARTED[role]),
+        loadedKey,
+      ),
+      true,
+      `${role} guide should render after its own progress loads`,
+    );
+    assert.equal(
+      progress.canRenderRoleGettingStarted(
+        "account-a",
+        role,
+        Boolean(ROLE_GETTING_STARTED[role]),
+        progress.getRoleGettingStartedStorageKey("account-b", role),
+      ),
+      false,
+      `${role} must not briefly show another account's progress`,
+    );
+  }
+
+  assert.equal(
+    progress.canRenderRoleGettingStarted(
+      "account-a",
+      "federation",
+      false,
+      progress.getRoleGettingStartedStorageKey("account-a", "federation"),
+    ),
+    false,
+    "roles without a guide should not render an empty guide",
+  );
+  assert.equal(
+    progress.canRenderRoleGettingStarted(
+      null,
+      "federation",
+      true,
+      progress.getRoleGettingStartedStorageKey("account-a", "federation"),
+    ),
+    false,
+    "the guide must wait until a profile is available",
+  );
+});
+
+test("contextual tips and next steps match each role's guide", () => {
+  for (const role of expectedRoles) {
+    const guide = ROLE_GETTING_STARTED[role];
+    for (const [index, step] of guide.steps.entries()) {
+      const contextualTip = getRoleGettingStartedTip(role, `${step.href}/`);
+      assert.equal(contextualTip?.guide, guide);
+      assert.equal(contextualTip?.step.id, step.id);
+      assert.equal(
+        contextualTip?.nextStep?.id ?? null,
+        guide.steps[index + 1]?.id ?? null,
+        `${role}/${step.id} must point to the next step in the same role guide`,
+      );
+    }
+    assert.equal(getRoleGettingStartedTip(role, "/not-a-guide-page"), null);
+  }
+  assert.equal(getRoleGettingStartedTip("unknown-role", "/"), null);
 });
 
 test("invalid saved steps are discarded and unavailable storage is reported", () => {

@@ -78,3 +78,34 @@ export function writeCompetitionDayAttendanceQueue(
     throw new Error('Le navigateur n’a pas pu conserver le pointage. Libérez de l’espace et réessayez.');
   }
 }
+
+export function appendCompetitionDayAttendanceActions(
+  userId: string,
+  actions: CompetitionDayOfflineAttendanceAction[],
+): CompetitionDayOfflineAttendanceAction[] {
+  if (actions.some(action => action.userId !== userId)) {
+    throw new Error('La file de pointage ne correspond pas au compte connecté.');
+  }
+  const queue = readCompetitionDayAttendanceQueue(userId);
+  const ids = new Set(queue.map(action => action.id));
+  const additions = actions.filter(action => {
+    if (ids.has(action.id)) return false;
+    ids.add(action.id);
+    return true;
+  });
+  const updated = [...queue, ...additions];
+  writeCompetitionDayAttendanceQueue(userId, updated);
+  return updated;
+}
+
+export function updateCompetitionDayAttendanceAction(
+  userId: string,
+  actionId: string,
+  patch: Partial<Pick<CompetitionDayOfflineAttendanceAction, 'state' | 'errorMessage'>>,
+): CompetitionDayOfflineAttendanceAction[] {
+  const queue = readCompetitionDayAttendanceQueue(userId);
+  if (!queue.some(action => action.id === actionId)) return queue;
+  const updated = queue.map(action => action.id === actionId ? { ...action, ...patch } : action);
+  writeCompetitionDayAttendanceQueue(userId, updated);
+  return updated;
+}

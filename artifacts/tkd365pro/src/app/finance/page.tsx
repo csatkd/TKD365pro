@@ -1,5 +1,12 @@
-import OfficialDataPending from '@/components/OfficialDataPending';
+import FederalReport from '@/components/FederalReport';
 
 export default function FinancePage() {
-  return <OfficialDataPending title="Finances" description="Aucun solde, tarif ou paiement n’est affiché tant que les opérations financières réelles ne sont pas raccordées." />;
+  return (
+    <FederalReport
+      title="Finances"
+      description="Opérations réellement enregistrées, en FCFA. La comptabilité interne des clubs n’est pas incluse."
+      kpis={['billed', 'collected', 'outstanding', 'overdue']}
+      datasets={['financeSummary', 'financeOperations']}
+    />
+  );
 }

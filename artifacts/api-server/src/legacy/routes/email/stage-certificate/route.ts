@@ -26,30 +26,74 @@ import { createClient } from '../../../supabaseServer';
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const {
-      certificateId,
-      participantName,
-      participantEmail,
-      clubName,
-      instructor,
-      stageTitle,
-      stageType,
-      stageLevel,
-      startDate,
-      endDate,
-      location,
-      certificationLevel,
-      certificateNumber,
-    } = body;
-
-    if (!participantName || !participantEmail || !stageTitle || !instructor || !certificateNumber) {
+    const certificateId = typeof body?.certificateId === 'string' ? body.certificateId.trim() : '';
+    if (!certificateId) {
       return NextResponse.json(
-        { success: false, error: 'participantName, participantEmail, stageTitle, instructor, certificateNumber are required' },
+        { success: false, error: 'certificateId is required' },
         { status: 400 }
       );
     }
 
     const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json({ success: false, error: 'Authentication required' }, { status: 401 });
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from('user_profiles')
+      .select('role, is_active, is_admin, is_super_admin')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (profileError) {
+      return NextResponse.json({ success: false, error: 'Unable to verify account access' }, { status: 500 });
+    }
+    if (!profile?.is_active) {
+      return NextResponse.json({ success: false, error: 'Account access denied' }, { status: 403 });
+    }
+
+    const isStaff =
+      profile.role === 'federation' ||
+      profile.role === 'ligue' ||
+      profile.is_admin === true ||
+      profile.is_super_admin === true;
+    if (!isStaff && !['coach', 'maitre'].includes(profile.role)) {
+      return NextResponse.json({ success: false, error: 'Account access denied' }, { status: 403 });
+    }
+
+    const { data: certificate, error: certificateError } = await supabase
+      .from('stage_certificates')
+      .select('*')
+      .eq('id', certificateId)
+      .maybeSingle();
+    if (certificateError) {
+      return NextResponse.json({ success: false, error: 'Unable to verify certificate access' }, { status: 500 });
+    }
+    if (!certificate || (!isStaff && certificate.created_by !== user.id)) {
+      return NextResponse.json(
+        { success: false, error: 'Certificate not found or outside your access' },
+        { status: 404 }
+      );
+    }
+
+    const {
+      participant_name: participantName,
+      participant_email: participantEmail,
+      club_name: clubName,
+      instructor,
+      stage_title: stageTitle,
+      stage_type: stageType,
+      stage_level: stageLevel,
+      start_date: startDate,
+      end_date: endDate,
+      location,
+      certification_level: certificationLevel,
+      certificate_number: certificateNumber,
+    } = certificate;
+    if (!participantName || !participantEmail || !stageTitle || !instructor || !certificateNumber) {
+      return NextResponse.json({ success: false, error: 'Certificate details are incomplete' }, { status: 422 });
+    }
+
     const siteUrl = getSiteUrl();
 
     const formatDate = (d: string) => {
@@ -106,21 +150,24 @@ export async function POST(req: NextRequest) {
 
     if (error) {
       // Update certificate status to failed
-      if (certificateId) {
-        await supabase
-          .from('stage_certificates')
-          .update({ status: 'failed' })
-          .eq('id', certificateId);
-      }
+      let statusUpdate = supabase
+        .from('stage_certificates')
+        .update({ status: 'failed' })
+        .eq('id', certificateId);
+      if (!isStaff) statusUpdate = statusUpdate.eq('created_by', user.id);
+      await statusUpdate;
       return NextResponse.json({ success: false, error: error.message }, { status: 500 });
     }
 
     // Update certificate status to sent
-    if (certificateId) {
-      await supabase
-        .from('stage_certificates')
-        .update({ status: 'sent', sent_at: new Date().toISOString() })
-        .eq('id', certificateId);
+    let statusUpdate = supabase
+      .from('stage_certificates')
+      .update({ status: 'sent', sent_at: new Date().toISOString() })
+      .eq('id', certificateId);
+    if (!isStaff) statusUpdate = statusUpdate.eq('created_by', user.id);
+    const { error: statusUpdateError } = await statusUpdate;
+    if (statusUpdateError) {
+      return NextResponse.json({ success: false, error: 'Certificate status could not be saved' }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });

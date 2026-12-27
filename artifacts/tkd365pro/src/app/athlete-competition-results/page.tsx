@@ -142,7 +142,7 @@ function generateCertificateHTML(cert: CertificateLog): string {
 <body>
 <div class="page">
   <div class="header">
-    <h1>🥋 Fédération de Taekwondo</h1>
+    <h1>🥋 Fédération Ivoirienne de Taekwondo</h1>
     <p>Certificat Officiel de Résultat de Compétition</p>
   </div>
   <div class="body">

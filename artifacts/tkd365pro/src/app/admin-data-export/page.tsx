@@ -5,8 +5,10 @@ import { ToastContainer, useToast } from '@/components/ui/Toast';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { createClient } from '@/lib/supabase/client';
 import { runGuardedExport } from '@/lib/exportGuard';
+import { downloadCSV, rowsToCSV } from '@/lib/csv';
 
 import { Download, FileText, FileSpreadsheet, Filter, Search, Trophy, Users, ClipboardList, Loader2, CheckCircle2, AlertCircle, Eye, RefreshCw, Calendar, SlidersHorizontal, Table2, FileDown, Shield,  } from 'lucide-react';
+import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,44 +73,16 @@ interface Filters {
   status: string;
 }
 
-// ─── CSV Helpers ──────────────────────────────────────────────────────────────
+// ─── PDF Helpers ──────────────────────────────────────────────────────────────
 
-function toCSV(rows: Record<string, unknown>[]): string {
-  if (!rows.length) return '';
-  const headers = Object.keys(rows[0]);
-  const escape = (v: unknown) => {
-    const s = String(v ?? '');
-    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [headers.join(','), ...rows.map((r) => headers.map((h) => escape(r[h])).join(','))].join('\n');
-}
-
-function downloadCSV(content: string, filename: string) {
-  const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
-function downloadPDF(title: string, headers: string[], rows: string[][], filename: string) {
+function downloadPDF(title: string, headers: string[], rows: string[][], filename: string): boolean {
   const now = new Date().toLocaleDateString('fr-FR');
   const tableRows = rows.map((r) => `<tr>${r.map((c) => `<td style="padding:6px 10px;border-bottom:1px solid #e5e7eb;font-size:11px;">${c}</td>`).join('')}</tr>`).join('');
   const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title>
   <style>body{font-family:DM Sans,sans-serif;margin:32px;color:#1e293b;}h1{font-size:20px;margin-bottom:4px;}p.meta{font-size:12px;color:#64748b;margin-bottom:20px;text-align:center;}table{width:100%;border-collapse:collapse;}th{background:#1e3a5f;color:#fff;padding:8px 10px;font-size:11px;text-align:left;}tr:nth-child(even){background:#f8fafc;}</style>
   </head><body><h1>${title}</h1><p class="meta">Généré le ${now} — TKD365 pro · Export administrateur</p>
-  <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
-  const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const win = window.open(url, '_blank');
-  if (win) {
-    win.onload = () => {
-      win.print();
-      URL.revokeObjectURL(url);
-    };
-  }
+  <table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table><script>window.onload = () => { window.print(); }<\/script></body></html>`;
+  return openPrintWindow(html);
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -283,6 +257,7 @@ export default function AdminDataExportPage() {
   const handleExport = useCallback(async (format: ExportFormat) => {
     const result = runGuardedExport<CompetitionResultRow | AthleteRecordRow | EnrollmentRow>(activeRows, activeFailed, () => {
       setExportStatus('loading');
+      let opened = true;
       if (activeTab === 'competition_results') {
         const rows = filteredCompetitionResults.map((r) => ({
           'Athlète': r.athlete, 'Licence': r.license, 'Club': r.club, 'Ligue': r.ligue,
@@ -290,10 +265,10 @@ export default function AdminDataExportPage() {
           'Date': r.date, 'Rang': r.rank, 'Score': r.score, 'Médaille': r.medal,
         }));
         if (format === 'csv') {
-          downloadCSV(toCSV(rows), `resultats_competitions_${Date.now()}.csv`);
+          downloadCSV(`resultats_competitions_${Date.now()}.csv`, rowsToCSV(Object.keys(rows[0]), rows));
         } else {
           const headers = Object.keys(rows[0]);
-          downloadPDF('Résultats des Compétitions', headers, rows.map((r) => Object.values(r).map(String)), `resultats_competitions_${Date.now()}.pdf`);
+          opened = downloadPDF('Résultats des Compétitions', headers, rows.map((r) => Object.values(r).map(String)), `resultats_competitions_${Date.now()}.pdf`);
         }
       } else if (activeTab === 'athlete_records') {
         const rows = filteredAthleteRecords.map((r) => ({
@@ -303,10 +278,10 @@ export default function AdminDataExportPage() {
           'Médailles': String(r.medals), 'Points': String(r.points), 'Statut': r.status,
         }));
         if (format === 'csv') {
-          downloadCSV(toCSV(rows), `dossiers_athletes_${Date.now()}.csv`);
+          downloadCSV(`dossiers_athletes_${Date.now()}.csv`, rowsToCSV(Object.keys(rows[0]), rows));
         } else {
           const headers = Object.keys(rows[0]);
-          downloadPDF('Dossiers des Athlètes', headers, rows.map((r) => Object.values(r).map(String)), `dossiers_athletes_${Date.now()}.pdf`);
+          opened = downloadPDF('Dossiers des Athlètes', headers, rows.map((r) => Object.values(r).map(String)), `dossiers_athletes_${Date.now()}.pdf`);
         }
       } else {
         const rows = filteredEnrollmentData.map((r) => ({
@@ -315,11 +290,16 @@ export default function AdminDataExportPage() {
           'Paiement': r.payment_status, 'Approbation': r.approval_status, 'Catégorie poids': r.weight_class,
         }));
         if (format === 'csv') {
-          downloadCSV(toCSV(rows), `inscriptions_${Date.now()}.csv`);
+          downloadCSV(`inscriptions_${Date.now()}.csv`, rowsToCSV(Object.keys(rows[0]), rows));
         } else {
           const headers = Object.keys(rows[0]);
-          downloadPDF('Données d\'Inscription', headers, rows.map((r) => Object.values(r).map(String)), `inscriptions_${Date.now()}.pdf`);
+          opened = downloadPDF('Données d\'Inscription', headers, rows.map((r) => Object.values(r).map(String)), `inscriptions_${Date.now()}.pdf`);
         }
+      }
+      if (!opened) {
+        setExportStatus('idle');
+        addToast('error', PRINT_BLOCKED_MESSAGE);
+        return;
       }
       setExportStatus('done');
       addToast('success', `Export ${format.toUpperCase()} généré avec succès (${activeRows.length} lignes)`);

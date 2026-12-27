@@ -1,5 +1,12 @@
-import OfficialDataPending from '@/components/OfficialDataPending';
+import FederalReport from '@/components/FederalReport';
 
 export default function FederationAnalyticsPage() {
-  return <OfficialDataPending title="Analyses fédérales" description="Les indicateurs régionaux et sportifs seront affichés après raccordement des résultats homologués et des clubs confirmés." />;
+  return (
+    <FederalReport
+      title="Analyses fédérales"
+      description="Répartition régionale et activité sportive, à partir des clubs enregistrés et des résultats homologués."
+      kpis={['activeLeagues', 'activeClubs', 'linkedAthletes', 'medals']}
+      datasets={['regions', 'disciplines', 'clubMedals']}
+    />
+  );
 }

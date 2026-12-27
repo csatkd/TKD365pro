@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getStandardFooterText } from '@/lib/footerBranding';
 import { COUNTRY_PROFILE, formatDateCI, formatNumberCI } from '@/lib/countryProfile';
 import { getSiteBaseUrl } from '@/lib/siteUrl';
+import MediaImage from '@/components/media/MediaImage';
 import { Calendar, MapPin, ChevronRight, Swords, Star, Layers, Trophy, Users, Shield, Archive, BarChart2, FileText, Bell, ArrowRight, Activity, Award } from 'lucide-react';
 
 
@@ -232,7 +233,7 @@ export default function HomePageClient() {
         <section className="relative overflow-hidden gradient-navy" aria-label="Présentation de la plateforme">
           {heroContent?.image_url && (
             <div className="absolute inset-0">
-              <img src={heroContent.image_url} alt={heroContent.image_alt || 'Hero TKD365 pro'} className="w-full h-full object-cover opacity-15" />
+              <MediaImage value={heroContent.image_url} alt={heroContent.image_alt || 'Hero TKD365 pro'} className="w-full h-full object-cover opacity-15" showError={false} />
             </div>
           )}
           <div className="absolute inset-0 opacity-10">

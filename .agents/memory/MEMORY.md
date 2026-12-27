@@ -1,7 +1,7 @@
 - [Next.js → Vite port](nextjs-port.md) — compat-module approach, scoped typecheck.
 - [Supabase schema drift](supabase-schema-drift.md) — pages queried wrong columns/enums/tables; live schema wins; how to audit; DB fixes go in supabase/fixes/.
 - [Supabase environment identity](supabase-environment-identity.md) — verify sanitized endpoint identity before SQL writes; dev and production secret names may target the same database.
-- [Production-first workflow](production-workflow.md) — target the published app and production Supabase, but confirm each live deployment or database write.
+- [Production-only workflow](production-workflow.md) — use production only; ignore development, and confirm each deployment or database write.
 - [QR access at weigh-ins](weigh-in-qr-access.md) — only federation and league roles may identify athletes by QR during weigh-ins.
 - [pnpm audit fix side effects](pnpm-audit-fix.md) — review workspace YAML after audit fixes because pnpm may normalize keys and remove comments.
 - [Tatami scheduling bridge](tatami-scheduling-bridge.md) — generated brackets use nullable legacy links; slot UUIDs keep score retries idempotent.
@@ -17,6 +17,7 @@
 - [Offline competition data](offline-competition-data.md) — scope read caches to account and competition; retain unsynced actions across sign-out to prevent loss.
 - [PostgREST schema refresh](postgrest-schema-refresh.md) — schema-changing Supabase fixes should notify PostgREST after commit to avoid stale REST metadata.
 - [Grade exam histories](grade-exam-histories.md) — keep legacy belt exam sessions separate from the unified grade-passage workflow unless transfer is explicitly requested.
+- [Isolated Supabase lifecycle tests](isolated-supabase-lifecycle-tests.md) — use a dedicated, explicitly marked database for integration tests that write fixtures or fire triggers.
 - [Annual season calendar](annual-season-calendar.md) — TKD365 Pro seasons follow Côte d’Ivoire’s calendar year, January 1 through December 31.
 - [Route guard authority](route-guard-authority.md) — client access checks trust database profiles; API policies and Supabase RLS remain the security boundary.
 - [Poomsae official scoring](poomsae-score-source.md) — use assigned multi-judge scores, finalized aggregates, and the director-signed publication gate.
@@ -25,3 +26,6 @@
 - [Athlete license issuance](athlete-license-issuance.md) — only the Federation creates official athlete profiles; approval issues a system number, while direct federal creation issues it immediately.
 - [FCFA amount display](fcfa-amount-display.md) — show financial amounts in whole FCFA units; retain decimals for sports scores and other non-currency values.
 - [Independent organizer approval](independent-organizer-approval.md) — public applications stay inactive and low-privilege until the super administrator approves them.
+- [Client address behind proxy](client-ip-behind-proxy.md) — first X-Forwarded-For entry is the visitor; the last is loopback.
+- [Official federation data](federation-official-data.md) — only validated FITKD entries are official; older production fees, documents and leagues look like demo data.
+- [Federal reporting rules](federal-reporting.md) — federation-only totals, officially published results only, FCFA only.

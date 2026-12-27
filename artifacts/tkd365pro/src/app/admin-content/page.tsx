@@ -8,6 +8,9 @@ import { getSiteUrl } from '@/lib/siteUrl';
 import { FileText, Image, Calendar, Film, Eye, Save, Upload, Plus, Trash2, Globe, Lock, Clock, Edit3, X, Monitor, Smartphone, LayoutGrid, Link2, Building2, Users, Layers, MessageSquare, UserCheck, CheckCircle, Send } from 'lucide-react';
 
 import { useSuperAdminGuard } from '@/hooks/useSuperAdminGuard';
+import MediaImage from '@/components/media/MediaImage';
+import MediaImageField from '@/components/media/MediaImageField';
+import { listMediaFiles, MEDIA_BUCKET, MEDIA_FOLDER } from '@/lib/mediaLibrary';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -96,7 +99,7 @@ function LivePreview({ content, device }: {content: ContentItem;device: PreviewD
       <div className={`p-4 ${isMobile ? 'text-sm' : ''}`}>
         {content.image_url &&
         <div className="relative rounded-xl overflow-hidden mb-4" style={{ height: isMobile ? '160px' : '220px' }}>
-            <img src={content.image_url} alt={content.image_alt || content.title} className="w-full h-full object-cover" />
+            <MediaImage value={content.image_url} alt={content.image_alt || content.title} className="w-full h-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
           </div>
         }
@@ -339,13 +342,7 @@ function ContentEditorModal({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">URL de l'image</label>
-              <div className="flex gap-2">
-                <input type="text" value={form.image_url || ''} onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))} placeholder="https://..." className="flex-1 px-3 py-2 rounded-lg border border-gray-200 text-sm focus:ring-2 focus:ring-primary-500" />
-                <button className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all whitespace-nowrap">
-                  <Upload size={13} /> Importer
-                </button>
-              </div>
+              <MediaImageField label="Image" value={form.image_url || ''} onChange={(image_url) => setForm((f) => ({ ...f, image_url }))} />
               {form.image_url &&
               <input type="text" value={form.image_alt || ''} onChange={(e) => setForm((f) => ({ ...f, image_alt: e.target.value }))} placeholder="Texte alternatif de l'image..." className="w-full mt-2 px-3 py-1.5 rounded-lg border border-gray-200 text-xs focus:ring-1 focus:ring-primary-400" />
               }
@@ -426,10 +423,6 @@ function ContentEditorModal({
 
 // ─── Media Library ────────────────────────────────────────────────────────────
 
-const MEDIA_BUCKET = 'federation-documents';
-const MEDIA_FOLDER = 'media-library';
-const MEDIA_PAGE_SIZE = 100;
-
 function formatMediaSize(bytes?: number): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return '—';
   if (bytes < 1024) return `${bytes} o`;
@@ -460,25 +453,7 @@ function MediaLibrary({
     setLoadError(null);
 
     try {
-      const files: Array<{ name: string; metadata?: Record<string, unknown> | null; created_at?: string | null; updated_at?: string | null }> = [];
-      let offset = 0;
-
-      while (true) {
-        const { data, error } = await supabase.storage
-          .from(MEDIA_BUCKET)
-          .list(MEDIA_FOLDER, {
-            limit: MEDIA_PAGE_SIZE,
-            offset,
-            sortBy: { column: 'created_at', order: 'desc' }
-          });
-        if (error) throw error;
-
-        const storageEntries = data || [];
-        const page = storageEntries.filter((entry) => entry.id);
-        files.push(...page);
-        if (storageEntries.length < MEDIA_PAGE_SIZE) break;
-        offset += MEDIA_PAGE_SIZE;
-      }
+      const files = await listMediaFiles();
 
       const loadedAssets = await Promise.all(files.map(async (file) => {
         const path = `${MEDIA_FOLDER}/${file.name}`;
@@ -1003,7 +978,7 @@ export default function AdminContentPage() {
                           <div className="flex items-start gap-3">
                             {item.image_url &&
                         <div className="w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 border border-gray-100">
-                                <img src={item.image_url} alt={item.image_alt || item.title} className="w-full h-full object-cover" />
+                                <MediaImage value={item.image_url} alt={item.image_alt || item.title} className="w-full h-full object-cover" />
                               </div>
                         }
                             <div className="flex-1 min-w-0">

@@ -1,7 +1,7 @@
 {
     "name": "TKD365 pro — Plateforme Fédérale de Taekwondo",
     "short_name": "TKD365 pro",
-    "description": "Plateforme officielle de la Fédération de Taekwondo — compétitions, résultats, grades et gestion des clubs",
+    "description": "Plateforme officielle de la Fédération Ivoirienne de Taekwondo — compétitions, résultats, grades et gestion des clubs",
     "start_url": "/home-dashboard",
     "display": "standalone",
     "background_color": "#1e3a5f",

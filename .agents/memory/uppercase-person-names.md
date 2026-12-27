@@ -6,4 +6,4 @@ Normalize personal names to uppercase in new or edited records, including regist
 
 **Why:** the user requested a consistent uppercase format for athletes, referees, officials, and all other registered people.
 
-**How to apply:** keep the shared write-boundary normalization and person-name form inputs. A one-time backfill changes existing stored values and must be reviewed and explicitly authorized before execution.
+**How to apply:** normalize new or edited person names at write boundaries and uppercase person-specific fields in fetched responses for display. Never change organization, event, or competition names; a one-time backfill requires explicit authorization.

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { getSiteUrl } from '../../../requestContext';
 import { dispatchClubMedalDeliveries, ensureClubMedalDeliveryJournal } from '../club-medal-deliveries';
+import { indexClubsByName, loadClubDirectory, normalizeClubName } from '../club-recipients';
 
 /**
  * POST /api/competition/workflow-step-notify
@@ -136,14 +137,6 @@ const MEDAL_LABELS: Record<string, string> = {
   silver: "Argent 🥈",
   bronze: "Bronze 🥉",
 };
-
-function normalizeClubName(value: string | null | undefined): string {
-  return (value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toLocaleLowerCase();
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -320,9 +313,8 @@ export async function POST(req: NextRequest) {
         const athleteClubIds = new Map(
           (athleteProfiles ?? []).map((profile) => [profile.id, profile.club_id])
         );
-        const clubNames = [...new Set(results.map((result) => result.athlete_club?.trim()).filter(Boolean))];
-        const { data: clubs, error: clubsError } = clubNames.length
-          ? await supabase.from('clubs').select('id, name').in('name', clubNames)
+        const { data: clubs, error: clubsError } = results.length
+          ? await loadClubDirectory(supabase)
           : { data: [], error: null };
 
         if (clubsError) {
@@ -332,9 +324,7 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        const clubIdByName = new Map(
-          (clubs ?? []).map((club) => [normalizeClubName(club.name), club.id])
-        );
+        const clubIdByName = indexClubsByName(clubs);
         const clubNameById = new Map(
           (clubs ?? []).map((club) => [club.id, club.name])
         );
@@ -616,6 +606,7 @@ export async function POST(req: NextRequest) {
         : clubManagers.length,
       club_accounts_notified: clubManagers.length,
       club_medal_summary_already_sent: clubMedalNotificationAlreadySent,
+      club_medal_summary_in_progress: clubDeliveryResult?.inProgress ?? false,
       club_emails_retried: clubDeliveryResult?.emailsRetried ?? 0,
       club_emails_failed: clubDeliveryResult?.emailsFailed ?? 0,
       emails_sent: emailsSentCount,

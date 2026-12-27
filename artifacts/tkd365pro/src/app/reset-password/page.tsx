@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from '@/lib/next-compat/navigation';
 import { Eye, EyeOff, Lock, CheckCircle2, AlertCircle, Loader2, ShieldCheck, KeyRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import AppLogo from '@/components/ui/AppLogo';
+import { alertPasswordChanged } from '@/lib/emailAlerts';
 
 // ─── Password strength helper ─────────────────────────────────────────────────
 function getStrength(pwd: string): { score: number; label: string; color: string } {
@@ -70,7 +71,10 @@ function ResetPasswordForm() {
     const handleRecovery = async () => {
       // Check if there's already a session (e.g. user came via auth/callback)
       const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData?.session?.user) {
+      // A recovery link wins over a session already open in this browser.
+      const hasRecoveryLink =
+        new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+      if (!hasRecoveryLink && sessionData?.session?.user) {
         setUserEmail(sessionData.session.user.email ?? '');
         setUserId(sessionData.session.user.id);
         setSessionReady(true);
@@ -142,7 +146,7 @@ function ResetPasswordForm() {
     const supabase = createClient();
 
     try {
-      const { error: updateError } = await supabase.auth.updateUser({
+      const { data: updateData, error: updateError } = await supabase.auth.updateUser({
         password: newPassword,
       });
 
@@ -157,8 +161,11 @@ function ResetPasswordForm() {
         return;
       }
 
+      const accountUserId = updateData.user?.id ?? userId;
+      const accountEmail = updateData.user?.email ?? userEmail;
+
       // Unlock account if it was locked
-      if (userId) {
+      if (accountUserId) {
         await supabase
           .from('user_profiles')
           .update({
@@ -166,17 +173,39 @@ function ResetPasswordForm() {
             locked_at: null,
             failed_login_attempts: 0,
           })
-          .eq('id', userId);
+          .eq('id', accountUserId);
 
-        await logResetEvent(supabase, userId, userEmail, 'reset_completed', {
+        await logResetEvent(supabase, accountUserId, accountEmail, 'reset_completed', {
           timestamp: new Date().toISOString(),
         });
 
         // Log account unlock separately for audit trail
-        await logResetEvent(supabase, userId, userEmail, 'account_unlocked', {
+        await logResetEvent(supabase, accountUserId, accountEmail, 'account_unlocked', {
           reason: 'password_reset',
           timestamp: new Date().toISOString(),
         });
+
+        try {
+          const { error: notificationError } = await supabase.from('notifications').insert({
+            user_id: accountUserId,
+            type: 'role_action',
+            priority: 'high',
+            title: 'Votre mot de passe a été modifié',
+            message: "Le mot de passe de votre compte TKD365 pro vient d’être modifié. Si vous n’êtes pas à l’origine de cette action, contactez immédiatement l’administration pour sécuriser votre compte.",
+            action_url: '/notification-hub',
+            action_label: 'Voir la notification',
+            is_read: false,
+          });
+          if (notificationError) {
+            console.warn('[PasswordReset] In-app security notification failed:', notificationError.message);
+          }
+        } catch (notificationError) {
+          console.warn('[PasswordReset] In-app security notification failed:', notificationError);
+        }
+      }
+
+      if (accountEmail) {
+        await alertPasswordChanged({ recipientEmail: accountEmail });
       }
 
       setSuccess(true);

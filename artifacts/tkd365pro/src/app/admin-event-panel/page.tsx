@@ -11,6 +11,7 @@ import { Trophy, Calendar, Users, GitBranch, Tag, Plus, Edit2, Trash2, X, Save, 
 import Icon from '@/components/ui/AppIcon';
 import { useRealtimeBrackets, useRealtimeIndicator } from '@/hooks/useRealtimeBrackets';
 import WorkflowStateMachineTab from '@/components/WorkflowStateMachineTab';
+import { useSearchParams } from '@/lib/next-compat/navigation';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -1808,6 +1809,7 @@ const TABS: { key: ActiveTab; label: string; icon: React.ElementType }[] = [
 ];
 
 export default function AdminEventPanel() {
+  const searchParams = useSearchParams();
   const { isLoading: authLoading } = useStaffGuard();
   const { profile, isSuperAdmin } = useAuth();
   const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
@@ -1815,7 +1817,11 @@ const visibleTabs = TABS.filter(
   (tab) => !['brackets', 'workflow'].includes(tab.key) || canWriteBrackets,
 );
   const { toasts, removeToast } = useToast();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('events');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    const requestedTab = searchParams.get('tab');
+    const requestedTabIsVisible = visibleTabs.some((tab) => tab.key === requestedTab);
+    return requestedTabIsVisible ? requestedTab as ActiveTab : 'events';
+  });
   const [realtimeIndicator, triggerRealtime] = useRealtimeIndicator();
   const [competitions, setCompetitions] = useState<Array<{ id: string; name: string; status: string }>>([]);
 
