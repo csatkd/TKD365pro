@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory', 'schema-consumer-inventory', 'schema-service-inventory',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -18,6 +18,10 @@ export function qualityPlan(mode) {
     step('rls-fixture','Recette RLS sur PostgreSQL local jetable',['node','scripts/security/run-rls-fixture.mjs'],{fixture:true,networkGuard:true}),
     step('schema-source-inventory','Inventaire verrouillé des sources SQL historiques',['node','scripts/release/run-schema-inventory.mjs'],{fixture:true,networkGuard:true}),
     step('schema-core-fixture','Socle relationnel de compétition sur PostgreSQL local jetable',['node','scripts/security/run-schema-core-fixture.mjs'],{dependencies:['schema-source-inventory'],fixture:true,networkGuard:true}),
+    step('schema-consumer-inventory','Cartographie des références SQL littérales de l’application',['node','scripts/release/run-schema-consumer-inventory.mjs'],{dependencies:['schema-source-inventory'],fixture:true,networkGuard:true}),
+    step('schema-business-fixture','Recette métier et isolation des accès sur PostgreSQL local jetable',['node','scripts/security/run-schema-business-fixture.mjs'],{dependencies:['schema-core-fixture','schema-consumer-inventory'],fixture:true,networkGuard:true}),
+    step('schema-service-inventory','Inventaire lexical des RPC et du stockage',['node','scripts/release/run-schema-service-inventory.mjs'],{dependencies:['schema-consumer-inventory'],fixture:true,networkGuard:true}),
+    step('schema-completion-fixture','Recette des contrats métier et publication contrôlée sur PostgreSQL local jetable',['node','scripts/security/run-schema-completion-fixture.mjs'],{dependencies:['schema-business-fixture','schema-service-inventory'],fixture:true,networkGuard:true}),
     step('install','Installation conforme au fichier verrouillé',['pnpm','install','--frozen-lockfile']),
     step('audit','Audit des dépendances : niveau élevé ou critique',['pnpm','audit','--audit-level','high'],{dependencies:['install']}),
     step('libs','Compilation TypeScript des bibliothèques',['pnpm','run','typecheck:libs'],{dependencies:['install'],fixture:true}),

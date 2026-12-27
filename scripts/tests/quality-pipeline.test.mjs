@@ -11,12 +11,12 @@ test('quick plan is dependency-free and uses only explicit synthetic suites', ()
   const plan=qualityPlan('quick');
   assert.equal(plan.length,1);
   assert.equal(plan[0].command[0],'node');
-  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,20);
+  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,22);
   assert.equal(plan[0].networkGuard,true);
 });
 test('full plan includes install, audit, complete typecheck, web/API build and browser', () => {
   const plan=qualityPlan('full');
-  for (const id of ['rls-fixture','schema-source-inventory','schema-core-fixture','install','audit','session-access','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser']) assert.ok(plan.some(s=>s.id===id));
+  for (const id of ['rls-fixture','schema-source-inventory','schema-core-fixture','schema-consumer-inventory','schema-business-fixture','schema-service-inventory','schema-completion-fixture','install','audit','session-access','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser']) assert.ok(plan.some(s=>s.id===id));
   assert.ok(plan.find(s=>s.id==='install').command.includes('--frozen-lockfile'));
   assert.ok(plan.find(s=>s.id==='audit').command.includes('high'));
   assert.deepEqual(plan.find(s=>s.id==='handoff-rehearsal').dependencies,['artifact-integrity']);
@@ -28,7 +28,11 @@ test('full plan includes install, audit, complete typecheck, web/API build and b
     assert.equal(check.networkGuard,true);
   }
   assert.deepEqual(plan.find(s=>s.id==='schema-core-fixture').dependencies,['schema-source-inventory']);
-  for (const id of ['schema-source-inventory','schema-core-fixture']) {
+  assert.deepEqual(plan.find(s=>s.id==='schema-consumer-inventory').dependencies,['schema-source-inventory']);
+  assert.deepEqual(plan.find(s=>s.id==='schema-business-fixture').dependencies,['schema-core-fixture','schema-consumer-inventory']);
+  assert.deepEqual(plan.find(s=>s.id==='schema-service-inventory').dependencies,['schema-consumer-inventory']);
+  assert.deepEqual(plan.find(s=>s.id==='schema-completion-fixture').dependencies,['schema-business-fixture','schema-service-inventory']);
+  for (const id of ['schema-source-inventory','schema-core-fixture','schema-consumer-inventory','schema-business-fixture','schema-service-inventory','schema-completion-fixture']) {
     assert.equal(plan.find(s=>s.id===id).fixture,true);
     assert.equal(plan.find(s=>s.id===id).networkGuard,true);
   }

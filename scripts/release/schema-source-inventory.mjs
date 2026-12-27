@@ -9,7 +9,7 @@ const sort = values => [...values].sort();
 // quoted literals; inspect dollar bodies separately, since these may be
 // procedural code OR ordinary string payloads. Never execute any source.
 function scan(sql, depth=0) {
-  let i=0, code='', bodies=[], opaque=false;
+  let i=0, code='', bodies=[], literals=[], opaque=false;
   const mask = end => { code += sql.slice(i,end).replace(/[^\n]/g,' '); i=end; };
   while(i<sql.length) {
     if(sql.startsWith('--',i)) { let end=sql.indexOf('\n',i); mask(end<0?sql.length:end); continue; }
@@ -32,6 +32,7 @@ function scan(sql, depth=0) {
         end++;
       }
       if(!closed)opaque=true;
+      if(closed && q==="'")literals.push({offset:i,value:sql.slice(i+1,end-1).replace(/''/g,"'")});
       // Preserve double-quoted identifiers only when simple identifier syntax.
       if(q==='"' && /^"[a-z_][a-z0-9_]*"$/i.test(sql.slice(i,end))) {code+=sql.slice(i,end);i=end;}
       else mask(Math.min(end,sql.length));
@@ -46,7 +47,7 @@ function scan(sql, depth=0) {
     }
     code+=sql[i++];
   }
-  return {sql,code,bodies,opaque};
+  return {sql,code,bodies,literals,opaque};
 }
 const risks = {
   destructive:/\b(?:DROP|TRUNCATE|DELETE\s+FROM)\b/i,
@@ -61,11 +62,12 @@ const identifier='(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*)';
 const objectName='(?:'+identifier+'\\s*\\.\\s*)?'+identifier;
 const normalized=name=>name.replace(/["\s]/g,'').toLowerCase();
 export function classifySql(sql) {
-  const tables=new Set(), enums=new Map(), flags=new Set();
+  const tables=new Set(), views=new Set(), enums=new Map(), flags=new Set();
   const visit = node => {
     for(const [key,pattern] of Object.entries(risks))if(pattern.test(node.code))flags.add(key);
     if(node.bodies.length || node.opaque)flags.add('quotedOrOpaqueBody');
     for(const m of node.code.matchAll(new RegExp('\\bCREATE\\s+TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?('+objectName+')\\s*\\(','gi')))tables.add(normalized(m[1]));
+    for(const m of node.code.matchAll(new RegExp('\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:MATERIALIZED\\s+)?VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?('+objectName+')(?=\\s|\\(|;)','gi')))views.add(normalized(m[1]));
     for(const m of node.code.matchAll(new RegExp('\\bCREATE\\s+TYPE\\s+('+objectName+')\\s+AS\\s+ENUM\\s*\\(([^)]*)\\)','gi'))) {
       const key=normalized(m[1]);
       const raw=node.sql.slice(m.index,m.index+m[0].length);
@@ -77,7 +79,7 @@ export function classifySql(sql) {
     for(const body of node.bodies)visit(body);
   };
   visit(scan(sql));
-  return {tables:sort(tables),enums:sort(enums.keys()).map(name=>({name,signatures:sort(enums.get(name))})),markers:sort(flags)};
+  return {tables:sort(tables),views:sort(views),enums:sort(enums.keys()).map(name=>({name,signatures:sort(enums.get(name))})),markers:sort(flags)};
 }
 function assertDir(root, relative) {
   let current=root;
@@ -101,9 +103,10 @@ export function inventory(root) {
     }
   }
   entries.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
-  const tables=new Set(), enums=new Map(), markerCounts={};
+  const tables=new Set(), views=new Set(), enums=new Map(), markerCounts={};
   for(const entry of entries) {
     for(const table of entry.tables)tables.add(table);
+    for(const view of entry.views)views.add(view);
     for(const item of entry.enums) {
       if(!enums.has(item.name))enums.set(item.name,new Set());
       for(const signature of item.signatures)enums.get(item.name).add(signature);
@@ -112,10 +115,48 @@ export function inventory(root) {
   }
   const lock={version:1,counts:Object.fromEntries(SOURCE_DIRS.map(dir=>[dir,entries.filter(e=>e.path.startsWith(dir+'/')).length])),
     digest:sha(JSON.stringify(entries.map(({path,bytes,sha256})=>({path,bytes,sha256}))))};
-  return {lock,summary:{files:entries.length,bytes:entries.reduce((n,e)=>n+e.bytes,0),tableCandidates:tables.size,enumCandidates:enums.size,
+  return {lock,summary:{files:entries.length,bytes:entries.reduce((n,e)=>n+e.bytes,0),tableCandidates:tables.size,viewCandidates:views.size,enumCandidates:enums.size,
     incompatibleEnumCandidates:sort([...enums].filter(([,v])=>v.size>1).map(([name])=>name)),markerCounts},
     entries, limitations:'Heuristic lexical inventory, not a parser or migration plan. Every source requires manual review.'};
 }
 export function verifyLock(actual, expected) {
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Historical SQL inventory changed; review source and explicitly refresh the lock.');
+}
+
+// Lexical service evidence: routine names, declaration security clauses,
+// explicit EXECUTE grants/revokes, and references to known bucket literals.
+// Not effective privileges, signatures, ordering, public status or a policy audit.
+export function classifyServiceSql(sql,bucketNames) {
+  const routines=new Map(), buckets=new Map(), wanted=new Set(bucketNames);
+  const add=(map,name,marker)=>{
+    if(!map.has(name))map.set(name,new Set());
+    map.get(name).add(marker);
+  };
+  const endOfStatement=(code,start)=>{const end=code.indexOf(';',start);return end<0?code.length:end;};
+  const visit=node=>{
+    for(const m of node.code.matchAll(new RegExp('\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:FUNCTION|PROCEDURE)\\s+('+objectName+')\\s*\\(','gi'))) {
+      const name=normalized(m[1]);
+      const header=node.code.slice(m.index,endOfStatement(node.code,m.index));
+      add(routines,name,'declaration-candidate');
+      if(/\bSECURITY\s+DEFINER\b/i.test(header))add(routines,name,'declared-security-definer');
+      if(/\bSECURITY\s+INVOKER\b/i.test(header))add(routines,name,'declared-security-invoker');
+    }
+    for(const m of node.code.matchAll(new RegExp('\\b(GRANT|REVOKE)\\s+EXECUTE\\s+ON\\s+(?:FUNCTION|PROCEDURE)\\s+('+objectName+')\\s*\\(','gi')))
+      add(routines,normalized(m[2]),m[1].toLowerCase()+'-execute-candidate');
+    for(const m of node.code.matchAll(/\bINSERT\s+INTO\s+(?:"storage"|storage)\s*\.\s*(?:"buckets"|buckets)(?=\s|\(|$)/gi)) {
+      const end=endOfStatement(node.code,m.index);
+      for(const lit of node.literals)if(lit.offset>=m.index && lit.offset<end && wanted.has(lit.value))
+        add(buckets,lit.value,'bucket-insert-candidate');
+    }
+    for(const m of node.code.matchAll(/\b(?:CREATE|ALTER)\s+POLICY\b/gi)) {
+      const end=endOfStatement(node.code,m.index), clause=node.code.slice(m.index,end);
+      if(!/\bON\s+(?:"storage"|storage)\s*\.\s*(?:"objects"|objects)(?=\s|$)/i.test(clause))continue;
+      for(const lit of node.literals)if(lit.offset>=m.index && lit.offset<end && wanted.has(lit.value))
+        add(buckets,lit.value,'storage-policy-literal-candidate');
+    }
+    for(const body of node.bodies)visit(body);
+  };
+  visit(scan(sql));
+  const list=map=>sort(map.keys()).map(name=>({name,markers:sort(map.get(name))}));
+  return {routines:list(routines),buckets:list(buckets)};
 }

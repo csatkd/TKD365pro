@@ -43,9 +43,36 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  schema-contract:
+    name: Contrat SQL isolé (contrôle précoce)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Inventaires et recettes PostgreSQL jetables
+        shell: bash
+        run: |
+          set -euo pipefail
+          guard="--import=$PWD/scripts/quality/guard-local-network.mjs"
+          for script in scripts/release/run-schema-inventory.mjs scripts/security/run-schema-core-fixture.mjs scripts/release/run-schema-consumer-inventory.mjs scripts/security/run-schema-business-fixture.mjs scripts/release/run-schema-service-inventory.mjs scripts/security/run-schema-completion-fixture.mjs; do
+            env -i PATH="$PATH" HOME="$RUNNER_TEMP" CI=true LANG=C LC_ALL=C NODE_OPTIONS="$guard" node "$script"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tkd365-schema-contract
+          path: quality-results/full/schema-*-inventory.json
+          if-no-files-found: warn
+          retention-days: 14
+
   complete-quality:
     name: Recette automatisée complète (sans publication)
-    needs: synthetic-regression
+    needs: [synthetic-regression, schema-contract]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

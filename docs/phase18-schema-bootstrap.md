@@ -62,3 +62,7 @@ La proposition est volontairement fermée : RLS activée et forcée sur chaque t
 5. Obtenir une autorisation distincte avant toute écriture sur TKD365pro-dev. La production n'est pas consultée. Ne jamais prendre cette fixture comme migration de production.
 
 Références Supabase : [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security), [sécuriser la Data API](https://supabase.com/docs/guides/api/securing-your-api).
+
+Suite : [phase 19 — complément métier et accès candidats](phase19-business-schema.md).
+La fixture de phase 18 reste inchangée ; la nouvelle extension locale possède
+son propre garde, ses tests et ses limites.
