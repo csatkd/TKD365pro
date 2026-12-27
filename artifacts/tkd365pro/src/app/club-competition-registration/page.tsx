@@ -2,11 +2,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
-import { Users, UserCheck, Tag, CreditCard, FileText, Plus, X, Search, RefreshCw, Shield, CheckCircle2, Clock, AlertCircle, XCircle, Save, Send, Trash2, Edit2, Award, Scale, Calendar, Mail, Stethoscope, Upload, Eye, Download, History, ChevronDown, ChevronRight, File, FilePlus, Sparkles, ScanLine, ChevronUp } from 'lucide-react';
+import { Users, UserCheck, Tag, CreditCard, FileText, Plus, X, Search, RefreshCw, Shield, CheckCircle2, Clock, AlertCircle, XCircle, Save, Send, Trash2, Edit2, Award, Scale, Calendar, Mail, Stethoscope, Upload, Eye, Download, History, ChevronDown, ChevronRight, File, FilePlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
-import { useChat } from '@/lib/hooks/useChat';
 import { useClubGuard } from '@/hooks/useClubGuard';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -189,7 +188,6 @@ export default function ClubCompetitionRegistrationPage() {
   const supabase = createClient();
   const { toasts, removeToast, success: toastSuccess, error: toastError } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const pdfScanInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dossiers');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -221,19 +219,6 @@ export default function ClubCompetitionRegistrationPage() {
   const [docFile, setDocFile] = useState<File | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  // AI extraction hook
-  const { response: aiResponse, isLoading: aiLoading, error: aiError, sendMessage: aiSendMessage } = useChat(
-    'ANTHROPIC',
-    'claude-sonnet-4-5-20250929',
-    false
-  );
-
-  // PDF scan state
-  const [showPdfScanPanel, setShowPdfScanPanel] = useState(false);
-  const [pdfScanFile, setPdfScanFile] = useState<File | null>(null);
-  const [extractedData, setExtractedData] = useState<Partial<RegistrantFormData> | null>(null);
-  const [extractionDone, setExtractionDone] = useState(false);
 
   const isAllowed = !authLoading && (isSuperAdmin || (profile && ALLOWED_ROLES.includes(profile.role)));
 
@@ -635,106 +620,6 @@ export default function ClubCompetitionRegistrationPage() {
     const allVersions = typeDocs;
     return { ...dt, latestDocs, allVersions };
   });
-
-  // ─── AI PDF Extraction ────────────────────────────────────────────────────────
-
-  const fileToBase64 = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve((reader.result as string).split(',')[1]);
-      reader.onerror = reject;
-    });
-
-  const extractFromPdf = async () => {
-    if (!pdfScanFile) return;
-    setExtractionDone(false);
-    setExtractedData(null);
-    try {
-      const base64Data = await fileToBase64(pdfScanFile);
-      await aiSendMessage([
-        {
-          role: 'system',
-          content: `You are an expert at extracting athlete and coach registration data from sports documents (PDFs, scans, forms). 
-Extract all available fields and return ONLY a valid JSON object with these exact keys (use null for missing fields):
-{
-  "full_name": string | null,
-  "license_no": string | null,
-  "gender": "H" | "F" | null,
-  "birth_date": "YYYY-MM-DD" | null,
-  "belt_grade": string | null,
-  "weight": number | null,
-  "passport_no": string | null,
-  "nationality": string | null,
-  "registrant_role": "compétiteur" | "coach" | "chef_équipe" | null,
-  "medical_cert_valid": boolean | null,
-  "notes": string | null
-}
-Return ONLY the JSON object, no explanation, no markdown.`,
-        },
-        {
-          role: 'user',
-          content: [
-            { type: 'text', text: 'Extract the athlete or coach registration data from this document.' },
-            {
-              type: 'file',
-              file: {
-                file_data: base64Data,
-                filename: pdfScanFile.name,
-                format: pdfScanFile.type || 'application/pdf',
-              },
-            },
-          ] as any,
-        },
-      ], { max_tokens: 1024, temperature: 0 });
-    } catch {
-      toastError('Erreur lors de l\'extraction PDF');
-    }
-  };
-
-  const applyExtractedData = () => {
-    if (!extractedData) return;
-    setRegistrantForm(prev => ({
-      ...prev,
-      full_name: extractedData.full_name ?? prev.full_name,
-      license_no: extractedData.license_no ?? prev.license_no,
-      gender: (extractedData.gender as string) ?? prev.gender,
-      birth_date: extractedData.birth_date ?? prev.birth_date,
-      belt_grade: extractedData.belt_grade ?? prev.belt_grade,
-      weight: extractedData.weight != null ? String(extractedData.weight) : prev.weight,
-      passport_no: extractedData.passport_no ?? prev.passport_no,
-      nationality: extractedData.nationality ?? prev.nationality,
-      registrant_role: (extractedData.registrant_role as RegistrantRole) ?? prev.registrant_role,
-      medical_cert_valid: extractedData.medical_cert_valid ?? prev.medical_cert_valid,
-      notes: extractedData.notes ?? prev.notes,
-    }));
-    toastSuccess('Données pré-remplies depuis le PDF');
-    setShowPdfScanPanel(false);
-    setPdfScanFile(null);
-    setExtractedData(null);
-    setExtractionDone(false);
-  };
-
-  // Parse AI response when it arrives
-  useEffect(() => {
-    if (aiError) {
-      toastError('Erreur IA: ' + aiError.message);
-    }
-  }, [aiError]);
-
-  useEffect(() => {
-    if (aiResponse && !aiLoading) {
-      try {
-        // Strip markdown code fences if present
-        const cleaned = aiResponse.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-        const parsed = JSON.parse(cleaned);
-        setExtractedData(parsed);
-        setExtractionDone(true);
-      } catch {
-        toastError('Impossible de parser les données extraites');
-      }
-    }
-  }, [aiResponse, aiLoading]);
 
   // ─── Access Guard ─────────────────────────────────────────────────────────────
 
@@ -1604,112 +1489,14 @@ Return ONLY the JSON object, no explanation, no markdown.`,
                 {editingRegistrant ? 'Modifier le participant' : 'Ajouter un participant'}
               </h3>
               <div className="flex items-center gap-2">
-                <button
-                  onClick={() => { setShowPdfScanPanel(v => !v); setPdfScanFile(null); setExtractedData(null); setExtractionDone(false); }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-600 transition-all border ${showPdfScanPanel ? 'bg-violet-100 border-violet-300 text-violet-700' : 'border-navy-200 text-navy-600 hover:bg-navy-50'}`}
-                  title="Extraire les données depuis un PDF avec Claude AI"
-                >
-                  <Sparkles size={13} className={aiLoading ? 'animate-pulse' : ''} />
-                  Scan PDF (IA)
-                  {showPdfScanPanel ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                </button>
-                <button onClick={() => { setShowRegistrantModal(false); setShowPdfScanPanel(false); }} className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-500 transition-all">
+                <button onClick={() => { setShowRegistrantModal(false); }} className="p-1.5 rounded-lg hover:bg-navy-100 text-navy-500 transition-all">
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            {/* PDF Scan Panel */}
-            {showPdfScanPanel && (
-              <div className="mx-5 mt-4 rounded-xl border border-violet-200 bg-violet-50/60 overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-violet-100/70 border-b border-violet-200">
-                  <Sparkles size={14} className="text-violet-600" />
-                  <p className="text-xs font-700 text-violet-700">Extraction automatique via Claude AI</p>
-                  <span className="ml-auto text-xs text-violet-500">Téléversez un PDF ou image pour pré-remplir le formulaire</span>
-                </div>
-                <div className="p-4 space-y-3">
-                  <input
-                    ref={pdfScanInputRef}
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp"
-                    className="hidden"
-                    onChange={e => { setPdfScanFile(e.target.files?.[0] || null); setExtractedData(null); setExtractionDone(false); }}
-                  />
-                  {pdfScanFile ? (
-                    <div className="flex items-center justify-between p-3 rounded-lg border border-violet-200 bg-white">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <ScanLine size={15} className="text-violet-600 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-600 text-navy-800 truncate">{pdfScanFile.name}</p>
-                          <p className="text-xs text-navy-400">{(pdfScanFile.size / 1024).toFixed(1)} Ko</p>
-                        </div>
-                      </div>
-                      <button onClick={() => { setPdfScanFile(null); setExtractedData(null); setExtractionDone(false); if (pdfScanInputRef.current) pdfScanInputRef.current.value = ''; }} className="p-1 rounded text-navy-400 hover:bg-navy-100 transition-all shrink-0">
-                        <X size={13} />
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => pdfScanInputRef.current?.click()}
-                      className="w-full flex items-center justify-center gap-2 p-4 rounded-lg border-2 border-dashed border-violet-300 hover:border-violet-500 hover:bg-violet-50 transition-all text-violet-500 hover:text-violet-700"
-                    >
-                      <Upload size={18} />
-                      <span className="text-sm font-600">Sélectionner un PDF ou image</span>
-                    </button>
-                  )}
-
-                  {/* Extracted data preview */}
-                  {extractionDone && extractedData && (
-                    <div className="rounded-lg border border-green-200 bg-green-50 p-3 space-y-2">
-                      <p className="text-xs font-700 text-green-700 flex items-center gap-1.5">
-                        <CheckCircle2 size={13} /> Données extraites
-                      </p>
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                        {extractedData.full_name && <p className="text-xs text-navy-700"><span className="font-600">Nom:</span> {extractedData.full_name}</p>}
-                        {extractedData.license_no && <p className="text-xs text-navy-700"><span className="font-600">Licence:</span> {extractedData.license_no}</p>}
-                        {extractedData.gender && <p className="text-xs text-navy-700"><span className="font-600">Genre:</span> {extractedData.gender === 'H' ? 'Homme' : 'Femme'}</p>}
-                        {extractedData.birth_date && <p className="text-xs text-navy-700"><span className="font-600">Naissance:</span> {extractedData.birth_date}</p>}
-                        {extractedData.belt_grade && <p className="text-xs text-navy-700"><span className="font-600">Ceinture:</span> {extractedData.belt_grade}</p>}
-                        {extractedData.weight != null && <p className="text-xs text-navy-700"><span className="font-600">Poids:</span> {extractedData.weight} kg</p>}
-                        {extractedData.nationality && <p className="text-xs text-navy-700"><span className="font-600">Nationalité:</span> {extractedData.nationality}</p>}
-                        {extractedData.passport_no && <p className="text-xs text-navy-700"><span className="font-600">Passeport:</span> {extractedData.passport_no}</p>}
-                        {extractedData.registrant_role && <p className="text-xs text-navy-700"><span className="font-600">Rôle:</span> {extractedData.registrant_role}</p>}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2 justify-end">
-                    {extractionDone && extractedData && (
-                      <button
-                        onClick={applyExtractedData}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-500 text-white text-xs font-600 hover:bg-green-600 transition-all"
-                      >
-                        <CheckCircle2 size={13} /> Appliquer au formulaire
-                      </button>
-                    )}
-                    <button
-                      onClick={extractFromPdf}
-                      disabled={!pdfScanFile || aiLoading}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-600 hover:bg-violet-700 transition-all disabled:opacity-50"
-                    >
-                      {aiLoading ? (
-                        <>
-                          <div className="w-3 h-3 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                          Extraction en cours...
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles size={13} />
-                          Extraire les données
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
             <div className="p-5 space-y-4">
+              <p className="text-xs text-navy-500">Saisissez les informations du participant à partir de ses justificatifs. Les pièces peuvent être ajoutées au dossier sans extraction externe.</p>
               {fieldErrors.dossier && (
                 <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 border border-red-200">
                   <AlertCircle size={14} className="text-red-500" />
@@ -1866,7 +1653,7 @@ Return ONLY the JSON object, no explanation, no markdown.`,
               </div>
             </div>
             <div className="flex items-center justify-end gap-3 p-5 border-t border-navy-100">
-              <button onClick={() => { setShowRegistrantModal(false); setShowPdfScanPanel(false); }} className="px-4 py-2 rounded-lg border border-navy-200 text-sm font-600 text-navy-600 hover:bg-navy-50 transition-all">
+              <button onClick={() => { setShowRegistrantModal(false); }} className="px-4 py-2 rounded-lg border border-navy-200 text-sm font-600 text-navy-600 hover:bg-navy-50 transition-all">
                 Annuler
               </button>
               <button

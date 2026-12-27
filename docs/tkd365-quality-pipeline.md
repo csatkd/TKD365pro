@@ -78,3 +78,10 @@ La suite de vérification des jetons du personnel reste une recette distincte :
 elle nécessite un PostgreSQL jetable et ne doit pas être exécutée en contournant
 le garde-fou des sockets du pipeline. Le contrôle RLS synthétique reste obligatoire.
 Aucune nouvelle migration ou publication n'est autorisée.
+
+### Extension Phase 14
+
+Le contrôle rapide inclut le retrait des clients de complétion payante et vérifie que le moteur de compétition local reste disponible. Le contrôle API teste la route retirée avec et sans session simulée. L’inventaire des builds refuse les références aux anciens endpoints et fournisseurs IA. Les tests antérieurs de sécurité, PSS, RLS, autorisations, projections et recette navigateur restent actifs. Voir [le dossier de retrait](paid-ai-removal.md).
+
+### Extension Phase 15 — préparation d'une livraison isolée
+Le mode rapide couvre le refus d'un manifeste ou d'une révision non conforme, la séparation des builds et la détection de fichiers altérés/supplémentaires/manquants ou liens symboliques. Le mode complet ajoute `handoff-rehearsal` après l'audit d'artefacts : copie privée des builds fictifs dans un dossier temporaire, vérification des empreintes, API copiée démarrée sur boucle locale avec configuration strictement synthétique, santé et 404 ; la copie est ensuite supprimée. Le résultat `handoff-rehearsal.json` n'autorise aucune publication. Voir [le guide de consolidation](phase15-release-consolidation.md).

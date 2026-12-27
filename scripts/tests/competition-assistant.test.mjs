@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCompetitionAssistant, assistantDuration, assistantSnapshotFresh,
-  assistantBrief, assistantDateTime,
+  assistantBrief, assistantDateTime, compareAssistantScenarios,
 } from '../../artifacts/tkd365pro/src/lib/competitionAssistant.ts';
 
 const asOf = '2026-12-27T09:00:00Z';
@@ -179,4 +179,34 @@ test('partial report explicitly states nonverifiable finish and reports limits',
 test('projection date and time use Abidjan, including next-day rollovers', () => {
   const r = forecast([slot('a', { scheduled_time:'2026-12-27T23:58:00Z' })]);
   assert.match(assistantDateTime(r.projectedFinish),/28\/12.*00:03/);
+});
+
+test('local scenario comparison gives four consistent planning outcomes from one unchanged snapshot', () => {
+  const source = snapshot([slot('a'), slot('b'), slot('c')]);
+  const before = structuredClone(source);
+  const results = compareAssistantScenarios(source);
+  assert.deepEqual(results.map(r => r.buffer), [0, 2, 5, 10]);
+  assert.deepEqual(results.map(r => (r.projectedFinish-start)/minute), [15,19,25,35]);
+  assert.deepEqual(results.map(r => r.shiftMinutes), [0,4,10,20]);
+  assert.deepEqual(results.map(r => r.delayedAtLeast10), [1,1,2,2]);
+  assert.deepEqual(source,before);
+  assert.ok(!JSON.stringify(results).includes('PERSONNE'));
+});
+test('the comparison is suppressed for incomplete, invalid, disconnected-session or finished schedules', () => {
+  for (const source of [
+    snapshot([slot('a',{duration_minutes:null})]),
+    snapshot([slot('a',{tatami_number:null})]),
+    snapshot([slot('a')], []),
+    snapshot([slot('a')], [session()], {slots:bad}),
+    snapshot([slot('a',{slot_status:'completed'})]),
+  ]) assert.equal(compareAssistantScenarios(source),null);
+});
+test('parallel tatamis and existing schedule gaps are never replaced by a fictitious total duration', () => {
+  const results = compareAssistantScenarios(snapshot([
+    slot('a'),slot('b',{scheduled_time:'2026-12-27T09:30:00Z'}),
+    slot('c',{tatami_number:2,duration_minutes:10})
+  ],[session(),session(2)]));
+  assert.deepEqual(results.map(r => (r.projectedFinish-start)/minute),[35,35,35,35]);
+  assert.deepEqual(results.map(r => r.shiftMinutes),[0,0,0,0]);
+  assert.deepEqual(results.map(r => r.delayedAtLeast10),[0,0,0,0]);
 });

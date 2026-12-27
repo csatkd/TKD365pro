@@ -12,14 +12,14 @@ French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, C
 - `pnpm --filter @workspace/scripts run test:media-library` — media library browser tests (needs system Chromium; uses an in-memory Storage fake, no real Supabase)
 - Env (shared): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (browser), `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server), `FROM_EMAIL`, `ADMIN_EMAIL`
 - Optional env: `VITE_GA_MEASUREMENT_ID`, `VITE_SITE_URL`, `SITE_URL` (absolute links in emails; defaults to the request origin)
-- Secrets used by API routes: `RESEND_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `PERPLEXITY_API_KEY`, `CRON_SECRET`, `PSS_WEBHOOK_API_KEY`
+- Secrets used by API routes: `RESEND_API_KEY`, `CRON_SECRET`, `PSS_WEBHOOK_API_KEY`
 
 ## Stack
 
 - Web: React 19 + Vite 7 + wouter + Tailwind CSS v4
 - API: Express 5 (esbuild bundle)
 - Data/auth: external Supabase project (Postgres + Supabase Auth); no Replit database is used
-- Email: Resend; AI: direct provider HTTP calls with the user's own keys
+- Email: Resend; no paid generative AI provider is called by the application.
 
 ## Where things live
 
@@ -36,7 +36,7 @@ French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, C
 - Ported route handlers run through a small `NextRequest`/`NextResponse` shim instead of being rewritten, so behaviour stays identical to the original.
 - Server-side Supabase client reads the user's session from request cookies or the `x-sb-token` header (the browser client patches `fetch` to send it); context is passed via AsyncLocalStorage.
 - Middleware became a client-side guard; it runs on every location change and caches only completed profiles.
-- `@rocketnew/llm-sdk` replaced by `legacy/llmCompletion.ts` (Anthropic Messages API + OpenAI-compatible endpoints), returning OpenAI-shaped responses.
+- Paid AI chat completion was retired; the local competition planning assistant remains available without an AI provider or credits. Manual registration and document uploads remain available; see `docs/paid-ai-removal.md`. The migration backup is historical only and must not be deployed.
 - Service worker (`public/sw.js`) registers only in production builds.
 
 ## Gotchas

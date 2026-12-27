@@ -127,11 +127,16 @@ for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:144
       await page.goto(appUrl+'/competition-command-center');
       await page.getByRole('heading',{name:'Centre de Commandement'}).waitFor();
       await page.getByRole('heading',{name:'Assistant intelligent de compétition'}).waitFor();
+      await page.getByRole('heading',{name:'Supervision technique et reprise'}).waitFor();
+      await page.getByText('Non mesuré',{exact:true}).waitFor();
       const search=page.getByRole('textbox',{name:'Rechercher un athlète ou une catégorie'});
       await search.waitFor();
       await search.fill('Athlète fictif A');
       await page.getByText(/Athlète fictif A\s*\/\s*Athlète fictif B/i).first().waitFor();
       await page.getByLabel('Intervalle entre les créneaux').selectOption('5');
+      const comparison=page.getByRole('region',{name:'Comparaison des scénarios'});
+      await comparison.waitFor();
+      await comparison.getByText('5 min · Sélectionné',{exact:true}).waitFor();
       await noHorizontalOverflow(page);
     });
   });
@@ -145,6 +150,7 @@ test('queued local score suspends assistant until cleared and reread',{timeout:9
     await page.evaluate(({key,owner,competition})=>localStorage.setItem(key,JSON.stringify([{id:'test-local',userId:owner,competitionId:competition,kind:'kyorugi',pairingId:'pairing-fixture',attempts:0,payload:{},createdAt:new Date().toISOString(),status:'pending'}])),{key,owner:user.id,competition:compId});
     await page.getByText(/1 action\(s\) locale\(s\) non résolue\(s\)/).first().waitFor();
     assert.equal(await search.count(),0);
+    assert.equal(await page.getByRole('region',{name:'Comparaison des scénarios'}).count(),0);
     await page.evaluate(key=>localStorage.removeItem(key),key);
     // Polling may already have performed the new read; if not, use Actualiser.
     await page.waitForFunction(()=>document.body.innerText.includes('Files locales lisibles')||document.querySelector('[aria-label="Rechercher un athlète ou une catégorie"]'));
@@ -173,6 +179,7 @@ test('network interruption hides actionable projection; reconnection requires a 
     const previous=reads.filter(t=>t==='tatami_match_slots').length;
     await page.context().setOffline(true);
     await page.getByText('Connexion interrompue : dernier relevé conservé.',{exact:false}).first().waitFor();
+    await page.getByText('Rapprochement suspendu tant que les deux sources ne sont pas récentes et lisibles.',{exact:true}).waitFor();
     await search.waitFor({state:'detached'});
     await page.context().setOffline(false);
     await search.waitFor();
@@ -236,3 +243,20 @@ for(const role of ['federation','ligue','arbitre']){
     });
   });
 }
+
+test('technical supervision reports corrupt PSS journal, preserves it and records operator notes without writes',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:390,height:844},session:true},async page=>{
+    await page.goto(appUrl+'/competition-command-center');
+    const panel=page.getByRole('region',{name:'Supervision technique et reprise'});
+    await panel.getByText('Aucun envoi ouvert détecté',{exact:true}).waitFor();
+    await panel.getByText('Récent (sessions et créneaux)',{exact:true}).waitFor();
+    const key='tkd365-pss-manual-journal-v1:'+encodeURIComponent(user.id);
+    await page.evaluate(key=>localStorage.setItem(key,'invalid-journal'),key);
+    await panel.getByText('Journal PSS non vérifiable',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),'invalid-journal');
+    await panel.getByRole('button',{name:'Noter la prise en charge'}).click();
+    await panel.getByText(/Prise en charge déclarée par l’opérateur/).waitFor();
+    await panel.getByText('Journal PSS non vérifiable',{exact:true}).waitFor();
+    await noHorizontalOverflow(page);
+  });
+});

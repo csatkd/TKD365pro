@@ -397,7 +397,7 @@ const FUSION_GROUPS: FusionGroup[] = [
     priority: 'moyenne',
     count: 9,
     fusionTarget: '/reports',
-    strategy: 'Fusionner en /reports avec onglets : Compétitions | Clubs | Athlètes | Finances | Analytics | IA. /comprehensive-reports et /admin-reporting-dashboard couvrent les mêmes données.',
+    strategy: 'Fusionner en /reports avec onglets : Compétitions | Clubs | Athlètes | Finances | Analytics | Performances. /comprehensive-reports et /admin-reporting-dashboard couvrent les mêmes données.',
     tags: ['rapport', 'analytics', 'export'],
     pages: [
       { route: '/reports', component: 'ReportsPage', type: 'canonical', note: 'Rapports multi-rôle' },
@@ -408,7 +408,7 @@ const FUSION_GROUPS: FusionGroup[] = [
       { route: '/report-builder', component: 'ReportBuilderPage', type: 'variant', note: 'Constructeur de rapports' },
       { route: '/analytics-dashboard', component: 'AnalyticsDashboardPage', type: 'variant', note: 'Dashboard analytics' },
       { route: '/federation-analytics', component: 'FederationAnalyticsPage', type: 'variant', note: 'Analytics fédération' },
-      { route: '/ai-performance-dashboard', component: 'AIPerformanceDashboard', type: 'variant', note: 'Dashboard performance IA' },
+      { route: '/ai-performance-dashboard', component: 'AiPerformanceDashboardPage', type: 'variant', note: 'Analyse des performances (sans IA)' },
     ],
   },
 
