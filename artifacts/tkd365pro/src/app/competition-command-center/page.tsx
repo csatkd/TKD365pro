@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import TopBar from '@/components/TopBar';
+import CompetitionAssistantPanel from '@/components/CompetitionAssistantPanel';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -182,6 +183,8 @@ export default function CompetitionCommandCenter() {
               <div className="min-w-0"><div className="text-xl font-black leading-none">{kpi.value}</div><div className="text-xs text-slate-300 mt-1">{kpi.label}</div><div className="text-xs text-slate-400">{kpi.sub}</div></div>
             </div>)}
           </div>
+          <CompetitionAssistantPanel key={scope.ownerId + ':' + scope.competitionId}
+            snapshot={snapshot} competitionName={selected?.name ?? ''} online={online} refreshing={refreshing} />
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
             <section className="space-y-4 min-w-0">
               <div className="flex flex-wrap items-center gap-2 justify-between">
