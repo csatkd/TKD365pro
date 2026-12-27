@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { posix as posixPath, relative, resolve } from "node:path";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const apiRequire = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url));
@@ -24,7 +24,7 @@ const clientCreations = [];
 // The server module exposes an explicit factory seam instead of relying on
 // `--experimental-test-module-mocks`, which requires Node >= 22.3 and does not
 // compose with the tsx loader used to run this suite.
-const [{ setSupabaseClientFactory }, { enforceRoutePolicy, resolvePolicy }, { legacyRoutes }, { createLegacyRouter }] =
+const [{ setSupabaseClientFactory }, { enforceRoutePolicy, resolvePolicy, authorizePssScoreWrite }, { legacyRoutes }, { createLegacyRouter }] =
   await Promise.all([
     import("../../artifacts/api-server/src/legacy/supabaseServer.ts"),
     import("../../artifacts/api-server/src/legacy/routeAuth.ts"),
@@ -86,6 +86,8 @@ const ROLE_CASES = [
   { name: "admin", profile: { role: "athlete", is_active: true, is_admin: true } },
   { name: "super_admin", profile: { role: "athlete", is_active: true, is_super_admin: true } },
   { name: "arbitre", profile: { role: "arbitre", is_active: true } },
+  { name: "independent_arbitre", profile: { role: "arbitre", is_active: true, is_independent_organizer: true } },
+  { name: "independent_super_admin", profile: { role: "athlete", is_active: true, is_super_admin: true, is_independent_organizer: true } },
   { name: "club", profile: { role: "club", is_active: true } },
   { name: "coach", profile: { role: "coach", is_active: true } },
   { name: "maitre", profile: { role: "maitre", is_active: true } },
@@ -96,15 +98,15 @@ const ROLE_CASES = [
   { name: "inactive_super_admin", profile: { role: "athlete", is_active: false, is_super_admin: true } },
 ];
 
-const STAFF_ROLES = ["federation", "ligue", "admin", "super_admin", "null_active_super_admin"];
+const STAFF_ROLES = ["federation", "ligue", "admin", "super_admin", "independent_super_admin", "null_active_super_admin"];
 const ALLOWED_ROLES_BY_POLICY = {
   authenticated: ROLE_CASES.filter((role) => role.profile.is_active !== false).map((role) => role.name),
   staff: STAFF_ROLES,
   staff_or_cron: STAFF_ROLES,
   staff_or_maitre: [...STAFF_ROLES, "maitre"],
-  staff_or_referee: [...STAFF_ROLES, "arbitre", "null_active_arbitre"],
-  pss_webhook: [...STAFF_ROLES, "arbitre", "null_active_arbitre"],
-  score_entry: ["arbitre", "super_admin"],
+  staff_or_referee: [...STAFF_ROLES, "arbitre", "independent_arbitre", "null_active_arbitre"],
+  pss_webhook: ["arbitre", "super_admin", "independent_super_admin"],
+  score_entry: ["arbitre", "super_admin", "independent_super_admin"],
   staff_or_club: [...STAFF_ROLES, "club"],
   staff_or_coach: [...STAFF_ROLES, "club", "coach", "maitre"],
 };
@@ -486,157 +488,100 @@ test("API route policies reject unauthorized roles and allow authorized access",
     assert.equal((await requestRoute(staffOnlyRoute.route, staffOnlyRoute.method)).status, 403);
   });
 
-  await t.test("cron and PSS secrets enforce exact policy isolation and preserve request bodies", async () => {
+  await t.test("PSS transport credentials never authorize score writes by themselves", async () => {
     setIdentity();
     clientCreations.length = 0;
     const cronRoutes = routesForPolicy("staff_or_cron");
     const pssRoutes = routesForPolicy("pss_webhook");
     const staffRoute = routeForPolicy("staff");
-
     for (const { route, method } of cronRoutes) {
-      const response = await requestRoute(route, method, {
-        authorization: "Bearer test-cron-secret",
-      });
-      assert.equal(response.status, 200, `${method} ${route.path} must accept CRON_SECRET`);
+      assert.equal((await requestRoute(route, method, { authorization: "Bearer test-cron-secret" })).status, 200);
     }
-
+    assert.equal(clientCreations.length, 0, "valid cron service key bypasses session lookup only on cron routes");
+    const before = handlerCallCount;
     for (const { route, method } of pssRoutes) {
-      assert.equal(
-        (await requestRoute(route, method, { "x-api-key": "test-pss-secret" })).status,
-        200,
-        `${method} ${route.path} must accept x-api-key`,
-      );
-      assert.equal(
-        (await requestRoute(route, method, { authorization: "Bearer test-pss-secret" })).status,
-        200,
-        `${method} ${route.path} must accept Bearer PSS key`,
-      );
-
-      const payload = { api_key: "test-pss-secret", event: "score", match_id: "match-42" };
-      const bodyRes = await requestRoute(
-        route,
-        method,
-        { "content-type": "application/json" },
-        JSON.stringify(payload),
-      );
-      assert.equal(bodyRes.status, 200, `${method} ${route.path} must accept JSON body api_key over HTTP`);
-      const bodyJson = await bodyRes.json();
-      assert.deepEqual(
-        bodyJson.receivedBody,
-        payload,
-        "PSS body api_key verification must not consume the body stream before the handler runs",
-      );
+      for (const headers of [{ "x-api-key": "test-pss-secret" }, { authorization: "Bearer test-pss-secret" },
+          { "x-api-key": "wrong-pss-secret" }, { authorization: "Bearer test-cron-secret" }]) {
+        assert.equal((await requestRoute(route, method, headers)).status, 401);
+      }
+      assert.equal((await requestRoute(route, method, { "content-type": "application/json" },
+        JSON.stringify({ api_key: "test-pss-secret" }))).status, 401);
     }
+    assert.equal((await requestRoute(staffRoute.route, staffRoute.method, { "x-api-key": "test-pss-secret" })).status, 401);
+    assert.equal((await requestRoute(cronRoutes[0].route, cronRoutes[0].method, { authorization: "Bearer test-pss-secret" })).status, 401);
+    assert.equal(handlerCallCount, before);
 
-    assert.equal(clientCreations.length, 0, "valid service secrets must bypass session lookup");
-
-    // Wrong secrets must be rejected with 401 and never invoke handlers.
-    const cronRoute = cronRoutes[0];
-    const pssRoute = pssRoutes[0];
-    const callsBefore = handlerCallCount;
-
-    assert.equal(
-      (await requestRoute(cronRoute.route, cronRoute.method, {
-        authorization: "Bearer wrong-cron-secret",
-      })).status,
-      401,
-    );
-    assert.equal(
-      (await requestRoute(pssRoute.route, pssRoute.method, {
-        "x-api-key": "wrong-pss-secret",
-      })).status,
-      401,
-    );
-    assert.equal(
-      (await requestRoute(pssRoute.route, pssRoute.method, {
-        authorization: "Bearer wrong-pss-secret",
-      })).status,
-      401,
-    );
-    assert.equal(
-      (await requestRoute(
-        pssRoute.route,
-        pssRoute.method,
-        { "content-type": "application/json" },
-        JSON.stringify({ api_key: "wrong-pss-secret" }),
-      )).status,
-      401,
-    );
-
-    // Secrets cannot cross into unrelated policies.
-    assert.equal(
-      (await requestRoute(staffRoute.route, staffRoute.method, {
-        authorization: "Bearer test-cron-secret",
-      })).status,
-      401,
-      "CRON_SECRET must not authorize staff-only routes",
-    );
-    assert.equal(
-      (await requestRoute(pssRoute.route, pssRoute.method, {
-        authorization: "Bearer test-cron-secret",
-      })).status,
-      401,
-      "CRON_SECRET must not authorize pss_webhook routes",
-    );
-    assert.equal(
-      (await requestRoute(staffRoute.route, staffRoute.method, {
-        "x-api-key": "test-pss-secret",
-      })).status,
-      401,
-      "PSS_WEBHOOK_API_KEY must not authorize staff-only routes",
-    );
-    assert.equal(
-      (await requestRoute(cronRoute.route, cronRoute.method, {
-        authorization: "Bearer test-pss-secret",
-      })).status,
-      401,
-      "PSS_WEBHOOK_API_KEY must not authorize staff_or_cron routes",
-    );
-
-    // Unset env secrets must fail closed.
+    const user = { id: "pss-referee" };
+    setIdentity({ user, profile: { id: user.id, role: "arbitre", is_active: true } });
+    for (const { route, method } of pssRoutes) {
+      const beforeRejected = handlerCallCount;
+      for (const suppliedKey of ["wrong-pss-secret", "", null, 123]) {
+        const rejected = await requestRoute(route, method, { "content-type": "application/json" },
+          JSON.stringify({ api_key: suppliedKey }));
+        assert.equal(rejected.status, 401);
+      }
+      assert.equal((await requestRoute(route, method, { authorization: "Bearer wrong-pss-secret" })).status, 401);
+      assert.equal((await requestRoute(route, method, { authorization: "Bearer test-cron-secret" })).status, 401);
+      assert.equal(handlerCallCount, beforeRejected);
+      const payload = { api_key: "test-pss-secret", event: "score", match_id: "match-42" };
+      const response = await requestRoute(route, method, { "content-type": "application/json" }, JSON.stringify(payload));
+      assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).receivedBody, payload);
+      assert.equal((await requestRoute(route, method, { "x-api-key": "wrong-pss-secret" })).status, 401);
+      assert.equal((await requestRoute(route, method, { "x-api-key": "test-pss-secret" })).status, 200);
+      assert.equal((await requestRoute(route, method)).status, 200, "JWT/cookie score identity works without optional transport key");
+    }
+    setIdentity({ user, profile: { id: user.id, role: "coach", is_active: true } });
+    for (const { route, method } of pssRoutes) {
+      assert.equal((await requestRoute(route, method, { "x-api-key": "test-pss-secret" })).status, 403);
+    }
     try {
       delete process.env.CRON_SECRET;
       delete process.env.PSS_WEBHOOK_API_KEY;
-      assert.equal(
-        (await requestRoute(cronRoute.route, cronRoute.method, {
-          authorization: "Bearer test-cron-secret",
-        })).status,
-        401,
-      );
-      assert.equal(
-        (await requestRoute(pssRoute.route, pssRoute.method, {
-          "x-api-key": "test-pss-secret",
-        })).status,
-        401,
-      );
-      assert.equal(
-        (await requestRoute(
-          pssRoute.route,
-          pssRoute.method,
-          { "content-type": "application/json" },
-          JSON.stringify({ api_key: "" }),
-        )).status,
-        401,
-      );
+      setIdentity();
+      assert.equal((await requestRoute(cronRoutes[0].route, cronRoutes[0].method, { authorization: "Bearer test-cron-secret" })).status, 401);
+      assert.equal((await requestRoute(pssRoutes[0].route, pssRoutes[0].method, { "x-api-key": "test-pss-secret" })).status, 401);
+      setIdentity({ user, profile: { id: user.id, role: "arbitre", is_active: true } });
+      const { route, method } = pssRoutes[0];
+      const beforeUnset = handlerCallCount;
+      assert.equal((await requestRoute(route, method, { "content-type": "application/json" }, JSON.stringify({ api_key: "" }))).status, 401);
+      assert.equal((await requestRoute(route, method, { "x-api-key": "test-pss-secret" })).status, 401);
+      assert.equal(handlerCallCount, beforeUnset);
     } finally {
       process.env.CRON_SECRET = "test-cron-secret";
       process.env.PSS_WEBHOOK_API_KEY = "test-pss-secret";
     }
-
-    assert.equal(handlerCallCount, callsBefore, "rejected secret attempts must never invoke handlers");
-
-    const bodyKeyResponse = await enforceRoutePolicy(
-      new Request("https://api.test/pss/webhook", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ api_key: "test-pss-secret" }),
-      }),
-      "pss_webhook",
-    );
-    assert.equal(bodyKeyResponse, null, "PSS key in JSON body should be accepted without consuming the request");
-
     assert.equal(resolvePolicy({ GET: "authenticated", POST: "staff" }, "GET"), "authenticated");
     assert.equal(resolvePolicy({ GET: "authenticated" }, "POST"), "staff");
+  });
+
+  await t.test("PSS pins explicit verified Bearer identity and fails closed without fallback", async () => {
+    const cookie = { id: "cookie-referee" }, bearer = { id: "bearer-referee" };
+    const request = () => new Request("https://api.test/pss/webhook", {
+      method: "POST", headers: { authorization: "Bearer fixture.jwt.token", "content-type": "application/json" }, body: "{}",
+    });
+    setIdentity({ user: cookie, bearerUser: bearer, profile: { id: bearer.id, role: "arbitre", is_active: true } });
+    clientCreations.length = 0;
+    const decision = await authorizePssScoreWrite(request());
+    assert.equal(decision.authorized, true);
+    assert.deepEqual(clientCreations, ["fixture.jwt.token"]);
+    assert.equal((await decision.client.auth.getUser()).data.user.id, bearer.id);
+    setIdentity({ user: cookie, profile: { id: cookie.id, role: "arbitre", is_active: true } });
+    const invalid = await authorizePssScoreWrite(request());
+    assert.equal(invalid.authorized, false);
+    assert.equal(invalid.response.status, 401);
+    setIdentity({ bearerUser: bearer, profile: { id: bearer.id, role: "arbitre", is_active: true, is_independent_organizer: true } });
+    const independent = await authorizePssScoreWrite(request());
+    assert.equal(independent.authorized, false);
+    assert.equal(independent.response.status, 403);
+    setIdentity({ bearerUser: bearer, profile: { id: cookie.id, role: "arbitre", is_active: true } });
+    const mismatched = await authorizePssScoreWrite(request());
+    assert.equal(mismatched.authorized, false);
+    assert.equal(mismatched.response.status, 403);
+    setIdentity({ bearerUser: bearer, profile: { id: bearer.id, role: "arbitre", is_active: true }, profileError: { message: "fixture" } });
+    const failedLookup = await authorizePssScoreWrite(request());
+    assert.equal(failedLookup.authorized, false);
+    assert.equal(failedLookup.response.status, 403);
   });
 
   await t.test("Bearer JWTs and profile lookup failures are handled safely", async () => {

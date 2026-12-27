@@ -26,6 +26,7 @@ interface UserProfileRow {
   is_active: boolean | null;
   is_admin: boolean | null;
   is_super_admin: boolean | null;
+  is_independent_organizer: boolean | null;
 }
 
 function safeSecretEqual(candidate: string | null | undefined, expected: string | undefined): boolean {
@@ -49,24 +50,24 @@ function hasValidCronSecret(req: NextRequest): boolean {
   return safeSecretEqual(extractBearerToken(req), cronSecret);
 }
 
-async function hasValidPssSecret(req: NextRequest): Promise<boolean> {
-  const pssSecret = process.env.PSS_WEBHOOK_API_KEY?.trim();
-  if (!pssSecret) return false;
-
-  const headerKey = req.headers.get('x-api-key')?.trim() || extractBearerToken(req);
-  if (safeSecretEqual(headerKey, pssSecret)) return true;
-
-  // Allow api_key inside JSON body without consuming the stream passed to the handler.
+// A PSS transport credential, when supplied, is an extra check, not a
+// database identity. Only a verified Supabase score-entry account can write.
+async function validPssTransport(req: NextRequest): Promise<boolean> {
+  const expected = process.env.PSS_WEBHOOK_API_KEY?.trim();
+  const bearer = extractBearerToken(req);
+  const header = req.headers.get('x-api-key');
+  if (header !== null && !safeSecretEqual(header.trim(), expected)) return false;
+  if (bearer && bearer.split('.').length !== 3 && !safeSecretEqual(bearer, expected)) return false;
   try {
-    const cloned = req.clone();
-    const body = (await cloned.json()) as { api_key?: unknown } | null;
-    if (body && typeof body.api_key === 'string') {
-      return safeSecretEqual(body.api_key.trim(), pssSecret);
+    const body: unknown = await req.clone().json();
+    if (body && typeof body === 'object' && 'api_key' in body) {
+      const key = body.api_key;
+      if (typeof key !== 'string' || !safeSecretEqual(key.trim(), expected)) return false;
     }
   } catch {
-    // Non-JSON or empty body; fall through to false.
+    // The handler validates malformed JSON. Do not consume its original body.
   }
-  return false;
+  return true;
 }
 
 function isStaffProfile(profile: UserProfileRow): boolean {
@@ -90,10 +91,13 @@ function profileSatisfiesPolicy(profile: UserProfileRow, policy: AccessPolicy): 
     case 'staff_or_maitre':
       return isStaffProfile(profile) || profile.role === 'maitre';
     case 'staff_or_referee':
-    case 'pss_webhook':
       return isStaffProfile(profile) || profile.role === 'arbitre';
+    case 'pss_webhook':
     case 'score_entry':
-      return profile.is_active === true && (profile.role === 'arbitre' || profile.is_super_admin === true);
+      return profile.is_active === true && (
+        profile.is_super_admin === true ||
+        (profile.role === 'arbitre' && profile.is_independent_organizer !== true)
+      );
     case 'staff_or_club':
       return isStaffProfile(profile) || profile.role === 'club';
     case 'staff_or_coach':
@@ -129,8 +133,9 @@ export async function enforceRoutePolicy(
     return null;
   }
 
-  if (policy === 'pss_webhook' && (await hasValidPssSecret(req))) {
-    return null;
+  if (policy === 'pss_webhook') {
+    const decision = await authorizePssScoreWrite(req);
+    return decision.authorized ? null : decision.response;
   }
 
   let supabase = await createClient();
@@ -160,7 +165,7 @@ export async function enforceRoutePolicy(
 
   const { data: profile, error: profileError } = await supabase
     .from('user_profiles')
-    .select('id, role, is_active, is_admin, is_super_admin')
+    .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -190,4 +195,36 @@ export async function enforceRoutePolicy(
   }
 
   return null;
+}
+
+type PssDecision =
+  | { authorized: true; client: Awaited<ReturnType<typeof createClient>> }
+  | { authorized: false; response: Response };
+
+/** Verify the actual user of the very same client that will perform the writes. */
+export async function authorizePssScoreWrite(req: NextRequest): Promise<PssDecision> {
+  const reject = (status: 401 | 403, error: string): PssDecision => ({
+    authorized: false, response: NextResponse.json({ success: false, error }, { status }),
+  });
+  if (!(await validPssTransport(req))) return reject(401, 'Authentification PSS invalide');
+
+  const bearer = extractBearerToken(req);
+  // An explicit JWT wins over cookies; never fall back to a different account.
+  // A legacy transport-only Bearer key can coexist with an authorized cookie.
+  const jwt = bearer && bearer.split('.').length === 3 ? bearer : null;
+  const client = await createClient(jwt ?? undefined);
+  const { data, error } = jwt ? await client.auth.getUser(jwt) : await client.auth.getUser();
+  const user = error ? null : data?.user;
+  if (!user) return reject(401, 'Session de saisie de scores requise');
+
+  const { data: profile, error: profileError } = await client
+    .from('user_profiles')
+    .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (profileError || !profile || profile.id !== user.id ||
+      !profileSatisfiesPolicy(profile as UserProfileRow, 'score_entry')) {
+    return reject(403, 'Accès refusé : rôle de saisie actif requis');
+  }
+  return { authorized: true, client };
 }

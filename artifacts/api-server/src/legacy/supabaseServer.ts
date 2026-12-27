@@ -18,7 +18,9 @@ function isSupabaseJwt(token: string | null | undefined): token is string {
  * (`--experimental-test-module-mocks` requires Node >= 22.3 and breaks
  * under loaders such as tsx). Production keeps the default factory below.
  */
-export type SupabaseClientFactory = (explicitBearerToken?: string | null) => Promise<any>;
+// Preserve the production client's inferred type at every call site. The
+// injectable factory must not erase query result inference in API handlers.
+export type SupabaseClientFactory = (explicitBearerToken?: string | null) => ReturnType<typeof defaultCreateClient>;
 
 async function defaultCreateClient(explicitBearerToken?: string | null) {
   const url = process.env.SUPABASE_URL;
@@ -49,7 +51,9 @@ async function defaultCreateClient(explicitBearerToken?: string | null) {
       : {}),
     cookies: {
       getAll() {
-        return cookies;
+        // An explicit validated Bearer identity must never inherit another
+        // account's cookie session. Cookie-only requests retain existing behavior.
+        return explicitBearerToken && bearerToken ? [] : cookies;
       },
       setAll() {
         // API responses don't write auth cookies; the browser client owns the session.

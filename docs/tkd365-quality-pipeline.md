@@ -59,3 +59,22 @@ Les 129 tests ciblés passent localement dans les fuseaux Africa/Abidjan et Amer
 ### Extension Phase 10
 
 Le mode rapide inclut désormais les suites de contrôle des artefacts et du webhook PSS. Le mode complet ajoute après compilation `artifact-integrity` (inventaire SHA-256 et contrôle de configuration/budget) puis `static-rehearsal` (serveur de recette loopback). Consultez [le runbook de déploiement](phase10-deployment-runbook.md) pour les procédures et limites, ainsi que [la checklist de sécurité](phase10-production-security.md). Les deux rapports d'artefacts/charge statique sont archivés avec les autres résultats. Aucune publication automatique.
+
+### Extension Phase 11
+
+La phase 11 ajoute une recette PostgreSQL locale et isolée sur données fictives (aucune connexion
+Supabase), ainsi que des tests du contrat de score PSS et de la saisie manuelle. Les critères et leurs
+limites sont documentés dans [la recette sécurité et PSS](phase11-security-and-pss.md).
+
+### Consolidation des PR #16 et #17
+
+La phase 11 a été intégrée dans la branche de phase 10, puis réconciliée avec la
+PR #16 sur une branche distincte issue de `main`. Le verrou de dépendances et les
+règles de chaîne d'approvisionnement de `main` sont conservés. Le pipeline complet
+ajoute les suites `session-access` (client SSR réel, transport simulé, priorité
+au JWT PSS explicite), `club-isolation` et `score-archive`. Chacune conserve le
+garde-fou réseau, les identités fictives et l'installation figée en prérequis.
+La suite de vérification des jetons du personnel reste une recette distincte :
+elle nécessite un PostgreSQL jetable et ne doit pas être exécutée en contournant
+le garde-fou des sockets du pipeline. Le contrôle RLS synthétique reste obligatoire.
+Aucune nouvelle migration ou publication n'est autorisée.
