@@ -1,4 +1,4 @@
-import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+import { offlineQueueKey, notifyOfflineQueueChanged, parseAccountOfflineQueue } from './offlineQueueIntegrity';
 
 export type TatamiOfflineField =
   | 'red_score'
@@ -12,6 +12,8 @@ export type TatamiOfflineField =
 export interface TatamiOfflineSession {
   id: string;
   competition_id: string;
+  current_match_id?: string | null;
+  round_number?: number;
   tatami_status: 'idle' | 'active' | 'break' | 'closed';
   red_score: number;
   red_gam_jeom: number;
@@ -24,11 +26,15 @@ export interface TatamiOfflineSession {
 export type TatamiOfflineChanges = Partial<Pick<TatamiOfflineSession, TatamiOfflineField>>;
 export type TatamiOfflineActionState = 'pending' | 'syncing' | 'failed' | 'conflict';
 
+export type TatamiMatchContext = { matchId: string; roundNumber: number };
+
 export interface TatamiOfflineAction {
   id: string;
   userId: string;
   competitionId: string;
   sessionId: string;
+  /** Optional for existing records. Records without verified identity are never replayed. */
+  matchContext?: TatamiMatchContext;
   base: TatamiOfflineChanges;
   changes: TatamiOfflineChanges;
   serverSnapshot?: TatamiOfflineChanges;
@@ -54,6 +60,35 @@ const OFFLINE_FIELDS: TatamiOfflineField[] = [
   'is_running',
   'tatami_status',
 ];
+
+export function validTatamiMatchContext(value: unknown): value is TatamiMatchContext {
+  if (!value || typeof value !== 'object') return false;
+  const context = value as Partial<TatamiMatchContext>;
+  return typeof context.matchId === 'string' && !!context.matchId.trim()
+    && typeof context.roundNumber === 'number' && Number.isSafeInteger(context.roundNumber) && context.roundNumber > 0;
+}
+
+function sessionContext(session: Partial<TatamiOfflineSession>): TatamiMatchContext | undefined {
+  const context = { matchId: session.current_match_id, roundNumber: session.round_number };
+  return validTatamiMatchContext(context) ? context : undefined;
+}
+
+function sameMatch(a: unknown, b: unknown): boolean {
+  return validTatamiMatchContext(a) && validTatamiMatchContext(b) && a.matchId === b.matchId && a.roundNumber === b.roundNumber;
+}
+
+function validFieldValue(field: TatamiOfflineField, value: unknown): boolean {
+  if (field === 'is_running') return typeof value === 'boolean';
+  if (field === 'tatami_status') return typeof value === 'string' && ['idle', 'active', 'break', 'closed'].includes(value);
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function changedFields(changes: TatamiOfflineChanges): TatamiOfflineField[] | null {
+  if (!changes || typeof changes !== 'object' || Array.isArray(changes)) return null;
+  const fields = Object.keys(changes) as TatamiOfflineField[];
+  return fields.length && fields.every(field => OFFLINE_FIELDS.includes(field) && validFieldValue(field, changes[field]))
+    ? fields : null;
+}
 
 function queueKey(userId: string): string {
   return offlineQueueKey('tatamiActions', userId);
@@ -81,6 +116,7 @@ function writeQueue(userId: string, actions: TatamiOfflineAction[]): boolean {
     const serialized = JSON.stringify(actions);
     parseAccountOfflineQueue(serialized, userId, 'tatamiActions');
     window.localStorage.setItem(queueKey(userId), serialized);
+    notifyOfflineQueueChanged(userId, 'tatamiActions');
     return true;
   } catch {
     return false;
@@ -91,43 +127,46 @@ export function queueTatamiOfflineUpdate(
   userId: string,
   session: TatamiOfflineSession,
   changes: TatamiOfflineChanges,
-): { ok: boolean; error?: string } {
+): { ok: boolean; error?: string; warning?: string } {
   const queue = readTatamiOfflineQueue(userId);
   if (queue.error) return { ok: false, error: queue.error };
-
-  const existing = queue.actions.find(action =>
+  const fields = changedFields(changes);
+  if (!userId || !session.id || !session.competition_id || !fields || !fields.every(field => validFieldValue(field, session[field]))) {
+    return { ok: false, error: 'Modification locale invalide ou référence de session incomplète.' };
+  }
+  const context = sessionContext(session);
+  const existingActions = queue.actions.filter(action =>
     action.sessionId === session.id && action.competitionId === session.competition_id,
   );
-  if (existing?.state === 'conflict' || existing?.state === 'syncing') {
-    return { ok: false, error: 'Ce tatami a une action à résoudre avant de recevoir une autre modification.' };
+  const existing = existingActions[0];
+  if (existingActions.length > 1 || (existing && (existing.state === 'conflict' || existing.state === 'syncing' || !sameMatch(existing.matchContext, context)))) {
+    return { ok: false, error: 'Ce tatami a une action à résoudre ou un combat/round différent. Examinez la copie locale avant toute nouvelle modification.' };
   }
 
-  const nextAction: TatamiOfflineAction = existing
-    ? {
-      ...existing,
-      changes: { ...existing.changes, ...changes },
-      state: 'pending',
-      savedAt: new Date().toISOString(),
-      errorMessage: undefined,
+  // Capture each newly touched field's baseline exactly once. Never infer a
+  // missing baseline for an already queued field from a locally edited view.
+  const base = { ...existing?.base };
+  for (const field of fields) {
+    if (!existing || !Object.prototype.hasOwnProperty.call(existing.changes, field)) {
+      Object.assign(base, { [field]: session[field] });
     }
-    : {
-      id: createId(),
-      userId,
-      competitionId: session.competition_id,
-      sessionId: session.id,
-      base: Object.fromEntries(
-        OFFLINE_FIELDS.filter(field => field in changes).map(field => [field, session[field]]),
-      ) as TatamiOfflineChanges,
-      changes,
-      state: 'pending',
-      savedAt: new Date().toISOString(),
-    };
-
+  }
+  const warning = context ? undefined : 'Combat ou round non identifié : copie conservée pour examen, sans synchronisation automatique.';
+  const nextAction: TatamiOfflineAction = {
+    ...existing,
+    id: existing?.id ?? createId(),
+    userId, competitionId: session.competition_id, sessionId: session.id,
+    matchContext: context,
+    base, changes: { ...existing?.changes, ...changes },
+    state: warning ? 'conflict' : 'pending',
+    savedAt: new Date().toISOString(),
+    errorMessage: warning,
+  };
   const actions = existing
     ? queue.actions.map(action => action.id === existing.id ? nextAction : action)
     : [...queue.actions, nextAction];
   return writeQueue(userId, actions)
-    ? { ok: true }
+    ? { ok: true, warning }
     : { ok: false, error: 'Impossible d’enregistrer l’action hors ligne sur cet appareil.' };
 }
 
@@ -137,25 +176,62 @@ export function updateTatamiOfflineAction(
   update: Partial<Pick<TatamiOfflineAction, 'state' | 'errorMessage' | 'serverSnapshot'>>,
 ): boolean {
   const queue = readTatamiOfflineQueue(userId);
-  if (queue.error) return false;
+  if (queue.error || !queue.actions.some(action => action.id === actionId)) return false;
   return writeQueue(userId, queue.actions.map(action =>
     action.id === actionId ? { ...action, ...update } : action,
   ));
+}
+
+/** Re-read storage before replay; an action edited/discarded elsewhere must
+ * never be sent from a stale UI copy. This is a local check, not a global lock. */
+export function isCurrentTatamiReplay(userId: string, expected: TatamiOfflineAction): boolean {
+  const queue = readTatamiOfflineQueue(userId);
+  const current = queue.actions.find(action => action.id === expected.id);
+  return !queue.error && !!current && current.userId === userId && current.state !== 'conflict'
+    && current.competitionId === expected.competitionId && current.sessionId === expected.sessionId
+    && current.savedAt === expected.savedAt
+    && JSON.stringify(current.matchContext) === JSON.stringify(expected.matchContext)
+    && JSON.stringify(current.base) === JSON.stringify(expected.base)
+    && JSON.stringify(current.changes) === JSON.stringify(expected.changes);
+}
+
+export type TatamiReplayPlan =
+  | { decision: 'conflict'; reason: string }
+  | { decision: 'already_applied' }
+  | { decision: 'safe_to_apply'; matchContext: TatamiMatchContext; fields: TatamiOfflineField[] };
+
+/** Check the match AND round before comparing any scoreboard values.
+ * Use the returned context and baselines as atomic conditional-write filters. */
+export function planTatamiOfflineReplay(
+  serverSession: Partial<TatamiOfflineSession>,
+  action: TatamiOfflineAction,
+): TatamiReplayPlan {
+  if (serverSession.id !== action.sessionId || serverSession.competition_id !== action.competitionId) {
+    return { decision: 'conflict', reason: 'La session ou la compétition ne correspond plus à la copie locale.' };
+  }
+  if (!validTatamiMatchContext(action.matchContext)) {
+    return { decision: 'conflict', reason: 'Combat ou round non identifié dans cette ancienne copie locale. Examen manuel requis.' };
+  }
+  if (!sameMatch(action.matchContext, sessionContext(serverSession))) {
+    return { decision: 'conflict', reason: 'Le combat ou le round du tatami a changé. Aucun ancien score ne sera appliqué au nouveau combat.' };
+  }
+  const fields = changedFields(action.changes);
+  if (!fields || !fields.every(field => Object.prototype.hasOwnProperty.call(action.base, field)
+    && validFieldValue(field, action.base[field]) && validFieldValue(field, serverSession[field]))) {
+    return { decision: 'conflict', reason: 'Valeurs ou référence locale incomplètes. Examen manuel requis.' };
+  }
+  if (fields.every(field => Object.is(serverSession[field], action.changes[field]))) return { decision: 'already_applied' };
+  if (fields.every(field => Object.is(serverSession[field], action.base[field]))) {
+    return { decision: 'safe_to_apply', matchContext: action.matchContext, fields };
+  }
+  return { decision: 'conflict', reason: 'Les données du serveur ont changé depuis la copie locale. Aucun score n’a été remplacé.' };
 }
 
 export function compareTatamiOfflineAction(
   serverSession: Partial<TatamiOfflineSession>,
   action: TatamiOfflineAction,
 ): TatamiOfflineDecision {
-  const fields = Object.keys(action.changes) as TatamiOfflineField[];
-  if (fields.length === 0) return 'conflict';
-  if (fields.every(field => Object.is(serverSession[field], action.changes[field]))) {
-    return 'already_applied';
-  }
-  if (fields.every(field => Object.is(serverSession[field], action.base[field]))) {
-    return 'safe_to_apply';
-  }
-  return 'conflict';
+  return planTatamiOfflineReplay(serverSession, action).decision;
 }
 
 export function removeTatamiOfflineAction(userId: string, actionId: string): boolean {

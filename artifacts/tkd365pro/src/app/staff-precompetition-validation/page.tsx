@@ -1,6 +1,10 @@
 'use client';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
+import Link from '@/lib/next-compat/link';
+import { useCompetitionLocalIntegrity } from '@/hooks/useCompetitionLocalIntegrity';
+import { inspectCompetitionLocalQueues } from '@/lib/offlineQueueIntegrity';
+import { competitionIntegrityVerdict, integrityMessage, gatePrecompetitionDecision } from '@/lib/competitionReleaseIntegrity';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
@@ -132,7 +136,7 @@ export default function StaffPrecompetitionValidation() {
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>('');
   const loadingCompetitions = !currentList;
   const [validatingScope, setValidatingScope] = useState<ValidationScope | null>(null);
-  const [validation, setValidation] = useState<(ValidationObservation & { checks: CheckItem[] }) | null>(null);
+  const [validation, setValidation] = useState<(ValidationObservation & { checks: CheckItem[]; readStartedAt?: number }) | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
   const scope: ValidationScope | null = isAuthorized && currentList?.items.some(item => item.id === selectedCompetitionId)
@@ -143,7 +147,11 @@ export default function StaffPrecompetitionValidation() {
   const checks: CheckItem[] = currentValidation?.checks ?? INITIAL_CHECKS.map(check => validating
     ? { ...check, status: 'loading' as const, detail: 'Vérification en cours...' }
     : check);
-  const goNoGo = currentValidation ? precompetitionDecision(checks) : null;
+  const localIntegrity = useCompetitionLocalIntegrity(scope);
+  const integrityVerdict = competitionIntegrityVerdict(scope, localIntegrity, currentValidation?.readStartedAt);
+  const serverDecision = currentValidation ? precompetitionDecision(checks) : null;
+  const localSuspension = serverDecision === 'go' && integrityVerdict !== 'ready';
+  const goNoGo = gatePrecompetitionDecision(serverDecision, integrityVerdict);
   const runIdRef = useRef(0);
   const lockedRunRef = useRef<number | null>(null);
   const scopeRef = useRef<ValidationScope | null>(null);
@@ -206,6 +214,7 @@ export default function StaffPrecompetitionValidation() {
       if (!activeScope) showToast('Veuillez sélectionner une compétition', 'info');
       return;
     }
+    const readStartedAt = inspectCompetitionLocalQueues(activeScope.ownerId, activeScope.competitionId).status === 'clear' && navigator.onLine ? Date.now() : undefined;
     const runId = ++runIdRef.current;
     lockedRunRef.current = runId;
     const isCurrentRun = () => runIdRef.current === runId && sameValidationScope(scopeRef.current, activeScope);
@@ -391,7 +400,7 @@ export default function StaffPrecompetitionValidation() {
         results = results.map(check => check.status === 'loading' || check.status === 'idle'
           ? { ...check, status: 'error' as const, source: 'unavailable' as const, detail: 'Contrôle non terminé; relancez la vérification.' }
           : check);
-        setValidation({ ...activeScope, checkedAt: new Date().toISOString(), checks: results });
+        setValidation({ ...activeScope, readStartedAt: inspectCompetitionLocalQueues(activeScope.ownerId, activeScope.competitionId).status === 'clear' && navigator.onLine ? readStartedAt : undefined, checkedAt: new Date().toISOString(), checks: results });
         setValidatingScope(null);
       }
       if (lockedRunRef.current === runId) lockedRunRef.current = null;
@@ -502,6 +511,11 @@ export default function StaffPrecompetitionValidation() {
           </button>
         </div>
 
+        {scope && <div role="status" className={'mb-6 rounded-xl border p-4 flex flex-wrap gap-2 justify-between items-center text-sm ' + (integrityVerdict === 'ready' ? 'bg-white border-slate-200 text-slate-600' : 'bg-amber-50 border-amber-200 text-amber-900')}>
+          <span>{integrityMessage(integrityVerdict, localIntegrity)} <span className="text-xs">Contrôle limité à cet appareil.</span></span>
+          <Link href="/offline" className="font-semibold underline">Centre hors ligne</Link>
+        </div>}
+
         {/* Go / No-Go Banner */}
         {goNoGo && (
           <div className={`rounded-2xl border-2 p-5 mb-6 flex items-center gap-4 ${
@@ -517,12 +531,12 @@ export default function StaffPrecompetitionValidation() {
             </div>
             <div>
               <div className={`text-xl font-bold ${goNoGo === 'go' ? 'text-emerald-800' : 'text-rose-800'}`}>
-                {goNoGo === 'go' ? '✓ GO indicatif — Checklist conforme' : '✗ NO-GO — Actions requises avant démarrage'}
+                {goNoGo === 'go' ? '✓ GO indicatif — Checklist conforme' : (localSuspension ? 'GO suspendu — Intégrité locale à vérifier' : '✗ NO-GO — Actions requises avant démarrage')}
               </div>
               <div className={`text-sm mt-1 ${goNoGo === 'go' ? 'text-emerald-600' : 'text-rose-600'}`}>
                 {goNoGo === 'go'
                   ? `${okCount} point(s) validés${warnCount > 0 ? `, ${warnCount} avertissement(s) à surveiller` : ''} — Autorisation officielle à confirmer`
-                  : `${errorCount} point(s) bloquant(s) ou non vérifiables — Consultez le centre des anomalies`
+                  : localSuspension ? integrityMessage(integrityVerdict, localIntegrity) : `${errorCount} point(s) bloquant(s) ou non vérifiables — Consultez le centre des anomalies`
                 }
               </div>
             </div>

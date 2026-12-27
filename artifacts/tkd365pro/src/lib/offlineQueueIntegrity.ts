@@ -21,6 +21,21 @@ export function offlineQueueKey(kind: OfflineQueueKind, userId: string): string 
   return `${config.prefix}${encodeURIComponent(userId)}${config.suffix}`;
 }
 
+// StorageEvent only reaches other documents. Notify this document after a
+// successful queue write too; this event contains scope, never score payloads.
+export const OFFLINE_QUEUE_CHANGED_EVENT = 'tkd365:offline-queue-changed';
+export type OfflineQueueChangedDetail = { ownerId: string; kind: OfflineQueueKind };
+
+export function notifyOfflineQueueChanged(ownerId: string, kind: OfflineQueueKind): void {
+  if (typeof window === 'undefined' || !ownerId || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new CustomEvent<OfflineQueueChangedDetail>(OFFLINE_QUEUE_CHANGED_EVENT, { detail: { ownerId, kind } }));
+  } catch {
+    // The queued data was already persisted. Event delivery must never turn
+    // a successful save into a failure; polling is retained as fallback.
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -140,4 +155,36 @@ export function isOfflineInventoryStorageKey(key: string | null, userId: string)
   if (OFFLINE_QUEUE_KINDS.some(kind => offlineQueueKey(kind, userId) === key)) return true;
   return key.startsWith(`tkd365-field-snapshot-v1:${encodeURIComponent(userId)}:`)
     || ['tkd365-offline-score-queue-v1', 'tkd365_offline_sessions', 'tkd365_unified_checkin_offline'].includes(key);
+}
+
+export type CompetitionLocalQueueInspection = {
+  ownerId: string;
+  competitionId: string;
+  counts: OfflineQueueCounts;
+  unreadableKinds: OfflineQueueKind[];
+  status: 'clear' | 'open' | 'unavailable';
+};
+
+/** Read only the current account's queues; aggregate open actions for one
+ * competition. An unreadable account queue cannot safely be treated as empty,
+ * since the affected competition cannot be determined. */
+export function inspectCompetitionLocalQueues(ownerId: string, competitionId: string): CompetitionLocalQueueInspection {
+  const counts = { pending: 0, syncing: 0, failed: 0, conflict: 0 };
+  const unreadableKinds: OfflineQueueKind[] = [];
+  for (const kind of OFFLINE_QUEUE_KINDS) {
+    try {
+      if (!ownerId || !competitionId || typeof window === 'undefined') throw new Error('No scoped account');
+      for (const item of readAccountOfflineQueue(ownerId, kind)) {
+        if (item.competitionId !== competitionId) continue;
+        const state = item[CONFIG[kind].state] as OfflineOpenState;
+        if (OPEN_STATES.includes(state)) counts[state]++;
+      }
+    } catch {
+      unreadableKinds.push(kind);
+    }
+  }
+  return {
+    ownerId, competitionId, counts, unreadableKinds,
+    status: unreadableKinds.length ? 'unavailable' : Object.values(counts).some(n => n > 0) ? 'open' : 'clear',
+  };
 }

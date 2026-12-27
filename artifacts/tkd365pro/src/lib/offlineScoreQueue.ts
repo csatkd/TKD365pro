@@ -1,4 +1,4 @@
-import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+import { offlineQueueKey, notifyOfflineQueueChanged, parseAccountOfflineQueue } from './offlineQueueIntegrity';
 
 export type OfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict' | 'archived';
 
@@ -139,6 +139,7 @@ function saveQueue(userId: string, queue: QueuedScore[]): void {
     throw new Error('La nouvelle file locale de scores est invalide; la file existante est conservée.');
   }
   setStored(queueKey(userId), queue);
+  notifyOfflineQueueChanged(userId, 'scoreActions');
 }
 
 export function enqueueScore(item: Omit<QueuedScore, 'createdAt' | 'updatedAt' | 'status' | 'attempts' | 'errorMessage'>): QueuedScore {

@@ -1,0 +1,23 @@
+# TKD365 Pro — Assistant intelligent de compétition (phase 4)
+
+## Intégration et périmètre
+
+Cette évolution dépend du centre de commandement de la phase 3 (PR #7) ; branche et PR empilées sur la branche de la phase 3, pas sur main. Elle ajoute un panneau à la route existante `/competition-command-center` dans le thème ardoise, orange/rose. Le panneau réutilise exclusivement le relevé déjà chargé par le hook et la garde staff de la phase 3. Aucune nouvelle requête, aucune dépendance externe, aucune API d'IA, aucun changement de schéma/base, aucune écriture, aucun stockage persistant, aucun changement du parcours d'arbitrage et aucune notification envoyée.
+
+## Calcul déterministe, explicable
+
+- L'algorithme simule une file indépendante par tatami à partir de l'heure du relevé, des créneaux encore planifiés et en cours, des durées enregistrées, de la session et de l'état des appels. Il conserve l'appel prioritaire connu, puis l'ordre des horaires et des identifiants à égalité. Un passage ne commence jamais avant l'heure planifiée ni avant le relevé ni avant la fin simulée du précédent.
+- Scénarios d'intervalle entre passages : 0/2/5/10 min (2 min par défaut, comparaison au scénario 0). Le dernier intervalle n'est pas ajouté artificiellement à la fin. L'éventuelle pause entre créneaux peut absorber le tampon.
+- Pour un match en cours concordant avec la session, la simulation réserve sa durée planifiée entière à partir du relevé ; ce n'est pas la durée restante réelle. Le chronomètre de round ne permet pas de prévoir une fin de match. Pas de durée par défaut pour une valeur absente, nulle, non numérique ou hors bornes (plus de 24 h).
+- Un état non vérifiable (session manquante/en pause/fermée pour une file ouverte, identités non concordantes, doublons, conflits d'appels, données d'appel manquantes, horaires/durées incomplets) bloque la projection du tatami. Les autres projections locales restent visibles. La fin générale n'est affichée que pour une couverture complète des créneaux visibles et des sessions. Les créneaux terminés et annulés sont exclus des files restantes.
+- Le recouvrement de planning compte les débuts de créneaux ouverts dont l'intervalle se chevauche avec au moins un intervalle ouvert antérieur sur le même tatami. Il s'agit d'un signal opérationnel, pas d'une affirmation de simultanéité réelle ou d'infraction sportive.
+- La revue de charge met en évidence une différence d'au moins trois passages planifiés, uniquement si les données sont complètes et si une session plus légère est disponible pour examen (sans match actif, appel ou chronomètre en marche). **Aucune réaffectation proposée ni exécutée** : disciplines, qualifications des arbitres, contraintes de tableau, temps de repos, présences et validation humaine restent à vérifier. Aucun modèle de prédiction statistique ni promesse d'heure de passage.
+- Toutes les heures sont affichées en UTC/Abidjan. Au-delà de 90 secondes depuis le relevé, en cas de déconnexion ou d'horloge incohérente, les projections et les textes à copier sont masqués. La copie revalide la fraîcheur à l'instant du clic.
+- Recherche locale par athlète/catégorie et filtre de tatami, résultats paginés visuellement. Le bilan et le brouillon de coordination sont générés à la demande depuis les agrégats, sans noms d'athlètes, scores ou informations médicales. La copie est manuelle et n'envoie rien. Le bilan indique une absence de créneaux ouverts visibles quand elle est constatée ; il ne clôture pas la compétition et ne remplace pas un rapport officiel.
+
+## Recette avant fusion
+
+- Exécuter `pnpm --filter @workspace/scripts test:competition-lifecycle`. La suite `competition-assistant.test.mjs` vérifie notamment la stabilité, les scénarios, appels, overlaps, identités, fraîcheur, isolement des données masquées et absence de noms dans les textes.
+- Lancer le build TypeScript/Vite intégral dans le checkout autorisé. Tester l'affichage et les filtres sur écran de bureau et mobile, le clavier, la copie (y compris refus par le navigateur), le périmètre staff, les changements de compte/compétition, le hors-ligne, l'actualisation et des tatamis en pause.
+- Vérifier les identités de match et états d'appel dans les données réelles accessibles. Comparer avec le planning officiel et les opérateurs ; toute absence de donnée liée au RLS ou à des tables hors périmètre limite la couverture. Les données ont été relevées séparément en phase 3, pas dans une transaction unique.
+- Respecter l'ordre d'intégration : valider/fusionner la phase 3, puis retargeter/mettre à jour cette PR vers main sans écraser d'autres changements. Les PR phases 1 et 2 restent indépendantes. Aucun déploiement ni mutation de production sans confirmation spécifique.
