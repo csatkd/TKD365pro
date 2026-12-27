@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { allPrerequisiteChecksPassed, evaluateCategoryWinners } from './lifecycle-guards';
 import { restoreUnauditedWorkflowTransition } from './audit-recovery';
+import { resolvePhaseStaffRecipient } from '../phase-recipient';
 import { CompetitionPhase, PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 
 /**
@@ -1537,31 +1538,38 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ── Broadcast realtime via notification in-app ────────────────────────────
-    const { data: competition } = await supabase
+    // ── Staff notification: only the verified competition creator ─────────────
+    const { data: competition, error: competitionReadError } = await supabase
       .from('competitions')
-      .select('name')
+      .select('name, created_by')
       .eq('id', competition_id)
       .maybeSingle();
 
     const competitionName = competition?.name ?? 'Compétition';
     const direction = targetIdx > currentIdx ? '→' : '←';
 
-    const { data: staffProfiles } = await supabase
-      .from('profiles')
-      .select('id')
-      .in('role', ['federation', 'ligue', 'staff', 'admin']);
-
-    if (staffProfiles && staffProfiles.length > 0) {
-      const notifRows = staffProfiles.map(p => ({
-        user_id: p.id,
-        title: `🔄 Workflow mis à jour — ${competitionName}`,
-        message: `Phase ${direction} : ${PHASE_LABELS[currentPhase]} → ${PHASE_LABELS[target_phase]}`,
-        type: 'info',
-        is_read: false,
-        created_at: new Date().toISOString(),
-      }));
-      await supabase.from('notifications').insert(notifRows);
+    let staffNotification = 'no_verified_recipient';
+    if (!competitionReadError && competition) {
+      try {
+        const resolution = await resolvePhaseStaffRecipient(supabase, competition.created_by);
+        staffNotification = resolution.status;
+        if (resolution.recipient) {
+          const { error: notificationError } = await supabase.from('notifications').insert({
+            user_id: resolution.recipient.id,
+            title: `🔄 Workflow mis à jour — ${competitionName}`,
+            message: `Phase ${direction} : ${PHASE_LABELS[currentPhase]} → ${PHASE_LABELS[target_phase]}`,
+            type: 'info',
+            is_read: false,
+            created_at: new Date().toISOString(),
+          });
+          staffNotification = notificationError ? 'delivery_failed' : 'sent';
+        }
+      } catch {
+        // Transition was already committed; do not falsely report a rollback.
+        staffNotification = 'delivery_failed';
+      }
+    } else if (competitionReadError) {
+      staffNotification = 'lookup_failed';
     }
 
     // ── Auto-seed brackets when transitioning to 'draws' ─────────────────────
@@ -1855,6 +1863,7 @@ export async function POST(req: NextRequest) {
       auto_seed: autoSeedResult,
       auto_tatami: autoTatamiResult,
       email_dispatch: emailDispatchResult,
+      staff_notification: staffNotification,
       club_rankings: clubRankingsResult,
       federal_rankings: federalRankingsResult,
       workflow_notify: workflowNotifyResult,

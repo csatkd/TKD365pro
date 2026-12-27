@@ -43,6 +43,7 @@ function registerIdentity(token, id, role, { expired = false } = {}) {
       id,
       role,
       is_active: true,
+      account_locked: false,
       is_admin: false,
       is_super_admin: false,
     },

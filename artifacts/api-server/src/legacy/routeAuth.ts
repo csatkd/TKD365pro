@@ -24,6 +24,7 @@ interface UserProfileRow {
   id: string;
   role: string | null;
   is_active: boolean | null;
+  account_locked?: boolean | null;
   is_admin: boolean | null;
   is_super_admin: boolean | null;
   is_independent_organizer: boolean | null;
@@ -94,7 +95,7 @@ function profileSatisfiesPolicy(profile: UserProfileRow, policy: AccessPolicy): 
       return isStaffProfile(profile) || profile.role === 'arbitre';
     case 'pss_webhook':
     case 'score_entry':
-      return profile.is_active === true && (
+      return profile.is_active === true && profile.account_locked === false && (
         profile.is_super_admin === true ||
         (profile.role === 'arbitre' && profile.is_independent_organizer !== true)
       );
@@ -165,7 +166,9 @@ export async function enforceRoutePolicy(
 
   const { data: profile, error: profileError } = await supabase
     .from('user_profiles')
-    .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
+    .select(policy === 'score_entry'
+      ? 'id, role, is_active, is_admin, is_super_admin, is_independent_organizer, account_locked'
+      : 'id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -219,7 +222,7 @@ export async function authorizePssScoreWrite(req: NextRequest): Promise<PssDecis
 
   const { data: profile, error: profileError } = await client
     .from('user_profiles')
-    .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
+    .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer, account_locked')
     .eq('id', user.id)
     .maybeSingle();
   if (profileError || !profile || profile.id !== user.id ||

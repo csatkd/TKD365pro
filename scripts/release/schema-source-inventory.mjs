@@ -8,7 +8,7 @@ const sort = values => [...values].sort();
 // Lexical inventory only, not a parser: preserve offsets, mask comments and
 // quoted literals; inspect dollar bodies separately, since these may be
 // procedural code OR ordinary string payloads. Never execute any source.
-function scan(sql, depth=0) {
+export function scanSql(sql, depth=0) {
   let i=0, code='', bodies=[], literals=[], opaque=false;
   const mask = end => { code += sql.slice(i,end).replace(/[^\n]/g,' '); i=end; };
   while(i<sql.length) {
@@ -42,7 +42,7 @@ function scan(sql, depth=0) {
     if(tag) {
       const end=sql.indexOf(tag,i+tag.length);
       if(end<0){opaque=true;mask(sql.length);continue;}
-      if(depth<2)bodies.push(scan(sql.slice(i+tag.length,end),depth+1)); else opaque=true;
+      if(depth<2)bodies.push(scanSql(sql.slice(i+tag.length,end),depth+1)); else opaque=true;
       mask(end+tag.length); continue;
     }
     code+=sql[i++];
@@ -78,7 +78,7 @@ export function classifySql(sql) {
     }
     for(const body of node.bodies)visit(body);
   };
-  visit(scan(sql));
+  visit(scanSql(sql));
   return {tables:sort(tables),views:sort(views),enums:sort(enums.keys()).map(name=>({name,signatures:sort(enums.get(name))})),markers:sort(flags)};
 }
 function assertDir(root, relative) {
@@ -156,7 +156,7 @@ export function classifyServiceSql(sql,bucketNames) {
     }
     for(const body of node.bodies)visit(body);
   };
-  visit(scan(sql));
+  visit(scanSql(sql));
   const list=map=>sort(map.keys()).map(name=>({name,markers:sort(map.get(name))}));
   return {routines:list(routines),buckets:list(buckets)};
 }

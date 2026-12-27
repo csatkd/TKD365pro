@@ -20,7 +20,7 @@ BEGIN
   -- Direct RPC invocation must obey the same current profile gate as the API.
   IF v_actor IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.user_profiles p WHERE p.id = v_actor
-      AND p.is_active IS TRUE
+      AND p.is_active IS TRUE AND p.account_locked IS FALSE
       AND (p.is_super_admin IS TRUE OR
         (p.role = 'arbitre' AND p.is_independent_organizer IS NOT TRUE))
   ) THEN RETURN jsonb_build_object('outcome','denied'); END IF;
@@ -57,7 +57,8 @@ BEGIN
     END IF;
     RETURN jsonb_build_object('outcome','conflict');
   END IF;
-  IF v_session.current_match_id IS DISTINCT FROM p_match_id OR
+  IF v_session.tatami_status IS DISTINCT FROM 'active'
+     OR v_session.current_match_id IS DISTINCT FROM p_match_id OR
      v_session.round_number IS DISTINCT FROM p_round_number OR
      v_session.updated_at IS DISTINCT FROM p_expected_version
   THEN RETURN jsonb_build_object('outcome','conflict'); END IF;
@@ -67,7 +68,7 @@ BEGIN
     INSERT INTO public.pss_data_feeds
       (id,competition_id,tatami_number,match_id,round_number,pss_source,
        red_score,blue_score,red_gam_jeom,blue_gam_jeom,time_remaining_secs,is_active,raw_payload)
-    VALUES (p_event_id,p_competition_id,p_tatami_number,p_match_id,p_round_number,p_source,
+    VALUES (p_event_id,p_competition_id,p_tatami_number,p_match_id,p_round_number,p_source::public.pss_source,
       p_red_score,p_blue_score,p_red_gam_jeom,p_blue_gam_jeom,p_time_remaining_secs,true,v_payload)
     ON CONFLICT (id) DO NOTHING RETURNING id INTO v_id;
     IF v_id IS NULL THEN RETURN jsonb_build_object('outcome','conflict'); END IF;
@@ -78,7 +79,7 @@ BEGIN
       updated_at=GREATEST(clock_timestamp(), p_expected_version + interval '1 microsecond')
     WHERE s.id=v_session.id AND s.competition_id=p_competition_id AND s.tatami_number=p_tatami_number
       AND s.current_match_id=p_match_id AND s.round_number=p_round_number
-      AND s.updated_at=p_expected_version;
+      AND s.updated_at=p_expected_version AND s.tatami_status='active';
     GET DIAGNOSTICS v_rows = ROW_COUNT;
     IF v_rows <> 1 THEN RAISE EXCEPTION USING ERRCODE='P1201', MESSAGE='Score update not confirmed'; END IF;
   EXCEPTION WHEN SQLSTATE 'P1201' THEN

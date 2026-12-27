@@ -70,10 +70,16 @@ async function processAtomicPssFeed(supabase: SupabaseClient, feed: Payload) {
 export async function processPssFeed(supabase: SupabaseClient, feed: Payload) {
   if (feed.event_id !== undefined) return processAtomicPssFeed(supabase, feed);
   const { data: sessions, error: lookupError } = await supabase.from('tatami_sessions')
-    .select('id,current_match_id,round_number,updated_at').eq('competition_id', feed.competition_id).eq('tatami_number', feed.tatami_number).limit(2);
+    .select('id,current_match_id,round_number,updated_at,tatami_status').eq('competition_id', feed.competition_id).eq('tatami_number', feed.tatami_number).limit(2);
   if (lookupError) return { status: 500, body: { error: 'Unable to validate the tatami session' } };
   if (sessions?.length !== 1) return { status: 409, body: { error: 'Expected exactly one accessible tatami session for this competition' } };
   const session = sessions[0];
+  // A feed must never reopen an idle, paused, closed or unknown scoreboard.
+  const version = typeof session.updated_at === 'string' ? Date.parse(session.updated_at) : NaN;
+  const nextVersion = new Date(Math.max(Date.now(), version + 1));
+  if (feed.is_active && (session.tatami_status !== 'active' || !Number.isFinite(nextVersion.getTime()))) {
+    return { status: 409, body: { error: 'Scoreboard must already be active with a valid version' } };
+  }
   if ((feed.match_id !== null && session.current_match_id !== feed.match_id) ||
       (feed.is_active && (session.current_match_id !== feed.match_id ||
         session.round_number !== feed.round_number || typeof session.updated_at !== 'string' || !session.updated_at ||
@@ -87,13 +93,13 @@ export async function processPssFeed(supabase: SupabaseClient, feed: Payload) {
   if (!feed.is_active) return { status: 200, body: { success: true, feed_id: recorded.id, synchronized: false, message: 'Inactive feed recorded; scoreboard unchanged' } };
   const update: Record<string, unknown> = {
     red_score: feed.red_score, blue_score: feed.blue_score, red_gam_jeom: feed.red_gam_jeom, blue_gam_jeom: feed.blue_gam_jeom,
-    tatami_status: 'active', updated_at: new Date().toISOString(),
+    tatami_status: 'active', updated_at: nextVersion.toISOString(),
   };
   if (feed.time_remaining_secs !== null) update.time_remaining_secs = feed.time_remaining_secs;
   const { data: updated, error: syncError } = await supabase.from('tatami_sessions').update(update)
     .eq('id', session.id).eq('competition_id', feed.competition_id).eq('tatami_number', feed.tatami_number)
     .eq('current_match_id', feed.match_id).eq('round_number', feed.round_number)
-    .eq('updated_at', session.updated_at).select('id');
+    .eq('updated_at', session.updated_at).eq('tatami_status', 'active').select('id');
   // Feed already exists; do not trigger duplicate inserts via blind retries.
   if (syncError || updated?.length !== 1) return { status: 200, body: { success: true, feed_id: recorded.id, synchronized: false, warning: 'Feed recorded but scoreboard synchronization not confirmed' } };
   return { status: 200, body: { success: true, feed_id: recorded.id, synchronized: true, message: 'PSS data received and synced to scoreboard' } };
