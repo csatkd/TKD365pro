@@ -48,3 +48,9 @@ test('symlinks to files and source directories are refused',()=>tempFixture(root
   symlinkSync(join(root,SOURCE_DIRS[0]),join(root,SOURCE_DIRS[1]),'dir');
   assert.throws(()=>inventory(root),/real directory/);
 }));
+
+test('view definitions are inventoried separately from tables and masked literals',()=>{
+  const r=classifySql("CREATE OR REPLACE VIEW public.a AS SELECT 1; CREATE MATERIALIZED VIEW IF NOT EXISTS public.b AS SELECT 2; SELECT 'CREATE VIEW public.fake AS SELECT 3';");
+  assert.deepEqual(r.tables,[]);
+  assert.deepEqual(r.views,['public.a','public.b']);
+});

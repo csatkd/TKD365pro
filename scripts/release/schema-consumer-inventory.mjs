@@ -13,12 +13,13 @@ const isSource=p=>SOURCE_ROOTS.some(root=>p.startsWith(root+'/')) && /\.(?:ts|ts
 // indirect service wrappers require human review.
 export function literalReferences(code) {
   const refs=new Map();
-  const rx=/\.\s*(from|rpc)\s*\(\s*(['"`])([a-zA-Z_][a-zA-Z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)?)\2\s*(?=[,)])/g;
+  const rx=/\.\s*(from|rpc)\s*\(\s*(['"`])([a-zA-Z_][a-zA-Z0-9_-]*(?:\.[a-zA-Z_][a-zA-Z0-9_-]*)?)\2\s*(?=[,)])/g;
   for(const m of code.matchAll(rx)) {
     const prefix=code.slice(Math.max(0,m.index-100),m.index);
     if(m[1]==='from' && /\b(?:Array|Buffer|Object|Uint8Array|Uint16Array|Int32Array)\s*$/.test(prefix))continue;
     const kind=m[1]==='rpc'?'rpc':/\.\s*storage\s*$/.test(prefix)?'storage':'relation';
-    const name=normalize(m[3]);refs.set(kind+':'+name,{kind,name});
+    if(kind!=='storage' && m[3].includes('-'))continue;
+    const name=kind==='storage'?m[3]:normalize(m[3]);refs.set(kind+':'+name,{kind,name});
   }
   return [...refs.values()].sort((a,b)=>(a.kind+':'+a.name).localeCompare(b.kind+':'+b.name));
 }
@@ -32,7 +33,7 @@ function safeFile(root,path) {
   }
   return readFileSync(at,'utf8');
 }
-export function coverage(files,coreTables,historicalTables) {
+export function coverage(files,coreTables,historicalTables,historicalViews=new Set()) {
   const refs=new Map();
   for(const {path,content} of files) {
     for(const ref of literalReferences(content)) {
@@ -44,9 +45,9 @@ export function coverage(files,coreTables,historicalTables) {
   const entries=[...refs.values()].map(({kind,name,paths})=>({
     kind,name,paths:sorted(paths),
     status:kind!=='relation'?'not-assessed':coreTables.has(name)?'fixture-candidate':
-      historicalTables.has(name)?'historical-source-only':'definition-not-found-in-inventoried-sql',
+      historicalTables.has(name)?'historical-source-only':historicalViews.has(name)?'historical-view-only':'definition-not-found-in-inventoried-sql',
   })).sort((a,b)=>(a.kind+':'+a.name).localeCompare(b.kind+':'+b.name));
-  const summary={files:files.length,relationCandidates:0,fixtureCandidates:0,historicalOnly:0,definitionsNotFound:0,rpcCandidates:0,storageCandidates:0};
+  const summary={files:files.length,relationCandidates:0,fixtureCandidates:0,historicalOnly:0,historicalViewOnly:0,definitionsNotFound:0,rpcCandidates:0,storageCandidates:0};
   for(const item of entries) {
     if(item.kind==='rpc')summary.rpcCandidates++;
     else if(item.kind==='storage')summary.storageCandidates++;
@@ -54,6 +55,7 @@ export function coverage(files,coreTables,historicalTables) {
       summary.relationCandidates++;
       if(item.status==='fixture-candidate')summary.fixtureCandidates++;
       else if(item.status==='historical-source-only')summary.historicalOnly++;
+      else if(item.status==='historical-view-only')summary.historicalViewOnly++;
       else summary.definitionsNotFound++;
     }
   }
@@ -71,11 +73,12 @@ export function inventoryConsumers(root,trackedPaths) {
   const historical=inventory(root);
   verifyLock(historical.lock,JSON.parse(readFileSync(join(root,'docs/schema18-source-lock.json'),'utf8')));
   const history=new Set(historical.entries.flatMap(e=>e.tables.map(normalize)));
+  const views=new Set(historical.entries.flatMap(e=>e.views.map(normalize)));
   const candidate=new Set(['scripts/security/schema-core-fixture.sql','scripts/security/schema-business-fixture.sql']
     .flatMap(path=>classifySql(readFileSync(join(root,path),'utf8')).tables.map(normalize)));
   const paths=sorted(new Set(trackedPaths.filter(isSource)));
   if(!paths.length)throw Error('Tracked application sources unavailable');
-  const report=coverage(paths.map(path=>({path,content:safeFile(root,path)})),candidate,history);
+  const report=coverage(paths.map(path=>({path,content:safeFile(root,path)})),candidate,history,views);
   verifyConsumerAnchors(report,JSON.parse(readFileSync(join(root,'docs/schema19-consumer-anchors.json'),'utf8')));
   return report;
 }
