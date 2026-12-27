@@ -88,3 +88,6 @@ Le mode rapide couvre le refus d'un manifeste ou d'une révision non conforme, l
 
 ### Phase 16
 La recette autonome inclut la simulation de deux postes tatami et les tests du registre de préproduction (livraisons distinctes, intégrité, attestations, refus des preuves incomplètes ou obsolètes). La CI utilise exclusivement des données de test et ne remplit pas les reçus d'un environnement réel. Voir [le registre](phase16-preproduction-readiness.md).
+
+### Phase 17
+La recette de livraison vérifie aussi le routage web/API sur une origine de test, les en-têtes, le cache, un asset réel, les codes 404 et la coupure puis relance du processus API, sans connexion à une base réelle. Les exemples cPanel/VPS restent à configurer et vérifier sur l'hôte autorisé. Voir [la recette d'hébergement](phase17-hosting-rehearsal.md).

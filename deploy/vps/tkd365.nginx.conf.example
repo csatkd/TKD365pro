@@ -1,0 +1,50 @@
+# EXAMPLE ONLY: adapt domain, certificate, paths and port; nginx -t before use.
+# Never install without explicit authorization and a verified candidate.
+server {
+    listen 80;
+    server_name staging.example.invalid;
+    return 308 https://staging.example.invalid$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name staging.example.invalid;
+    ssl_certificate /etc/ssl/tkd365/fullchain.pem;
+    ssl_certificate_key /etc/ssl/tkd365/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # Only the audited web directory, never the API, manifest or credentials.
+    root /srv/tkd365/current/web;
+    index index.html;
+    autoindex off;
+    add_header Cache-Control "no-cache, must-revalidate" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
+    # Hidden files and local Supabase-looking paths are not SPA navigation.
+    location ~ (^|/)\. { return 404; }
+    location ~* ^/(rest/v1|auth/v1|storage/v1|functions/v1|graphql/v1)(/|$) { return 404; }
+
+    # No URI suffix on proxy_pass: keep /api, method, body and query intact.
+    location ~* ^/api(/|$) {
+        proxy_pass http://127.0.0.1:5199;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host staging.example.invalid;
+        proxy_set_header X-Forwarded-Host staging.example.invalid;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Port 443;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Forwarded "";
+        proxy_intercept_errors off;
+        proxy_next_upstream off;
+        proxy_cache off;
+        proxy_hide_header Cache-Control;
+        proxy_hide_header Expires;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+    location = /assets { return 404; }
+    location /assets/ { try_files $uri =404; }
+    location ~* \.[a-z0-9]+$ { try_files $uri =404; }
+    location / { try_files $uri $uri/ /index.html; }
+}

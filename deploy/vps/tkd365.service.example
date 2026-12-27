@@ -1,0 +1,26 @@
+# EXAMPLE ONLY: install/test after creating a restricted service account
+# and verifying Node 24, file permissions, actual runtime dependencies.
+[Unit]
+Description=TKD365 Pro private API
+After=network.target
+
+[Service]
+Type=simple
+User=tkd365
+Group=tkd365
+WorkingDirectory=/srv/tkd365/current/api
+EnvironmentFile=/etc/tkd365/api.env
+# The private env file must set PORT=5199, NODE_ENV=production and
+# TKD365_BIND_HOST=127.0.0.1; never put actual keys in the unit or web root.
+ExecStart=/usr/bin/node --enable-source-maps /srv/tkd365/current/api/index.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

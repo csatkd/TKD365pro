@@ -3,9 +3,15 @@
 # route /api/* to the private Node application, preserving the /api prefix.
 DirectoryIndex index.html
 RewriteEngine On
-RewriteRule ^(?:api|rest/v1|auth/v1|storage/v1|functions/v1|graphql/v1)(?:/|$) - [L]
+# Leave only the provider-managed ACME challenge exception.
+RewriteRule ^\.well-known/acme-challenge(?:/|$) - [L]
+# Check hidden paths before bypassing the assets subtree.
+RewriteRule (^|/)\. - [F,L]
+RewriteRule ^api(?:/|$) - [L,NC]
+RewriteRule ^(?:rest/v1|auth/v1|storage/v1|functions/v1|graphql/v1)(?:/|$) - [R=404,L,NC]
+RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$
+RewriteRule ^ - [R=405,L]
 RewriteRule ^assets(?:/|$) - [L]
-RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]

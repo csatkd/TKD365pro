@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -34,7 +34,7 @@ export function qualityPlan(mode) {
     step('web-build','Compilation Vite de la version isolée',['pnpm','--filter','@workspace/tkd365pro','run','build'],{dependencies:['install'],fixture:true}),
     step('api-build','Compilation API (aucun démarrage du serveur)',['pnpm','--filter','@workspace/api-server','run','build'],{dependencies:['install'],fixture:true}),
     step('artifact-integrity','Inventaire SHA-256, configuration fictive et budget initial',['node','scripts/release/audit-build.mjs','fixture'],{dependencies:['web-build','api-build'],fixture:true,networkGuard:true}),
-    step('handoff-rehearsal','Préparation vérifiée et démarrage API en boucle locale',['node','scripts/release/run-handoff-rehearsal.mjs'],{dependencies:['artifact-integrity'],fixture:true,networkGuard:true}),
+    step('handoff-rehearsal','Livraison vérifiée, passerelle web/API locale et reprise API',['node','scripts/release/run-handoff-rehearsal.mjs'],{dependencies:['artifact-integrity'],fixture:true,networkGuard:true}),
     step('static-rehearsal','Charge synthétique locale et routage de secours',['node','scripts/release/run-static-rehearsal.mjs'],{dependencies:['artifact-integrity'],fixture:true,networkGuard:true}),
     step('chromium','Installation du navigateur de recette',['pnpm','--filter','@workspace/scripts','exec','playwright-core','install','--with-deps','chromium'],{dependencies:['install']}),
     step('browser','Recette navigateur : accès et responsive sur build isolé',['node','--test','./tests/quality-browser.test.mjs'],{dependencies:['web-build','chromium'],cwd:'scripts',fixture:true,networkGuard:true}),
