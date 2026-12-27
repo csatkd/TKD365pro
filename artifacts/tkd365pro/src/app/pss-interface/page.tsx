@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { canEnterMatchScores } from '@/lib/routeAccess';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { selectPssTarget, buildManualPssPayload, classifyManualPssOutcome, type PssTarget } from '@/lib/pssManualSubmission';
 
 type PssSource = 'daedo' | 'kpnp' | 'manual';
 
@@ -15,7 +16,6 @@ interface PssFeed {
   competition_id: string;
   tatami_number: number | null;
   pss_source: PssSource;
-  raw_payload: Record<string, unknown> | null;
   red_score: number;
   red_gam_jeom: number;
   blue_score: number;
@@ -67,13 +67,22 @@ export default function PssInterfacePage() {
   const [showManualModal, setShowManualModal] = useState(false);
   const [config, setConfig] = useState<PssConfig>({ source: 'daedo', endpoint: '', api_key: '', tatami_mapping: '', polling_interval: 500, is_enabled: false });
   const [manualFeed, setManualFeed] = useState<Partial<PssFeed>>({});
+  const [manualTarget, setManualTarget] = useState<PssTarget | null>(null);
+  const [targetLoading, setTargetLoading] = useState(false);
+  const [targetVersion, refreshTarget] = useState(0);
+  const [submissionUncertain, setSubmissionUncertain] = useState(false);
+  const submittingRef = useRef(false);
+  const chosenCompetition = manualFeed.competition_id ?? selectedComp;
+  const chosenTatami = manualFeed.tatami_number;
+  useEffect(() => { setShowManualModal(false); setManualFeed({}); setManualTarget(null); setSubmissionUncertain(false); }, [user?.id]);
+  const manualScope = { owner: user?.id ?? '', competition_id: chosenCompetition, tatami_number: chosenTatami };
   const [connectionStatus, setConnectionStatus] = useState<Record<PssSource, 'connected' | 'disconnected' | 'testing'>>({ daedo: 'disconnected', kpnp: 'disconnected', manual: 'connected' });
 
   const fetchData = useCallback(async () => {
     if (!isAuthorized || !user?.id) return;
     const operatorId = user.id;
     setLoading(true);
-    const query = supabase.from('pss_data_feeds').select('*').order('received_at', { ascending: false }).limit(50);
+    const query = supabase.from('pss_data_feeds').select('id,competition_id,tatami_number,pss_source,red_score,red_gam_jeom,blue_score,blue_gam_jeom,time_remaining_secs,round_number,is_active,received_at').order('received_at', { ascending: false }).limit(50);
     if (selectedComp) query.eq('competition_id', selectedComp);
     const { data, error } = await query;
     if (operatorRef.current.id !== operatorId || !operatorRef.current.isAuthorized) return;
@@ -109,42 +118,77 @@ export default function PssInterfacePage() {
     addToast({ type: source === 'manual' ? 'success' : 'warning', message: source === 'manual' ? 'Mode manuel actif' : `${sourceConfig[source].label}: Aucun dispositif PSS détecté. Vérifiez la connexion réseau et l'adresse IP.` });
   };
 
-  const saveManualFeed = async () => {
-    if (!canScore || !user?.id) return;
-    const operatorId = user.id;
-    setSaving(true);
-    const payload = {
-      competition_id: manualFeed.competition_id || selectedComp || null,
-      tatami_number: manualFeed.tatami_number || null,
-      pss_source: 'manual' as PssSource,
-      red_score: manualFeed.red_score ?? 0,
-      red_gam_jeom: manualFeed.red_gam_jeom ?? 0,
-      blue_score: manualFeed.blue_score ?? 0,
-      blue_gam_jeom: manualFeed.blue_gam_jeom ?? 0,
-      time_remaining_secs: manualFeed.time_remaining_secs ?? null,
-      round_number: manualFeed.round_number ?? 1,
-      is_active: true,
-      raw_payload: null,
-    };
-    const { error } = await supabase.from('pss_data_feeds').insert(payload);
-    setSaving(false);
-    if (error) addToast({ type: 'error', message: error.message });
-    else {
-      if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
-      let propagated = false;
-      // Also update tatami_sessions if tatami_number provided
-      if (payload.tatami_number && payload.competition_id) {
-        const result = await supabase.from('tatami_sessions').update({
-          red_score: payload.red_score, red_gam_jeom: payload.red_gam_jeom,
-          blue_score: payload.blue_score, blue_gam_jeom: payload.blue_gam_jeom,
-          time_remaining_secs: payload.time_remaining_secs ?? 120,
-        }).eq('competition_id', payload.competition_id).eq('tatami_number', payload.tatami_number).select('id');
-        propagated = !result.error && (result.data?.length ?? 0) > 0;
+  useEffect(() => {
+    setManualTarget(null);
+    setTargetLoading(false);
+    if (!showManualModal || !canScore || !user?.id || !chosenCompetition ||
+        typeof chosenTatami !== 'number' || !Number.isInteger(chosenTatami) || chosenTatami < 1) return;
+    const scope = { owner: user.id, competition_id: chosenCompetition, tatami_number: chosenTatami };
+    let cancelled = false;
+    setTargetLoading(true);
+    void (async () => {
+      try {
+        const { data, error } = await supabase.from('tatami_sessions')
+          .select('id,competition_id,tatami_number,current_match_id,round_number,updated_at,red_athlete,blue_athlete')
+          .eq('competition_id', scope.competition_id).eq('tatami_number', scope.tatami_number).limit(2);
+        if (!cancelled && operatorRef.current.id === scope.owner && operatorRef.current.canScore) {
+          setManualTarget(error ? null : selectPssTarget(scope, data));
+        }
+      } catch {
+        if (!cancelled) setManualTarget(null);
+      } finally {
+        if (!cancelled) setTargetLoading(false);
       }
-      addToast(propagated ? { type: 'success', message: 'Données PSS enregistrées et propagées au scoreboard' } : { type: 'warning', message: 'Données PSS enregistrées ; propagation au scoreboard non confirmée.' });
-      setShowManualModal(false);
-      setManualFeed({});
-      fetchData();
+    })();
+    return () => { cancelled = true; };
+  }, [showManualModal, canScore, user?.id, chosenCompetition, chosenTatami, targetVersion, supabase]);
+
+  const manualPayload = buildManualPssPayload(manualScope, manualTarget, manualFeed);
+  const saveManualFeed = async () => {
+    if (!canScore || !user?.id || submittingRef.current || submissionUncertain || !manualPayload || targetLoading) return;
+    const operatorId = user.id;
+    submittingRef.current = true;
+    setSaving(true);
+    try {
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error || !session?.access_token || session.user.id !== operatorId) {
+        if (operatorRef.current.id === operatorId) addToast({ type: 'error', message: 'Session de saisie indisponible. Reconnectez-vous.' });
+        return;
+      }
+      if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
+      const response = await fetch('/api/pss/webhook', {
+        method: 'POST', credentials: 'omit',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+        body: JSON.stringify(manualPayload),
+      });
+      const body: unknown = await response.json().catch(() => null);
+      if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
+      const outcome = classifyManualPssOutcome(response.status, body);
+      if (outcome === 'synchronized' || outcome === 'recorded') {
+        addToast(outcome === 'synchronized'
+          ? { type: 'success', message: 'Données PSS enregistrées et propagées au scoreboard' }
+          : { type: 'warning', message: 'Flux enregistré ; propagation non confirmée. Vérifiez le scoreboard avant un nouvel envoi.' });
+        setShowManualModal(false);
+        setManualFeed({});
+        fetchData();
+      } else if (outcome === 'conflict') {
+        addToast({ type: 'warning', message: 'Le combat, le round ou le score a changé. Vérifiez le scoreboard avant d’envoyer.' });
+        setManualFeed(p => ({ competition_id: p.competition_id, tatami_number: p.tatami_number }));
+        refreshTarget(v => v + 1);
+      } else if (outcome === 'denied') {
+        addToast({ type: 'error', message: 'Envoi refusé. Vérifiez la session, les droits et les valeurs saisies.' });
+      } else {
+        setSubmissionUncertain(true);
+        addToast({ type: 'warning', message: 'Résultat de l’envoi incertain. Vérifiez le flux et le scoreboard ; ne renvoyez pas automatiquement.' });
+      }
+    } catch {
+      if (operatorRef.current.id === operatorId && operatorRef.current.canScore) {
+        setSubmissionUncertain(true);
+        addToast({ type: 'warning', message: 'Connexion interrompue. Vérifiez le flux et le scoreboard avant toute nouvelle saisie.' });
+      }
+    } finally {
+      submittingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -180,7 +224,7 @@ export default function PssInterfacePage() {
                 <option value="">Toutes les compétitions</option>
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-navy-800 bg-white">{c.name}</option>)}
               </select>
-              {canScore && <button onClick={() => setShowManualModal(true)}
+              {canScore && <button onClick={() => { setManualFeed({}); setManualTarget(null); setSubmissionUncertain(false); setShowManualModal(true); }}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 text-white text-sm font-600 hover:bg-cyan-600 transition-all">
                 <Plus size={14} /> Saisie manuelle
               </button>}
@@ -307,48 +351,54 @@ export default function PssInterfacePage() {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
             <div className="flex items-center justify-between p-6 border-b border-navy-100">
               <h2 className="text-lg font-700 text-navy-800">Saisie manuelle PSS</h2>
-              <button onClick={() => setShowManualModal(false)} className="p-2 rounded-xl hover:bg-navy-50"><X size={18} className="text-navy-500" /></button>
+              <button disabled={saving} onClick={() => setShowManualModal(false)} className="p-2 rounded-xl hover:bg-navy-50"><X size={18} className="text-navy-500" /></button>
             </div>
             <div className="p-6 grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Compétition</label>
-                <select value={manualFeed.competition_id || selectedComp || ''} onChange={e => setManualFeed(p => ({ ...p, competition_id: e.target.value }))} className={inputClass}>
+                <select value={chosenCompetition} disabled={saving || submissionUncertain} onChange={e => setManualFeed(p => ({ competition_id: e.target.value, tatami_number: p.tatami_number }))} className={inputClass}>
                   <option value="">Sélectionner...</option>
                   {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">N° Tatami</label>
-                <input type="number" value={manualFeed.tatami_number || ''} onChange={e => setManualFeed(p => ({ ...p, tatami_number: parseInt(e.target.value) }))} className={inputClass} placeholder="1" />
+                <input type="number" min={1} step={1} value={manualFeed.tatami_number ?? ''} disabled={saving || submissionUncertain} onChange={e => setManualFeed(p => ({ competition_id: p.competition_id, tatami_number: e.target.value === '' ? null : Number(e.target.value) }))} className={inputClass} placeholder="1" />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Tour</label>
-                <input type="number" value={manualFeed.round_number || 1} onChange={e => setManualFeed(p => ({ ...p, round_number: parseInt(e.target.value) }))} className={inputClass} placeholder="1" />
+                <input type="number" value={manualPayload?.round_number ?? (manualTarget && manualTarget.competition_id === chosenCompetition && manualTarget.tatami_number === chosenTatami ? manualTarget.round_number : '')} readOnly className={inputClass} placeholder="1" />
+              </div>
+              <div className="col-span-2 rounded-xl border border-navy-100 bg-navy-50 p-3 text-xs text-navy-700" role="status">
+                {targetLoading ? 'Vérification du combat en cours…' : manualTarget && manualTarget.owner === user?.id && manualTarget.competition_id === chosenCompetition && manualTarget.tatami_number === chosenTatami
+                  ? `Combat vérifié : ${manualTarget.red_athlete || 'Rouge'} / ${manualTarget.blue_athlete || 'Bleu'} — round ${manualTarget.round_number}`
+                  : 'Sélectionnez une compétition et un tatami avec un combat identifié et un round actif.'}
+                {submissionUncertain && <p className="mt-1 text-amber-700">Envoi incertain : fermez, contrôlez le flux et le scoreboard avant une nouvelle saisie.</p>}
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Score Rouge</label>
-                <input type="number" value={manualFeed.red_score ?? 0} onChange={e => setManualFeed(p => ({ ...p, red_score: parseInt(e.target.value) }))} className={inputClass} />
+                <input type="number" min={0} step={1} disabled={saving || submissionUncertain} value={manualFeed.red_score ?? 0} onChange={e => setManualFeed(p => ({ ...p, red_score: e.target.value === '' ? 0 : Number(e.target.value) }))} className={inputClass} />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Score Bleu</label>
-                <input type="number" value={manualFeed.blue_score ?? 0} onChange={e => setManualFeed(p => ({ ...p, blue_score: parseInt(e.target.value) }))} className={inputClass} />
+                <input type="number" min={0} step={1} disabled={saving || submissionUncertain} value={manualFeed.blue_score ?? 0} onChange={e => setManualFeed(p => ({ ...p, blue_score: e.target.value === '' ? 0 : Number(e.target.value) }))} className={inputClass} />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Gam-jeom Rouge</label>
-                <input type="number" value={manualFeed.red_gam_jeom ?? 0} onChange={e => setManualFeed(p => ({ ...p, red_gam_jeom: parseInt(e.target.value) }))} className={inputClass} />
+                <input type="number" min={0} step={1} disabled={saving || submissionUncertain} value={manualFeed.red_gam_jeom ?? 0} onChange={e => setManualFeed(p => ({ ...p, red_gam_jeom: e.target.value === '' ? 0 : Number(e.target.value) }))} className={inputClass} />
               </div>
               <div>
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Gam-jeom Bleu</label>
-                <input type="number" value={manualFeed.blue_gam_jeom ?? 0} onChange={e => setManualFeed(p => ({ ...p, blue_gam_jeom: parseInt(e.target.value) }))} className={inputClass} />
+                <input type="number" min={0} step={1} disabled={saving || submissionUncertain} value={manualFeed.blue_gam_jeom ?? 0} onChange={e => setManualFeed(p => ({ ...p, blue_gam_jeom: e.target.value === '' ? 0 : Number(e.target.value) }))} className={inputClass} />
               </div>
               <div className="col-span-2">
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Temps restant (secondes)</label>
-                <input type="number" value={manualFeed.time_remaining_secs ?? ''} onChange={e => setManualFeed(p => ({ ...p, time_remaining_secs: parseInt(e.target.value) }))} className={inputClass} placeholder="120" />
+                <input type="number" min={0} step={1} disabled={saving || submissionUncertain} value={manualFeed.time_remaining_secs ?? ''} onChange={e => setManualFeed(p => ({ ...p, time_remaining_secs: e.target.value === '' ? null : Number(e.target.value) }))} className={inputClass} placeholder="120" />
               </div>
             </div>
             <div className="flex justify-end gap-3 p-6 border-t border-navy-100">
-              <button onClick={() => setShowManualModal(false)} className="px-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-600 hover:bg-navy-50">Annuler</button>
-              <button onClick={saveManualFeed} disabled={saving}
+              <button disabled={saving} onClick={() => setShowManualModal(false)} className="px-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-600 hover:bg-navy-50">Annuler</button>
+              <button onClick={saveManualFeed} disabled={saving || targetLoading || submissionUncertain || !manualPayload}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 text-white text-sm font-600 hover:bg-cyan-600 disabled:opacity-60">
                 <Zap size={14} />{saving ? 'Envoi...' : 'Envoyer au scoreboard'}
               </button>
@@ -398,7 +448,7 @@ export default function PssInterfacePage() {
             </div>
             <div className="flex justify-end gap-3 p-6 border-t border-navy-100">
               <button onClick={() => setShowConfigModal(false)} className="px-4 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-600 hover:bg-navy-50">Fermer</button>
-              <button onClick={() => { addToast({ type: 'success', message: 'Configuration sauvegardée (mode démo)' }); setShowConfigModal(false); }}
+              <button onClick={() => { addToast({ type: 'success', message: 'Configuration locale de démonstration ; aucune connexion matérielle activée' }); setShowConfigModal(false); }}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-cyan-500 text-white text-sm font-600 hover:bg-cyan-600">
                 <Save size={14} />Sauvegarder
               </button>
@@ -409,4 +459,3 @@ export default function PssInterfacePage() {
     </div>
   );
 }
-
