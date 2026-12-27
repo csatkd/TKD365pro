@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -16,6 +16,8 @@ export function qualityPlan(mode) {
   return [
     ...quick,
     step('rls-fixture','Recette RLS sur PostgreSQL local jetable',['node','scripts/security/run-rls-fixture.mjs'],{fixture:true,networkGuard:true}),
+    step('schema-source-inventory','Inventaire verrouillé des sources SQL historiques',['node','scripts/release/run-schema-inventory.mjs'],{fixture:true,networkGuard:true}),
+    step('schema-core-fixture','Socle relationnel de compétition sur PostgreSQL local jetable',['node','scripts/security/run-schema-core-fixture.mjs'],{dependencies:['schema-source-inventory'],fixture:true,networkGuard:true}),
     step('install','Installation conforme au fichier verrouillé',['pnpm','install','--frozen-lockfile']),
     step('audit','Audit des dépendances : niveau élevé ou critique',['pnpm','audit','--audit-level','high'],{dependencies:['install']}),
     step('libs','Compilation TypeScript des bibliothèques',['pnpm','run','typecheck:libs'],{dependencies:['install'],fixture:true}),

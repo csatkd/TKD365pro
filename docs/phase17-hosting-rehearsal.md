@@ -51,3 +51,6 @@ Le dépôt ne contient pas un historique de migrations prêt à rejouer sans rev
 Après provisionnement autorisé, tester les sept objets et tous les parcours, les vrais rôles de test, la concurrence et l'absence d'accès croisés, puis compléter le registre de phase 16 en conservant les preuves indépendantes. La production nécessite ses propres contrôles de sauvegarde et son autorisation.
 
 Références : [cPanel Application Manager](https://docs.cpanel.net/cpanel/software/application-manager/), [Nginx proxy_pass et en-têtes](https://nginx.org/en/docs/http/ngx_http_proxy_module.html), [Nginx try_files](https://nginx.org/en/docs/http/ngx_http_core_module.html), [Supabase RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [Supabase Data API et grants](https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically).
+
+Suite : [phase 18 — inventaire historique et socle relationnel jetable](phase18-schema-bootstrap.md).
+Cette étape reste entièrement locale et n'autorise aucune écriture sur la préproduction.
