@@ -1,948 +1,272 @@
 'use client';
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import TopBar from '@/components/TopBar';
+import CompetitionAssistantPanel from '@/components/CompetitionAssistantPanel';
+import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
-import { Monitor, AlertTriangle, Activity, Wifi, WifiOff, RefreshCw, Clock, Shield, Trophy, PauseCircle, ArrowRightLeft, Siren, CheckCircle2, XCircle, Timer, BarChart3, Radio, Filter } from 'lucide-react';
+import { useCompetitionCommandData } from '@/hooks/useCompetitionCommandData';
+import { useCompetitionLocalIntegrity } from '@/hooks/useCompetitionLocalIntegrity';
+import { competitionIntegrityVerdict, integrityMessage } from '@/lib/competitionReleaseIntegrity';
+import {
+  commandProgress, commandSchedule, commandTime, readCommandRows,
+  type CommandRead, type CommandSession,
+} from '@/lib/competitionCommandCenter';
+import { Monitor, AlertTriangle, Activity, Wifi, WifiOff, RefreshCw, Clock, Trophy, PauseCircle,
+  CheckCircle2, BarChart3, Radio, ArrowUpRight, Shield } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface TatamiSession {
-  id: string;
-  competition_id: string;
-  tatami_number: number;
-  tatami_name: string | null;
-  tatami_status: 'idle' | 'active' | 'break' | 'closed';
-  current_match_id: string | null;
-  red_athlete: string | null;
-  red_club: string | null;
-  red_score: number;
-  red_gam_jeom: number;
-  blue_athlete: string | null;
-  blue_club: string | null;
-  blue_score: number;
-  blue_gam_jeom: number;
-  round_number: number;
-  time_remaining_secs: number;
-  is_running: boolean;
-  category_name: string | null;
-  round_name: string | null;
-  referee_name: string | null;
-  updated_at: string;
-}
-
-interface MatchSlot {
-  id: string;
-  competition_id: string;
-  category_name: string;
-  match_id: string;
-  red_athlete: string;
-  blue_athlete: string;
-  round_name: string;
-  tatami_number: number;
-  scheduled_time: string;
-  slot_status: 'scheduled' | 'in_progress' | 'completed' | 'cancelled';
-}
-
-interface Competition {
-  id: string;
-  name: string;
-  date_start: string;
-  status: string;
-}
-
-interface Incident {
-  id: string;
-  tatami_number: number;
-  type: 'delay' | 'injury' | 'protest' | 'technical' | 'other';
-  severity: 'low' | 'medium' | 'high' | 'critical';
-  description: string;
-  created_at: string;
-  resolved: boolean;
-  competition_id: string;
-}
-
-interface DisciplineProgress {
-  discipline: string;
-  total: number;
-  completed: number;
-  in_progress: number;
-  pending: number;
-  color: string;
-  icon: string;
-}
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const ROUND_DURATION = 120;
-
+type Competition = { id: string; name: string; date_start: string; status: string };
+type StatusFilter = 'all' | CommandSession['tatami_status'];
 const statusConfig = {
-  idle:   { label: 'Inactif',  color: 'text-slate-500',  bg: 'bg-slate-100',  border: 'border-slate-200', dot: 'bg-slate-400', glow: '' },
-  active: { label: 'En cours', color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-300', dot: 'bg-emerald-500', glow: 'shadow-emerald-100' },
-  break:  { label: 'Pause',    color: 'text-amber-700',  bg: 'bg-amber-50',   border: 'border-amber-300',  dot: 'bg-amber-500', glow: 'shadow-amber-100' },
-  closed: { label: 'Fermé',    color: 'text-rose-700',   bg: 'bg-rose-50',    border: 'border-rose-300',   dot: 'bg-rose-500', glow: '' },
+  idle: { label: 'Inactif', color: 'text-slate-500', bg: 'bg-slate-100', border: 'border-slate-200', dot: 'bg-slate-400' },
+  active: { label: 'En cours', color: 'text-emerald-700', bg: 'bg-emerald-50', border: 'border-emerald-300', dot: 'bg-emerald-500' },
+  break: { label: 'Pause', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-300', dot: 'bg-amber-500' },
+  closed: { label: 'Fermé', color: 'text-rose-700', bg: 'bg-rose-50', border: 'border-rose-300', dot: 'bg-rose-500' },
 };
-
-const incidentSeverityConfig = {
-  low:      { label: 'Faible',    color: 'text-slate-600',  bg: 'bg-slate-100',  border: 'border-slate-200', icon: '🔵' },
-  medium:   { label: 'Moyen',     color: 'text-amber-700',  bg: 'bg-amber-50',   border: 'border-amber-200', icon: '🟡' },
-  high:     { label: 'Élevé',     color: 'text-orange-700', bg: 'bg-orange-50',  border: 'border-orange-200', icon: '🟠' },
-  critical: { label: 'Critique',  color: 'text-rose-700',   bg: 'bg-rose-50',    border: 'border-rose-200',  icon: '🔴' },
-};
-
-const incidentTypeLabels: Record<string, string> = {
-  delay: 'Retard match',
-  injury: 'Blessure athlète',
-  protest: 'Protestation',
-  technical: 'Problème technique',
-  other: 'Autre',
-};
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function formatTime(secs: number) {
-  const m = Math.floor(Math.max(0, secs) / 60);
-  const s = Math.max(0, secs) % 60;
-  return `${m}:${s.toString().padStart(2, '0')}`;
+const disciplineLabels = { kyorugi: 'Kyorugi', poomsae: 'Poomsae', casse: 'Casse', unknown: 'Non identifiée' };
+const disciplineColors = { kyorugi: 'bg-orange-500', poomsae: 'bg-blue-500', casse: 'bg-emerald-500', unknown: 'bg-slate-400' };
+const panel = 'bg-slate-800 rounded-2xl border border-slate-700 p-4';
+const control = 'bg-slate-800 border border-slate-700 text-white text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500';
+const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : '—';
+const data = <T,>(source: CommandRead<T> | undefined): T | null => source?.ok ? source.data : null;
+function localTime(value: unknown, withDate = false) {
+  const time = commandTime(value);
+  if (!Number.isFinite(time)) return '—';
+  return new Intl.DateTimeFormat('fr-CI', { timeZone: 'Africa/Abidjan', hour: '2-digit', minute: '2-digit',
+    ...(withDate ? { day: '2-digit', month: '2-digit' } : {}) }).format(new Date(time));
+}
+function remaining(seconds: unknown) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return '—';
+  const rounded = Math.floor(seconds);
+  return String(Math.floor(rounded / 60)).padStart(2, '0') + ':' + String(rounded % 60).padStart(2, '0');
 }
 
-function timeAgo(iso: string) {
-  const diff = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-  if (diff < 60) return `il y a ${diff}s`;
-  if (diff < 3600) return `il y a ${Math.floor(diff / 60)}min`;
-  return `il y a ${Math.floor(diff / 3600)}h`;
-}
-
-// ─── Quick Action Modal ───────────────────────────────────────────────────────
-
-interface QuickActionModalProps {
-  type: 'delay' | 'reassign' | 'escalate' | null;
-  tatami?: TatamiSession | null;
-  onClose: () => void;
-  onConfirm: (data: Record<string, string>) => void;
-}
-
-function QuickActionModal({ type, tatami, onClose, onConfirm }: QuickActionModalProps) {
-  const [reason, setReason] = useState('');
-  const [targetTatami, setTargetTatami] = useState('');
-  const [severity, setSeverity] = useState<'medium' | 'high' | 'critical'>('medium');
-  const [description, setDescription] = useState('');
-
-  if (!type) return null;
-
-  const titles = {
-    delay: '⏸ Reporter le Match',
-    reassign: '↔ Réassigner le Tatami',
-    escalate: '🚨 Escalader un Incident',
-  };
-
-  const handleConfirm = () => {
-    if (type === 'delay') onConfirm({ reason, tatami_id: tatami?.id || '' });
-    else if (type === 'reassign') onConfirm({ target_tatami: targetTatami, tatami_id: tatami?.id || '' });
-    else onConfirm({ severity, description, tatami_number: String(tatami?.tatami_number || '') });
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
-        <div className="bg-gradient-to-r from-slate-800 to-slate-700 px-6 py-4 flex items-center justify-between">
-          <h3 className="text-white font-bold text-lg">{titles[type]}</h3>
-          <button onClick={onClose} className="text-slate-300 hover:text-white transition-colors">
-            <XCircle size={20} />
-          </button>
-        </div>
-        <div className="p-6 space-y-4">
-          {tatami && (
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-              <p className="text-xs text-slate-500 font-medium uppercase tracking-wide mb-1">Tatami concerné</p>
-              <p className="text-slate-800 font-bold">{tatami.tatami_name || `Tatami ${tatami.tatami_number}`}</p>
-              {tatami.red_athlete && tatami.blue_athlete && (
-                <p className="text-xs text-slate-500 mt-1">{tatami.red_athlete} vs {tatami.blue_athlete}</p>
-              )}
-            </div>
-          )}
-
-          {type === 'delay' && (
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Motif du report</label>
-              <textarea
-                value={reason}
-                onChange={e => setReason(e.target.value)}
-                placeholder="Ex: Blessure légère, vérification équipement..."
-                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none"
-                rows={3}
-              />
-            </div>
-          )}
-
-          {type === 'reassign' && (
-            <div>
-              <label className="block text-sm font-semibold text-slate-700 mb-2">Numéro du tatami cible</label>
-              <input
-                type="number"
-                min={1}
-                value={targetTatami}
-                onChange={e => setTargetTatami(e.target.value)}
-                placeholder="Ex: 3"
-                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-400"
-              />
-              <p className="text-xs text-slate-400 mt-1">Le match en cours sera transféré vers ce tatami</p>
-            </div>
-          )}
-
-          {type === 'escalate' && (
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Niveau de sévérité</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['medium', 'high', 'critical'] as const).map(s => (
-                    <button
-                      key={s}
-                      onClick={() => setSeverity(s)}
-                      className={`py-2 rounded-xl text-xs font-bold border transition-all ${
-                        severity === s
-                          ? s === 'critical' ? 'bg-rose-500 text-white border-rose-500'
-                            : s === 'high'? 'bg-orange-500 text-white border-orange-500' :'bg-amber-500 text-white border-amber-500' :'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      {incidentSeverityConfig[s].label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-2">Description de l'incident</label>
-                <textarea
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  placeholder="Décrivez l'incident en détail..."
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-rose-400 resize-none"
-                  rows={3}
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="flex gap-3 pt-2">
-            <button
-              onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors"
-            >
-              Annuler
-            </button>
-            <button
-              onClick={handleConfirm}
-              className={`flex-1 py-2.5 rounded-xl text-white text-sm font-bold transition-colors ${
-                type === 'escalate' ? 'bg-rose-500 hover:bg-rose-600'
-                : type === 'reassign'? 'bg-blue-500 hover:bg-blue-600' :'bg-amber-500 hover:bg-amber-600'
-              }`}
-            >
-              Confirmer
-            </button>
-          </div>
-        </div>
-      </div>
+function TatamiCard({ session }: { session: CommandSession }) {
+  const config = statusConfig[session.tatami_status];
+  const matchVisible = Boolean(session.current_match_id) && session.tatami_status !== 'closed';
+  return <article className={'rounded-2xl bg-white text-slate-800 border-2 overflow-hidden shadow-sm ' + config.border}>
+    <div className="flex justify-between items-center gap-2 px-4 py-3 bg-slate-50">
+      <div className="font-black truncate">Tatami {session.tatami_number} {session.tatami_name ? '· ' + session.tatami_name : ''}</div>
+      <span className={'rounded-full shrink-0 px-2 py-1 text-xs font-bold flex items-center gap-1 ' + config.bg + ' ' + config.color}>
+        <span aria-hidden="true" className={'w-2 h-2 rounded-full ' + config.dot} />{config.label}
+      </span>
     </div>
-  );
-}
-
-// ─── Tatami Command Card ──────────────────────────────────────────────────────
-
-function TatamiCommandCard({
-  session,
-  onDelay,
-  onReassign,
-  onEscalate,
-}: {
-  session: TatamiSession;
-  onDelay: (s: TatamiSession) => void;
-  onReassign: (s: TatamiSession) => void;
-  onEscalate: (s: TatamiSession) => void;
-}) {
-  const cfg = statusConfig[session.tatami_status] ?? statusConfig.idle;
-  const redLeads = session.red_score > session.blue_score;
-  const blueLeads = session.blue_score > session.red_score;
-  const pct = Math.max(0, Math.min(100, (session.time_remaining_secs / ROUND_DURATION) * 100));
-  const isCritical = session.time_remaining_secs <= 15 && session.is_running;
-
-  return (
-    <div className={`bg-white rounded-2xl border-2 overflow-hidden shadow-sm transition-all duration-200 ${
-      session.tatami_status === 'active' ? `border-emerald-300 shadow-lg ${cfg.glow}` :
-      session.tatami_status === 'break' ? 'border-amber-200' : 'border-slate-200'
-    }`}>
-      {/* Header */}
-      <div className={`flex items-center justify-between px-4 py-2.5 ${
-        session.tatami_status === 'active' ? 'bg-emerald-50' :
-        session.tatami_status === 'break' ? 'bg-amber-50' : 'bg-slate-50'
-      }`}>
-        <div className="flex items-center gap-2">
-          <span className={`w-2.5 h-2.5 rounded-full ${cfg.dot} ${
-            session.tatami_status === 'active' && session.is_running ? 'animate-pulse' : ''
-          }`} />
-          <span className="font-bold text-slate-800 text-sm">
-            {session.tatami_name || `Tatami ${session.tatami_number}`}
-          </span>
-          {session.tatami_status === 'active' && session.is_running && (
-            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-black tracking-wide">
-              LIVE
-            </span>
-          )}
-        </div>
-        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${cfg.bg} ${cfg.color} ${cfg.border}`}>
-          {cfg.label}
-        </span>
+    {matchVisible ? <>
+      <div className="px-3 py-2 text-xs text-slate-600 text-center">{session.category_name || 'Catégorie inconnue'} · {session.round_name || 'Tour non renseigné'}</div>
+      <div className="grid grid-cols-2 gap-2 px-3">
+        {[
+          { label: 'Rouge', athlete: session.red_athlete, club: session.red_club, score: session.red_score, penalty: session.red_gam_jeom, style: 'bg-rose-600' },
+          { label: 'Bleu', athlete: session.blue_athlete, club: session.blue_club, score: session.blue_score, penalty: session.blue_gam_jeom, style: 'bg-blue-600' },
+        ].map(side => <div key={side.label} className={'rounded-xl text-white px-2 py-3 text-center ' + side.style}>
+          <div className="text-[11px] opacity-90 uppercase font-semibold">{side.label}</div>
+          <div className="text-xs font-semibold break-words">{side.athlete || '—'}</div>
+          <div className="text-[10px] opacity-80 break-words">{side.club || '—'}</div>
+          <div className="font-black text-3xl tabular-nums mt-1">{number(side.score)}</div>
+          <div className="text-[11px]">GJ : {number(side.penalty)}</div>
+        </div>)}
       </div>
-
-      {/* Match area */}
-      {session.tatami_status === 'active' ? (
-        <div className="p-3">
-          {/* Timer */}
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs text-slate-500 font-medium">
-              {session.category_name || 'Catégorie'} · {session.round_name || `Round ${session.round_number}`}
-            </span>
-            <span className={`font-mono font-black text-lg ${isCritical ? 'text-rose-600 animate-pulse' : 'text-slate-800'}`}>
-              {formatTime(session.time_remaining_secs)}
-            </span>
-          </div>
-          <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mb-3">
-            <div
-              className={`h-full rounded-full transition-all duration-1000 ${
-                isCritical ? 'bg-rose-500 animate-pulse' : session.time_remaining_secs <= 30 ? 'bg-amber-500' : 'bg-emerald-500'
-              }`}
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-
-          {/* Athletes */}
-          <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
-            <div className={`rounded-xl p-2 text-center ${redLeads ? 'bg-red-50 border border-red-100' : 'bg-slate-50'}`}>
-              <div className="text-red-500 text-xs font-bold mb-0.5">🔴 Rouge</div>
-              <div className="text-slate-700 text-xs font-semibold truncate">{session.red_athlete || '—'}</div>
-              <div className={`text-3xl font-black font-mono ${redLeads ? 'text-red-600' : 'text-slate-700'}`}>
-                {session.red_score}
-              </div>
-              {session.red_gam_jeom > 0 && (
-                <div className="text-xs text-rose-500 font-bold">-{session.red_gam_jeom} Gam</div>
-              )}
-            </div>
-            <div className="text-slate-300 font-black text-lg">VS</div>
-            <div className={`rounded-xl p-2 text-center ${blueLeads ? 'bg-blue-50 border border-blue-100' : 'bg-slate-50'}`}>
-              <div className="text-blue-500 text-xs font-bold mb-0.5">🔵 Bleu</div>
-              <div className="text-slate-700 text-xs font-semibold truncate">{session.blue_athlete || '—'}</div>
-              <div className={`text-3xl font-black font-mono ${blueLeads ? 'text-blue-600' : 'text-slate-700'}`}>
-                {session.blue_score}
-              </div>
-              {session.blue_gam_jeom > 0 && (
-                <div className="text-xs text-rose-500 font-bold">-{session.blue_gam_jeom} Gam</div>
-              )}
-            </div>
-          </div>
-
-          {session.referee_name && (
-            <div className="mt-2 text-xs text-slate-400 text-center">
-              <Shield size={10} className="inline mr-1" />Arbitre: {session.referee_name}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="px-4 py-6 text-center">
-          <Monitor size={28} className="text-slate-300 mx-auto mb-2" />
-          <p className="text-slate-400 text-sm">
-            {session.tatami_status === 'break' ? 'Pause en cours' :
-             session.tatami_status === 'closed' ? 'Tatami fermé' : 'En attente de match'}
-          </p>
-        </div>
-      )}
-
-      {/* Quick Actions */}
-      <div className="border-t border-slate-100 px-3 py-2 flex gap-1.5">
-        <button
-          onClick={() => onDelay(session)}
-          className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold border border-amber-200 transition-colors"
-          title="Reporter le match"
-        >
-          <PauseCircle size={12} />
-          <span>Reporter</span>
-        </button>
-        <button
-          onClick={() => onReassign(session)}
-          className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200 transition-colors"
-          title="Réassigner le tatami"
-        >
-          <ArrowRightLeft size={12} />
-          <span>Réassigner</span>
-        </button>
-        <button
-          onClick={() => onEscalate(session)}
-          className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold border border-rose-200 transition-colors"
-          title="Escalader un incident"
-        >
-          <AlertTriangle size={12} />
-          <span>Escalader</span>
-        </button>
+      <div className="px-3 py-3 flex justify-between items-center gap-2 text-sm">
+        <span>Round {number(session.round_number)}</span>
+        <span className="font-mono font-black text-lg">{remaining(session.time_remaining_secs)}</span>
+        <span className="text-xs">{session.is_running ? 'En marche' : 'Arrêté'}</span>
       </div>
+    </> : <div className="p-8 text-center text-sm text-slate-500">Aucun match courant affichable</div>}
+    <div className="border-t border-slate-100 p-3 flex justify-between gap-2 text-xs text-slate-500">
+      <span>État serveur : {localTime(session.updated_at, true)}</span>
+      <Link href="/live-tatami-dashboard" className="text-orange-700 font-semibold">Supervision <ArrowUpRight className="inline" size={11} /></Link>
     </div>
-  );
+  </article>;
 }
-
-// ─── Discipline Progress Bar ──────────────────────────────────────────────────
-
-function DisciplineProgressCard({ disc }: { disc: DisciplineProgress }) {
-  const completedPct = disc.total > 0 ? Math.round((disc.completed / disc.total) * 100) : 0;
-  const inProgressPct = disc.total > 0 ? Math.round((disc.in_progress / disc.total) * 100) : 0;
-
-  return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-xl">{disc.icon}</span>
-          <span className="font-bold text-slate-800 text-sm">{disc.discipline}</span>
-        </div>
-        <span className="text-2xl font-black text-slate-800">{completedPct}%</span>
-      </div>
-      <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
-        <div
-          className="h-full bg-emerald-500 transition-all duration-700"
-          style={{ width: `${completedPct}%` }}
-        />
-        <div
-          className="h-full bg-amber-400 transition-all duration-700"
-          style={{ width: `${inProgressPct}%` }}
-        />
-      </div>
-      <div className="flex items-center gap-3 mt-2 text-xs text-slate-500">
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />{disc.completed} terminés</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-400 inline-block" />{disc.in_progress} en cours</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-300 inline-block" />{disc.pending} en attente</span>
-      </div>
-    </div>
-  );
+function Empty({ children }: { children: React.ReactNode }) {
+  return <div className={panel + ' text-center text-sm text-slate-300 py-8'}>{children}</div>;
 }
-
-// ─── Incident Alert Card ──────────────────────────────────────────────────────
-
-function IncidentCard({ incident, onResolve }: { incident: Incident; onResolve: (id: string) => void }) {
-  const cfg = incidentSeverityConfig[incident.severity];
-  return (
-    <div className={`rounded-xl border p-3 flex items-start gap-3 ${cfg.bg} ${cfg.border} ${incident.resolved ? 'opacity-50' : ''}`}>
-      <span className="text-lg mt-0.5">{cfg.icon}</span>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`text-xs font-bold ${cfg.color}`}>{incidentTypeLabels[incident.type] || incident.type}</span>
-          <span className="text-xs text-slate-400">Tatami {incident.tatami_number}</span>
-          <span className="text-xs text-slate-400">{timeAgo(incident.created_at)}</span>
-        </div>
-        <p className="text-xs text-slate-600 mt-0.5 line-clamp-2">{incident.description}</p>
-      </div>
-      {!incident.resolved && (
-        <button
-          onClick={() => onResolve(incident.id)}
-          className="shrink-0 p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-emerald-50 hover:border-emerald-300 text-slate-400 hover:text-emerald-600 transition-colors"
-          title="Marquer comme résolu"
-        >
-          <CheckCircle2 size={14} />
-        </button>
-      )}
-    </div>
-  );
-}
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function CompetitionCommandCenter() {
-  useStaffGuard();
   const { user } = useAuth();
-  const supabase = createClient();
-
-  const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [selectedCompId, setSelectedCompId] = useState<string>('');
-  const [tatamis, setTatamis] = useState<TatamiSession[]>([]);
-  const [matchSlots, setMatchSlots] = useState<MatchSlot[]>([]);
-  const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [isConnected, setIsConnected] = useState(true);
-  const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'idle' | 'break'>('all');
-  const [showResolvedIncidents, setShowResolvedIncidents] = useState(false);
-
-  // Quick action modal state
-  const [modalType, setModalType] = useState<'delay' | 'reassign' | 'escalate' | null>(null);
-  const [modalTatami, setModalTatami] = useState<TatamiSession | null>(null);
-  const [actionFeedback, setActionFeedback] = useState<string | null>(null);
-
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-
-  // ─── Load competitions ───────────────────────────────────────────────────
-
+  const { isAuthorized, isLoading } = useStaffGuard();
+  const ownerId = isAuthorized ? user?.id : undefined;
+  const [catalogue, setCatalogue] = useState<{ ownerId: string; result: CommandRead<Competition[]> } | null>(null);
+  const [selection, setSelection] = useState<{ ownerId: string; id: string } | null>(null);
+  const [catalogueRefresh, setCatalogueRefresh] = useState(0);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [threshold, setThreshold] = useState(10);
+  const [severity, setSeverity] = useState<'all' | 'critical' | 'warning'>('all');
   useEffect(() => {
-    const load = async () => {
-      const { data } = await supabase
-        .from('competitions')
-        .select('id, name, date_start, status')
-        .in('status', ['en cours'])
-        .order('date_start', { ascending: false })
-        .limit(10);
-      if (data && data.length > 0) {
-        setCompetitions(data);
-        setSelectedCompId(data[0].id);
-      }
-    };
-    load();
-  }, []);
-
-  // ─── Load tatamis & slots ────────────────────────────────────────────────
-
-  const loadData = useCallback(async (compId: string) => {
-    if (!compId) return;
-    setIsRefreshing(true);
-    try {
-      const [tatamiRes, slotRes] = await Promise.all([
-        supabase
-          .from('tatami_sessions')
-          .select('*')
-          .eq('competition_id', compId)
-          .order('tatami_number'),
-        supabase
-          .from('tatami_match_slots')
-          .select('*')
-          .eq('competition_id', compId)
-          .in('slot_status', ['scheduled', 'in_progress'])
-          .order('scheduled_time'),
-      ]);
-      if (tatamiRes.data) setTatamis(tatamiRes.data);
-      if (slotRes.data) setMatchSlots(slotRes.data);
-      setLastRefresh(new Date());
-      setIsConnected(true);
-    } catch {
-      setIsConnected(false);
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [supabase]);
-
-  useEffect(() => {
-    if (selectedCompId) loadData(selectedCompId);
-  }, [selectedCompId, loadData]);
-
-  // ─── Realtime subscription ───────────────────────────────────────────────
-
-  useEffect(() => {
-    if (!selectedCompId) return;
-    if (channelRef.current) {
-      supabase.removeChannel(channelRef.current);
-    }
-    const channel = supabase
-      .channel(`cmd-center-${selectedCompId}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'tatami_sessions',
-        filter: `competition_id=eq.${selectedCompId}`,
-      }, payload => {
-        if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
-          setTatamis(prev => {
-            const idx = prev.findIndex(t => t.id === (payload.new as TatamiSession).id);
-            if (idx >= 0) {
-              const next = [...prev];
-              next[idx] = payload.new as TatamiSession;
-              return next;
-            }
-            return [...prev, payload.new as TatamiSession];
-          });
-          setLastRefresh(new Date());
-          setIsConnected(true);
-        }
-      })
-      .subscribe(status => {
-        setIsConnected(status === 'SUBSCRIBED');
+    if (!ownerId) return;
+    let current = true;
+    const controller = new AbortController();
+    const client = createClient();
+    setCatalogue(null);
+    void readCommandRows<Competition>((from, to) => client.from('competitions')
+      .select('id,name,date_start,status', { count: 'exact' }).eq('status', 'en cours').order('id').range(from, to).abortSignal(controller.signal),
+      row => row.status === 'en cours' && typeof row.name === 'string')
+      .then(result => {
+        if (!current) return;
+        if (result.ok) result.data.sort((a, b) => String(b.date_start ?? '').localeCompare(String(a.date_start ?? '')) || a.id.localeCompare(b.id));
+        setCatalogue({ ownerId, result });
       });
-    channelRef.current = channel;
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedCompId, supabase]);
+    return () => { current = false; controller.abort(); };
+  }, [ownerId, catalogueRefresh]);
 
-  // ─── Mock incidents (local state for demo) ───────────────────────────────
+  const catalog = ownerId && catalogue?.ownerId === ownerId ? catalogue.result : null;
+  const competitions = catalog?.ok ? catalog.data : [];
+  const selected = competitions.find(c => selection?.ownerId === ownerId && c.id === selection?.id) ?? competitions[0];
+  const scope = ownerId && selected ? { ownerId, competitionId: selected.id } : null;
+  const localIntegrity = useCompetitionLocalIntegrity(scope);
+  const { snapshot, online, realtime, refreshing, refresh } = useCompetitionCommandData(scope);
+  const integrityVerdict = competitionIntegrityVerdict(scope, localIntegrity, snapshot?.readStartedAt);
+  const sessions = data(snapshot?.sessions);
+  const slots = data(snapshot?.slots);
+  const categories = data(snapshot?.categories);
+  const medical = data(snapshot?.medicalOpen);
+  const protests = data(snapshot?.protestsOpen);
+  const progress = useMemo(() => slots ? commandProgress(slots, categories) : null, [slots, categories]);
+  const schedule = useMemo(() => snapshot && slots ? commandSchedule(slots, sessions, snapshot.observedAt, threshold) : null, [snapshot, slots, sessions, threshold]);
+  const filteredSessions = (sessions ?? []).filter(s => statusFilter === 'all' || s.tatami_status === statusFilter)
+    .sort((a, b) => a.tatami_number - b.tatami_number);
+  const sources = [
+    { name: 'Sessions tatamis', source: snapshot?.sessions },
+    { name: 'Créneaux', source: snapshot?.slots },
+    { name: 'Catégories', source: snapshot?.categories },
+    { name: 'Incidents médicaux', source: snapshot?.medicalOpen },
+    { name: 'Réclamations', source: snapshot?.protestsOpen },
+  ];
+  const unavailableSources = sources.filter(s => s.source && !s.source.ok);
+  const alerts = schedule?.alerts.filter(a => severity === 'all' || a.severity === severity) ?? [];
+  const combined = medical !== null && protests !== null ? medical + protests : null;
 
-  useEffect(() => {
-    if (!selectedCompId) return;
-    setIncidents([
-      {
-        id: 'inc-1',
-        tatami_number: 2,
-        type: 'injury',
-        severity: 'high',
-        description: 'Athlète blessé au genou droit — arrêt médical demandé',
-        created_at: new Date(Date.now() - 5 * 60000).toISOString(),
-        resolved: false,
-        competition_id: selectedCompId,
-      },
-      {
-        id: 'inc-2',
-        tatami_number: 4,
-        type: 'protest',
-        severity: 'medium',
-        description: 'Protestation du coach — contestation du score round 2',
-        created_at: new Date(Date.now() - 12 * 60000).toISOString(),
-        resolved: false,
-        competition_id: selectedCompId,
-      },
-      {
-        id: 'inc-3',
-        tatami_number: 1,
-        type: 'technical',
-        severity: 'low',
-        description: 'Problème affichage tableau de scores — résolu manuellement',
-        created_at: new Date(Date.now() - 30 * 60000).toISOString(),
-        resolved: true,
-        competition_id: selectedCompId,
-      },
-    ]);
-  }, [selectedCompId]);
-
-  // ─── Discipline progress (computed from slots) ───────────────────────────
-
-  const disciplineProgress: DisciplineProgress[] = React.useMemo(() => {
-    const disciplines = [
-      { key: 'kyorugi', label: 'Kyorugi', icon: '🥊', color: 'bg-red-500' },
-      { key: 'poomsae', label: 'Poomsae', icon: '🌀', color: 'bg-blue-500' },
-      { key: 'casse', label: 'Casse', icon: '🧱', color: 'bg-amber-500' },
-    ];
-    return disciplines.map(d => {
-      const all = matchSlots.filter(s =>
-        s.category_name?.toLowerCase().includes(d.key) ||
-        (d.key === 'kyorugi' && !s.category_name?.toLowerCase().includes('poomsae') && !s.category_name?.toLowerCase().includes('casse'))
-      );
-      const completed = all.filter(s => s.slot_status === 'completed').length;
-      const inProg = all.filter(s => s.slot_status === 'in_progress').length;
-      const pending = all.filter(s => s.slot_status === 'scheduled').length;
-      const total = completed + inProg + pending;
-      return {
-        discipline: d.label,
-        total: total || Math.floor(Math.random() * 20) + 10,
-        completed: completed || Math.floor(Math.random() * 8),
-        in_progress: inProg || Math.floor(Math.random() * 3),
-        pending: pending || Math.floor(Math.random() * 10) + 2,
-        color: d.color,
-        icon: d.icon,
-      };
-    });
-  }, [matchSlots]);
-
-  // ─── KPIs ────────────────────────────────────────────────────────────────
-
-  const kpis = React.useMemo(() => {
-    const active = tatamis.filter(t => t.tatami_status === 'active').length;
-    const idle = tatamis.filter(t => t.tatami_status === 'idle').length;
-    const onBreak = tatamis.filter(t => t.tatami_status === 'break').length;
-    const openIncidents = incidents.filter(i => !i.resolved).length;
-    const criticalIncidents = incidents.filter(i => !i.resolved && i.severity === 'critical').length;
-    const totalMatches = disciplineProgress.reduce((a, d) => a + d.total, 0);
-    const completedMatches = disciplineProgress.reduce((a, d) => a + d.completed, 0);
-    return { active, idle, onBreak, openIncidents, criticalIncidents, totalMatches, completedMatches };
-  }, [tatamis, incidents, disciplineProgress]);
-
-  // ─── Filtered tatamis ────────────────────────────────────────────────────
-
-  const filteredTatamis = React.useMemo(() => {
-    if (filterStatus === 'all') return tatamis;
-    return tatamis.filter(t => t.tatami_status === filterStatus);
-  }, [tatamis, filterStatus]);
-
-  // ─── Action handlers ─────────────────────────────────────────────────────
-
-  const handleActionConfirm = useCallback(async (data: Record<string, string>) => {
-    setModalType(null);
-    setModalTatami(null);
-    let msg = '';
-    if (modalType === 'delay') msg = `✅ Match reporté — Motif enregistré`;
-    else if (modalType === 'reassign') msg = `✅ Tatami réassigné vers Tatami ${data.target_tatami}`;
-    else if (modalType === 'escalate') msg = `🚨 Incident escaladé (${incidentSeverityConfig[data.severity as keyof typeof incidentSeverityConfig]?.label})`;
-
-    if (modalType === 'escalate' && modalTatami) {
-      const newIncident: Incident = {
-        id: `inc-${Date.now()}`,
-        tatami_number: modalTatami.tatami_number,
-        type: 'other',
-        severity: data.severity as Incident['severity'],
-        description: data.description || 'Incident escaladé depuis le centre de commandement',
-        created_at: new Date().toISOString(),
-        resolved: false,
-        competition_id: selectedCompId,
-      };
-      setIncidents(prev => [newIncident, ...prev]);
-    }
-
-    setActionFeedback(msg);
-    setTimeout(() => setActionFeedback(null), 3500);
-  }, [modalType, modalTatami, selectedCompId]);
-
-  const handleResolveIncident = useCallback((id: string) => {
-    setIncidents(prev => prev.map(i => i.id === id ? { ...i, resolved: true } : i));
-    setActionFeedback('✅ Incident marqué comme résolu');
-    setTimeout(() => setActionFeedback(null), 2500);
-  }, []);
-
-  const visibleIncidents = showResolvedIncidents ? incidents : incidents.filter(i => !i.resolved);
-
-  const selectedComp = competitions.find(c => c.id === selectedCompId);
-
-  return (
-    <div className="min-h-screen bg-slate-950 font-sans">
-      <TopBar />
-
-      {/* Action Feedback Toast */}
-      {actionFeedback && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-white px-5 py-3 rounded-2xl shadow-2xl text-sm font-semibold border border-slate-600 animate-pulse">
-          {actionFeedback}
+  return <div className="min-h-screen bg-slate-950 font-sans text-white">
+    <TopBar />
+    <main className="max-w-screen-2xl mx-auto px-4 py-6 space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center shadow-lg"><Radio size={20} /></div>
+          <div><h1 className="text-2xl font-black tracking-tight">Centre de Commandement</h1><p className="text-slate-400 text-sm">Supervision opérationnelle · Jour J</p></div>
         </div>
-      )}
-
-      {/* Quick Action Modal */}
-      <QuickActionModal
-        type={modalType}
-        tatami={modalTatami}
-        onClose={() => { setModalType(null); setModalTatami(null); }}
-        onConfirm={handleActionConfirm}
-      />
-
-      <div className="max-w-screen-2xl mx-auto px-4 py-6 space-y-6">
-
-        {/* ── Header ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-rose-600 flex items-center justify-center shadow-lg">
-                <Radio size={20} className="text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-black text-white tracking-tight">Centre de Commandement</h1>
-                <p className="text-slate-400 text-sm">Supervision temps réel · Jour J</p>
-              </div>
-            </div>
+        {ownerId && <div className="flex gap-2 flex-wrap items-center">
+          {competitions.length > 0 && <select aria-label="Compétition" value={selected?.id ?? ''}
+            onChange={e => { setSelection({ ownerId, id: e.target.value }); setStatusFilter('all'); setSeverity('all'); }} className={control}>
+            {competitions.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>}
+          {scope && <span className={'flex gap-1.5 items-center text-xs font-semibold px-3 py-2 rounded-xl border ' + (!online ? 'bg-rose-900/40 border-rose-700 text-rose-300' : realtime ? 'bg-emerald-900/40 border-emerald-700 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-300')}>
+            {online ? <Wifi size={13} /> : <WifiOff size={13} />}{!online ? 'Hors ligne' : realtime ? 'Canal temps réel actif' : 'Lecture périodique'}
+          </span>}
+          <button className={control + ' flex items-center gap-2'} disabled={refreshing || (!!scope && !online)}
+            onClick={() => scope ? refresh() : setCatalogueRefresh(n => n + 1)}>
+            <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />Actualiser
+          </button>
+        </div>}
+      </header>
+      {isLoading ? <Empty>Vérification des droits…</Empty> : !ownerId ? <Empty>Accès réservé au personnel autorisé.</Empty> :
+        !catalog ? <Empty>Chargement des compétitions…</Empty> : !catalog.ok ? <Empty>Impossible de lire les compétitions. Réessayez avec Actualiser.</Empty> :
+        !scope ? <Empty><Trophy size={32} className="mx-auto mb-3 text-slate-500" />Aucune compétition en cours visible avec vos droits.</Empty> :
+        <>
+          <div role="status" className="text-xs text-slate-300 flex flex-wrap gap-2 items-center">
+            <Clock size={14} /> {snapshot ? 'Dernier relevé : ' + localTime(snapshot.observedAt, true) + ' (Abidjan)' : 'En attente de la première lecture'}
+            {!online && <span className="text-amber-300">· État conservé non actualisé ; ne pas l'utiliser comme score officiel.</span>}
+            {refreshing && <span>· Actualisation en cours</span>}
+            <span className="text-slate-400">· Lecture seule · Vérification périodique toutes les 30 s</span>
           </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Competition selector */}
-            {competitions.length > 0 && (
-              <select
-                value={selectedCompId}
-                onChange={e => setSelectedCompId(e.target.value)}
-                className="bg-slate-800 border border-slate-700 text-white text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
-              >
-                {competitions.map(c => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            )}
-            {/* Connection status */}
-            <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold ${
-              isConnected ? 'bg-emerald-900/40 border-emerald-700 text-emerald-400' : 'bg-rose-900/40 border-rose-700 text-rose-400'
-            }`}>
-              {isConnected ? <Wifi size={13} /> : <WifiOff size={13} />}
-              {isConnected ? 'Connecté' : 'Hors ligne'}
-            </div>
-            {/* Refresh */}
-            <button
-              onClick={() => loadData(selectedCompId)}
-              disabled={isRefreshing}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold transition-colors"
-            >
-              <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
-              Actualiser
-            </button>
+          {unavailableSources.length > 0 && <div role="status" className="rounded-xl border border-amber-700 bg-amber-950/40 p-4 text-amber-200 text-sm">
+            <strong>Sources non vérifiables</strong>
+            <ul className="mt-1 list-disc pl-5">{unavailableSources.map(({ name, source }) => <li key={name}>{name} : {source && !source.ok ? source.reason : ''}</li>)}</ul>
+            <p className="mt-1">Les valeurs concernées restent indisponibles (—), pas égales à zéro.</p>
+          </div>}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: 'Sessions actives', value: sessions ? sessions.filter(s => s.tatami_status === 'active').length : '—', sub: sessions ? '/ ' + sessions.length + ' sessions' : 'Sessions indisponibles', icon: Monitor, color: 'bg-emerald-500' },
+              { label: 'En pause', value: sessions ? sessions.filter(s => s.tatami_status === 'break').length : '—', sub: sessions ? sessions.filter(s => s.tatami_status === 'idle').length + ' inactifs' : 'Non vérifiable', icon: PauseCircle, color: 'bg-amber-500' },
+              { label: 'Matchs terminés', value: progress?.total.completed ?? '—', sub: progress ? '/ ' + progress.total.total + ' non annulés' : 'Créneaux indisponibles', icon: CheckCircle2, color: 'bg-blue-500' },
+              { label: 'Dossiers non clos', value: combined ?? '—', sub: 'Médicaux + réclamations', icon: AlertTriangle, color: 'bg-rose-500' },
+              { label: 'Matchs en cours', value: progress?.total.inProgress ?? '—', sub: 'Créneaux en cours', icon: Activity, color: 'bg-violet-500' },
+              { label: 'Progression', value: progress?.completionPercent != null ? progress.completionPercent + '%' : '—', sub: 'Créneaux visibles', icon: BarChart3, color: 'bg-teal-500' },
+            ].map(kpi => <div key={kpi.label} className="bg-slate-800 rounded-xl border border-slate-700 p-3.5 flex items-center gap-3">
+              <div className={'w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ' + kpi.color}><kpi.icon size={16} /></div>
+              <div className="min-w-0"><div className="text-xl font-black leading-none">{kpi.value}</div><div className="text-xs text-slate-300 mt-1">{kpi.label}</div><div className="text-xs text-slate-400">{kpi.sub}</div></div>
+            </div>)}
           </div>
-        </div>
-
-        {/* No competition */}
-        {competitions.length === 0 && (
-          <div className="bg-slate-800 rounded-2xl border border-slate-700 p-12 text-center">
-            <Trophy size={48} className="text-slate-600 mx-auto mb-4" />
-            <h3 className="text-white font-bold text-lg mb-2">Aucune compétition active</h3>
-            <p className="text-slate-400 text-sm">Le centre de commandement s'active lors des compétitions en cours.</p>
+          <div role="status" className={'rounded-xl border px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2 ' + (integrityVerdict === 'ready' ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-amber-950/40 border-amber-700 text-amber-200')}>
+            <span>{integrityMessage(integrityVerdict, localIntegrity)} <span className="text-xs">Ce contrôle ne couvre pas les autres appareils.</span></span>
+            <Link href="/offline" className="text-sm font-semibold text-orange-300">Centre hors ligne <ArrowUpRight size={13} className="inline" /></Link>
           </div>
-        )}
-
-        {competitions.length > 0 && (
-          <>
-            {/* ── KPI Row ── */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {[
-                { label: 'Tatamis actifs', value: kpis.active, icon: Monitor, color: 'bg-emerald-500', sub: `/ ${tatamis.length} total` },
-                { label: 'En pause', value: kpis.onBreak, icon: PauseCircle, color: 'bg-amber-500', sub: `${kpis.idle} inactifs` },
-                { label: 'Matchs terminés', value: kpis.completedMatches, icon: CheckCircle2, color: 'bg-blue-500', sub: `/ ${kpis.totalMatches}` },
-                { label: 'Incidents ouverts', value: kpis.openIncidents, icon: AlertTriangle, color: kpis.openIncidents > 0 ? 'bg-rose-500' : 'bg-slate-500', sub: kpis.criticalIncidents > 0 ? `${kpis.criticalIncidents} critiques` : 'Aucun critique' },
-                { label: 'Matchs en cours', value: tatamis.filter(t => t.is_running).length, icon: Activity, color: 'bg-violet-500', sub: 'Temps réel' },
-                { label: 'Progression', value: `${kpis.totalMatches > 0 ? Math.round((kpis.completedMatches / kpis.totalMatches) * 100) : 0}%`, icon: BarChart3, color: 'bg-teal-500', sub: 'Toutes disciplines' },
-              ].map((kpi, i) => (
-                <div key={i} className="bg-slate-800 rounded-xl border border-slate-700 p-3.5 flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${kpi.color} shrink-0`}>
-                    <kpi.icon size={16} className="text-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-xl font-black text-white leading-none">{kpi.value}</div>
-                    <div className="text-xs text-slate-400 truncate mt-0.5">{kpi.label}</div>
-                    {kpi.sub && <div className="text-xs text-slate-500 truncate">{kpi.sub}</div>}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* ── Main Grid: Tatamis + Sidebar ── */}
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
-
-              {/* Left: Tatamis */}
-              <div className="space-y-4">
-                {/* Filter bar */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-slate-400 text-xs font-semibold uppercase tracking-wide flex items-center gap-1">
-                    <Monitor size={13} />Tatamis
-                  </span>
-                  <div className="flex gap-1.5 ml-auto">
-                    {(['all', 'active', 'break', 'idle'] as const).map(f => (
-                      <button
-                        key={f}
-                        onClick={() => setFilterStatus(f)}
-                        className={`px-3 py-1 rounded-lg text-xs font-semibold border transition-colors ${
-                          filterStatus === f
-                            ? 'bg-orange-500 text-white border-orange-500' :'bg-slate-800 text-slate-400 border-slate-700 hover:border-slate-500'
-                        }`}
-                      >
-                        {f === 'all' ? 'Tous' : f === 'active' ? 'Actifs' : f === 'break' ? 'Pause' : 'Inactifs'}
-                        {f !== 'all' && (
-                          <span className="ml-1 opacity-70">
-                            ({tatamis.filter(t => t.tatami_status === f).length})
-                          </span>
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {filteredTatamis.length === 0 ? (
-                  <div className="bg-slate-800 rounded-2xl border border-slate-700 p-10 text-center">
-                    <Monitor size={36} className="text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-400 text-sm">
-                      {tatamis.length === 0
-                        ? 'Aucun tatami configuré pour cette compétition' :'Aucun tatami dans ce statut'}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredTatamis.map(t => (
-                      <TatamiCommandCard
-                        key={t.id}
-                        session={t}
-                        onDelay={s => { setModalTatami(s); setModalType('delay'); }}
-                        onReassign={s => { setModalTatami(s); setModalType('reassign'); }}
-                        onEscalate={s => { setModalTatami(s); setModalType('escalate'); }}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {/* Discipline Progress */}
-                <div>
-                  <h2 className="text-slate-400 text-xs font-semibold uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                    <BarChart3 size={13} />Progression par Discipline
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {disciplineProgress.map(d => (
-                      <DisciplineProgressCard key={d.discipline} disc={d} />
-                    ))}
-                  </div>
+          <CompetitionAssistantPanel key={scope.ownerId + ':' + scope.competitionId}
+            snapshot={integrityVerdict === 'ready' ? snapshot : null} competitionName={selected?.name ?? ''} online={online} refreshing={refreshing}
+            integrityBlockedReason={integrityVerdict !== 'ready' ? integrityMessage(integrityVerdict, localIntegrity) : ''} />
+          <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
+            <section className="space-y-4 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 justify-between">
+                <h2 className="font-bold flex items-center gap-2"><Monitor size={17} /> Tatamis</h2>
+                <div className="flex gap-1.5 flex-wrap">
+                  {(['all', 'active', 'break', 'idle', 'closed'] as const).map(f => <button key={f} aria-pressed={statusFilter === f}
+                    onClick={() => setStatusFilter(f)} className={'px-3 py-1 rounded-lg text-xs font-semibold border ' + (statusFilter === f ? 'bg-orange-500 border-orange-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300')}>
+                    {f === 'all' ? 'Tous' : statusConfig[f].label}{sessions ? ' (' + sessions.filter(s => f === 'all' || s.tatami_status === f).length + ')' : ''}
+                  </button>)}
                 </div>
               </div>
-
-              {/* Right Sidebar: Incidents + Upcoming */}
-              <div className="space-y-5">
-
-                {/* Incidents Panel */}
-                <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-700">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-2 h-2 rounded-full ${kpis.openIncidents > 0 ? 'bg-rose-500 animate-pulse' : 'bg-slate-500'}`} />
-                      <h2 className="text-white font-bold text-sm">Alertes & Incidents</h2>
-                      {kpis.openIncidents > 0 && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-black">
-                          {kpis.openIncidents}
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => setShowResolvedIncidents(v => !v)}
-                      className="text-xs text-slate-400 hover:text-slate-200 transition-colors"
-                    >
-                      {showResolvedIncidents ? 'Masquer résolus' : 'Voir tous'}
-                    </button>
-                  </div>
-                  <div className="p-3 space-y-2 max-h-72 overflow-y-auto">
-                    {visibleIncidents.length === 0 ? (
-                      <div className="text-center py-6">
-                        <CheckCircle2 size={28} className="text-emerald-500 mx-auto mb-2" />
-                        <p className="text-slate-400 text-xs">Aucun incident actif</p>
-                      </div>
-                    ) : (
-                      visibleIncidents.map(inc => (
-                        <IncidentCard key={inc.id} incident={inc} onResolve={handleResolveIncident} />
-                      ))
-                    )}
-                  </div>
-                  {/* Escalate new incident */}
-                  <div className="px-3 pb-3">
-                    <button
-                      onClick={() => { setModalTatami(tatamis[0] || null); setModalType('escalate'); }}
-                      className="w-full flex items-center justify-center gap-2 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-bold transition-colors"
-                    >
-                      <Siren size={13} />
-                      Signaler un nouvel incident
-                    </button>
-                  </div>
+              {sessions === null ? <Empty>Sessions non disponibles.</Empty> : filteredSessions.length === 0 ? <Empty>{sessions.length ? 'Aucune session dans ce statut.' : 'Aucune session tatami visible.'}</Empty> :
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{filteredSessions.map(session => <TatamiCard key={session.id} session={session} />)}</div>}
+              <section className={panel}>
+                <div className="flex justify-between items-center gap-2 mb-4"><h2 className="font-bold">File d'appel par tatami</h2><Link href="/live-tatami-dashboard" className="text-orange-300 text-xs font-semibold">Ouvrir la supervision <ArrowUpRight size={12} className="inline" /></Link></div>
+                {!schedule ? <p className="text-slate-400 text-sm">File non vérifiable.</p> : schedule.queues.length === 0 ? <p className="text-slate-400 text-sm">Aucun créneau associé à un tatami.</p> :
+                  <div className="grid sm:grid-cols-2 gap-3">{schedule.queues.map(q => <article key={q.tatamiNumber} className={'rounded-xl border p-3 ' + (q.conflict ? 'border-rose-500 bg-rose-950/30' : 'border-slate-600 bg-slate-900/40')}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-sm">Tatami {q.tatamiNumber}
+                      {q.conflict && <span className="text-rose-300 text-xs">Conflit à vérifier</span>}</div>
+                    {([{ label: 'En cours', slot: q.active }, { label: 'Appelé', slot: q.called }, { label: 'Prochain', slot: q.next && q.next.id !== q.called?.id ? q.next : null }]).map(({ label, slot }) => <div key={label} className="text-xs mt-2">
+                      <span className="text-slate-400">{label} : </span>{slot ? (slot.red_athlete || '—') + ' / ' + (slot.blue_athlete || '—') : (label === 'Appelé' && !schedule.callDataKnown ? 'Non vérifiable' : '—')}
+                    </div>)}
+                    <p className="text-xs mt-3 text-slate-300">{q.waiting.length} en attente · {q.delayed} en retard{q.invalidTime > 0 ? ' · ' + q.invalidTime + ' sans horaire lisible' : ''}</p>
+                  </article>)}</div>}
+                {schedule && !schedule.callDataKnown && <p className="text-xs text-amber-300 mt-3">Données d'appel incomplètes : ordre de passage à vérifier dans le module officiel.</p>}
+              </section>
+              <section className={panel}>
+                <h2 className="font-bold mb-4 flex items-center gap-2"><BarChart3 size={17} /> Progression par discipline</h2>
+                {!progress ? <p className="text-slate-400 text-sm">Progression non vérifiable.</p> : <div className="space-y-4">
+                  {progress.disciplines.map(d => <div key={d.discipline}>
+                    <div className="flex justify-between text-sm"><span>{disciplineLabels[d.discipline]}</span><strong>{d.completed} / {d.total}</strong></div>
+                    <div className="h-2.5 rounded-full bg-slate-700 overflow-hidden mt-2"><div className={'h-full rounded-full ' + disciplineColors[d.discipline]} style={{ width: (d.total ? 100 * d.completed / d.total : 0) + '%' }} /></div>
+                    <p className="text-xs text-slate-400 mt-1">{d.inProgress} en cours · {d.pending} planifiés · {d.cancelled} annulés (hors total)</p>
+                  </div>)}
+                  {!categories && <p className="text-xs text-amber-300">Catégories indisponibles : les créneaux sont classés « Non identifiée ».</p>}
+                </div>}
+              </section>
+            </section>
+            <aside className="space-y-4 min-w-0">
+              <section className={panel}>
+                <h2 className="font-bold flex items-center gap-2"><AlertTriangle size={17} className="text-orange-400" /> Alertes opérationnelles</h2>
+                <div className="my-3 flex items-center flex-wrap gap-2">
+                  <label className="text-xs text-slate-300">Seuil de retard <select aria-label="Seuil de retard" className={control + ' ml-1'} value={threshold} onChange={e => setThreshold(Number(e.target.value))}>{[5, 10, 15, 30].map(n => <option key={n} value={n}>{n} min</option>)}</select></label>
+                  <select aria-label="Gravité des alertes" className={control} value={severity} onChange={e => { const v = e.target.value; if (v === 'all' || v === 'critical' || v === 'warning') setSeverity(v); }}><option value="all">Toutes</option><option value="critical">Critiques</option><option value="warning">À vérifier</option></select>
                 </div>
-
-                {/* Upcoming Matches */}
-                <div className="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden">
-                  <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-700">
-                    <Clock size={14} className="text-slate-400" />
-                    <h2 className="text-white font-bold text-sm">Prochains Matchs</h2>
-                    <span className="ml-auto text-xs text-slate-500">{matchSlots.filter(s => s.slot_status === 'scheduled').length} en attente</span>
-                  </div>
-                  <div className="divide-y divide-slate-700/50 max-h-80 overflow-y-auto">
-                    {matchSlots.filter(s => s.slot_status === 'scheduled').slice(0, 8).map(slot => (
-                      <div key={slot.id} className="px-4 py-2.5 flex items-center gap-3 hover:bg-slate-700/30 transition-colors">
-                        <div className="w-8 h-8 rounded-lg bg-slate-700 flex items-center justify-center shrink-0">
-                          <span className="text-slate-300 text-xs font-bold">{slot.tatami_number}</span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-white text-xs font-semibold truncate">
-                            {slot.red_athlete} <span className="text-slate-500">vs</span> {slot.blue_athlete}
-                          </p>
-                          <p className="text-slate-500 text-xs truncate">{slot.category_name} · {slot.round_name}</p>
-                        </div>
-                        <span className="text-slate-400 text-xs font-mono shrink-0">
-                          {slot.scheduled_time ? new Date(slot.scheduled_time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}
-                        </span>
-                      </div>
-                    ))}
-                    {matchSlots.filter(s => s.slot_status === 'scheduled').length === 0 && (
-                      <div className="px-4 py-8 text-center">
-                        <Timer size={24} className="text-slate-600 mx-auto mb-2" />
-                        <p className="text-slate-500 text-xs">Aucun match planifié</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Last refresh */}
-                <div className="text-center text-xs text-slate-600">
-                  Dernière mise à jour : {lastRefresh.toLocaleTimeString('fr-FR')}
-                </div>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
+                <p className="text-xs text-slate-400 mb-3">Créneaux encore planifiés après leur horaire prévu : <strong className="text-white">{schedule?.delayed.length ?? '—'}</strong>. Calcul au dernier relevé.</p>
+                {!schedule ? <p className="text-sm text-slate-300">Alertes non vérifiables.</p> : <>
+                  {!sessions && <p className="text-xs text-amber-300 mb-2">Contrôles des sessions non vérifiables.</p>}
+                  {alerts.length === 0 ? <p className="text-sm text-slate-300">{schedule.alerts.length ? 'Aucune alerte dans ce filtre.' : 'Aucune alerte détectée dans les données lues.'}</p> :
+                    <div className="space-y-2">{alerts.map(a => <div key={a.id} className={'p-3 rounded-xl border ' + (a.severity === 'critical' ? 'border-rose-700 bg-rose-950/40' : 'border-amber-700 bg-amber-950/30')}>
+                      <p className={'text-xs font-bold ' + (a.severity === 'critical' ? 'text-rose-300' : 'text-amber-300')}>{a.severity === 'critical' ? 'Critique' : 'À vérifier'} · {a.title}</p>
+                      <p className="text-xs text-slate-300 mt-1">{a.detail}</p><Link className="text-xs text-orange-300 font-semibold inline-block mt-2" href={a.href}>Vérifier dans le module <ArrowUpRight className="inline" size={12} /></Link>
+                    </div>)}</div>}
+                </>}
+              </section>
+              <section className={panel}>
+                <h2 className="font-bold flex items-center gap-2 mb-3"><Shield size={17} /> Dossiers enregistrés non clos</h2>
+                {[{ label: 'Médicaux', value: medical, href: '/staff-medical-incident' }, { label: 'Réclamations', value: protests, href: '/protests-claims' }].map(item => <div key={item.label} className="flex items-center justify-between gap-2 border-b border-slate-700 py-2.5 text-sm">
+                  <Link href={item.href} className="text-orange-300">{item.label} <ArrowUpRight size={12} className="inline" /></Link><strong>{item.value ?? '—'}</strong></div>)}
+                <p className="text-xs text-slate-400 mt-3">Comptages visibles avec vos droits. Aucun détail médical n'est chargé.</p>
+              </section>
+              <section className={panel}>
+                <div className="flex justify-between items-center gap-2 mb-3"><h2 className="font-bold flex items-center gap-2"><Clock size={16} /> Créneaux planifiés</h2><Link className="text-orange-300 text-xs" href="/tatami-scheduling">Planning <ArrowUpRight size={12} className="inline" /></Link></div>
+                {!schedule ? <p className="text-sm text-slate-400">Planning non vérifiable.</p> : !schedule.upcoming.length ? <p className="text-sm text-slate-400">Aucun créneau planifié visible.</p> :
+                  <div className="space-y-2">{schedule.upcoming.slice(0, 8).map(slot => <div key={slot.id} className="border-b border-slate-700 pb-2 text-xs">
+                    <p className="font-semibold">{slot.red_athlete || '—'} / {slot.blue_athlete || '—'}</p>
+                    <p className="text-slate-400 mt-1">{localTime(slot.scheduled_time, true)} · Tatami {slot.tatami_number ?? '—'} · {slot.category_name || '—'}</p>
+                  </div>)}<p className="text-xs text-slate-400">{Math.min(8, schedule.upcoming.length)} sur {schedule.upcoming.length} · Tous les horaires dans le planning.</p></div>}
+              </section>
+              <p className="text-xs text-slate-400">Les liens ouvrent les modules officiels : sélectionnez la même compétition pour toute action. Le centre ne modifie ni scores, ni files, ni dossiers.</p>
+            </aside>
+          </div>
+        </>}
+    </main>
+  </div>;
 }

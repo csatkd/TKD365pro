@@ -13,6 +13,7 @@
     "check:supabase-competition-notifications": "tsx ./src/check-supabase-competition-notifications.ts",
     "test:grade-passage-cycle": "tsx --test ./tests/grade-passage-cycle.integration.test.mjs",
     "test:competition-lifecycle": "tsx --experimental-test-module-mocks --test ./tests/competition-*.test.mjs",
+    "test:precompetition-anomalies": "tsx --test ./tests/competition-precompetition-anomalies.test.mjs",
     "test:competition-offline": "tsx --test ./tests/competition-offline-storage.test.mjs ./tests/tatami-offline-queue.test.mjs",
     "test:score-conflict-archive": "tsx --experimental-test-module-mocks --test ./tests/score-conflict-archive-validation.test.mjs ./tests/score-conflict-archive-route.test.mjs",
     "test:pwa-updates": "tsx --test ./tests/service-worker-update.test.mjs ./tests/unsaved-work-registry.test.mjs ./tests/score-draft-store.test.mjs ./tests/score-draft-conflict.test.mjs ./tests/live-score-draft-conflict.test.mjs",
@@ -38,7 +39,8 @@
     "check:toast-api": "tsx ./src/check-toast-api.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:federal-reporting": "tsx --test ./tests/federal-reporting.test.mjs",
-    "test:media-library": "tsx --test ./tests/media-library.test.mjs"
+    "test:media-library": "tsx --test ./tests/media-library.test.mjs",
+    "test:competition-release": "node --import ./tests/register-release-ts-resolver.mjs --test ./tests/competition-offline-storage.test.mjs ./tests/tatami-offline-queue.test.mjs ./tests/competition-precompetition-anomalies.test.mjs ./tests/competition-command-center.test.mjs ./tests/competition-assistant.test.mjs ./tests/competition-release-integrity.test.mjs"
   },
   "devDependencies": {
     "@types/node": "catalog:",

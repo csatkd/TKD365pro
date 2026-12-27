@@ -1,3 +1,5 @@
+import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+
 export type UnifiedCheckinOfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
 export interface UnifiedCheckinOfflineAction {
@@ -23,17 +25,8 @@ export interface UnifiedCheckinOfflineAction {
   };
 }
 
-const OFFLINE_KEY_PREFIX = 'tkd365-unified-checkin-offline-v2:';
-const ACTION_STATUSES = new Set<UnifiedCheckinOfflineActionStatus>([
-  'pending',
-  'syncing',
-  'synced',
-  'failed',
-  'conflict',
-]);
-
 function queueKey(userId: string): string {
-  return `${OFFLINE_KEY_PREFIX}${encodeURIComponent(userId)}`;
+  return offlineQueueKey('checkinActions', userId);
 }
 
 export function readUnifiedCheckinOfflineQueue(userId: string): UnifiedCheckinOfflineAction[] {
@@ -45,32 +38,8 @@ export function readUnifiedCheckinOfflineQueue(userId: string): UnifiedCheckinOf
   } catch {
     throw new Error('La file locale est inaccessible; aucune action en attente n’a été supprimée.');
   }
-  if (!raw) return [];
-
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      !Array.isArray(parsed)
-      || parsed.some((item) =>
-        !item
-        || typeof item !== 'object'
-        || Array.isArray(item)
-        || (item as UnifiedCheckinOfflineAction).userId !== userId
-        || typeof (item as UnifiedCheckinOfflineAction).id !== 'string'
-        || !['checkin', 'weighin'].includes((item as UnifiedCheckinOfflineAction).type)
-        || typeof (item as UnifiedCheckinOfflineAction).entryId !== 'string'
-        || typeof (item as UnifiedCheckinOfflineAction).competitionId !== 'string'
-        || !ACTION_STATUSES.has((item as UnifiedCheckinOfflineAction).status)
-        || !Number.isFinite((item as UnifiedCheckinOfflineAction).attempts)
-        || !(item as UnifiedCheckinOfflineAction).payload
-        || typeof (item as UnifiedCheckinOfflineAction).payload !== 'object'
-        || Array.isArray((item as UnifiedCheckinOfflineAction).payload)
-        || !(item as UnifiedCheckinOfflineAction).base
-        || typeof (item as UnifiedCheckinOfflineAction).base !== 'object'
-        || Array.isArray((item as UnifiedCheckinOfflineAction).base)
-      )
-    ) throw new Error('Invalid queue');
-    return parsed as UnifiedCheckinOfflineAction[];
+    return parseAccountOfflineQueue<UnifiedCheckinOfflineAction>(raw, userId, 'checkinActions');
   } catch {
     throw new Error('La file locale est illisible; elle est conservée sur cet appareil.');
   }
@@ -89,6 +58,11 @@ export function writeUnifiedCheckinOfflineQueue(
 
   // Read first so replacing queue state can never erase a corrupt, unrecovered queue.
   readUnifiedCheckinOfflineQueue(userId);
+  try {
+    parseAccountOfflineQueue(JSON.stringify(queue), userId, 'checkinActions');
+  } catch {
+    throw new Error('La nouvelle file locale est invalide; la file existante est conservée.');
+  }
   try {
     window.localStorage.setItem(queueKey(userId), JSON.stringify(queue));
   } catch {

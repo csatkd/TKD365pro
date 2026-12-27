@@ -29,9 +29,24 @@ import {
 } from '../../artifacts/tkd365pro/src/lib/offlineScoreQueue.ts';
 import {
   enqueueSlotScore,
+  clearSyncedSlotScores,
   getQueuedSlotScores,
   updateQueuedSlotScore,
 } from '../../artifacts/tkd365pro/src/lib/offlineSlotScoreQueue.ts';
+
+import {
+  inspectOfflineQueue,
+  isOfflineInventoryStorageKey,
+  offlineQueueKey,
+  OFFLINE_QUEUE_KINDS,
+  parseAccountOfflineQueue,
+} from '../../artifacts/tkd365pro/src/lib/offlineQueueIntegrity.ts';
+import {
+  offlineQueuePriority,
+  readOfflineCompetitionStatus,
+  summarizeOfflineInventory,
+} from '../../artifacts/tkd365pro/src/lib/competitionOfflineStatus.ts';
+import { readTatamiOfflineQueue, queueTatamiOfflineUpdate } from '../../artifacts/tkd365pro/src/lib/tatamiOfflineQueue.ts';
 
 function createLocalStorage() {
   const store = new Map();
@@ -449,4 +464,176 @@ test('slot score retries keep conflicts and reject a duplicate slot submission',
   assert.equal(reloaded.length, 1);
   assert.equal(reloaded[0].status, 'conflict');
   assert.deepEqual(reloaded[0].payload, { winner: 'red' });
+});
+
+const owner = 'official:one';
+const older = '2026-12-22T09:00:00.000Z';
+const newer = '2026-12-23T09:00:00.000Z';
+
+function makeQueueAction(kind, state = 'pending', overrides = {}) {
+  const common = { id: 'action-1', userId: owner, competitionId: 'competition-1', attempts: 0 };
+  const fields = {
+    scoreActions: { kind: 'kyorugi', pairingId: 'pairing-1', pairing: {}, payload: {}, createdAt: newer, status: state },
+    slotScoreActions: { slotId: 'slot-1', slot: {}, payload: {}, createdAt: newer, status: state },
+    tatamiActions: { sessionId: 'session-1', base: {}, changes: { red_score: 1 }, savedAt: newer, state },
+    attendanceActions: { participantId: 'entry-1', source: 'athlete_competition_entries', discipline: 'kyorugi', status: 'checked_in', baseExists: false, createdAt: newer, state },
+    checkinActions: { entryId: 'entry-1', type: 'checkin', base: {}, payload: {}, timestamp: newer, status: state },
+  };
+  return { ...common, ...fields[kind], ...overrides };
+}
+
+test('all five existing formats remain readable and account scoped; diagnostics never write', () => {
+  const rawByKey = new Map();
+  for (const kind of OFFLINE_QUEUE_KINDS) {
+    const key = offlineQueueKey(kind, owner);
+    const raw = JSON.stringify([makeQueueAction(kind)]);
+    rawByKey.set(key, raw);
+    localStorage.setItem(key, raw);
+  }
+  const report = readOfflineCompetitionStatus(owner);
+  assert.deepEqual(summarizeOfflineInventory(report), { open: 5, conflicts: 0, unreadableQueues: 0 });
+  assert.equal(report.warnings.length, 0);
+  assert.deepEqual(summarizeOfflineInventory(readOfflineCompetitionStatus('another-account')), {
+    open: 0, conflicts: 0, unreadableQueues: 0,
+  });
+  for (const [key, raw] of rawByKey) assert.equal(localStorage.getItem(key), raw);
+});
+
+test('an unreadable queue shows an unknown count and the other queues remain independently readable', () => {
+  const key = offlineQueueKey('slotScoreActions', owner);
+  const raw = '{"queue":"wrong shape"}';
+  localStorage.setItem(key, raw);
+  localStorage.setItem(offlineQueueKey('scoreActions', owner), JSON.stringify([makeQueueAction('scoreActions', 'conflict')]));
+  const report = readOfflineCompetitionStatus(owner);
+  assert.equal(report.queues.slotScoreActions.readable, false);
+  assert.equal(report.queues.scoreActions.readable, true);
+  assert.deepEqual(summarizeOfflineInventory(report), { open: 1, conflicts: 1, unreadableQueues: 1 });
+  assert.ok(offlineQueuePriority(report.queues.slotScoreActions) > offlineQueuePriority(report.queues.scoreActions));
+  assert.equal(localStorage.getItem(key), raw);
+  assert.throws(() => getQueuedSlotScores(owner), /illisible/i);
+  assert.throws(() => clearSyncedSlotScores(owner), /illisible/i);
+  assert.equal(localStorage.getItem(key), raw);
+});
+
+test('unknown state, foreign owner, duplicate id or malformed entry fail closed in all five formats', () => {
+  for (const kind of OFFLINE_QUEUE_KINDS) {
+    const valid = makeQueueAction(kind);
+    for (const bad of [
+      [null],
+      [makeQueueAction(kind, 'unrecognized')],
+      [{ ...valid, userId: 'foreign' }],
+      [{ ...valid, competitionId: '' }],
+      [valid, valid],
+    ]) {
+      const raw = JSON.stringify(bad);
+      const key = offlineQueueKey(kind, owner);
+      localStorage.setItem(key, raw);
+      assert.throws(() => parseAccountOfflineQueue(raw, owner, kind));
+      assert.equal(inspectOfflineQueue(owner, kind).readable, false);
+      assert.equal(localStorage.getItem(key), raw);
+    }
+  }
+});
+
+test('corrupt mixed score, attendance and tatami files are not silently filtered or overwritten', () => {
+  const scoreKey = offlineQueueKey('scoreActions', owner);
+  const attendanceKey = offlineQueueKey('attendanceActions', owner);
+  const tatamiKey = offlineQueueKey('tatamiActions', owner);
+  const score = makeQueueAction('scoreActions');
+  const attendance = makeQueueAction('attendanceActions');
+  const tatami = makeQueueAction('tatamiActions');
+  for (const [key, entry] of [[scoreKey, score], [attendanceKey, attendance], [tatamiKey, tatami]]) {
+    localStorage.setItem(key, JSON.stringify([entry, null]));
+  }
+  const scoreBefore = localStorage.getItem(scoreKey);
+  const attendanceBefore = localStorage.getItem(attendanceKey);
+  const tatamiBefore = localStorage.getItem(tatamiKey);
+  assert.throws(() => getQueue(owner), /illisible/i);
+  assert.throws(() => updateQueuedScore(owner, score.id, { status: 'synced' }), /illisible/i);
+  assert.throws(() => writeCompetitionDayAttendanceQueue(owner, [attendance]), /illisible/i);
+  assert.ok(readTatamiOfflineQueue(owner).error);
+  assert.equal(queueTatamiOfflineUpdate(owner, { id: tatami.sessionId, competition_id: tatami.competitionId }, { red_score: 2 }).ok, false);
+  assert.equal(localStorage.getItem(scoreKey), scoreBefore);
+  assert.equal(localStorage.getItem(attendanceKey), attendanceBefore);
+  assert.equal(localStorage.getItem(tatamiKey), tatamiBefore);
+});
+
+test('local triage orders unreadable, conflict, failure, pending and empty; ignores closed actions', () => {
+  localStorage.setItem(offlineQueueKey('scoreActions', owner), JSON.stringify([
+    makeQueueAction('scoreActions', 'archived', { id: 'archived', createdAt: '2025-01-01T00:00:00Z' }),
+    makeQueueAction('scoreActions', 'synced', { id: 'synced' }),
+    makeQueueAction('scoreActions', 'failed', { id: 'retry', createdAt: older }),
+    makeQueueAction('scoreActions', 'pending', { id: 'pending', competitionId: 'competition-2' }),
+  ]));
+  const queue = inspectOfflineQueue(owner, 'scoreActions');
+  assert.deepEqual(queue.counts, { pending: 1, syncing: 0, failed: 1, conflict: 0 });
+  assert.equal(queue.oldestUnresolvedAt, older);
+  assert.equal(queue.affectedCompetitions, 2);
+  assert.equal(offlineQueuePriority(queue), 2);
+  assert.equal(offlineQueuePriority(inspectOfflineQueue(owner, 'slotScoreActions')), 0);
+});
+
+test('missing or malformed dates make the oldest action unknown without discarding it', () => {
+  localStorage.setItem(offlineQueueKey('checkinActions', owner), JSON.stringify([
+    makeQueueAction('checkinActions'),
+    makeQueueAction('checkinActions', 'failed', { id: 'unknown-date', timestamp: 'old format' }),
+  ]));
+  const queue = inspectOfflineQueue(owner, 'checkinActions');
+  assert.equal(queue.readable, true);
+  assert.equal(queue.oldestUnresolvedAt, null);
+  assert.equal(queue.counts.failed, 1);
+  assert.equal(queue.counts.pending, 1);
+});
+
+test('storage access failure is reported as unknown rather than a clean device', () => {
+  globalThis.window = { get localStorage() { throw new Error('SecurityError'); } };
+  const report = readOfflineCompetitionStatus(owner);
+  assert.equal(report.snapshotReadError, true);
+  assert.deepEqual(summarizeOfflineInventory(report), { open: 0, conflicts: 0, unreadableQueues: 5 });
+  assert.ok(report.warnings.length >= 5);
+});
+
+test('legacy queues are detected without adopting, clearing or exposing their payloads', () => {
+  const key = 'tkd365_unified_checkin_offline';
+  const raw = JSON.stringify([{ synced: false, athleteName: 'Private fixture' }]);
+  localStorage.setItem(key, raw);
+  localStorage.setItem('tkd365-offline-score-queue-v1', '{broken');
+  const report = readOfflineCompetitionStatus(owner);
+  assert.equal(report.hasUnassignedLegacyCheckins, true);
+  assert.ok(report.warnings.some(warning => /ancienne file.*scores/i.test(warning)));
+  assert.equal(JSON.stringify(report).includes('Private fixture'), false);
+  assert.equal(localStorage.getItem(key), raw);
+  assert.equal(localStorage.getItem('tkd365-offline-score-queue-v1'), '{broken');
+});
+
+test('storage refresh matches only the active account, relevant legacy files and clear events', () => {
+  assert.equal(isOfflineInventoryStorageKey(offlineQueueKey('scoreActions', owner), owner), true);
+  assert.equal(isOfflineInventoryStorageKey(offlineQueueKey('scoreActions', 'other'), owner), false);
+  assert.equal(isOfflineInventoryStorageKey('tkd365-field-snapshot-v1:official%3Aone:data:comp', owner), true);
+  assert.equal(isOfflineInventoryStorageKey('tkd365-field-snapshot-v1:official%3Atwo:data:comp', owner), false);
+  assert.equal(isOfflineInventoryStorageKey('tkd365_unified_checkin_offline', owner), true);
+  assert.equal(isOfflineInventoryStorageKey(null, owner), true);
+  assert.equal(isOfflineInventoryStorageKey(null, ''), false);
+});
+
+test('signed-out inventory never inspects another account or unassigned legacy storage', () => {
+  let reads = 0;
+  globalThis.window = { get localStorage() { reads += 1; throw new Error('Storage unavailable'); } };
+  const report = readOfflineCompetitionStatus('');
+  assert.equal(reads, 0);
+  assert.deepEqual(summarizeOfflineInventory(report), { open: 0, conflicts: 0, unreadableQueues: 5 });
+  assert.equal(report.hasUnassignedLegacyScores, false);
+  assert.equal(report.hasUnassignedLegacyCheckins, false);
+});
+
+test('invalid proposed records cannot overwrite an intact file', () => {
+  const key = offlineQueueKey('slotScoreActions', owner);
+  const valid = makeQueueAction('slotScoreActions');
+  const raw = JSON.stringify([valid]);
+  localStorage.setItem(key, raw);
+  assert.throws(() => enqueueSlotScore({
+    id: 'invalid-action', userId: owner, competitionId: '', slotId: 'other-slot',
+    slot: {}, payload: {}, createdAt: newer,
+  }), /invalide/i);
+  assert.equal(localStorage.getItem(key), raw);
 });
