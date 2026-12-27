@@ -1,4 +1,4 @@
-import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+import { offlineQueueKey, notifyOfflineQueueChanged, parseAccountOfflineQueue } from './offlineQueueIntegrity';
 
 export type SlotScoreStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
@@ -45,6 +45,7 @@ function saveQueue<T>(userId: string, queue: QueuedSlotScore<T>[]): void {
   }
   try {
     window.localStorage.setItem(keyForUser(userId), JSON.stringify(queue));
+    notifyOfflineQueueChanged(userId, 'slotScoreActions');
   } catch {
     throw new Error('Le navigateur n’a pas pu conserver le score. Libérez de l’espace et réessayez.');
   }

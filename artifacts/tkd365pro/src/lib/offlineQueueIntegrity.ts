@@ -21,6 +21,21 @@ export function offlineQueueKey(kind: OfflineQueueKind, userId: string): string 
   return `${config.prefix}${encodeURIComponent(userId)}${config.suffix}`;
 }
 
+// StorageEvent only reaches other documents. Notify this document after a
+// successful queue write too; this event contains scope, never score payloads.
+export const OFFLINE_QUEUE_CHANGED_EVENT = 'tkd365:offline-queue-changed';
+export type OfflineQueueChangedDetail = { ownerId: string; kind: OfflineQueueKind };
+
+export function notifyOfflineQueueChanged(ownerId: string, kind: OfflineQueueKind): void {
+  if (typeof window === 'undefined' || !ownerId || typeof window.dispatchEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new CustomEvent<OfflineQueueChangedDetail>(OFFLINE_QUEUE_CHANGED_EVENT, { detail: { ownerId, kind } }));
+  } catch {
+    // The queued data was already persisted. Event delivery must never turn
+    // a successful save into a failure; polling is retained as fallback.
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

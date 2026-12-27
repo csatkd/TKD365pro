@@ -1,4 +1,4 @@
-import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+import { offlineQueueKey, notifyOfflineQueueChanged, parseAccountOfflineQueue } from './offlineQueueIntegrity';
 
 export type UnifiedCheckinOfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
@@ -65,6 +65,7 @@ export function writeUnifiedCheckinOfflineQueue(
   }
   try {
     window.localStorage.setItem(queueKey(userId), JSON.stringify(queue));
+    notifyOfflineQueueChanged(userId, 'checkinActions');
   } catch {
     throw new Error('Le navigateur n’a pas pu enregistrer l’action hors ligne. Libérez de l’espace et réessayez.');
   }

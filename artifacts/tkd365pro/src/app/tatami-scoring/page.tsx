@@ -11,7 +11,9 @@ import CompetitionSelectorModal from '@/components/CompetitionSelectorModal';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import {
-  compareTatamiOfflineAction,
+  planTatamiOfflineReplay,
+  validTatamiMatchContext,
+  isCurrentTatamiReplay,
   countLegacyTatamiSessions,
   queueTatamiOfflineUpdate,
   readTatamiOfflineQueue,
@@ -96,6 +98,9 @@ export default function TatamiScoringPage() {
   const [pssConnected, setPssConnected] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const syncRef = useRef<NodeJS.Timeout | null>(null);
+  const replayInProgress = useRef(false);
+  const operatorRef = useRef({ id: user?.id, authorized: isAuthorized });
+  operatorRef.current = { id: user?.id, authorized: isAuthorized };
 
   // Online/offline detection
   useEffect(() => {
@@ -147,6 +152,7 @@ export default function TatamiScoringPage() {
       return false;
     }
     refreshOfflineQueueSummary();
+    if (result.warning) addToast({ type: 'warning', message: result.warning });
     return true;
   }, [user?.id, addToast, refreshOfflineQueueSummary]);
 
@@ -161,7 +167,7 @@ export default function TatamiScoringPage() {
   }, [selectedComp]);
 
   const syncOfflineData = useCallback(async () => {
-    if (!user?.id || !isOnline || syncingOffline) return;
+    if (!isAuthorized || !user?.id || !isOnline || syncingOffline || replayInProgress.current) return;
     const userId = String(user.id);
     const queue = readTatamiOfflineQueue(userId);
     if (queue.error) {
@@ -173,14 +179,18 @@ export default function TatamiScoringPage() {
     );
     if (actions.length === 0) return;
 
+    replayInProgress.current = true;
     setSyncingOffline(true);
+    const stillAuthorized = () => operatorRef.current.id === userId && operatorRef.current.authorized && navigator.onLine;
     let synced = 0;
     let conflicts = 0;
     let failed = 0;
 
     try {
       for (const action of actions) {
-        updateTatamiOfflineAction(userId, action.id, { state: 'syncing', errorMessage: undefined });
+        if (!stillAuthorized()) break;
+        if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
+        if (!updateTatamiOfflineAction(userId, action.id, { state: 'syncing', errorMessage: undefined })) { failed += 1; continue; }
 
         const { data: serverSession, error: readError } = await supabase
           .from('tatami_sessions')
@@ -189,6 +199,8 @@ export default function TatamiScoringPage() {
           .eq('competition_id', action.competitionId)
           .maybeSingle();
 
+        if (!stillAuthorized()) break;
+        if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
         if (readError) {
           updateTatamiOfflineAction(userId, action.id, { state: 'failed', errorMessage: readError.message });
           failed += 1;
@@ -203,19 +215,19 @@ export default function TatamiScoringPage() {
           continue;
         }
 
-        const decision = compareTatamiOfflineAction(serverSession, action);
-        const fields = Object.keys(action.changes) as TatamiOfflineField[];
-        if (decision === 'already_applied') {
+        const plan = planTatamiOfflineReplay(serverSession, action);
+        const fields = Object.keys(action.changes).filter(field => Object.prototype.hasOwnProperty.call(offlineFieldLabels, field)) as TatamiOfflineField[];
+        if (plan.decision === 'already_applied') {
           if (removeTatamiOfflineAction(userId, action.id)) synced += 1;
           else failed += 1;
           continue;
         }
 
-        if (decision === 'conflict') {
+        if (plan.decision === 'conflict') {
           const serverSnapshot = Object.fromEntries(fields.map(field => [field, serverSession[field]])) as TatamiOfflineChanges;
           updateTatamiOfflineAction(userId, action.id, {
             state: 'conflict',
-            errorMessage: 'Les données du serveur ont changé depuis la copie locale. Aucun score n’a été remplacé.',
+            errorMessage: plan.reason,
             serverSnapshot,
           });
           conflicts += 1;
@@ -226,12 +238,16 @@ export default function TatamiScoringPage() {
           .from('tatami_sessions')
           .update(action.changes)
           .eq('id', action.sessionId)
-          .eq('competition_id', action.competitionId);
-        for (const field of fields) {
+          .eq('competition_id', action.competitionId)
+          .eq('current_match_id', plan.matchContext.matchId)
+          .eq('round_number', plan.matchContext.roundNumber);
+        for (const field of plan.fields) {
           updateQuery = updateQuery.eq(field, action.base[field]);
         }
         const { data: updatedSession, error: updateError } = await updateQuery.select('id').maybeSingle();
 
+        if (!stillAuthorized()) break;
+        if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
         if (updateError) {
           updateTatamiOfflineAction(userId, action.id, { state: 'failed', errorMessage: updateError.message });
           failed += 1;
@@ -242,6 +258,8 @@ export default function TatamiScoringPage() {
             .eq('id', action.sessionId)
             .eq('competition_id', action.competitionId)
             .maybeSingle();
+          if (!stillAuthorized()) break;
+          if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
           const serverSnapshot = latestSession
             ? Object.fromEntries(fields.map(field => [field, latestSession[field]])) as TatamiOfflineChanges
             : undefined;
@@ -262,16 +280,19 @@ export default function TatamiScoringPage() {
         }
       }
 
+      if (!stillAuthorized()) return;
       refreshOfflineQueueSummary();
       await fetchData();
+      if (!stillAuthorized()) return;
       if (synced > 0) addToast({ type: 'success', message: `${synced} action(s) tatami synchronisée(s) sans conflit.` });
       if (conflicts > 0) addToast({ type: 'warning', message: `${conflicts} conflit(s) conservé(s) pour examen; aucun score serveur n’a été écrasé.` });
       if (failed > 0) addToast({ type: 'error', message: `${failed} action(s) restent à synchroniser.` });
     } finally {
+      replayInProgress.current = false;
       setSyncingOffline(false);
-      refreshOfflineQueueSummary();
+      if (operatorRef.current.id === userId) refreshOfflineQueueSummary();
     }
-  }, [user?.id, isOnline, syncingOffline, supabase, refreshOfflineQueueSummary, fetchData, addToast]);
+  }, [isAuthorized, user?.id, isOnline, syncingOffline, supabase, refreshOfflineQueueSummary, fetchData, addToast]);
 
   const discardOfflineAction = useCallback((action: TatamiOfflineAction) => {
     if (!user?.id) return;
@@ -414,11 +435,23 @@ export default function TatamiScoringPage() {
     else { addToast({ type: 'success', message: 'Tatami configuré' }); setShowSetupModal(false); setEditingSession(null); fetchData(); }
   };
 
+  function canChangeSessionOnline(session: TatamiSession) {
+    if (!isAuthorized || !user?.id) return false;
+    const queue = readTatamiOfflineQueue(String(user.id));
+    if (queue.error || queue.actions.some(action => action.sessionId === session.id && action.competitionId === session.competition_id)) {
+      addToast({ type: 'warning', message: 'Résolvez les actions hors ligne de ce tatami avant toute nouvelle modification en ligne.' });
+      refreshOfflineQueueSummary();
+      return false;
+    }
+    return true;
+  }
+
   const updateScore = async (session: TatamiSession, field: keyof TatamiSession, delta: number) => {
     const current = (session[field] as number) || 0;
     const newVal = Math.max(0, current + delta);
     const update = { [field]: newVal };
     if (isOnline) {
+      if (!canChangeSessionOnline(session)) return;
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
       if (error) {
         if (queueOfflineUpdate(session, update as TatamiOfflineChanges)) {
@@ -438,6 +471,7 @@ export default function TatamiScoringPage() {
     const newStatus: TatamiSession['tatami_status'] = newRunning ? 'active' : 'break';
     const update = { is_running: newRunning, tatami_status: newStatus };
     if (isOnline) {
+      if (!canChangeSessionOnline(session)) return;
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
       if (error) addToast({ type: 'error', message: error.message });
       else {
@@ -460,6 +494,7 @@ export default function TatamiScoringPage() {
       time_remaining_secs: 120, is_running: false, tatami_status: 'idle' as const,
     };
     if (isOnline) {
+      if (!canChangeSessionOnline(session)) return;
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
       if (error) addToast({ type: 'error', message: error.message });
       else { addToast({ type: 'success', message: 'Match réinitialisé' }); fetchData(); }
@@ -570,9 +605,10 @@ export default function TatamiScoringPage() {
                         <span className="font-bold">{action.state === 'conflict' ? 'Conflit' : 'Échec'}</span>
                         {' · '}Compétition {action.competitionId.slice(0, 8)}
                         {' · '}Tatami {action.sessionId.slice(0, 8)}
+                        {validTatamiMatchContext(action.matchContext) ? ` · Combat ${action.matchContext.matchId.slice(0, 24)} · Round ${action.matchContext.roundNumber}` : ' · Combat/round non vérifiable'}
                         {action.errorMessage ? ` — ${action.errorMessage}` : ''}
                         <div className="mt-2 space-y-1 pl-3 text-xs">
-                          {(Object.keys(action.changes) as TatamiOfflineField[]).map(field => (
+                          {(Object.keys(action.changes).filter(field => Object.prototype.hasOwnProperty.call(offlineFieldLabels, field)) as TatamiOfflineField[]).map(field => (
                             <p key={field}>
                               <span className="font-semibold">{offlineFieldLabels[field]} :</span>
                               {' '}base {formatOfflineFieldValue(field, action.base[field])}

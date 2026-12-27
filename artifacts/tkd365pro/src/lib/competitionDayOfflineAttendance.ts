@@ -1,4 +1,4 @@
-import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+import { offlineQueueKey, notifyOfflineQueueChanged, parseAccountOfflineQueue } from './offlineQueueIntegrity';
 import type {
   CompetitionDayCheckinStatus,
   CompetitionDayDiscipline,
@@ -74,6 +74,7 @@ export function writeCompetitionDayAttendanceQueue(
   }
   try {
     window.localStorage.setItem(key, JSON.stringify(queue));
+    notifyOfflineQueueChanged(userId, 'attendanceActions');
   } catch {
     throw new Error('Le navigateur n’a pas pu conserver le pointage. Libérez de l’espace et réessayez.');
   }

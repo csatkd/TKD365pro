@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { inspectCompetitionLocalQueues } from '@/lib/offlineQueueIntegrity';
+import { inspectCompetitionLocalQueues, OFFLINE_QUEUE_CHANGED_EVENT, type OfflineQueueChangedDetail } from '@/lib/offlineQueueIntegrity';
 import {
   readCommandRows, readCommandCount, sameCommandScope, validCommandSession,
   validCommandSlot, validCommandCategory, type CommandScope, type CommandSnapshot,
@@ -14,6 +14,7 @@ type State = {
   refreshing: boolean;
   online: boolean;
   realtime: boolean;
+  readWarning?: string;
 };
 
 // Only read the selected competition, for the current authenticated account.
@@ -28,7 +29,8 @@ export function useCompetitionCommandData(scope: CommandScope | null) {
     const currentScope = { ownerId, competitionId };
     const client = createClient();
     let alive = true;
-    const abortController = new AbortController();
+    let activeController: AbortController | null = null;
+    let networkGeneration = 0;
     let inFlight = false;
     let pending = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +44,14 @@ export function useCompetitionCommandData(scope: CommandScope | null) {
     async function run() {
       if (!alive || !navigator.onLine) return;
       inFlight = true;
+      const generation = networkGeneration;
+      const abortController = new AbortController();
+      activeController = abortController;
+      const deadline = setTimeout(() => {
+        if (!alive || activeController !== abortController || generation !== networkGeneration) return;
+        update({ readWarning: 'Délai de lecture dépassé. Dernier relevé conservé ; actualisez avant toute décision.' });
+        abortController.abort();
+      }, 20000);
       lastStarted = Date.now();
       const readStartedAt = inspectCompetitionLocalQueues(currentScope.ownerId, currentScope.competitionId).status === 'clear' ? lastStarted : undefined;
       update({ refreshing: true });
@@ -60,10 +70,16 @@ export function useCompetitionCommandData(scope: CommandScope | null) {
           readCommandCount(() => client.from('match_protests').select('id', { count: 'exact', head: true })
             .eq('competition_id', currentScope.competitionId).in('protest_status', ['submitted', 'under_review']).abortSignal(abortController.signal)),
         ]);
-        if (alive && navigator.onLine) update({ snapshot: {
+        if (alive && navigator.onLine && generation === networkGeneration && !abortController.signal.aborted) update({ readWarning: undefined, snapshot: {
           ...currentScope, readStartedAt: inspectCompetitionLocalQueues(currentScope.ownerId, currentScope.competitionId).status === 'clear' ? readStartedAt : undefined, observedAt: new Date().toISOString(), sessions, slots, categories, medicalOpen, protestsOpen,
         } });
+      } catch {
+        if (alive && generation === networkGeneration && !abortController.signal.aborted) {
+          update({ readWarning: 'Lecture interrompue. Dernier relevé conservé ; actualisez avant toute décision.' });
+        }
       } finally {
+        clearTimeout(deadline);
+        if (activeController === abortController) activeController = null;
         inFlight = false;
         update({ refreshing: false });
         if (pending) request();
@@ -83,10 +99,24 @@ export function useCompetitionCommandData(scope: CommandScope | null) {
       }, Math.max(0, 5000 - (Date.now() - lastStarted)));
     }
     function networkChange() {
-      update({ online: navigator.onLine, ...(navigator.onLine ? {} : { realtime: false }) });
-      if (navigator.onLine) request();
+      networkGeneration++;
+      activeController?.abort();
+      clearTimeout(timer);
+      timer = undefined;
+      pending = false;
+      const connected = navigator.onLine;
+      update({ online: connected, realtime: false, readWarning: connected
+        ? 'Reconnexion : nouveau relevé serveur nécessaire.'
+        : 'Connexion interrompue : dernier relevé conservé.' });
+      if (connected) request();
+    }
+    function localQueueChanged(event: Event) {
+      const detail = (event as CustomEvent<OfflineQueueChangedDetail>).detail;
+      if (detail?.ownerId === currentScope.ownerId
+        && inspectCompetitionLocalQueues(currentScope.ownerId, currentScope.competitionId).status === 'clear') request();
     }
     requestRef.current = { scope: currentScope, request };
+    window.addEventListener(OFFLINE_QUEUE_CHANGED_EVENT, localQueueChanged);
     window.addEventListener('online', networkChange);
     window.addEventListener('offline', networkChange);
     const channel = client.channel('command-center-' + ownerId + '-' + competitionId)
@@ -100,9 +130,10 @@ export function useCompetitionCommandData(scope: CommandScope | null) {
     request();
     return () => {
       alive = false;
-      abortController.abort();
+      activeController?.abort();
       clearTimeout(timer);
       clearInterval(interval);
+      window.removeEventListener(OFFLINE_QUEUE_CHANGED_EVENT, localQueueChanged);
       window.removeEventListener('online', networkChange);
       window.removeEventListener('offline', networkChange);
       void client.removeChannel(channel);
