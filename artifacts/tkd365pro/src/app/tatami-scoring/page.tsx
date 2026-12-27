@@ -12,6 +12,7 @@ import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import {
   planTatamiOfflineReplay,
+  resolveTatamiReplayAfterConditionalMiss,
   validTatamiMatchContext,
   isCurrentTatamiReplay,
   countLegacyTatamiSessions,
@@ -255,7 +256,7 @@ export default function TatamiScoringPage() {
           updateTatamiOfflineAction(userId, action.id, { state: 'failed', errorMessage: updateError.message });
           failed += 1;
         } else if (!updatedSession) {
-          const { data: latestSession } = await supabase
+          const { data: latestSession, error: latestReadError } = await supabase
             .from('tatami_sessions')
             .select('*')
             .eq('id', action.sessionId)
@@ -263,7 +264,14 @@ export default function TatamiScoringPage() {
             .maybeSingle();
           if (!stillAuthorized()) break;
           if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
-          const serverSnapshot = latestSession
+          // Another terminal may have applied the identical action after our
+          // read. Confirm by rereading, never by issuing another write.
+          if (resolveTatamiReplayAfterConditionalMiss(latestSession, !latestReadError, action) === 'already_applied') {
+            if (removeTatamiOfflineAction(userId, action.id)) synced += 1;
+            else failed += 1;
+            continue;
+          }
+          const serverSnapshot = !latestReadError && latestSession
             ? Object.fromEntries(fields.map(field => [field, latestSession[field]])) as TatamiOfflineChanges
             : undefined;
           updateTatamiOfflineAction(userId, action.id, {
