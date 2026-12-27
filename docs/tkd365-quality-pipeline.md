@@ -1,13 +1,13 @@
 # TKD365 Pro — Phase 6 : pipeline de qualité sans publication
 
-Cette phase s'appuie sur la consolidation de la PR #9, dont la branche contient les phases 1 à 5. Elle n'altère ni l'application ni ses données, sa charte ou son schéma. Les nouveaux fichiers concernent uniquement les contrôles et la documentation.
+Cette phase s'appuie sur la consolidation des phases 1 à 5 (PR #9). Le pipeline est complété par les correctifs TypeScript et leurs régressions déjà validés en phase 7 ; aucune donnée, charte ou migration n'est modifiée.
 
 ## Fonctionnement
 
 Le workflow GitHub Actions `.github/workflows/tkd365-quality.yml` exécute deux jobs sur une machine de recette jetable (Linux Ubuntu, Node 24). Il se déclenche à l'ouverture/actualisation d'une PR et pourra être déclenché manuellement lorsque le fichier sera disponible dans la branche par défaut. Permissions : lecture du dépôt uniquement, pas d'environnement production, pas de secret, pas de publication. Le job complet ne démarre pas si la régression ciblée échoue.
 
-- **Rapide :** les six suites de régression intégrées plus les tests du pipeline, sans dépendances externes.
-- **Complet :** installation avec le lockfile figé, audit des dépendances à partir de la sévérité élevée, typecheck des bibliothèques, intégration web, intégralité des pages et API, tests de cycle de compétition et des autorisations/exports, compilation Vite/API, installation Chromium et recette navigateur sur le build isolé.
+- **Rapide :** les sept suites de régression intégrées plus les tests du pipeline, sans dépendances externes.
+- **Complet :** installation avec le lockfile figé, audit des dépendances à partir de la sévérité élevée, typecheck des bibliothèques, intégration web, intégralité des pages et API, tests de cycle de compétition, du démarrage guidé et des autorisations/exports, compilation Vite/API, installation Chromium et recette navigateur sur le build isolé.
 - Les étapes indépendantes continuent après un échec ; une étape dépendante est marquée non exécutée. Un contrôle échoué, interrompu, absent ou non exécuté ne peut donner un verdict positif. Le contrôle intégral TypeScript inclut les erreurs historiques signalées dans `replit.md` ; aucun masquage ni faux succès. Ne pas interpréter le code de sortie d'un audit indisponible comme la présence confirmée d'une vulnérabilité.
 - Chaque job produit un rapport Markdown et JSON dans `quality-results/<mode>/`, avec révision Git, résultat par étape et durée. GitHub présente le résumé et conserve le rapport 14 jours. Pas de copie de secrets, d'informations médicales, de dossiers utilisateurs ni de données réelles dans le rapport.
 
@@ -42,8 +42,16 @@ Le mode rapide est autonome. Le mode complet installe des dépendances et Chromi
 
 ### Publication
 
-Même si le verdict automatique est positif, la validation humaine (droits réels, intégrité des données, exploitation et procédure de restauration de phase 5) et l'accord explicite de publication restent nécessaires. Les PR anciennes n'ont pas à être fusionnées indépendamment en plus de la consolidation #9. La phase 6 est empilée sur #9 : valider et intégrer la consolidation puis retargeter/actualiser cette PR vers main, sans écraser d'autres développements. Ne jamais lancer le workflow SQL existant comme contrôle qualité.
+Même si le verdict automatique est positif, la validation humaine (droits réels, intégrité des données, exploitation et procédure de restauration de phase 5) et l'accord explicite de publication restent nécessaires. La PR #10 est désormais actualisée sur main et inclut les phases 1 à 5 ; ne pas fusionner #9 séparément en doublon. La PR #14 est une version consolidée plus récente : choisir une seule voie d'intégration après revue, sans écraser d'autres développements. Ne jamais lancer le workflow SQL existant comme contrôle qualité.
 
 ### Premier passage GitHub Actions
 
 Le job rapide a réussi. Le premier job complet s'est arrêté sur `ERR_PNPM_IGNORED_BUILDS` (core-js et esbuild), les valeurs `allowBuilds` étant des chaînes indéterminées dans le dépôt. Correction limitée : refus du script optionnel de core-js, autorisation d'esbuild déjà présent dans la liste historique `onlyBuiltDependencies`. Le lockfile, la contrainte d'âge minimum des nouvelles dépendances et les autres contrôles sont conservés. Le nouveau passage doit confirmer l'installation figée avant les contrôles suivants.
+
+### Réparation du contrôle intégral et de la divergence de branches
+
+Le [deuxième passage historique](https://github.com/csatkd/TKD365pro/actions/runs/52034862681) a validé 14 des 15 contrôles complets, mais le contrôle TypeScript intégral a échoué : référence nullable au catalogue de compétitions (TS18047), profil/guide potentiellement absent (TS2345 et TS18048). Les corrections cohérentes de phase 7 sont réintégrées dans la branche de la phase 6, avec leurs tests (catalogue par compte, garde du guide, files de tatami déterministes et protection contre un ordre non vérifié). Les options strictes TypeScript demeurent inchangées ; aucun test n'est désactivé.
+
+La comparaison à trois voies des empreintes et des modes de fichiers a vérifié que tous les changements de main depuis l'ancêtre commun étaient déjà présents ou prolongés dans la phase 6. Les cinq fichiers communs modifiés ont été relus : centre de commandement, validation précompétition, hook de lecture, modèle de commande et scripts. La fusion est réalisée **dans la branche de la phase 6 seulement** avec les deux parents Git, sans suppression de fichier propre à main, sans réécriture forcée et sans publication. La PR #10 peut être examinée directement vers main ; aucune autre PR n'est fusionnée ou fermée. La documentation propre à la phase 7 reste dans sa branche.
+
+Les 129 tests ciblés passent localement dans les fuseaux Africa/Abidjan et America/New_York. Consulter la nouvelle recette complète GitHub de la PR #10 pour le verdict final, y compris TypeScript intégral, navigateur et audit des dépendances. Les droits réels Supabase et la recette terrain nécessitent toujours une validation distincte.
