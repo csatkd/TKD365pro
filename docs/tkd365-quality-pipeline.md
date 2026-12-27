@@ -59,3 +59,9 @@ Les 129 tests ciblés passent localement dans les fuseaux Africa/Abidjan et Amer
 ### Extension Phase 10
 
 Le mode rapide inclut désormais les suites de contrôle des artefacts et du webhook PSS. Le mode complet ajoute après compilation `artifact-integrity` (inventaire SHA-256 et contrôle de configuration/budget) puis `static-rehearsal` (serveur de recette loopback). Consultez [le runbook de déploiement](phase10-deployment-runbook.md) pour les procédures et limites, ainsi que [la checklist de sécurité](phase10-production-security.md). Les deux rapports d'artefacts/charge statique sont archivés avec les autres résultats. Aucune publication automatique.
+
+### Extension Phase 11
+
+La phase 11 ajoute une recette PostgreSQL locale et isolée sur données fictives (aucune connexion
+Supabase), ainsi que des tests du contrat de score PSS et de la saisie manuelle. Les critères et leurs
+limites sont documentés dans [la recette sécurité et PSS](phase11-security-and-pss.md).
