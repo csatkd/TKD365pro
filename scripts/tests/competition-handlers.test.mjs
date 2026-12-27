@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 
 let client;
-mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
-  namedExports: { createClient: async () => client },
-});
+// Factory seam instead of `mock.module` (unsupported by the tsx loader on Node 20).
+const { setSupabaseClientFactory } = await import("../../artifacts/api-server/src/legacy/supabaseServer.ts");
+setSupabaseClientFactory(async () => client);
 const { POST: federal } = await import("../../artifacts/api-server/src/legacy/routes/competition/compute-federal-rankings/route.ts");
 const { POST: transition } = await import("../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/route.ts");
 

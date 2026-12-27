@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 import pg from "pg";
 
 const apiRequire = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url));
@@ -17,30 +17,28 @@ const express = apiRequire("express");
 let db;
 let rpcCalls = 0;
 
-mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
-  exports: {
-    createClient: async () => ({
-      rpc: async (name, args) => {
-        rpcCalls++;
-        assert.equal(name, "confirm_staff_email_verification");
-        const client = await db.connect();
-        try {
-          await client.query("SET ROLE anon");
-          const { rows } = await client.query(
-            "SELECT public.confirm_staff_email_verification($1, $2) AS outcome",
-            [args.p_staff_id, args.p_token],
-          );
-          return { data: rows[0].outcome, error: null };
-        } catch (error) {
-          return { data: null, error };
-        } finally {
-          await client.query("RESET ROLE");
-          client.release();
-        }
-      },
-    }),
+// Factory seam instead of `mock.module` (unsupported by the tsx loader on Node 20).
+const { setSupabaseClientFactory } = await import("../../artifacts/api-server/src/legacy/supabaseServer.ts");
+setSupabaseClientFactory(async () => ({
+  rpc: async (name, args) => {
+    rpcCalls++;
+    assert.equal(name, "confirm_staff_email_verification");
+    const client = await db.connect();
+    try {
+      await client.query("SET ROLE anon");
+      const { rows } = await client.query(
+        "SELECT public.confirm_staff_email_verification($1, $2) AS outcome",
+        [args.p_staff_id, args.p_token],
+      );
+      return { data: rows[0].outcome, error: null };
+    } catch (error) {
+      return { data: null, error };
+    } finally {
+      await client.query("RESET ROLE");
+      client.release();
+    }
   },
-});
+}));
 
 const { createLegacyRouter } = await import("../../artifacts/api-server/src/legacy/router.ts");
 

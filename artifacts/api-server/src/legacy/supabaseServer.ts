@@ -13,10 +13,14 @@ function isSupabaseJwt(token: string | null | undefined): token is string {
 }
 
 /**
- * Server-side Supabase client acting as the signed-in user of the current request.
- * Reads the auth cookies (or the x-sb-token / Bearer JWT headers).
+ * Indirection point for the server-side Supabase client factory.
+ * Tests can swap the implementation without relying on module mocking
+ * (`--experimental-test-module-mocks` requires Node >= 22.3 and breaks
+ * under loaders such as tsx). Production keeps the default factory below.
  */
-export async function createClient(explicitBearerToken?: string | null) {
+export type SupabaseClientFactory = (explicitBearerToken?: string | null) => Promise<any>;
+
+async function defaultCreateClient(explicitBearerToken?: string | null) {
   const url = process.env.SUPABASE_URL;
   const anonKey = process.env.SUPABASE_ANON_KEY;
   if (!url || !anonKey) {
@@ -52,4 +56,23 @@ export async function createClient(explicitBearerToken?: string | null) {
       },
     },
   });
+}
+
+let clientFactory: SupabaseClientFactory = defaultCreateClient;
+
+/**
+ * Server-side Supabase client acting as the signed-in user of the current request.
+ * Reads the auth cookies (or the x-sb-token / Bearer JWT headers).
+ */
+export async function createClient(explicitBearerToken?: string | null) {
+  return clientFactory(explicitBearerToken);
+}
+
+/** Replace the client factory (tests only); returns a restore function. */
+export function setSupabaseClientFactory(factory: SupabaseClientFactory | null): () => void {
+  const previous = clientFactory;
+  clientFactory = factory ?? defaultCreateClient;
+  return () => {
+    clientFactory = previous;
+  };
 }

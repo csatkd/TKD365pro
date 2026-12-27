@@ -21,48 +21,48 @@ let authState = {
 };
 const clientCreations = [];
 
-mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
-  exports: {
-    createClient: async (explicitBearerToken) => {
-      clientCreations.push(explicitBearerToken ?? null);
-      const user = explicitBearerToken ? authState.bearerUser : authState.cookieUser;
+// The server module exposes an explicit factory seam instead of relying on
+// `--experimental-test-module-mocks`, which requires Node >= 22.3 and does not
+// compose with the tsx loader used to run this suite.
+const [{ setSupabaseClientFactory }, { enforceRoutePolicy, resolvePolicy }, { legacyRoutes }, { createLegacyRouter }] =
+  await Promise.all([
+    import("../../artifacts/api-server/src/legacy/supabaseServer.ts"),
+    import("../../artifacts/api-server/src/legacy/routeAuth.ts"),
+    import("../../artifacts/api-server/src/legacy/routeTable.ts"),
+    import("../../artifacts/api-server/src/legacy/router.ts"),
+  ]);
+
+setSupabaseClientFactory(async (explicitBearerToken) => {
+  clientCreations.push(explicitBearerToken ?? null);
+  const user = explicitBearerToken ? authState.bearerUser : authState.cookieUser;
+  return {
+    auth: {
+      getUser: async () => ({
+        data: { user },
+        error: user ? null : { message: "No test session" },
+      }),
+    },
+    from(table) {
+      assert.equal(table, "user_profiles");
       return {
-        auth: {
-          getUser: async () => ({
-            data: { user },
-            error: user ? null : { message: "No test session" },
-          }),
-        },
-        from(table) {
-          assert.equal(table, "user_profiles");
+        select() {
           return {
-            select() {
+            eq(column, userId) {
+              assert.equal(column, "id");
+              assert.equal(userId, user?.id);
               return {
-                eq(column, userId) {
-                  assert.equal(column, "id");
-                  assert.equal(userId, user?.id);
-                  return {
-                    maybeSingle: async () => ({
-                      data: authState.profile,
-                      error: authState.profileError,
-                    }),
-                  };
-                },
+                maybeSingle: async () => ({
+                  data: authState.profile,
+                  error: authState.profileError,
+                }),
               };
             },
           };
         },
       };
     },
-  },
+  };
 });
-
-const [{ enforceRoutePolicy, resolvePolicy }, { legacyRoutes }, { createLegacyRouter }] =
-  await Promise.all([
-    import("../../artifacts/api-server/src/legacy/routeAuth.ts"),
-    import("../../artifacts/api-server/src/legacy/routeTable.ts"),
-    import("../../artifacts/api-server/src/legacy/router.ts"),
-  ]);
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const ACCESS_POLICIES = new Set([
