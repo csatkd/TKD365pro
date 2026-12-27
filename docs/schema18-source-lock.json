@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "counts": {
+    ".migration-backup/supabase/migrations": 263,
+    "supabase/fixes": 65
+  },
+  "digest": "cfd3b072e5fb04e0563641d24ab42952bacd41a6a2c6c66aa34b4da5d2edc290"
+}

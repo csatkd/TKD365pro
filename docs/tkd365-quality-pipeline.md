@@ -91,3 +91,11 @@ La recette autonome inclut la simulation de deux postes tatami et les tests du r
 
 ### Phase 17
 La recette de livraison vérifie aussi le routage web/API sur une origine de test, les en-têtes, le cache, un asset réel, les codes 404 et la coupure puis relance du processus API, sans connexion à une base réelle. Les exemples cPanel/VPS restent à configurer et vérifier sur l'hôte autorisé. Voir [la recette d'hébergement](phase17-hosting-rehearsal.md).
+
+### Phase 18 — sources SQL et socle relationnel isolé
+
+Le mode complet vérifie l'inventaire SHA-256 des 328 sources SQL historiques et
+exécute une proposition relationnelle limitée à 17 tables dans un PostgreSQL
+jetable avec RLS forcée et aucun accès client. Voir
+[le périmètre et les limites](phase18-schema-bootstrap.md). Aucun SQL
+historique n'est rejoué, aucune base Supabase n'est contactée.
