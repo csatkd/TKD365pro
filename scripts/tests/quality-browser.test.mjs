@@ -163,3 +163,43 @@ test('malformed call source displays unverified queue, never a confirmed call',{
     await noHorizontalOverflow(page);
   });
 });
+
+test('network interruption hides actionable projection; reconnection requires a new server read',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:390,height:844},session:true},async(page,reads)=>{
+    await page.goto(appUrl+'/competition-command-center');
+    const search=page.getByRole('textbox',{name:'Rechercher un athlète ou une catégorie'});
+    await search.waitFor();
+    const previous=reads.filter(t=>t==='tatami_match_slots').length;
+    await page.context().setOffline(true);
+    await page.getByText('Connexion interrompue : dernier relevé conservé.',{exact:false}).first().waitFor();
+    await search.waitFor({state:'detached'});
+    await page.context().setOffline(false);
+    await search.waitFor();
+    assert.ok(reads.filter(t=>t==='tatami_match_slots').length>previous,'projection needs a new server read');
+    await noHorizontalOverflow(page);
+  });
+});
+
+test('a second document queues an action; the command center suspends projections and requires reread',{timeout:90000},async()=>{
+  await withFixture({viewport:{width:1440,height:900},session:true},async(page,reads)=>{
+    await page.goto(appUrl+'/competition-command-center');
+    const search=page.getByRole('textbox',{name:'Rechercher un athlète ou une catégorie'});
+    await search.waitFor();
+    const secondary=await page.context().newPage();
+    try {
+      await secondary.goto(appUrl+'/__phase8-fixture-tab.txt');
+      const key='tkd365-offline-score-v2:'+encodeURIComponent(user.id)+':queue';
+      await secondary.evaluate(({key,owner,competition})=>localStorage.setItem(key,JSON.stringify([{id:'tab-local',userId:owner,competitionId:competition,kind:'kyorugi',pairingId:'pairing-fixture',attempts:0,payload:{},createdAt:new Date().toISOString(),status:'pending'}])),{key,owner:user.id,competition:compId});
+      await search.waitFor({state:'detached'});
+      const previous=reads.filter(t=>t==='tatami_match_slots').length;
+      await secondary.evaluate(key=>localStorage.removeItem(key),key);
+      await page.getByText(/Files locales lisibles|Aucune action locale ouverte détectée/).first().waitFor();
+      if(!await search.count()) {
+        const refresh=page.getByRole('button',{name:'Actualiser',exact:true}).first();
+        if(await refresh.isEnabled())await refresh.click();
+      }
+      await search.waitFor();
+      assert.ok(reads.filter(t=>t==='tatami_match_slots').length>previous);
+    } finally {await secondary.close();}
+  });
+});

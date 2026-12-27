@@ -2,7 +2,7 @@
 // database check may be added to this plan.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization',
+  'competition-command-center', 'competition-assistant', 'competition-release-integrity', 'competition-optimization', 'competition-operational',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 

@@ -115,7 +115,7 @@ export default function CompetitionCommandCenter() {
   const selected = competitions.find(c => selection?.ownerId === ownerId && c.id === selection?.id) ?? competitions[0];
   const scope = ownerId && selected ? { ownerId, competitionId: selected.id } : null;
   const localIntegrity = useCompetitionLocalIntegrity(scope);
-  const { snapshot, online, realtime, refreshing, refresh } = useCompetitionCommandData(scope);
+  const { snapshot, online, realtime, refreshing, readWarning, refresh } = useCompetitionCommandData(scope);
   const integrityVerdict = competitionIntegrityVerdict(scope, localIntegrity, snapshot?.readStartedAt);
   const sessions = data(snapshot?.sessions);
   const slots = data(snapshot?.slots);
@@ -165,7 +165,7 @@ export default function CompetitionCommandCenter() {
         <>
           <div role="status" className="text-xs text-slate-300 flex flex-wrap gap-2 items-center">
             <Clock size={14} /> {snapshot ? 'Dernier relevé : ' + localTime(snapshot.observedAt, true) + ' (Abidjan)' : 'En attente de la première lecture'}
-            {!online && <span className="text-amber-300">· État conservé non actualisé ; ne pas l'utiliser comme score officiel.</span>}
+            {(!online || readWarning) && <span className="text-amber-300">· {readWarning || "État conservé non actualisé."} Ne pas l’utiliser comme score officiel.</span>}
             {refreshing && <span>· Actualisation en cours</span>}
             <span className="text-slate-400">· Lecture seule · Vérification périodique toutes les 30 s</span>
           </div>
@@ -192,8 +192,8 @@ export default function CompetitionCommandCenter() {
             <Link href="/offline" className="text-sm font-semibold text-orange-300">Centre hors ligne <ArrowUpRight size={13} className="inline" /></Link>
           </div>
           <CompetitionAssistantPanel key={scope.ownerId + ':' + scope.competitionId}
-            snapshot={integrityVerdict === 'ready' ? snapshot : null} competitionName={selected?.name ?? ''} online={online} refreshing={refreshing}
-            integrityBlockedReason={integrityVerdict !== 'ready' ? integrityMessage(integrityVerdict, localIntegrity) : ''} />
+            snapshot={integrityVerdict === 'ready' && !readWarning ? snapshot : null} competitionName={selected?.name ?? ''} online={online} refreshing={refreshing}
+            integrityBlockedReason={readWarning || (integrityVerdict !== 'ready' ? integrityMessage(integrityVerdict, localIntegrity) : '')} />
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
             <section className="space-y-4 min-w-0">
               <div className="flex flex-wrap items-center gap-2 justify-between">
