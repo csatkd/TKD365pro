@@ -87,3 +87,6 @@ La base et le Storage de production nécessiteront leurs propres preuves, sauveg
 ## Intégration Git
 
 Au lancement de cette phase, #22 (phase 15, consolidation sur main) était ouverte et tous ses tests précédents étaient verts. La nouvelle branche prend cette révision comme base pour ne perdre aucun changement. Si #22 est encore ouverte, la PR de phase 16 cible sa branche ; ne pas fusionner vers une branche intermédiaire en oubliant main. Après intégration de #22 dans main, vérifier l'arbre et retargeter la nouvelle PR si elle est encore ouverte avant validation. Aucun merge automatique.
+
+## Extension Phase 17
+La [recette intégrée de même origine et les deux modèles d'hébergement](phase17-hosting-rehearsal.md) ajoutent les essais de panne/redémarrage de l'API sur boucle locale et une méthode d'inventaire du schéma de test en lecture seule. Les attestations réelles restent manuelles ; pas de GO automatique.
