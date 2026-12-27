@@ -74,7 +74,7 @@ export function inventoryConsumers(root,trackedPaths) {
   verifyLock(historical.lock,JSON.parse(readFileSync(join(root,'docs/schema18-source-lock.json'),'utf8')));
   const history=new Set(historical.entries.flatMap(e=>e.tables.map(normalize)));
   const views=new Set(historical.entries.flatMap(e=>e.views.map(normalize)));
-  const candidate=new Set(['scripts/security/schema-core-fixture.sql','scripts/security/schema-business-fixture.sql']
+  const candidate=new Set(['scripts/security/schema-core-fixture.sql','scripts/security/schema-business-fixture.sql','scripts/security/schema-completion-fixture.sql']
     .flatMap(path=>classifySql(readFileSync(join(root,path),'utf8')).tables.map(normalize)));
   const paths=sorted(new Set(trackedPaths.filter(isSource)));
   if(!paths.length)throw Error('Tracked application sources unavailable');
