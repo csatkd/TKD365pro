@@ -40,3 +40,45 @@ test('manual UI uses only the guarded webhook for mutations and avoids blind ret
   assert.match(save,/submissionUncertain/);
   assert.doesNotMatch(save,/\.insert\(|\.update\(|\.upsert\(/);
 });
+
+import { beginManualPssAttempt, finishManualPssAttempt, readManualPssAttempt, manualPssJournalKey } from '../../artifacts/tkd365pro/src/lib/manualPssJournal.ts';
+const id1='50000000-0000-0000-0000-000000000001',id2='50000000-0000-0000-0000-000000000002';
+const local=()=>{const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};};
+test('manual journal preserves a submitted score across a new read and prevents another send',()=>{
+  const storage=local(), payload=buildManualPssPayload(scope,target,{red_score:4,blue_score:6});
+  const saved=beginManualPssAttempt(storage,scope.owner,id1,{...payload,api_key:'secret',raw_payload:{secret:'secret'}});
+  assert.equal(saved.state,'pending');assert.deepEqual(readManualPssAttempt(storage,scope.owner),saved);
+  assert.throws(()=>beginManualPssAttempt(storage,scope.owner,id2,payload),/reste à vérifier/);
+  assert.equal(readManualPssAttempt(storage,'other-owner'),null);
+  assert.doesNotMatch(storage.getItem(manualPssJournalKey(scope.owner)),/secret|api_key|raw_payload/);
+});
+test('manual journal does not silently clear damaged, mismatched or superseded records',()=>{
+  const storage=local(), payload=buildManualPssPayload(scope,target,{});
+  storage.setItem(manualPssJournalKey(scope.owner),'broken');
+  assert.throws(()=>beginManualPssAttempt(storage,scope.owner,id1,payload),/illisible/);
+  assert.equal(storage.getItem(manualPssJournalKey(scope.owner)),'broken');
+  const clean=local();beginManualPssAttempt(clean,scope.owner,id1,payload);
+  assert.throws(()=>finishManualPssAttempt(clean,scope.owner,id2,'confirmed'),/a changé/);
+  assert.equal(readManualPssAttempt(clean,scope.owner).state,'pending');
+});
+test('manual journal retains reviewed evidence, without claiming prior score synced',()=>{
+  const storage=local(),payload=buildManualPssPayload(scope,target,{red_score:2});
+  beginManualPssAttempt(storage,scope.owner,id1,payload);
+  const reviewed=finishManualPssAttempt(storage,scope.owner,id1,'reviewed');
+  assert.equal(reviewed.state,'reviewed');assert.equal(readManualPssAttempt(storage,scope.owner).payload.red_score,2);
+  assert.equal(beginManualPssAttempt(storage,scope.owner,id2,payload).id,id2);
+});
+test('manual journal write failure prevents acquisition of a send marker',()=>{
+  const payload=buildManualPssPayload(scope,target,{});
+  assert.throws(()=>beginManualPssAttempt({getItem:()=>null,setItem(){throw Error('quota');}},scope.owner,id1,payload),/quota/);
+});
+test('manual UI persists before POST, times out without resending and keeps uncertain outcomes open',()=>{
+  const source=readFileSync(new URL('../../artifacts/tkd365pro/src/app/pss-interface/page.tsx',import.meta.url),'utf8');
+  const save=source.slice(source.indexOf('const saveManualFeed'),source.indexOf('const acknowledgeManualReview'));
+  assert.ok(save.indexOf('beginManualPssAttempt')<save.indexOf("fetch('/api/pss/webhook'"));
+  assert.match(save,/AbortSignal.timeout/);assert.match(save,/navigator.locks.request/);
+  assert.equal((save.match(/fetch\('\/api\/pss\/webhook'/g)||[]).length,1);
+  const review=source.slice(source.indexOf('const acknowledgeManualReview'),source.indexOf('const inputClass'));
+  assert.match(review,/finishManualPssAttempt.*'reviewed'/);
+  assert.doesNotMatch(review,/fetch\('\/api\/pss\/webhook'/);
+});

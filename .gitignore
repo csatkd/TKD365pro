@@ -53,3 +53,9 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Private local release work; never commit generated candidates or credentials.
+/quality-results/
+.env
+.env.*
+!.env.example

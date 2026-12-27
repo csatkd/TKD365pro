@@ -50,3 +50,6 @@ Objectifs **proposés** à valider avec le responsable : RTO applicatif 30 min, 
 - [ ] Validation explicite de l'autorité de publication.
 
 Sources : [cPanel Application Manager](https://docs.cpanel.net/cpanel/software/application-manager/), [Apache mod_rewrite](https://httpd.apache.org/docs/2.4/mod/mod_rewrite.html), [Supabase production checklist](https://supabase.com/docs/guides/deployment/going-into-prod), [sauvegardes](https://supabase.com/docs/guides/platform/backups), [clés API](https://supabase.com/docs/guides/api/api-keys).
+
+## Extension Phase 15
+La consolidation introduit une préparation locale de livraison avec preuve de recette complète pour la révision exacte, séparation web/API et vérification du dossier transféré contre le manifeste original. Voir [le dossier de livraison 2027](phase15-release-consolidation.md). La préproduction réelle et l'autorisation de publication restent obligatoires.

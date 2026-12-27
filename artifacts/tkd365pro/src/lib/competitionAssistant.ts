@@ -230,6 +230,33 @@ export function buildCompetitionAssistant(snapshot: CommandSnapshot, selectedBuf
   return result;
 }
 
+export type AssistantScenario = {
+  buffer: BufferMinutes;
+  projectedFinish: number;
+  shiftMinutes: number;
+  delayedAtLeast10: number;
+};
+
+/** Compare operational scenarios from the very same verified snapshot.
+ * Do not show overall projections when any tatami or open slot is unverified.
+ * Intervals are planning assumptions, not regulatory rest periods. */
+export function compareAssistantScenarios(snapshot: CommandSnapshot): AssistantScenario[] | null {
+  const baseline = buildCompetitionAssistant(snapshot, 0);
+  if (baseline.status !== 'forecast' || baseline.projectedFinish === null) return null;
+  const scenarios: AssistantScenario[] = [];
+  for (const buffer of BUFFER_OPTIONS) {
+    const model = buffer === 0 ? baseline : buildCompetitionAssistant(snapshot, buffer);
+    if (model.status !== 'forecast' || model.projectedFinish === null
+      || model.forecasts.length !== baseline.forecasts.length) return null;
+    scenarios.push({
+      buffer, projectedFinish: model.projectedFinish,
+      shiftMinutes: Math.ceil((model.projectedFinish - baseline.projectedFinish) / 60000),
+      delayedAtLeast10: model.forecasts.filter(p => p.estimatedAt - p.scheduledAt >= 10 * 60000).length,
+    });
+  }
+  return scenarios;
+}
+
 export function assistantDateTime(timestamp: number | null) {
   if (timestamp === null || !Number.isFinite(timestamp)) return '—';
   return new Intl.DateTimeFormat('fr-CI', {

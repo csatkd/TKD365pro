@@ -40,7 +40,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:federal-reporting": "tsx --test ./tests/federal-reporting.test.mjs",
     "test:media-library": "tsx --test ./tests/media-library.test.mjs",
-    "test:competition-release": "node --import ./tests/register-release-ts-resolver.mjs --test ./tests/competition-offline-storage.test.mjs ./tests/tatami-offline-queue.test.mjs ./tests/competition-precompetition-anomalies.test.mjs ./tests/competition-command-center.test.mjs ./tests/competition-assistant.test.mjs ./tests/competition-release-integrity.test.mjs ./tests/competition-optimization.test.mjs ./tests/competition-operational.test.mjs ./tests/competition-role-matrix.test.mjs",
+    "test:competition-release": "node --import ./tests/register-release-ts-resolver.mjs --test ./tests/competition-offline-storage.test.mjs ./tests/tatami-offline-queue.test.mjs ./tests/competition-precompetition-anomalies.test.mjs ./tests/competition-command-center.test.mjs ./tests/competition-supervision.test.mjs ./tests/competition-assistant.test.mjs ./tests/paid-ai-removal.test.mjs ./tests/competition-release-integrity.test.mjs ./tests/competition-optimization.test.mjs ./tests/competition-operational.test.mjs ./tests/competition-role-matrix.test.mjs",
     "test:ui-route-access": "tsx --test ./tests/ui-route-access.test.mjs"
   },
   "devDependencies": {

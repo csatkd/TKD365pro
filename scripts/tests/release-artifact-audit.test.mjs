@@ -90,3 +90,13 @@ test('missing direct JS and wrong fixture config fail closed',async t=>{
   assert.ok(r.findings.includes('FIXTURE_ENV_MISMATCH'));
   assert.ok(r.findings.includes('web:MISSING_REFERENCED_ASSET'));
 });
+
+test('retired paid AI references fail the build audit in both web and API artifacts',async t=>{
+  const fixture=await example(t);
+  await writeFile(path.join(fixture.webDir,'assets/old.js'), 'fetch("/api/ai/chat-completion")');
+  await writeFile(path.join(fixture.apiDir,'old.mjs'), 'fetch("https://api.anthropic.com/v1/messages")');
+  const r=await auditArtifacts(fixture);
+  assert.equal(r.status,'failed');
+  assert.ok(r.findings.includes('web:RETIRED_PAID_AI_REFERENCE'));
+  assert.ok(r.findings.includes('api:RETIRED_PAID_AI_REFERENCE'));
+});

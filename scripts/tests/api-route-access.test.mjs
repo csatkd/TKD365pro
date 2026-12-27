@@ -116,7 +116,6 @@ const ALLOWED_ROLES_BY_POLICY = {
 // Update an entry only when the access change is intentional.
 const EXPECTED_ROUTE_POLICIES = {
   "POST /auth/password-recovery": "public",
-  "POST /ai/chat-completion": "authenticated",
   "POST /bracket/validate-result": "staff_or_referee",
   "POST /coach/send-renewal-reminder": "staff_or_coach",
   "POST /competition/auto-advance-bracket": "score_entry",
@@ -273,6 +272,21 @@ test("API route policies reject unauthorized roles and allow authorized access",
       headers,
       ...(body !== undefined ? { body } : {}),
     });
+
+  await t.test("retired paid AI endpoint cannot execute a handler, including with a session", async () => {
+    assert.equal(legacyRoutes.some(route => route.path === "/ai/chat-completion"), false);
+    const route = { path: "/ai/chat-completion" };
+    const headers = { "content-type": "application/json" };
+    const payload = JSON.stringify({ provider: "ANTHROPIC", model: "synthetic", messages: [{ role: "user", content: "fixture" }] });
+    const callsBefore = handlerCallCount;
+    setIdentity();
+    assert.equal((await requestRoute(route, "POST", headers, payload)).status, 404);
+    const user = { id: "test-user" };
+    setIdentity({ user, profile: { id: user.id, role: "federation", is_active: true } });
+    assert.equal((await requestRoute(route, "POST", headers, payload)).status, 404);
+    assert.equal(handlerCallCount, callsBefore, "no legacy handler can execute on the retired route");
+    setIdentity();
+  });
 
   await t.test("every route file on disk is uniquely registered in routeTable.ts", () => {
     const diskPaths = discoverDiskRoutePaths();

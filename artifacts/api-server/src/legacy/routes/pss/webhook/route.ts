@@ -24,9 +24,10 @@ export async function GET() {
     status: 'ok', endpoint: '/api/pss/webhook', method: 'POST',
     description: 'Competition-scoped PSS live scoring webhook',
     payload_schema: {
+      event_id: 'optional UUID for transactional v2, requires verified version and installed RPC; no legacy fallback',
       competition_id: 'string (UUID, required)', tatami_number: 'positive integer (required)',
       match_id: 'string (UUID of current match, required for active score)',
-      expected_session_version: 'string (exact session updated_at, required for manual active score; optional for hardware)',
+      expected_session_version: 'string (exact session updated_at, required for active manual and every event_id; optional for legacy hardware)',
       pss_source: '"daedo" | "kpnp" | "manual" (default daedo)',
       red_score: 'nonnegative integer (required)', blue_score: 'nonnegative integer (required)',
       red_gam_jeom: 'nonnegative integer (required)', blue_gam_jeom: 'nonnegative integer (required)',
@@ -38,6 +39,7 @@ export async function GET() {
       scope: 'Specify the competition UUID, unique tatami session, current match UUID and exact round. A stale version is rejected or reported as unconfirmed.',
       synchronization: 'Check synchronized in the response; false means no confirmed scoreboard update.',
       privacy: 'Only validated scoring fields are recorded; arbitrary raw_payload is discarded.',
+      transactional: 'Opt in with a unique event_id and exact current version. A replay with identical data reports the historical application, not the current scoreboard. Never resubmit with a new ID after uncertainty.',
     },
   });
 }
