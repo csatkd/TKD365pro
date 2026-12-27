@@ -9,7 +9,7 @@ const sort = values => [...values].sort();
 // quoted literals; inspect dollar bodies separately, since these may be
 // procedural code OR ordinary string payloads. Never execute any source.
 function scan(sql, depth=0) {
-  let i=0, code='', bodies=[], opaque=false;
+  let i=0, code='', bodies=[], literals=[], opaque=false;
   const mask = end => { code += sql.slice(i,end).replace(/[^\n]/g,' '); i=end; };
   while(i<sql.length) {
     if(sql.startsWith('--',i)) { let end=sql.indexOf('\n',i); mask(end<0?sql.length:end); continue; }
@@ -32,6 +32,7 @@ function scan(sql, depth=0) {
         end++;
       }
       if(!closed)opaque=true;
+      if(closed && q==="'")literals.push({offset:i,value:sql.slice(i+1,end-1).replace(/''/g,"'")});
       // Preserve double-quoted identifiers only when simple identifier syntax.
       if(q==='"' && /^"[a-z_][a-z0-9_]*"$/i.test(sql.slice(i,end))) {code+=sql.slice(i,end);i=end;}
       else mask(Math.min(end,sql.length));
@@ -46,7 +47,7 @@ function scan(sql, depth=0) {
     }
     code+=sql[i++];
   }
-  return {sql,code,bodies,opaque};
+  return {sql,code,bodies,literals,opaque};
 }
 const risks = {
   destructive:/\b(?:DROP|TRUNCATE|DELETE\s+FROM)\b/i,
@@ -120,4 +121,42 @@ export function inventory(root) {
 }
 export function verifyLock(actual, expected) {
   if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Historical SQL inventory changed; review source and explicitly refresh the lock.');
+}
+
+// Lexical service evidence: routine names, declaration security clauses,
+// explicit EXECUTE grants/revokes, and references to known bucket literals.
+// Not effective privileges, signatures, ordering, public status or a policy audit.
+export function classifyServiceSql(sql,bucketNames) {
+  const routines=new Map(), buckets=new Map(), wanted=new Set(bucketNames);
+  const add=(map,name,marker)=>{
+    if(!map.has(name))map.set(name,new Set());
+    map.get(name).add(marker);
+  };
+  const endOfStatement=(code,start)=>{const end=code.indexOf(';',start);return end<0?code.length:end;};
+  const visit=node=>{
+    for(const m of node.code.matchAll(new RegExp('\\bCREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:FUNCTION|PROCEDURE)\\s+('+objectName+')\\s*\\(','gi'))) {
+      const name=normalized(m[1]);
+      const header=node.code.slice(m.index,endOfStatement(node.code,m.index));
+      add(routines,name,'declaration-candidate');
+      if(/\bSECURITY\s+DEFINER\b/i.test(header))add(routines,name,'declared-security-definer');
+      if(/\bSECURITY\s+INVOKER\b/i.test(header))add(routines,name,'declared-security-invoker');
+    }
+    for(const m of node.code.matchAll(new RegExp('\\b(GRANT|REVOKE)\\s+EXECUTE\\s+ON\\s+(?:FUNCTION|PROCEDURE)\\s+('+objectName+')\\s*\\(','gi')))
+      add(routines,normalized(m[2]),m[1].toLowerCase()+'-execute-candidate');
+    for(const m of node.code.matchAll(/\bINSERT\s+INTO\s+(?:"storage"|storage)\s*\.\s*(?:"buckets"|buckets)(?=\s|\(|$)/gi)) {
+      const end=endOfStatement(node.code,m.index);
+      for(const lit of node.literals)if(lit.offset>=m.index && lit.offset<end && wanted.has(lit.value))
+        add(buckets,lit.value,'bucket-insert-candidate');
+    }
+    for(const m of node.code.matchAll(/\b(?:CREATE|ALTER)\s+POLICY\b/gi)) {
+      const end=endOfStatement(node.code,m.index), clause=node.code.slice(m.index,end);
+      if(!/\bON\s+(?:"storage"|storage)\s*\.\s*(?:"objects"|objects)(?=\s|$)/i.test(clause))continue;
+      for(const lit of node.literals)if(lit.offset>=m.index && lit.offset<end && wanted.has(lit.value))
+        add(buckets,lit.value,'storage-policy-literal-candidate');
+    }
+    for(const body of node.bodies)visit(body);
+  };
+  visit(scan(sql));
+  const list=map=>sort(map.keys()).map(name=>({name,markers:sort(map.get(name))}));
+  return {routines:list(routines),buckets:list(buckets)};
 }

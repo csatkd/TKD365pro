@@ -59,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           guard="--import=$PWD/scripts/quality/guard-local-network.mjs"
-          for script in scripts/release/run-schema-inventory.mjs scripts/security/run-schema-core-fixture.mjs scripts/release/run-schema-consumer-inventory.mjs scripts/security/run-schema-business-fixture.mjs; do
+          for script in scripts/release/run-schema-inventory.mjs scripts/security/run-schema-core-fixture.mjs scripts/release/run-schema-consumer-inventory.mjs scripts/security/run-schema-business-fixture.mjs scripts/release/run-schema-service-inventory.mjs scripts/security/run-schema-completion-fixture.mjs; do
             env -i PATH="$PATH" HOME="$RUNNER_TEMP" CI=true LANG=C LC_ALL=C NODE_OPTIONS="$guard" node "$script"
           done
       - uses: actions/upload-artifact@v4
