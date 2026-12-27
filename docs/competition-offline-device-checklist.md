@@ -72,3 +72,13 @@ Exécuter avant les essais physiques :
 pnpm --filter @workspace/scripts run test:competition-offline
 ```
 
+
+### F. Centre de préparation terrain (/offline)
+
+1. Créer des actions fictives dans chacun des parcours hors ligne et ouvrir `/offline` avec le même compte. Vérifier les compteurs, le nombre de compétitions concernées et la date de l’action ouverte la plus ancienne.
+2. Vérifier le filtre « À traiter uniquement » : les files illisibles, conflits, échecs et actions en cours restent visibles; les files vides sont masquées.
+3. Ouvrir le centre dans un deuxième onglet du même profil de test. Modifier une file depuis le premier onglet; le centre doit se réactualiser. Vérifier aussi le bouton d’actualisation.
+4. Se déconnecter et se connecter avec un deuxième compte de test. Les compteurs du premier compte ne doivent jamais apparaître pour le second.
+5. Vérifier qu’une file illisible est signalée comme inconnue, pas comme un zéro; le total des files lisibles reste partiel. Cette situation est simulée par les tests automatisés : ne pas corrompre un profil réel.
+
+Les cinq clés de stockage existantes et le format des actions sont conservés. La validation refuse une file entière contenant une entrée invalide ou appartenant à un autre compte, sans la filtrer ni l’écraser. Cette protection ne répare pas les données corrompues : conserver le profil de test et remonter le problème à l’administrateur. Le centre ne déclenche ni synchronisation ni écriture Supabase, et n’autorise pas le démarrage d’une compétition.

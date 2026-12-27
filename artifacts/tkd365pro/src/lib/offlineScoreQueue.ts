@@ -1,3 +1,5 @@
+import { offlineQueueKey, parseAccountOfflineQueue } from './offlineQueueIntegrity';
+
 export type OfflineActionStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict' | 'archived';
 
 export interface QueuedScore {
@@ -66,21 +68,13 @@ const LEGACY_PAIRINGS_PREFIX = 'tkd365-pairings-cache-v1:';
 const LEGACY_COMPETITIONS_KEY = 'tkd365-competitions-cache-v1';
 const MAX_CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-const QUEUE_STATUSES = new Set<OfflineActionStatus>([
-  'pending',
-  'syncing',
-  'synced',
-  'failed',
-  'conflict',
-  'archived',
-]);
 
 function accountPrefix(userId: string): string {
   return `${STORAGE_PREFIX}${encodeURIComponent(userId)}:`;
 }
 
 function queueKey(userId: string): string {
-  return `${accountPrefix(userId)}queue`;
+  return offlineQueueKey('scoreActions', userId);
 }
 
 function pairingsKey(userId: string, competitionId: string, discipline: string): string {
@@ -126,36 +120,23 @@ export function getQueue(userId: string): QueuedScore[] {
   } catch {
     throw new Error('La file locale de scores est inaccessible; les actions ne sont pas supprimées.');
   }
-  if (!raw) return [];
-  let queue: QueuedScore[];
   try {
-    const parsed = JSON.parse(raw);
-    if (
-      !Array.isArray(parsed)
-      || parsed.some((item) =>
-        !item
-        || typeof item !== 'object'
-        || Array.isArray(item)
-        || item.userId !== userId
-        || typeof item.id !== 'string'
-        || !['kyorugi', 'poomsae', 'casse'].includes(item.kind)
-        || typeof item.competitionId !== 'string'
-        || !(item.pairingId === null || typeof item.pairingId === 'string')
-        || !QUEUE_STATUSES.has(item.status)
-        || !Number.isFinite(item.attempts)
-        || !('payload' in item)
-      )
-    ) throw new Error('invalid queue');
-    queue = parsed as QueuedScore[];
+    return parseAccountOfflineQueue<QueuedScore>(raw, userId, 'scoreActions');
   } catch {
     throw new Error('La file locale de scores est illisible; elle est conservée sur cet appareil.');
   }
-  return queue;
 }
 
 function saveQueue(userId: string, queue: QueuedScore[]): void {
   if (!userId || queue.some((item) => item.userId !== userId)) {
     throw new Error('La file contient une action associée à un autre compte.');
+  }
+  // Validate the whole existing file and proposed replacement before writing.
+  getQueue(userId);
+  try {
+    parseAccountOfflineQueue(JSON.stringify(queue), userId, 'scoreActions');
+  } catch {
+    throw new Error('La nouvelle file locale de scores est invalide; la file existante est conservée.');
   }
   setStored(queueKey(userId), queue);
 }
