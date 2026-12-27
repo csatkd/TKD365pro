@@ -43,3 +43,7 @@ Le mode rapide est autonome. Le mode complet installe des dépendances et Chromi
 ### Publication
 
 Même si le verdict automatique est positif, la validation humaine (droits réels, intégrité des données, exploitation et procédure de restauration de phase 5) et l'accord explicite de publication restent nécessaires. Les PR anciennes n'ont pas à être fusionnées indépendamment en plus de la consolidation #9. La phase 6 est empilée sur #9 : valider et intégrer la consolidation puis retargeter/actualiser cette PR vers main, sans écraser d'autres développements. Ne jamais lancer le workflow SQL existant comme contrôle qualité.
+
+### Premier passage GitHub Actions
+
+Le job rapide a réussi. Le premier job complet s'est arrêté sur `ERR_PNPM_IGNORED_BUILDS` (core-js et esbuild), les valeurs `allowBuilds` étant des chaînes indéterminées dans le dépôt. Correction limitée : refus du script optionnel de core-js, autorisation d'esbuild déjà présent dans la liste historique `onlyBuiltDependencies`. Le lockfile, la contrainte d'âge minimum des nouvelles dépendances et les autres contrôles sont conservés. Le nouveau passage doit confirmer l'installation figée avant les contrôles suivants.

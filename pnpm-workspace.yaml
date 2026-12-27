@@ -5,8 +5,10 @@ packages:
   - scripts
 
 allowBuilds:
-  core-js: set this to true or false
-  esbuild: set this to true or false
+  # Keep lifecycle scripts denied by default. core-js does not need its optional postinstall.
+  core-js: false
+  # esbuild already appears in onlyBuiltDependencies and requires its binary installer.
+  esbuild: true
 
 autoInstallPeers: false
 
