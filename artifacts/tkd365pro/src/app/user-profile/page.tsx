@@ -1,4 +1,6 @@
 'use client';
+import { documentLocator } from '@/lib/privateDocuments';
+import { validateDocumentFile } from '@/lib/privateDocumentReference';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import EntityVisual, { getEntityVisualKind } from '@/components/EntityVisual';
@@ -185,25 +187,20 @@ export default function UserProfilePage() {
       return;
     }
 
-    // Local preview
-    const reader = new FileReader();
-    reader.onload = (ev) => setAvatarPreview(ev.target?.result as string);
-    reader.readAsDataURL(file);
-
     setUploadingAvatar(true);
     try {
       const supabase = createClient();
-      const ext = file.name.split('.').pop();
+      if (!navigator.onLine) throw new Error('Connexion Internet requise pour le dépôt.');
+      const ext = await validateDocumentFile(file, 'photo');
       const path = `avatars/${profile.id}.${ext}`;
 
       const { error: uploadErr } = await supabase.storage
         .from('id-photos')
-        .upload(path, file, { upsert: true, cacheControl: '3600' });
+        .upload(path, file, { upsert: true, cacheControl: '0' });
 
       if (uploadErr) throw uploadErr;
 
-      const { data: urlData } = supabase.storage.from('id-photos').getPublicUrl(path);
-      const publicUrl = urlData?.publicUrl || '';
+      const publicUrl = documentLocator('id-photos', path);
 
       const { error: updateErr } = await supabase
         .from('user_profiles')

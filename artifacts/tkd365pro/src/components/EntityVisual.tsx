@@ -1,3 +1,4 @@
+import { usePrivateImageUrl } from '@/hooks/usePrivateImageUrl';
 import { useEffect, useState } from 'react';
 import { Award, Building2, GraduationCap, Shield, ShieldCheck, UserRound } from 'lucide-react';
 
@@ -49,21 +50,23 @@ export default function EntityVisual({
   shape = kind === 'club' || kind === 'league' || kind === 'federation' ? 'square' : 'circle',
   fit = kind === 'club' || kind === 'league' || kind === 'federation' ? 'contain' : 'cover',
 }: EntityVisualProps) {
+  const resolvedImage = usePrivateImageUrl(imageUrl);
   const [imageFailed, setImageFailed] = useState(false);
   const visual = VISUALS[kind];
   const initials = initialsFromName(name);
 
-  useEffect(() => setImageFailed(false), [imageUrl]);
+  useEffect(() => setImageFailed(false), [resolvedImage]);
 
   return (
     <div
       role="img"
-      aria-label={imageUrl && !imageFailed ? `Image de ${visual.label} : ${name}` : `Visuel automatique de ${visual.label}${name ? ` : ${name}` : ''}`}
+      aria-label={resolvedImage && !imageFailed ? `Image de ${visual.label} : ${name}` : `Visuel automatique de ${visual.label}${name ? ` : ${name}` : ''}`}
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br ${visual.colors} text-white ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'} ${className}`}
     >
-      {imageUrl && !imageFailed ? (
+      {resolvedImage && !imageFailed ? (
         <img
-          src={imageUrl}
+          src={resolvedImage}
+          referrerPolicy="no-referrer"
           alt=""
           aria-hidden="true"
           loading="lazy"

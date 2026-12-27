@@ -1,4 +1,7 @@
 'use client';
+import PrivateDocumentButton from '@/components/PrivateDocumentButton';
+import { documentLocator } from '@/lib/privateDocuments';
+import { validateDocumentFile } from '@/lib/privateDocumentReference';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -153,19 +156,28 @@ export default function ClubDocumentsPage() {
 
     if (selectedFile) {
       setUploading(true);
-      const ext = selectedFile.name.split('.').pop();
+      let ext: string;
+      try {
+        if (!user?.id) throw new Error('Session requise.');
+        if (!navigator.onLine) throw new Error('Connexion Internet requise pour le dépôt.');
+        ext = await validateDocumentFile(selectedFile, 'club');
+      } catch (err) {
+        toastError(err instanceof Error ? err.message : 'Fichier non autorisé');
+        setSaving(false);
+        setUploading(false);
+        return;
+      }
       const path = `club-docs/${user?.id}/${Date.now()}.${ext}`;
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('club-registration-docs')
-        .upload(path, selectedFile, { upsert: true });
+        .upload(path, selectedFile, { upsert: false, cacheControl: '0' });
       if (uploadError) {
         toastError('Erreur lors de l\'upload du fichier');
         setSaving(false);
         setUploading(false);
         return;
       }
-      const { data: urlData } = supabase.storage.from('club-registration-docs').getPublicUrl(path);
-      fileUrl = urlData?.publicUrl || null;
+      fileUrl = documentLocator('club-registration-docs', path);
       fileName = selectedFile.name;
       fileSizeBytes = selectedFile.size;
       mimeType = selectedFile.type;
@@ -352,10 +364,10 @@ export default function ClubDocumentsPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
                           {doc.file_url && (
-                            <a href={doc.file_url} target="_blank" rel="noopener noreferrer"
-                              className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600 transition-colors" title="Télécharger">
+                            <PrivateDocumentButton value={doc.file_url} buckets={['club-registration-docs']} name={doc.file_name || doc.title}
+                              className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600 transition-colors">
                               <Download className="w-4 h-4" />
-                            </a>
+                            </PrivateDocumentButton>
                           )}
                           {isAllowed && (
                             <>

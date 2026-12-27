@@ -1,4 +1,7 @@
 'use client';
+import PrivateDocumentButton from '@/components/PrivateDocumentButton';
+import { documentLocator } from '@/lib/privateDocuments';
+import { validateDocumentFile } from '@/lib/privateDocumentReference';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -417,12 +420,12 @@ export default function AthleteProfilePage() {
     if (!selectedAthlete) return;
     setUploadingPhoto(true);
     try {
-      const ext = file.name.split('.').pop();
+      if (!navigator.onLine) throw new Error('Connexion Internet requise pour le dépôt.');
+      const ext = await validateDocumentFile(file, 'photo');
       const path = `athletes/${selectedAthlete.id}/profile.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, file, { upsert: true });
+      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, file, { upsert: true, cacheControl: '0' });
       if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('athlete-files').getPublicUrl(path);
-      const url = urlData.publicUrl;
+      const url = documentLocator('athlete-files', path);
       const { error: updateError } = await supabase.from('athletes').update({ profile_photo_url: url, profile_photo_path: path }).eq('id', selectedAthlete.id);
       if (updateError) throw updateError;
       setSelectedAthlete((prev) => prev ? { ...prev, profile_photo_url: url, profile_photo_path: path } : prev);
@@ -452,12 +455,12 @@ export default function AthleteProfilePage() {
     if (!selectedAthlete || !certFile || !certName.trim()) return;
     setUploadingCert(true);
     try {
-      const ext = certFile.name.split('.').pop();
+      if (!navigator.onLine) throw new Error('Connexion Internet requise pour le dépôt.');
+      const ext = await validateDocumentFile(certFile, 'certificate');
       const path = `athletes/${selectedAthlete.id}/certs/${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, certFile, { upsert: false });
+      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, certFile, { upsert: false, cacheControl: '0' });
       if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('athlete-files').getPublicUrl(path);
-      const url = urlData.publicUrl;
+      const url = documentLocator('athlete-files', path);
       const newEntry: CertificateEntry = { name: certName.trim(), path, url, uploaded_at: new Date().toISOString() };
       const updatedCerts = [...(selectedAthlete.certificate_urls || []), newEntry];
       const { error: updateError } = await supabase.from('athletes').update({ certificate_urls: updatedCerts }).eq('id', selectedAthlete.id);
@@ -1389,15 +1392,14 @@ export default function AthleteProfilePage() {
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
-                                  <a
-                                    href={cert.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                  <PrivateDocumentButton
+                                    value={cert.url}
+                                    buckets={['athlete-files']}
+                                    name={cert.name}
                                     className="p-1.5 text-navy-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
-                                    title="Voir le fichier"
                                   >
                                     <Download size={14} />
-                                  </a>
+                                  </PrivateDocumentButton>
                                   {canEdit && (
                                     <button
                                       onClick={() => deleteCertificate(cert)}
