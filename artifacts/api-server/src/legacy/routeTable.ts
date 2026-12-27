@@ -2,7 +2,6 @@
 // Each entry maps the path under /api to its module and required access policy.
 import type { RoutePolicy } from './routeAuth';
 import * as passwordRecovery from './routes/auth/password-recovery/route';
-import * as r0 from './routes/ai/chat-completion/route';
 import * as r1 from './routes/bracket/validate-result/route';
 import * as r2 from './routes/coach/send-renewal-reminder/route';
 import * as r3 from './routes/competition/auto-advance-bracket/route';
@@ -52,7 +51,6 @@ export interface LegacyRouteEntry {
 
 export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/auth/password-recovery', mod: passwordRecovery, policy: 'public' },
-  { path: '/ai/chat-completion', mod: r0, policy: 'authenticated' },
   { path: '/bracket/validate-result', mod: r1, policy: 'staff_or_referee' },
   { path: '/coach/send-renewal-reminder', mod: r2, policy: 'staff_or_coach' },
   { path: '/competition/auto-advance-bracket', mod: r3, policy: 'score_entry' },

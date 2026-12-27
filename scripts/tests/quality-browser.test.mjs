@@ -134,6 +134,9 @@ for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:144
       await search.fill('Athlète fictif A');
       await page.getByText(/Athlète fictif A\s*\/\s*Athlète fictif B/i).first().waitFor();
       await page.getByLabel('Intervalle entre les créneaux').selectOption('5');
+      const comparison=page.getByRole('region',{name:'Comparaison des scénarios'});
+      await comparison.waitFor();
+      await comparison.getByText('5 min · Sélectionné',{exact:true}).waitFor();
       await noHorizontalOverflow(page);
     });
   });
@@ -147,6 +150,7 @@ test('queued local score suspends assistant until cleared and reread',{timeout:9
     await page.evaluate(({key,owner,competition})=>localStorage.setItem(key,JSON.stringify([{id:'test-local',userId:owner,competitionId:competition,kind:'kyorugi',pairingId:'pairing-fixture',attempts:0,payload:{},createdAt:new Date().toISOString(),status:'pending'}])),{key,owner:user.id,competition:compId});
     await page.getByText(/1 action\(s\) locale\(s\) non résolue\(s\)/).first().waitFor();
     assert.equal(await search.count(),0);
+    assert.equal(await page.getByRole('region',{name:'Comparaison des scénarios'}).count(),0);
     await page.evaluate(key=>localStorage.removeItem(key),key);
     // Polling may already have performed the new read; if not, use Actualiser.
     await page.waitForFunction(()=>document.body.innerText.includes('Files locales lisibles')||document.querySelector('[aria-label="Rechercher un athlète ou une catégorie"]'));

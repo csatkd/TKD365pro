@@ -81,6 +81,11 @@ async function inventory(root,kind,findings,env,mode) {
       if(kind==='api'&&relative.split('/').some(p=>/^\.(?:env|git)/i.test(p)))findings.add('api:PRIVATE_FILE');
       const bytes=await readFile(full);
       files.set(relative,{path:relative,bytes:bytes.length,sha256:digest(bytes)});
+      if(/\.(?:js|mjs|cjs|html|json|map)$/i.test(relative)){
+        const value=bytes.toString('utf8');
+        if(/\/ai\/chat-completion|\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|PERPLEXITY_API_KEY)\b|api\.openai\.com|api\.anthropic\.com|api\.perplexity\.ai|generativelanguage\.googleapis\.com|@rocketnew\/llm-sdk/i.test(value))
+          findings.add(kind+':RETIRED_PAID_AI_REFERENCE');
+      }
       if(kind==='web'&&isText(relative)){
         const value=bytes.toString('utf8');
         for(const issue of textFindings(value))findings.add('web:'+issue);

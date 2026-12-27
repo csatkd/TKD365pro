@@ -5,7 +5,7 @@ import Link from '@/lib/next-compat/link';
 import type { CommandSnapshot } from '@/lib/competitionCommandCenter';
 import { inspectCompetitionLocalQueues } from '@/lib/offlineQueueIntegrity';
 import {
-  assistantBrief, assistantDateTime, assistantSnapshotFresh, buildCompetitionAssistant,
+  assistantBrief, assistantDateTime, assistantSnapshotFresh, buildCompetitionAssistant, compareAssistantScenarios,
   BUFFER_OPTIONS, type BufferMinutes,
 } from '@/lib/competitionAssistant';
 
@@ -30,6 +30,7 @@ export default function CompetitionAssistantPanel({
   }, []);
   useEffect(() => { setNow(Date.now()); }, [snapshot?.observedAt, online]);
   const model = useMemo(() => snapshot ? buildCompetitionAssistant(snapshot, buffer) : null, [snapshot, buffer]);
+  const scenarios = useMemo(() => snapshot ? compareAssistantScenarios(snapshot) : null, [snapshot]);
   const fresh = snapshot ? assistantSnapshotFresh(snapshot.observedAt, now, online) : false;
   const usable = fresh && model !== null && model.status !== 'unavailable';
   useEffect(() => {
@@ -103,6 +104,19 @@ export default function CompetitionAssistantPanel({
         <ul className="list-disc pl-5 mt-2 text-xs space-y-1">{model.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>
       </div>}
       {expanded && <div id="smart-assistant-details" className="space-y-4">
+        {scenarios && model.status === 'forecast' && <section className="rounded-xl bg-slate-900/60 border border-slate-700 p-4" aria-label="Comparaison des scénarios">
+          <h3 className="font-bold flex items-center gap-2"><Gauge size={16} className="text-orange-300" /> Comparer les intervalles de planning</h3>
+          <p className="text-xs text-slate-400 mt-1">Même relevé, mêmes créneaux, quatre hypothèses. Choisir l’intervalle simulé en haut ; aucune modification du planning.</p>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-3">
+            {scenarios.map(scenario => <article key={scenario.buffer} className={'rounded-lg border p-3 min-w-0 ' + (scenario.buffer === buffer ? 'border-orange-500 bg-orange-950/20' : 'border-slate-700 bg-slate-800/60')}>
+              <p className="text-xs font-semibold text-slate-300">{scenario.buffer} min{scenario.buffer === buffer ? ' · Sélectionné' : ''}</p>
+              <p className="text-sm sm:text-base font-bold tabular-nums mt-1">{assistantDateTime(scenario.projectedFinish)}</p>
+              <p className="text-xs text-slate-400 mt-1">+{scenario.shiftMinutes} min vs 0 min</p>
+              <p className="text-xs text-slate-300 mt-1">{scenario.delayedAtLeast10} départ(s) décalé(s) d’au moins 10 min</p>
+            </article>)}
+          </div>
+          <p className="text-xs text-slate-400 mt-3">Comparer les impacts avant toute décision. Respecter les règles de repos, les appels et les contraintes d’arbitrage ; le scénario le plus court n’est pas nécessairement admissible.</p>
+        </section>}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <section className="rounded-xl bg-slate-900/60 border border-slate-700 p-4 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap mb-3">

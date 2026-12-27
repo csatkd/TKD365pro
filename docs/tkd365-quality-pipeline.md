@@ -78,3 +78,7 @@ La suite de vérification des jetons du personnel reste une recette distincte :
 elle nécessite un PostgreSQL jetable et ne doit pas être exécutée en contournant
 le garde-fou des sockets du pipeline. Le contrôle RLS synthétique reste obligatoire.
 Aucune nouvelle migration ou publication n'est autorisée.
+
+### Extension Phase 14
+
+Le contrôle rapide inclut le retrait des clients de complétion payante et vérifie que le moteur de compétition local reste disponible. Le contrôle API teste la route retirée avec et sans session simulée. L’inventaire des builds refuse les références aux anciens endpoints et fournisseurs IA. Les tests antérieurs de sécurité, PSS, RLS, autorisations, projections et recette navigateur restent actifs. Voir [le dossier de retrait](paid-ai-removal.md).
