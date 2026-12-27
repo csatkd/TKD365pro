@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mock, test } from 'node:test';
+import { test } from 'node:test';
 
 let currentUser = { id: 'referee-1' };
 const rpcCalls = [];
@@ -11,22 +11,20 @@ let rpcResult = {
   error: null,
 };
 
-mock.module('../../artifacts/api-server/src/legacy/supabaseServer.ts', {
-  exports: {
-    createClient: async () => ({
-      auth: {
-        getUser: async () => ({
-          data: { user: currentUser },
-          error: currentUser ? null : { message: 'No test session' },
-        }),
-      },
-      rpc: async (name, args) => {
-        rpcCalls.push({ name, args });
-        return rpcResult;
-      },
+// Factory seam instead of `mock.module` (unsupported by the tsx loader on Node 20).
+const { setSupabaseClientFactory } = await import('../../artifacts/api-server/src/legacy/supabaseServer.ts');
+setSupabaseClientFactory(async () => ({
+  auth: {
+    getUser: async () => ({
+      data: { user: currentUser },
+      error: currentUser ? null : { message: 'No test session' },
     }),
   },
-});
+  rpc: async (name, args) => {
+    rpcCalls.push({ name, args });
+    return rpcResult;
+  },
+}));
 
 const { POST } = await import('../../artifacts/api-server/src/legacy/routes/competition/score-conflict-archive/route.ts');
 

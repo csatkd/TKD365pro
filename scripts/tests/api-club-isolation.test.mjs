@@ -1,73 +1,73 @@
 import assert from "node:assert/strict";
-import { mock, test } from "node:test";
+import { test } from "node:test";
 
 let state;
 const emailInvocations = [];
 const insertedNotifications = [];
 const certificateEmails = [];
 
-mock.module("../../artifacts/api-server/src/legacy/supabaseServer.ts", {
-  exports: {
-    createClient: async () => ({
-      auth: {
-        getUser: async () => ({
-          data: { user: state.user },
-          error: state.user ? null : { message: "No test session" },
-        }),
-      },
-      functions: {
-        invoke: async (name, { body }) => {
-          if (name === "send-email-alert" && body.alertType === "stage_certificate") {
-            certificateEmails.push(body);
-          } else {
-            emailInvocations.push(body);
-          }
-          return { error: null };
-        },
-      },
-      from(table) {
-        const filters = [];
-        let updatePayload = null;
-        const query = {
-          select() {
-            return query;
-          },
-          eq(column, value) {
-            filters.push([column, value]);
-            return query;
-          },
-          async maybeSingle() {
-            const rows = state.tables[table] ?? [];
-            const row = rows.find((candidate) =>
-              filters.every(([column, value]) => candidate[column] === value),
-            );
-            return { data: row ?? null, error: null };
-          },
-          update(payload) {
-            updatePayload = payload;
-            return query;
-          },
-          insert(payload) {
-            if (table === "notifications") insertedNotifications.push(payload);
-            return Promise.resolve({ error: null });
-          },
-          then(resolve, reject) {
-            const rows = state.tables[table] ?? [];
-            if (updatePayload) {
-              for (const row of rows) {
-                if (filters.every(([column, value]) => row[column] === value)) {
-                  Object.assign(row, updatePayload);
-                }
-              }
-            }
-            return Promise.resolve({ error: null }).then(resolve, reject);
-          },
-        };
-        return query;
-      },
+// Factory seam instead of `mock.module` (unsupported by the tsx loader on Node 20).
+const { setSupabaseClientFactory } = await import(
+  "../../artifacts/api-server/src/legacy/supabaseServer.ts"
+);
+setSupabaseClientFactory(async () => ({
+  auth: {
+    getUser: async () => ({
+      data: { user: state.user },
+      error: state.user ? null : { message: "No test session" },
     }),
   },
-});
+  functions: {
+    invoke: async (name, { body }) => {
+      if (name === "send-email-alert" && body.alertType === "stage_certificate") {
+        certificateEmails.push(body);
+      } else {
+        emailInvocations.push(body);
+      }
+      return { error: null };
+    },
+  },
+  from(table) {
+    const filters = [];
+    let updatePayload = null;
+    const query = {
+      select() {
+        return query;
+      },
+      eq(column, value) {
+        filters.push([column, value]);
+        return query;
+      },
+      async maybeSingle() {
+        const rows = state.tables[table] ?? [];
+        const row = rows.find((candidate) =>
+          filters.every(([column, value]) => candidate[column] === value),
+        );
+        return { data: row ?? null, error: null };
+      },
+      update(payload) {
+        updatePayload = payload;
+        return query;
+      },
+      insert(payload) {
+        if (table === "notifications") insertedNotifications.push(payload);
+        return Promise.resolve({ error: null });
+      },
+      then(resolve, reject) {
+        const rows = state.tables[table] ?? [];
+        if (updatePayload) {
+          for (const row of rows) {
+            if (filters.every(([column, value]) => row[column] === value)) {
+              Object.assign(row, updatePayload);
+            }
+          }
+        }
+        return Promise.resolve({ error: null }).then(resolve, reject);
+      },
+    };
+    return query;
+  },
+}));
 
 const { POST } = await import(
   "../../artifacts/api-server/src/legacy/routes/coach/send-renewal-reminder/route.ts"
