@@ -116,3 +116,6 @@ BEGIN
   THEN RAISE EXCEPTION 'Rollback modified data or existing policy'; END IF;
 END $$;
 SELECT 'RLS_FIXTURE_PASSED: 13 identities + anonymous; rollback and view isolation' AS verdict;
+
+-- Phase 12: actual proposed RPC on a synthetic schema, same private cluster.
+\ir pss-atomic-fixture.sql
