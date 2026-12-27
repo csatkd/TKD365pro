@@ -1,9 +1,10 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Wifi, WifiOff, Plus, X, Save, RefreshCw, Zap, Activity, Settings, Database, Radio } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { canEnterMatchScores } from '@/lib/routeAccess';
 import { useRefereeGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 
@@ -47,9 +48,15 @@ const sourceConfig: Record<PssSource, { label: string; color: string; bg: string
 
 export default function PssInterfacePage() {
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
   const { toasts, addToast, removeToast } = useToast();
+  const canScore = isAuthorized && canEnterMatchScores(profile ? {
+    role: profile.role, is_active: profile.isActive,
+    is_super_admin: profile.isSuperAdmin, is_independent_organizer: profile.isIndependentOrganizer,
+  } : null);
+  const operatorRef = useRef({ id: user?.id, canScore, isAuthorized });
+  operatorRef.current = { id: user?.id, canScore, isAuthorized };
 
   const [feeds, setFeeds] = useState<PssFeed[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -63,31 +70,37 @@ export default function PssInterfacePage() {
   const [connectionStatus, setConnectionStatus] = useState<Record<PssSource, 'connected' | 'disconnected' | 'testing'>>({ daedo: 'disconnected', kpnp: 'disconnected', manual: 'connected' });
 
   const fetchData = useCallback(async () => {
+    if (!isAuthorized || !user?.id) return;
+    const operatorId = user.id;
     setLoading(true);
     const query = supabase.from('pss_data_feeds').select('*').order('received_at', { ascending: false }).limit(50);
     if (selectedComp) query.eq('competition_id', selectedComp);
     const { data, error } = await query;
+    if (operatorRef.current.id !== operatorId || !operatorRef.current.isAuthorized) return;
     if (error) addToast({ type: 'error', message: error.message });
     else setFeeds((data as PssFeed[]) || []);
     setLoading(false);
-  }, [selectedComp]);
+  }, [selectedComp, isAuthorized, user?.id]);
 
   useEffect(() => {
+    if (!isAuthorized || !user?.id) return;
+    const operatorId = user.id;
     const fetchComps = async () => {
       const { data } = await supabase.from('competitions').select('id, name').order('date_start', { ascending: false });
-      if (data) setCompetitions(data as Competition[]);
+      if (data && operatorRef.current.id === operatorId && operatorRef.current.isAuthorized) setCompetitions(data as Competition[]);
     };
     fetchComps();
-  }, []);
+  }, [isAuthorized, user?.id]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
   useEffect(() => {
+    if (!isAuthorized || !user?.id) return;
     const ch = supabase.channel('pss-feeds-live')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'pss_data_feeds' }, fetchData)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, []);
+  }, [isAuthorized, user?.id, fetchData]);
 
   const testConnection = async (source: PssSource) => {
     setConnectionStatus(prev => ({ ...prev, [source]: 'testing' }));
@@ -97,7 +110,8 @@ export default function PssInterfacePage() {
   };
 
   const saveManualFeed = async () => {
-    if (!manualFeed) return;
+    if (!canScore || !user?.id) return;
+    const operatorId = user.id;
     setSaving(true);
     const payload = {
       competition_id: manualFeed.competition_id || selectedComp || null,
@@ -116,15 +130,18 @@ export default function PssInterfacePage() {
     setSaving(false);
     if (error) addToast({ type: 'error', message: error.message });
     else {
+      if (operatorRef.current.id !== operatorId || !operatorRef.current.canScore) return;
+      let propagated = false;
       // Also update tatami_sessions if tatami_number provided
       if (payload.tatami_number && payload.competition_id) {
-        await supabase.from('tatami_sessions').update({
+        const result = await supabase.from('tatami_sessions').update({
           red_score: payload.red_score, red_gam_jeom: payload.red_gam_jeom,
           blue_score: payload.blue_score, blue_gam_jeom: payload.blue_gam_jeom,
-          time_remaining_secs: payload.time_remaining_secs || 120,
-        }).eq('competition_id', payload.competition_id).eq('tatami_number', payload.tatami_number);
+          time_remaining_secs: payload.time_remaining_secs ?? 120,
+        }).eq('competition_id', payload.competition_id).eq('tatami_number', payload.tatami_number).select('id');
+        propagated = !result.error && (result.data?.length ?? 0) > 0;
       }
-      addToast({ type: 'success', message: 'Données PSS enregistrées et propagées au scoreboard' });
+      addToast(propagated ? { type: 'success', message: 'Données PSS enregistrées et propagées au scoreboard' } : { type: 'warning', message: 'Données PSS enregistrées ; propagation au scoreboard non confirmée.' });
       setShowManualModal(false);
       setManualFeed({});
       fetchData();
@@ -132,6 +149,10 @@ export default function PssInterfacePage() {
   };
 
   const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all bg-white';
+
+  if (guardLoading || !isAuthorized) {
+    return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-navy-500">Vérification des accès…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -159,10 +180,10 @@ export default function PssInterfacePage() {
                 <option value="">Toutes les compétitions</option>
                 {competitions.map(c => <option key={c.id} value={c.id} className="text-navy-800 bg-white">{c.name}</option>)}
               </select>
-              <button onClick={() => setShowManualModal(true)}
+              {canScore && <button onClick={() => setShowManualModal(true)}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-500 text-white text-sm font-600 hover:bg-cyan-600 transition-all">
                 <Plus size={14} /> Saisie manuelle
-              </button>
+              </button>}
               <button onClick={() => setShowConfigModal(true)}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-600 hover:bg-white/20 transition-all">
                 <Settings size={14} /> Configuration
@@ -281,7 +302,7 @@ export default function PssInterfacePage() {
       </div>
 
       {/* Manual Entry Modal */}
-      {showManualModal && (
+      {canScore && showManualModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
             <div className="flex items-center justify-between p-6 border-b border-navy-100">
@@ -388,3 +409,4 @@ export default function PssInterfacePage() {
     </div>
   );
 }
+

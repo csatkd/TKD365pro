@@ -1,0 +1,49 @@
+# TKD365 Pro — Phase 6 : pipeline de qualité sans publication
+
+Cette phase s'appuie sur la consolidation de la PR #9, dont la branche contient les phases 1 à 5. Elle n'altère ni l'application ni ses données, sa charte ou son schéma. Les nouveaux fichiers concernent uniquement les contrôles et la documentation.
+
+## Fonctionnement
+
+Le workflow GitHub Actions `.github/workflows/tkd365-quality.yml` exécute deux jobs sur une machine de recette jetable (Linux Ubuntu, Node 24). Il se déclenche à l'ouverture/actualisation d'une PR et pourra être déclenché manuellement lorsque le fichier sera disponible dans la branche par défaut. Permissions : lecture du dépôt uniquement, pas d'environnement production, pas de secret, pas de publication. Le job complet ne démarre pas si la régression ciblée échoue.
+
+- **Rapide :** les six suites de régression intégrées plus les tests du pipeline, sans dépendances externes.
+- **Complet :** installation avec le lockfile figé, audit des dépendances à partir de la sévérité élevée, typecheck des bibliothèques, intégration web, intégralité des pages et API, tests de cycle de compétition et des autorisations/exports, compilation Vite/API, installation Chromium et recette navigateur sur le build isolé.
+- Les étapes indépendantes continuent après un échec ; une étape dépendante est marquée non exécutée. Un contrôle échoué, interrompu, absent ou non exécuté ne peut donner un verdict positif. Le contrôle intégral TypeScript inclut les erreurs historiques signalées dans `replit.md` ; aucun masquage ni faux succès. Ne pas interpréter le code de sortie d'un audit indisponible comme la présence confirmée d'une vulnérabilité.
+- Chaque job produit un rapport Markdown et JSON dans `quality-results/<mode>/`, avec révision Git, résultat par étape et durée. GitHub présente le résumé et conserve le rapport 14 jours. Pas de copie de secrets, d'informations médicales, de dossiers utilisateurs ni de données réelles dans le rapport.
+
+## Isolation de la recette
+
+Les processus reçoivent une liste restreinte de variables d'environnement. Le build/les tests utilisent uniquement des valeurs synthétiques, dont l'identifiant non résolvable `https://tkd365-ci.invalid` (ce n'est pas un autre projet Supabase). Le garde-fou réseau Node des tests refuse les fetch et connexions TCP non locales et les redirections automatiques. Ce contrôle est une défense supplémentaire, pas un sandbox OS de processus natifs. L'installation du registre, l'audit et l'installation du navigateur nécessitent Internet ; ne jamais ajouter les scripts de contrôle ou de migration Supabase au plan. Aucun build de publication n'est généré par le workflow ; le build de recette contient une configuration fictive.
+
+Le navigateur exécute le vrai build Vite servi en HTTP sur loopback via un serveur statique. Service workers empêchés et requêtes HTTP/WebSocket interceptées. Seules les lectures de fixtures et les ressources locales sont autorisées ; les autres requêtes sont bloquées. Auth simulée : utilisateur inconnu, staff inactif et staff actif avec compétition et athlètes synthétiques. Vérifications :
+- Accès anonyme à une route protégée : redirection vers connexion, basculement de visibilité du mot de passe sans authentification, pas de requête de créneaux.
+- Compte suspendu : écran de refus sans lecture de compétition.
+- Staff actif : Command Center, recherche d'athlète, intervalle de projection.
+- Appareil avec score local en attente : assistant suspendu, reprise après effacement de la **seule fixture** et nouveau relevé.
+- Formats 390×844, 768×1024 et 1440×900, absence de débordement horizontal de la page et d'erreur navigateur non capturée. Aucun envoi de score ou requête de mutation à la base.
+
+Ce sont des tests de navigation et de présentation automatisés ciblés, pas une recette exhaustive. Les vraies politiques RLS et configurations Realtime ne sont pas validées par les fixtures.
+
+## Exécution et interprétation
+
+Dans un checkout complet du dépôt, Node 24 :
+
+```sh
+node scripts/quality/run-quality.mjs quick
+# Sur le runner GitHub jetable (pnpm 11.25.0 et droits système pour Chromium) :
+node scripts/quality/run-quality.mjs full
+```
+
+Le mode rapide est autonome. Le mode complet installe des dépendances et Chromium (y compris bibliothèques système sur Linux) : le lancer sur une machine de recette jetable, pas sur l'hébergeur de production. Le runner ne transmet pas les variables sensibles au sous-processus. Le build de recette (URL fictive) **ne doit jamais être publié**. Une compilation ou un contrôle complet rouge doit être diagnostiqué ; comparer les erreurs historiques à main, corriger les régressions, relancer. Un rapport absent ne vaut pas réussite.
+
+### Vérifications effectuées dans cet environnement
+
+120 tests ciblés (113 consolidés + 7 du pipeline) ont réussi dans le workspace partiel. Syntaxe JS des scripts et structure YAML contrôlées. Le checkout intégral et ses dépendances ne sont pas présents : le job complet, le build et la recette Chromium ne sont pas déclarés réussis localement. Consulter le statut réel des Actions après ouverture de la PR ; si le connecteur ne peut pas installer le fichier workflow, l'ajouter manuellement avec les permissions appropriées avant de lancer la recette.
+
+### Publication
+
+Même si le verdict automatique est positif, la validation humaine (droits réels, intégrité des données, exploitation et procédure de restauration de phase 5) et l'accord explicite de publication restent nécessaires. Les PR anciennes n'ont pas à être fusionnées indépendamment en plus de la consolidation #9. La phase 6 est empilée sur #9 : valider et intégrer la consolidation puis retargeter/actualiser cette PR vers main, sans écraser d'autres développements. Ne jamais lancer le workflow SQL existant comme contrôle qualité.
+
+### Premier passage GitHub Actions
+
+Le job rapide a réussi. Le premier job complet s'est arrêté sur `ERR_PNPM_IGNORED_BUILDS` (core-js et esbuild), les valeurs `allowBuilds` étant des chaînes indéterminées dans le dépôt. Correction limitée : refus du script optionnel de core-js, autorisation d'esbuild déjà présent dans la liste historique `onlyBuiltDependencies`. Le lockfile, la contrainte d'âge minimum des nouvelles dépendances et les autres contrôles sont conservés. Le nouveau passage doit confirmer l'installation figée avant les contrôles suivants.

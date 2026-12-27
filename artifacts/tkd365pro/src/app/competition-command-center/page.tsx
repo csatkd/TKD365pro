@@ -1,13 +1,16 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import TopBar from '@/components/TopBar';
+import CompetitionAssistantPanel from '@/components/CompetitionAssistantPanel';
 import Link from '@/lib/next-compat/link';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useCompetitionCommandData } from '@/hooks/useCompetitionCommandData';
+import { useCompetitionLocalIntegrity } from '@/hooks/useCompetitionLocalIntegrity';
+import { competitionIntegrityVerdict, integrityMessage } from '@/lib/competitionReleaseIntegrity';
 import {
-  commandProgress, commandSchedule, commandTime, readCommandRows,
+  commandProgress, commandSchedule, commandTime, readCommandRows, commandCatalogueForOwner,
   type CommandRead, type CommandSession,
 } from '@/lib/competitionCommandCenter';
 import { Monitor, AlertTriangle, Activity, Wifi, WifiOff, RefreshCw, Clock, Trophy, PauseCircle,
@@ -107,11 +110,13 @@ export default function CompetitionCommandCenter() {
     return () => { current = false; controller.abort(); };
   }, [ownerId, catalogueRefresh]);
 
-  const catalog = ownerId && catalogue?.ownerId === ownerId ? catalogue.result : null;
+  const catalog = commandCatalogueForOwner(ownerId, catalogue);
   const competitions = catalog?.ok ? catalog.data : [];
   const selected = competitions.find(c => selection?.ownerId === ownerId && c.id === selection?.id) ?? competitions[0];
   const scope = ownerId && selected ? { ownerId, competitionId: selected.id } : null;
-  const { snapshot, online, realtime, refreshing, refresh } = useCompetitionCommandData(scope);
+  const localIntegrity = useCompetitionLocalIntegrity(scope);
+  const { snapshot, online, realtime, refreshing, readWarning, refresh } = useCompetitionCommandData(scope);
+  const integrityVerdict = competitionIntegrityVerdict(scope, localIntegrity, snapshot?.readStartedAt);
   const sessions = data(snapshot?.sessions);
   const slots = data(snapshot?.slots);
   const categories = data(snapshot?.categories);
@@ -160,7 +165,7 @@ export default function CompetitionCommandCenter() {
         <>
           <div role="status" className="text-xs text-slate-300 flex flex-wrap gap-2 items-center">
             <Clock size={14} /> {snapshot ? 'Dernier relevé : ' + localTime(snapshot.observedAt, true) + ' (Abidjan)' : 'En attente de la première lecture'}
-            {!online && <span className="text-amber-300">· État conservé non actualisé ; ne pas l'utiliser comme score officiel.</span>}
+            {(!online || readWarning) && <span className="text-amber-300">· {readWarning || "État conservé non actualisé."} Ne pas l’utiliser comme score officiel.</span>}
             {refreshing && <span>· Actualisation en cours</span>}
             <span className="text-slate-400">· Lecture seule · Vérification périodique toutes les 30 s</span>
           </div>
@@ -182,6 +187,13 @@ export default function CompetitionCommandCenter() {
               <div className="min-w-0"><div className="text-xl font-black leading-none">{kpi.value}</div><div className="text-xs text-slate-300 mt-1">{kpi.label}</div><div className="text-xs text-slate-400">{kpi.sub}</div></div>
             </div>)}
           </div>
+          <div role="status" className={'rounded-xl border px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2 ' + (integrityVerdict === 'ready' ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-amber-950/40 border-amber-700 text-amber-200')}>
+            <span>{integrityMessage(integrityVerdict, localIntegrity)} <span className="text-xs">Ce contrôle ne couvre pas les autres appareils.</span></span>
+            <Link href="/offline" className="text-sm font-semibold text-orange-300">Centre hors ligne <ArrowUpRight size={13} className="inline" /></Link>
+          </div>
+          <CompetitionAssistantPanel key={scope.ownerId + ':' + scope.competitionId}
+            snapshot={integrityVerdict === 'ready' && !readWarning ? snapshot : null} competitionName={selected?.name ?? ''} online={online} refreshing={refreshing}
+            integrityBlockedReason={readWarning || (integrityVerdict !== 'ready' ? integrityMessage(integrityVerdict, localIntegrity) : '')} />
           <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-6">
             <section className="space-y-4 min-w-0">
               <div className="flex flex-wrap items-center gap-2 justify-between">
@@ -202,9 +214,9 @@ export default function CompetitionCommandCenter() {
                     <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-sm">Tatami {q.tatamiNumber}
                       {q.conflict && <span className="text-rose-300 text-xs">Conflit à vérifier</span>}</div>
                     {([{ label: 'En cours', slot: q.active }, { label: 'Appelé', slot: q.called }, { label: 'Prochain', slot: q.next && q.next.id !== q.called?.id ? q.next : null }]).map(({ label, slot }) => <div key={label} className="text-xs mt-2">
-                      <span className="text-slate-400">{label} : </span>{slot ? (slot.red_athlete || '—') + ' / ' + (slot.blue_athlete || '—') : (label === 'Appelé' && !schedule.callDataKnown ? 'Non vérifiable' : '—')}
+                      <span className="text-slate-400">{label} : </span>{q.conflict || (label !== 'En cours' && !q.callDataKnown) || (label === 'Prochain' && q.invalidTime > 0) ? 'Non vérifiable' : slot ? (slot.red_athlete || '—') + ' / ' + (slot.blue_athlete || '—') : '—'}
                     </div>)}
-                    <p className="text-xs mt-3 text-slate-300">{q.waiting.length} en attente · {q.delayed} en retard{q.invalidTime > 0 ? ' · ' + q.invalidTime + ' sans horaire lisible' : ''}</p>
+                    <p className="text-xs mt-3 text-slate-300">{q.callDataKnown && !q.conflict && q.invalidTime === 0 ? q.waiting.length + ' en attente' : 'File à vérifier'} · {q.delayed} en retard{q.invalidTime > 0 ? ' · ' + q.invalidTime + ' sans horaire lisible' : ''}</p>
                   </article>)}</div>}
                 {schedule && !schedule.callDataKnown && <p className="text-xs text-amber-300 mt-3">Données d'appel incomplètes : ordre de passage à vérifier dans le module officiel.</p>}
               </section>

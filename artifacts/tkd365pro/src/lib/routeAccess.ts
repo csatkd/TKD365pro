@@ -412,6 +412,13 @@ const PUBLIC_ROUTE_PREFIXES = [
 ];
 
 const SUPER_ADMIN_ONLY_PREFIXES = ['/super-admin', '/master-admin'];
+// Dedicated write screens, including the legacy redirect for Casse.
+const SCORE_ENTRY_PATHS = [
+  '/tatami-scoring', '/arbitre-live-scoring', '/arbiter-tatami-scoring',
+  '/referee-scoring', '/staff-kyorugi-scoring', '/staff-casse-scoring',
+  '/casse-judge-scoring', '/match-result-entry', '/match-scoring-input',
+  '/score-input', '/referee-tournament-scoring', '/arbiter-score-submission',
+];
 const FEDERATION_ONLY_PREFIXES = ['/federation-partners'];
 
 function matchesPathPrefix(pathname: string, prefix: string): boolean {
@@ -464,6 +471,18 @@ export interface GuardProfile {
   is_super_admin?: boolean | null;
 }
 
+/** Match writes use the database profile, never user-editable metadata. */
+export function canEnterMatchScores(profile: GuardProfile | null | undefined): boolean {
+  return profile?.is_active === true && (
+    profile.is_super_admin === true ||
+    (profile.role === 'arbitre' && profile.is_independent_organizer !== true)
+  );
+}
+
+export function isScoreEntryPath(pathname: string): boolean {
+  return SCORE_ENTRY_PATHS.some(path => matchesPathPrefix(normalizePathname(pathname), path));
+}
+
 /** Dashboard selection uses the database profile, not user-editable auth metadata. */
 export function dashboardForUser(profile: GuardProfile | null): string {
   if (!profile) return '/complete-profile';
@@ -498,6 +517,7 @@ export function canAccessProtectedPathForProfile(
   if (normalizedPath === '/home-dashboard') return true;
 
   const isSuperAdmin = profile.is_super_admin === true;
+  if (isScoreEntryPath(normalizedPath)) return canEnterMatchScores(profile);
   if (
     SUPER_ADMIN_ONLY_PREFIXES.some((prefix) => matchesNamedPrefix(normalizedPath, prefix)) &&
     !isSuperAdmin

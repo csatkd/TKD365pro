@@ -1294,6 +1294,8 @@ export default function TopBar() {
           role: profile.role,
           is_admin: profile.isAdmin,
           is_super_admin: profile.isSuperAdmin,
+          is_active: profile.isActive,
+          is_independent_organizer: profile.isIndependentOrganizer,
         }))
     ) {
       return false;

@@ -4,14 +4,16 @@ import TopBar from '@/components/TopBar';
 import { Monitor, Plus, X, Save, RefreshCw, Play, Pause, RotateCcw, ChevronUp, ChevronDown, Shield, Wifi, WifiOff, Zap, AlertTriangle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import { useRefereeGuard } from '@/hooks/useRefereeGuard';
+import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { validateTatamiSessionForm } from '@/lib/validation';
 import CompetitionSelectorModal from '@/components/CompetitionSelectorModal';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
 import { useActiveCompetition } from '@/contexts/ActiveCompetitionContext';
 import {
-  compareTatamiOfflineAction,
+  planTatamiOfflineReplay,
+  validTatamiMatchContext,
+  isCurrentTatamiReplay,
   countLegacyTatamiSessions,
   queueTatamiOfflineUpdate,
   readTatamiOfflineQueue,
@@ -74,7 +76,7 @@ function formatOfflineFieldValue(field: TatamiOfflineField, value: unknown): str
 export default function TatamiScoringPage() {
   const supabase = createClient();
   const { user } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useRefereeGuard();
+  const { isAuthorized, isLoading: guardLoading } = useScoreEntryGuard();
   const { toasts, addToast, removeToast } = useToast();
   const { activeCompetition, showSelectorModal } = useActiveCompetition();
 
@@ -96,6 +98,9 @@ export default function TatamiScoringPage() {
   const [pssConnected, setPssConnected] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const syncRef = useRef<NodeJS.Timeout | null>(null);
+  const replayInProgress = useRef(false);
+  const operatorRef = useRef({ id: user?.id, authorized: isAuthorized });
+  operatorRef.current = { id: user?.id, authorized: isAuthorized };
 
   // Online/offline detection
   useEffect(() => {
@@ -113,7 +118,7 @@ export default function TatamiScoringPage() {
   }, []);
 
   const refreshOfflineQueueSummary = useCallback(() => {
-    if (!user?.id) {
+    if (!isAuthorized || !user?.id) {
       setOfflinePending(0);
       setOfflineConflicts(0);
       setLegacyOfflinePending(0);
@@ -129,14 +134,14 @@ export default function TatamiScoringPage() {
     setOfflineConflicts(queue.actions.filter(action => action.state === 'conflict').length);
     setLegacyOfflinePending(countLegacyTatamiSessions());
     setOfflineQueueError(queue.error || '');
-  }, [user?.id]);
+  }, [isAuthorized, user?.id]);
 
   useEffect(() => {
     refreshOfflineQueueSummary();
   }, [refreshOfflineQueueSummary, isOnline]);
 
   const queueOfflineUpdate = useCallback((session: TatamiSession, changes: TatamiOfflineChanges) => {
-    if (!user?.id) {
+    if (!isAuthorized || !user?.id) {
       addToast({ type: 'error', message: 'Connectez-vous pour conserver les actions hors ligne dans votre compte.' });
       return false;
     }
@@ -147,21 +152,25 @@ export default function TatamiScoringPage() {
       return false;
     }
     refreshOfflineQueueSummary();
+    if (result.warning) addToast({ type: 'warning', message: result.warning });
     return true;
-  }, [user?.id, addToast, refreshOfflineQueueSummary]);
+  }, [isAuthorized, user?.id, addToast, refreshOfflineQueueSummary]);
 
   const fetchData = useCallback(async () => {
+    if (!isAuthorized || !user?.id) return;
+    const operatorId = user.id;
     setLoading(true);
     const query = supabase.from('tatami_sessions').select('*').order('tatami_number');
     if (selectedComp) query.eq('competition_id', selectedComp);
     const { data, error } = await query;
+    if (operatorRef.current.id !== operatorId || !operatorRef.current.authorized) return;
     if (error) addToast({ type: 'error', message: error.message });
     else setSessions((data as TatamiSession[]) || []);
     setLoading(false);
-  }, [selectedComp]);
+  }, [selectedComp, isAuthorized, user?.id]);
 
   const syncOfflineData = useCallback(async () => {
-    if (!user?.id || !isOnline || syncingOffline) return;
+    if (!isAuthorized || !user?.id || !isOnline || syncingOffline || replayInProgress.current) return;
     const userId = String(user.id);
     const queue = readTatamiOfflineQueue(userId);
     if (queue.error) {
@@ -173,14 +182,18 @@ export default function TatamiScoringPage() {
     );
     if (actions.length === 0) return;
 
+    replayInProgress.current = true;
     setSyncingOffline(true);
+    const stillAuthorized = () => operatorRef.current.id === userId && operatorRef.current.authorized && navigator.onLine;
     let synced = 0;
     let conflicts = 0;
     let failed = 0;
 
     try {
       for (const action of actions) {
-        updateTatamiOfflineAction(userId, action.id, { state: 'syncing', errorMessage: undefined });
+        if (!stillAuthorized()) break;
+        if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
+        if (!updateTatamiOfflineAction(userId, action.id, { state: 'syncing', errorMessage: undefined })) { failed += 1; continue; }
 
         const { data: serverSession, error: readError } = await supabase
           .from('tatami_sessions')
@@ -189,6 +202,8 @@ export default function TatamiScoringPage() {
           .eq('competition_id', action.competitionId)
           .maybeSingle();
 
+        if (!stillAuthorized()) break;
+        if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
         if (readError) {
           updateTatamiOfflineAction(userId, action.id, { state: 'failed', errorMessage: readError.message });
           failed += 1;
@@ -203,19 +218,19 @@ export default function TatamiScoringPage() {
           continue;
         }
 
-        const decision = compareTatamiOfflineAction(serverSession, action);
-        const fields = Object.keys(action.changes) as TatamiOfflineField[];
-        if (decision === 'already_applied') {
+        const plan = planTatamiOfflineReplay(serverSession, action);
+        const fields = Object.keys(action.changes).filter(field => Object.prototype.hasOwnProperty.call(offlineFieldLabels, field)) as TatamiOfflineField[];
+        if (plan.decision === 'already_applied') {
           if (removeTatamiOfflineAction(userId, action.id)) synced += 1;
           else failed += 1;
           continue;
         }
 
-        if (decision === 'conflict') {
+        if (plan.decision === 'conflict') {
           const serverSnapshot = Object.fromEntries(fields.map(field => [field, serverSession[field]])) as TatamiOfflineChanges;
           updateTatamiOfflineAction(userId, action.id, {
             state: 'conflict',
-            errorMessage: 'Les données du serveur ont changé depuis la copie locale. Aucun score n’a été remplacé.',
+            errorMessage: plan.reason,
             serverSnapshot,
           });
           conflicts += 1;
@@ -226,12 +241,16 @@ export default function TatamiScoringPage() {
           .from('tatami_sessions')
           .update(action.changes)
           .eq('id', action.sessionId)
-          .eq('competition_id', action.competitionId);
-        for (const field of fields) {
+          .eq('competition_id', action.competitionId)
+          .eq('current_match_id', plan.matchContext.matchId)
+          .eq('round_number', plan.matchContext.roundNumber);
+        for (const field of plan.fields) {
           updateQuery = updateQuery.eq(field, action.base[field]);
         }
         const { data: updatedSession, error: updateError } = await updateQuery.select('id').maybeSingle();
 
+        if (!stillAuthorized()) break;
+        if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
         if (updateError) {
           updateTatamiOfflineAction(userId, action.id, { state: 'failed', errorMessage: updateError.message });
           failed += 1;
@@ -242,6 +261,8 @@ export default function TatamiScoringPage() {
             .eq('id', action.sessionId)
             .eq('competition_id', action.competitionId)
             .maybeSingle();
+          if (!stillAuthorized()) break;
+          if (!isCurrentTatamiReplay(userId, action)) { failed += 1; continue; }
           const serverSnapshot = latestSession
             ? Object.fromEntries(fields.map(field => [field, latestSession[field]])) as TatamiOfflineChanges
             : undefined;
@@ -262,19 +283,22 @@ export default function TatamiScoringPage() {
         }
       }
 
+      if (!stillAuthorized()) return;
       refreshOfflineQueueSummary();
       await fetchData();
+      if (!stillAuthorized()) return;
       if (synced > 0) addToast({ type: 'success', message: `${synced} action(s) tatami synchronisée(s) sans conflit.` });
       if (conflicts > 0) addToast({ type: 'warning', message: `${conflicts} conflit(s) conservé(s) pour examen; aucun score serveur n’a été écrasé.` });
       if (failed > 0) addToast({ type: 'error', message: `${failed} action(s) restent à synchroniser.` });
     } finally {
+      replayInProgress.current = false;
       setSyncingOffline(false);
-      refreshOfflineQueueSummary();
+      if (operatorRef.current.id === userId) refreshOfflineQueueSummary();
     }
-  }, [user?.id, isOnline, syncingOffline, supabase, refreshOfflineQueueSummary, fetchData, addToast]);
+  }, [isAuthorized, user?.id, isOnline, syncingOffline, supabase, refreshOfflineQueueSummary, fetchData, addToast]);
 
   const discardOfflineAction = useCallback((action: TatamiOfflineAction) => {
-    if (!user?.id) return;
+    if (!isAuthorized || !user?.id) return;
     const confirmed = window.confirm(
       'Supprimer cette copie locale non synchronisée ? Cette action ne modifiera pas les données du serveur et ne pourra pas être annulée.',
     );
@@ -286,15 +310,17 @@ export default function TatamiScoringPage() {
     } else {
       addToast({ type: 'error', message: 'La copie locale n’a pas pu être supprimée.' });
     }
-  }, [user?.id, refreshOfflineQueueSummary, fetchData, addToast]);
+  }, [isAuthorized, user?.id, refreshOfflineQueueSummary, fetchData, addToast]);
 
   useEffect(() => {
+    if (!isAuthorized || !user?.id) return;
+    const operatorId = user.id;
     const fetchComps = async () => {
       const { data } = await supabase.from('competitions').select('id, name').order('date_start', { ascending: false });
-      if (data) setCompetitions(data as Competition[]);
+      if (data && operatorRef.current.id === operatorId && operatorRef.current.authorized) setCompetitions(data as Competition[]);
     };
     fetchComps();
-  }, []);
+  }, [isAuthorized, user?.id]);
 
   // ── Sync active competition from context ────────────────────────────────────
   useEffect(() => {
@@ -307,7 +333,8 @@ export default function TatamiScoringPage() {
 
   // PSS Daedo realtime sync — listen to pss_data_feeds and propagate to tatami_sessions
   useEffect(() => {
-    if (!selectedComp) return;
+    if (!selectedComp || !isAuthorized || !user?.id) return;
+    const operatorId = user.id;
     const pssChannel = supabase.channel(`pss-tatami-${selectedComp}`)
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'pss_data_feeds',
@@ -319,7 +346,8 @@ export default function TatamiScoringPage() {
           red_gam_jeom: number; blue_gam_jeom: number;
           time_remaining_secs: number | null; is_active: boolean;
         };
-        if (!feed.is_active || !feed.tatami_number) return;
+        if (!operatorRef.current.authorized || operatorRef.current.id !== operatorId ||
+          feed.competition_id !== selectedComp || !feed.is_active || !feed.tatami_number) return;
         setPssConnected(true);
         // Auto-sync PSS data into tatami_sessions
         await supabase.from('tatami_sessions').update({
@@ -334,18 +362,18 @@ export default function TatamiScoringPage() {
       })
       .subscribe();
     return () => { supabase.removeChannel(pssChannel); };
-  }, [selectedComp]);
+  }, [selectedComp, isAuthorized, user?.id, fetchData]);
 
   useEffect(() => {
-    if (!selectedComp) return;
+    if (!selectedComp || !isAuthorized || !user?.id) return;
     const ch = supabase.channel(`tatami-${selectedComp}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tatami_sessions' }, fetchData)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tatami_sessions', filter: `competition_id=eq.${selectedComp}` }, fetchData)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [selectedComp]);
+  }, [selectedComp, isAuthorized, user?.id, fetchData]);
 
   useEffect(() => {
-    if (activeSession?.is_running) {
+    if (isAuthorized && activeSession?.is_running) {
       timerRef.current = setInterval(() => {
         setActiveSession(prev => {
           if (!prev || prev.time_remaining_secs <= 0) {
@@ -359,10 +387,10 @@ export default function TatamiScoringPage() {
       if (timerRef.current) clearInterval(timerRef.current);
     }
     return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [activeSession?.is_running]);
+  }, [activeSession?.is_running, isAuthorized]);
 
   const saveSession = async () => {
-    if (!editingSession) return;
+    if (!isAuthorized || !user?.id || !editingSession) return;
 
     // ── Client-side validation ──────────────────────────────────────────────
     const { valid, errors } = validateTatamiSessionForm({
@@ -414,11 +442,23 @@ export default function TatamiScoringPage() {
     else { addToast({ type: 'success', message: 'Tatami configuré' }); setShowSetupModal(false); setEditingSession(null); fetchData(); }
   };
 
+  function canChangeSessionOnline(session: TatamiSession) {
+    if (!isAuthorized || !user?.id) return false;
+    const queue = readTatamiOfflineQueue(String(user.id));
+    if (queue.error || queue.actions.some(action => action.sessionId === session.id && action.competitionId === session.competition_id)) {
+      addToast({ type: 'warning', message: 'Résolvez les actions hors ligne de ce tatami avant toute nouvelle modification en ligne.' });
+      refreshOfflineQueueSummary();
+      return false;
+    }
+    return true;
+  }
+
   const updateScore = async (session: TatamiSession, field: keyof TatamiSession, delta: number) => {
     const current = (session[field] as number) || 0;
     const newVal = Math.max(0, current + delta);
     const update = { [field]: newVal };
     if (isOnline) {
+      if (!canChangeSessionOnline(session)) return;
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
       if (error) {
         if (queueOfflineUpdate(session, update as TatamiOfflineChanges)) {
@@ -438,6 +478,7 @@ export default function TatamiScoringPage() {
     const newStatus: TatamiSession['tatami_status'] = newRunning ? 'active' : 'break';
     const update = { is_running: newRunning, tatami_status: newStatus };
     if (isOnline) {
+      if (!canChangeSessionOnline(session)) return;
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
       if (error) addToast({ type: 'error', message: error.message });
       else {
@@ -460,6 +501,7 @@ export default function TatamiScoringPage() {
       time_remaining_secs: 120, is_running: false, tatami_status: 'idle' as const,
     };
     if (isOnline) {
+      if (!canChangeSessionOnline(session)) return;
       const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
       if (error) addToast({ type: 'error', message: error.message });
       else { addToast({ type: 'success', message: 'Match réinitialisé' }); fetchData(); }
@@ -478,6 +520,10 @@ export default function TatamiScoringPage() {
   };
 
   const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all bg-white';
+
+  if (guardLoading || !isAuthorized) {
+    return <div className="min-h-screen grid place-items-center bg-slate-50 text-sm text-navy-500">Vérification des accès…</div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -570,9 +616,10 @@ export default function TatamiScoringPage() {
                         <span className="font-bold">{action.state === 'conflict' ? 'Conflit' : 'Échec'}</span>
                         {' · '}Compétition {action.competitionId.slice(0, 8)}
                         {' · '}Tatami {action.sessionId.slice(0, 8)}
+                        {validTatamiMatchContext(action.matchContext) ? ` · Combat ${action.matchContext.matchId.slice(0, 24)} · Round ${action.matchContext.roundNumber}` : ' · Combat/round non vérifiable'}
                         {action.errorMessage ? ` — ${action.errorMessage}` : ''}
                         <div className="mt-2 space-y-1 pl-3 text-xs">
-                          {(Object.keys(action.changes) as TatamiOfflineField[]).map(field => (
+                          {(Object.keys(action.changes).filter(field => Object.prototype.hasOwnProperty.call(offlineFieldLabels, field)) as TatamiOfflineField[]).map(field => (
                             <p key={field}>
                               <span className="font-semibold">{offlineFieldLabels[field]} :</span>
                               {' '}base {formatOfflineFieldValue(field, action.base[field])}

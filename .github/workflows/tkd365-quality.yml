@@ -1,0 +1,79 @@
+name: TKD365 Pro — Qualité logicielle
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tkd365-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-regression:
+    name: Régression synthétique (Node)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Tests hors ligne
+        run: node scripts/quality/run-quality.mjs quick
+      - name: Résumé et rapport
+        if: always()
+        shell: bash
+        run: |
+          if [ -f quality-results/quick/report.md ]; then
+            cat quality-results/quick/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Rapport indisponible : vérification non confirmée." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tkd365-quality-quick
+          path: quality-results/quick/
+          if-no-files-found: warn
+          retention-days: 14
+
+  complete-quality:
+    name: Recette automatisée complète (sans publication)
+    needs: synthetic-regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Audit, TypeScript, compilation, tests et recette navigateur
+        run: node scripts/quality/run-quality.mjs full
+      - name: Résumé et rapport
+        if: always()
+        shell: bash
+        run: |
+          if [ -f quality-results/full/report.md ]; then
+            cat quality-results/full/report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Rapport indisponible : qualité complète non confirmée." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tkd365-quality-full
+          path: quality-results/full/
+          if-no-files-found: warn
+          retention-days: 14

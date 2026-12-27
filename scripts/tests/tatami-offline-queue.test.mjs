@@ -45,6 +45,8 @@ afterEach(() => {
 const session = {
   id: 'session-1',
   competition_id: 'competition-1',
+  current_match_id: 'match-1',
+  round_number: 1,
   tatami_status: 'active',
   red_score: 0,
   red_gam_jeom: 0,

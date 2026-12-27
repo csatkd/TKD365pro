@@ -6,6 +6,7 @@
  */
 
 import type { FederationRole } from '@/contexts/AuthContext';
+import { isScoreEntryPath } from './routeAccess';
 
 export type AppRole = FederationRole | 'super_admin' | 'spectator';
 
@@ -323,7 +324,7 @@ export interface ArbiterModulePermissions {
   canViewTatamiSchedule: boolean;
   /** Can view scores on tatami(s) they are NOT assigned to (read-only overview). */
   canViewOtherTatamiScores: boolean;
-  /** Can manage (create/edit/delete) scores on any tatami — reserved for federation/ligue. */
+  /** Can manage (create/edit/delete) scores on any tatami — reserved for super-admins. */
   canManageAllTatamiScores: boolean;
 }
 
@@ -341,14 +342,14 @@ export function getArbiterModulePermissions(
   scope: ArbiterScopeContext | null,
   targetTatami: number | null = null
 ): ArbiterModulePermissions {
-  // Super-admin and federation/ligue staff have unrestricted access.
+  // Super-admins can write; federation/league staff retain read and scheduling access.
   if (isSuperAdmin || role === 'federation' || role === 'ligue') {
     return {
       canReadTatamiScores: true,
-      canSubmitTatamiScores: true,
+      canSubmitTatamiScores: isSuperAdmin,
       canViewTatamiSchedule: true,
       canViewOtherTatamiScores: true,
-      canManageAllTatamiScores: true,
+      canManageAllTatamiScores: isSuperAdmin,
     };
   }
 
@@ -836,7 +837,8 @@ export function getRoleDefaultDashboard(
 
 /**
  * Returns true if the given pathname is accessible by the role.
- * Staff roles (federation, ligue, maitre, arbitre, club, super_admin) always return true.
+ * Dedicated score screens are restricted; other staff routes keep existing behavior.
+ * This role-only helper does not verify profile activation; routeAccess does.
  */
 export function isRouteAllowedForRole(
   pathname: string,
@@ -844,6 +846,7 @@ export function isRouteAllowedForRole(
   isSuperAdmin: boolean = false
 ): boolean {
   if (isSuperAdmin) return true;
+  if (isScoreEntryPath(pathname)) return role === 'arbitre';
   if (!role) return false;
 
   // Staff roles: full access
