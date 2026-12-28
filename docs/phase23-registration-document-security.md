@@ -50,3 +50,7 @@ Les règles SQL de base restent en vigueur ; aucun rôle n'obtient d'autorité d
 - Tests autonomes des références, du contrat API, des types/tailles et des garde-fous SQL : intégrés à la suite rapide.
 - Recette SQL authentique ajoutée au runner PostgreSQL jetable. Elle ne lance jamais de connexion externe.
 - Installation locale des dépendances bloquée par cache de métadonnées pnpm indisponible ; la compilation complète et les essais navigateur restent à exécuter en CI. Les binaires PostgreSQL ne sont pas installés ici ; le résultat SQL doit être confirmé en CI avant fusion.
+
+## F. Recette Phase 24
+
+Le plan de recette et la décision de mise en service sont documentés dans [Phase 24 — recette de préproduction](phase24-preproduction-acceptance.md). Aucun GO avant les preuves de recette distincte.

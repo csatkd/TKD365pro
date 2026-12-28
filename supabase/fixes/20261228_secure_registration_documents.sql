@@ -188,9 +188,21 @@ GRANT EXECUTE ON FUNCTION tkd23_private.registration_scope(text,text,boolean),tk
 
 ALTER TABLE public.athlete_competition_entries ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS phase23_metadata_scope ON public.athlete_competition_entries;
-CREATE POLICY phase23_metadata_scope ON public.athlete_competition_entries AS RESTRICTIVE FOR ALL TO PUBLIC
-  USING (tkd23_private.athlete_scope(athlete_id::text,false))
-  WITH CHECK (tkd23_private.athlete_scope(athlete_id::text,false));
+-- A coach may read an actively assigned athlete's dossier, but must never
+-- inherit write privileges from a legacy permissive policy.
+DROP POLICY IF EXISTS phase23_metadata_read ON public.athlete_competition_entries;
+DROP POLICY IF EXISTS phase23_metadata_insert ON public.athlete_competition_entries;
+DROP POLICY IF EXISTS phase23_metadata_update ON public.athlete_competition_entries;
+DROP POLICY IF EXISTS phase23_metadata_delete ON public.athlete_competition_entries;
+CREATE POLICY phase23_metadata_read ON public.athlete_competition_entries AS RESTRICTIVE FOR SELECT TO PUBLIC
+  USING (tkd23_private.athlete_scope(athlete_id::text,false));
+CREATE POLICY phase23_metadata_insert ON public.athlete_competition_entries AS RESTRICTIVE FOR INSERT TO PUBLIC
+  WITH CHECK (tkd23_private.athlete_scope(athlete_id::text,true));
+CREATE POLICY phase23_metadata_update ON public.athlete_competition_entries AS RESTRICTIVE FOR UPDATE TO PUBLIC
+  USING (tkd23_private.athlete_scope(athlete_id::text,true))
+  WITH CHECK (tkd23_private.athlete_scope(athlete_id::text,true));
+CREATE POLICY phase23_metadata_delete ON public.athlete_competition_entries AS RESTRICTIVE FOR DELETE TO PUBLIC
+  USING (tkd23_private.athlete_scope(athlete_id::text,true));
 ALTER TABLE public.club_documents ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS phase23_metadata_scope ON public.club_documents;
 CREATE POLICY phase23_metadata_scope ON public.club_documents AS RESTRICTIVE FOR ALL TO PUBLIC
@@ -201,6 +213,10 @@ DROP POLICY IF EXISTS phase23_metadata_scope ON public.club_registration_documen
 CREATE POLICY phase23_metadata_scope ON public.club_registration_documents AS RESTRICTIVE FOR ALL TO PUBLIC
   USING (tkd23_private.object_scope('club-registration-docs',dossier_id::text||'/scope/check',false))
   WITH CHECK (tkd23_private.object_scope('club-registration-docs',dossier_id::text||'/scope/check',true));
+-- Keep approved evidence even if an older permissive policy grants DELETE.
+DROP POLICY IF EXISTS phase23_validated_delete ON public.club_registration_documents;
+CREATE POLICY phase23_validated_delete ON public.club_registration_documents AS RESTRICTIVE FOR DELETE TO PUBLIC
+  USING (is_validated IS NOT TRUE);
 DO $$
 DECLARE t text; action text; predicate text := 'tkd23_private.registration_scope(user_id::text,club_id::text,club_link_verified_at IS NOT NULL AND club_link_verified_by IS NOT NULL)';
 BEGIN
@@ -297,6 +313,17 @@ BEGIN
       END IF;
     END IF;
   ELSIF TG_TABLE_NAME='club_registration_documents' THEN
+    IF NOT reviewer THEN
+      IF (TG_OP='INSERT' AND coalesce((new_row->>'is_validated')::boolean,false))
+        OR (TG_OP='UPDATE' AND (
+          new_row->>'is_validated' IS DISTINCT FROM old_row->>'is_validated'
+          OR new_row->>'dossier_id' IS DISTINCT FROM old_row->>'dossier_id'
+          OR (coalesce((old_row->>'is_validated')::boolean,false) AND
+            (new_row - 'is_latest' - 'updated_at') IS DISTINCT FROM (old_row - 'is_latest' - 'updated_at'))
+        )) THEN
+        RAISE EXCEPTION 'Validation documentaire réservée aux agents habilités' USING ERRCODE='42501';
+      END IF;
+    END IF;
     value:=new_row->>'file_path';
     IF value IS NOT NULL AND value IS DISTINCT FROM old_row->>'file_path' THEN
       IF split_part(value,'/',1) IS DISTINCT FROM new_row->>'dossier_id' OR

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {documentReference,parseDocumentReference,fileExtension,DOCUMENT_ACCESS_SECONDS} from '../../artifacts/tkd365pro/src/lib/registrationDocumentReference.ts';
+import {decideDocumentAccess} from '../../artifacts/api-server/src/legacy/routes/documents/access/decision.ts';
 import {validateDocumentRequest} from '../../artifacts/api-server/src/legacy/routes/documents/access/validation.ts';
 const project='https://fixture.supabase.co', bucket='athlete-certificates', path='athlete/sample/medical-certs/random.pdf';
 test('canonical and same-project legacy references resolve without storing bearer tokens',()=>{
@@ -35,9 +36,55 @@ test('security migration denies direct storage reads even with legacy permissive
 test('API validates caller and records authorization before server-only signing',()=>{
   const route=readFileSync(new URL('../../artifacts/api-server/src/legacy/routes/documents/access/route.ts',import.meta.url),'utf8');
   assert.ok(route.indexOf('auth.getUser(token)') < route.indexOf("rpc('phase23_request_document_access'"));
-  assert.ok(route.indexOf("rpc('phase23_request_document_access'") < route.indexOf('storage.createSignedUrl'));
-  assert.match(route,/createSignedUrl\(input.path,60\)/);
+  assert.ok(route.indexOf("rpc('phase23_request_document_access'") < route.indexOf('.createSignedUrl'));
+  assert.match(route,/createSignedUrl\(input.path,seconds\)/);
   assert.match(route,/private, no-store/);
   const client=readFileSync(new URL('../../artifacts/tkd365pro/src/lib/registrationDocuments.ts',import.meta.url),'utf8');
   assert.doesNotMatch(client,/getPublicUrl|createSignedUrl|SERVICE_ROLE/);
+});
+
+// Execute exactly the decision function used by the HTTP adapter. All provider
+// operations are simulated; no real credentials or real network are involved.
+const call = async (action, overrides={}) => {
+  const calls=[];
+  const input={bucket,path,action};
+  const deps={
+    verifySession:async token=>{calls.push(['verifySession',token]);return true;},
+    isConfigured:()=>{calls.push(['isConfigured']);return true;},
+    authorize:async input=>{calls.push(['authorize',input]);return true;},
+    sign:async (input,seconds)=>{calls.push(['sign',input,seconds]);return 'https://fixture.invalid/signed';},
+    remove:async input=>{calls.push(['remove',input]);return true;},
+    ...overrides,
+  };
+  return {result:await decideDocumentAccess(input,'synthetic.token.value',deps),calls,input};
+};
+test('document read verifies session, config, audited permission and only then signs for 60 seconds',async()=>{
+  const {result,calls,input}=await call('read');
+  assert.deepEqual(result,{status:200,body:{success:true,url:'https://fixture.invalid/signed'}});
+  assert.deepEqual(calls,[['verifySession','synthetic.token.value'],['isConfigured'],['authorize',input],['sign',input,60]]);
+});
+test('invalid identity, missing config and denied grants never use privileged storage',async()=>{
+  for (const action of ['read','delete']) {
+    for(const [overrides,status,expected] of [
+      [{verifySession:async()=>false},401,[]],
+      [{isConfigured:()=>false},503,['verifySession']],
+      [{authorize:async()=>false},403,['verifySession','isConfigured']],
+      [{authorize:async()=>{throw Error('private path jwt secret');}},503,['verifySession','isConfigured']],
+    ]) {
+      const {result,calls}=await call(action,overrides);
+      assert.equal(result.status,status);
+      assert.equal(result.body.success,false);
+      assert.equal(result.body.url,undefined);
+      assert.doesNotMatch(JSON.stringify(result),/private path|jwt secret/);
+      assert.deepEqual(calls.map(c=>c[0]),expected);
+    }
+  }
+});
+test('delete only after audit and no signing; provider failures never claim success',async()=>{
+  const {result,calls,input}=await call('delete');
+  assert.deepEqual(result,{status:200,body:{success:true}});
+  assert.deepEqual(calls,[['verifySession','synthetic.token.value'],['isConfigured'],['authorize',input],['remove',input]]);
+  assert.equal((await call('delete',{remove:async()=>false})).result.status,409);
+  assert.equal((await call('read',{sign:async()=>null})).result.status,404);
+  assert.equal((await call('read',{sign:async()=>{throw Error('secret');}})).result.status,503);
 });
