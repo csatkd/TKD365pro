@@ -42,6 +42,7 @@ function mockClient(actor){
       const query={
         select(_columns,opts){countOnly=opts?.head===true;return query;},
         eq(k,v){predicates.push(r=>r[k]===v);return query;},
+        neq(k,v){predicates.push(r=>r[k]!==null&&r[k]!==undefined&&r[k]!==v);return query;},
         in(k,vs){predicates.push(r=>vs.includes(r[k]));return query;},
         ilike(k,v){predicates.push(r=>typeof r[k]==='string'&&r[k].toLowerCase()===v.toLowerCase());return query;},
         not(k,op,v){if(op==='in'){const arr=v.slice(1,-1).split(',');predicates.push(r=>!arr.includes(r[k]));}else if(op==='is')predicates.push(r=>r[k]!==v);else throw Error('Unknown not');return query;},
