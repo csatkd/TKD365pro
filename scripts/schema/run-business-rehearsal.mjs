@@ -126,7 +126,7 @@ try{
  query('BEGIN;\n'+fixture('./phase372-doc-storage.sql')+'\n'+phase372.rpcSql+'\n'+fixture('./phase372-doc-grants.sql')+'\nCOMMIT;');
  const docMarker='SET ROLE authenticated;\nDO $test$';
  if(!previousProbes.includes(docMarker))throw Error('Document probe insertion point missing');
- const phase372Probes=previousProbes.replace(docMarker,fixture('./phase372-doc-probes.sql')+'\n'+docMarker).replace(probeMarker,fixture('./phase37-pss-probes.sql')+probeMarker);
+ const phase372Probes=previousProbes.replace(docMarker,()=>fixture('./phase372-doc-probes.sql')+'\n'+docMarker).replace(probeMarker,()=>fixture('./phase37-pss-probes.sql')+probeMarker);
  if(query(phase372Probes)!=='PHASE36_BUSINESS_PROBES_PASSED')throw Error('Integrated document and PSS probes failed');
  for(const table of phase372.tableNames)if(query('SELECT count(*) FROM '+table+';')!=='0')throw Error('Synthetic data not rolled back');
  if(query('SELECT count(*) FROM storage.objects;')!=='0')throw Error('Synthetic storage not rolled back');
