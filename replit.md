@@ -13,6 +13,7 @@ French-language taekwondo federation platform: competitions (Kyorugi, Poomsae, C
 - Env (shared): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (browser), `SUPABASE_URL`, `SUPABASE_ANON_KEY` (server), `FROM_EMAIL`, `ADMIN_EMAIL`
 - Optional env: `VITE_GA_MEASUREMENT_ID`, `VITE_SITE_URL`, `SITE_URL` (absolute links in emails; defaults to the request origin)
 - API hardening: `CORS_ORIGINS` (comma-separated production origins; `SITE_URL`/`VITE_SITE_URL` are also accepted), `JSON_BODY_LIMIT` and `FORM_BODY_LIMIT` (default `1mb`)
+- Rate limiting ciblé en mémoire : authentification (10/15 min), vérification (5/15 min), e-mails (20/15 min), webhook PSS (120/min), saisie de scores (300/min) et mutations de compétition (60/min). Les lectures normales ne sont pas limitées ; en déploiement multi-instance, remplacer le stockage mémoire par un store partagé.
 - Secrets used by API routes: `RESEND_API_KEY`, `CRON_SECRET`, `PSS_WEBHOOK_API_KEY`
 
 ## Stack

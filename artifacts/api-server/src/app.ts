@@ -21,6 +21,79 @@ const localOrigins = new Set([
   'http://127.0.0.1:5173',
 ]);
 
+type RateLimitRule = {
+  name: string;
+  methods: ReadonlySet<string>;
+  prefixes: readonly string[];
+  windowMs: number;
+  max: number;
+};
+
+const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const rateLimitRules: readonly RateLimitRule[] = [
+  {
+    name: 'auth',
+    methods: mutatingMethods,
+    prefixes: ['/api/auth/'],
+    windowMs: 15 * 60_000,
+    max: 10,
+  },
+  {
+    name: 'verification',
+    methods: mutatingMethods,
+    prefixes: ['/api/staff/send-verification', '/api/staff/confirm-verification'],
+    windowMs: 15 * 60_000,
+    max: 5,
+  },
+  {
+    name: 'email',
+    methods: mutatingMethods,
+    prefixes: ['/api/email/'],
+    windowMs: 15 * 60_000,
+    max: 20,
+  },
+  {
+    name: 'webhook',
+    methods: new Set(['POST']),
+    prefixes: ['/api/pss/webhook'],
+    windowMs: 60_000,
+    max: 120,
+  },
+  {
+    name: 'score-entry',
+    methods: mutatingMethods,
+    prefixes: ['/api/competition/score-', '/api/bracket/validate-result'],
+    windowMs: 60_000,
+    max: 300,
+  },
+  {
+    name: 'competition-mutation',
+    methods: mutatingMethods,
+    prefixes: ['/api/competition/'],
+    windowMs: 60_000,
+    max: 60,
+  },
+];
+
+type RateLimitBucket = { startedAt: number; count: number };
+const rateLimitBuckets = new Map<string, RateLimitBucket>();
+const rateLimitCleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [key, bucket] of rateLimitBuckets) {
+    const rule = rateLimitRules.find((candidate) => key.startsWith(`${candidate.name}:`));
+    if (!rule || now - bucket.startedAt >= rule.windowMs) rateLimitBuckets.delete(key);
+  }
+}, 5 * 60_000);
+rateLimitCleanup.unref();
+
+function resolveRateLimitRule(method: string, path: string): RateLimitRule | undefined {
+  return rateLimitRules.find((rule) => rule.methods.has(method) && rule.prefixes.some((prefix) => path.startsWith(prefix)));
+}
+
+function rateLimitKey(rule: RateLimitRule, ip: string): string {
+  return `${rule.name}:${ip}`;
+}
+
 app.use(
   pinoHttp({
     logger,
@@ -68,6 +141,46 @@ app.use((_, res, next) => {
 });
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT ?? '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: process.env.FORM_BODY_LIMIT ?? '1mb' }));
+
+app.use('/api', (req, res, next) => {
+  const rule = resolveRateLimitRule(req.method, req.originalUrl.split('?')[0]);
+  if (!rule) {
+    next();
+    return;
+  }
+
+  const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+  const key = rateLimitKey(rule, ip);
+  const now = Date.now();
+  const current = rateLimitBuckets.get(key);
+  const bucket = !current || now - current.startedAt >= rule.windowMs
+    ? { startedAt: now, count: 0 }
+    : current;
+  bucket.count += 1;
+  rateLimitBuckets.set(key, bucket);
+
+  const remaining = Math.max(0, rule.max - bucket.count);
+  const resetAt = Math.ceil((bucket.startedAt + rule.windowMs) / 1000);
+  res.setHeader('RateLimit-Limit', String(rule.max));
+  res.setHeader('RateLimit-Remaining', String(remaining));
+  res.setHeader('RateLimit-Reset', String(resetAt));
+
+  if (bucket.count > rule.max) {
+    const retryAfter = Math.max(1, Math.ceil((bucket.startedAt + rule.windowMs - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfter));
+    const requestId = res.locals.requestId as string;
+    res.status(429).json({
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Trop de requêtes. Veuillez réessayer plus tard.',
+        requestId,
+      },
+    });
+    return;
+  }
+
+  next();
+});
 
 app.use("/api", router);
 
