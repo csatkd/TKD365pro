@@ -71,5 +71,5 @@ test('institutional prerequisite keeps blank human review; no fabricated approva
  const report={revision,scope:'synthetic-ci-only',status:'institutional-kit-verified',blankRegister:'review-incomplete',humanObservations:0,publication:'blocked',realDataPilot:'blocked',stagingApproval:'not-granted'};
  assert.doesNotThrow(()=>assertInstitutionalPrerequisites(quality,report,revision));
  assert.throws(()=>assertInstitutionalPrerequisites(quality,{...report,humanObservations:1},revision));
- const interim={...quality,results:quality.results.slice(0,-1)};assert.doesNotThrow(()=>assertInstitutionalPrerequisites(interim,report,revision,{interim:true}));assert.throws(()=>assertInstitutionalPrerequisites(interim,report,revision));
+ const interim={...quality,results:quality.results.slice(0,plan.findIndex(x=>x.id==='staging-layout-fixture'))};assert.doesNotThrow(()=>assertInstitutionalPrerequisites(interim,report,revision,{interim:true}));assert.throws(()=>assertInstitutionalPrerequisites(interim,report,revision));
 });

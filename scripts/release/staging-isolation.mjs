@@ -102,12 +102,15 @@ async function readPrivate(file,limit=65536){
  }finally{await handle.close();}
 }
 /** Fixed names and bounded private files; no accidental reads elsewhere. */
-export async function reviewStagingDirectory(directory,options){
+export async function loadStagingLayout(directory,options){
  await ordinaryDirectory(directory);
  const topology=JSON.parse(await readPrivate(join(directory,'topologie.json')));
  const web=parseStrictEnv(await readPrivate(join(directory,'web.env')));
  const api=parseStrictEnv(await readPrivate(join(directory,'api.env')));
- return evaluateStagingLayout(topology,web,api,options);
+ return {topology,web,api,review:evaluateStagingLayout(topology,web,api,options)};
+}
+export async function reviewStagingDirectory(directory,options){
+ return (await loadStagingLayout(directory,options)).review;
 }
 export async function outsideCheckout(root,path,{existing=false}={}){
  const absolute=resolve(path),parent=dirname(absolute);await ordinaryDirectory(parent);
