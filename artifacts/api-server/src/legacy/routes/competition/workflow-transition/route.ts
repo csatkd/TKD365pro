@@ -1,5 +1,5 @@
 // @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
-import { getSiteUrl } from '../../../requestContext';
+import { runWorkflowEffect } from '../../../workflowEffects';
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
@@ -1621,17 +1621,7 @@ export async function POST(req: NextRequest) {
             skipped: ['Aucune inscription Kyorugi à tirer automatiquement'],
           };
         } else {
-          const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-          const seedRes = await fetch(`${baseUrl}/api/competition/auto-seed-brackets`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              cookie: req.headers.get('cookie') ?? '',
-              // Browsers that block cookies send the session in this header instead.
-              'x-sb-token': req.headers.get('x-sb-token') ?? '',
-            },
-            body: JSON.stringify({ competition_id }),
-          });
+          const seedRes = await runWorkflowEffect(req, '/competition/auto-seed-brackets', { competition_id });
           if (seedRes.ok) {
             autoSeedResult = await seedRes.json();
           } else {
@@ -1686,15 +1676,7 @@ export async function POST(req: NextRequest) {
             total_slots: (poomsaePairings.count ?? 0) + (cassePairings.count ?? 0),
           };
         } else {
-          const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-          const tatamiRes = await fetch(`${baseUrl}/api/competition/auto-distribute-tatami`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              cookie: req.headers.get('cookie') ?? '',
-            },
-            body: JSON.stringify({ competition_id }),
-          });
+          const tatamiRes = await runWorkflowEffect(req, '/competition/auto-distribute-tatami', { competition_id });
           if (tatamiRes.ok) {
             autoTatamiResult = await tatamiRes.json();
           } else {
@@ -1719,21 +1701,13 @@ export async function POST(req: NextRequest) {
 
     if (targetIdx > currentIdx) {
       try {
-        const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-        const emailRes = await fetch(`${baseUrl}/api/email/competition-phase-transition`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            cookie: req.headers.get('cookie') ?? '',
-          },
-          body: JSON.stringify({
+        const emailRes = await runWorkflowEffect(req, '/email/competition-phase-transition', {
             competition_id,
             from_phase: currentPhase,
             to_phase: target_phase,
             competition_name: competitionName,
             notes: notes ?? null,
-          }),
-        });
+          });
         if (emailRes.ok) {
           emailDispatchResult = await emailRes.json();
         } else {
@@ -1756,15 +1730,7 @@ export async function POST(req: NextRequest) {
 
     if (target_phase === 'results' && targetIdx > currentIdx) {
       try {
-        const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-        const rankingsRes = await fetch(`${baseUrl}/api/competition/compute-club-rankings`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            cookie: req.headers.get('cookie') ?? '',
-          },
-          body: JSON.stringify({ competition_id }),
-        });
+        const rankingsRes = await runWorkflowEffect(req, '/competition/compute-club-rankings', { competition_id });
         if (rankingsRes.ok) {
           clubRankingsResult = await rankingsRes.json();
         } else {
@@ -1790,15 +1756,7 @@ export async function POST(req: NextRequest) {
 
     if (target_phase === 'published' && targetIdx > currentIdx) {
       try {
-        const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-        const federalRes = await fetch(`${baseUrl}/api/competition/compute-federal-rankings`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            cookie: req.headers.get('cookie') ?? '',
-          },
-          body: JSON.stringify({ competition_id }),
-        });
+        const federalRes = await runWorkflowEffect(req, '/competition/compute-federal-rankings', { competition_id });
         if (federalRes.ok) {
           federalRankingsResult = await federalRes.json();
         } else {
@@ -1832,20 +1790,12 @@ export async function POST(req: NextRequest) {
     const notifyStep = PHASE_TO_NOTIFY_STEP[target_phase];
     if (notifyStep && targetIdx > currentIdx) {
       try {
-        const baseUrl = getSiteUrl() ?? 'http://localhost:3000';
-        const notifyRes = await fetch(`${baseUrl}/api/competition/workflow-step-notify`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            cookie: req.headers.get('cookie') ?? '',
-          },
-          body: JSON.stringify({
+        const notifyRes = await runWorkflowEffect(req, '/competition/workflow-step-notify', {
             competition_id,
             competition_name: competitionName,
             step: notifyStep,
             triggered_by: user.email ?? user.id,
-          }),
-        });
+          });
         if (notifyRes.ok) {
           workflowNotifyResult = await notifyRes.json();
         } else {

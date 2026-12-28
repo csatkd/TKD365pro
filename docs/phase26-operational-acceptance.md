@@ -75,3 +75,5 @@ Sources de référence (versions actuelles à confirmer avant installation) :
 ## 6. Décision GO/NO-GO
 
 GO seulement si rapport CI complet sur SHA exact sans échec ni étape sautée, scanner réel testé, parcours de chaque rôle validés en environnement distinct, performance mesurée et objectifs convenus, restauration métadonnées **et binaires** démontrée, procédures de rétention mineurs et incident approuvées. Aucune bascule automatique. Toute preuve manquante = NO-GO et anomalie documentée.
+
+Suite : [Phase 27 — qualification de la version candidate](phase27-release-qualification.md).

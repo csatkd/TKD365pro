@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -26,6 +26,7 @@ export function qualityPlan(mode) {
     step('access','Tests simulés des autorisations API',['pnpm','--filter','@workspace/scripts','run','test:api-route-access'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('session-access','Sessions API et identité PSS réelle avec transport simulé',['pnpm','--filter','@workspace/scripts','run','test:api-session-integration'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('document-load','Recette HTTP documentaire multi-comptes et saturation',['pnpm','--filter','@workspace/scripts','run','test:document-operations'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('phase27-competition','Cycle de compétition, effets internes et paliers HTTP 25/50/100',['pnpm','--filter','@workspace/scripts','run','test:phase27-competition'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('pwa-continuity','Continuité hors ligne, brouillons et mise à jour PWA',['pnpm','--filter','@workspace/scripts','run','test:pwa-updates'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('club-isolation','Isolation des données et courriels entre clubs',['pnpm','--filter','@workspace/scripts','run','test:api-club-isolation'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('score-archive','Archivage des conflits de score et validation des données',['pnpm','--filter','@workspace/scripts','run','test:score-conflict-archive'],{dependencies:['install'],fixture:true,networkGuard:true}),

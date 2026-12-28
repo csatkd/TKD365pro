@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 // Purely local isolated cluster; never inherit PGHOST, DATABASE_URL,
 // connection strings, tokens, options or any destination from the caller.
@@ -18,7 +18,7 @@ if (!bin) throw Error('PostgreSQL >=15 binaries unavailable; fixture cannot be m
 // PostgreSQL roles are cluster-wide, not database-local. Each fixture gets
 // its own cluster (also preventing any schema/policy contamination).
 const fixtures = [
-  {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:']},
+  {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:'],race:true},
   {file:'phase25-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:','PHASE25_FIXTURE_PASSED:'],restore:true},
 ];
 for (const fixture of fixtures) {
@@ -41,6 +41,40 @@ for (const fixture of fixtures) {
       const result=run('psql',['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./'+fixture.file,import.meta.url))]);
       if(!fixture.markers.every(marker=>result.includes(marker)))throw Error(fixture.file+': fixture verdict missing');
       console.log(result.split('\n').filter(line=>fixture.markers.some(marker=>line.includes(marker))).join('\n'));
+      if(fixture.race){
+        // Twelve distinct PostgreSQL connections contend for the same exact
+        // scoreboard version. Use only known fixture identifiers and local socket.
+        const local=['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'];
+        const id=(prefix,n)=>prefix+'-0000-0000-0000-'+String(n).padStart(12,'0');
+        const competition=id('30000000',1),match=id('40000000',1);
+        const scoreVersion=run('psql',[...local,'-c',"SELECT updated_at FROM public.tatami_sessions WHERE competition_id='"+competition+"'"]).trim();
+        if(!/^\d{4}-\d{2}-\d{2} [0-9:.]+[+-][0-9:]+$/.test(scoreVersion))throw Error('Unexpected fixture score version');
+        const actors=Array.from({length:12},(_,i)=>({actor:id('70000000',i+1),event:id('80000000',i+1),score:i+10}));
+        run('psql',[...local,'-c',"INSERT INTO public.user_profiles VALUES "+actors.map(a=>"('"+a.actor+"','arbitre',true,false,false)").join(',')]);
+        const statement=(a,score=a.score)=>"SET ROLE authenticated; SET fixture.pss_uid='"+a.actor+"'; SELECT public.tkd365_submit_pss_v2('"+a.event+"','"+competition+"',1,'"+match+"',1,'"+scoreVersion+"','manual',"+score+",3,0,0,60);";
+        const invoke=a=>new Promise((resolve,reject)=>{
+          const child=spawn(join(bin,'psql'),[...local,'-c',statement(a)],{env,stdio:['ignore','pipe','pipe']});
+          let stdout='',stderr='';
+          const timer=setTimeout(()=>child.kill('SIGKILL'),20000);
+          child.stdout.on('data',c=>stdout+=c);child.stderr.on('data',c=>stderr+=c);
+          child.on('error',error=>{clearTimeout(timer);reject(error);});
+          child.on('close',code=>{clearTimeout(timer);if(code!==0){reject(Error('Concurrent fixture query failed: '+stderr.slice(-1000)));return;}try{resolve(JSON.parse(stdout.trim()));}catch(error){reject(error);}});
+        });
+        const settled=await Promise.allSettled(actors.map(invoke));
+        if(settled.some(r=>r.status!=='fulfilled'))throw Error('Concurrent fixture SQL invocation failed');
+        const outcomes=settled.map(r=>r.value);
+        const applied=outcomes.filter(r=>r.outcome==='applied'),conflicts=outcomes.filter(r=>r.outcome==='conflict');
+        if(applied.length!==1||conflicts.length!==11)throw Error('Score race accepted more or fewer than one write');
+        const winner=actors.find(a=>a.event===applied[0].feed_id);
+        if(!winner)throw Error('Race winner not identified');
+        const replay=JSON.parse(run('psql',[...local,'-c',statement(winner)]).trim());
+        if(replay.outcome!=='replayed')throw Error('Race winner did not replay');
+        const change=JSON.parse(run('psql',[...local,'-c',statement(winner,winner.score+1)]).trim());
+        if(change.outcome!=='conflict')throw Error('Modified replay accepted');
+        const final=JSON.parse(run('psql',[...local,'-c',"SELECT jsonb_build_object('events',(SELECT count(*) FROM public.pss_data_feeds),'score',(SELECT red_score FROM public.tatami_sessions WHERE competition_id='"+competition+"'),'other',(SELECT red_score FROM public.tatami_sessions WHERE competition_id='"+id('30000000',2)+"'))"]).trim());
+        if(final.events!==3||final.score!==winner.score||final.other!==0)throw Error('Race journal or scoreboard inconsistent');
+        console.log('PHASE27_PSS_RACE_PASSED: 12 actors, 1 committed, 11 conflicts, safe replay, untouched other competition');
+      }
       if(fixture.restore){
         // Only the synthetic local cluster is backed up. Database roles live
         // in the cluster; restore into another database with identical roles.
