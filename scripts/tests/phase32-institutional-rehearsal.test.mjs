@@ -61,7 +61,7 @@ test('phase31 evidence requires all seven exact scenes and full successful revis
  for(const mutate of [d=>d.revision='c'.repeat(40),d=>d.results.pop(),d=>d.results[1]=d.results[0],d=>d.results[0].capture='../secret',d=>d.results[0].blockedWrite=false,d=>d.capturesDirectory='../secret',d=>d.externalServices='connected']){
   const bad=structuredClone(demo);mutate(bad);assert.throws(()=>validateDemoEvidence(quality,bad,revision));
  }
- const bad=structuredClone(quality);bad.results.pop();assert.throws(()=>validateDemoEvidence(bad,demo,revision));assert.equal(validateDemoEvidence(bad,demo,revision,{interim:true}).length,7);
+ const bad=structuredClone(quality);bad.results.pop();assert.throws(()=>validateDemoEvidence(bad,demo,revision));const interim=structuredClone(quality);interim.results=interim.results.slice(0,qualityPlan('full').findIndex(x=>x.id==='institutional-fixture'));assert.equal(validateDemoEvidence(interim,demo,revision,{interim:true}).length,7);
 });
 test('real packet output binds capture hashes; cannot overwrite; mismatched capture evidence or symlink rejected',async()=>{
  const directory=await mkdtemp(join(tmpdir(),'tkd365-phase32-test-'));

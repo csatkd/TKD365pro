@@ -75,3 +75,5 @@ Le 31e contrôle full utilise les 30 résultats précédents et les sept capture
 ## 6. Étape suivante
 
 Répéter sur le poste local avec les responsables et compléter le registre. Une fois la revue collégiale achevée, désigner et autoriser séparément l'hébergement et le projet Supabase de **recette** indépendants ; les 20 contrôles opérationnels Phase 29 demeurent bloquants. Les deux variantes cPanel/VPS restent proposées. Ne pas accéder aux environnements ou données réelles pour compléter le kit.
+
+Les modèles et le contrôle hors ligne de la [phase 33](phase33-staging-isolation.md) permettent de préparer les deux options d'hébergement sans préjuger de la revue humaine.
