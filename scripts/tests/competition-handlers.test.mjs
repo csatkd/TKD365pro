@@ -11,7 +11,7 @@ const { POST: transition } = await import("../../artifacts/api-server/src/legacy
 function fixture(phase) {
   const state = {
     id: "workflow-state",
-    competition_id: "fixture",
+    competition_id: "00000000-0000-4000-8000-000000000001",
     phase,
     completed_steps: [],
     last_transition_at: "before-transition",
@@ -80,7 +80,20 @@ function fixture(phase) {
   return { state, calls, tables };
 }
 
-const request = (body = {}) => ({ json: async () => ({ competition_id: "fixture", ...body }) });
+const request = (body = {}) => ({ json: async () => ({ competition_id: "00000000-0000-4000-8000-000000000001", ...body }) });
+
+test("workflow rejects malformed UUID and unknown fields before authentication", async () => {
+  const response = await transition({ json: async () => ({ competition_id: "not-a-uuid", target_phase: "open", extra: true }) });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /champs inconnus/i);
+});
+
+test("workflow rejects oversized notes and ambiguous phase aliases", async () => {
+  const tooLong = await transition(request({ target_phase: "open", notes: "x".repeat(2001) }));
+  assert.equal(tooLong.status, 400);
+  const bothAliases = await transition(request({ target_phase: "open", target_step: "enrollment" }));
+  assert.equal(bothAliases.status, 400);
+});
 
 test("a non-staff role cannot advance the competition workflow", async () => {
   const { state, calls, tables } = fixture("draft");
@@ -153,7 +166,7 @@ test("an unconfirmed rollback exposes the phase and recovery details", async () 
   assert.equal(body.transition_applied, null);
   assert.equal(body.recovery.status, "manual_action_required");
   assert.equal(body.recovery.phase_state, "unknown");
-  assert.equal(body.recovery.competition_id, "fixture");
+  assert.equal(body.recovery.competition_id, "00000000-0000-4000-8000-000000000001");
   assert.equal(body.recovery.previous_phase, "draft");
   assert.equal(body.recovery.attempted_phase, "closed");
 });

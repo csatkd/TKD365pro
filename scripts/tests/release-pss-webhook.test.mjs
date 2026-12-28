@@ -18,12 +18,13 @@ test('PSS rejects missing competition, incomplete scores and non-integers',()=>{
   for(const partial of [{competition_id:null},{competition_id:'not-a-uuid'},{tatami_number:0},{tatami_number:1.5},{red_score:undefined},{blue_gam_jeom:undefined},{red_score:-1},{blue_score:'NaN'},{red_gam_jeom:2147483648},{match_id:null},{match_id:'invalid'},{round_number:undefined},{round_number:0},{time_remaining_secs:'bad'},{is_active:'false'},{pss_source:'unknown'}]) assert.equal(parsePssScorePayload({...base,...partial}).ok,false);
   for(const invalid of [null,[],true,'text']) assert.equal(parsePssScorePayload(invalid).ok,false);
 });
-test('PSS normalizes numeric strings without retaining credential or unknown data',()=>{
-  const p=parsed({blue_score:'8',api_key:'fake-credential',raw_payload:{secret:'fake-credential'},custom:'fake-credential'});
+test('PSS normalizes numeric strings, discards transport credentials and rejects unknown data',()=>{
+  const p=parsed({blue_score:'8',api_key:'fake-credential'});
   assert.equal(p.blue_score,8);assert.doesNotMatch(JSON.stringify(p),/fake-credential|raw_payload|api_key/);
+  assert.equal(parsePssScorePayload({...base,custom:'fake-credential'}).ok,false);
 });
 test('PSS only updates the unique target within the same competition and tatami',async()=>{
-  const {client,calls}=mock();const result=await processPssFeed(client,parsed({api_key:'fake-credential',raw_payload:{key:'fake-credential'},time_remaining_secs:10}));
+  const {client,calls}=mock();const result=await processPssFeed(client,parsed({api_key:'fake-credential',time_remaining_secs:10}));
   assert.equal(result.body.synchronized,true);assert.deepEqual(calls[0].filters,[['competition_id',competition],['tatami_number',1]]);assert.equal(calls[0].limit,2);
   assert.deepEqual(calls[2].filters,[['id','session-1'],['competition_id',competition],['tatami_number',1],['current_match_id',match],['round_number',1],['updated_at',timestamp]]);assert.equal(calls[2].update.time_remaining_secs,10);assert.doesNotMatch(JSON.stringify(calls),/fake-credential|api_key/);
 });
@@ -89,7 +90,7 @@ test('transactional event uses exactly one RPC; replay never falls back to legac
     calls.push({name,args});
     return {data:{outcome:calls.length===1?'applied':'replayed',feed_id:eventId},error:null};
   }};
-  const feed=parsed({event_id:eventId,expected_session_version:timestamp,api_key:'not-persisted',raw_payload:{secret:'not-persisted'}});
+  const feed=parsed({event_id:eventId,expected_session_version:timestamp,api_key:'not-persisted'});
   const first=await processPssFeed(client,feed),second=await processPssFeed(client,feed);
   assert.equal(first.body.replayed,false);assert.equal(second.body.replayed,true);assert.equal(second.body.synchronized,true);
   assert.deepEqual(calls[0],calls[1]);assert.equal(calls[0].name,'tkd365_submit_pss_v2');

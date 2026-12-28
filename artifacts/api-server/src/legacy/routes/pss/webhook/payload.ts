@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { hasOnlyKeys, isPlainObject } from '../../../strict-input';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sources = ['daedo', 'kpnp', 'manual'] as const;
 type Source = typeof sources[number];
@@ -15,8 +16,11 @@ function integer(value: unknown, min: number): number | null {
 }
 // Do not retain arbitrary raw_payload or authentication material, even nested.
 export function parsePssScorePayload(input: unknown): ParseResult {
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Invalid score payload' };
+  if (!isPlainObject(input)) return { ok: false, error: 'Invalid score payload' };
   const body = input as Record<string, unknown>;
+  if (!hasOnlyKeys(body, ['event_id', 'competition_id', 'tatami_number', 'match_id', 'red_score', 'blue_score', 'red_gam_jeom', 'blue_gam_jeom', 'time_remaining_secs', 'round_number', 'is_active', 'expected_session_version', 'pss_source', 'api_key'])) {
+    return { ok: false, error: 'Unknown fields are not accepted' };
+  }
   if (typeof body.competition_id !== 'string' || !UUID.test(body.competition_id)) return { ok: false, error: 'competition_id (UUID) is required' };
   const tatami_number = integer(body.tatami_number, 1);
   const red_score = integer(body.red_score, 0);

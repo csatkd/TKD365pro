@@ -5,7 +5,9 @@ import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 import { allPrerequisiteChecksPassed, evaluateCategoryWinners } from './lifecycle-guards';
 import { restoreUnauditedWorkflowTransition } from './audit-recovery';
-import { CompetitionPhase, PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
+import { PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
+import type { CompetitionPhase } from '../../../competitionStateMachine';
+import { hasOnlyKeys, isBoundedString, isPlainObject, isUuid } from '../../../strict-input';
 
 /**
  * POST /api/competition/workflow-transition
@@ -1006,7 +1008,15 @@ async function checkPrerequisites(
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Corps de requête JSON invalide' }, { status: 400 });
+    }
+    if (!isPlainObject(body) || !hasOnlyKeys(body, ['competition_id', 'target_phase', 'target_step', 'notes', 'force'])) {
+      return NextResponse.json({ success: false, error: 'Le corps contient des champs inconnus' }, { status: 400 });
+    }
     // Accept both target_phase (new) and target_step (legacy alias) for backward compat
     const rawTarget = body.target_phase ?? body.target_step;
     const { competition_id, notes, force } = body as {
@@ -1015,11 +1025,20 @@ export async function POST(req: NextRequest) {
       force?: boolean;
     };
 
-    if (!competition_id || !rawTarget) {
+    if (!isUuid(competition_id) || typeof rawTarget !== 'string' || !rawTarget.trim()) {
       return NextResponse.json(
-        { success: false, error: 'competition_id et target_phase sont requis' },
+        { success: false, error: 'competition_id doit être un UUID et target_phase est requis' },
         { status: 400 }
       );
+    }
+    if (body.target_phase !== undefined && body.target_step !== undefined) {
+      return NextResponse.json({ success: false, error: 'Utilisez target_phase ou son alias target_step, pas les deux' }, { status: 400 });
+    }
+    if (notes !== undefined && !isBoundedString(notes, 2000)) {
+      return NextResponse.json({ success: false, error: 'notes doit être une chaîne de 2 000 caractères maximum' }, { status: 400 });
+    }
+    if (force !== undefined && typeof force !== 'boolean') {
+      return NextResponse.json({ success: false, error: 'force doit être un booléen' }, { status: 400 });
     }
 
     // Normalise legacy step names to new phase names

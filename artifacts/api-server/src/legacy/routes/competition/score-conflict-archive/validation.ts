@@ -24,6 +24,11 @@ export function validateScoreConflictArchiveRequest(
   value: unknown,
 ): { data: ScoreConflictArchiveRequest; error: null } | { data: null; error: string } {
   if (!isJsonObject(value)) return { data: null, error: 'Corps de requête invalide.' };
+  if (Object.keys(value).some((key) => ![
+    'action_id', 'competition_id', 'pairing_id', 'discipline', 'score_payload', 'pairing_snapshot', 'verified',
+  ].includes(key))) {
+    return { data: null, error: 'Le corps contient des champs inconnus.' };
+  }
 
   const {
     action_id,

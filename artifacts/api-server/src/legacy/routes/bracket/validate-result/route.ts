@@ -1,6 +1,7 @@
 // @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
 import { NextRequest, NextResponse } from '../../../next-server';
 import { isNonNegativeInt } from '../../../validation';
+import { hasOnlyKeys, isBoundedString, isFiniteNumberInRange, isPlainObject, isUuid } from '../../../strict-input';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -43,6 +44,41 @@ const MAX_POOMSAE_SCORE = 10;
 const MIN_POOMSAE_SCORE = 0;
 const MAX_CASSE_SCORE = 10;
 const MIN_CASSE_SCORE = 0;
+
+const RESULT_KEYS = {
+  kyorugi: ['discipline', 'match_id', 'red_score', 'blue_score', 'red_penalties', 'blue_penalties', 'winner_side', 'win_method', 'match_status'],
+  poomsae: ['discipline', 'entry_id', 'score_1', 'score_2', 'score_3'],
+  casse: ['discipline', 'entry_id', 'score', 'technique'],
+} as const;
+
+function validateResultShape(body: unknown): { error?: string; discipline?: ResultPayload['discipline'] } {
+  if (!isPlainObject(body)) return { error: 'Données manquantes' };
+  const discipline = body.discipline;
+  if (discipline !== 'kyorugi' && discipline !== 'poomsae' && discipline !== 'casse') {
+    return { error: 'Discipline invalide (kyorugi | poomsae | casse)' };
+  }
+  if (!hasOnlyKeys(body, RESULT_KEYS[discipline])) return { error: 'Le corps contient des champs inconnus' };
+  if (discipline === 'kyorugi') {
+    if (!isUuid(body.match_id)) return { error: 'L’identifiant du match doit être un UUID valide' };
+    if (!isFiniteNumberInRange(body.red_score, 0, MAX_SCORE) || !isFiniteNumberInRange(body.blue_score, 0, MAX_SCORE)
+      || !isFiniteNumberInRange(body.red_penalties, 0, MAX_PENALTIES) || !isFiniteNumberInRange(body.blue_penalties, 0, MAX_PENALTIES)) {
+      return { error: 'Les scores et pénalités doivent être des nombres finis dans les limites autorisées' };
+    }
+    if (body.winner_side !== null && body.winner_side !== 'red' && body.winner_side !== 'blue') return { error: 'winner_side invalide' };
+    if (typeof body.win_method !== 'string' || !VALID_WIN_METHODS.includes(body.win_method)) return { error: 'win_method invalide' };
+    if (typeof body.match_status !== 'string' || !VALID_STATUSES.includes(body.match_status)) return { error: 'match_status invalide' };
+  } else if (!isUuid(body.entry_id)) {
+    return { error: 'L’identifiant de l’entrée doit être un UUID valide' };
+  } else if (discipline === 'poomsae') {
+    if (![body.score_1, body.score_2, body.score_3].every((score) => isFiniteNumberInRange(score, MIN_POOMSAE_SCORE, MAX_POOMSAE_SCORE))) {
+      return { error: 'Les scores Poomsae doivent être des nombres finis entre 0 et 10' };
+    }
+  } else {
+    if (!isFiniteNumberInRange(body.score, MIN_CASSE_SCORE, MAX_CASSE_SCORE)) return { error: 'Le score doit être un nombre fini entre 0 et 10' };
+    if (body.technique !== undefined && !isBoundedString(body.technique, 100)) return { error: 'La technique ne peut pas dépasser 100 caractères' };
+  }
+  return { discipline };
+}
 
 function validateKyorugiResult(data: KyorugiResultPayload): Record<string, string> {
   let errors: Record<string, string> = {};
@@ -201,14 +237,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const discipline = (body as ResultPayload).discipline;
-
-  if (!discipline || !['kyorugi', 'poomsae', 'casse'].includes(discipline)) {
+  const shape = validateResultShape(body);
+  if (shape.error) {
     return NextResponse.json(
-      { valid: false, errors: { discipline: 'Discipline invalide (kyorugi | poomsae | casse)' } },
+      { valid: false, errors: { _root: shape.error } },
       { status: 400 },
     );
   }
+  const discipline = shape.discipline!;
 
   let errors: Record<string, string> = {};
 
