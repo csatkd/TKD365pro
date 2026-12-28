@@ -134,7 +134,7 @@ try{
  const finalMetadata=readMetadata();
  if(finalMetadata.tableCount!==phase372.tableNames.length||finalMetadata.rls!==finalMetadata.tableCount||finalMetadata.enums!==phase372.enumCount)throw Error('Critical catalog mismatch');
  const criticalReport=criticalLedger(staticContracts,expandedMetadata,finalMetadata,catalog);
- if(criticalReport.criticalReport.resolved<40||criticalReport.criticalReport.columnsResolved<10||criticalReport.current.matchingSites<=criticalReport.baseline.matchingSites)throw Error('Critical contract coverage regression');
+ if(criticalReport.critical.resolved<40||criticalReport.critical.columnsResolved<10||criticalReport.current.matchingSites<=criticalReport.baseline.matchingSites)throw Error('Critical contract coverage regression');
  const signatures=JSON.parse(query("SELECT jsonb_object_agg(proname,proargnames)::text FROM pg_proc WHERE oid IN ('public.phase23_request_document_access(text,text,boolean)'::regprocedure,'public.phase23_document_audit(integer)'::regprocedure);"));
  const documentContracts=verifyDocumentSignatures(staticContracts,signatures);
  save('phase372-contract-ledger.json',{revision,...criticalReport});
