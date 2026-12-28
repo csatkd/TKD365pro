@@ -19,7 +19,8 @@ BEGIN
      OR to_regclass('public.clubs') IS NULL
      OR to_regclass('public.competition_workflow_states') IS NULL
      OR to_regclass('public.director_results_approvals') IS NULL
-     OR to_regclass('public.user_profiles') IS NULL THEN
+     OR to_regclass('public.user_profiles') IS NULL
+     OR to_regclass('public.referee_assignments') IS NULL THEN
     RAISE EXCEPTION 'Casse lifecycle preflight failed: one or more required tables are missing';
   END IF;
   IF EXISTS (
@@ -46,6 +47,9 @@ BEGIN
       ('director_results_approvals', 'signature_hash'),
       ('user_profiles', 'is_active'),
       ('user_profiles', 'is_super_admin'),
+      ('user_profiles', 'is_independent_organizer'),
+      ('referee_assignments', 'discipline'),
+      ('referee_assignments', 'availability_status'),
       ('club_medal_leaderboard', 'club_id'),
       ('club_medal_leaderboard', 'rank_position'),
       ('clubs', 'name')
@@ -134,12 +138,26 @@ DECLARE
   v_deductions_avg numeric;
   v_round_total numeric;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.can_score_casse_matches() THEN
-    RAISE EXCEPTION 'Active referee access is required to enter Casse scores';
+  IF auth.uid() IS NULL OR NOT public.can_score_casse_matches() OR NOT EXISTS (
+    SELECT 1 FROM public.user_profiles AS profile
+    WHERE profile.id = auth.uid() AND profile.is_active IS TRUE
+      AND (profile.is_super_admin IS TRUE OR profile.role::text = 'super_admin'
+        OR (profile.role::text = 'arbitre' AND profile.is_independent_organizer IS NOT TRUE
+          AND EXISTS (SELECT 1 FROM public.referee_assignments AS assignment
+            WHERE assignment.referee_id = profile.id
+              AND assignment.competition_id = p_competition_id
+              AND assignment.assignment_status::text = 'confirmed'
+              AND assignment.discipline = 'casse'
+              AND assignment.availability_status = 'available')))
+  ) THEN
+    RAISE EXCEPTION 'Confirmed competition referee access is required to enter Casse scores' USING ERRCODE = '42501';
   END IF;
-  IF p_round_number NOT BETWEEN 1 AND 3
-     OR jsonb_typeof(p_entries) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_entries) NOT BETWEEN 3 AND 5 THEN
+  IF p_competition_id IS NULL OR p_registration_id IS NULL
+     OR p_round_number IS NULL OR p_round_number NOT BETWEEN 1 AND 3
+     OR p_finalize IS NULL OR jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Invalid Casse score request';
+  END IF;
+  IF jsonb_array_length(p_entries) NOT BETWEEN 3 AND 5 THEN
     RAISE EXCEPTION 'A Casse attempt requires 3 to 5 judges and an attempt number from 1 to 3';
   END IF;
 
@@ -186,19 +204,22 @@ BEGIN
     SELECT 1
     FROM jsonb_to_recordset(p_entries) AS entry(
       judge_number integer,
+      score_technique numeric,
       technique_power numeric,
       score_presentation numeric,
+      technique_execution numeric,
+      technique_speed numeric,
       board_difficulty_score numeric,
       deductions numeric
     )
-    WHERE entry.judge_number NOT BETWEEN 1 AND 5
-       OR entry.technique_power NOT BETWEEN 0 AND 10
-       OR entry.score_technique NOT BETWEEN 0 AND 10
-       OR entry.score_presentation NOT BETWEEN 0 AND 10
-       OR entry.technique_execution NOT BETWEEN 0 AND 10
-       OR entry.technique_speed NOT BETWEEN 0 AND 10
-       OR entry.board_difficulty_score NOT BETWEEN 0 AND 10
-       OR entry.deductions NOT BETWEEN 0 AND 5
+    WHERE entry.judge_number IS NULL OR entry.judge_number NOT BETWEEN 1 AND 5
+       OR entry.technique_power IS NULL OR entry.technique_power NOT BETWEEN 0 AND 10
+       OR entry.score_technique IS NULL OR entry.score_technique NOT BETWEEN 0 AND 10
+       OR entry.score_presentation IS NULL OR entry.score_presentation NOT BETWEEN 0 AND 10
+       OR entry.technique_execution IS NULL OR entry.technique_execution NOT BETWEEN 0 AND 10
+       OR entry.technique_speed IS NULL OR entry.technique_speed NOT BETWEEN 0 AND 10
+       OR entry.board_difficulty_score IS NULL OR entry.board_difficulty_score NOT BETWEEN 0 AND 10
+       OR entry.deductions IS NULL OR entry.deductions NOT BETWEEN 0 AND 5
   ) THEN
     RAISE EXCEPTION 'Invalid or duplicate Casse judge scores';
   END IF;
