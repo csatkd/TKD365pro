@@ -78,7 +78,7 @@ PostgreSQL >=15 (cluster jetable sur socket Unix sans écoute TCP).
 Le runner ne lit ni URL ni secret; les données d'essai sont annulées et le
 cluster est détruit. Les rapports `phase36-business-rehearsal.json` et
 `phase36-contract-gap-report.json` sont dans l'artefact de qualité complet.
-Les tests rapides seuls ne prouvent pas l'exécution PostgreSQL.
+Les tests rapides seuls ne prouvent pas l'exécution PostgreSQL. Un job ciblé indépendant, après la régression rapide, permet également de consulter les preuves de reconstruction métier sans attendre les builds et la recette navigateur; le contrôle complet demeure obligatoire.
 
 ## Suite
 

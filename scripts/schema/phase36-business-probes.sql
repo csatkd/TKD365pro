@@ -48,15 +48,15 @@ DO $$ BEGIN
 END $$;
 SET ROLE authenticated;
 DO $test$
-DECLARE n integer; expected integer; id text; outcome text; next_version timestamptz;
+DECLARE n integer; expected integer; actor_identity text; outcome text; next_version timestamptz;
  c uuid:='30000000-0000-0000-0000-000000000001';
  m uuid:='40000000-0000-0000-0000-000000000001';
  e uuid:='50000000-0000-0000-0000-000000000001';
  initial timestamptz:='2025-01-01T00:00:00Z';
 BEGIN
  FOR n IN 1..9 LOOP
-  id:='10000000-0000-0000-0000-'||lpad(n::text,12,'0');
-  PERFORM set_config('fixture.uid',id,true);
+  actor_identity:='10000000-0000-0000-0000-'||lpad(n::text,12,'0');
+  PERFORM set_config('fixture.uid',actor_identity,true);
   expected:=CASE WHEN n IN (1,9) THEN 2 WHEN n IN (4,5,8) THEN 1 ELSE 0 END;
   IF (SELECT count(*) FROM public.competition_athlete_registrations)<>expected THEN RAISE EXCEPTION 'Registration scope %',n; END IF;
   expected:=CASE WHEN n IN (1,9) THEN 2 WHEN n IN (5,8) THEN 1 ELSE 0 END;

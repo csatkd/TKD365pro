@@ -43,6 +43,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  business-schema-quality:
+    name: Recette structurelle métier ciblée (sans publication)
+    needs: synthetic-regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.25.0'
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Installation verrouillée du parseur des contrats
+        run: pnpm install --frozen-lockfile
+      - name: Reconstruction métier dans un cluster PostgreSQL jetable
+        run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tkd365-business-schema
+          path: quality-results/full/phase36-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
   complete-quality:
     name: Recette automatisée complète (sans publication)
     needs: synthetic-regression
