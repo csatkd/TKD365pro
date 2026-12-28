@@ -24,11 +24,18 @@ export function collectContracts(ts,root,revision){
      const kind=node.expression.name.text==='from'?'table':'rpc',name=staticString(node.arguments[0]);
      if(!name||!identifier.test(name))unresolved.dynamicObject++;
      else{
-      const cols=new Set();
+      const cols=new Set(),operations=new Set();
+      let rpcArgs=null;
+      if(kind==='rpc'){
+       const arg=node.arguments[1];
+       if(!arg)rpcArgs=[];
+       else if(ts.isObjectLiteralExpression(arg)&&arg.properties.every(p=>(ts.isPropertyAssignment(p)||ts.isShorthandPropertyAssignment(p))&&(ts.isIdentifier(p.name)||ts.isStringLiteral(p.name))))rpcArgs=arg.properties.map(p=>p.name.text).sort();
+      }
       if(kind==='table'){
        let current=node;
        while(current.parent&&ts.isPropertyAccessExpression(current.parent)&&current.parent.expression===current&&ts.isCallExpression(current.parent.parent)&&current.parent.parent.expression===current.parent){
         const method=current.parent.name.text,args=current.parent.parent.arguments,value=staticString(args[0]);
+        if(['insert','update','upsert','delete'].includes(method))operations.add(method);
         if(method==='select'){
          if(value===undefined)unresolved.dynamicSelection++;
          else if(value!=='*'){if(/^(?:\s*[a-z_][a-z0-9_]*\s*,)*\s*[a-z_][a-z0-9_]*\s*$/i.test(value))value.split(',').forEach(s=>cols.add(s.trim()));else unresolved.complexSelection++;}
@@ -41,7 +48,7 @@ export function collectContracts(ts,root,revision){
         current=current.parent.parent;
        }
       }
-      sites.push({file,line:sf.getLineAndCharacterOfPosition(node.getStart(sf)).line+1,kind,name,columns:[...cols].sort()});
+      sites.push({file,line:sf.getLineAndCharacterOfPosition(node.getStart(sf)).line+1,kind,name,columns:[...cols].sort(),operations:[...operations].sort(),rpcArgs});
      }
     }
    }

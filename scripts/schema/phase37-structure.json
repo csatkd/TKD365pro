@@ -1,0 +1,576 @@
+{
+  "schema": 1,
+  "scope": "reviewed-phase37-local-fixture",
+  "entries": [
+    {
+      "path": ".migration-backup/supabase/migrations/20260408060000_match_results.sql",
+      "sha256": "448901ad0306678e755a99c367add9ff50cbcf353bd34e7b73025ba02ab84268",
+      "kind": "type",
+      "object": "public.match_event_type"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408060000_match_results.sql",
+      "sha256": "6037d0d788b0851c4d5ee9b1517b4ad26f2cc03d84c12789b1a6c908a5a99307",
+      "kind": "type",
+      "object": "public.bracket_stage"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408060000_match_results.sql",
+      "sha256": "d64b8735b11337e4bef5364f0a36dd325fab73ed79d497c0d0580f009586c3b0",
+      "kind": "type",
+      "object": "public.match_round_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415140000_competition_public_entry.sql",
+      "sha256": "9b3623a0cbe2643c113a161ec81c6de4b0cc03706054688083301c7584bb3ff5",
+      "kind": "type",
+      "object": "public.entry_type"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415140000_competition_public_entry.sql",
+      "sha256": "1275abcea65311d8bfb0ae3eafb91de06bc95860feac1cdd911fec5660d50ade",
+      "kind": "type",
+      "object": "public.entry_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415140000_competition_public_entry.sql",
+      "sha256": "59e931c7596eae17400ac726acdceb82086f0ace713ca6bff8634cf0fdd2be86",
+      "kind": "type",
+      "object": "public.entry_payment_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507160000_competition_finance_management.sql",
+      "sha256": "a9228f576c21d669d10935a8d5efdc8cff5e2fc7f4d26e5e688595ee016bf7b1",
+      "kind": "type",
+      "object": "public.invoice_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507180000_match_result_validation.sql",
+      "sha256": "7bce43712a0eb8b2379f07a6484d08727e9aa6027642dee65995eceb00a1beef",
+      "kind": "type",
+      "object": "public.result_validation_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507180000_match_result_validation.sql",
+      "sha256": "5712eb03d664f0bafc8b6a65524860b1f55a12ab0d26e2b72dcd56d763ab7912",
+      "kind": "type",
+      "object": "public.result_audit_action"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408060000_match_results.sql",
+      "sha256": "921ce64f2bcd7e1b158bf1b63b15191f1645136649fff1a1d3cb51af908d98fe",
+      "kind": "table",
+      "object": "public.match_rounds"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408060000_match_results.sql",
+      "sha256": "fb4a0a250a2186cfedfd75340b7c49e8af6030fb4162b51667009e146485c0f9",
+      "kind": "table",
+      "object": "public.match_scores"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408060000_match_results.sql",
+      "sha256": "1663f31427983558291bb1324fd201aef658cd7706f4242cc80e74f9edcd942d",
+      "kind": "table",
+      "object": "public.match_brackets"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411160000_kyorugi_landing_admin.sql",
+      "sha256": "8c58fd10b384b8b96bdf900da52cb4aee86f4befda38bfd577c34bbf940865c8",
+      "kind": "table",
+      "object": "public.kyorugi_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411160000_kyorugi_landing_admin.sql",
+      "sha256": "3fa0d33a93256a19df81988c949e9da40b4c36beee82ec9f04cd0abbb850c11d",
+      "kind": "table",
+      "object": "public.kyorugi_categories"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411160000_kyorugi_landing_admin.sql",
+      "sha256": "dd317a9e30cd5a7c0db24cfbcce293ece40a5243462e6a6ce91e99d9f1d053f7",
+      "kind": "table",
+      "object": "public.kyorugi_matches"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411160000_kyorugi_landing_admin.sql",
+      "sha256": "bfe2ce5b4ddf31bb2e85826401f67ee617146dc90d85e64f289284e8ef192223",
+      "kind": "table",
+      "object": "public.kyorugi_teams"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411180000_poomsae_id_photo_storage.sql",
+      "sha256": "6a56fb8d418c1f0bfdbec1cddefe03940d7c8ed80f7d7a65f41bbcd82800fb5b",
+      "kind": "table",
+      "object": "public.poomsae_scores"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260419300000_post_competition_recorder.sql",
+      "sha256": "bc54273ded0f33b0b8f60b1028366b385d9c371be0b904c93b64a0fb0755ce83",
+      "kind": "table",
+      "object": "public.casse_match_results"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260419300000_post_competition_recorder.sql",
+      "sha256": "6e786b8ca6a47de266b15522c614182aa543ddb7bd2452e7f348b2095abc2778",
+      "kind": "table",
+      "object": "public.post_competition_rankings"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415140000_competition_public_entry.sql",
+      "sha256": "64cffb2ff80fd7267293737fa4c6b280b84b22ca413a84ed224412ea1bbb494d",
+      "kind": "table",
+      "object": "public.competition_public_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415140000_competition_public_entry.sql",
+      "sha256": "1b734497e7aa778b4e87d8341de8b12dcb3767b646c12aac816bf7b6bf2e5281",
+      "kind": "table",
+      "object": "public.competition_entry_payments"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507160000_competition_finance_management.sql",
+      "sha256": "0f7b6bdd701060177d824a94267faf4777cc9e7255f550c343d20f4453b1b481",
+      "kind": "table",
+      "object": "public.competition_fee_schedules"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507160000_competition_finance_management.sql",
+      "sha256": "3ea254884957da8d6bfa317c7f546b6047e58352e5af67d22b0acd66bf12bed5",
+      "kind": "table",
+      "object": "public.competition_invoices"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507180000_match_result_validation.sql",
+      "sha256": "8f414d6a71f59def8dc77373ae32e50a4b07565b55dcae9b4d18a4925e804d99",
+      "kind": "table",
+      "object": "public.match_result_validations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260507180000_match_result_validation.sql",
+      "sha256": "520d502e5c820ebcc0bcafa3239e8068e4acdeb2172c66b22f9258a493b028fa",
+      "kind": "table",
+      "object": "public.match_result_audit_trail"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260630165000_competition_registration_reminders.sql",
+      "sha256": "5e45dd6921cd2d806dc203cc91e89bfb587d849ea984099505ac9c86bdac8eda",
+      "kind": "table",
+      "object": "public.competition_registration_reminder_logs"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811190000_kyorugi_judge_scoring.sql",
+      "sha256": "5baf837c92512a58da54c2d39b30c26891ed609722953d7c93cf0cb95163cb1c",
+      "kind": "table",
+      "object": "public.kyorugi_judge_scores"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811190000_kyorugi_judge_scoring.sql",
+      "sha256": "331f8092eec0d176c1341ecbb27743ae43a36756e6f2d12b04eaf8e090873af8",
+      "kind": "table",
+      "object": "public.kyorugi_round_aggregates"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811200000_kyorugi_final_results_publisher.sql",
+      "sha256": "24daae0e585cbe12fe04964a900d9cc7a396630f0ec6fba71c61db79b2eedb39",
+      "kind": "table",
+      "object": "public.kyorugi_final_results"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811290000_competition_instance_management.sql",
+      "sha256": "89219365fa7388499af23a3bbc0f10d9b0974fae3b56b3b3cb603e364f741e65",
+      "kind": "table",
+      "object": "public.competition_templates"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812040000_competition_auto_advance_status.sql",
+      "sha256": "d00689232aa64a5f2a00a1ab6ec760183cef865047a8b06711f96953a358b297",
+      "kind": "table",
+      "object": "public.competition_auto_advance_log"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812110000_competition_creation_phase_dates.sql",
+      "sha256": "b795fbdd9d7df23db19a101f528fcc95ad5e57587edf4ed8c48b69647c4716ec",
+      "kind": "table",
+      "object": "public.competition_phase_dates"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812110000_competition_creation_phase_dates.sql",
+      "sha256": "b52500bfa5da7ef3da7074f5bfdbd0bb56cb67d85f128e58ee5a4183019d2758",
+      "kind": "table",
+      "object": "public.competition_auto_advance_config"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812180000_competition_certificate_delivery_log.sql",
+      "sha256": "332be000587d9454890e01f1a3416f2e17139ab12cefe2a55e0f4af822ac8462",
+      "kind": "table",
+      "object": "public.competition_certificate_delivery_log"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261101160000_official_standings_publication_freeze.sql",
+      "sha256": "97488887bc8d40a52de0d025f212e02c8415b6dcd97a7550cdb255568dcdf01a",
+      "kind": "table",
+      "object": "public.competition_standings_publications"
+    },
+    {
+      "path": "supabase/fixes/20261215_reliable_club_medal_deliveries.sql",
+      "sha256": "01edaec2feb9425f8d5560a2b232ea90c8cd7df416ac9398abc7e3fe7f2b6c70",
+      "kind": "table",
+      "object": "public.competition_notification_deliveries"
+    },
+    {
+      "path": "supabase/fixes/20261221_club_activity_registrations.sql",
+      "sha256": "cc479c4aefc5811501ac3f54b853cbf586c08c3c8bb82e7f0661a843bdd6d161",
+      "kind": "table",
+      "object": "public.club_event_registrations"
+    },
+    {
+      "path": "supabase/fixes/20261222_public_club_activity_registrations.sql",
+      "sha256": "4efe05790d31d90e2ebf21d8d9cbb7c58a4a4d554864c64baea8da6f7a264410",
+      "kind": "table",
+      "object": "public.club_event_guest_cancel_tokens"
+    },
+    {
+      "path": "supabase/fixes/20261224_club_activity_lifecycle.sql",
+      "sha256": "4e47eb6e31a6618eed7576054a633059ba67e11f513976b06a15c27b66f68143",
+      "kind": "table",
+      "object": "public.club_event_lifecycle_audit"
+    },
+    {
+      "path": "supabase/fixes/20261224_secure_poomsae_multi_judge_lifecycle.sql",
+      "sha256": "d59ce382a617c0d1a6a478414277507d0a5bd5fb95dcd2463f7e1482e08e6b18",
+      "kind": "table",
+      "object": "public.poomsae_judge_assignments"
+    },
+    {
+      "path": "supabase/fixes/20261225_competition_notification_claims.sql",
+      "sha256": "be4e4241a9bc3fb603c1e6f88232ed0546e7c633234f1595d87c975b93899684",
+      "kind": "table",
+      "object": "public.competition_notification_claims"
+    },
+    {
+      "path": "supabase/fixes/20261225_event_sponsor_tracking.sql",
+      "sha256": "b1456ef54da69460fdf7d87cf32297bbe38a20699b291a3f1eb676da84e99e15",
+      "kind": "table",
+      "object": "public.event_sponsors"
+    },
+    {
+      "path": "supabase/fixes/20261225_event_sponsor_tracking.sql",
+      "sha256": "d3d70f97a709da58f134dd7dee902e50471a1a70127baea02acd3920b860c6de",
+      "kind": "table",
+      "object": "public.event_sponsor_deliverables"
+    },
+    {
+      "path": "supabase/fixes/20261225_federation_partner_directory.sql",
+      "sha256": "3ae48e6d0066db359b71c347427f4a3449e980ff4ac7a7af12ef656e3044c374",
+      "kind": "table",
+      "object": "public.federation_partners"
+    },
+    {
+      "path": "supabase/fixes/20261225_federation_partner_directory.sql",
+      "sha256": "8a14ea04bd89057e25562ed72ad46e537ed9b1b775f8b0c667945b727ec65e33",
+      "kind": "table",
+      "object": "public.federation_partner_agreements"
+    },
+    {
+      "path": "supabase/fixes/20261225_wt_competition_rule_profiles.sql",
+      "sha256": "1e6b843e956b27f8c5b0cf5625912b44f409d0e66809a376799fa6644cb59db4",
+      "kind": "table",
+      "object": "public.competition_rule_profiles"
+    },
+    {
+      "path": "supabase/fixes/20261226_federation_official_data.sql",
+      "sha256": "1681938ae6dacf348693bcef2b84cb54abe35af80201b1c11d7f7555a2515ea9",
+      "kind": "table",
+      "object": "public.federation_official_data"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415180000_coach_athlete_matching.sql",
+      "sha256": "8c9eac2e55db8ba042892e39718b5ae6857ad7e22e54e299bb6a9c618f3d2fee",
+      "kind": "alter-table",
+      "object": "public.coach_athlete_roster"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415180000_coach_athlete_matching.sql",
+      "sha256": "8a46e26926002d97acfa13fbf06f022eb1a62c05fc9e10b7d1e210d83a15d043",
+      "kind": "alter-table",
+      "object": "public.coach_athlete_roster"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260419100000_athlete_registration_portal.sql",
+      "sha256": "bba5077cb8f3f77e8ba5555394d8af03e3c7bdcd20b07bc075c2877b28779c1f",
+      "kind": "alter-table",
+      "object": "public.public_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260509010000_enrollment_portal_ligue_registrations.sql",
+      "sha256": "58ba898ba2cf82b4201798b4b37ae6a66eec1a57ef19edac4550b676b7d5616e",
+      "kind": "alter-table",
+      "object": "public.club_registration_documents"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260509213000_federation_competitions_screen.sql",
+      "sha256": "b1e9c5c4bc8e754137314746f68487bc1a0581e047cfb700c842bf7c2ce50c57",
+      "kind": "alter-table",
+      "object": "public.competitions"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260607140000_federation_repository_versioning.sql",
+      "sha256": "60f013a6bf1294676d47cf400967f5abeff3ebafaaf821de64ce1843322567b5",
+      "kind": "alter-table",
+      "object": "public.federation_documents"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260609170200_staff_athlete_dossier_review.sql",
+      "sha256": "81e8b956985d2337d6c3dd936e23eada570842157db6479a419f0582c87495cd",
+      "kind": "alter-table",
+      "object": "public.poomsae_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260609171500_competition_day_attendance.sql",
+      "sha256": "cb0edba562ab9ffcf531e95a112d6901e0127b962034087500d2ef1c3b0b86bc",
+      "kind": "alter-table",
+      "object": "public.poomsae_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260609171500_competition_day_attendance.sql",
+      "sha256": "af64a28498d084806e4f3837a5618627d49a89ade1753be3dc36fa5060a45aa1",
+      "kind": "alter-table",
+      "object": "public.poomsae_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260609171500_competition_day_attendance.sql",
+      "sha256": "2129c03f91b6251698b08315c7cf43cbd668c30edb6659a4dd919116519b81ed",
+      "kind": "alter-table",
+      "object": "public.poomsae_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260614154000_federation_registration_review_dashboard.sql",
+      "sha256": "775bf61b6ce1f7de5857ae18ed2fe2c764450fcfa6122b8272d7d4f507710011",
+      "kind": "alter-table",
+      "object": "public.public_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260614154000_federation_registration_review_dashboard.sql",
+      "sha256": "7eb3af98958cf92d8857b104476718347c9f6ec715e0b4a544ccbe3a8b3d767b",
+      "kind": "alter-table",
+      "object": "public.public_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260716071000_athlete_registration_workflow_enhanced.sql",
+      "sha256": "371ead137c19eeb41216b3fbde16990308aed64bc8e91b133931a1380ca0fefb",
+      "kind": "alter-table",
+      "object": "public.public_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260720181000_auto_license_generation_on_approval.sql",
+      "sha256": "302b6bebaa23e92e5723b80848f332df21c1c3b63ba8e2dde9e28012d6b1a523",
+      "kind": "alter-table",
+      "object": "public.public_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260727210000_athlete_self_registration_competition.sql",
+      "sha256": "89e33d8845940b1916d5a56b5d35c7381fafbadaa71ac8e0501ce03a112e7a03",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260806101840_admin_event_panel_columns.sql",
+      "sha256": "3f4368b967d76869590b9c6f9ff72cf81e191cd220d9c76b1b6c06b22c74f782",
+      "kind": "alter-table",
+      "object": "public.tkd_events"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260806101840_admin_event_panel_columns.sql",
+      "sha256": "7caf93f8d7e56a2ddb4ed5b44a41497a69752c10c619a397ebbffa6189236168",
+      "kind": "alter-table",
+      "object": "public.competition_brackets"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260806110000_competition_self_registration_submission.sql",
+      "sha256": "8c4d68ab623ca8421772fd1b99b0429439f8e748cc0f940e50379c2c1a2bfe33",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260806140000_auto_bracket_seeding_on_draws.sql",
+      "sha256": "05b4b68d4f75f258f77ef235a7503bf6efd604a0be1d6ca5508939c30d879c21",
+      "kind": "alter-table",
+      "object": "public.competition_brackets"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260806170000_federation_ranking_points_history.sql",
+      "sha256": "1159c628de2557db77a3a8bcfc1c914fd7f0f4976b0af9cd420fab329433890f",
+      "kind": "alter-table",
+      "object": "public.competition_categories"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811290000_competition_instance_management.sql",
+      "sha256": "30f96b3c726f1052e2320e9980935a3ea568861e2ed799f576a833c3a70e1b0d",
+      "kind": "alter-table",
+      "object": "public.competitions"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811300000_athlete_directory_eligibility.sql",
+      "sha256": "dd24943c50b0441e191e2a040931d1e73e310447f009b49f3df4bef54bcd7e5d",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811310000_athlete_competition_registration_form.sql",
+      "sha256": "ce5674d676be97178147e3c34bbd2e95a99625e5332c5d11b2f242ec6ade8896",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811320000_staff_registration_review_dashboard.sql",
+      "sha256": "76d7908a83ab1446c171f1febfc11f38edecd006a039f40cd71fc4954d542d38",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811340000_athlete_application_resubmission_deadline.sql",
+      "sha256": "8dd5449e437e250efed3d292f7e6ef538ce9c3769ae1b193b210c000a04ef38a",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812040000_competition_auto_advance_status.sql",
+      "sha256": "83398be1c767a14a5e8e35cbf5c687678ebea2eb9275be3aafe76d773801fc16",
+      "kind": "alter-table",
+      "object": "public.competition_workflow_states"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812140000_weigh_in_registration_validation.sql",
+      "sha256": "de626044df707d7fb7e2bc48eeea4028869e22d3f2ba2e7c1d526709dfc8c01a",
+      "kind": "alter-table",
+      "object": "public.athlete_competition_entries"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812160000_auto_close_registrations_cron.sql",
+      "sha256": "f9b6b7b596983c9f18a389a393b6cd002b7b4d216b0361099927759554d69211",
+      "kind": "alter-table",
+      "object": "public.competitions"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812160000_auto_close_registrations_cron.sql",
+      "sha256": "906b8c370f66aca5d4862ef7f9b1e0ada2f940b8ef4f5d0dbf15b799c6729432",
+      "kind": "alter-table",
+      "object": "public.competition_workflow_states"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260813160000_poomsae_pairings_brackets.sql",
+      "sha256": "24606c8491317d4697c64826bec87dcb5187496d8679150131059f637bda931d",
+      "kind": "alter-table",
+      "object": "public.poomsae_match_pairings"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260813160000_poomsae_pairings_brackets.sql",
+      "sha256": "f1cbcfe7b7f6387c406051e741d8dc78569b3813dc7a98566aa03ce3de6eb3ea",
+      "kind": "alter-table",
+      "object": "public.poomsae_match_pairings"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260813170000_casse_pairings_brackets.sql",
+      "sha256": "0bff344d5cbbc63d556baa89e4fdbbb01192a79883800aa6ef50500b9a1cb10c",
+      "kind": "alter-table",
+      "object": "public.casse_match_pairings"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814190000_realtime_leaderboard_push_notifications.sql",
+      "sha256": "cd617c2b43de25d91354f799a37f19ebbcb6a566618d1a1323cb7d13cccfe3bb",
+      "kind": "alter-table",
+      "object": "public.athlete_federal_rankings"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260828220000_coach_interface_dedicated.sql",
+      "sha256": "6d596d6889de6420677f7ccd025c6b2811310aded25d2b3d214604297728ab4c",
+      "kind": "alter-table",
+      "object": "public.athlete_tatami_assignments"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260828220000_coach_interface_dedicated.sql",
+      "sha256": "ad9d8aef855b05e89b183fafcd2982acacae9441409082cacf483d0f2339f170",
+      "kind": "alter-table",
+      "object": "public.athlete_performance_metrics"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261031190000_bracket_publish_validation.sql",
+      "sha256": "793d80169ec09486e6394b5d90c6ee429c0441489c54e490152a77a9ce822d41",
+      "kind": "alter-table",
+      "object": "public.bracket_athlete_seeds"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261031190000_bracket_publish_validation.sql",
+      "sha256": "1034f45756b46455a989f2a598bb312948cf9b690cac3f2e6bf73963bdd7e926",
+      "kind": "alter-table",
+      "object": "public.bracket_generation_sessions"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261031220000_bout_events_pairings_support.sql",
+      "sha256": "e786cad5e9b33e54d61c4d46958ff3dc5083920a4a0aebb6026d8249e4cf7e5c",
+      "kind": "alter-table",
+      "object": "public.kyorugi_match_pairings"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261106190000_athlete_self_registration_auto_approval.sql",
+      "sha256": "5fce49676668cf88b6a351916275fc2117191db3d376cc7d66d8c90f7009e6fc",
+      "kind": "alter-table",
+      "object": "public.competition_athlete_registrations"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261106210000_registration_review_decisions.sql",
+      "sha256": "d6983b4a9aaca9b4f9bbcb051988aab0d38ffb06b79f2ff42321a43c91b254bb",
+      "kind": "alter-table",
+      "object": "public.competition_athlete_registrations"
+    },
+    {
+      "path": "supabase/fixes/20261214_scope_registration_payment_access.sql",
+      "sha256": "61da47313add22bd5ecadff0fbfa908f57a7b92ae805ebbf46a97f1a9c6434a2",
+      "kind": "alter-table",
+      "object": "public.event_registrations"
+    },
+    {
+      "path": "supabase/fixes/20261214_scope_registration_payment_access.sql",
+      "sha256": "cde60a90059122d506d8d7fa8869e1138af405e147ad872b1ae5b53ea4d44490",
+      "kind": "alter-table",
+      "object": "public.public_registrations"
+    },
+    {
+      "path": "supabase/fixes/20261216_audit_federal_record_links.sql",
+      "sha256": "fed39939ea14cf450a3d81a9f76806dd1e53e14d5b35f318c190034761507845",
+      "kind": "alter-table",
+      "object": "public.event_registrations"
+    },
+    {
+      "path": "supabase/fixes/20261221_club_activity_registrations.sql",
+      "sha256": "93cf07e8fab4fe20b519e4d63c98a02df756102ee58ecbccc715f24e03bacd50",
+      "kind": "alter-table",
+      "object": "public.club_events"
+    },
+    {
+      "path": "supabase/fixes/20261222_public_club_activity_registrations.sql",
+      "sha256": "b77a6b0c901703e6a160569bc14c6971c6cadb36180ddc5f8cee86a17f94696e",
+      "kind": "alter-table",
+      "object": "public.club_events"
+    },
+    {
+      "path": "supabase/fixes/20261224_secure_poomsae_multi_judge_lifecycle.sql",
+      "sha256": "05f6c616528ca0d6b6d56b68bb0d4a9f813fa543f9287dcacf11d2bc4131fa8f",
+      "kind": "alter-table",
+      "object": "public.poomsae_match_pairings"
+    },
+    {
+      "path": "supabase/fixes/20261225_federal_ranking_snapshot.sql",
+      "sha256": "94916db75f28ad2a488ceba7a090da2db510c1992ac0fb64b9db853285f41bef",
+      "kind": "alter-table",
+      "object": "public.athlete_federal_rankings"
+    },
+    {
+      "path": "supabase/fixes/20261225_wt_competition_rule_profiles.sql",
+      "sha256": "12b1d888f73bff80a6a1a9544ed6dcb173222e5af15bfc59e4650dd71179488d",
+      "kind": "alter-table",
+      "object": "public.competitions"
+    }
+  ]
+}

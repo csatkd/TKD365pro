@@ -67,7 +67,9 @@ jobs:
         if: always()
         with:
           name: tkd365-business-schema
-          path: quality-results/full/phase36-*.json
+          path: |
+            quality-results/full/phase36-*.json
+            quality-results/full/phase37-*.json
           if-no-files-found: warn
           retention-days: 14
 
