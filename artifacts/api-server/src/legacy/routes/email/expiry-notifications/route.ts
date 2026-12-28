@@ -1,5 +1,5 @@
 // @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
-import { getSiteUrl } from '../../../requestContext';
+import { configuredReminderOrigin, dispatchClaimedBatch } from '../reminder-automation';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 
@@ -13,9 +13,9 @@ import { createClient } from '../../../supabaseServer';
  *   windowDays?: 7 | 15 | 30; // Which window to check (default: all three)
  * }
  */
-export async function POST(req: NextRequest) {
+export async function POST(req: NextRequest) { return runReminder(req, await createClient()); }
+export async function runReminder(req: NextRequest, supabase: Awaited<ReturnType<typeof createClient>>) {
   try {
-    const supabase = await createClient();
     const { data: authorized, error: authError } = await supabase.rpc('phase375_federal_actor');
     if (authError || authorized !== true) return NextResponse.json({ success: false, error: 'Autorité fédérale requise.' }, { status: 403 });
     const body = await req.json().catch(() => null);
@@ -29,16 +29,16 @@ export async function POST(req: NextRequest) {
       ? [Number(body.windowDays)]
       : [7, 15, 30];
 
-    const siteUrl = getSiteUrl();
+    const siteUrl = configuredReminderOrigin();
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setUTCHours(0, 0, 0, 0);
 
     // Build date ranges for each window (±2 day tolerance)
     const windows = windowFilter.map((days) => {
       const from = new Date(today);
-      from.setDate(from.getDate() + days - 2);
+      from.setUTCDate(from.getUTCDate() + days - 2);
       const to = new Date(today);
-      to.setDate(to.getDate() + days + 2);
+      to.setUTCDate(to.getUTCDate() + days + 2);
       return {
         days,
         from: from.toISOString().split('T')[0],
@@ -49,12 +49,13 @@ export async function POST(req: NextRequest) {
     // Fetch athletes with expiring licenses or insurance
     const { data: athletes, error: fetchError } = await supabase
       .from('athletes')
-      .select('id, full_name, email, club_id, license_expiry_date, insurance_expiry_date, license_status, insurance_valid, user_id')
+      .select('id, full_name:name, email, club_id, license_expiry_date, insurance_expiry_date, license_status, insurance_valid, user_id')
+      .eq('status', 'actif')
       .or(
         windows
           .flatMap((w) => [
-            `license_expiry_date.gte.${w.from},license_expiry_date.lte.${w.to}`,
-            `insurance_expiry_date.gte.${w.from},insurance_expiry_date.lte.${w.to}`,
+            `and(license_expiry_date.gte.${w.from},license_expiry_date.lte.${w.to})`,
+            `and(insurance_expiry_date.gte.${w.from},insurance_expiry_date.lte.${w.to})`,
           ])
           .join(',')
       );
@@ -76,23 +77,15 @@ export async function POST(req: NextRequest) {
     const clubIds = [...new Set(athletes.map((a) => a.club_id).filter(Boolean))];
     let clubMap: Record<string, { name: string; email: string }> = {};
     if (clubIds.length > 0) {
-      const { data: clubs } = await supabase
+      const { data: clubs, error: clubError } = await supabase
         .from('clubs')
         .select('id, name, email')
         .in('id', clubIds);
+      if (clubError) throw new Error('Clubs non vérifiés.');
       if (clubs) {
         clubMap = Object.fromEntries(clubs.map((c) => [c.id, { name: c.name, email: c.email }]));
       }
     }
-
-    // Fetch federation staff emails
-    const { data: fedStaff } = await supabase
-      .from('federation_staff')
-      .select('email, full_name')
-      .eq('is_active', true)
-      .limit(10);
-
-    const fedEmails = (fedStaff ?? []).map((s) => s.email).filter(Boolean);
 
     const results: { athleteId: string; type: string; status: string; error?: string }[] = [];
     let sentCount = 0;
@@ -105,20 +98,21 @@ export async function POST(req: NextRequest) {
       for (const w of windows) {
         if (athlete.license_expiry_date) {
           const expiryDate = new Date(athlete.license_expiry_date);
-          expiryDate.setHours(0, 0, 0, 0);
+          expiryDate.setUTCHours(0, 0, 0, 0);
           const daysUntil = Math.round((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
           const notifType = `license_${w.days}` as const;
 
           if (daysUntil >= w.days - 2 && daysUntil <= w.days + 2) {
             // Check if already sent
-            const { data: existing } = await supabase
+            const { data: existing, error: lookupError } = await supabase
               .from('expiry_notification_logs')
               .select('id')
               .eq('athlete_id', athlete.id)
               .eq('notification_type', notifType)
-              .eq('expiry_date', athlete.license_expiry_date)
+              .eq('expiry_date', athlete.license_expiry_date).eq('status', 'sent')
               .maybeSingle();
 
+            if (lookupError) throw new Error('Journal de rappel non vérifié.');
             if (existing) {
               skippedCount++;
               results.push({ athleteId: athlete.id, type: notifType, status: 'skipped' });
@@ -136,10 +130,24 @@ export async function POST(req: NextRequest) {
               const recipients = [
                 ...(athlete.email ? [athlete.email] : []),
                 ...(club?.email ? [club.email] : []),
-                ...fedEmails,
               ].filter(Boolean);
 
-              for (const recipientEmail of recipients) {
+              // Insert in-app notification for the athlete (if they have a user_id)
+              if (athlete.user_id) {
+                const { data: notificationId, error: notificationError } = await supabase.rpc('create_license_expiry_inapp_notification', {
+                  p_athlete_user_id: athlete.user_id,
+                  p_athlete_name: athlete.full_name ?? '',
+                  p_expiry_type: 'license',
+                  p_days_left: daysUntil,
+                  p_expiry_date: athlete.license_expiry_date,
+                });
+                if (notificationError || typeof notificationId !== 'string') {
+                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
+                }
+              }
+
+              await dispatchClaimedBatch(supabase, { p_kind:'license', p_athlete:athlete.id, p_subject:athlete.id, p_deadline:athlete.license_expiry_date, p_window:w.days }, async () => {
+              for (const recipientEmail of new Set(recipients)) {
                 const emailPayload = {
                   alertType: 'license_expiry_alert',
                   subject: `[TKD365] ⚠️ Licence expirant dans ${daysUntil} jour(s) — ${athlete.full_name}`,
@@ -156,25 +164,14 @@ export async function POST(req: NextRequest) {
                   ctaLabel: 'Renouveler la licence',
                   ctaUrl: `${siteUrl}/athlete-license-renewal`,
                 };
-                await supabase.functions.invoke('send-email-alert', { body: emailPayload });
+                const { error } = await supabase.functions.invoke('send-email-alert', { body: emailPayload });
+                if (error) throw new Error('Livraison externe non confirmée.');
               }
 
-              // Insert in-app notification for the athlete (if they have a user_id)
-              if (athlete.user_id) {
-                const { data: notificationId, error: notificationError } = await supabase.rpc('create_license_expiry_inapp_notification', {
-                  p_athlete_user_id: athlete.user_id,
-                  p_athlete_name: athlete.full_name ?? '',
-                  p_expiry_type: 'license',
-                  p_days_left: daysUntil,
-                  p_expiry_date: athlete.license_expiry_date,
-                });
-                if (notificationError || typeof notificationId !== 'string') {
-                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
-                }
-              }
+              });
 
               // Log the notification
-              await supabase.from('expiry_notification_logs').upsert(
+              const { error: logError } = await supabase.from('expiry_notification_logs').upsert(
                 {
                   athlete_id: athlete.id,
                   notification_type: notifType,
@@ -188,6 +185,7 @@ export async function POST(req: NextRequest) {
                 { onConflict: 'athlete_id,notification_type,expiry_date', ignoreDuplicates: true }
               );
 
+              if (logError) throw new Error('Journal de livraison non confirmé.');
               sentCount++;
               results.push({ athleteId: athlete.id, type: notifType, status: 'sent' });
             } else {
@@ -199,19 +197,20 @@ export async function POST(req: NextRequest) {
         // ── Insurance expiry check ──────────────────────────────────────────
         if (athlete.insurance_expiry_date) {
           const expiryDate = new Date(athlete.insurance_expiry_date);
-          expiryDate.setHours(0, 0, 0, 0);
+          expiryDate.setUTCHours(0, 0, 0, 0);
           const daysUntil = Math.round((expiryDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
           const notifType = `insurance_${w.days}` as const;
 
           if (daysUntil >= w.days - 2 && daysUntil <= w.days + 2) {
-            const { data: existing } = await supabase
+            const { data: existing, error: lookupError } = await supabase
               .from('expiry_notification_logs')
               .select('id')
               .eq('athlete_id', athlete.id)
               .eq('notification_type', notifType)
-              .eq('expiry_date', athlete.insurance_expiry_date)
+              .eq('expiry_date', athlete.insurance_expiry_date).eq('status', 'sent')
               .maybeSingle();
 
+            if (lookupError) throw new Error('Journal de rappel non vérifié.');
             if (existing) {
               skippedCount++;
               results.push({ athleteId: athlete.id, type: notifType, status: 'skipped' });
@@ -228,10 +227,24 @@ export async function POST(req: NextRequest) {
               const recipients = [
                 ...(athlete.email ? [athlete.email] : []),
                 ...(club?.email ? [club.email] : []),
-                ...fedEmails,
               ].filter(Boolean);
 
-              for (const recipientEmail of recipients) {
+              // Insert in-app notification for the athlete
+              if (athlete.user_id) {
+                const { data: notificationId, error: notificationError } = await supabase.rpc('create_license_expiry_inapp_notification', {
+                  p_athlete_user_id: athlete.user_id,
+                  p_athlete_name: athlete.full_name ?? '',
+                  p_expiry_type: 'insurance',
+                  p_days_left: daysUntil,
+                  p_expiry_date: athlete.insurance_expiry_date,
+                });
+                if (notificationError || typeof notificationId !== 'string') {
+                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
+                }
+              }
+
+              await dispatchClaimedBatch(supabase, { p_kind:'insurance', p_athlete:athlete.id, p_subject:athlete.id, p_deadline:athlete.insurance_expiry_date, p_window:w.days }, async () => {
+              for (const recipientEmail of new Set(recipients)) {
                 const emailPayload = {
                   alertType: 'insurance_expiry_alert',
                   subject: `[TKD365] ⚠️ Assurance expirant dans ${daysUntil} jour(s) — ${athlete.full_name}`,
@@ -248,25 +261,14 @@ export async function POST(req: NextRequest) {
                   ctaLabel: 'Renouveler l\'assurance',
                   ctaUrl: `${siteUrl}/athlete-license-renewal`,
                 };
-                await supabase.functions.invoke('send-email-alert', { body: emailPayload });
+                const { error } = await supabase.functions.invoke('send-email-alert', { body: emailPayload });
+                if (error) throw new Error('Livraison externe non confirmée.');
               }
 
-              // Insert in-app notification for the athlete
-              if (athlete.user_id) {
-                const { data: notificationId, error: notificationError } = await supabase.rpc('create_license_expiry_inapp_notification', {
-                  p_athlete_user_id: athlete.user_id,
-                  p_athlete_name: athlete.full_name ?? '',
-                  p_expiry_type: 'insurance',
-                  p_days_left: daysUntil,
-                  p_expiry_date: athlete.insurance_expiry_date,
-                });
-                if (notificationError || typeof notificationId !== 'string') {
-                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
-                }
-              }
+              });
 
               // Log the notification
-              await supabase.from('expiry_notification_logs').upsert(
+              const { error: logError } = await supabase.from('expiry_notification_logs').upsert(
                 {
                   athlete_id: athlete.id,
                   notification_type: notifType,
@@ -280,6 +282,7 @@ export async function POST(req: NextRequest) {
                 { onConflict: 'athlete_id,notification_type,expiry_date', ignoreDuplicates: true }
               );
 
+              if (logError) throw new Error('Journal de livraison non confirmé.');
               sentCount++;
               results.push({ athleteId: athlete.id, type: notifType, status: 'sent' });
             } else {
@@ -299,8 +302,7 @@ export async function POST(req: NextRequest) {
       total: results.length,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Exécution de rappel non confirmée.' }, { status: 502 });
   }
 }
 
@@ -314,20 +316,20 @@ export async function GET() {
     const { data: authorized, error: authError } = await supabase.rpc('phase375_federal_actor');
     if (authError || authorized !== true) return NextResponse.json({ success: false, error: 'Autorité fédérale requise.' }, { status: 403 });
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setUTCHours(0, 0, 0, 0);
 
-    const in7  = new Date(today); in7.setDate(in7.getDate() + 7);
-    const in15 = new Date(today); in15.setDate(in15.getDate() + 15);
-    const in30 = new Date(today); in30.setDate(in30.getDate() + 30);
+    const in7  = new Date(today); in7.setUTCDate(in7.getUTCDate() + 7);
+    const in15 = new Date(today); in15.setUTCDate(in15.getUTCDate() + 15);
+    const in30 = new Date(today); in30.setUTCDate(in30.getUTCDate() + 30);
 
     const todayStr = today.toISOString().split('T')[0];
     const in30Str  = in30.toISOString().split('T')[0];
 
     const { data: athletes, error } = await supabase
       .from('athletes')
-      .select('id, full_name, club_id, license_expiry_date, insurance_expiry_date, license_status, insurance_valid')
+      .select('id, full_name:name, club_id, license_expiry_date, insurance_expiry_date, license_status, insurance_valid')
       .or(
-        `license_expiry_date.gte.${todayStr},license_expiry_date.lte.${in30Str},insurance_expiry_date.gte.${todayStr},insurance_expiry_date.lte.${in30Str}`
+        `and(license_expiry_date.gte.${todayStr},license_expiry_date.lte.${in30Str}),and(insurance_expiry_date.gte.${todayStr},insurance_expiry_date.lte.${in30Str})`
       );
 
     if (error) {
@@ -351,7 +353,7 @@ export async function GET() {
 
       const checkExpiry = (dateStr: string, type: string) => {
         const d = new Date(dateStr);
-        d.setHours(0, 0, 0, 0);
+        d.setUTCHours(0, 0, 0, 0);
         const days = Math.round((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
         const item: ExpiryItem = { id: a.id, name: a.full_name, club: clubName, type, expiryDate: dateStr, daysLeft: days };
         if (days >= 0 && days <= 7)        expiring7.push(item);
@@ -384,7 +386,6 @@ export async function GET() {
       recentLogs: recentLogs ?? [],
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Exécution de rappel non confirmée.' }, { status: 502 });
   }
 }

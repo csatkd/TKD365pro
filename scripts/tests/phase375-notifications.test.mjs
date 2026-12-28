@@ -31,6 +31,7 @@ test('API rejects invalid windows, requires authorized actor and does not report
  }
  for(const route of ['license-expiry-cron','competition-reminders-cron']){
   const s=read('artifacts/api-server/src/legacy/routes/email/'+route+'/route.ts');
-  assert.match(s,/!res\.ok \|\| data\?\.success !== true/);
+  assert.match(s,/runReminderCron/);
+  assert.match(read('artifacts/api-server/src/legacy/routes/email/reminder-automation.ts'),/!res\.ok \|\| data\?\.success !== true/);
  }
 });
