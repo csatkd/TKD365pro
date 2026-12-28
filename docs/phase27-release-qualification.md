@@ -73,3 +73,5 @@ Le scénario navigateur actuel n'est pas une recette humaine exhaustive de tous 
 5. Consigner le résultat et les écarts. Ne pas effacer les journaux, files hors ligne ou preuves d'incident. Reprendre progressivement sur décision humaine.
 
 Références internes : [Phase 26](phase26-operational-acceptance.md), [Phase 15](phase15-release-consolidation.md), [Phase 10](phase10-deployment-runbook.md), [qualité](tkd365-quality-pipeline.md).
+
+Suite : [Phase 28 — exploitation contrôlée et industrialisation de la recette](phase28-industrialisation.md).

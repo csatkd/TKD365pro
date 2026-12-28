@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import { randomUUID } from "node:crypto";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { BoundedRateLimitStore, evaluateOperationalAlerts, localReadiness, operationalMetrics, opsTokenAllowed, safeApiError, trafficGroup } from "./lib/operations";
 
 const app: Express = express();
 
@@ -75,15 +76,8 @@ const rateLimitRules: readonly RateLimitRule[] = [
   },
 ];
 
-type RateLimitBucket = { startedAt: number; count: number };
-const rateLimitBuckets = new Map<string, RateLimitBucket>();
-const rateLimitCleanup = setInterval(() => {
-  const now = Date.now();
-  for (const [key, bucket] of rateLimitBuckets) {
-    const rule = rateLimitRules.find((candidate) => key.startsWith(`${candidate.name}:`));
-    if (!rule || now - bucket.startedAt >= rule.windowMs) rateLimitBuckets.delete(key);
-  }
-}, 5 * 60_000);
+const rateLimitBuckets = new BoundedRateLimitStore();
+const rateLimitCleanup = setInterval(() => rateLimitBuckets.sweep(Date.now()), 5 * 60_000);
 rateLimitCleanup.unref();
 
 function resolveRateLimitRule(method: string, path: string): RateLimitRule | undefined {
@@ -103,9 +97,11 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          group: trafficGroup(req.url ?? ""),
         };
       },
+      // No parser/provider error payload, stack, query, headers or body.
+      err() { return { type: "Error" }; },
       res(res) {
         return {
           statusCode: res.statusCode,
@@ -139,11 +135,45 @@ app.use((_, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
+// Metrics do not collect path parameters, IPs, account IDs, cookies or scores.
+app.use('/api', (req,res,next) => {
+  const group=trafficGroup(req.originalUrl);
+  if(group !== 'system'){
+    const complete=operationalMetrics.begin(group);
+    res.once('finish',()=>complete(res.statusCode));
+    res.once('close',()=>complete(res.statusCode,!res.writableFinished));
+  }
+  next();
+});
+app.get('/api/readyz', (_req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  res.status(localReadiness.accepting?200:503).json({status:localReadiness.accepting?'ready':'draining',scope:'local-process'});
+});
+app.get('/api/ops/metrics', (req,res) => {
+  res.setHeader('Cache-Control','private, no-store');
+  if(!opsTokenAllowed(process.env.TKD365_OPS_TOKEN,req.headers.authorization,req.socket.remoteAddress)){
+    res.status(404).json({error:'Not found'});return;
+  }
+  const snapshot=operationalMetrics.snapshot();
+  res.json({
+    scope:'local-process',accepting:localReadiness.accepting,
+    uptimeSeconds:Math.floor(process.uptime()),
+    rssMiB:Math.ceil(process.memoryUsage().rss/1024/1024),
+    rateLimitBuckets:rateLimitBuckets.size,
+    ...snapshot,alerts:evaluateOperationalAlerts(snapshot,localReadiness.accepting),
+  });
+});
+app.use('/api',(req,res,next)=>{
+  if(localReadiness.accepting || (req.method==='GET'&&(req.path==='/'||req.path==='/healthz'))){next();return;}
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Retry-After','5');
+  res.status(503).json({error:{code:'DRAINING',message:'Service temporairement indisponible. Réessayez après vérification.',requestId:res.locals.requestId}});
+});
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT ?? '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: process.env.FORM_BODY_LIMIT ?? '1mb' }));
 
 app.use('/api', (req, res, next) => {
-  const rule = resolveRateLimitRule(req.method, req.originalUrl.split('?')[0]);
+  const rule = resolveRateLimitRule(req.method, req.originalUrl.split('?')[0].toLowerCase());
   if (!rule) {
     next();
     return;
@@ -152,22 +182,12 @@ app.use('/api', (req, res, next) => {
   const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
   const key = rateLimitKey(rule, ip);
   const now = Date.now();
-  const current = rateLimitBuckets.get(key);
-  const bucket = !current || now - current.startedAt >= rule.windowMs
-    ? { startedAt: now, count: 0 }
-    : current;
-  bucket.count += 1;
-  rateLimitBuckets.set(key, bucket);
-
-  const remaining = Math.max(0, rule.max - bucket.count);
-  const resetAt = Math.ceil((bucket.startedAt + rule.windowMs) / 1000);
+  const admission=rateLimitBuckets.consume(key,now,rule.windowMs,rule.max);
   res.setHeader('RateLimit-Limit', String(rule.max));
-  res.setHeader('RateLimit-Remaining', String(remaining));
-  res.setHeader('RateLimit-Reset', String(resetAt));
-
-  if (bucket.count > rule.max) {
-    const retryAfter = Math.max(1, Math.ceil((bucket.startedAt + rule.windowMs - now) / 1000));
-    res.setHeader('Retry-After', String(retryAfter));
+  res.setHeader('RateLimit-Remaining', String(admission.remaining));
+  res.setHeader('RateLimit-Reset', String(admission.resetAt));
+  if (!admission.allowed) {
+    res.setHeader('Retry-After', String(admission.retryAfter));
     const requestId = res.locals.requestId as string;
     res.status(429).json({
       error: {
@@ -228,7 +248,7 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
             ? 'Ressource introuvable'
             : 'Une erreur interne est survenue';
 
-  logger.error({ err: error, requestId, status }, 'API request failed');
+  logger.error(safeApiError(status,code,requestId), 'API request failed');
   if (res.headersSent) return;
   res.status(status).json({ error: { code, message, requestId } });
 };

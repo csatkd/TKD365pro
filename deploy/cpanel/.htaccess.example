@@ -3,6 +3,8 @@
 # route /api/* to the private Node application, preserving the /api prefix.
 DirectoryIndex index.html
 RewriteEngine On
+# Operator-only metrics: public proxy must also deny this prefix.
+RewriteRule ^api/+ops(?:/|$) - [R=404,L,NC]
 RewriteRule ^(?:api|rest/v1|auth/v1|storage/v1|functions/v1|graphql/v1)(?:/|$) - [L]
 RewriteRule ^assets(?:/|$) - [L]
 RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L]
