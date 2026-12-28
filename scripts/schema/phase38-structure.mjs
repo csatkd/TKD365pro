@@ -9,7 +9,7 @@ import {splitSql} from './source-catalog.mjs';
 export const phase38Manifest=()=>readFile(new URL('./phase38-structure.json',import.meta.url),'utf8').then(JSON.parse);
 const types='approval_status dispute_status dispute_type vote_decision bracket_config_status seeding_algorithm bracket_format pool_status round_type ring_assignment_status director_approval_status tournament_match_status'.split(' ').map(x=>'public.'+x);
 const tables='competition_attendance athlete_belt_history athlete_club_transfers athlete_milestones bout_events bracket_approval_requests bracket_approval_votes bracket_configs bracket_disputes bracket_editor_placements bracket_pools bracket_pool_seeds bracket_round_configs competition_outcomes bracket_progressions bracket_ring_assignments bracket_match_order competition_roster_imports director_results_approvals event_athlete_assignments event_checkins post_match_feedback tournament_match_calendar match_official_assignments'.split(' ').map(x=>'public.'+x).sort();
-const columns='athlete_weigh_ins.auto_assigned_category_name athlete_weigh_ins.auto_assignment_status competition_brackets.publication_status competition_brackets.published_at competition_brackets.published_by competition_brackets.approval_request_id competition_brackets.winner_side competition_categories.current_participants competition_categories.weight_class competitions.participants_count competitions.entry_fee clubs.district clubs.capacity_quota clubs.city clubs.president_name clubs.coach_name clubs.website clubs.founded_year notifications.is_archived athletes.national_ranking athletes.bio athletes.email'.split(' ').map(x=>'public.'+x).sort();
+const columns='athlete_weigh_ins.auto_assigned_category_name athlete_weigh_ins.auto_assignment_status competition_brackets.publication_status competition_brackets.published_at competition_brackets.published_by competition_brackets.approval_request_id competition_brackets.winner_side competition_categories.current_participants competition_categories.weight_class competitions.participants_count competitions.entry_fee clubs.district clubs.capacity_quota clubs.city clubs.president_name clubs.coach_name clubs.website clubs.founded_year notifications.is_archived athletes.national_ranking athletes.bio athletes.email event_checkins.holder_role'.split(' ').map(x=>'public.'+x).sort();
 const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
 const normal=x=>x.replace(/\s+/g,' ').trim();
 export async function buildPhase38(catalog,m){
@@ -31,6 +31,10 @@ export async function buildPhase38(catalog,m){
   if(!raw.includes(prefix+fragment+',')&&!raw.includes(prefix+fragment+';'))throw Error('Phase38 source fragment not found');
   return e.sql;
  });
+ // Extract the exact role constraint without executing the historical DO block.
+ const roleSource=source({path:'supabase/fixes/20261216_extend_event_checkins_for_badge_holders.sql',sha256:'0c5db11beb4e9bec6ffdb25454b668285d1c637765a4ab3e1dcc4d85a19b07e2',kind:'opaque-do'});
+ const roleCheck="ALTER TABLE public.event_checkins ADD CONSTRAINT event_checkins_holder_role_check CHECK (holder_role IN ('athlete', 'coach', 'officiel'));";
+ if(!normal(roleSource.sql).includes(roleCheck)||splitSql(roleCheck).length!==1)throw Error('Event role constraint provenance denied');
  const lockdown=added.map(t=>'ALTER TABLE '+t+' ENABLE ROW LEVEL SECURITY;\nREVOKE ALL ON '+t+' FROM PUBLIC,anon,authenticated,service_role;');
- return {sql:[...ddl,...extracts,...lockdown].join('\n'),addedTables:added,enumCount:types.length,columns:extracts.length};
+ return {sql:[...ddl,...extracts,roleCheck,...lockdown].join('\n'),addedTables:added,enumCount:types.length,columns:extracts.length};
 }

@@ -373,6 +373,13 @@
       "kind": "alter-table",
       "object": "public.athletes.email",
       "sql": "ALTER TABLE public.athletes ADD COLUMN IF NOT EXISTS email TEXT DEFAULT '';"
+    },
+    {
+      "path": "supabase/fixes/20261216_extend_event_checkins_for_badge_holders.sql",
+      "sha256": "8fc4965583732e0b0988fabd6f8211322b775b615943ff6986ec5324305eb36a",
+      "kind": "alter-table",
+      "object": "public.event_checkins.holder_role",
+      "sql": "ALTER TABLE public.event_checkins ADD COLUMN IF NOT EXISTS holder_role text NOT NULL DEFAULT 'athlete';"
     }
   ]
 }

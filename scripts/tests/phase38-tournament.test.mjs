@@ -12,9 +12,9 @@ import {evaluateStagingLayout} from '../release/staging-isolation.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)), rev=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
 const at='2026-12-28T12:00:00.123456Z';
 const action={id:'a5000000-0000-0000-0000-000000000001',userId:'actor-a',competitionId:'c1',participantId:'p1',source:'athlete_competition_entries',discipline:'poomsae',status:'checked_in',baseExists:false,baseStatus:null,baseMarkedAt:null,createdAt:at,state:'pending'};
-test('reviewed 24 tables, 12 enums and 22 columns; historical policies and opaque blocks never executed',async()=>{
+test('reviewed 24 tables, 12 enums and 23 columns; historical policies and opaque blocks never executed',async()=>{
  const catalog=await readCatalog(root,rev),manifest=await phase38Manifest(),result=await buildPhase38(catalog,manifest);
- assert.equal(result.addedTables.length,24);assert.equal(result.enumCount,12);assert.equal(result.columns,22);
+ assert.equal(result.addedTables.length,24);assert.equal(result.enumCount,12);assert.equal(result.columns,23);
  assert.doesNotMatch(result.sql,/\bCREATE POLICY\b|\bDO\s+\$|\bDROP TYPE\b|\bGRANT\s+/i);
  const tampered=structuredClone(manifest);tampered.columns[0].sql+=' DROP TABLE public.athletes;';
  await assert.rejects(buildPhase38(catalog,tampered));

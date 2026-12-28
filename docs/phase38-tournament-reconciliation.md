@@ -13,9 +13,9 @@ Ces chiffres sont ceux d'une reconstruction partielle, pas du système de produc
 
 - Manifeste Phase 38 : 24 tables historiques (approbations, litiges, tirages,
   poules, planification, affectations, événements et pointage), 12 types enum et
-  22 ajouts individuels de colonnes. Chaque extrait est contrôlé par son origine
+  23 ajouts individuels de colonnes. Chaque extrait est contrôlé par son origine
   et SHA-256 ; aucune ancienne politique, donnée ou fonction n'est rejouée.
-- Les 23 tables structurelles hors pointage restent fermées aux rôles API.
+- Le premier passage PostgreSQL (run 52407942311) a confirmé 25 objets et 22 références initiales résolus, 140 objets et 49 références résiduels ; une nouvelle colonne P0 (event_checkins.holder_role) a été détectée et son ajout historique, avec CHECK, est désormais inclus. La relation accreditation_badges reste sans définition indexée : son FK n’est pas fabriquée. Les 23 tables structurelles hors pointage restent fermées aux rôles API.
   La présence d'une table ne constitue pas une validation fonctionnelle.
 - Pointage Jour J : RPC dédiée avec identité authentifiée, rôle et compétition
   vérifiés, correspondance inscription/discipline, refus des mutations directes,

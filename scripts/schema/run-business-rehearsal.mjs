@@ -236,6 +236,7 @@ try{
  query('BEGIN;\n'+tournament.sql+'\nCOMMIT;');
  stage='phase38-lockdown';
  for(const t of tournament.addedTables)if(query("SELECT bool_or(has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('New structural table access exposed');
+ if(query("SELECT count(*) FROM pg_constraint WHERE conrelid='public.event_checkins'::regclass AND conname='event_checkins_holder_role_check' AND contype='c';")!=='1')throw Error('Event check-in role constraint absent');
  stage='phase38-attendance';
  query(fixture('../../supabase/fixes/20261228_phase38_attendance_sync.sql'));
  if(query("SELECT bool_or(has_table_privilege(r,'public.phase38_attendance_receipts','SELECT,INSERT,UPDATE,DELETE')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('Attendance receipt exposed');
@@ -244,7 +245,7 @@ try{
  for(const t of [...tournament.addedTables,'public.phase38_attendance_receipts'])if(query('SELECT count(*) FROM '+t+';')!=='0')throw Error('Synthetic rows not rolled back');
  stage='phase38-contracts';
  const p38=readMetadata(),l38=criticalLedger(staticContracts,automationMetadata,p38,catalog);
- if(p38.rls!==p38.tableCount||p38.tableCount!==automationMetadata.tableCount+tournament.addedTables.length+1||p38.enums!==automationMetadata.enums+tournament.enumCount||l38.resolvedObjects<24||l38.resolvedOriginalColumns<18||l38.current.matchingSites<=l38.baseline.matchingSites)throw Error('Phase38 coverage regression');
+ if(p38.rls!==p38.tableCount||p38.tableCount!==automationMetadata.tableCount+tournament.addedTables.length+1||p38.enums!==automationMetadata.enums+tournament.enumCount||l38.resolvedObjects<24||l38.resolvedOriginalColumns<22||l38.critical.newlyVisibleColumns!==0||l38.critical.remaining!==0||l38.current.matchingSites<=l38.baseline.matchingSites)throw Error('Phase38 coverage regression');
  save('phase38-contract-ledger.json',{revision,...l38});
  phase38Summary={schema:1,revision,scope:'local-tournament-structure-and-attendance-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:p38.tableCount,rlsTables:p38.rls,columns:p38.columns,enums:p38.enums,baseline:l38.baseline,current:l38.current,critical:l38.critical,resolvedObjects:l38.resolvedObjects,resolvedOriginalColumns:l38.resolvedOriginalColumns,newlyVisibleColumns:l38.newlyVisibleColumns.length,lockedStructuralTables:tournament.addedTables.length-1,attendanceScope:'passed',attendanceReplay:'passed',staleWriteDenied:'passed',directMutationDenied:'passed'};
 
