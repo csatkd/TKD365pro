@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore', 'phase28-operations', 'phase29-pilot-qualification', 'phase30-training-kit', 'phase31-demo-sandbox', 'phase32-institutional-rehearsal', 'phase33-staging-isolation', 'phase34-controlled-candidate',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore', 'phase28-operations', 'phase29-pilot-qualification', 'phase30-training-kit', 'phase31-demo-sandbox', 'phase32-institutional-rehearsal', 'phase33-staging-isolation', 'phase34-controlled-candidate', 'phase35-schema-reconstruction',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -16,6 +16,7 @@ export function qualityPlan(mode) {
   const full = [
     ...quick,
     step('rls-fixture','Recette RLS sur PostgreSQL local jetable',['node','scripts/security/run-rls-fixture.mjs'],{fixture:true,networkGuard:true}),
+    step('schema-fixture','Reconstruction structurelle partielle et catalogue SQL sur PostgreSQL local',['node','scripts/schema/run-schema-rehearsal.mjs'],{dependencies:['rls-fixture'],fixture:true,networkGuard:true}),
     step('install','Installation conforme au fichier verrouillé',['pnpm','install','--frozen-lockfile']),
     step('audit','Audit des dépendances : niveau élevé ou critique',['pnpm','audit','--audit-level','high'],{dependencies:['install']}),
     step('libs','Compilation TypeScript des bibliothèques',['pnpm','run','typecheck:libs'],{dependencies:['install'],fixture:true}),
