@@ -1,0 +1,378 @@
+{
+  "schema": 1,
+  "scope": "reviewed-phase38-local-fixture",
+  "entries": [
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "eb99ddaa685b9d1a4da1b4e45625c1bc53d0377b7a8077d98fc201c239e35ee1",
+      "kind": "type",
+      "object": "public.approval_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "981491ed3853ce84ddc1a4d6ae8e9495348f5369c1ec2f26e93f1f22f05fddc8",
+      "kind": "type",
+      "object": "public.dispute_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "aadff250d6adb359c2122d3dc51c5c576b54a624fbcf12689082c879d0aa77af",
+      "kind": "type",
+      "object": "public.dispute_type"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "8517b5543c9b1b3accacb541465809118d512078d186cc755583ddf1345e77c3",
+      "kind": "type",
+      "object": "public.vote_decision"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "80e4c879e1a3440955a603dcaadc8465e1fbe8f308360ced43dfb21e106bc48f",
+      "kind": "type",
+      "object": "public.bracket_config_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "c2b846fef95236a0ea1d9e9fca590c5ca101af7d82925df40fbc00bc193d813a",
+      "kind": "type",
+      "object": "public.seeding_algorithm"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "efb158debdd42723baa7629c4fbc9bceb582ddf7c755c840f2a39314d4db17ba",
+      "kind": "type",
+      "object": "public.bracket_format"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "96368967c61c31ca8fe100f3cc09ce9be85e2c9c6ec97dc42f5087ca276dbcb7",
+      "kind": "type",
+      "object": "public.pool_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "b166efb534ee7ab5fdd5c30eb4d132aa840204d41f6d6069f3dc58257654456a",
+      "kind": "type",
+      "object": "public.round_type"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812070000_bracket_visual_editor.sql",
+      "sha256": "fb14911199c023860e1a9ee3b402812444a8796c1fff2649f1bbfcceea9f5a2b",
+      "kind": "type",
+      "object": "public.ring_assignment_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814170000_director_results_approval.sql",
+      "sha256": "b79c186ea176019279fb63bb082689b3f9c532221326e9d80afab58c636a7472",
+      "kind": "type",
+      "object": "public.director_approval_status"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007130000_tournament_match_calendar.sql",
+      "sha256": "3801efcc190794f54590d7a578f7c46df45a49518540dba439fdbfaf22255045",
+      "kind": "type",
+      "object": "public.tournament_match_status"
+    },
+    {
+      "path": "supabase/fixes/20261215_persist_competition_attendance.sql",
+      "sha256": "bcb5857a59bdc80880efc89165b1db356d1e03ef7832bae674e2b6ec14277902",
+      "kind": "table",
+      "object": "public.competition_attendance"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408044500_athlete_history.sql",
+      "sha256": "ac1615058d77e3a001365af7db4216424a3f6c2a2e704f4a13d0b39b600487a5",
+      "kind": "table",
+      "object": "public.athlete_belt_history"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408044500_athlete_history.sql",
+      "sha256": "7f6660a1c0fca9d0bb4321479b3df709ada2aa326d94b0c88d63f1cc1345b46e",
+      "kind": "table",
+      "object": "public.athlete_club_transfers"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408044500_athlete_history.sql",
+      "sha256": "e7e699f8e5f384e8dd32947f7de43f00da395deba8de587f84a0833af244ce9d",
+      "kind": "table",
+      "object": "public.athlete_milestones"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261031210000_bout_events_log.sql",
+      "sha256": "93861b7c1c78409b7c65defef79852e1a0f772e24dcca72082f335a05f7dc053",
+      "kind": "table",
+      "object": "public.bout_events"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "3734019a020fe0cc3b3214b41b19334f99cbfd1fb1938f876c64ebb4379c8df7",
+      "kind": "table",
+      "object": "public.bracket_approval_requests"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "ae95251adbe1a6d70cc053bf689b177a407da69e8c539973e8a1ab8bc40dedf0",
+      "kind": "table",
+      "object": "public.bracket_approval_votes"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "4a5d8b76b0b6e68711f1d56cdce5f367e8c793463a49e2c5f37a6c2c08e8ef4d",
+      "kind": "table",
+      "object": "public.bracket_configs"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415120000_bracket_approval_gate.sql",
+      "sha256": "a62bd53a7e739fb9dc1b45a09e79f82b1d285ebe2e7491ce44463ff82482cc99",
+      "kind": "table",
+      "object": "public.bracket_disputes"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812070000_bracket_visual_editor.sql",
+      "sha256": "c8db7a3cef376fb766b7a979c492d77f03e5316cb4231fd72ebd04719cfab97f",
+      "kind": "table",
+      "object": "public.bracket_editor_placements"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "dc75af672110192a5660b6c212c862958b6057be9b2a24f9c46a6ed784cde0b0",
+      "kind": "table",
+      "object": "public.bracket_pools"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "8d681e8a555681e8564836f2a483650652d0ed3e8a422a1d2989113e688ae65d",
+      "kind": "table",
+      "object": "public.bracket_pool_seeds"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812070000_bracket_visual_editor.sql",
+      "sha256": "ee8c41574fcc72c0d9fc5540b874ded637ee20648989c5b3408f37b2f7dad9bb",
+      "kind": "table",
+      "object": "public.bracket_ring_assignments"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812070000_bracket_visual_editor.sql",
+      "sha256": "8e8f9db0d3e648dab7e4242527b755edc3b977fbe027a4cee8482a9cf0a2140f",
+      "kind": "table",
+      "object": "public.bracket_match_order"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007190000_tournament_bracket_config.sql",
+      "sha256": "0660e0f579b8764859c194f6ebec7a3c9a68195f37d78d04d07e509cf18a23c2",
+      "kind": "table",
+      "object": "public.bracket_round_configs"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411250000_competition_outcomes_notification_feed.sql",
+      "sha256": "cd86a414d53de7b7a35c95f3a9bffd852cd901667ace4fc90990913feedffbe0",
+      "kind": "table",
+      "object": "public.competition_outcomes"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260411250000_competition_outcomes_notification_feed.sql",
+      "sha256": "160382013144daeabfff979977b275cc98859123c34432cdc308eea42976edc4",
+      "kind": "table",
+      "object": "public.bracket_progressions"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260717235000_competition_roster_import.sql",
+      "sha256": "53324658570eda9e68aec41ab93a77bd4091437b449b4e4a174da4f349d9416c",
+      "kind": "table",
+      "object": "public.competition_roster_imports"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814170000_director_results_approval.sql",
+      "sha256": "1752e9ab8c5aa4cb95ab3e59c5f39b60e9c24db54af53bb529f75573118c2eb0",
+      "kind": "table",
+      "object": "public.director_results_approvals"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260907124000_event_athlete_assignments.sql",
+      "sha256": "f389add3ea457a59812353929f6a9aea19e653f6cd47760823168ec43e1710d5",
+      "kind": "table",
+      "object": "public.event_athlete_assignments"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260412040000_event_checkins.sql",
+      "sha256": "d08ec58e86bf8e27e3180bf62287ee6b5253b497a054e965b6430dfe8e590189",
+      "kind": "table",
+      "object": "public.event_checkins"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260811141000_post_match_feedback.sql",
+      "sha256": "50cb0c4ac32efd00f4c567b807bd14c5c55d00c98c7adec9246af4d1a6b2e510",
+      "kind": "table",
+      "object": "public.post_match_feedback"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007130000_tournament_match_calendar.sql",
+      "sha256": "2284f6bf01a042d1b6098546a02f9f96f9c6e79c66b912cddda84c1630caf893",
+      "kind": "table",
+      "object": "public.tournament_match_calendar"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20261007160000_federation_staff_match_assignments.sql",
+      "sha256": "ab3b7829f2c58bd1b036038909d7376e6837091e10d6db8238d68a864cc4ae88",
+      "kind": "table",
+      "object": "public.match_official_assignments"
+    }
+  ],
+  "columns": [
+    {
+      "path": ".migration-backup/supabase/migrations/20260728200000_weigh_in_auto_bracket_assignment.sql",
+      "sha256": "bd1f76dd139451eaf5e63ce104c0d983c7dcb772446c129012f50cd2910c4b32",
+      "kind": "alter-table",
+      "object": "public.athlete_weigh_ins.auto_assigned_category_name",
+      "sql": "ALTER TABLE public.athlete_weigh_ins ADD COLUMN IF NOT EXISTS auto_assigned_category_name TEXT DEFAULT '';"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260728200000_weigh_in_auto_bracket_assignment.sql",
+      "sha256": "bd1f76dd139451eaf5e63ce104c0d983c7dcb772446c129012f50cd2910c4b32",
+      "kind": "alter-table",
+      "object": "public.athlete_weigh_ins.auto_assignment_status",
+      "sql": "ALTER TABLE public.athlete_weigh_ins ADD COLUMN IF NOT EXISTS auto_assignment_status TEXT DEFAULT 'none' CHECK (auto_assignment_status = ANY (ARRAY['none','assigned','no_match','skipped']));"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260614200000_license_registry_bracket_workflow.sql",
+      "sha256": "8c2d4dd3b130dab54c3973e58f25835eac6d27fda7527da420568e2f8563df76",
+      "kind": "alter-table",
+      "object": "public.competition_brackets.publication_status",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN IF NOT EXISTS publication_status TEXT DEFAULT 'draft' CHECK (publication_status IN ('draft', 'submitted', 'approved', 'published', 'rejected'));"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260614200000_license_registry_bracket_workflow.sql",
+      "sha256": "8c2d4dd3b130dab54c3973e58f25835eac6d27fda7527da420568e2f8563df76",
+      "kind": "alter-table",
+      "object": "public.competition_brackets.published_at",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260614200000_license_registry_bracket_workflow.sql",
+      "sha256": "8c2d4dd3b130dab54c3973e58f25835eac6d27fda7527da420568e2f8563df76",
+      "kind": "alter-table",
+      "object": "public.competition_brackets.published_by",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN IF NOT EXISTS published_by UUID REFERENCES public.user_profiles(id) ON DELETE SET NULL;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260614200000_license_registry_bracket_workflow.sql",
+      "sha256": "8c2d4dd3b130dab54c3973e58f25835eac6d27fda7527da420568e2f8563df76",
+      "kind": "alter-table",
+      "object": "public.competition_brackets.approval_request_id",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN IF NOT EXISTS approval_request_id UUID REFERENCES public.bracket_approval_requests(id) ON DELETE SET NULL;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260412070000_event_reports_columns.sql",
+      "sha256": "8bd5ca7530817a10a26b5e0e74597ae600ccf67e1d72fb818c3213b282a97e2e",
+      "kind": "opaque-do",
+      "object": "public.competition_brackets.winner_side",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN IF NOT EXISTS winner_side TEXT DEFAULT NULL;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415220000_event_showcase_portal.sql",
+      "sha256": "b9aeb8cb5c741c104b8cbfcfacb2824ea189883d1c606eefcc4baf5dc3043f0f",
+      "kind": "opaque-do",
+      "object": "public.competition_categories.current_participants",
+      "sql": "ALTER TABLE public.competition_categories ADD COLUMN IF NOT EXISTS current_participants INTEGER DEFAULT 0;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415220000_event_showcase_portal.sql",
+      "sha256": "b9aeb8cb5c741c104b8cbfcfacb2824ea189883d1c606eefcc4baf5dc3043f0f",
+      "kind": "opaque-do",
+      "object": "public.competition_categories.weight_class",
+      "sql": "ALTER TABLE public.competition_categories ADD COLUMN IF NOT EXISTS weight_class TEXT;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415220000_event_showcase_portal.sql",
+      "sha256": "ac049cd301e436fcc011355d27374ff2ec2e7246d5fbac77259218417cd498ea",
+      "kind": "opaque-do",
+      "object": "public.competitions.participants_count",
+      "sql": "ALTER TABLE public.competitions ADD COLUMN IF NOT EXISTS participants_count INTEGER DEFAULT 0;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415220000_event_showcase_portal.sql",
+      "sha256": "ac049cd301e436fcc011355d27374ff2ec2e7246d5fbac77259218417cd498ea",
+      "kind": "opaque-do",
+      "object": "public.competitions.entry_fee",
+      "sql": "ALTER TABLE public.competitions ADD COLUMN IF NOT EXISTS entry_fee NUMERIC(10,2) DEFAULT 0;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260907150000_federation_league_club_admin.sql",
+      "sha256": "e1364315d2ed922d6713a5fc96a372091146c65144a8c3b27ad626cca532d95b",
+      "kind": "alter-table",
+      "object": "public.clubs.district",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS district TEXT DEFAULT '';"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260907150000_federation_league_club_admin.sql",
+      "sha256": "e1364315d2ed922d6713a5fc96a372091146c65144a8c3b27ad626cca532d95b",
+      "kind": "alter-table",
+      "object": "public.clubs.capacity_quota",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS capacity_quota INTEGER DEFAULT 0;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260907150000_federation_league_club_admin.sql",
+      "sha256": "e1364315d2ed922d6713a5fc96a372091146c65144a8c3b27ad626cca532d95b",
+      "kind": "alter-table",
+      "object": "public.clubs.city",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS city TEXT DEFAULT '';"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814200000_staff_club_hub.sql",
+      "sha256": "52987de595b869d71aa17f6c956ab785be94c1bf4507a8907afc0d3a3726daf1",
+      "kind": "alter-table",
+      "object": "public.clubs.president_name",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS president_name TEXT;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814200000_staff_club_hub.sql",
+      "sha256": "7f13b644c1bb703eb52f0ad65d7ce6e04179fedcff61d218935bf42cca699c93",
+      "kind": "alter-table",
+      "object": "public.clubs.coach_name",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS coach_name TEXT;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814200000_staff_club_hub.sql",
+      "sha256": "3254f4f5dd9d551c92ee92f4de26beb42077e88c91a82fa1868c3a957046e517",
+      "kind": "alter-table",
+      "object": "public.clubs.website",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS website TEXT;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260814200000_staff_club_hub.sql",
+      "sha256": "c23e47df956a680e537f49f3d887499ac1bf2e4be671746436a8d6974e44fddb",
+      "kind": "alter-table",
+      "object": "public.clubs.founded_year",
+      "sql": "ALTER TABLE public.clubs ADD COLUMN IF NOT EXISTS founded_year INTEGER;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260511052000_notification_inbox_new_types.sql",
+      "sha256": "a185dafb34a2c9423d66962f2100486635f10da8eed305f8f4f2af9bdb74790c",
+      "kind": "alter-table",
+      "object": "public.notifications.is_archived",
+      "sql": "ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT false;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415170000_public_athlete_profiles.sql",
+      "sha256": "c92ffb77004da3bd7bbf91019576553a1cdd18a72dd4b786dfaa812f1bca8bbc",
+      "kind": "alter-table",
+      "object": "public.athletes.national_ranking",
+      "sql": "ALTER TABLE public.athletes ADD COLUMN IF NOT EXISTS national_ranking INTEGER;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260415170000_public_athlete_profiles.sql",
+      "sha256": "e9c3d8afc31b73261bdf2fd53c6a04f778bd692495664d46a8c36de13b6875b8",
+      "kind": "alter-table",
+      "object": "public.athletes.bio",
+      "sql": "ALTER TABLE public.athletes ADD COLUMN IF NOT EXISTS bio TEXT DEFAULT '';"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260408190000_profile_pages.sql",
+      "sha256": "169e0ffaba7ea73c4ecfe6aaa60c3a64778df759077e6270e0143e17e1656651",
+      "kind": "alter-table",
+      "object": "public.athletes.email",
+      "sql": "ALTER TABLE public.athletes ADD COLUMN IF NOT EXISTS email TEXT DEFAULT '';"
+    }
+  ]
+}

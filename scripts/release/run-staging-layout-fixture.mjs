@@ -34,10 +34,18 @@ try{
   const synthetic=await reviewStagingDirectory(input,options);
   assert.equal(synthetic.status,'configuration-reviewable');
   assert.equal(synthetic.stagingApproval,'not-granted');assert.equal(synthetic.publication,'blocked');
+  api.CRON_SECRET='abc123XYZ_'.repeat(5);
+  await writeFile(join(input,'api.env'),asStrictEnv(api));
+  const secretOnly=await reviewStagingDirectory(input,options);assert.equal(secretOnly.status,'blocked');
+  api.TKD365_CRON_USER_ID='a1000000-0000-0000-0000-000000000001';
+  await writeFile(join(input,'api.env'),asStrictEnv(api));
+  const pinnedCron=await reviewStagingDirectory(input,options);assert.equal(pinnedCron.status,'configuration-reviewable');
+  delete api.CRON_SECRET;delete api.TKD365_CRON_USER_ID;
+  await writeFile(join(input,'api.env'),asStrictEnv(api));
   topology.restore.projectRef=topology.production.projectRef;
   await writeFile(join(input,'topologie.json'),JSON.stringify(topology));
   const mixed=await reviewStagingDirectory(input,options);assert.equal(mixed.status,'blocked');
-  results.push({target,files:kit.files,tasks:kit.tasks,checks:synthetic.checks.length,baselineChecks:synthetic.baselineChecks.length,blankLayout:blankResult.status,syntheticLayout:synthetic.status,productionRestoreMixup:mixed.status});
+  results.push({target,files:kit.files,tasks:kit.tasks,checks:synthetic.checks.length,baselineChecks:synthetic.baselineChecks.length,blankLayout:blankResult.status,syntheticLayout:synthetic.status,productionRestoreMixup:mixed.status,secretOnlyCron:secretOnly.status,pinnedCron:pinnedCron.status});
  }
  const report={revision,scope:'synthetic-ci-only',status:'staging-kits-verified',kitDirectory:basename(parent),results,liveConnections:0,humanApprovals:0,publication:'blocked',realDataPilot:'blocked',stagingApproval:'not-granted'};
  await writeFile(join(out,'phase33-staging-layout.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});

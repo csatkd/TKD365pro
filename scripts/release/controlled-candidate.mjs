@@ -31,7 +31,7 @@ export function projectBuildEnvironment(layout,parent,{revision,target,fixture=f
  const audit={...Object.fromEntries(webKeys.map(k=>[k,layout.web[k]])),SUPABASE_URL:layout.web.VITE_SUPABASE_URL,SUPABASE_ANON_KEY:layout.web.VITE_SUPABASE_ANON_KEY,TKD365_EXPECTED_SUPABASE_ORIGIN:layout.web.VITE_SUPABASE_URL};
  return {web,api,audit};
 }
-const privateKeys=['SUPABASE_SERVICE_ROLE_KEY','TKD365_OPS_TOKEN','PSS_WEBHOOK_API_KEY','CRON_SECRET','SESSION_SECRET'];
+const privateKeys=['SUPABASE_SERVICE_ROLE_KEY','TKD365_OPS_TOKEN','PSS_WEBHOOK_API_KEY','CRON_SECRET','TKD365_CRON_USER_ID','SESSION_SECRET'];
 export function candidateIsolationFindings(bytes,layout){
  const findings=[];
  if(privateKeys.some(k=>typeof layout.api[k]==='string'&&layout.api[k].length>=20&&bytes.includes(Buffer.from(layout.api[k]))))findings.push('DECLARED_PRIVATE_CREDENTIAL_FOUND');

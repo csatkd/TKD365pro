@@ -11,6 +11,7 @@ import {buildPhase37,reconcileContracts,verifyPssContract} from './phase37-recon
 import {buildPhase372,criticalLedger,verifyDocumentSignatures} from './phase372-critical.mjs';
 import {buildPhase373} from './phase373-scoring.mjs';
 import {buildPhase374} from './phase374-officials.mjs';
+import {buildPhase38} from './phase38-structure.mjs';
 if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
@@ -25,7 +26,7 @@ const bin=(existsSync(installed)?readdirSync(installed):[]).filter(n=>/^\d+$/.te
 if(!bin)throw Error('PostgreSQL binaries unavailable');
 const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),socket=join(dir,'socket');
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -229,11 +230,29 @@ try{
  save('phase376-contract-ledger.json',{revision,...automationLedger});
  phase376Summary={schema:1,revision,scope:'local-automation-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:automationMetadata.tableCount,rlsTables:automationMetadata.rls,columns:automationMetadata.columns,enums:automationMetadata.enums,baseline:automationLedger.baseline,current:automationLedger.current,critical:automationLedger.critical,resolvedObjects:automationLedger.resolvedObjects,resolvedOriginalColumns:automationLedger.resolvedOriginalColumns,newlyVisibleColumns:automationLedger.newlyVisibleColumns.length,workflowScope:'passed',eventSchedule:'passed',deliveryClaim:'passed',uncertainReplayDenied:'passed'};
 
+
+ stage='phase38-provenance';
+ const tournament=await buildPhase38(catalog);
+ query('BEGIN;\n'+tournament.sql+'\nCOMMIT;');
+ stage='phase38-lockdown';
+ for(const t of tournament.addedTables)if(query("SELECT bool_or(has_table_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,DELETE') OR has_any_column_privilege(r,'"+t+"','SELECT,INSERT,UPDATE,REFERENCES')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('New structural table access exposed');
+ stage='phase38-attendance';
+ query(fixture('../../supabase/fixes/20261228_phase38_attendance_sync.sql'));
+ if(query("SELECT bool_or(has_table_privilege(r,'public.phase38_attendance_receipts','SELECT,INSERT,UPDATE,DELETE')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('Attendance receipt exposed');
+ stage='phase38-business-probes';
+ if(query(fixture('./phase38-attendance-probes.sql'))!=='PHASE38_ATTENDANCE_PROBES_PASSED')throw Error('Attendance proof failed');
+ for(const t of [...tournament.addedTables,'public.phase38_attendance_receipts'])if(query('SELECT count(*) FROM '+t+';')!=='0')throw Error('Synthetic rows not rolled back');
+ stage='phase38-contracts';
+ const p38=readMetadata(),l38=criticalLedger(staticContracts,automationMetadata,p38,catalog);
+ if(p38.rls!==p38.tableCount||p38.tableCount!==automationMetadata.tableCount+tournament.addedTables.length+1||p38.enums!==automationMetadata.enums+tournament.enumCount||l38.resolvedObjects<24||l38.resolvedOriginalColumns<18||l38.current.matchingSites<=l38.baseline.matchingSites)throw Error('Phase38 coverage regression');
+ save('phase38-contract-ledger.json',{revision,...l38});
+ phase38Summary={schema:1,revision,scope:'local-tournament-structure-and-attendance-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:p38.tableCount,rlsTables:p38.rls,columns:p38.columns,enums:p38.enums,baseline:l38.baseline,current:l38.current,critical:l38.critical,resolvedObjects:l38.resolvedObjects,resolvedOriginalColumns:l38.resolvedOriginalColumns,newlyVisibleColumns:l38.newlyVisibleColumns.length,lockedStructuralTables:tournament.addedTables.length-1,attendanceScope:'passed',attendanceReplay:'passed',staleWriteDenied:'passed',directMutationDenied:'passed'};
+
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -254,3 +273,6 @@ console.log('PHASE375_NOTIFICATION_ARCHIVE_RECONCILIATION_PASSED '+JSON.stringif
 
 phase376Summary.disposableClusterDestroyed=true;save('phase376-reconciliation.json',phase376Summary);
 console.log('PHASE376_AUTOMATION_RECONCILIATION_PASSED '+JSON.stringify(phase376Summary));
+
+phase38Summary.disposableClusterDestroyed=true;save('phase38-reconciliation.json',phase38Summary);
+console.log('PHASE38_TOURNAMENT_RECONCILIATION_PASSED '+JSON.stringify(phase38Summary));

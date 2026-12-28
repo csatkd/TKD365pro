@@ -12,7 +12,7 @@ const fresh=()=>syntheticLayout(revision,'vps');
 test('both target layouts pass only structural synthetic review, never deployment',()=>{
  for(const target of ['cpanel','vps']){
   const f=syntheticLayout(revision,target),r=evalFixture(f,{revision,target,fixture:true});
-  assert.equal(r.status,'configuration-reviewable');assert.equal(r.checks.length,16);assert.equal(r.baselineChecks.length,15);assert.equal(r.stagingApproval,'not-granted');
+  assert.equal(r.status,'configuration-reviewable');assert.equal(r.checks.length,17);assert.equal(r.baselineChecks.length,15);assert.equal(r.stagingApproval,'not-granted');
   assert.equal(r.publication,'blocked');assert.equal(r.realDataPilot,'blocked');assert.doesNotMatch(JSON.stringify(r),/syntheticPublic|syntheticServer|supabase\.co|example\.invalid|\/srv\//);
  }
 });
