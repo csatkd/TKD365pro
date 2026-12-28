@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore', 'phase28-operations', 'phase29-pilot-qualification', 'phase30-training-kit', 'phase31-demo-sandbox',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore', 'phase28-operations', 'phase29-pilot-qualification', 'phase30-training-kit', 'phase31-demo-sandbox', 'phase32-institutional-rehearsal',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -44,7 +44,8 @@ export function qualityPlan(mode) {
   ];
   const qualified=[...full,step('pilot-fixture','Dossier pilote : preuves synthétiques et décision NO-GO',['node','scripts/release/run-pilot-fixture.mjs'],{dependencies:full.map(s=>s.id),fixture:true,networkGuard:true})];
   const trained=[...qualified,step('training-fixture','Kits pilote cPanel/VPS et registres de formation hors ligne',['node','scripts/release/run-training-fixture.mjs'],{dependencies:qualified.map(s=>s.id),fixture:true,networkGuard:true})];
-  return [...trained,step('demo-fixture','Démonstration locale : interfaces réelles, profils fictifs et captures',['node','scripts/release/run-demo-fixture.mjs'],{dependencies:trained.map(s=>s.id),fixture:true,networkGuard:true})];
+  const demonstrated=[...trained,step('demo-fixture','Démonstration locale : interfaces réelles, profils fictifs et captures',['node','scripts/release/run-demo-fixture.mjs'],{dependencies:trained.map(s=>s.id),fixture:true,networkGuard:true})];
+  return [...demonstrated,step('institutional-fixture','Kit de recette institutionnelle : preuves locales, registre vide et contrôle NO-GO',['node','scripts/release/run-institutional-fixture.mjs'],{dependencies:demonstrated.map(s=>s.id),fixture:true,networkGuard:true})];
 }
 
 export const FIXTURE_ORIGIN = 'https://tkd365-ci.invalid';

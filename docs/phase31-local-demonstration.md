@@ -53,3 +53,5 @@ Le pipeline full ajoute une répétition après les 29 contrôles précédents :
 Proposition de présentation en 15 minutes, avec données exclusivement fictives : démarrer par la connexion et l'accès suspendu (2 min), Centre de commandement (5 min), tatami (3 min), PSS arbitre vs fédération (3 min), expliquer les limitations et le passage contrôlé à la recette (2 min).
 
 Les étapes suivantes nécessitent une autorisation distincte : désigner sous-domaine HTTPS de recette et projet Supabase séparé, vérifier l'hébergeur cPanel ou VPS, les sauvegardes, les services réels de recette, la synchronisation et dérouler la Phase 29. Ne jamais considérer des captures ou une authentification fictive comme certification du service réel. Aucune mise en production ni ouverture de données personnelles.
+
+Pour organiser et documenter la répétition avec les responsables sans transformer la CI en validation humaine, utiliser le [kit de recette institutionnelle Phase 32](phase32-institutional-acceptance.md).
