@@ -87,7 +87,7 @@ Le vérificateur refuse les entrées de dossier inattendues et les liens symboli
 
 - Code 1 : `no-go` (ou dossier illisible/refusé). Toute anomalie ou preuve manquante impose correction et nouvelle revue.
 - Code 0 : `eligible-for-human-pilot-review`. Éligibilité à la revue, rien de plus : publication et pilote avec données réelles restent `blocked`. Les attestations ne sont pas signées cryptographiquement et le script ne contrôle pas les services distants.
-- La CI full ajoute une dernière répétition de décision, qui doit afficher `PHASE29_FIXTURE_NO_GO_CONFIRMED` et produire `phase29-pilot-rehearsal.json`. Elle confirme que les 27 contrôles antérieurs et preuves de tests synthétiques ne lèvent aucun des 20 contrôles manuels de vraie recette.
+- La CI full inclut une répétition de décision, qui doit afficher `PHASE29_FIXTURE_NO_GO_CONFIRMED` et produire `phase29-pilot-rehearsal.json`. Elle confirme que les 27 contrôles antérieurs et preuves de tests synthétiques ne lèvent aucun des 20 contrôles manuels de vraie recette.
 
 ## 5. Procès-verbal à compléter après la campagne
 
@@ -109,3 +109,5 @@ Remplir **hors Git**, dans l'espace privé des responsables. Ne pas inscrire de 
 | Contacts support, arrêt, reprise, réconciliation et version de retour | … |
 
 La décision favorable éventuelle ne concerne que le pilote fictif encadré proposé. Aucun critère ne doit être contourné ; si l'environnement change, si un incident critique survient ou une preuve devient périmée, requalifier et maintenir NO-GO. Le traitement de véritables inscriptions, mineurs et documents et l'ouverture nationale restent hors périmètre.
+
+Suite : [Phase 30 — kit de lancement et formation pilote](phase30-pilot-launch.md).

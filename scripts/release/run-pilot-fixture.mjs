@@ -1,4 +1,4 @@
-// Last full CI check: consume only prior loopback fixture evidence and prove
+// Pilot qualification CI check: consume only prior loopback fixture evidence and prove
 // that the pilot gate still says NO-GO. Not a staging qualification.
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
@@ -10,7 +10,8 @@ const read=async name=>JSON.parse(await readFile(resolve(out,name),'utf8'));
 try{
   if(process.env.SUPABASE_URL!==FIXTURE_ORIGIN||process.env.SUPABASE_ANON_KEY!==FIXTURE_KEY||process.env.VITE_SUPABASE_URL!==FIXTURE_ORIGIN||process.env.VITE_SUPABASE_ANON_KEY!==FIXTURE_KEY)throw Error('Fixture required');
   const [quality,manifest,handoff,load,staticReport]=await Promise.all(['report.json','release-artifacts.json','handoff-rehearsal.json','phase27-load.json','static-rehearsal.json'].map(read));
-  const prerequisites=qualityPlan('full').filter(p=>p.id!=='pilot-fixture');
+  const plan=qualityPlan('full');
+  const prerequisites=plan.slice(0,plan.findIndex(p=>p.id==='pilot-fixture'));
   const revision=quality.revision;
   if(!/^[a-f0-9]{40}$/.test(revision)||quality.mode!=='full'||quality.results.length!==prerequisites.length||!prerequisites.every(p=>quality.results.filter(r=>r.id===p.id&&r.status==='passed').length===1))throw Error('Prior checks not confirmed');
   if(manifest.mode!=='fixture'||manifest.status!=='passed'||manifest.revision!==revision||manifest.publication!=='blocked'||handoff.revision!==revision||handoff.mode!=='fixture'||handoff.status!=='verified'||handoff.fixtureOnly!==true||handoff.publication!=='blocked'||handoff.checks?.gracefulShutdown!==true||handoff.checks?.logPrivacyFixture!==true)throw Error('Fixture provenance not confirmed');
