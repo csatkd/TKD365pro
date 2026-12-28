@@ -8,6 +8,7 @@ import {readCatalog} from './source-catalog.mjs';
 import {extensionManifest,buildBusinessStructure} from './phase36-build.mjs';
 import {collectContracts,compareContracts} from './phase36-contracts.mjs';
 import {buildPhase37,reconcileContracts,verifyPssContract} from './phase37-reconciliation.mjs';
+import {buildPhase372,criticalLedger,verifyDocumentSignatures} from './phase372-critical.mjs';
 if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
@@ -22,7 +23,7 @@ const bin=(existsSync(installed)?readdirSync(installed):[]).filter(n=>/^\d+$/.te
 if(!bin)throw Error('PostgreSQL binaries unavailable');
 const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),socket=join(dir,'socket');
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
-let stage='initialization',started=false,phase37Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -113,13 +114,43 @@ try{
  save('phase37-pss-contract.json',{revision,...pssContract,publication:'blocked'});
  phase37Summary={schema:1,revision,scope:'expanded-local-fixture-only',publication:'blocked',productionAccess:0,historicalDataExecuted:0,addedTables:phase37.addedTables.length,tableCount:expandedMetadata.tableCount,columns:expandedMetadata.columns,rlsTables:expandedMetadata.rls,enums:expandedMetadata.enums,entries:phase37.entries,baseline:ledger.baseline,current:ledger.current,resolvedObjects:ledger.resolvedObjects,resolvedOriginalColumns:ledger.resolvedOriginalColumns,newlyVisibleColumns:ledger.newlyVisibleColumns.length,atomicRpc:'passed',directWritesDenied:'passed',legacyDirectWriteCompatibility:'not-validated'};
 
+ stage='phase372-structure';
+ const phase372=await buildPhase372(catalog);
+ query('BEGIN;\n'+phase372.sql+'\nCOMMIT;');
+ stage='phase372-lockdown';
+ for(const table of phase372.addedTables){
+  if(query('SELECT count(*) FROM '+table+';')!=='0')throw Error('Historical data present');
+  if(query("SELECT bool_or(has_table_privilege(r,'"+table+"','SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') OR has_any_column_privilege(r,'"+table+"','SELECT,INSERT,UPDATE,REFERENCES')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('New relation accessible');
+ }
+ stage='phase372-document-rpc';
+ query('BEGIN;\n'+fixture('./phase372-doc-storage.sql')+'\n'+phase372.rpcSql+'\n'+fixture('./phase372-doc-grants.sql')+'\nCOMMIT;');
+ const docMarker='SET ROLE authenticated;\nDO $test$';
+ if(!previousProbes.includes(docMarker))throw Error('Document probe insertion point missing');
+ const phase372Probes=previousProbes.replace(docMarker,fixture('./phase372-doc-probes.sql')+'\n'+docMarker).replace(probeMarker,fixture('./phase37-pss-probes.sql')+probeMarker);
+ if(query(phase372Probes)!=='PHASE36_BUSINESS_PROBES_PASSED')throw Error('Integrated document and PSS probes failed');
+ for(const table of phase372.tableNames)if(query('SELECT count(*) FROM '+table+';')!=='0')throw Error('Synthetic data not rolled back');
+ if(query('SELECT count(*) FROM storage.objects;')!=='0')throw Error('Synthetic storage not rolled back');
+ stage='phase372-contracts';
+ const finalMetadata=readMetadata();
+ if(finalMetadata.tableCount!==phase372.tableNames.length||finalMetadata.rls!==finalMetadata.tableCount||finalMetadata.enums!==phase372.enumCount)throw Error('Critical catalog mismatch');
+ const criticalReport=criticalLedger(staticContracts,expandedMetadata,finalMetadata,catalog);
+ if(criticalReport.criticalReport.resolved<40||criticalReport.criticalReport.columnsResolved<10||criticalReport.current.matchingSites<=criticalReport.baseline.matchingSites)throw Error('Critical contract coverage regression');
+ const signatures=JSON.parse(query("SELECT jsonb_object_agg(proname,proargnames)::text FROM pg_proc WHERE oid IN ('public.phase23_request_document_access(text,text,boolean)'::regprocedure,'public.phase23_document_audit(integer)'::regprocedure);"));
+ const documentContracts=verifyDocumentSignatures(staticContracts,signatures);
+ save('phase372-contract-ledger.json',{revision,...criticalReport});
+ save('phase372-rpc-contracts.json',{revision,documentContracts,pssContract,publication:'blocked'});
+ phase372Summary={schema:1,revision,scope:'critical-local-fixture-only',publication:'blocked',productionAccess:0,historicalDataExecuted:0,addedTables:phase372.addedTables.length,tableCount:finalMetadata.tableCount,columns:finalMetadata.columns,rlsTables:finalMetadata.rls,enums:finalMetadata.enums,entries:phase372.entries,baseline:criticalReport.baseline,current:criticalReport.current,critical:criticalReport.critical,resolvedObjects:criticalReport.resolvedObjects,resolvedOriginalColumns:criticalReport.resolvedOriginalColumns,newlyVisibleColumns:criticalReport.newlyVisibleColumns.length,documentRpcSignatures:documentContracts.length,legacyPssMutationSites:pssContract.legacyMutations.length,documentAuthorization:'passed',pssAtomicAndDirectDenial:'passed',storage:'synthetic-metadata-only'};
+
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
 phase37Summary.disposableClusterDestroyed=true;save('phase37-reconciliation.json',phase37Summary);
 console.log('PHASE37_RECONCILIATION_PASSED '+JSON.stringify(phase37Summary));
+
+phase372Summary.disposableClusterDestroyed=true;save('phase372-reconciliation.json',phase372Summary);
+console.log('PHASE372_CRITICAL_RECONCILIATION_PASSED '+JSON.stringify(phase372Summary));

@@ -70,6 +70,7 @@ jobs:
           path: |
             quality-results/full/phase36-*.json
             quality-results/full/phase37-*.json
+            quality-results/full/phase372-*.json
           if-no-files-found: warn
           retention-days: 14
 

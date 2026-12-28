@@ -38,7 +38,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       isConfigured:()=>!!project&&!!serviceKey,
       authorize:async input=>{
         const {data,error}=await userClient.rpc('phase23_request_document_access',{
-          ...location(input),p_delete:input.action==='delete',
+          p_bucket:input.bucket,p_path:input.path,p_delete:input.action==='delete',
         });
         return !error&&data===true;
       },
