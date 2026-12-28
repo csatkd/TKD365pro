@@ -1,0 +1,90 @@
+import {mkdirSync,mkdtempSync,readdirSync,existsSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
+import {spawnSync,execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createRequire} from 'node:module';
+import {readCatalog} from './source-catalog.mjs';
+import {extensionManifest,buildBusinessStructure} from './phase36-build.mjs';
+import {collectContracts,compareContracts} from './phase36-contracts.mjs';
+if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+if(!/^[a-f0-9]{40}$/.test(revision))throw Error('Revision required');
+const catalog=await readCatalog(root,revision),built=await buildBusinessStructure(catalog,await extensionManifest());
+const output=resolve(root,'quality-results/full');mkdirSync(output,{recursive:true});
+const save=(n,v)=>writeFileSync(join(output,n),JSON.stringify(v,null,2)+'\n');
+const report={schema:1,revision,scope:'partial-business-local-fixture',status:'not-validated',publication:'blocked',migrationApproval:'not-granted',productionAccess:0,historicalDataExecuted:0,addedTables:built.addedTables,totalTables:built.tableNames.length,extensionEntries:built.extensionEntries,extractedEnums:built.extractedEnums};
+save('phase36-business-rehearsal.json',report);
+const installed='/usr/lib/postgresql';
+const bin=(existsSync(installed)?readdirSync(installed):[]).filter(n=>/^\d+$/.test(n)&&Number(n)>=15).sort((a,b)=>Number(b)-Number(a)).map(v=>join(installed,v,'bin')).find(p=>['initdb','pg_ctl','psql'].every(x=>existsSync(join(p,x))));
+if(!bin)throw Error('PostgreSQL binaries unavailable');
+const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),socket=join(dir,'socket');
+const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
+let stage='initialization',started=false;
+const run=(exe,args,input)=>{
+ const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
+ if(r.error||r.status!==0){
+   const diagnostic=exe==='psql'?(r.stderr.match(/ERROR:\s*[^\n]+/)?.[0]??'SQL error').slice(0,240):'process failed';
+   throw Error(stage+': '+exe+' '+diagnostic);
+ }return r.stdout.trim();
+};
+const query=sql=>run('psql',['-X','-h',socket,'-p','17655','-U','fixture_admin','-w','-d','postgres','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=terse'],sql);
+const fixture=name=>readFileSync(new URL(name,import.meta.url),'utf8');
+try{
+ mkdirSync(socket,{mode:0o700});if(!/^\/[A-Za-z0-9/_.-]+$/.test(dir))throw Error('Temporary path refused');
+ run('initdb',['-D',data,'--username=fixture_admin','--auth-local=trust','--auth-host=reject','--no-locale','--encoding=UTF8']);
+ run('pg_ctl',['-D',data,'-l',join(dir,'postgres.log'),'-o',"-F -h '' -k "+socket+" -p 17655",'-w','-t','20','start']);started=true;
+ stage='base-reconstruction';
+ query(`BEGIN;
+ CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;
+ CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY);
+ REVOKE ALL ON SCHEMA auth FROM PUBLIC,anon,authenticated,service_role;
+ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('fixture.uid',true),'')::uuid $$;
+ REVOKE ALL ON FUNCTION auth.uid() FROM PUBLIC;
+ GRANT USAGE ON SCHEMA auth TO anon,authenticated;
+ GRANT EXECUTE ON FUNCTION auth.uid() TO anon,authenticated;
+ CREATE SCHEMA tkd23_private;
+ REVOKE ALL ON SCHEMA tkd23_private FROM PUBLIC,anon,authenticated,service_role;
+ REVOKE CREATE ON SCHEMA public FROM PUBLIC,anon,authenticated,service_role;
+ ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ `+built.sql+'\nCOMMIT;');
+ stage='authorization';query('BEGIN;\n'+fixture('./phase36-authorization.sql')+'\nCOMMIT;');
+ stage='invoker-rpc';query(fixture('../../docs/sql/phase12-pss-atomic-proposal.sql'));
+ stage='catalog';
+ const metadata=JSON.parse(query(`SELECT jsonb_build_object(
+ 'tables',(SELECT jsonb_object_agg(t.name,t.cols) FROM (SELECT table_name name,jsonb_agg(column_name ORDER BY ordinal_position) cols FROM information_schema.columns WHERE table_schema='public' GROUP BY table_name)t),
+ 'rpcs',(SELECT jsonb_agg(DISTINCT p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public'),
+ 'tableCount',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tkd23_private') AND c.relkind='r'),
+ 'rls',(SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tkd23_private') AND c.relkind='r' AND c.relrowsecurity),
+ 'columns',(SELECT count(*) FROM information_schema.columns WHERE table_schema IN ('public','tkd23_private')),
+ 'constraints',(SELECT count(*) FROM pg_constraint o JOIN pg_class c ON c.oid=o.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','tkd23_private')),
+ 'enums',(SELECT count(*) FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' AND t.typtype='e'),
+ 'policies',(SELECT count(*) FROM pg_policies WHERE schemaname='public'),
+ 'pssSourceType',(SELECT udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name='pss_data_feeds' AND column_name='pss_source')
+ )::text;`));
+ if(metadata.tableCount!==built.tableNames.length||metadata.rls!==metadata.tableCount||metadata.enums!==built.enumCount||metadata.pssSourceType!=='pss_source')throw Error('Actual schema catalog mismatch');
+ const opened=new Set(['public.user_profiles','public.competition_athlete_registrations','public.athlete_weigh_ins','public.competition_workflow_states','public.competition_brackets','public.tatami_match_slots','public.tatami_sessions','public.pss_data_feeds','public.competition_final_results']);
+ for(const table of built.tableNames){
+   if(query('SELECT count(*) FROM '+table+';')!=='0')throw Error('Unexpected historical data');
+   if(!opened.has(table)&&query("SELECT has_table_privilege('authenticated','"+table+"','SELECT,INSERT,UPDATE,DELETE') OR has_any_column_privilege('authenticated','"+table+"','SELECT,INSERT,UPDATE,REFERENCES') OR has_any_column_privilege('anon','"+table+"','SELECT,INSERT,UPDATE,REFERENCES');")!=='f')throw Error('Unexpected privilege outside scoped subset');
+ }
+ stage='business-probes';
+ if(query(fixture('./phase36-business-probes.sql'))!=='PHASE36_BUSINESS_PROBES_PASSED')throw Error('Business probes not confirmed');
+ for(const table of built.tableNames)if(query('SELECT count(*) FROM '+table+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='contract-inventory';
+ const ts=createRequire(new URL('../package.json',import.meta.url))('typescript');
+ const contracts=compareContracts(collectContracts(ts,root,revision),metadata);
+ // The current PSS endpoint uses these columns; absence is a blocking regression.
+ const critical={tatami_sessions:['id','competition_id','tatami_number','current_match_id','round_number','updated_at','red_score','blue_score','red_gam_jeom','blue_gam_jeom','time_remaining_secs','tatami_status'],pss_data_feeds:['id','competition_id','tatami_number','match_id','round_number','pss_source','raw_payload','red_score','blue_score','red_gam_jeom','blue_gam_jeom','time_remaining_secs','is_active']};
+ for(const [table,cols] of Object.entries(critical))if(cols.some(c=>!metadata.tables[table]?.includes(c)))throw Error('Critical PSS contract missing');
+ if(!metadata.rpcs.includes('tkd365_submit_pss_v2')||contracts.sites<100||!contracts.missingObjects.length)throw Error('Contract scan incomplete');
+ save('phase36-contract-gap-report.json',{revision,...contracts,criticalPssColumns:25,publication:'blocked'});
+ Object.assign(report,{status:'partial-business-reconstructed',tableCount:metadata.tableCount,columns:metadata.columns,constraints:metadata.constraints,enumTypes:metadata.enums,rlsTables:metadata.rls,policies:metadata.policies,openedTables:opened.size,authenticatedIdentities:9,anonymousProbes:'passed',atomicPssEnum:'passed',crossCompetitionScope:'passed',closureAndPublication:'passed',syntheticRollback:'passed',contractSites:contracts.sites,matchingSites:contracts.matchingSites,matchedTables:contracts.matchedTables.length,matchedRpcs:contracts.matchedRpcs.length,missingObjects:contracts.missingObjects.length,missingColumns:contracts.missingColumns.length});
+}finally{
+ try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
+ finally{rmSync(dir,{recursive:true,force:true});}
+}
+if(report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
+console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));

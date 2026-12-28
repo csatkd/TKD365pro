@@ -11,12 +11,12 @@ test('quick plan is dependency-free and uses only explicit synthetic suites', ()
   const plan=qualityPlan('quick');
   assert.equal(plan.length,1);
   assert.equal(plan[0].command[0],'node');
-  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,26);
+  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,27);
   assert.equal(plan[0].networkGuard,true);
 });
 test('full plan includes install, audit, complete typecheck, web/API build and browser', () => {
   const plan=qualityPlan('full');
-  for (const id of ['rls-fixture','schema-fixture','install','audit','session-access','document-load','phase27-competition','pwa-continuity','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser','pilot-fixture','training-fixture','demo-fixture','institutional-fixture','staging-layout-fixture','candidate-fixture']) assert.ok(plan.some(s=>s.id===id));
+  for (const id of ['rls-fixture','schema-fixture','install','business-schema-fixture','audit','session-access','document-load','phase27-competition','pwa-continuity','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser','pilot-fixture','training-fixture','demo-fixture','institutional-fixture','staging-layout-fixture','candidate-fixture']) assert.ok(plan.some(s=>s.id===id));
   assert.ok(plan.find(s=>s.id==='install').command.includes('--frozen-lockfile'));
   assert.ok(plan.find(s=>s.id==='audit').command.includes('high'));
   assert.deepEqual(plan.find(s=>s.id==='handoff-rehearsal').dependencies,['artifact-integrity']);
@@ -24,6 +24,7 @@ test('full plan includes install, audit, complete typecheck, web/API build and b
   assert.equal(plan.at(-1).id,'candidate-fixture');
   const schema=plan.find(s=>s.id==='schema-fixture');
   assert.deepEqual(schema.dependencies,['rls-fixture']);assert.equal(schema.fixture,true);assert.equal(schema.networkGuard,true);
+  const business=plan.find(s=>s.id==='business-schema-fixture');assert.deepEqual(business.dependencies,['schema-fixture','install']);assert.equal(business.networkGuard,true);
   const staging=plan.findIndex(s=>s.id==='staging-layout-fixture');
   assert.deepEqual(plan[staging].dependencies,plan.slice(0,staging).map(s=>s.id));
   const institutional=plan.findIndex(s=>s.id==='institutional-fixture');

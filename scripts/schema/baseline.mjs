@@ -24,7 +24,7 @@ export function buildBaseline(catalog,manifest){
     if(e.kind==='type'&&!/^CREATE\s+TYPE\s+[\w.]+\s+AS\s+ENUM\b/i.test(masked))throw Error('Non-enum type');
     if(e.kind==='function'&&(e.object!=='public.handle_updated_at'||/\bSECURITY\s+DEFINER\b/i.test(masked)))throw Error('Function outside reviewed scope');
     if(e.kind==='trigger'&&!/EXECUTE\s+FUNCTION\s+public\.handle_updated_at\s*\(\s*\)/i.test(masked))throw Error('Trigger outside reviewed scope');
-    for(const d of s.dependencies)if(!tables.has(d))throw Error('Unresolved baseline relation dependency: '+d);
+    for(const d of s.dependencies)if(!tables.has(d)&&!(e.kind==='table'&&d===e.object))throw Error('Unresolved baseline relation dependency: '+d);
     const objectKey=e.kind+':'+e.object;
     if(e.kind!=='alter-table'&&objects.has(objectKey))throw Error('Duplicate baseline definition');
     if(e.kind==='table')tables.add(e.object);
