@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore', 'phase28-operations',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security', 'phase27-private-object-restore', 'phase28-operations', 'phase29-pilot-qualification',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
@@ -13,7 +13,7 @@ export function qualityPlan(mode) {
   if (mode !== 'quick' && mode !== 'full') throw new Error('Invalid mode; choose quick or full.');
   const quick = [step('release-tests','Tests autonomes de régression et du pipeline',testStep,{cwd:'scripts',fixture:true,networkGuard:true})];
   if (mode === 'quick') return quick;
-  return [
+  const full = [
     ...quick,
     step('rls-fixture','Recette RLS sur PostgreSQL local jetable',['node','scripts/security/run-rls-fixture.mjs'],{fixture:true,networkGuard:true}),
     step('install','Installation conforme au fichier verrouillé',['pnpm','install','--frozen-lockfile']),
@@ -42,6 +42,7 @@ export function qualityPlan(mode) {
     step('chromium','Installation du navigateur de recette',['pnpm','--filter','@workspace/scripts','exec','playwright-core','install','--with-deps','chromium'],{dependencies:['install']}),
     step('browser','Recette navigateur : accès et responsive sur build isolé',['node','--test','./tests/quality-browser.test.mjs'],{dependencies:['web-build','chromium'],cwd:'scripts',fixture:true,networkGuard:true}),
   ];
+  return [...full,step('pilot-fixture','Dossier pilote : preuves synthétiques et décision NO-GO',['node','scripts/release/run-pilot-fixture.mjs'],{dependencies:full.map(s=>s.id),fixture:true,networkGuard:true})];
 }
 
 export const FIXTURE_ORIGIN = 'https://tkd365-ci.invalid';

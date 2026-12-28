@@ -1,0 +1,314 @@
+{
+  "schema": 1,
+  "scope": "isolated-staging",
+  "pilotKind": "synthetic-club-rehearsal",
+  "revision": null,
+  "environment": null,
+  "target": null,
+  "qualitySha256": null,
+  "manifestSha256": null,
+  "campaignStart": null,
+  "campaignEnd": null,
+  "reviews": [
+    {
+      "role": "technical",
+      "reviewer": null,
+      "reviewedAt": null
+    },
+    {
+      "role": "functional",
+      "reviewer": null,
+      "reviewedAt": null
+    },
+    {
+      "role": "privacy",
+      "reviewer": null,
+      "reviewedAt": null
+    }
+  ],
+  "pilot": {
+    "clubs": 2,
+    "participants": 50,
+    "events": 1,
+    "realPersonalData": false,
+    "realNotifications": false,
+    "realPayments": false,
+    "productionWrites": false
+  },
+  "load": {
+    "agreedAt": null,
+    "maxP95Ms": null,
+    "maxUnexpectedRate": null,
+    "maxThrottleRate": null,
+    "stages": [
+      {
+        "accounts": 25,
+        "observedAt": null,
+        "attempted": null,
+        "passed": null,
+        "unexpected": null,
+        "throttled": null,
+        "p95Ms": null,
+        "integrityFailures": null,
+        "isolationFailures": null
+      },
+      {
+        "accounts": 50,
+        "observedAt": null,
+        "attempted": null,
+        "passed": null,
+        "unexpected": null,
+        "throttled": null,
+        "p95Ms": null,
+        "integrityFailures": null,
+        "isolationFailures": null
+      },
+      {
+        "accounts": 100,
+        "observedAt": null,
+        "attempted": null,
+        "passed": null,
+        "unexpected": null,
+        "throttled": null,
+        "p95Ms": null,
+        "integrityFailures": null,
+        "isolationFailures": null
+      }
+    ]
+  },
+  "restore": {
+    "agreedAt": null,
+    "observedAt": null,
+    "rpoSeconds": null,
+    "rtoSeconds": null,
+    "lostSeconds": null,
+    "restoreSeconds": null,
+    "sqlIntegrity": null,
+    "storageExpected": null,
+    "storageVerified": null,
+    "rlsRechecked": null,
+    "distinctRestoreProject": null
+  },
+  "checks": [
+    {
+      "id": "environment-isolation",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "hosting-and-proxy",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "auth-federation-admin",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "auth-league-organizer",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "auth-two-clubs",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "auth-coaches-officials",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "auth-athlete-adult-minor",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "auth-spectator-press",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "registration-weigh-in-draw",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "kyorugi-scores-pss",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "poomsae-casse-results",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "publication-ranking-exports",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "offline-reconnection-conflicts",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "private-documents-scanner",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "progressive-load",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "sql-storage-restore",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "incident-monitoring-drain",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "rollback-reconciliation",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "minor-data-guardrails",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    },
+    {
+      "id": "pilot-scope-training-support",
+      "status": "pending",
+      "scope": "isolated-staging",
+      "revision": null,
+      "environment": null,
+      "manifestSha256": null,
+      "observedAt": null,
+      "reviewer": null,
+      "proofSha256": null
+    }
+  ]
+}

@@ -71,3 +71,5 @@ Consigner date UTC, SHA, catégorie, symptômes, détection/fin, responsable, ac
 La suite rapide couvre les composants autonomes (fenêtre, quotas, alertes, token, suppression des valeurs sensibles, préflight et modèles). La répétition de livraison full utilise l'API compilée, les valeurs synthétiques et loopback : accès refusés, vraie limitation HTTP, métriques, sonde, logs et arrêt avec requête en vol. Rien ne contactera un service réel.
 
 Avant tout pilote : recette séparée explicitement autorisée, restauration SQL/Storage prouvée, App/PSS/ClamAV et droits réels de recette vérifiés, profils fictifs, paliers HTTP 25/50/100 qualifiés, contrôle d'accès externe aux métriques, supervision et arrêt/retour arrière répétés avec l'hébergeur. Ensuite seulement pilote à périmètre approuvé (clubs volontaires, compétition fictive puis encadrée, règles de protection mineurs). Tout contrôle manquant ou P1 non levé impose NO-GO ; la production reste inchangée.
+
+Suite : [Phase 29 — qualification de recette et préparation du pilote](phase29-pilot-qualification.md).
