@@ -67,3 +67,7 @@ La fixture SQL n'émule pas l'intégralité de Supabase Storage, de GoTrue, du C
 | Responsable technique, métier et protection des données | Nom / date / validation |
 
 La mise en service ne fait pas partie de cette phase. Ne jamais lancer le workflow d'application SQL sur une base réelle pour compléter artificiellement une preuve de recette.
+
+## Phase 25
+
+Voir [contrôle et gouvernance documentaire](phase25-document-governance.md) : l’API délivre désormais les octets analysés, sans lien signé côté navigateur. Le scanner local et les preuves de recette sont obligatoires.

@@ -1,4 +1,5 @@
 'use client';
+import DocumentGovernanceOverview from '@/components/DocumentGovernanceOverview';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -342,6 +343,7 @@ export default function SuperAdminAuditTimelinePage() {
               </tr>)}</tbody></table>}
           </div>}
         </section>}
+        {isSuperAdmin && <DocumentGovernanceOverview/>}
         {/* Stats row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           {[

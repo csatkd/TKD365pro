@@ -450,16 +450,12 @@ export default function AthletePortalPage() {
   const handleDownload = async (cert: CertificateEntry) => {
     setDownloadingId(cert.path);
     try {
-      const signed = await resolveRegistrationDocument(supabase, cert.url);
-      const response = await fetch(signed, { cache: 'no-store', referrerPolicy: 'no-referrer' });
-      if (!response.ok) throw Error('Accès refusé');
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
+      const url = await resolveRegistrationDocument(supabase, cert.url);
       const a = document.createElement('a');
       a.href = url;
       a.download = cert.name;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(()=>URL.revokeObjectURL(url),30_000);
     } catch {
       window.alert('Accès au certificat refusé ou indisponible.');
     } finally {

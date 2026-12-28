@@ -60,12 +60,13 @@ export default function EntityVisual({
   const shownImage = privateImage ? (resolved?.ref === imageUrl ? resolved.signed : null) : imageUrl;
   useEffect(() => {
     let live = true;
+    let localUrl: string | null = null;
     setImageFailed(false);
     setResolved(null);
     if (privateImage && imageUrl) resolveRegistrationDocument(createClient(), imageUrl)
-      .then(signed => { if (live) setResolved({ref: imageUrl, signed}); })
+      .then(signed => { if (live) { localUrl=signed; setResolved({ref: imageUrl, signed}); } else URL.revokeObjectURL(signed); })
       .catch(() => { if (live) setImageFailed(true); });
-    return () => { live = false; };
+    return () => { live = false; if(localUrl) URL.revokeObjectURL(localUrl); };
   }, [imageUrl, privateImage]);
 
   return (

@@ -1,4 +1,5 @@
 'use client';
+import DocumentExpiryNotice from '@/components/DocumentExpiryNotice';
 import { uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
@@ -1590,6 +1591,7 @@ export default function CompetitionEnrollmentPage() {
                             {athleteProfile?.licence_number && (
                               <p className="text-xs text-navy-500 mt-0.5">N° {athleteProfile.licence_number}{athleteProfile.licence_expiry ? ` · Expire le ${new Date(athleteProfile.licence_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}` : ''}</p>
                             )}
+                            <DocumentExpiryNotice date={athleteProfile?.licence_expiry}/>
                             {!athleteProfile?.licence_valid && athleteProfile?.licence_status && athleteProfile.licence_status !== 'active' && (
                               <p className="text-xs text-red-600 mt-0.5">Statut : {athleteProfile.licence_status}</p>
                             )}
@@ -1608,6 +1610,7 @@ export default function CompetitionEnrollmentPage() {
                                 Expire le {new Date(athleteProfile.medical_cert_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
                               </p>
                             )}
+                            <DocumentExpiryNotice date={athleteProfile?.medical_cert_expiry}/>
                           </div>
                         </div>
                       )}

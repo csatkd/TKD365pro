@@ -462,7 +462,7 @@ export default function ClubCompetitionRegistrationPage() {
 
   // ─── Document Upload & Versioning ─────────────────────────────────────────────
 
-  const getSignedUrl = async (filePath: string): Promise<string | null> => {
+  const getInspectedUrl = async (filePath: string): Promise<string | null> => {
     try { return await resolveRegistrationDocument(supabase, documentReference('club-registration-docs', filePath)); } catch { return null; }
   };
 
@@ -471,13 +471,13 @@ export default function ClubCompetitionRegistrationPage() {
       toastError('Aucun fichier associé à ce document');
       return;
     }
-    const url = await getSignedUrl(doc.file_path);
-    if (!url) { toastError('Impossible de générer le lien de téléchargement'); return; }
+    const url = await getInspectedUrl(doc.file_path);
+    if (!url) { toastError('Contrôle documentaire refusé ou indisponible'); return; }
     const a = document.createElement('a');
     a.href = url;
     a.download = doc.document_name;
-    a.target = '_blank';
     a.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),30_000);
   };
 
   const saveDocument = async () => {
@@ -541,14 +541,15 @@ export default function ClubCompetitionRegistrationPage() {
   };
 
   const deleteDocument = async (doc: RegistrationDocument) => {
+    if(doc.is_validated){toastError('Une pièce validée doit être conservée');return;}
     setDeletingId(doc.id);
     // Delete file from storage if exists
     if (doc.file_path) {
       try { await deleteRegistrationDocument(supabase, 'club-registration-docs', doc.file_path); }
       catch { toastError('Suppression du fichier non autorisée'); setDeletingId(null); return; }
     }
-    const { error } = await supabase.from('club_registration_documents').delete().eq('id', doc.id);
-    if (error) toastError('Erreur suppression document');
+    const { data, error } = await supabase.from('club_registration_documents').delete().eq('id', doc.id).select('id');
+    if (error || data?.length!==1) toastError('Erreur suppression document');
     else { toastSuccess('Document supprimé'); await fetchDocuments(); }
     setDeletingId(null);
   };

@@ -18,7 +18,14 @@ export default function SecureDocumentLink({ reference, children, className, tit
     try {
       if (!tab) throw Error('Popup blocked');
       const url = await resolveRegistrationDocument(createClient(), reference);
-      if (!tab.closed) tab.location.replace(url);
+      const ext=reference.split('?')[0].split('.').at(-1)?.toLowerCase()??'';
+      if (['doc','docx','tif','tiff'].includes(ext) || title==='Télécharger') {
+        tab.close();
+        const a=document.createElement('a');
+        a.href=url; a.download='document.'+(['pdf','jpg','jpeg','png','webp','doc','docx','tif','tiff'].includes(ext)?ext:'bin'); a.click();
+      } else if (!tab.closed) tab.location.replace(url);
+      // Local URL, never persisted; the already delivered copy cannot be recalled.
+      window.setTimeout(()=>URL.revokeObjectURL(url),60_000);
     } catch {
       tab?.close();
       setError(true);

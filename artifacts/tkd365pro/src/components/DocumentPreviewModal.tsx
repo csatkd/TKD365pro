@@ -34,11 +34,12 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
   const docType = getDocType(url);
   useEffect(() => {
     let live = true;
+    let localUrl: string | null = null;
     setResolved(null);
     if (isOpen) resolveRegistrationDocument(createClient(), url)
-      .then(signed => { if (live) setResolved({reference: url, url: signed}); })
+      .then(signed => { if (live) { localUrl=signed; setResolved({reference: url, url: signed}); } else URL.revokeObjectURL(signed); })
       .catch(() => { if (live) setResolved({reference: url, url: null}); });
-    return () => { live = false; };
+    return () => { live = false; if(localUrl) URL.revokeObjectURL(localUrl); };
   }, [isOpen, url]);
 
   // Reset state when modal opens with a new document
@@ -148,7 +149,7 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
 
         {/* ── Preview body ── */}
         <div className="flex-1 overflow-auto bg-gray-100 flex items-center justify-center min-h-0 p-4">
-          {!secureUrl && <p role="status" className="text-sm text-gray-600">{failed ? "Accès refusé ou pièce indisponible." : "Vérification de votre droit d’accès…"}</p>}
+          {!secureUrl && <p role="status" className="text-sm text-gray-600">{failed ? "Accès refusé ou pièce indisponible." : "Vérification des droits et analyse de la pièce…"}</p>}
           {secureUrl && docType === 'image' && (
             <div className="relative flex items-center justify-center w-full h-full">
               {!imgLoaded && !imgError && (

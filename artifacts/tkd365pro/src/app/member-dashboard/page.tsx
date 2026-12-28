@@ -1,4 +1,5 @@
 'use client';
+import DocumentExpiryNotice from '@/components/DocumentExpiryNotice';
 import { getStandardFooterText } from '@/lib/footerBranding';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
@@ -471,7 +472,7 @@ export default function MemberDashboardPage() {
                   </div>
                   <div className="flex justify-between items-center py-2 border-b border-gray-100">
                     <span className="text-sm text-gray-500">Expiration</span>
-                    <span className="text-sm font-medium text-gray-900">{fmtDate(memberProfile?.license_expiry_date)}</span>
+                    <div className="text-right"><span className="text-sm font-medium text-gray-900">{fmtDate(memberProfile?.license_expiry_date)}</span><DocumentExpiryNotice date={memberProfile?.license_expiry_date}/></div>
                   </div>
                   <div className="flex justify-between items-center py-2">
                     <span className="text-sm text-gray-500">Ceinture</span>

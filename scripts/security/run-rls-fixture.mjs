@@ -19,7 +19,7 @@ if (!bin) throw Error('PostgreSQL >=15 binaries unavailable; fixture cannot be m
 // its own cluster (also preventing any schema/policy contamination).
 const fixtures = [
   {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:']},
-  {file:'phase23-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:']},
+  {file:'phase25-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:','PHASE25_FIXTURE_PASSED:']},
 ];
 for (const fixture of fixtures) {
   const dir=mkdtempSync(join(tmpdir(),'tkd365-fixture-'));
