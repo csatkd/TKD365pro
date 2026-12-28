@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "scope": "reviewed-phase374-local-fixture",
+  "entries": [
+    {
+      "path": ".migration-backup/supabase/migrations/20260812030000_exam_grade_scoring_form.sql",
+      "sha256": "2a8630ae66b23fa38413e160e1e374a987276ed6928283ee84f1cb1c67bb6d89",
+      "kind": "type",
+      "object": "public.exam_pass_fail_decision"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812030000_exam_grade_scoring_form.sql",
+      "sha256": "94ae49f92b753ba8582fd2d1d44067cfa1f4719530f5452167fb06cf53d1a902",
+      "kind": "table",
+      "object": "public.exam_candidate_round_aggregates"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260812030000_exam_grade_scoring_form.sql",
+      "sha256": "65a166fdd3cc5cdcd7aac9ccd5bd1f883caac36ebe543607abae4d3d9d61720a",
+      "kind": "table",
+      "object": "public.exam_final_rankings"
+    }
+  ],
+  "functions": [
+    {
+      "path": ".migration-backup/supabase/migrations/20260812030000_exam_grade_scoring_form.sql",
+      "sha256": "f2049c298af6e4e303940b9c2fd496508384e95c86bf7253e096df6aafee6bfd",
+      "kind": "function",
+      "object": "public.recompute_exam_round_aggregate"
+    },
+    {
+      "path": "supabase/fixes/20261223_grade_passage_lifecycle_atomic.sql",
+      "sha256": "503f66912c4f4d99969f5893dd547fff0e0ba0192836fb5bf764369ed5b330d3",
+      "kind": "function",
+      "object": "public.save_exam_candidate_round_scores"
+    },
+    {
+      "path": "supabase/fixes/20261224_club_activity_lifecycle.sql",
+      "sha256": "b953cc7d5f71801ac8786cd24607864d5f215ec949b16571578c53ab8967231e",
+      "kind": "function",
+      "object": "public.ap_promote_one_club_activity_waitlisted"
+    },
+    {
+      "path": "supabase/fixes/20261224_club_activity_lifecycle.sql",
+      "sha256": "fd5a4d00e41941c0473718aa133bc35d5cc507f41b8726da4417a98479b2e180",
+      "kind": "function",
+      "object": "public.cancel_club_event_registration"
+    },
+    {
+      "path": "supabase/fixes/20261222_public_club_activity_registrations.sql",
+      "sha256": "9e71826559e8444c83d3984a7eb90de13d4d84fb3eba3b499bb58024797269a1",
+      "kind": "function",
+      "object": "public.get_my_public_club_activity_registrations"
+    }
+  ],
+  "extracts": [
+    {
+      "path": ".migration-backup/supabase/migrations/20260412070000_event_reports_columns.sql",
+      "sha256": "391f11d0d9d57ad7c05bbfa07b9aabd4ebf4f92e9a273bf85526464049c4335f",
+      "object": "public.competition_brackets.red_score",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN red_score INTEGER DEFAULT NULL;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260412070000_event_reports_columns.sql",
+      "sha256": "1d673d4e241a175a1eb3e4a9711057cde981e5d02d6d9a9f76132165204203eb",
+      "object": "public.competition_brackets.blue_score",
+      "sql": "ALTER TABLE public.competition_brackets ADD COLUMN blue_score INTEGER DEFAULT NULL;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260629120000_workflow_notifications_email_tracking.sql",
+      "sha256": "b4ad61f2e6d683d9b75405b3aa907ee3133c99de103a471593a395734631b427",
+      "object": "public.competition_workflow_notifications.emails_sent",
+      "sql": "ALTER TABLE public.competition_workflow_notifications\n      ADD COLUMN emails_sent INT NOT NULL DEFAULT 0;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260629120000_workflow_notifications_email_tracking.sql",
+      "sha256": "3fa29ebe29265e9078e72f02ec94d2e35fd443474b983c665c2884bf24bf93d2",
+      "object": "public.competition_workflow_notifications.triggered_at",
+      "sql": "ALTER TABLE public.competition_workflow_notifications\n      ADD COLUMN triggered_at TIMESTAMPTZ DEFAULT now();"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260629120000_workflow_notifications_email_tracking.sql",
+      "sha256": "434e8d507875a801b8dcd26adb0601b5c3b6a6945810135c9fafa80688292ed6",
+      "object": "public.competition_workflow_notifications.triggered_by",
+      "sql": "ALTER TABLE public.competition_workflow_notifications\n      ADD COLUMN triggered_by UUID REFERENCES auth.users(id) ON DELETE SET NULL;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260629120000_workflow_notifications_email_tracking.sql",
+      "sha256": "d37c6bf10beec48ea288cfe61822005526e514a33fb74bbaa4b0f7bcacd78e19",
+      "object": "public.event_registrations.athlete_email",
+      "sql": "ALTER TABLE public.event_registrations\n      ADD COLUMN athlete_email TEXT;"
+    },
+    {
+      "path": ".migration-backup/supabase/migrations/20260727175000_rls_match_scores_bracket_protests.sql",
+      "sha256": "ef47332eb4af2100393b38998646407e459cf81b3c26819f1132f6530f3d5891",
+      "object": "public.match_scores.competition_id",
+      "sql": "ALTER TABLE public.match_scores ADD COLUMN IF NOT EXISTS competition_id uuid REFERENCES public.competitions(id) ON DELETE CASCADE;"
+    }
+  ]
+}

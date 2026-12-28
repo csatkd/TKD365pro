@@ -377,8 +377,8 @@ BEGIN
   WHERE id = p_event_id
   FOR UPDATE;
   IF NOT FOUND
-     OR v_event.event_status::text <> 'confirme'
-     OR NOT v_event.registration_open
+     OR v_event.event_status::text IS DISTINCT FROM 'confirme'
+     OR v_event.registration_open IS NOT TRUE
      OR v_event.start_datetime <= now()
      OR (v_event.registration_deadline IS NOT NULL AND v_event.registration_deadline < now()) THEN
     RETURN false;
@@ -396,7 +396,8 @@ BEGIN
   LEFT JOIN public.club_members m ON m.id = r.member_id
   WHERE r.event_id = p_event_id
     AND r.status = 'liste_attente'
-    AND (r.member_id IS NULL OR m.member_status::text = 'actif')
+    AND r.club_id = v_event.club_id
+    AND (r.member_id IS NULL OR (m.member_status::text = 'actif' AND m.club_id=r.club_id AND m.user_id=r.user_id))
   ORDER BY r.created_at, r.id
   LIMIT 1
   FOR UPDATE OF r SKIP LOCKED;
@@ -428,7 +429,7 @@ DECLARE
   v_promoted boolean := false;
   v_registered integer;
 BEGIN
-  IF v_user_id IS NULL THEN
+  IF v_user_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.user_profiles p WHERE p.id=v_user_id AND p.is_active IS TRUE) THEN
     RAISE EXCEPTION 'Connectez-vous pour annuler.';
   END IF;
 
@@ -439,10 +440,6 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Cette activité est introuvable.';
   END IF;
-  IF v_event.start_datetime <= now() THEN
-    RAISE EXCEPTION 'Une participation ne peut plus être annulée après le début de l’activité.';
-  END IF;
-
   SELECT m.id INTO v_member_id
   FROM public.club_members m
   WHERE m.club_id = v_event.club_id
@@ -450,10 +447,16 @@ BEGIN
   ORDER BY m.created_at, m.id
   LIMIT 1;
 
+  IF v_member_id IS NULL THEN
+    RAISE EXCEPTION 'Accès réservé au membre de ce club.' USING ERRCODE='42501';
+  END IF;
+  IF v_event.start_datetime <= now() THEN
+    RAISE EXCEPTION 'Une participation ne peut plus être annulée après le début de l’activité.';
+  END IF;
   SELECT * INTO v_registration
   FROM public.club_event_registrations
   WHERE event_id = p_event_id
-    AND member_id = v_member_id
+    AND member_id = v_member_id AND user_id = v_user_id AND club_id = v_event.club_id
   FOR UPDATE;
   IF NOT FOUND OR v_registration.status = 'annule' THEN
     RETURN jsonb_build_object('status', 'annule', 'already_cancelled', true);

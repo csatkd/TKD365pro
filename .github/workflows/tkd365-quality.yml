@@ -72,6 +72,7 @@ jobs:
             quality-results/full/phase37-*.json
             quality-results/full/phase372-*.json
             quality-results/full/phase373-*.json
+            quality-results/full/phase374-*.json
           if-no-files-found: warn
           retention-days: 14
 
