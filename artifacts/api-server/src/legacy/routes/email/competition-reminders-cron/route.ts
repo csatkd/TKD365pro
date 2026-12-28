@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
         }
       );
       const data = await res.json();
+      if (!res.ok || data?.success !== true) return NextResponse.json({ success: false, error: 'Exécution de rappel non confirmée.', results }, { status: 502 });
       results[`window_${days}`] = data;
     }
 

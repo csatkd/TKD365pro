@@ -183,12 +183,13 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Fetch enrolled athletes with emails for this competition ──────────────
-    const { data: enrollments } = await supabase
+    const { data: enrollments, error: enrollmentError } = await supabase
       .from('event_registrations')
-      .select('user_id, athlete_name, athlete_email')
+      .select('user_id, full_name, athlete_email')
       .eq('competition_id', competition_id)
       .not('user_id', 'is', null);
 
+    if (enrollmentError) return NextResponse.json({ success: false, error: 'Inscriptions non vérifiées.' }, { status: 503 });
     const enrolled = enrollments ?? [];
 
     // ── Fetch athlete profiles to get emails if not in registrations ──────────
@@ -251,7 +252,7 @@ export async function POST(req: NextRequest) {
               body: stepConfig.emailBody(competition_name),
               details: stepConfig.details(competition_name),
               recipientEmail,
-              recipientName: e.athlete_name ?? 'Athlète',
+              recipientName: e.full_name ?? 'Athlète',
               ctaLabel: stepConfig.ctaLabel,
               ctaUrl: getSiteUrl(stepConfig.ctaUrl),
             },

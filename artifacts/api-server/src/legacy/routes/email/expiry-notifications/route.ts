@@ -16,7 +16,14 @@ import { createClient } from '../../../supabaseServer';
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient();
-    const body = await req.json().catch(() => ({}));
+    const { data: authorized, error: authError } = await supabase.rpc('phase375_federal_actor');
+    if (authError || authorized !== true) return NextResponse.json({ success: false, error: 'Autorité fédérale requise.' }, { status: 403 });
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+      || (body.dryRun !== undefined && typeof body.dryRun !== 'boolean')
+      || (body.windowDays !== undefined && ![7, 15, 30].includes(body.windowDays))) {
+      return NextResponse.json({ success: false, error: 'Fenêtre de notification invalide.' }, { status: 400 });
+    }
     const dryRun = body.dryRun === true;
     const windowFilter: number[] = body.windowDays
       ? [Number(body.windowDays)]
@@ -154,13 +161,16 @@ export async function POST(req: NextRequest) {
 
               // Insert in-app notification for the athlete (if they have a user_id)
               if (athlete.user_id) {
-                await supabase.rpc('create_license_expiry_inapp_notification', {
+                const { data: notificationId, error: notificationError } = await supabase.rpc('create_license_expiry_inapp_notification', {
                   p_athlete_user_id: athlete.user_id,
                   p_athlete_name: athlete.full_name ?? '',
                   p_expiry_type: 'license',
                   p_days_left: daysUntil,
                   p_expiry_date: athlete.license_expiry_date,
                 });
+                if (notificationError || typeof notificationId !== 'string') {
+                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
+                }
               }
 
               // Log the notification
@@ -243,13 +253,16 @@ export async function POST(req: NextRequest) {
 
               // Insert in-app notification for the athlete
               if (athlete.user_id) {
-                await supabase.rpc('create_license_expiry_inapp_notification', {
+                const { data: notificationId, error: notificationError } = await supabase.rpc('create_license_expiry_inapp_notification', {
                   p_athlete_user_id: athlete.user_id,
                   p_athlete_name: athlete.full_name ?? '',
                   p_expiry_type: 'insurance',
                   p_days_left: daysUntil,
                   p_expiry_date: athlete.insurance_expiry_date,
                 });
+                if (notificationError || typeof notificationId !== 'string') {
+                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
+                }
               }
 
               // Log the notification
@@ -298,6 +311,8 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   try {
     const supabase = await createClient();
+    const { data: authorized, error: authError } = await supabase.rpc('phase375_federal_actor');
+    if (authError || authorized !== true) return NextResponse.json({ success: false, error: 'Autorité fédérale requise.' }, { status: 403 });
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 

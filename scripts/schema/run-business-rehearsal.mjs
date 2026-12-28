@@ -25,7 +25,7 @@ const bin=(existsSync(installed)?readdirSync(installed):[]).filter(n=>/^\d+$/.te
 if(!bin)throw Error('PostgreSQL binaries unavailable');
 const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),socket=join(dir,'socket');
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -196,11 +196,30 @@ try{
  save('phase374-contract-ledger.json',{revision,...officialLedger});
  phase374Summary={schema:1,revision,scope:'local-official-grade-registration-fixture-only',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:officialMetadata.tableCount,rlsTables:officialMetadata.rls,columns:officialMetadata.columns,enums:officialMetadata.enums,baseline:officialLedger.baseline,current:officialLedger.current,critical:officialLedger.critical,resolvedObjects:officialLedger.resolvedObjects,resolvedOriginalColumns:officialLedger.resolvedOriginalColumns,newlyVisibleColumns:officialLedger.newlyVisibleColumns.length,officialRls:'passed-with-simulated-permissive-legacy-policy',gradeScoring:'passed',registrationCancellation:'passed',publicRegistrationScope:'passed'};
 
+
+ stage='phase375-notifications';
+ query(fixture('../../supabase/fixes/20261228_phase375_notifications.sql'));
+ stage='phase375-archive';
+ query(fixture('../../supabase/fixes/20261228_phase375_score_conflict_archive.sql'));
+ stage='phase375-lockdown';
+ if(query("SELECT bool_or(has_table_privilege(r,'public.phase375_notification_receipts','SELECT,INSERT,UPDATE,DELETE')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('Receipt relation exposed');
+ if(query("SELECT bool_or(has_table_privilege(r,'public.live_score_conflict_archive_audit','INSERT,UPDATE,DELETE')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('Archive mutation exposed');
+ stage='phase375-business-probes';
+ if(query(fixture('./phase375-notification-archive-probes.sql'))!=='PHASE375_NOTIFICATION_ARCHIVE_PROBES_PASSED')throw Error('Notification and archive probes failed');
+ for(const table of [...phase374.tableNames,'public.phase375_notification_receipts','public.live_score_conflict_archive_audit'])if(query('SELECT count(*) FROM '+table+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='phase375-contracts';
+ const noticeMetadata=readMetadata();
+ if(noticeMetadata.tableCount!==officialMetadata.tableCount+2||noticeMetadata.rls!==noticeMetadata.tableCount||noticeMetadata.enums!==officialMetadata.enums)throw Error('Phase375 catalog mismatch');
+ const noticeLedger=criticalLedger(staticContracts,officialMetadata,noticeMetadata,catalog);
+ if(noticeLedger.critical.resolved<4||noticeLedger.current.matchingSites<=noticeLedger.baseline.matchingSites)throw Error('Phase375 coverage regression');
+ save('phase375-contract-ledger.json',{revision,...noticeLedger});
+ phase375Summary={schema:1,revision,scope:'local-notification-archive-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:noticeMetadata.tableCount,rlsTables:noticeMetadata.rls,columns:noticeMetadata.columns,enums:noticeMetadata.enums,baseline:noticeLedger.baseline,current:noticeLedger.current,critical:noticeLedger.critical,resolvedObjects:noticeLedger.resolvedObjects,resolvedOriginalColumns:noticeLedger.resolvedOriginalColumns,newlyVisibleColumns:noticeLedger.newlyVisibleColumns.length,notificationAuthority:'passed',notificationIdempotency:'passed',archiveScopeAndReplay:'passed',officialScoreUnchanged:'passed'};
+
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -215,3 +234,6 @@ console.log('PHASE373_SCORING_RECONCILIATION_PASSED '+JSON.stringify(phase373Sum
 
 phase374Summary.disposableClusterDestroyed=true;save('phase374-reconciliation.json',phase374Summary);
 console.log('PHASE374_OFFICIAL_RECONCILIATION_PASSED '+JSON.stringify(phase374Summary));
+
+phase375Summary.disposableClusterDestroyed=true;save('phase375-reconciliation.json',phase375Summary);
+console.log('PHASE375_NOTIFICATION_ARCHIVE_RECONCILIATION_PASSED '+JSON.stringify(phase375Summary));

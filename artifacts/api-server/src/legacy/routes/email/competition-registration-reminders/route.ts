@@ -19,7 +19,14 @@ import { createClient } from '../../../supabaseServer';
 export async function POST(req: NextRequest) {
   try {
     const supabase = await createClient();
-    const body = await req.json().catch(() => ({}));
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user) return NextResponse.json({ success: false, error: 'Identité authentifiée requise.' }, { status: 401 });
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+      || (body.dryRun !== undefined && typeof body.dryRun !== 'boolean')
+      || (body.windowDays !== undefined && ![7, 3].includes(body.windowDays))) {
+      return NextResponse.json({ success: false, error: 'Fenêtre de notification invalide.' }, { status: 400 });
+    }
     const dryRun = body.dryRun === true;
     const windowFilter: number[] = body.windowDays
       ? [Number(body.windowDays)]
@@ -73,6 +80,8 @@ export async function POST(req: NextRequest) {
     let skippedCount = 0;
 
     for (const comp of competitions) {
+      const { data: authorized, error: authError } = await supabase.rpc('phase374_official_manager', { p_competition: comp.id });
+      if (authError || authorized !== true) continue;
       if (!comp.registration_deadline) continue;
 
       const deadlineDate = new Date(comp.registration_deadline);
@@ -222,7 +231,7 @@ export async function POST(req: NextRequest) {
 
           // ── In-app notification ─────────────────────────────────────────
           if (athlete.userId) {
-            await supabase.rpc('create_competition_registration_inapp_notification', {
+            const { data: notificationId, error: notificationError } = await supabase.rpc('create_competition_registration_inapp_notification', {
               p_athlete_user_id: athlete.userId,
               p_athlete_name: athlete.athleteName,
               p_competition_name: comp.name,
@@ -230,6 +239,9 @@ export async function POST(req: NextRequest) {
               p_days_left: daysUntil,
               p_deadline: comp.registration_deadline,
             });
+                if (notificationError || typeof notificationId !== 'string') {
+                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
+                }
           }
 
           // ── Log the reminder ────────────────────────────────────────────
