@@ -1,4 +1,6 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
+import { uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -335,14 +337,7 @@ export default function AthleteCompetitionSelfRegistration() {
     }
     setUploading(true);
     try {
-      const ext = medicalFile.name.split('.').pop();
-      const path = `medical-certs/${user?.id}/${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from('athlete-certificates')
-        .upload(path, medicalFile, { upsert: true });
-      if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('athlete-certificates').getPublicUrl(path);
-      setMedicalPreview(urlData?.publicUrl || null);
+      if (!user?.id) throw new Error('Session requise');
       setStep('confirm');
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Erreur lors du téléversement';
@@ -361,14 +356,8 @@ export default function AthleteCompetitionSelfRegistration() {
     try {
       let medicalCertUrl: string | null = null;
       if (medicalFile) {
-        const ext = medicalFile.name.split('.').pop();
-        const path = `medical-certs/${user?.id}/${Date.now()}.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('athlete-certificates')
-          .upload(path, medicalFile, { upsert: true });
-        if (uploadError) throw uploadError;
-        const { data: urlData } = supabase.storage.from('athlete-certificates').getPublicUrl(path);
-        medicalCertUrl = urlData?.publicUrl || null;
+        const uploaded = await uploadRegistrationDocument(supabase, 'athlete-certificates', `athlete/${athleteProfile.id}/medical-certs`, medicalFile);
+        medicalCertUrl = uploaded.reference;
       }
 
       const entryData = {
@@ -577,9 +566,9 @@ export default function AthleteCompetitionSelfRegistration() {
                           {statusCfg.icon}{statusCfg.label}
                         </span>
                         {reg.medical_cert_url && (
-                          <a href={reg.medical_cert_url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs text-blue-600 hover:underline">
+                          <SecureDocumentLink reference={reg.medical_cert_url} className="flex items-center gap-1 text-xs text-blue-600 hover:underline">
                             <Eye className="w-3 h-3" />Certificat médical
-                          </a>
+                          </SecureDocumentLink>
                         )}
                       </div>
                     </div>

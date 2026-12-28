@@ -1,4 +1,5 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -113,9 +114,9 @@ function DocBadge({ label, status, url }: { label: string; status: string | null
       <span className="text-gray-500">{label}:</span>
       <span className={`font-medium ${cfg.text}`}>{cfg.label}</span>
       {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary-600 hover:text-primary-700 ml-0.5">
+        <SecureDocumentLink reference={url} className="text-primary-600 hover:text-primary-700 ml-0.5">
           <ExternalLink size={10} />
-        </a>
+        </SecureDocumentLink>
       )}
     </div>
   );

@@ -33,6 +33,9 @@ try {
   started=true;
   const result=run('psql',['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./rls-fixture.sql',import.meta.url))]);
   if(!result.includes('RLS_FIXTURE_PASSED:') || !result.includes('PSS_ATOMIC_FIXTURE_PASSED:'))throw Error('Fixture verdict missing');
+  const phase23=run('psql',['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./phase23-fixture.sql',import.meta.url))]);
+  if(!phase23.includes('PHASE23_FIXTURE_PASSED:')) throw Error('Phase 23 fixture verdict missing');
+  console.log(phase23.split('\n').filter(x=>x.includes('PHASE23_FIXTURE_PASSED:')).join('\n'));
   console.log(result.split('\n').filter(x=>x.includes('RLS_FIXTURE_PASSED')||x.includes('PSS_ATOMIC_FIXTURE_PASSED')||x.includes('synthetic authenticated identities')).join('\n'));
 } finally {
   // pg_ctl can have started postgres before raising an error; use its private

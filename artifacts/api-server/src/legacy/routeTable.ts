@@ -1,6 +1,7 @@
 // Route handlers ported from the original Next.js app/api directory.
 // Each entry maps the path under /api to its module and required access policy.
 import type { RoutePolicy } from './routeAuth';
+import * as registrationDocuments from './routes/documents/access/route';
 import * as passwordRecovery from './routes/auth/password-recovery/route';
 import * as r1 from './routes/bracket/validate-result/route';
 import * as r2 from './routes/coach/send-renewal-reminder/route';
@@ -50,6 +51,7 @@ export interface LegacyRouteEntry {
 }
 
 export const legacyRoutes: LegacyRouteEntry[] = [
+  { path: '/documents/access', mod: registrationDocuments, policy: 'authenticated' },
   { path: '/auth/password-recovery', mod: passwordRecovery, policy: 'public' },
   { path: '/bracket/validate-result', mod: r1, policy: 'staff_or_referee' },
   { path: '/coach/send-renewal-reminder', mod: r2, policy: 'staff_or_coach' },

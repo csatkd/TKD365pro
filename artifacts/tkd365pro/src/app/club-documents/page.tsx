@@ -1,4 +1,6 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
+import { uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -77,6 +79,8 @@ export default function ClubDocumentsPage() {
   const [statusFilter, setStatusFilter] = useState<DocStatus | 'all'>('all');
   const [showForm, setShowForm] = useState(false);
   const [editingDoc, setEditingDoc] = useState<ClubDocument | null>(null);
+  const [targetClubId, setTargetClubId] = useState('');
+  const [clubChoices, setClubChoices] = useState<{id:string;name:string}[]>([]);
   const [form, setForm] = useState<DocFormData>(defaultForm);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -122,6 +126,12 @@ export default function ClubDocumentsPage() {
   // ─── CRUD ────────────────────────────────────────────────────────────────────
 
   const openCreate = () => {
+    setTargetClubId(profile?.clubId || '');
+    if (profile?.role !== 'club') {
+      let query = supabase.from('clubs').select('id,name').order('name');
+      if (profile?.role === 'ligue' && !isSuperAdmin) query = query.eq('ligue_id',profile.ligueId);
+      void query.then(({data,error}) => setClubChoices(error ? [] : (data || [])));
+    }
     setEditingDoc(null);
     setForm(defaultForm);
     setSelectedFile(null);
@@ -129,6 +139,7 @@ export default function ClubDocumentsPage() {
   };
 
   const openEdit = (doc: ClubDocument) => {
+    setTargetClubId(doc.club_id || '');
     setEditingDoc(doc);
     setForm({
       title: doc.title, description: doc.description || '', category: doc.category,
@@ -144,6 +155,7 @@ export default function ClubDocumentsPage() {
   };
 
   const handleSave = async () => {
+    if (!editingDoc && !targetClubId) { toastError('Sélectionnez un club'); return; }
     if (!form.title.trim()) { toastError('Le titre est requis'); return; }
     setSaving(true);
     let fileUrl: string | null = editingDoc?.file_url || null;
@@ -153,19 +165,15 @@ export default function ClubDocumentsPage() {
 
     if (selectedFile) {
       setUploading(true);
-      const ext = selectedFile.name.split('.').pop();
-      const path = `club-docs/${user?.id}/${Date.now()}.${ext}`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('club-registration-docs')
-        .upload(path, selectedFile, { upsert: true });
-      if (uploadError) {
-        toastError('Erreur lors de l\'upload du fichier');
-        setSaving(false);
-        setUploading(false);
+      try {
+        const clubId = editingDoc?.club_id || targetClubId;
+        if (!clubId) throw Error('Club non identifié');
+        fileUrl = (await uploadRegistrationDocument(supabase, 'club-registration-docs', `club/${clubId}`, selectedFile)).reference;
+      } catch {
+        toastError('Téléversement refusé ou club non identifié');
+        setSaving(false); setUploading(false);
         return;
       }
-      const { data: urlData } = supabase.storage.from('club-registration-docs').getPublicUrl(path);
-      fileUrl = urlData?.publicUrl || null;
       fileName = selectedFile.name;
       fileSizeBytes = selectedFile.size;
       mimeType = selectedFile.type;
@@ -178,7 +186,8 @@ export default function ClubDocumentsPage() {
       expiry_date: form.expiry_date || null,
       tags: form.tags ? form.tags.split(',').map(t => t.trim()).filter(Boolean) : null,
       file_url: fileUrl, file_name: fileName, file_size_bytes: fileSizeBytes, mime_type: mimeType,
-      uploaded_by: user?.id, updated_at: new Date().toISOString(),
+      club_id: editingDoc?.club_id || targetClubId || null,
+      uploaded_by: editingDoc?.uploaded_by || user?.id, updated_at: new Date().toISOString(),
     };
 
     if (editingDoc) {
@@ -352,10 +361,10 @@ export default function ClubDocumentsPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-1">
                           {doc.file_url && (
-                            <a href={doc.file_url} target="_blank" rel="noopener noreferrer"
+                            <SecureDocumentLink reference={doc.file_url}
                               className="p-1.5 hover:bg-blue-50 rounded-lg text-blue-600 transition-colors" title="Télécharger">
                               <Download className="w-4 h-4" />
-                            </a>
+                            </SecureDocumentLink>
                           )}
                           {isAllowed && (
                             <>
@@ -391,6 +400,13 @@ export default function ClubDocumentsPage() {
               <button onClick={() => setShowForm(false)} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-500" /></button>
             </div>
             <div className="p-5 space-y-4">
+              {!editingDoc && profile?.role !== 'club' && <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Club destinataire *</label>
+                <select value={targetClubId} onChange={e=>setTargetClubId(e.target.value)} className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                  <option value="">Sélectionner un club</option>
+                  {clubChoices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Titre *</label>
                 <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}

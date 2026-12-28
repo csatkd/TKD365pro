@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'release-pss-webhook', 'release-pss-manual', 'registration-document-security',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 

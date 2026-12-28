@@ -115,6 +115,7 @@ const ALLOWED_ROLES_BY_POLICY = {
 // purpose: the role matrix above cannot detect a route moved to a weaker policy.
 // Update an entry only when the access change is intentional.
 const EXPECTED_ROUTE_POLICIES = {
+  "POST /documents/access": "authenticated",
   "POST /auth/password-recovery": "public",
   "POST /bracket/validate-result": "staff_or_referee",
   "POST /coach/send-renewal-reminder": "staff_or_coach",

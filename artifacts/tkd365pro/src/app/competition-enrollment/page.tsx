@@ -1,4 +1,5 @@
 'use client';
+import { uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback } from 'react';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
@@ -657,7 +658,7 @@ export default function CompetitionEnrollmentPage() {
         const certStatus = pubRegData?.medical_cert_status ?? 'missing';
         const certUrl = pubRegData?.medical_cert_url ?? null;
         const certValid =
-          certStatus === 'valid' &&
+          ['valid','verified','approved'].includes(certStatus) &&
           certUrl !== null &&
           certExpiry !== null &&
           new Date(certExpiry) >= today;
@@ -823,28 +824,15 @@ export default function CompetitionEnrollmentPage() {
     setUploadingCert(true);
     try {
       const supabase = createClient();
-      const ext = medicalCertFile.name.split('.').pop() ?? 'pdf';
-      const filePath = `${user.id}/medical_cert_${Date.now()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('athlete-certificates')
-        .upload(filePath, medicalCertFile, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const { data: urlData } = supabase.storage
-        .from('athlete-certificates')
-        .getPublicUrl(filePath);
-
-      const certUrl = urlData?.publicUrl ?? filePath;
+      const certUrl = (await uploadRegistrationDocument(supabase, 'athlete-certificates', `medical-certs/${user.id}`, medicalCertFile)).reference;
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const isExpired = new Date(medicalCertExpiry) < today;
-      const newStatus = isExpired ? 'expired' : 'valid';
+      const newStatus = isExpired ? 'expired' : 'pending';
 
       // Update public_registrations if record exists, otherwise insert
       if (athleteProfile?.public_registration_id) {
-        await supabase
+        const { error } = await supabase
           .from('public_registrations')
           .update({
             medical_cert_url: certUrl,
@@ -852,8 +840,9 @@ export default function CompetitionEnrollmentPage() {
             medical_cert_status: newStatus,
           })
           .eq('id', athleteProfile.public_registration_id);
+        if (error) throw error;
       } else {
-        await supabase
+        const { error } = await supabase
           .from('public_registrations')
           .insert({
             user_id: user.id,
@@ -863,6 +852,7 @@ export default function CompetitionEnrollmentPage() {
             medical_cert_expiry: medicalCertExpiry,
             medical_cert_status: newStatus,
           });
+        if (error) throw error;
       }
 
       setMedicalCertFile(null);

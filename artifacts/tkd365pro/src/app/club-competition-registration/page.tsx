@@ -1,4 +1,5 @@
 'use client';
+import { documentReference, resolveRegistrationDocument, deleteRegistrationDocument, uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import TopBar from '@/components/TopBar';
@@ -462,11 +463,7 @@ export default function ClubCompetitionRegistrationPage() {
   // ─── Document Upload & Versioning ─────────────────────────────────────────────
 
   const getSignedUrl = async (filePath: string): Promise<string | null> => {
-    const { data, error } = await supabase.storage
-      .from('club-registration-docs')
-      .createSignedUrl(filePath, 3600);
-    if (error) return null;
-    return data?.signedUrl || null;
+    try { return await resolveRegistrationDocument(supabase, documentReference('club-registration-docs', filePath)); } catch { return null; }
   };
 
   const downloadDocument = async (doc: RegistrationDocument) => {
@@ -497,23 +494,17 @@ export default function ClubCompetitionRegistrationPage() {
 
     // Upload file to storage if provided
     if (docFile) {
-      const ext = docFile.name.split('.').pop() || 'bin';
-      const safeDocName = docForm.document_name.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const timestamp = Date.now();
-      filePath = `${docForm.dossier_id}/${docForm.document_type}/${safeDocName}_v${timestamp}.${ext}`;
-      fileSize = docFile.size;
-      mimeType = docFile.type;
-
-      const { error: uploadError } = await supabase.storage
-        .from('club-registration-docs')
-        .upload(filePath, docFile, { upsert: false });
-
-      if (uploadError) {
-        toastError(`Erreur upload: ${uploadError.message}`);
-        setSaving(false);
-        setUploading(false);
+      try {
+        const uploaded = await uploadRegistrationDocument(supabase, 'club-registration-docs', `${docForm.dossier_id}/${docForm.document_type}`, docFile);
+        filePath = uploaded.path;
+        fileSize = docFile.size;
+        mimeType = docFile.type;
+      } catch {
+        toastError('Téléversement refusé');
+        setSaving(false); setUploading(false);
         return;
       }
+
     }
 
     // Determine version number
@@ -553,7 +544,8 @@ export default function ClubCompetitionRegistrationPage() {
     setDeletingId(doc.id);
     // Delete file from storage if exists
     if (doc.file_path) {
-      await supabase.storage.from('club-registration-docs').remove([doc.file_path]);
+      try { await deleteRegistrationDocument(supabase, 'club-registration-docs', doc.file_path); }
+      catch { toastError('Suppression du fichier non autorisée'); setDeletingId(null); return; }
     }
     const { error } = await supabase.from('club_registration_documents').delete().eq('id', doc.id);
     if (error) toastError('Erreur suppression document');

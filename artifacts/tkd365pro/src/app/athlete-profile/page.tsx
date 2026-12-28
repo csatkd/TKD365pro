@@ -1,4 +1,6 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
+import { documentReference, deleteRegistrationDocument, uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -417,12 +419,13 @@ export default function AthleteProfilePage() {
     if (!selectedAthlete) return;
     setUploadingPhoto(true);
     try {
-      const ext = file.name.split('.').pop();
-      const path = `athletes/${selectedAthlete.id}/profile.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, file, { upsert: true });
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error('Photo JPG, PNG ou WebP requise');
+      const ext = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+      if (file.size <= 0 || file.size > 10 * 1024 * 1024) throw Error('Photo trop volumineuse');
+      const path = `athletes/${selectedAthlete.id}/profile_${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, file, { upsert: false, cacheControl: '0' });
       if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('athlete-files').getPublicUrl(path);
-      const url = urlData.publicUrl;
+      const url = documentReference('athlete-files', path);
       const { error: updateError } = await supabase.from('athletes').update({ profile_photo_url: url, profile_photo_path: path }).eq('id', selectedAthlete.id);
       if (updateError) throw updateError;
       setSelectedAthlete((prev) => prev ? { ...prev, profile_photo_url: url, profile_photo_path: path } : prev);
@@ -438,7 +441,7 @@ export default function AthleteProfilePage() {
   const deleteProfilePhoto = async () => {
     if (!selectedAthlete || !selectedAthlete.profile_photo_path) return;
     try {
-      await supabase.storage.from('athlete-files').remove([selectedAthlete.profile_photo_path]);
+      await deleteRegistrationDocument(supabase, 'athlete-files', selectedAthlete.profile_photo_path);
       await supabase.from('athletes').update({ profile_photo_url: null, profile_photo_path: null }).eq('id', selectedAthlete.id);
       setSelectedAthlete((prev) => prev ? { ...prev, profile_photo_url: null, profile_photo_path: null } : prev);
       setAthletes((prev) => prev.map((a) => a.id === selectedAthlete.id ? { ...a, profile_photo_url: null, profile_photo_path: null } : a));
@@ -452,12 +455,7 @@ export default function AthleteProfilePage() {
     if (!selectedAthlete || !certFile || !certName.trim()) return;
     setUploadingCert(true);
     try {
-      const ext = certFile.name.split('.').pop();
-      const path = `athletes/${selectedAthlete.id}/certs/${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from('athlete-files').upload(path, certFile, { upsert: false });
-      if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from('athlete-files').getPublicUrl(path);
-      const url = urlData.publicUrl;
+      const { path, reference: url } = await uploadRegistrationDocument(supabase, 'athlete-files', `athletes/${selectedAthlete.id}/certs`, certFile);
       const newEntry: CertificateEntry = { name: certName.trim(), path, url, uploaded_at: new Date().toISOString() };
       const updatedCerts = [...(selectedAthlete.certificate_urls || []), newEntry];
       const { error: updateError } = await supabase.from('athletes').update({ certificate_urls: updatedCerts }).eq('id', selectedAthlete.id);
@@ -478,7 +476,7 @@ export default function AthleteProfilePage() {
   const deleteCertificate = async (cert: CertificateEntry) => {
     if (!selectedAthlete) return;
     try {
-      await supabase.storage.from('athlete-files').remove([cert.path]);
+      await deleteRegistrationDocument(supabase, 'athlete-files', cert.path);
       const updatedCerts = (selectedAthlete.certificate_urls || []).filter((c) => c.path !== cert.path);
       await supabase.from('athletes').update({ certificate_urls: updatedCerts }).eq('id', selectedAthlete.id);
       setSelectedAthlete((prev) => prev ? { ...prev, certificate_urls: updatedCerts } : prev);
@@ -1389,15 +1387,12 @@ export default function AthleteProfilePage() {
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
-                                  <a
-                                    href={cert.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                  <SecureDocumentLink reference={cert.url}
                                     className="p-1.5 text-navy-400 hover:text-primary-600 hover:bg-primary-50 rounded-lg transition-colors"
                                     title="Voir le fichier"
                                   >
                                     <Download size={14} />
-                                  </a>
+                                  </SecureDocumentLink>
                                   {canEdit && (
                                     <button
                                       onClick={() => deleteCertificate(cert)}

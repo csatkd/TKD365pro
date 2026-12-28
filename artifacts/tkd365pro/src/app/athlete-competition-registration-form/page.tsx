@@ -1,4 +1,5 @@
 'use client';
+import { uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -278,12 +279,8 @@ export default function AthleteCompetitionRegistrationForm() {
   // ─── Upload helper ─────────────────────────────────────────────────────────
 
   const uploadFile = async (file: File, folder: string): Promise<string | null> => {
-    const ext = file.name.split('.').pop();
-    const path = `${folder}/${user!.id}/${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from('athlete-certificates').upload(path, file, { upsert: true });
-    if (error) return null;
-    const { data } = supabase.storage.from('athlete-certificates').getPublicUrl(path);
-    return data?.publicUrl || null;
+    if (!athleteProfile?.id) throw Error('Profil athlète requis');
+    return (await uploadRegistrationDocument(supabase, 'athlete-certificates', `athlete/${athleteProfile.id}/${folder}`, file)).reference;
   };
 
   // ─── Navigation ────────────────────────────────────────────────────────────

@@ -1,4 +1,5 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
 import { withStandardFooterText } from '@/lib/footerBranding';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
@@ -37,6 +38,9 @@ interface PublicRegistration {
   category: string | null;
   weight_class: string | null;
   competition_level: string | null;
+  medical_cert_url: string | null;
+  medical_cert_expiry: string | null;
+  medical_cert_status: string | null;
   // joined
   club_name?: string;
 }
@@ -208,7 +212,7 @@ export default function FederationRegistrationReviewPage() {
           id, role, full_name, email, phone, date_of_birth, gender, belt_grade,
           club_id, club_name_manual, license_no, notes, registration_status,
           reviewed_by, reviewed_at, review_notes, rejection_reason, license_generated_at,
-          created_at, discipline, category, weight_class, competition_level,
+          created_at, discipline, category, weight_class, competition_level, medical_cert_url, medical_cert_expiry, medical_cert_status,
           clubs(name)`)
         .order('created_at', { ascending: false });
 
@@ -257,6 +261,20 @@ export default function FederationRegistrationReviewPage() {
   }, [statusFilter]);
 
   useEffect(() => { fetchRegistrations(); }, [fetchRegistrations]);
+
+  const reviewMedicalCertificate = async (reg: PublicRegistration, approved: boolean) => {
+    if (!reg.medical_cert_url || (approved && (!reg.medical_cert_expiry || reg.medical_cert_expiry < new Date().toISOString().slice(0,10)))) {
+      addToast({type:'error',message:'Certificat absent ou expiré.'}); return;
+    }
+    // Compare-and-set: do not validate a replacement uploaded while reviewing.
+    let query = supabase.from('public_registrations').update({medical_cert_status: approved ? 'valid' : 'rejected'})
+      .eq('id',reg.id).eq('medical_cert_url',reg.medical_cert_url);
+    query = reg.medical_cert_expiry ? query.eq('medical_cert_expiry',reg.medical_cert_expiry) : query.is('medical_cert_expiry',null);
+    const {data,error} = await query.select('id').maybeSingle();
+    if (error || !data) { addToast({type:'error',message:'Validation refusée ou pièce modifiée. Actualisez.'}); return; }
+    addToast({type:'success',message:approved ? 'Certificat validé.' : 'Certificat rejeté.'});
+    await fetchRegistrations();
+  };
 
   // ── Filter ─────────────────────────────────────────────────────────────────
   const filtered = registrations.filter(r => {
@@ -712,6 +730,15 @@ export default function FederationRegistrationReviewPage() {
                             ))}
                           </div>
 
+                          {reg.medical_cert_url && <div className="bg-gray-50 rounded-xl p-3 border border-gray-100 space-y-2">
+                            <div className="text-sm font-semibold">Certificat médical · {reg.medical_cert_status ?? 'pending'}</div>
+                            <div className="text-xs text-gray-600">Expiration : {formatDate(reg.medical_cert_expiry)}</div>
+                            <SecureDocumentLink reference={reg.medical_cert_url} className="text-blue-600 text-sm hover:underline">Consulter la pièce</SecureDocumentLink>
+                            <div className="flex gap-2">
+                              <button type="button" className="text-xs px-3 py-2 rounded bg-green-100 text-green-800" onClick={() => reviewMedicalCertificate(reg,true)}>Valider</button>
+                              <button type="button" className="text-xs px-3 py-2 rounded bg-red-100 text-red-800" onClick={() => reviewMedicalCertificate(reg,false)}>Rejeter</button>
+                            </div>
+                          </div>}
                           {reg.notes && (
                             <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
                               <div className="text-xs text-gray-400 mb-1">Notes du candidat</div>

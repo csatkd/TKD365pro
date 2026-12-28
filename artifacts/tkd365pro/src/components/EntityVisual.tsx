@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { resolveRegistrationDocument } from '@/lib/registrationDocuments';
 import { Award, Building2, GraduationCap, Shield, ShieldCheck, UserRound } from 'lucide-react';
 
 export type EntityVisualKind = 'federation' | 'league' | 'club' | 'athlete' | 'referee' | 'official' | 'coach' | 'member';
@@ -53,20 +55,32 @@ export default function EntityVisual({
   const visual = VISUALS[kind];
   const initials = initialsFromName(name);
 
-  useEffect(() => setImageFailed(false), [imageUrl]);
+  const privateImage = !!imageUrl && (imageUrl.startsWith('tkd-doc:') || /\/storage\/v1\/object\/(?:public|sign|authenticated)\/(?:athlete-files|athlete-certificates|athlete-documents)\//.test(imageUrl));
+  const [resolved, setResolved] = useState<{ref: string; signed: string} | null>(null);
+  const shownImage = privateImage ? (resolved?.ref === imageUrl ? resolved.signed : null) : imageUrl;
+  useEffect(() => {
+    let live = true;
+    setImageFailed(false);
+    setResolved(null);
+    if (privateImage && imageUrl) resolveRegistrationDocument(createClient(), imageUrl)
+      .then(signed => { if (live) setResolved({ref: imageUrl, signed}); })
+      .catch(() => { if (live) setImageFailed(true); });
+    return () => { live = false; };
+  }, [imageUrl, privateImage]);
 
   return (
     <div
       role="img"
-      aria-label={imageUrl && !imageFailed ? `Image de ${visual.label} : ${name}` : `Visuel automatique de ${visual.label}${name ? ` : ${name}` : ''}`}
+      aria-label={shownImage && !imageFailed ? `Image de ${visual.label} : ${name}` : `Visuel automatique de ${visual.label}${name ? ` : ${name}` : ''}`}
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br ${visual.colors} text-white ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'} ${className}`}
     >
-      {imageUrl && !imageFailed ? (
+      {shownImage && !imageFailed ? (
         <img
-          src={imageUrl}
+          src={shownImage}
           alt=""
           aria-hidden="true"
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setImageFailed(true)}
           className={`absolute inset-0 h-full w-full bg-white ${fit === 'contain' ? 'object-contain' : 'object-cover'} ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'}`}
         />

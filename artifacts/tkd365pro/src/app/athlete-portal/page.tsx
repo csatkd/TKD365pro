@@ -1,4 +1,5 @@
 'use client';
+import { documentReference, resolveRegistrationDocument } from '@/lib/registrationDocuments';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -397,23 +398,13 @@ export default function AthletePortalPage() {
       certs.push(...athleteInfo.certificate_urls);
     }
     try {
-      const { data: files } = await supabase.storage
-        .from('athlete-documents')
-        .list(`${athleteInfo.id}/certificates`, { limit: 50 });
-      if (files) {
-        for (const f of files) {
-          if (certs.find((c) => c.path?.includes(f.name))) continue;
-          const { data: urlData } = supabase.storage
-            .from('athlete-documents')
-            .getPublicUrl(`${athleteInfo.id}/certificates/${f.name}`);
-          certs.push({
-            name: f.name,
-            path: `${athleteInfo.id}/certificates/${f.name}`,
-            url: urlData.publicUrl,
-            uploaded_at: f.created_at ?? '',
-          });
-        }
+      const { data: files } = await supabase.rpc('phase23_list_athlete_certificates', { p_athlete_id: athleteInfo.id });
+      if (Array.isArray(files)) for (const f of files) {
+        if (certs.some(c => c.path === f.name)) continue;
+        certs.push({ name: f.name.split('/').pop(), path: f.name,
+          url: documentReference('athlete-documents', f.name), uploaded_at: f.created_at ?? '' });
       }
+
     } catch {
       // bucket may not exist — ignore
     }
@@ -459,7 +450,9 @@ export default function AthletePortalPage() {
   const handleDownload = async (cert: CertificateEntry) => {
     setDownloadingId(cert.path);
     try {
-      const response = await fetch(cert.url);
+      const signed = await resolveRegistrationDocument(supabase, cert.url);
+      const response = await fetch(signed, { cache: 'no-store', referrerPolicy: 'no-referrer' });
+      if (!response.ok) throw Error('Accès refusé');
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -468,7 +461,7 @@ export default function AthletePortalPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      window.open(cert.url, '_blank');
+      window.alert('Accès au certificat refusé ou indisponible.');
     } finally {
       setDownloadingId(null);
     }
