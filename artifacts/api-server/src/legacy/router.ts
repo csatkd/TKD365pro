@@ -1,10 +1,9 @@
-import { Router, type Request as ExpressRequest, type Response as ExpressResponse } from 'express';
+import { Router, type NextFunction, type Request as ExpressRequest, type Response as ExpressResponse } from 'express';
 import { Readable } from 'node:stream';
 import { legacyRoutes } from './routeTable';
 import { enforceRoutePolicy, resolvePolicy } from './routeAuth';
 import { NextRequest } from './next-server';
 import { requestContext } from './requestContext';
-import { logger } from '../lib/logger';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 type Handler = (req: NextRequest) => Promise<Response> | Response;
@@ -67,7 +66,7 @@ export function createLegacyRouter(): Router {
       const handler = mod[method] as Handler | undefined;
       if (typeof handler !== 'function') continue;
       const effectivePolicy = resolvePolicy(policy, method);
-      router[method.toLowerCase() as 'get'](path, async (req, res) => {
+      router[method.toLowerCase() as 'get'](path, async (req, res, next: NextFunction) => {
         const origin = originOf(req);
         const rawAuth = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
         const bearerMatch = rawAuth.match(/^Bearer\s+(.+)$/i);
@@ -86,8 +85,7 @@ export function createLegacyRouter(): Router {
           });
           await sendWebResponse(webRes, res);
         } catch (err) {
-          logger.error({ err, path }, 'Legacy API route failed');
-          if (!res.headersSent) res.status(500).json({ error: 'Internal server error' });
+          next(err);
         }
       });
     }
