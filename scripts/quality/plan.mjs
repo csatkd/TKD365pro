@@ -25,6 +25,8 @@ export function qualityPlan(mode) {
     step('lifecycle','Régression complète du cycle de compétition',['pnpm','--filter','@workspace/scripts','run','test:competition-lifecycle'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('access','Tests simulés des autorisations API',['pnpm','--filter','@workspace/scripts','run','test:api-route-access'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('session-access','Sessions API et identité PSS réelle avec transport simulé',['pnpm','--filter','@workspace/scripts','run','test:api-session-integration'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('document-load','Recette HTTP documentaire multi-comptes et saturation',['pnpm','--filter','@workspace/scripts','run','test:document-operations'],{dependencies:['install'],fixture:true,networkGuard:true}),
+    step('pwa-continuity','Continuité hors ligne, brouillons et mise à jour PWA',['pnpm','--filter','@workspace/scripts','run','test:pwa-updates'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('club-isolation','Isolation des données et courriels entre clubs',['pnpm','--filter','@workspace/scripts','run','test:api-club-isolation'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('score-archive','Archivage des conflits de score et validation des données',['pnpm','--filter','@workspace/scripts','run','test:score-conflict-archive'],{dependencies:['install'],fixture:true,networkGuard:true}),
     step('routes','Contrôle des routes et de la navigation',['pnpm','--filter','@workspace/scripts','run','test:ui-route-access'],{dependencies:['install'],fixture:true,networkGuard:true}),

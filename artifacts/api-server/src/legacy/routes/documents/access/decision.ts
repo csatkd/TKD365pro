@@ -1,5 +1,6 @@
 import type { RequestDocument } from './validation';
 import type { CheckedDocument } from './inspection';
+import { DocumentBusyError } from './admission';
 
 type DocumentAccessDependencies = {
   verifySession: (token: string) => Promise<boolean>;
@@ -30,7 +31,8 @@ export async function decideDocumentAccess(input: RequestDocument, token: string
     if(!await deps.authorize(input)) return fail(403,'Accès documentaire refusé.');
     if(input.action==='inspect') return {status:200,body:{success:true}};
     return {status:200,body:{success:true},document:{bytes:checked.bytes,mime:checked.inspection.mime}};
-  } catch {
+  } catch (error) {
+    if(error instanceof DocumentBusyError)return fail(429,'Service documentaire occupé. Réessayez dans quelques instants.');
     return fail(503,'Service documentaire indisponible.');
   }
 }

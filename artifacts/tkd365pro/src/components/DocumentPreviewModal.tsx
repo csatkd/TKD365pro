@@ -35,11 +35,12 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
   useEffect(() => {
     let live = true;
     let localUrl: string | null = null;
+    const controller=new AbortController();
     setResolved(null);
-    if (isOpen) resolveRegistrationDocument(createClient(), url)
+    if (isOpen) resolveRegistrationDocument(createClient(), url, controller.signal)
       .then(signed => { if (live) { localUrl=signed; setResolved({reference: url, url: signed}); } else URL.revokeObjectURL(signed); })
       .catch(() => { if (live) setResolved({reference: url, url: null}); });
-    return () => { live = false; if(localUrl) URL.revokeObjectURL(localUrl); };
+    return () => { live = false; controller.abort(); if(localUrl) URL.revokeObjectURL(localUrl); };
   }, [isOpen, url]);
 
   // Reset state when modal opens with a new document

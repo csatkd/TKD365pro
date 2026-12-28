@@ -43,7 +43,8 @@ test('API verifies caller before privileged inspection and never returns a signe
   assert.ok(route.indexOf("rpc('phase23_request_document_access'") < route.indexOf('.createSignedUrl'));
   assert.match(route,/createSignedUrl\(input.path,60\)/);
   assert.match(route,/private, no-store/);
-  assert.match(route,/new Response\(new Uint8Array\(bytes\)/);
+  assert.match(route,/inspectedByteStream\(bytes,lease.release\)/);
+  assert.match(route,/new Response\(stream,/);
   assert.match(route,/phase25_record_inspection/);
   const client=readFileSync(new URL('../../artifacts/tkd365pro/src/lib/registrationDocuments.ts',import.meta.url),'utf8');
   assert.doesNotMatch(client,/getPublicUrl|createSignedUrl|SERVICE_ROLE/);
@@ -170,4 +171,76 @@ test('document expiry warnings use civil dates, today and thirty-day boundary',a
   assert.equal(documentExpiry('2027-01-28','2026-12-28'),null);
   assert.equal(documentExpiry('2026-02-30','2026-02-28'),null);
   assert.equal(documentExpiry(null,'2026-12-28'),null);
+});
+
+test('admission prevents one account monopolizing service and reserves bytes across roles',async()=>{
+  const {DocumentAdmission,DocumentBusyError}=await import('../../artifacts/api-server/src/legacy/routes/documents/access/admission.ts');
+  const admission=new DocumentAdmission(2,60);
+  const releaseA=admission.acquire('club-A',50);
+  assert.throws(()=>admission.acquire('club-A',10),DocumentBusyError);
+  assert.throws(()=>admission.acquire('club-B',50),DocumentBusyError);
+  const releaseB=admission.acquire('athlete-B',10);
+  assert.deepEqual(admission.snapshot(),{active:2,reservedBytes:60});
+  assert.throws(()=>admission.acquire('club-C',1),DocumentBusyError);
+  releaseA();releaseA();releaseB();
+  assert.deepEqual(admission.snapshot(),{active:0,reservedBytes:0});
+  assert.throws(()=>admission.acquire('x',-1));
+  admission.acquire('club-B',50)();
+});
+test('admission yields retryable 429 only for explicit busy, never authorizes privileged access', async()=>{
+  const {DocumentBusyError}=await import('../../artifacts/api-server/src/legacy/routes/documents/access/admission.ts');
+  const {result}=await call('read',{inspect:async()=>{throw new DocumentBusyError();}});
+  assert.equal(result.status,429);assert.equal(result.document,undefined);
+});
+test('delivery streams exact bytes and releases after completion, cancellation or timeout',async()=>{
+  const {DocumentAdmission,inspectedByteStream}=await import('../../artifacts/api-server/src/legacy/routes/documents/access/admission.ts');
+  const data=Buffer.alloc(200000,3);data[0]=4;data[data.length-1]=8;
+  const admission=new DocumentAdmission(2,300000);
+  const stream=inspectedByteStream(data,admission.acquire('test',data.length));
+  assert.equal(admission.snapshot().active,1);
+  const reader=stream.getReader();
+  const first=await reader.read();assert.equal(first.value.byteLength,65536);
+  assert.equal(admission.snapshot().active,1);
+  const chunks=[Buffer.from(first.value)];
+  for(;;){const chunk=await reader.read();if(chunk.done)break;chunks.push(Buffer.from(chunk.value));}
+  assert.deepEqual(Buffer.concat(chunks),data);assert.equal(admission.snapshot().active,0);
+
+  const cancelled=inspectedByteStream(data,admission.acquire('test',data.length)).getReader();
+  await cancelled.read();await cancelled.cancel();
+  assert.equal(admission.snapshot().active,0);
+
+  const timed=inspectedByteStream(data,admission.acquire('test',data.length),30).getReader();
+  await new Promise(resolve=>setTimeout(resolve,60));
+  await assert.rejects(timed.read(),/timed out/);
+  assert.equal(admission.snapshot().active,0);
+});
+test('client retries only explicit busy responses, bounded at three attempts, not deletes or outages',async()=>{
+  const {requestWithDocumentRetry}=await import('../../artifacts/tkd365pro/src/lib/documentRequestPolicy.ts');
+  const busy=()=>new Response('busy',{status:429,headers:{'X-TKD365-Document-Busy':'1','Retry-After':'2'}});
+  let calls=0,waits=[];
+  const send=async()=>++calls===3?new Response('ok'):busy();
+  const wait=async ms=>{waits.push(ms);};
+  assert.equal((await requestWithDocumentRetry('read',send,undefined,wait)).status,200);
+  assert.deepEqual(waits,[2000,2000]);assert.equal(calls,3);
+  for(const [action,response] of [['delete',busy],['inspect',()=>new Response('failure',{status:503})],['read',()=>new Response('proxy',{status:429})]]){
+    let count=0;
+    const result=await requestWithDocumentRetry(action,async()=>{count++;return response();},undefined,wait);
+    assert.notEqual(result.status,200);assert.equal(count,1);
+  }
+  calls=0;const ctl=new AbortController();
+  await assert.rejects(requestWithDocumentRetry('read',async()=>{calls++;return busy();},ctl.signal,async()=>ctl.abort()),/abort/i);
+  assert.equal(calls,1);
+});
+test('background preview queue is serial, bounded and drops aborted rows before network requests',async()=>{
+  const {PrivatePreviewQueue}=await import('../../artifacts/tkd365pro/src/lib/documentRequestPolicy.ts');
+  const queue=new PrivatePreviewQueue(2);let release;const calls=[];
+  const a=queue.run(async()=>{calls.push('a');await new Promise(r=>release=r);return 'a';});
+  const ctl=new AbortController();
+  const b=queue.run(async()=>{calls.push('b');return 'b';},ctl.signal);
+  const c=queue.run(async()=>{calls.push('c');return 'c';});
+  await assert.rejects(queue.run(async()=>{calls.push('overflow');}),/attente/);
+  const rejected=assert.rejects(b,/abort/i);ctl.abort();await rejected;
+  assert.deepEqual(calls,['a']);release();
+  assert.equal(await a,'a');assert.equal(await c,'c');
+  assert.deepEqual(calls,['a','c']);
 });

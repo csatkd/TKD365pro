@@ -46,3 +46,7 @@ Documentation primaire : https://docs.clamav.net/manual/Usage/ClamdProtocol.html
 - Recette opérateurs : PDF et images propres, certificat malformé, archive contrôlée, test antivirus standard inoffensif (en environnement de test), timeout, scanner arrêté, contenu chiffré, dépassement de taille et limite scanner, révocation de compte pendant scan, remplacement concurrent, téléchargement de club et aperçu photo, cPanel/VPS, historique et procédure de rétention.
 - Vérifier le contrat Storage INSERT sans SELECT, l'impossibilité de construire un lien direct côté client et la non-divulgation des erreurs, l'absence de cache navigateur/proxy et le comportement multi-instance. Le scanner réel et Supabase Storage réel ne sont pas couverts par le faux daemon ni par la fixture.
 - Décision GO uniquement après recette complète sur la révision exacte, scanner réellement opérationnel et responsabilités de conservation approuvées. Aucun déploiement direct.
+
+## Phase 26
+
+La [recette opérationnelle](phase26-operational-acceptance.md) couvre la saturation, la nouvelle livraison en flux, les tests multi-comptes et la sauvegarde/restauration fictive.

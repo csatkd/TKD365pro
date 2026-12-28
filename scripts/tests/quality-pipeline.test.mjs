@@ -16,12 +16,12 @@ test('quick plan is dependency-free and uses only explicit synthetic suites', ()
 });
 test('full plan includes install, audit, complete typecheck, web/API build and browser', () => {
   const plan=qualityPlan('full');
-  for (const id of ['rls-fixture','install','audit','session-access','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser']) assert.ok(plan.some(s=>s.id===id));
+  for (const id of ['rls-fixture','install','audit','session-access','document-load','pwa-continuity','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser']) assert.ok(plan.some(s=>s.id===id));
   assert.ok(plan.find(s=>s.id==='install').command.includes('--frozen-lockfile'));
   assert.ok(plan.find(s=>s.id==='audit').command.includes('high'));
   assert.deepEqual(plan.find(s=>s.id==='handoff-rehearsal').dependencies,['artifact-integrity']);
   assert.equal(plan.find(s=>s.id==='handoff-rehearsal').networkGuard,true);
-  for (const id of ['session-access','club-isolation','score-archive']) {
+  for (const id of ['session-access','document-load','pwa-continuity','club-isolation','score-archive']) {
     const check=plan.find(s=>s.id===id);
     assert.deepEqual(check.dependencies,['install']);
     assert.equal(check.fixture,true);

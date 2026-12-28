@@ -1,5 +1,6 @@
 import { Router, type NextFunction, type Request as ExpressRequest, type Response as ExpressResponse } from 'express';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { legacyRoutes } from './routeTable';
 import { enforceRoutePolicy, resolvePolicy } from './routeAuth';
 import { NextRequest } from './next-server';
@@ -51,6 +52,13 @@ async function sendWebResponse(webRes: Response, res: ExpressResponse) {
     return;
   }
   const contentType = webRes.headers.get('content-type') ?? '';
+  // Preserve backpressure and cancellation for the exact previously inspected
+  // document. Other legacy routes retain their original response contract.
+  if (webRes.headers.get('x-tkd365-document') === 'inspected') {
+    if(res.destroyed){await webRes.body.cancel();return;}
+    await pipeline(Readable.fromWeb(webRes.body as any),res);
+    return;
+  }
   if (contentType.includes('text/event-stream')) {
     Readable.fromWeb(webRes.body as any).pipe(res);
     return;

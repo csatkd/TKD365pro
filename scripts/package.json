@@ -28,6 +28,7 @@
     "test:athlete-portal-submission": "tsx --test ./tests/athlete-portal-submission.test.mjs",
     "test:password-recovery": "tsx --test ./tests/password-recovery.test.mjs",
     "test:api-route-access": "tsx --experimental-test-module-mocks --test ./tests/api-route-access.test.mjs",
+    "test:document-operations": "tsx --test ./tests/document-operations.integration.test.mjs",
     "test:api-session-integration": "tsx --test ./tests/api-session-integration.test.mjs",
     "test:staff-verification-token": "tsx --experimental-test-module-mocks --test ./tests/staff-verification-token.test.mjs",
     "test:api-club-isolation": "tsx --experimental-test-module-mocks --test ./tests/api-club-isolation.test.mjs",

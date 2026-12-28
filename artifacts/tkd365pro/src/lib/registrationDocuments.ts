@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { requestWithDocumentRetry } from './documentRequestPolicy';
 import { documentReference, fileExtension, parseDocumentReference, type RegistrationDocumentBucket } from './registrationDocumentReference';
 
 export { documentReference };
@@ -6,15 +7,19 @@ export { documentReference };
 const projectUrl=()=>import.meta.env.VITE_SUPABASE_URL??'';
 const supportedTypes=new Set(['application/pdf','image/jpeg','image/png','image/webp','image/tiff','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 
-async function requestDocument(client: SupabaseClient,bucket:RegistrationDocumentBucket,path:string,action:'read'|'delete'|'inspect') {
-  const session=await client.auth.getSession();
-  const token=session.data.session?.access_token;
-  if(!token)throw Error('Session requise.');
-  const response=await fetch('/api/documents/access',{
-    method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},
-    body:JSON.stringify({bucket,path,action}),cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer',redirect:'error',
-  });
-  if(!response.ok)throw Error(response.status===422?'Pièce isolée : déposez une nouvelle pièce conforme.':'Accès ou contrôle documentaire indisponible.');
+async function requestDocument(client: SupabaseClient,bucket:RegistrationDocumentBucket,path:string,action:'read'|'delete'|'inspect',signal?:AbortSignal) {
+  const initial=(await client.auth.getSession()).data.session;
+  if(!initial?.access_token||!initial.user?.id)throw Error('Session requise.');
+  const response=await requestWithDocumentRetry(action,async()=>{
+    signal?.throwIfAborted();
+    const session=(await client.auth.getSession()).data.session;
+    if(!session?.access_token||session.user?.id!==initial.user.id)throw Error('Session modifiée.');
+    return fetch('/api/documents/access',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},
+      body:JSON.stringify({bucket,path,action}),cache:'no-store',credentials:'same-origin',referrerPolicy:'no-referrer',redirect:'error',signal,
+    });
+  },signal);
+  if(!response.ok)throw Error(response.status===422?'Pièce isolée : déposez une nouvelle pièce conforme.':response.status===429?'Service documentaire occupé. Réessayez dans quelques instants.':'Accès ou contrôle documentaire indisponible.');
   if(action==='read')return response;
   const result=await response.json().catch(()=>null);
   if(result?.success!==true)throw Error('Contrôle documentaire non confirmé.');
@@ -33,14 +38,15 @@ export async function uploadRegistrationDocument(client: SupabaseClient,bucket:R
 }
 
 /** Return only a local, transient Blob URL. Caller must revoke it after use. */
-export async function resolveRegistrationDocument(client:SupabaseClient,reference:string):Promise<string> {
+export async function resolveRegistrationDocument(client:SupabaseClient,reference:string,signal?:AbortSignal):Promise<string> {
   const parsed=parseDocumentReference(reference,projectUrl());
   if(!parsed)throw Error('Référence non reconnue : demandez sa régularisation.');
   const {bucket,path}=parsed;
-  const response=await requestDocument(client,bucket,path,'read');
+  const response=await requestDocument(client,bucket,path,'read',signal);
   const type=response.headers.get('content-type')??'';
   if(response.headers.get('X-TKD365-Document')!=='inspected'||!supportedTypes.has(type))throw Error('Contrôle documentaire non confirmé.');
   const blob=await response.blob();
+  signal?.throwIfAborted();
   if(!blob.size||blob.size>(bucket==='club-registration-docs'?50:10)*1024*1024)throw Error('Pièce hors limite.');
   return URL.createObjectURL(blob);
 }

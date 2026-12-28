@@ -28,6 +28,7 @@ export function scanWithClamd(bytes: Buffer, endpoint: Endpoint, timeoutMs=25_00
     socket.on('close',()=>finish('unavailable'));
     socket.on('data',chunk=>{
       if(done)return;
+      if(typeof chunk==='string'){finish('unavailable');return;}
       reply=Buffer.concat([reply,chunk]);
       if(reply.length>4096){finish('unavailable');return;}
       if(reply.includes(0)){
