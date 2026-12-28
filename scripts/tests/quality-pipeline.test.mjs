@@ -11,17 +11,19 @@ test('quick plan is dependency-free and uses only explicit synthetic suites', ()
   const plan=qualityPlan('quick');
   assert.equal(plan.length,1);
   assert.equal(plan[0].command[0],'node');
-  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,21);
+  assert.equal(plan[0].command.filter(x=>x.endsWith('.test.mjs')).length,22);
   assert.equal(plan[0].networkGuard,true);
 });
 test('full plan includes install, audit, complete typecheck, web/API build and browser', () => {
   const plan=qualityPlan('full');
-  for (const id of ['rls-fixture','install','audit','session-access','document-load','phase27-competition','pwa-continuity','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser','pilot-fixture','training-fixture']) assert.ok(plan.some(s=>s.id===id));
+  for (const id of ['rls-fixture','install','audit','session-access','document-load','phase27-competition','pwa-continuity','club-isolation','score-archive','all-types','web-types','api-types','routes','onboarding','web-build','api-build','artifact-integrity','handoff-rehearsal','static-rehearsal','browser','pilot-fixture','training-fixture','demo-fixture']) assert.ok(plan.some(s=>s.id===id));
   assert.ok(plan.find(s=>s.id==='install').command.includes('--frozen-lockfile'));
   assert.ok(plan.find(s=>s.id==='audit').command.includes('high'));
   assert.deepEqual(plan.find(s=>s.id==='handoff-rehearsal').dependencies,['artifact-integrity']);
   assert.equal(plan.find(s=>s.id==='handoff-rehearsal').networkGuard,true);
-  assert.equal(plan.at(-1).id,'training-fixture');
+  assert.equal(plan.at(-1).id,'demo-fixture');
+  const training=plan.findIndex(s=>s.id==='training-fixture');
+  assert.deepEqual(plan[training].dependencies,plan.slice(0,training).map(s=>s.id));
   assert.deepEqual(plan.at(-1).dependencies,plan.slice(0,-1).map(s=>s.id));
   const pilot=plan.findIndex(s=>s.id==='pilot-fixture');
   assert.deepEqual(plan[pilot].dependencies,plan.slice(0,pilot).map(s=>s.id));

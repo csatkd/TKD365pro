@@ -1,4 +1,4 @@
-// Last CI exercise: real offline CLI roundtrip for both hosting paths, not a
+// Training CI exercise: real offline CLI roundtrip for both hosting paths, not a
 // deployment, staging qualification, real account creation or import.
 import { spawnSync } from 'node:child_process';
 import { mkdtemp,readFile,rm,writeFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ let scratch;
 try{
   if(process.env.SUPABASE_URL!==FIXTURE_ORIGIN||process.env.SUPABASE_ANON_KEY!==FIXTURE_KEY||process.env.VITE_SUPABASE_URL!==FIXTURE_ORIGIN||process.env.VITE_SUPABASE_ANON_KEY!==FIXTURE_KEY)throw Error('Fixture required');
   const [quality,pilot]=await Promise.all(['report.json','phase29-pilot-rehearsal.json'].map(read));
-  const revision=quality.revision,prerequisites=qualityPlan('full').filter(p=>p.id!=='training-fixture');
+  const revision=quality.revision,plan=qualityPlan('full'),prerequisites=plan.slice(0,plan.findIndex(p=>p.id==='training-fixture'));
   if(!/^[a-f0-9]{40}$/.test(revision)||quality.mode!=='full'||quality.results.length!==prerequisites.length||!prerequisites.every(p=>quality.results.filter(r=>r.id===p.id&&r.status==='passed').length===1)||pilot.revision!==revision||pilot.scope!=='synthetic-ci-only'||pilot.gate?.status!=='no-go'||pilot.publication!=='blocked')throw Error('Prior fixture not confirmed');
   scratch=await mkdtemp(join(tmpdir(),'tkd365-training-ci-'));
   const kits=[];

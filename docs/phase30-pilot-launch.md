@@ -110,3 +110,5 @@ Le script imprime seulement des compteurs par criticité/état et la couverture 
 Pour le bilan, noter le SHA, code événement de recette, nombre de séances réalisées, résultats des 20 exercices, compteurs par P1/P2/P3, mesures de charge et restauration, points ouverts et décisions humaines. Ne jamais présenter les codes fictifs ou tests de CI comme une compétition réelle ni un déploiement national réussi.
 
 La CI full produit `phase30-training-rehearsal.json` et le marqueur `PHASE30_TRAINING_KITS_PASSED` après génération et vérification des deux kits via les CLI, puis refus des registres vides ou en attente. Elle ne qualifie ni un hôte ni une compétition réelle.
+
+Suite : [Phase 31 — démonstration locale isolée](phase31-local-demonstration.md).
