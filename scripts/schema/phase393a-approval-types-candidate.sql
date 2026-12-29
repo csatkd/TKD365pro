@@ -1124,4 +1124,49 @@ BEGIN
  RETURN result_id;
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_issue_season_license(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- G26: atomic collective issuance, immutable operation and receipt links.
+CREATE TABLE public.phase393a_license_issuance_batches (
+ id uuid PRIMARY KEY,
+ consolidation_id uuid NOT NULL REFERENCES public.phase393a_license_federal_closures(consolidation_id) ON DELETE RESTRICT,
+ issued_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ license_count integer NOT NULL CHECK(license_count BETWEEN 1 AND 1000),
+ manifest_sha256 text NOT NULL CHECK(manifest_sha256 ~ '^[0-9a-f]{64}$')
+);
+CREATE TABLE public.phase393a_license_issuance_batch_items (
+ batch_id uuid NOT NULL REFERENCES public.phase393a_license_issuance_batches(id) ON DELETE RESTRICT,
+ license_id uuid NOT NULL REFERENCES public.phase393a_license_issuance_receipts(license_id) ON DELETE RESTRICT,
+ PRIMARY KEY(batch_id,license_id), UNIQUE(license_id)
+);
+ALTER TABLE public.phase393a_license_issuance_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.phase393a_license_issuance_batch_items ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_issuance_batches,public.phase393a_license_issuance_batch_items FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_issuance_batch_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_issuance_batches FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE TRIGGER phase393a_issuance_batch_item_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_issuance_batch_items FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_issue_license_batch(p_id uuid,p_consolidation uuid,p_requests uuid[]) RETURNS uuid LANGUAGE plpgsql SET search_path='' SET TimeZone='UTC' AS $$
+DECLARE c public.phase393a_license_consolidations; n integer; req uuid; lic uuid; ids uuid[]:=ARRAY[]::uuid[]; digest text; actor uuid:=auth.uid(); prior public.phase393a_license_issuance_batches;
+BEGIN
+ n:=cardinality(p_requests);
+ IF p_id IS NULL OR n IS NULL OR n NOT BETWEEN 1 AND 1000 OR (SELECT count(DISTINCT x) FROM unnest(p_requests) x)<>n THEN RAISE EXCEPTION 'Invalid issuance batch' USING ERRCODE='23514'; END IF;
+ SELECT * INTO c FROM public.phase393a_license_consolidations WHERE id=p_consolidation FOR UPDATE;
+ IF NOT FOUND OR NOT public.phase393a_license_federal_actor(c.federation_id) THEN RAISE EXCEPTION 'Batch issuance authority denied' USING ERRCODE='42501'; END IF;
+ IF (SELECT count(*) FROM public.phase393a_license_authorized_registry WHERE consolidation_id=c.id AND request_id=ANY(p_requests))<>n THEN RAISE EXCEPTION 'Batch authorization mismatch' USING ERRCODE='23514'; END IF;
+ SELECT * INTO prior FROM public.phase393a_license_issuance_batches WHERE id=p_id;
+ IF FOUND THEN
+ IF prior.consolidation_id=c.id AND prior.issued_by=actor AND prior.license_count=n AND (SELECT count(*) FROM public.phase393a_license_issuance_batch_items i JOIN public.phase393a_license_issuance_receipts z ON z.license_id=i.license_id WHERE i.batch_id=p_id AND z.request_id=ANY(p_requests))=n THEN RETURN p_id; END IF;
+ RAISE EXCEPTION 'Conflicting issuance batch replay' USING ERRCODE='23505';
+ END IF;
+ FOR req IN SELECT x FROM unnest(p_requests) x ORDER BY x LOOP
+ PERFORM 1 FROM public.phase393a_license_requests WHERE id=req FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM public.phase393a_season_licenses WHERE authorized_request_id=req) THEN RAISE EXCEPTION 'Authorization already consumed' USING ERRCODE='23505'; END IF;
+ lic:=public.phase393a_issue_season_license(req);
+ ids:=array_append(ids,lic);
+ END LOOP;
+ SELECT pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_issuance_batch_v1',p_id,c.id,actor,jsonb_agg(jsonb_build_array(z.request_id,z.license_id,z.payload_sha256) ORDER BY z.request_id))::text,'UTF8')),'hex') INTO digest FROM public.phase393a_license_issuance_receipts z WHERE z.license_id=ANY(ids);
+ INSERT INTO public.phase393a_license_issuance_batches(id,consolidation_id,issued_by,license_count,manifest_sha256) VALUES(p_id,c.id,actor,n,digest);
+ INSERT INTO public.phase393a_license_issuance_batch_items(batch_id,license_id) SELECT p_id,x FROM unnest(ids) x;
+ RETURN p_id;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_issue_license_batch(uuid,uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
