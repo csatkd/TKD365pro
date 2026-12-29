@@ -19,7 +19,8 @@ INSERT INTO athlete_entry_insert_fixture.profiles VALUES
   ('coach-owner','coach',true,false,false),
   ('other-club','club',true,false,false),
   ('suspended','federation',false,false,false),
-  ('athlete-owner','athlete',true,false,false);
+  ('athlete-owner','athlete',true,false,false),
+  ('unknown-role','unknown',true,false,false);
 
 CREATE TABLE athlete_entry_insert_fixture.athletes (
   id integer PRIMARY KEY,
@@ -127,7 +128,10 @@ BEGIN
   SELECT p.role,p.is_active INTO v_role,v_active
   FROM athlete_entry_insert_fixture.profiles p WHERE p.id=v_actor;
   v_found := FOUND;
-  IF v_found AND v_active IS NOT TRUE THEN
+  IF NOT v_found THEN
+    RAISE EXCEPTION 'active authorized profile required' USING ERRCODE='42501';
+  END IF;
+  IF v_active IS NOT TRUE THEN
     RAISE EXCEPTION 'inactive profile' USING ERRCODE='42501';
   END IF;
   IF NOT athlete_entry_insert_fixture.is_staff() THEN
@@ -250,9 +254,10 @@ BEGIN
   THEN RAISE EXCEPTION 'Athlete owner INSERT boundary failed'; END IF;
 
   -- Cross-owner, admin-only and suspended profiles must be denied.
-  FOREACH inserted_id IN ARRAY ARRAY[1,2,3] LOOP
+  FOREACH inserted_id IN ARRAY ARRAY[1,2,3,4,5] LOOP
     PERFORM set_config('fixture.identity',
-      CASE inserted_id WHEN 1 THEN 'other-club' WHEN 2 THEN 'admin-only' ELSE 'suspended' END,true);
+      CASE inserted_id WHEN 1 THEN 'other-club' WHEN 2 THEN 'admin-only'
+        WHEN 3 THEN 'suspended' WHEN 4 THEN 'unknown-role' ELSE 'missing-profile' END,true);
     denied:=false;
     BEGIN
       INSERT INTO athlete_entry_insert_fixture.entries(athlete_id) VALUES(100);
