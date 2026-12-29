@@ -154,8 +154,9 @@ export default function DocumentsRepositoryPage() {
       let fileType: string | undefined;
 
       if (form.file) {
-        const ext = form.file.name.split('.').pop();
-        const path = `${user.id}/${Date.now()}_${form.file.name}`;
+        const ext = form.file.name.split('.').pop()?.toLowerCase() || '';
+        if (!/^[a-z0-9]{1,8}$/.test(ext)) throw Error('Extension de fichier invalide');
+        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
         const { error: storageErr } = await supabase.storage
           .from('federation-documents')
           .upload(path, form.file, { upsert: false });
@@ -201,11 +202,11 @@ export default function DocumentsRepositoryPage() {
   const handleToggleArchive = async (doc: FederationDocument) => {
     const newStatus: DocStatus = doc.doc_status === 'actif' ? 'archivé' : 'actif';
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('federation_documents')
         .update({ doc_status: newStatus })
-        .eq('id', doc.id);
-      if (error) throw error;
+        .eq('id', doc.id).select('id');
+      if (error || !data?.length) throw Error('Modification non autorisée');
       addToast(newStatus === 'archivé' ? 'Document archivé' : 'Document restauré', 'success');
       fetchDocs();
     } catch {
@@ -219,11 +220,12 @@ export default function DocumentsRepositoryPage() {
     if (!deleteDoc) return;
     setDeleting(true);
     try {
+      const { data: removed, error } = await supabase.from('federation_documents').delete().eq('id', deleteDoc.id).select('id');
+      if (error || removed?.length !== 1) throw Error('Suppression non autorisée');
       if (deleteDoc.file_path) {
-        await supabase.storage.from('federation-documents').remove([deleteDoc.file_path]);
+        const { error: cleanup } = await supabase.storage.from('federation-documents').remove([deleteDoc.file_path]);
+        if (cleanup) addToast('Métadonnées supprimées ; fichier à réconcilier par un administrateur', 'error');
       }
-      const { error } = await supabase.from('federation_documents').delete().eq('id', deleteDoc.id);
-      if (error) throw error;
       addToast('Document supprimé', 'success');
       setDeleteDoc(null);
       fetchDocs();
@@ -243,7 +245,7 @@ export default function DocumentsRepositoryPage() {
         .from('federation-documents')
         .createSignedUrl(doc.file_path, 60);
       if (error) throw error;
-      window.open(data.signedUrl, '_blank');
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
     } catch {
       addToast('Erreur lors du téléchargement', 'error');
     }
@@ -257,6 +259,7 @@ export default function DocumentsRepositoryPage() {
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <main className="max-w-screen-2xl mx-auto px-4 lg:px-8 xl:px-10 2xl:px-16 py-8">
+        <a className="block mb-4 text-orange-700 underline" href="/institutional-registry">Registre institutionnel et vérification QR</a>
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">

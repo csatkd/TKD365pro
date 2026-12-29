@@ -176,8 +176,9 @@ export default function FederationRepositoryPage() {
       let fileType: string | undefined;
 
       if (uploadForm.file) {
-        const ext = uploadForm.file.name.split('.').pop();
-        const path = `${user.id}/${Date.now()}.${ext}`;
+        const ext = uploadForm.file.name.split('.').pop()?.toLowerCase() || '';
+        if (!/^[a-z0-9]{1,8}$/.test(ext)) throw Error('Extension de fichier invalide');
+        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
         const { error: storageErr } = await supabase.storage
           .from('federation-documents')
           .upload(path, uploadForm.file);
@@ -189,7 +190,7 @@ export default function FederationRepositoryPage() {
       }
 
       const tags = uploadForm.tags.split(',').map(t => t.trim()).filter(Boolean);
-      const { data: newDoc, error } = await supabase
+      const { error } = await supabase
         .from('federation_documents')
         .insert({
           title: uploadForm.title.trim(),
@@ -213,19 +214,6 @@ export default function FederationRepositoryPage() {
         .single();
       if (error) throw error;
 
-      // Record initial version
-      if (newDoc) {
-        await supabase.from('document_versions').insert({
-          document_id: newDoc.id,
-          version_number: 1,
-          file_path: filePath,
-          file_name: fileName,
-          file_size: fileSize,
-          file_type: fileType,
-          change_summary: 'Version initiale',
-          uploaded_by: user.id,
-        });
-      }
 
       addToast('Document ajouté avec succès', 'success');
       setShowUploadModal(false);
@@ -245,8 +233,9 @@ export default function FederationRepositoryPage() {
     if (!newVersionForm.file) { addToast('Sélectionnez un fichier pour la nouvelle version', 'error'); return; }
     setUploadingVersion(true);
     try {
-      const ext = newVersionForm.file.name.split('.').pop();
-      const path = `${user.id}/${Date.now()}_v${newVersionDoc.version_number + 1}.${ext}`;
+      const ext = newVersionForm.file.name.split('.').pop()?.toLowerCase() || '';
+        if (!/^[a-z0-9]{1,8}$/.test(ext)) throw Error('Extension de fichier invalide');
+        const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
       const { error: storageErr } = await supabase.storage
         .from('federation-documents')
         .upload(path, newVersionForm.file);
@@ -254,14 +243,9 @@ export default function FederationRepositoryPage() {
 
       const nextVersion = newVersionDoc.version_number + 1;
 
-      // Mark current as not latest
-      await supabase
-        .from('federation_documents')
-        .update({ is_latest: false })
-        .eq('id', newVersionDoc.id);
 
       // Create new document record as latest version
-      const { data: newDoc, error: insertErr } = await supabase
+      const { error: insertErr } = await supabase
         .from('federation_documents')
         .insert({
           title: newVersionDoc.title,
@@ -286,19 +270,6 @@ export default function FederationRepositoryPage() {
         .single();
       if (insertErr) throw insertErr;
 
-      // Record version
-      if (newDoc) {
-        await supabase.from('document_versions').insert({
-          document_id: newDoc.id,
-          version_number: nextVersion,
-          file_path: path,
-          file_name: newVersionForm.file.name,
-          file_size: newVersionForm.file.size,
-          file_type: newVersionForm.file.type,
-          change_summary: newVersionForm.change_summary.trim() || 'Nouvelle version',
-          uploaded_by: user.id,
-        });
-      }
 
       addToast(`Version ${nextVersion} publiée`, 'success');
       setShowVersionModal(false);
@@ -321,7 +292,7 @@ export default function FederationRepositoryPage() {
         .from('federation-documents')
         .createSignedUrl(doc.file_path, 60);
       if (error) throw error;
-      window.open(data.signedUrl, '_blank');
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
     } catch (err: unknown) {
       addToast((err as Error).message || 'Erreur téléchargement', 'error');
     }
@@ -332,11 +303,11 @@ export default function FederationRepositoryPage() {
   const handleArchive = async (doc: FederationDocument) => {
     try {
       const newStatus = doc.doc_status === 'actif' ? 'archivé' : 'actif';
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('federation_documents')
         .update({ doc_status: newStatus })
-        .eq('id', doc.id);
-      if (error) throw error;
+        .eq('id', doc.id).select('id');
+      if (error || !data?.length) throw Error('Modification non autorisée');
       addToast(`Document ${newStatus === 'archivé' ? 'archivé' : 'restauré'}`, 'success');
       fetchDocs();
     } catch (err: unknown) {
@@ -349,11 +320,12 @@ export default function FederationRepositoryPage() {
   const handleDelete = async (doc: FederationDocument) => {
     if (!confirm(`Supprimer "${doc.title}" ?`)) return;
     try {
+      const { data: removed, error } = await supabase.from('federation_documents').delete().eq('id', doc.id).select('id');
+      if (error || removed?.length !== 1) throw Error('Suppression non autorisée');
       if (doc.file_path) {
-        await supabase.storage.from('federation-documents').remove([doc.file_path]);
+        const { error: cleanup } = await supabase.storage.from('federation-documents').remove([doc.file_path]);
+        if (cleanup) addToast('Métadonnées supprimées ; fichier à réconcilier par un administrateur', 'error');
       }
-      const { error } = await supabase.from('federation_documents').delete().eq('id', doc.id);
-      if (error) throw error;
       addToast('Document supprimé', 'success');
       fetchDocs();
     } catch (err: unknown) {
@@ -389,6 +361,7 @@ export default function FederationRepositoryPage() {
       <ToastContainer toasts={toasts} removeToast={removeToast} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <a className="block mb-4 text-orange-700 underline" href="/institutional-registry">Registre institutionnel et vérification QR</a>
 
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">

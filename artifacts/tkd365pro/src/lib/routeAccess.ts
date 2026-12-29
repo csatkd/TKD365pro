@@ -88,6 +88,7 @@ export const PROTECTED_ROUTES = [
   '/payment-invoices',
   '/exports',
   '/documents-repository',
+  '/institutional-registry',
   '/messaging',
   '/event-checkin',
   '/accreditation-scan',
@@ -385,6 +386,7 @@ const GATE_EXEMPT = [
 ];
 
 const PUBLIC_ROUTE_PREFIXES = [
+  '/verify-institutional',
   '/events-publics',
   '/federation-landing',
   '/clubs-directory',

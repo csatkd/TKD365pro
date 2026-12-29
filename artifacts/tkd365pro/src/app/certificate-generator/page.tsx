@@ -263,6 +263,9 @@ async function generateCertificatePDF(data: CertificateData, branding: BrandingC
   doc.setTextColor(120, 120, 120);
   doc.text(new Date().toLocaleDateString('fr-FR'), sig2X + sigW / 2, y + 8, { align: 'center' });
 
+  doc.setFontSize(12);
+  doc.setTextColor(180, 45, 45);
+  doc.text("BROUILLON NON CERTIFIE", pageW / 2, pageH - 12, { align: "center" });
   // ── Save ──
   const filename = `certificat_${data.recipientName.replace(/\s+/g, '_')}_${data.certType}.pdf`;
   doc.save(filename);
@@ -356,6 +359,7 @@ function CertificatePreview({ data, branding }: { data: CertificateData; brandin
         fontFamily: "'Plus Jakarta Sans', 'DM Sans', sans-serif",
       }}
     >
+      <p className="text-red-700 font-bold text-center py-1">BROUILLON NON CERTIFIÉ</p>
       {/* Top accent bar */}
       <div className="h-2 w-full" style={{ background: `linear-gradient(90deg, ${branding.primaryColor}, ${branding.accentColor})` }} />
 
@@ -502,7 +506,7 @@ export default function CertificateGeneratorPage() {
           setDownloading(false);
           return;
         }
-        const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8" /><title>Certificat — ${certData.recipientName}</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /><style>* { margin: 0; padding: 0; box-sizing: border-box; } body { font-family: 'Plus Jakarta Sans', sans-serif; background: white; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4 landscape; margin: 1cm; } }</style></head><body>${previewEl.outerHTML}<script>window.onload = function() { window.print(); window.close(); }<\/script></body></html>`;
+        const htmlContent = `<!DOCTYPE html><html><head><meta charset="utf-8" /><title>Certificat — brouillon</title><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" /><style>* { margin: 0; padding: 0; box-sizing: border-box; } body { font-family: 'Plus Jakarta Sans', sans-serif; background: white; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } @page { size: A4 landscape; margin: 1cm; } }</style></head><body>${previewEl.outerHTML}<script>window.onload = function() { window.print(); window.close(); }<\/script></body></html>`;
         printWindow.document.write(htmlContent);
         printWindow.document.close();
         addToast('Certificat envoyé à l\'impression.', 'success');
@@ -574,6 +578,7 @@ export default function CertificateGeneratorPage() {
           </div>
         </div>
 
+        <a className="block mb-4 text-orange-700 underline" href="/institutional-registry">Émettre ou consulter un document institutionnel certifié</a>
         {/* Certificate Type Tabs */}
         <div className="flex gap-2 mb-6 flex-wrap">
           {tabs.map(tab => (
