@@ -1,5 +1,7 @@
--- Apply the actual Phase 40A migration to disposable public/auth schemas.
--- This file is executed only inside run-rls-fixture.mjs's private PostgreSQL cluster.
+-- Apply the actual Phase 40A migration in its own database inside the disposable cluster.
+-- Isolating public avoids collisions with earlier fixtures; the entire cluster is destroyed.
+CREATE DATABASE phase40a_migration;
+\\connect phase40a_migration
 DO $roles$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='anon') THEN CREATE ROLE anon NOLOGIN; END IF;
