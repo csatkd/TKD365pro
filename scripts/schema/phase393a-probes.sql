@@ -41,5 +41,12 @@ BEGIN
  UPDATE public.grade_passages SET notes='Historical record retained' WHERE id=g;
  IF NOT EXISTS(SELECT 1 FROM public.grade_passages WHERE id=g AND club_id=c AND ligue_id=l AND federation_id=f) THEN RAISE EXCEPTION 'Historical chain lost'; END IF;
  BEGIN DELETE FROM public.federations WHERE id=f; RAISE EXCEPTION 'Referenced federation deleted'; EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+
+ IF (SELECT count(*) FROM public.phase393a_affiliation_history WHERE grade_passage_id=g AND athlete_id=a AND club_id=c AND ligue_id=l AND federation_id=f)<>1 THEN RAISE EXCEPTION 'Missing historical observation'; END IF;
+ BEGIN UPDATE public.phase393a_affiliation_history SET club_id=c2 WHERE grade_passage_id=g; RAISE EXCEPTION 'Observation overwritten'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN DELETE FROM public.phase393a_affiliation_history WHERE grade_passage_id=g; RAISE EXCEPTION 'Observation deleted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ IF has_table_privilege('authenticated','public.phase393a_affiliation_history','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('anon','public.phase393a_affiliation_history','SELECT') THEN RAISE EXCEPTION 'History exposed'; END IF;
+ INSERT INTO public.grade_passages(athlete_id,club_id,ligue_id,federation_id) VALUES(a,c2,l2,f2);
+ IF (SELECT count(*) FROM public.phase393a_affiliation_history WHERE athlete_id=a)<>2 THEN RAISE EXCEPTION 'Transfer observations missing'; END IF;
 END $$;
 ROLLBACK;
