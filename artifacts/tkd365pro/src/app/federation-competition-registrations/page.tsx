@@ -112,7 +112,7 @@ function BulkActionModal({ action, selectedCount, onConfirm, onClose, submitting
             <h3 className="font-semibold text-gray-900 text-base">{c.title}</h3>
             <p className="text-sm text-gray-500 mt-1">{c.desc}</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} disabled={submitting} className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             <X size={18} />
           </button>
         </div>
@@ -159,7 +159,7 @@ function CategoryModal({ registration, onClose, onSave, submitting = false }: Ca
             <h3 className="font-semibold text-gray-900 text-base">Modifier la catégorie</h3>
             <p className="text-sm text-gray-500 mt-0.5">{registration.athlete_name} — {registration.club_name}</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} disabled={submitting} className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             <X size={18} />
           </button>
         </div>
@@ -222,7 +222,7 @@ function CategoryModal({ registration, onClose, onSave, submitting = false }: Ca
         </div>
 
         <div className="flex gap-3 justify-end mt-5">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+          <button onClick={onClose} disabled={submitting} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
             Annuler
           </button>
           <button onClick={() => onSave(registration.id, category, weightClass)} disabled={submitting} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
@@ -402,7 +402,11 @@ export default function FederationCompetitionRegistrationsPage() {
 
   // ─── Derived Data ─────────────────────────────────────────────────────────
 
-  const filtered = registrations.filter(r => {
+  const competitionRegistrations = selectedCompetition
+    ? registrations.filter(r => r.competition_id === selectedCompetition.id)
+    : [];
+
+  const filtered = competitionRegistrations.filter(r => {
     const belongsToSelectedCompetition = Boolean(selectedCompetition?.id) && r.competition_id === selectedCompetition.id;
     const matchSearch = !search ||
       r.athlete_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -416,17 +420,17 @@ export default function FederationCompetitionRegistrationsPage() {
     return belongsToSelectedCompetition && matchSearch && matchDisc && matchPay && matchStatus && matchCat;
   });
 
-  const categories = Array.from(new Set(registrations.map(r => r.category))).sort();
+  const categories = Array.from(new Set(competitionRegistrations.map(r => r.category))).sort();
 
   const stats = {
-    total: registrations.length,
-    confirmed: registrations.filter(r => r.registration_status === 'confirmed').length,
-    pending: registrations.filter(r => r.registration_status === 'pending').length,
-    cancelled: registrations.filter(r => r.registration_status === 'cancelled').length,
-    paid: registrations.filter(r => r.payment_status === 'payé').length,
-    unpaid: registrations.filter(r => r.payment_status === 'en_attente').length,
-    totalRevenue: registrations.filter(r => r.payment_status === 'payé').reduce((s, r) => s + r.payment_amount, 0),
-    pendingRevenue: registrations.filter(r => r.payment_status === 'en_attente').reduce((s, r) => s + r.payment_amount, 0),
+    total: competitionRegistrations.length,
+    confirmed: competitionRegistrations.filter(r => r.registration_status === 'confirmed').length,
+    pending: competitionRegistrations.filter(r => r.registration_status === 'pending').length,
+    cancelled: competitionRegistrations.filter(r => r.registration_status === 'cancelled').length,
+    paid: competitionRegistrations.filter(r => r.payment_status === 'payé').length,
+    unpaid: competitionRegistrations.filter(r => r.payment_status === 'en_attente').length,
+    totalRevenue: competitionRegistrations.filter(r => r.payment_status === 'payé').reduce((s, r) => s + r.payment_amount, 0),
+    pendingRevenue: competitionRegistrations.filter(r => r.payment_status === 'en_attente').reduce((s, r) => s + r.payment_amount, 0),
   };
 
   // ─── Selection Handlers ───────────────────────────────────────────────────
@@ -440,10 +444,15 @@ export default function FederationCompetitionRegistrationsPage() {
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filtered.length) {
-      setSelectedIds(new Set());
+    const allVisibleSelected = filtered.length > 0 && filtered.every(r => selectedIds.has(r.id));
+    if (allVisibleSelected) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        filtered.forEach(r => next.delete(r.id));
+        return next;
+      });
     } else {
-      setSelectedIds(new Set(filtered.map(r => r.id)));
+      setSelectedIds(prev => new Set([...prev, ...filtered.map(r => r.id)]));
     }
   };
 
@@ -451,8 +460,8 @@ export default function FederationCompetitionRegistrationsPage() {
 
   const handleBulkConfirm = async () => {
     if (bulkSubmitting || !bulkAction) return;
-    const ids = Array.from(selectedIds);
-    const selected = registrations.filter(r => selectedIds.has(r.id));
+    const selected = competitionRegistrations.filter(r => selectedIds.has(r.id));
+    const ids = selected.map(r => r.id);
     if (ids.length === 0) {
       addToast('Sélectionnez au moins une inscription.', 'warning');
       setBulkAction(null);
@@ -846,7 +855,7 @@ export default function FederationCompetitionRegistrationsPage() {
         <div className="flex items-center justify-between px-1">
           <span className="text-sm text-gray-500">
             <span className="font-semibold text-gray-700">{filtered.length}</span> inscription(s) affichée(s)
-            {filtered.length !== registrations.length && <span className="text-gray-400"> sur {registrations.length}</span>}
+            {filtered.length !== competitionRegistrations.length && <span className="text-gray-400"> sur {competitionRegistrations.length}</span>}
           </span>
           <span className="text-xs text-gray-400">{loadError ? '—' : selectedCompetition?.name ?? 'Aucune compétition sélectionnée'}</span>
         </div>
@@ -859,7 +868,7 @@ export default function FederationCompetitionRegistrationsPage() {
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="w-10 px-3 py-3">
                     <button onClick={toggleSelectAll} className="text-gray-400 hover:text-gray-600 transition-colors">
-                      {selectedIds.size === filtered.length && filtered.length > 0
+                      {filtered.length > 0 && filtered.every(r => selectedIds.has(r.id))
                         ? <CheckSquare size={16} className="text-blue-600" />
                         : <Square size={16} />}
                     </button>
