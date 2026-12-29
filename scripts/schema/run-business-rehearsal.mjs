@@ -1,5 +1,5 @@
 import {mkdirSync,mkdtempSync,readdirSync,existsSync,rmSync,readFileSync,writeFileSync} from 'node:fs';
-import {spawnSync,execFileSync} from 'node:child_process';
+import {spawn,spawnSync,execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -33,7 +33,7 @@ const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),s
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
 // A new security-critical contract must be absent until the phase383 SQL is loaded.
 const pendingPhase383Only=ledger=>ledger.critical.remaining===1&&JSON.stringify(ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name))===JSON.stringify(['rpc:phase383_slot_score_locked']);
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -341,11 +341,41 @@ try{
  if(m386.rls!==m386.tableCount||m386.tableCount!==m385.tableCount+1||l386.critical.remaining!==0||l386.critical.newlyVisibleColumns!==0)throw Error('Phase386 contract regression '+JSON.stringify({tables:m386.tableCount,rls:m386.rls,current:l386.current,critical:l386.critical}));
  save('phase386-contract-ledger.json',{revision,...l386});
  phase386Summary={schema:1,revision,scope:'local-federal-ranking-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m386.tableCount,rlsTables:m386.rls,columns:m386.columns,enums:m386.enums,baseline:l386.baseline,current:l386.current,critical:l386.critical,resolvedObjects:l386.resolvedObjects,resolvedOriginalColumns:l386.resolvedOriginalColumns,ranking:'passed',replay:'passed',sourceSeal:'passed'};
+ stage='phase387-reconciliation';
+ query(fixture('../../supabase/fixes/20261229_phase387_ranking_reconciliation.sql'));
+ stage='phase387-probes';
+ if(query(fixture('./phase387-probes.sql'))!=='PHASE387_PROBES_PASSED')throw Error('Historical reconciliation proof failed');
+ for(const t of ['federation_ranking_points_history','athlete_federal_rankings','phase386_ranking_receipts','phase387_ranking_reviews'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ // A separate local connection holds the exact shared ranking lock. A second
+ // connection must fail to acquire it, then succeed after rollback.
+ stage='phase387-lock-contention';
+ const lockOwner=spawn(join(bin,'psql'),['-X','-h',socket,'-p','17655','-U','fixture_admin','-w','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'],{env,stdio:['pipe','pipe','pipe']});
+ try{
+  await new Promise((resolve,reject)=>{
+   let seen=''; const timeout=setTimeout(()=>reject(Error('Advisory lock holder timeout')),10000);
+   lockOwner.stdout.on('data',chunk=>{seen+=chunk.toString();if(seen.includes('PHASE387_LOCK_HELD')){clearTimeout(timeout);resolve();}});
+   lockOwner.once('error',e=>{clearTimeout(timeout);reject(e);});
+   lockOwner.once('exit',()=>{clearTimeout(timeout);reject(Error('Lock holder exited early'));});
+   lockOwner.stdin.write("BEGIN; SELECT pg_advisory_xact_lock(365,61); SELECT 'PHASE387_LOCK_HELD';\n");
+  });
+  if(query('SELECT pg_try_advisory_xact_lock(365,61);')!=='f')throw Error('Concurrent ranking lock was not exclusive');
+  await new Promise((resolve,reject)=>{
+   const timeout=setTimeout(()=>reject(Error('Lock holder cleanup timeout')),10000);
+   lockOwner.once('exit',code=>{clearTimeout(timeout);code===0?resolve():reject(Error('Lock holder failed'));});
+   lockOwner.stdin.end('ROLLBACK;\n');
+  });
+  if(query('SELECT pg_try_advisory_xact_lock(365,61);')!=='t')throw Error('Ranking lock was not released');
+ }finally{if(lockOwner.exitCode===null)lockOwner.kill();}
+ stage='phase387-contracts';
+ const m387=readMetadata(),l387=criticalLedger(staticContracts,m386,m387,catalog);
+ if(m387.rls!==m387.tableCount||m387.tableCount!==m386.tableCount+1||l387.critical.remaining!==0||l387.critical.newlyVisibleColumns!==0)throw Error('Phase387 contract regression '+JSON.stringify({tables:m387.tableCount,rls:m387.rls,current:l387.current,critical:l387.critical}));
+ save('phase387-contract-ledger.json',{revision,...l387});
+ phase387Summary={schema:1,revision,scope:'local-historical-ranking-review',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m387.tableCount,rlsTables:m387.rls,columns:m387.columns,enums:m387.enums,baseline:l387.baseline,current:l387.current,critical:l387.critical,resolvedObjects:l387.resolvedObjects,resolvedOriginalColumns:l387.resolvedOriginalColumns,adoption:'passed',dualControl:'passed',aggregateRepair:'passed',staleApproval:'passed',twoConnectionLock:'passed'};
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase386Summary||!phase385Summary||!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase387Summary||!phase386Summary||!phase385Summary||!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -387,3 +417,6 @@ console.log('PHASE385_RECONCILIATION_PASSED '+JSON.stringify(phase385Summary));
 
 phase386Summary.disposableClusterDestroyed=true;save('phase386-federal-rankings.json',phase386Summary);
 console.log('PHASE386_FEDERAL_RANKINGS_PASSED '+JSON.stringify(phase386Summary));
+
+phase387Summary.disposableClusterDestroyed=true;save('phase387-reconciliation.json',phase387Summary);
+console.log('PHASE387_RECONCILIATION_PASSED '+JSON.stringify(phase387Summary));

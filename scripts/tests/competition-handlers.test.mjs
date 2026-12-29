@@ -235,3 +235,25 @@ test("official publication fails closed on stale, malformed or unavailable serve
     assert.ok(calls.every(key => key.startsWith("read:") || key === "phase383_publication_ready"));
   }
 });
+
+const {POST: reconcileFederal} = await import("../../artifacts/api-server/src/legacy/routes/competition/reconcile-federal-rankings/route.ts");
+test("federal reconciliation rejects arbitrary points, malformed digest and bypass fields",async()=>{
+ const {calls}=fixture('published');
+ assert.equal((await reconcileFederal(request({kind:'adopt',operation:'preview',points:100}))).status,400);
+ assert.equal((await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:"00000000-0000-4000-8000-000000000002",digest:'bad'}))).status,400);
+ assert.equal((await reconcileFederal(request({kind:'repair',operation:'preview',force:true}))).status,400);
+ assert.deepEqual(calls,[]);
+});
+test("federal reconciliation uses scoped RPC, masks errors, rejects malformed receipts",async()=>{
+ fixture('published');
+ const args=[]; const id="00000000-0000-4000-8000-000000000002"; const digest="a".repeat(64);
+ client.rpc=async(name,p)=>{args.push([name,p]);return {data:{status:'approved',request_id:id,digest,replayed:false}}};
+ const response=await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:id,digest}));
+ assert.equal(response.status,200);
+ assert.deepEqual(args,[['phase387_reconcile',{p_competition:"00000000-0000-4000-8000-000000000001",p_kind:'adopt',p_operation:'approve',p_request:id,p_digest:digest}]]);
+ client.rpc=async()=>({error:{code:'42501',message:'secret SQL details'}});
+ const forbidden=await reconcileFederal(request({kind:'repair',operation:'preview'}));
+ assert.equal(forbidden.status,403);assert.ok(!(await forbidden.json()).error.includes('secret SQL'));
+ client.rpc=async()=>({data:{status:'approved',request_id:id,digest:'b'.repeat(64),replayed:false}});
+ assert.equal((await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:id,digest}))).status,502);
+});

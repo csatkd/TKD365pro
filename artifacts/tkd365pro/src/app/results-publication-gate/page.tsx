@@ -7,6 +7,8 @@ import { Trophy, CheckCircle2, XCircle, AlertTriangle, Clock, Loader2, Shield, C
 import { useWorkflowGuard } from '@/hooks/useWorkflowGuard';
 import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
+import { useAuth } from '@/contexts/AuthContext';
+import RankingReconciliation from './RankingReconciliation';
 
 export const dynamic = 'force-dynamic';
 
@@ -251,6 +253,8 @@ export default function ResultsPublicationGatePage() {
   const supabase = createClient();
   const { toasts, addToast, removeToast } = useToast();
   const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
+  const { user, profile, isSuperAdmin } = useAuth();
+  const canReconcileRanking = profile?.isActive === true && (isSuperAdmin || (profile.role === 'federation' && !profile.isIndependentOrganizer));
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedComp, setSelectedComp] = useState<string>('');
@@ -1207,6 +1211,9 @@ export default function ResultsPublicationGatePage() {
                           </button>
                         )}
                       </div>
+                    )}
+                    {canReconcileRanking && user && selectedComp && (workflowPhase === 'published' || workflowPhase === 'archived') && (
+                      <RankingReconciliation key={user.id+':'+selectedComp} competitionId={selectedComp} onApproved={()=>{void fetchResults(selectedComp);}} />
                     )}
                   </div>
                 )}
