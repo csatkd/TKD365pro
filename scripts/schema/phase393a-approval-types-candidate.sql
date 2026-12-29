@@ -1223,4 +1223,67 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_season_number_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_season_number_guard BEFORE INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_season_number_guard();
+
+-- G28: read-only historical audit and immutable institutional correction cases.
+CREATE VIEW public.phase393a_license_anomalies WITH (security_invoker=true) AS
+ SELECT a.id AS athlete_id,a.license_no,'missing'::text AS anomaly FROM public.athletes a WHERE a.license_no IS NULL OR btrim(a.license_no)=''
+ UNION ALL SELECT a.id,a.license_no,'format' FROM public.athletes a WHERE a.license_no IS NOT NULL AND (a.license_no<>btrim(a.license_no) OR length(a.license_no)>120)
+ UNION ALL SELECT a.id,a.license_no,'duplicate' FROM public.athletes a WHERE btrim(a.license_no)<>'' AND EXISTS(SELECT 1 FROM public.athletes b WHERE b.id<>a.id AND lower(btrim(b.license_no))=lower(btrim(a.license_no)))
+ UNION ALL SELECT a.id,a.license_no,'registry_mismatch' FROM public.athletes a JOIN public.phase393a_national_license_numbers n ON n.athlete_id=a.id WHERE a.license_no IS DISTINCT FROM n.license_no
+ UNION ALL SELECT a.id,a.license_no,'historical_collision' FROM public.athletes a WHERE btrim(a.license_no)<>'' AND EXISTS(SELECT 1 FROM public.phase393a_license_history h WHERE h.athlete_id<>a.id AND (lower(btrim(h.previous_license))=lower(btrim(a.license_no)) OR lower(btrim(h.observed_license))=lower(btrim(a.license_no))));
+REVOKE ALL ON public.phase393a_license_anomalies FROM PUBLIC,anon,authenticated,service_role;
+CREATE TABLE public.phase393a_license_correction_cases (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ observed_number text,
+ proposed_number text NOT NULL CHECK(length(btrim(proposed_number)) BETWEEN 1 AND 120 AND proposed_number=btrim(proposed_number)),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ evidence_sha256 text NOT NULL CHECK(evidence_sha256 ~ '^[0-9a-f]{64}$'),
+ requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(observed_number IS DISTINCT FROM proposed_number)
+);
+CREATE TABLE public.phase393a_license_correction_decisions (
+ case_id uuid NOT NULL REFERENCES public.phase393a_license_correction_cases(id) ON DELETE RESTRICT,
+ step text NOT NULL CHECK(step IN ('league','federal_review','federal_final')),
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ decision text NOT NULL CHECK(decision IN ('approved','rejected')),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(case_id,step), UNIQUE(case_id,actor_id)
+);
+ALTER TABLE public.phase393a_license_correction_cases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.phase393a_license_correction_decisions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_correction_cases,public.phase393a_license_correction_decisions FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_correction_case_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_correction_cases FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE TRIGGER phase393a_correction_decision_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_correction_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_license_correction_case_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.requested_by IS DISTINCT FROM auth.uid() OR NOT public.phase393a_club_territorial_clearance(NEW.club_id,NEW.ligue_id) OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=auth.uid() AND u.role::text='club') THEN RAISE EXCEPTION 'Correction request authority denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.athletes a JOIN public.clubs c ON c.id=a.club_id JOIN public.ligues l ON l.id=c.ligue_id JOIN public.federations f ON f.id=l.federation_id WHERE a.id=NEW.athlete_id AND c.id=NEW.club_id AND l.id=NEW.ligue_id AND f.id=NEW.federation_id AND a.license_no IS NOT DISTINCT FROM NEW.observed_number AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE FOR UPDATE OF a;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Correction identity mismatch' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_correction_cases q WHERE q.athlete_id=NEW.athlete_id AND NOT EXISTS(SELECT 1 FROM public.phase393a_license_correction_decisions d WHERE d.case_id=q.id AND d.decision='rejected')) THEN RAISE EXCEPTION 'Existing correction case' USING ERRCODE='23505'; END IF;
+ NEW.requested_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_correction_case_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_correction_case_guard BEFORE INSERT ON public.phase393a_license_correction_cases FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_correction_case_guard();
+CREATE FUNCTION public.phase393a_license_correction_decision_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE c public.phase393a_license_correction_cases; n integer;
+BEGIN
+ SELECT * INTO c FROM public.phase393a_license_correction_cases WHERE id=NEW.case_id FOR UPDATE;
+ IF NOT FOUND OR NEW.actor_id IS DISTINCT FROM auth.uid() OR NEW.actor_id=c.requested_by THEN RAISE EXCEPTION 'Correction decision authority denied' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_correction_decisions WHERE case_id=c.id AND decision='rejected') THEN RAISE EXCEPTION 'Correction rejected' USING ERRCODE='23514'; END IF;
+ SELECT count(*) INTO n FROM public.phase393a_license_correction_decisions WHERE case_id=c.id;
+ IF NEW.step IS DISTINCT FROM (CASE n WHEN 0 THEN 'league' WHEN 1 THEN 'federal_review' WHEN 2 THEN 'federal_final' END) THEN RAISE EXCEPTION 'Correction step out of order' USING ERRCODE='23514'; END IF;
+ IF NEW.step='league' THEN
+ IF NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=auth.uid() AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=c.ligue_id::text) THEN RAISE EXCEPTION 'League authority denied' USING ERRCODE='42501'; END IF;
+ ELSIF NOT public.phase393a_license_federal_actor(c.federation_id) THEN RAISE EXCEPTION 'Federal authority denied' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.athletes a JOIN public.clubs b ON b.id=a.club_id JOIN public.ligues l ON l.id=b.ligue_id JOIN public.federations f ON f.id=l.federation_id WHERE a.id=c.athlete_id AND b.id=c.club_id AND l.id=c.ligue_id AND f.id=c.federation_id AND a.license_no IS NOT DISTINCT FROM c.observed_number AND b.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE) THEN RAISE EXCEPTION 'Correction context changed' USING ERRCODE='23514'; END IF;
+ NEW.decided_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_correction_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_correction_decision_guard BEFORE INSERT ON public.phase393a_license_correction_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_correction_decision_guard();
 COMMIT;
