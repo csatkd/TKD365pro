@@ -275,7 +275,12 @@ try{
  for(const t of ['phase382_badges','phase382_badge_scans','bout_events'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
  stage='phase382-contracts';
  const m382=readMetadata(),l382=criticalLedger(staticContracts,m381,m382,catalog);
- if(m382.rls!==m382.tableCount||m382.tableCount!==m381.tableCount+2||l382.critical.remaining!==0||l382.critical.newlyVisibleColumns!==0||l382.resolvedObjects<4||l382.current.matchingSites<=l382.baseline.matchingSites)throw Error('Phase382 contract regression');
+ if(m382.rls!==m382.tableCount||m382.tableCount!==m381.tableCount+2||l382.critical.remaining!==0||l382.critical.newlyVisibleColumns!==0||l382.resolvedObjects<4||l382.current.matchingSites<=l382.baseline.matchingSites)throw Error('Phase382 contract regression '+JSON.stringify({tables:m382.tableCount,rls:m382.rls,priorTables:m381.tableCount,resolved:l382.resolvedObjects,current:l382.current,baseline:l382.baseline,critical:l382.critical}));
+ const badgeSignatures={phase382_issue_badges:['p_competition','p_athletes','p_from','p_until','p_zones'],phase382_scan_badge:['p_competition','p_token','p_gate','p_zone'],phase382_badge_history:['p_competition'],phase382_append_bout:['p_action','p_competition','p_bout','p_pairing','p_type','p_side','p_delta','p_red','p_blue','p_red_gj','p_blue_gj','p_clock','p_note']};
+ for(const [name,args] of Object.entries(badgeSignatures)){
+  const sites=staticContracts.sites.filter(s=>s.kind==='rpc'&&s.name===name);
+  if(!sites.length||sites.some(s=>JSON.stringify(s.rpcArgs)!==JSON.stringify([...args].sort())))throw Error('Phase382 RPC signature mismatch '+name);
+ }
  save('phase382-contract-ledger.json',{revision,...l382});
  phase382Summary={schema:1,revision,scope:'local-badge-journal-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m382.tableCount,rlsTables:m382.rls,columns:m382.columns,enums:m382.enums,baseline:l382.baseline,current:l382.current,critical:l382.critical,resolvedObjects:l382.resolvedObjects,resolvedOriginalColumns:l382.resolvedOriginalColumns,badgeScope:'passed',revocation:'passed',journalReplay:'passed',directWritesDenied:'passed'};
 

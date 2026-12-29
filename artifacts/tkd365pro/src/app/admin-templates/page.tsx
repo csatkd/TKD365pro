@@ -649,7 +649,8 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
     if (shouldIssueQr) {
       try {
         const zones = zoneAccessInput.split(',').map(zone => zone.trim()).filter(Boolean);
-        const { data, error } = await createClient().rpc('phase382_issue_badges', {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc('phase382_issue_badges', {
           p_competition: selectedCompetitionId, p_athletes: targets.map(r => r.id),
           p_from: new Date(`${validFrom}T00:00:00`).toISOString(),
           p_until: new Date(`${validUntil}T23:59:59.999`).toISOString(), p_zones: zones,
