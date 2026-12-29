@@ -32,8 +32,16 @@ function fixture(phase) {
     auth: { getUser: async () => ({ data: { user: { id: "staff" } } }) },
     failure: null,
     compensationFailure: false,
-    async rpc(name) {
+    async rpc(name, args) {
       calls.push(name);
+      if (name === 'phase386_rank') {
+        if (client.failure) return { error: { code: client.failure, message: 'private simulation' } };
+        if (client.malformed) return { data: { status: 'applied' } };
+        const skipped = state.federal_ranking_snapshotted;
+        state.federal_ranking_snapshotted = true;
+        return { data: { status: 'applied', competition_id: args.p_competition, skipped,
+          rows_snapshotted: 2, athletes_ranked: 2, top_rankings: [] } };
+      }
       if (name === 'phase383_publication_ready') return name === client.failure ? { error: { message: 'simulation' } } : { data: client.publicationReady ?? true };
       return name === client.failure ? { error: { message: "simulation" } } : { data: 1 };
     },
@@ -172,22 +180,28 @@ test("an unconfirmed rollback exposes the phase and recovery details", async () 
   assert.equal(body.recovery.attempted_phase, "closed");
 });
 
-for (const failure of ["refresh_athlete_federal_rankings", "read:athlete_federal_rankings",
-  "insert:competition_workflow_audit_log", "update:competition_workflow_states"]) {
-  test(`federal calculation recovers after ${failure} and skips a completed retry`, async () => {
-    const { state, calls } = fixture("published");
-    client.failure = failure;
-    assert.equal((await federal(request())).status, 500);
-    assert.ok(calls.includes(failure));
-    assert.equal(state.federal_ranking_snapshotted, false);
-    client.failure = null;
-    assert.equal((await federal(request())).status, 200);
-    assert.equal(state.federal_ranking_snapshotted, true);
-    calls.length = 0;
-    assert.equal((await (await federal(request())).json()).skipped, true);
-    assert.deepEqual(calls, ["read:competition_workflow_states"]);
+for (const [code,status] of [["42501",403],["40001",409],["22023",422],["XX000",500]]) {
+  test(`federal RPC failure ${code} is atomic and retry is idempotent`, async () => {
+    const {state,calls}=fixture("published");
+    client.failure=code;
+    const failed=await federal(request());
+    assert.equal(failed.status,status);
+    assert.ok(!(await failed.json()).error.includes("private simulation"));
+    assert.equal(state.federal_ranking_snapshotted,false);
+    client.failure=null;
+    assert.equal((await federal(request())).status,200);
+    assert.equal((await (await federal(request({force:true}))).json()).skipped,true);
+    assert.deepEqual(calls,["phase386_rank","phase386_rank","phase386_rank"]);
   });
 }
+test("federal route rejects unknown and malformed fields and receipt",async()=>{
+  const {calls}=fixture("published");
+  assert.equal((await federal(request({force:"true"}))).status,400);
+  assert.equal((await federal(request({points:1000}))).status,400);
+  assert.deepEqual(calls,[]);
+  client.malformed=true;
+  assert.equal((await federal(request())).status,502);
+});
 
 for (const [phase, target, forced, status] of [
   ["results", "published", true, 400], ["published", "archived", true, 400],
