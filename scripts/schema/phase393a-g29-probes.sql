@@ -46,7 +46,7 @@ BEGIN
  INSERT INTO public.federations(id,name) VALUES(f,'G29 F'),(f2,'G29 alien F');
  INSERT INTO public.ligues(id,name,code,status,federation_id) VALUES(l,'G29 L','P393-G29-L','actif',f);
  INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES(c,'G29 C','P393-G29-C','actif',l),(c2,'G29 other C','P393-G29-C2','actif',l);
- INSERT INTO public.athletes(id,name,license_no,status,club_id) VALUES(a,'G29 registered','P393-G29-OLD','actif',c),(other_a,'G29 other','P393-G29-TAKEN','actif',c),(legacy_a,'G29 legacy','P393-G29-LEGACY','actif',c),(missing_a,'G29 missing',NULL,'actif',c);
+ INSERT INTO public.athletes(id,name,license_no,status,club_id) VALUES(a,'G29 registered','P393-G29-OLD','actif',c),(other_a,'G29 other','P393-G29-TAKEN','actif',c),(legacy_a,'G29 legacy','P393-G29-LEGACY','actif',c),(missing_a,'G29 missing','','actif',c);
  INSERT INTO auth.users(id) SELECT unnest(actors);
  FOR i IN 1..5 LOOP
   INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id)
@@ -118,7 +118,7 @@ BEGIN
  qbad:=pg_temp.g29_case(legacy_a,c,l,f,actors,'P393-G29-LEGACY','P393-G29-TAKEN');
  PERFORM pg_temp.g29_approve(qbad,actors);
  BEGIN PERFORM public.phase393a_apply_license_correction(qbad); RAISE EXCEPTION 'Collision applied'; EXCEPTION WHEN unique_violation THEN NULL; END;
- qmissing:=pg_temp.g29_case(missing_a,c,l,f,actors,NULL,'P393-G29-RECOVERED');
+ qmissing:=pg_temp.g29_case(missing_a,c,l,f,actors,'','P393-G29-RECOVERED');
  PERFORM pg_temp.g29_approve(qmissing,actors);
  UPDATE public.athletes SET club_id=c2 WHERE id=missing_a;
  BEGIN PERFORM public.phase393a_apply_license_correction(qmissing); RAISE EXCEPTION 'Stale territory applied'; EXCEPTION WHEN check_violation THEN NULL; END;
