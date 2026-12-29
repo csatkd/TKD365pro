@@ -24,7 +24,9 @@ CREATE TABLE competition_rls_fixture.athlete_access (
 INSERT INTO competition_rls_fixture.athlete_access VALUES
  ('club-a','athlete-a'), ('coach-a','athlete-a'),
  ('athlete-a','athlete-a'), ('club-b','athlete-b'),
- ('coach-b','athlete-b'), ('athlete-b','athlete-b');
+ ('coach-b','athlete-b'), ('athlete-b','athlete-b'),
+ -- Deliberately linked but inactive: proves active-state enforcement, not merely absence of membership.
+ ('suspended-club','athlete-a');
 
 CREATE FUNCTION competition_rls_fixture.is_staff()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
