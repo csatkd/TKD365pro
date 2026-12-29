@@ -1,4 +1,6 @@
--- Disposable PostgreSQL cluster only. Source-derived from the finance table
+-- SOURCE-DERIVED REPRODUCTION in a disposable PostgreSQL cluster only.
+-- This does not load the complete TKD365 migrations or inspect live policies.
+-- Source-derived from the finance table
 -- migrations 20260607141000 / 20260607142000 and fix 20261214_close_open_table_access.sql.
 -- No live Supabase connection is used. The tested helpers and policies below
 -- intentionally preserve the current definitions so the governance gap is reproduced.
@@ -184,4 +186,4 @@ SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000006',0,fals
 ROLLBACK;
 RESET ROLE;
 
-SELECT 'PHASE26B_REAL_RLS_REPRODUCED: auth.uid JWT claims; 4 finance tables; SELECT/INSERT/UPDATE/DELETE; federation and league overreach confirmed' AS verdict;
+SELECT 'PHASE26B_SOURCE_DERIVED_REPRODUCED: auth.uid JWT claims; 4 finance tables; SELECT/INSERT/UPDATE/DELETE; federation and league overreach confirmed' AS verdict;
