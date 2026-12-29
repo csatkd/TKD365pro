@@ -26,9 +26,10 @@ Le défaut est que le helper de lecture d'un athlète est réutilisé comme auto
 La migration :
 1. Crée `private.is_competition_entry_staff()`, helper SECURITY DEFINER, `search_path=''`, vérifiant l'utilisateur courant, `is_active=true`, et le rôle Federation/Ligue ou le drapeau Super-admin.
 2. Remplace la policy UPDATE : staff actif, ou déposant identifié par `submitted_by_user_id=auth.uid()` avec inscription toujours en attente.
-3. Remplace la policy DELETE avec la même séparation staff/propriétaire-en-attente.
-4. Ajoute un trigger serveur qui refuse aux non-staff les changements de colonnes sensibles même si un appel direct API contourne les contrôles de l'interface. Les champs concernés couvrent statut et revue, paiement et montants, vérifications licence/ceinture/certificat, résultats et pesée.
-5. Les policies SELECT et INSERT ne sont pas modifiées dans cette phase.
+3. Ajoute explicitement le déposant à la policy SELECT afin qu'il puisse consulter sa propre ligne, condition nécessaire à la visibilité des UPDATE.
+4. Remplace la policy DELETE avec la même séparation staff/propriétaire-en-attente.
+5. Ajoute un trigger serveur qui refuse aux non-staff les changements de colonnes sensibles même si un appel direct API contourne les contrôles de l'interface. Les champs concernés couvrent statut et revue, paiement et montants, vérifications licence/ceinture/certificat, résultats et pesée.
+6. La policy INSERT reste inchangée dans cette phase.
 
 ## Limites et vérifications à faire avant approbation
 - Vérifier la compatibilité de la liste de colonnes du trigger avec le schéma TKD365 avant exécution ; cette liste a été construite à partir de l'inventaire `information_schema.columns`.
