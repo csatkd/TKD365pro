@@ -119,3 +119,5 @@ SELECT 'RLS_FIXTURE_PASSED: 13 identities + anonymous; rollback and view isolati
 
 -- Phase 12: actual proposed RPC on a synthetic schema, same private cluster.
 \ir pss-atomic-fixture.sql
+
+\ir competition-entry-rls-fixture.sql
