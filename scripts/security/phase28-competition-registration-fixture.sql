@@ -303,7 +303,7 @@ BEGIN
  EXCEPTION WHEN check_violation THEN v_rejected:=true;
  END;
  IF NOT v_rejected THEN RAISE EXCEPTION 'Category capacity exceeded'; END IF;
- IF (SELECT count(*) FROM phase28.entries)<>2 THEN RAISE EXCEPTION 'Cross-club row visibility leaked'; END IF;
+ IF (SELECT count(*) FROM phase28.entries)<>0 THEN RAISE EXCEPTION 'Athlete B can read another club\'s registration rows'; END IF;
  PERFORM set_config('phase28.actor','club-a-admin',true);
  IF (SELECT count(*) FROM phase28.entries WHERE athlete_id='athlete-b')<>0 THEN
    RAISE EXCEPTION 'Club A can read Club B entries';
