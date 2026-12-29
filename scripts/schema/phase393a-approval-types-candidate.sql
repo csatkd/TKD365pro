@@ -224,4 +224,44 @@ END $$;
 REVOKE ALL ON FUNCTION public.phase393a_transfer_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_transfer_guard BEFORE INSERT ON public.phase393a_transfer_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_transfer_guard();
 CREATE TRIGGER phase393a_transfer_immutable BEFORE UPDATE OR DELETE ON public.phase393a_transfer_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+
+-- A05.02.02-B: append-only administrative decisions; closed until actor scope is qualified.
+CREATE TABLE public.phase393a_transfer_decisions (
+ id uuid PRIMARY KEY,
+ request_id uuid NOT NULL REFERENCES public.phase393a_transfer_requests(id) ON DELETE RESTRICT,
+ step text NOT NULL CHECK(step IN ('origin_club','destination_club','origin_ligue','destination_ligue','federal')),
+ decision text NOT NULL CHECK(decision IN ('approve','reject')),
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE(request_id,step)
+);
+ALTER TABLE public.phase393a_transfer_decisions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_transfer_decisions FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_decision_immutable BEFORE UPDATE OR DELETE ON public.phase393a_transfer_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_decision_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r public.phase393a_transfer_requests%ROWTYPE; expected text; n integer;
+BEGIN
+ SELECT * INTO STRICT r FROM public.phase393a_transfer_requests WHERE id=NEW.request_id FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM public.phase393a_transfer_decisions WHERE request_id=r.id AND decision='reject') THEN RAISE EXCEPTION 'Transfer rejected' USING ERRCODE='23514'; END IF;
+ SELECT count(*) INTO n FROM public.phase393a_transfer_decisions WHERE request_id=r.id;
+ expected:=(ARRAY['origin_club','destination_club','origin_ligue','destination_ligue','federal'])[n+1];
+ IF NEW.step IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Invalid transfer transition' USING ERRCODE='23514'; END IF;
+ IF NEW.actor_id=r.requested_by THEN RAISE EXCEPTION 'Self review denied' USING ERRCODE='42501'; END IF;
+ IF NEW.step='federal' THEN
+  -- No verified actor-to-federation UUID binding yet: fail closed.
+  RAISE EXCEPTION 'Federal actor scope not qualified' USING ERRCODE='42501';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=NEW.actor_id AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND
+ ((NEW.step='origin_club' AND u.role::text='club' AND u.club_id::text=r.from_club_id::text)
+ OR (NEW.step='destination_club' AND u.role::text='club' AND u.club_id::text=r.to_club_id::text)
+ OR (NEW.step='origin_ligue' AND u.role::text='ligue' AND u.ligue_id::text=r.from_ligue_id::text)
+ OR (NEW.step='destination_ligue' AND u.role::text='ligue' AND u.ligue_id::text=r.to_ligue_id::text))) THEN
+ RAISE EXCEPTION 'Decision outside institutional scope' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_decision_guard BEFORE INSERT ON public.phase393a_transfer_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_decision_guard();
 COMMIT;
