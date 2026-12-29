@@ -331,4 +331,40 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_record_club_territory() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_record_club_territory AFTER INSERT OR UPDATE OF club_id,ligue_id,federation_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_record_club_territory();
+
+-- A05.02.03-B: closed territorial request ledger; no operational grants.
+CREATE TABLE public.phase393a_club_territory_requests (
+ id uuid PRIMARY KEY,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ origin_ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ destination_ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ evidence_sha256 text NOT NULL CHECK(evidence_sha256 ~ '^[0-9a-f]{64}$'),
+ requested_effective_date date NOT NULL,
+ requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(origin_ligue_id<>destination_ligue_id),
+ UNIQUE(club_id)
+);
+ALTER TABLE public.phase393a_club_territory_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_territory_requests FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_request_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_territory_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_club_request_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.requested_by IS DISTINCT FROM auth.uid() OR NOT EXISTS(
+ SELECT 1 FROM public.user_profiles u WHERE u.id=NEW.requested_by AND u.role::text='club' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.club_id::text=NEW.club_id::text
+ ) THEN RAISE EXCEPTION 'Club requester scope denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=NEW.destination_ligue_id JOIN public.federations f ON f.id=l.federation_id
+ WHERE c.id=NEW.club_id AND l.id=NEW.origin_ligue_id AND f.id=NEW.federation_id AND m.federation_id=f.id AND f.is_active IS TRUE AND c.status::text='actif' AND l.status::text='actif' AND m.status::text='actif' FOR UPDATE OF c FOR SHARE OF l,m,f;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Invalid club territory' USING ERRCODE='23514'; END IF;
+ IF NEW.requested_effective_date < CURRENT_DATE THEN RAISE EXCEPTION 'Past effective date' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_transfer_requests r WHERE NEW.club_id IN (r.from_club_id,r.to_club_id)
+ AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_effects e WHERE e.request_id=r.id)
+ AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_decisions d WHERE d.request_id=r.id AND d.decision='reject')) THEN
+ RAISE EXCEPTION 'Pending athlete transfer requires resolution' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_club_request_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_request_guard BEFORE INSERT ON public.phase393a_club_territory_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_club_request_guard();
 COMMIT;
