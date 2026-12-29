@@ -84,6 +84,14 @@ BEGIN
 
  IF NOT EXISTS(SELECT 1 FROM public.athletes WHERE id=a AND club_id=d AND license_no='P393-TA') OR (SELECT count(*) FROM public.phase393a_transfer_effects WHERE request_id=req)<>1 THEN RAISE EXCEPTION 'Transfer effect mismatch'; END IF;
  INSERT INTO public.phase393a_transfer_requests(id,athlete_id,from_club_id,to_club_id,from_ligue_id,to_ligue_id,federation_id,requested_by) VALUES(gen_random_uuid(),a,d,c,m,l,f,actors[6]);
+
+ IF (SELECT count(*) FROM public.phase393a_license_history WHERE athlete_id=a)<>1 THEN RAISE EXCEPTION 'Transfer changed license history'; END IF;
+ UPDATE public.athletes SET license_no='P393-TA-NEW' WHERE id=a;
+ UPDATE public.athletes SET license_no='P393-TA-NEW' WHERE id=a;
+ IF (SELECT count(*) FROM public.phase393a_license_history WHERE athlete_id=a)<>2 OR NOT EXISTS(SELECT 1 FROM public.phase393a_license_history WHERE athlete_id=a AND previous_license='P393-TA' AND observed_license='P393-TA-NEW') THEN RAISE EXCEPTION 'License history mismatch'; END IF;
+ BEGIN UPDATE public.phase393a_license_history SET observed_license='tampered' WHERE athlete_id=a; RAISE EXCEPTION 'License history rewritten'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN DELETE FROM public.phase393a_license_history WHERE athlete_id=a; RAISE EXCEPTION 'License history deleted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ IF has_table_privilege('authenticated','public.phase393a_license_history','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'License history exposed'; END IF;
  IF has_function_privilege('authenticated','public.phase393a_apply_transfer(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Direct execution exposed'; END IF;
 END $$;
 
