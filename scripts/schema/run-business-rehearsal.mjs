@@ -418,10 +418,10 @@ try{
  stage='phase392-probes';
  const base392=fixture('./phase391-probes.sql').split('SET ROLE authenticated;')[0];
  if(query(base392+fixture('./phase392-probes.sql'))!=='PHASE392_PROBES_PASSED')throw Error('Passport trust proof failed');
- for(const t of ['phase392_keys','phase392_cases','phase392_events','phase392_anchors','phase392_access','athlete_club_transfers','athlete_milestones'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ for(const t of ['phase392_keys','phase392_cases','phase392_events','phase392_anchors','phase392_access','athlete_club_transfers','athlete_milestones','belt_exam_sessions','belt_exam_candidates','belt_grading_rules'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
  stage='phase392-contracts';
  const m392=readMetadata(),l392=criticalLedger(staticContracts,m391,m392,catalog);
- if(m392.rls!==m392.tableCount||m392.tableCount!==m391.tableCount+7||l392.critical.remaining!==0||l392.critical.newlyVisibleColumns!==0)throw Error('Phase392 contract regression '+JSON.stringify({tables:m392.tableCount,rls:m392.rls,current:l392.current,critical:l392.critical}));
+ if(m392.rls!==m392.tableCount||m392.tableCount!==m391.tableCount+8||l392.critical.remaining!==0||l392.critical.newlyVisibleColumns!==0)throw Error('Phase392 contract regression '+JSON.stringify({tables:m392.tableCount,rls:m392.rls,current:l392.current,critical:l392.critical}));
  save('phase392-contract-ledger.json',{revision,...l392});
  phase392Summary={schema:1,revision,scope:'local-passport-trust-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m392.tableCount,rlsTables:m392.rls,columns:m392.columns,enums:m392.enums,baseline:l392.baseline,current:l392.current,critical:l392.critical,resolvedObjects:l392.resolvedObjects,resolvedOriginalColumns:l392.resolvedOriginalColumns,historyScope:'passed',keyLifecycle:'passed',archiveAnchor:'passed',consentBoundTransfer:'passed',mandateWithdrawal:'passed',correctionLedger:'passed'};
 

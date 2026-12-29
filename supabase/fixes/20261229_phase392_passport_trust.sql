@@ -32,6 +32,54 @@ DO $$ DECLARE n text; BEGIN
  END LOOP;
 END $$;
 
+-- Additional actual gaps confirmed against the Phase391 contract ledger.
+-- Exact historical shapes from 20260607180000 and 20260419200000, no sample data or historical RLS.
+DO $$ BEGIN
+ IF to_regtype('public.exam_session_status') IS NULL THEN CREATE TYPE public.exam_session_status AS ENUM ('planifié','en_cours','terminé','annulé'); END IF;
+ IF to_regtype('public.exam_candidate_status') IS NULL THEN CREATE TYPE public.exam_candidate_status AS ENUM ('invité','confirmé','absent','reçu','ajourné'); END IF;
+END $$;
+CREATE TABLE public.belt_exam_sessions(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, exam_date date NOT NULL, exam_time time, location text,
+ target_belt_id text NOT NULL, belt_category text NOT NULL DEFAULT 'couleur', age_category text NOT NULL DEFAULT 'tous',
+ min_age integer,max_age integer,max_candidates integer DEFAULT 30,status public.exam_session_status DEFAULT 'planifié',notes text,
+ created_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL,created_at timestamptz DEFAULT CURRENT_TIMESTAMP,updated_at timestamptz DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE public.belt_exam_candidates(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),session_id uuid NOT NULL REFERENCES public.belt_exam_sessions(id) ON DELETE CASCADE,
+ athlete_id uuid REFERENCES public.athletes(id) ON DELETE SET NULL,full_name text NOT NULL,email text,license_no text,club_name text,current_belt text,age integer,
+ invitation_sent boolean DEFAULT false,invitation_sent_at timestamptz,candidate_status public.exam_candidate_status DEFAULT 'invité',result_notes text,created_at timestamptz DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE public.belt_grading_rules(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),from_belt_id text NOT NULL,to_belt_id text NOT NULL,min_months integer NOT NULL DEFAULT 3,
+ min_years integer NOT NULL DEFAULT 0,min_age integer,max_age integer,requires_coach_approval boolean NOT NULL DEFAULT true,
+ requires_federation_approval boolean NOT NULL DEFAULT false,min_competitions integer,notes text DEFAULT '',is_active boolean NOT NULL DEFAULT true,
+ created_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL,updated_by uuid REFERENCES public.user_profiles(id) ON DELETE SET NULL,
+ created_at timestamptz DEFAULT CURRENT_TIMESTAMP,updated_at timestamptz DEFAULT CURRENT_TIMESTAMP,UNIQUE(from_belt_id,to_belt_id)
+);
+-- Source 20260812020000. The existing eligibility RPCs must qualify this metadata; never accept a direct fabricated timestamp.
+ALTER TABLE public.exam_session_candidates ADD COLUMN IF NOT EXISTS validated_at timestamptz;
+CREATE FUNCTION public.phase392_validation_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF current_user IN ('authenticated','anon') AND ((TG_OP='INSERT' AND NEW.validated_at IS NOT NULL) OR (TG_OP='UPDATE' AND NEW.validated_at IS DISTINCT FROM OLD.validated_at)) THEN RAISE EXCEPTION 'Use eligibility workflow' USING ERRCODE='42501'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER phase392_validation_guard BEFORE INSERT OR UPDATE ON public.exam_session_candidates FOR EACH ROW EXECUTE FUNCTION public.phase392_validation_guard();
+CREATE FUNCTION public.phase392_active_user() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$ SELECT public.phase391_active(auth.uid()) $$;
+CREATE FUNCTION public.phase392_exam_manager(p_creator uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT public.phase383_federal() OR EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=auth.uid() AND u.id=p_creator AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.role::text IN ('ligue','maitre'))
+$$;
+REVOKE ALL ON FUNCTION public.phase392_validation_guard(),public.phase392_active_user(),public.phase392_exam_manager(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.phase392_active_user(),public.phase392_exam_manager(uuid) TO authenticated;
+ALTER TABLE public.belt_exam_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.belt_exam_candidates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.belt_grading_rules ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.belt_exam_sessions,public.belt_exam_candidates,public.belt_grading_rules FROM PUBLIC,anon,authenticated,service_role;
+GRANT SELECT,INSERT,UPDATE,DELETE ON public.belt_exam_sessions,public.belt_exam_candidates,public.belt_grading_rules TO authenticated;
+CREATE POLICY phase392_schedule_scope ON public.belt_exam_sessions FOR ALL TO authenticated USING(public.phase392_exam_manager(created_by)) WITH CHECK(public.phase392_exam_manager(created_by) AND created_by=auth.uid());
+CREATE POLICY phase392_candidate_scope ON public.belt_exam_candidates FOR ALL TO authenticated USING(EXISTS(SELECT 1 FROM public.belt_exam_sessions s WHERE s.id=session_id)) WITH CHECK(EXISTS(SELECT 1 FROM public.belt_exam_sessions s WHERE s.id=session_id));
+CREATE POLICY phase392_rules_read ON public.belt_grading_rules FOR SELECT TO authenticated USING(public.phase392_active_user());
+CREATE POLICY phase392_rules_manage ON public.belt_grading_rules FOR ALL TO authenticated USING(public.phase39_staff()) WITH CHECK(public.phase39_staff());
+-- Legacy schedules are explicitly NOT a certified grade source (phase391_source uses exam_sessions).
 -- Exact version and current file existence, never a name/address match.
 CREATE OR REPLACE FUNCTION public.phase391_guard_valid(g public.phase391_guardians) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT g.valid_until>=CURRENT_DATE AND public.phase391_active(g.representative)

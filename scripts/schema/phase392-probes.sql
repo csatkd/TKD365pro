@@ -1,6 +1,8 @@
 -- Appended to the synthetic Phase391 setup transaction only.
 INSERT INTO public.ligues(id,name,code,status) VALUES('39200000-0000-0000-0000-000000000001','Synthetic league','P392','actif');
 UPDATE public.user_profiles SET ligue_id='39200000-0000-0000-0000-000000000001' WHERE id='39100000-0000-0000-0000-000000000006';
+INSERT INTO public.belt_exam_sessions(id,title,exam_date,target_belt_id,created_by) VALUES('39280000-0000-0000-0000-000000000001','Legacy synthetic',CURRENT_DATE,'bleue','39100000-0000-0000-0000-000000000001');
+INSERT INTO public.belt_exam_candidates(id,session_id,athlete_id,full_name,candidate_status) VALUES('39280000-0000-0000-0000-000000000002','39280000-0000-0000-0000-000000000001','39110000-0000-0000-0000-000000000001','Synthetic','reçu');
 INSERT INTO public.athlete_milestones(athlete_id,title,milestone_date) VALUES('39110000-0000-0000-0000-000000000001','Synthetic milestone',CURRENT_DATE);
 INSERT INTO public.athlete_club_transfers(athlete_id,to_club,transfer_date) VALUES('39110000-0000-0000-0000-000000000001','Synthetic club',CURRENT_DATE);
 SET ROLE authenticated;
@@ -12,6 +14,8 @@ DECLARE g uuid:='39240000-0000-0000-0000-000000000001'; c uuid:='39130000-0000-0
 BEGIN
  keyhash:=encode(sha256(der),'hex');spki:=encode(der,'base64');
  PERFORM set_config('fixture.uid',first_actor::text,true);
+ IF (SELECT count(*) FROM public.belt_exam_candidates)<>1 THEN RAISE EXCEPTION 'Federal schedule access'; END IF;
+ BEGIN PERFORM public.phase391_registry('propose',p_request=>gen_random_uuid(),p_candidate=>'39280000-0000-0000-0000-000000000002');RAISE EXCEPTION 'Legacy grade falsely certified';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  x:=public.phase391_registry('propose',p_request=>g,p_candidate=>c);digest:=x->>'fingerprint';
  INSERT INTO storage.objects(bucket_id,name) VALUES('federation-documents',path);
  INSERT INTO public.federation_documents(id,title,category,uploaded_by,file_path,related_entity,related_id) VALUES(proof,'Synthetic authority','document_federation',auth.uid(),path,'guardian_authority',a);
@@ -41,6 +45,7 @@ BEGIN
  PERFORM set_config('fixture.uid',other::text,true);
  BEGIN PERFORM public.phase392_registry('transfer_accept',p_id=>transfer_id,p_request=>gen_random_uuid());RAISE EXCEPTION 'Wrong recipient';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM set_config('fixture.uid',league::text,true);
+ IF (SELECT count(*) FROM public.belt_exam_candidates)<>0 THEN RAISE EXCEPTION 'Cross-schedule data leak';END IF;
  BEGIN PERFORM public.phase392_registry('transfer_read',p_id=>transfer_id);RAISE EXCEPTION 'Read before accept';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM public.phase392_registry('transfer_accept',p_id=>transfer_id,p_request=>gen_random_uuid());
  IF public.phase392_registry('transfer_read',p_id=>transfer_id)->'payload'->>'target_belt'<>'bleue' THEN RAISE EXCEPTION 'Transfer missing';END IF;
@@ -49,6 +54,7 @@ BEGIN
  PERFORM public.phase392_registry('mandate_withdraw',p_id=>h,p_request=>gen_random_uuid(),p_purpose=>'Synthetic withdrawal');
  BEGIN PERFORM public.phase392_history(a);RAISE EXCEPTION 'Revoked guardian still sees passport';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM set_config('fixture.uid',league::text,true);
+ IF (SELECT count(*) FROM public.belt_exam_candidates)<>0 THEN RAISE EXCEPTION 'Cross-schedule data leak';END IF;
  BEGIN PERFORM public.phase392_registry('transfer_read',p_id=>transfer_id);RAISE EXCEPTION 'Withdrawal not propagated';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM set_config('fixture.uid',first_actor::text,true);
  PERFORM public.phase392_registry('key_retire',p_request=>gen_random_uuid(),p_key=>keyhash,p_purpose=>'Rotation');
