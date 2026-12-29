@@ -16,6 +16,7 @@ DECLARE
   v_existing jsonb;
   v_payload jsonb;
   v_rows integer;
+  v_source public.pss_data_feeds.pss_source%TYPE;
 BEGIN
   -- Direct RPC invocation must obey the same current profile gate as the API.
   IF v_actor IS NULL OR NOT EXISTS (
@@ -33,6 +34,8 @@ BEGIN
      OR p_red_gam_jeom IS NULL OR p_red_gam_jeom < 0 OR p_blue_gam_jeom IS NULL OR p_blue_gam_jeom < 0
      OR p_time_remaining_secs < 0
   THEN RETURN jsonb_build_object('outcome','invalid'); END IF;
+  -- Supports both historical enum and text columns without altering the RPC signature.
+  v_source := p_source;
   -- The deployment preflight must establish a unique competition/tatami key.
   -- Lock the existing scoped row to serialize score events for this scoreboard.
   SELECT s.* INTO v_session FROM public.tatami_sessions s
@@ -67,7 +70,7 @@ BEGIN
     INSERT INTO public.pss_data_feeds
       (id,competition_id,tatami_number,match_id,round_number,pss_source,
        red_score,blue_score,red_gam_jeom,blue_gam_jeom,time_remaining_secs,is_active,raw_payload)
-    VALUES (p_event_id,p_competition_id,p_tatami_number,p_match_id,p_round_number,p_source,
+    VALUES (p_event_id,p_competition_id,p_tatami_number,p_match_id,p_round_number,v_source,
       p_red_score,p_blue_score,p_red_gam_jeom,p_blue_gam_jeom,p_time_remaining_secs,true,v_payload)
     ON CONFLICT (id) DO NOTHING RETURNING id INTO v_id;
     IF v_id IS NULL THEN RETURN jsonb_build_object('outcome','conflict'); END IF;

@@ -60,7 +60,7 @@ CREATE OR REPLACE FUNCTION public.save_poomsae_judge_panel(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_expected integer;
@@ -73,7 +73,14 @@ DECLARE
   v_discipline text;
   v_rule_snapshot jsonb;
 BEGIN
-  IF NOT public.can_manage_poomsae_judge_assignments() THEN
+  IF auth.uid() IS NULL OR NOT public.can_manage_poomsae_judge_assignments() OR NOT EXISTS (
+    SELECT 1 FROM public.user_profiles AS profile
+    JOIN public.competitions AS competition ON competition.id = p_competition_id
+    WHERE profile.id = auth.uid() AND profile.is_active IS TRUE
+      AND (profile.is_super_admin IS TRUE OR (profile.is_independent_organizer IS NOT TRUE
+        AND (profile.role::text = 'federation'
+          OR (profile.role::text = 'ligue' AND competition.created_by = profile.id))))
+  ) THEN
     RAISE EXCEPTION 'Seuls la Fédération, les ligues et les superadmins peuvent affecter les juges Poomsae'
       USING ERRCODE = '42501';
   END IF;
@@ -202,7 +209,7 @@ CREATE OR REPLACE FUNCTION public.save_poomsae_judge_panel(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY INVOKER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 BEGIN
   IF p_assignments IS NULL OR jsonb_typeof(p_assignments) IS DISTINCT FROM 'array' THEN
@@ -224,7 +231,7 @@ CREATE OR REPLACE FUNCTION public.refresh_poomsae_round_aggregate()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_registration_id uuid;

@@ -183,7 +183,7 @@ export async function POST(req: NextRequest) {
             type: 'schedule_change',
             title: `🔴 Inscriptions clôturées — ${compName}`,
             message: `Les inscriptions pour "${compName}" ont été automatiquement clôturées à la date limite. La phase de validation des dossiers peut commencer.`,
-            target_role: 'staff',
+            role_target: 'staff',
             competition_id: state.competition_id,
             is_read: false,
             created_at: new Date().toISOString(),

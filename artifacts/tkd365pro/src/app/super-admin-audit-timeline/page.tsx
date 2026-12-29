@@ -1,4 +1,5 @@
 'use client';
+import DocumentGovernanceOverview from '@/components/DocumentGovernanceOverview';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -199,6 +200,20 @@ export default function SuperAdminAuditTimelinePage() {
   const supabase = createClient();
   const { error: toastError, toasts, removeToast } = useToast();
 
+  const [docAudit, setDocAudit] = useState<{id:number; occurred_at:string; actor_id:string|null; operation:string; bucket:string|null; source_table:string|null; source_id:string|null}[] | null>(null);
+  const [docAuditBusy, setDocAuditBusy] = useState(false);
+  const [docAuditError, setDocAuditError] = useState(false);
+  const loadDocumentAudit = async () => {
+    if (!isSuperAdmin) return;
+    setDocAuditBusy(true); setDocAuditError(false);
+    try {
+      const {data,error}=await supabase.rpc('phase23_document_audit',{p_limit:100});
+      if (error || !Array.isArray(data)) throw Error('Journal indisponible');
+      setDocAudit(data);
+    } catch { setDocAudit(null); setDocAuditError(true); }
+    finally { setDocAuditBusy(false); }
+  };
+  useEffect(() => { if (!isSuperAdmin) setDocAudit(null); }, [isSuperAdmin]);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -311,6 +326,24 @@ export default function SuperAdminAuditTimelinePage() {
           </div>
         </div>
 
+        {isSuperAdmin && <section className="bg-white border border-navy-100 rounded-xl p-4 mb-6">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div><h2 className="font-700 text-navy-900">Traçabilité des pièces justificatives</h2>
+              <p className="text-xs text-navy-500">Autorisations, refus et modifications de dossiers (100 dernières traces).</p></div>
+            <button onClick={loadDocumentAudit} disabled={docAuditBusy} className="px-3 py-2 rounded-xl border border-navy-200 text-sm text-navy-700">{docAuditBusy ? 'Chargement…' : 'Consulter / actualiser'}</button>
+          </div>
+          {docAuditError && <p role="alert" className="text-sm text-red-600 mt-3">Journal documentaire indisponible.</p>}
+          {docAudit && <div className="overflow-x-auto mt-3">
+            {docAudit.length === 0 ? <p className="text-sm text-navy-500">Aucune trace disponible.</p> :
+            <table className="w-full text-xs text-left"><thead><tr className="text-navy-500"><th className="py-2">Date / UTC</th><th>Action</th><th>Origine</th><th>Identifiant acteur</th></tr></thead>
+              <tbody>{docAudit.map(r=><tr key={r.id} className="border-t border-navy-100">
+                <td className="py-2 whitespace-nowrap">{new Date(r.occurred_at).toLocaleString('fr-FR',{timeZone:'UTC'})}</td>
+                <td>{({access_granted:'Accès autorisé',access_denied:'Accès refusé',delete_requested:'Suppression demandée',insert:'Création',update:'Modification',delete:'Suppression'} as Record<string,string>)[r.operation] || r.operation}</td>
+                <td>{r.bucket || r.source_table || '—'}</td><td className="font-mono">{r.actor_id || 'Système'}</td>
+              </tr>)}</tbody></table>}
+          </div>}
+        </section>}
+        {isSuperAdmin && <DocumentGovernanceOverview/>}
         {/* Stats row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           {[

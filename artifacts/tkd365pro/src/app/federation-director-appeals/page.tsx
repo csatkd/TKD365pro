@@ -1,4 +1,5 @@
 'use client';
+import { applyAppeal, uploadAppealAttachment, removeAppealAttachment, openAppealAttachment } from '@/lib/phase384-appeals';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -98,6 +99,8 @@ interface Dispute {
   director_rationale?: string | null;
   director_decided_by?: string | null;
   director_decided_at?: string | null;
+  phase384_correction_pending?: boolean;
+  phase385_submitter_notified_at?: string | null;
   parties_notified?: boolean | null;
   parties_notified_at?: string | null;
   formal_appeal_submitted_at?: string | null;
@@ -295,26 +298,6 @@ export default function FederationDirectorAppealsPage() {
   }, [selectedDispute?.id, fetchTimeline]);
 
   // ── Insert timeline event ───────────────────────────────────────────────────
-  const insertTimelineEvent = async (
-    disputeId: string,
-    competitionId: string | null,
-    eventType: TimelineEventType,
-    label: string,
-    detail?: string,
-    metadata?: Record<string, unknown>
-  ) => {
-    await supabase.from('formal_appeal_timeline_events').insert({
-      dispute_id: disputeId,
-      competition_id: competitionId,
-      event_type: eventType,
-      event_label: label,
-      event_detail: detail || null,
-      actor_id: user?.id || null,
-      actor_name: user?.email || null,
-      metadata: metadata || {},
-    });
-  };
-
   // ── Open panel ──────────────────────────────────────────────────────────────
   const openPanel = (dispute: Dispute) => {
     setSelectedDispute(dispute);
@@ -335,310 +318,75 @@ export default function FederationDirectorAppealsPage() {
   };
 
   // ── Upload evidence file ────────────────────────────────────────────────────
+  const refreshClaim = (row: Dispute) => {
+    setSelectedDispute(row); setDisputes(prev => prev.map(d => d.id === row.id ? row : d)); void fetchTimeline(row.id);
+  };
   const handleEvidenceUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!selectedDispute || !e.target.files?.length) return;
-    const file = e.target.files[0];
-    if (file.size > 20 * 1024 * 1024) {
-      addToast({ type: 'error', message: 'Fichier trop volumineux (max 20 Mo).' });
-      return;
-    }
+    const file = e.target.files?.[0]; if (!selectedDispute || !file) return;
     setUploading(true);
-    try {
-      const ext = file.name.split('.').pop();
-      const path = `appeals/${selectedDispute.id}/${Date.now()}_${file.name}`;
-      const { error: uploadErr } = await supabase.storage
-        .from('federation-documents')
-        .upload(path, file, { upsert: false });
-      if (uploadErr) throw uploadErr;
-
-      const newFile: EvidenceFile = {
-        path,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        uploaded_at: new Date().toISOString(),
-      };
-
-      const existing: EvidenceFile[] = selectedDispute.appeal_evidence_files || [];
-      const updated = [...existing, newFile];
-
-      const { error: updateErr } = await supabase
-        .from('competition_protests')
-        .update({ appeal_evidence_files: updated, updated_at: new Date().toISOString() })
-        .eq('id', selectedDispute.id);
-      if (updateErr) throw updateErr;
-
-      await insertTimelineEvent(
-        selectedDispute.id,
-        selectedDispute.competition_id,
-        'evidence_uploaded',
-        `Preuve ajoutée : ${file.name}`,
-        `Taille : ${formatBytes(file.size)} — Type : ${file.type}`,
-        { file_name: file.name, file_size: file.size }
-      );
-
-      setSelectedDispute(prev => prev ? { ...prev, appeal_evidence_files: updated } : prev);
-      setDisputes(prev => prev.map(d => d.id === selectedDispute.id ? { ...d, appeal_evidence_files: updated } : d));
-      await fetchTimeline(selectedDispute.id);
-      addToast({ type: 'success', message: `Preuve "${file.name}" ajoutée avec succès.` });
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors du téléversement.' });
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
+    try { refreshClaim(await uploadAppealAttachment(supabase, selectedDispute, file)); addToast({ type: 'success', message: 'Preuve scellée.' }); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Preuve non confirmée.' }); }
+    finally { setUploading(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
   };
-
-  // ── Remove evidence file ────────────────────────────────────────────────────
-  const removeEvidenceFile = async (filePath: string, fileName: string) => {
+  const removeEvidenceFile = async (path: string, _name: string) => {
+    if (!selectedDispute) return; setSaving(true);
+    try { refreshClaim(await removeAppealAttachment(supabase, selectedDispute, path)); addToast({ type: 'success', message: 'Accès retiré ; preuve conservée pour audit.' }); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Retrait non confirmé.' }); }
+    finally { setSaving(false); }
+  };
+  const downloadEvidenceFile = async (path: string, _name: string) => {
     if (!selectedDispute) return;
-    setSaving(true);
-    try {
-      await supabase.storage.from('federation-documents').remove([filePath]);
-      const updated = (selectedDispute.appeal_evidence_files || []).filter(f => f.path !== filePath);
-      const { error } = await supabase
-        .from('competition_protests')
-        .update({ appeal_evidence_files: updated, updated_at: new Date().toISOString() })
-        .eq('id', selectedDispute.id);
-      if (error) throw error;
-
-      await insertTimelineEvent(
-        selectedDispute.id,
-        selectedDispute.competition_id,
-        'evidence_removed',
-        `Preuve supprimée : ${fileName}`,
-        undefined,
-        { file_name: fileName }
-      );
-
-      setSelectedDispute(prev => prev ? { ...prev, appeal_evidence_files: updated } : prev);
-      setDisputes(prev => prev.map(d => d.id === selectedDispute.id ? { ...d, appeal_evidence_files: updated } : d));
-      await fetchTimeline(selectedDispute.id);
-      addToast({ type: 'success', message: `Preuve "${fileName}" supprimée.` });
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de la suppression.' });
-    } finally {
-      setSaving(false);
-    }
+    try { await openAppealAttachment(supabase, selectedDispute, path); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Accès refusé.' }); }
   };
-
-  // ── Download evidence file ──────────────────────────────────────────────────
-  const downloadEvidenceFile = async (filePath: string, fileName: string) => {
-    const { data, error } = await supabase.storage
-      .from('federation-documents')
-      .createSignedUrl(filePath, 300);
-    if (error || !data?.signedUrl) {
-      addToast({ type: 'error', message: 'Impossible de générer le lien de téléchargement.' });
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = data.signedUrl;
-    a.download = fileName;
-    a.target = '_blank';
-    a.click();
-  };
-
-  // ── Add note ────────────────────────────────────────────────────────────────
   const addNote = async () => {
-    if (!selectedDispute || !noteText.trim()) return;
-    setSaving(true);
-    try {
-      await insertTimelineEvent(
-        selectedDispute.id,
-        selectedDispute.competition_id,
-        'note_added',
-        'Note ajoutée',
-        noteText.trim()
-      );
-      await fetchTimeline(selectedDispute.id);
-      setNoteText('');
-      addToast({ type: 'success', message: 'Note ajoutée à la timeline.' });
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur.' });
-    } finally {
-      setSaving(false);
-    }
+    if (!selectedDispute || !noteText.trim()) return; setSaving(true);
+    try { refreshClaim(await applyAppeal(supabase, selectedDispute, 'note', { reason: noteText })); setNoteText(''); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Note non confirmée.' }); }
+    finally { setSaving(false); }
   };
-
-  // ── Schedule hearing ────────────────────────────────────────────────────────
   const scheduleHearing = async () => {
-    if (!selectedDispute || !form.hearing_date) return;
-    setSaving(true);
-    try {
-      const { error } = await supabase
-        .from('competition_protests')
-        .update({ appeal_hearing_date: form.hearing_date, updated_at: new Date().toISOString() })
-        .eq('id', selectedDispute.id);
-      if (error) throw error;
-
-      await insertTimelineEvent(
-        selectedDispute.id,
-        selectedDispute.competition_id,
-        'hearing_scheduled',
-        `Audience planifiée`,
-        `Date : ${new Date(form.hearing_date).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}`,
-        { hearing_date: form.hearing_date }
-      );
-
-      setSelectedDispute(prev => prev ? { ...prev, appeal_hearing_date: form.hearing_date } : prev);
-      setDisputes(prev => prev.map(d => d.id === selectedDispute.id ? { ...d, appeal_hearing_date: form.hearing_date } : d));
-      await fetchTimeline(selectedDispute.id);
-      setForm(f => ({ ...f, hearing_date: '' }));
-      addToast({ type: 'success', message: 'Audience planifiée avec succès.' });
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur.' });
-    } finally {
-      setSaving(false);
-    }
+    if (!selectedDispute || !form.hearing_date) return; setSaving(true);
+    try { refreshClaim(await applyAppeal(supabase, selectedDispute, 'hearing', { hearing_date: new Date(form.hearing_date).toISOString() })); setForm(f => ({ ...f, hearing_date: '' })); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Audience non confirmée.' }); }
+    finally { setSaving(false); }
   };
-
-  // ── Submit final decision ───────────────────────────────────────────────────
   const submitDecision = async () => {
-    if (!selectedDispute || !form.decision || !form.rationale.trim()) {
-      addToast({ type: 'error', message: 'Veuillez choisir une décision finale et rédiger une justification.' });
-      return;
-    }
-    setSaving(true);
+    if (!selectedDispute || !form.decision || !form.rationale.trim()) return; setSaving(true);
     try {
-      const newStatus: DisputeStatus = form.decision === 'upheld' ? 'resolved' : 'rejected';
-
-      // Snapshot bracket state if linked
-      let bracketSnapshot: Record<string, unknown> = {};
-      if (linkedBracketMatch) {
-        bracketSnapshot = {
-          match_id: linkedBracketMatch.id,
-          category_name: linkedBracketMatch.category_name,
-          red_athlete: linkedBracketMatch.red_athlete,
-          blue_athlete: linkedBracketMatch.blue_athlete,
-          winner_before: linkedBracketMatch.winner,
-          status_before: linkedBracketMatch.status,
-          round_number: linkedBracketMatch.round_number,
-          snapshot_at: new Date().toISOString(),
-        };
-      }
-
-      const { error: disputeErr } = await supabase
-        .from('competition_protests')
-        .update({
-          status: newStatus,
-          director_decision: form.decision,
-          director_rationale: form.rationale,
-          director_decided_by: user?.id,
-          director_decided_at: new Date().toISOString(),
-          resolution_notes: form.rationale,
-          resolved_by: user?.id,
-          resolved_at: new Date().toISOString(),
-          appeal_outcome_binding: form.mark_binding,
-          bracket_state_snapshot: Object.keys(bracketSnapshot).length > 0 ? bracketSnapshot : null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', selectedDispute.id);
-      if (disputeErr) throw disputeErr;
-
-      // Update match score if requested
-      if (form.update_score && linkedScore && form.decision === 'upheld') {
-        const scoreUpdate: Record<string, unknown> = { last_updated: new Date().toISOString() };
-        if (form.new_red_score !== '') scoreUpdate.red_total_score = parseInt(form.new_red_score);
-        if (form.new_blue_score !== '') scoreUpdate.blue_total_score = parseInt(form.new_blue_score);
-        if (form.new_winner) scoreUpdate.winner = form.new_winner;
-        const { error: scoreErr } = await supabase
-          .from('match_score_summary')
-          .update(scoreUpdate)
-          .eq('id', linkedScore.id);
-        if (scoreErr) throw scoreErr;
-      }
-
-      // Update bracket match winner if applicable
-      if (form.update_score && linkedBracketMatch && form.new_winner && form.decision === 'upheld') {
-        await supabase
-          .from('bracket_matches')
-          .update({ winner_name: form.new_winner, updated_at: new Date().toISOString() })
-          .eq('id', linkedBracketMatch.id);
-
-        await insertTimelineEvent(
-          selectedDispute.id,
-          selectedDispute.competition_id,
-          'bracket_updated',
-          `Bracket mis à jour — Nouveau vainqueur : ${form.new_winner === 'red' ? 'Rouge' : form.new_winner === 'blue' ? 'Bleu' : 'Match nul'}`,
-          `Match ID : ${linkedBracketMatch.id} — Catégorie : ${linkedBracketMatch.category_name || '—'}`,
-          { bracket_match_id: linkedBracketMatch.id, new_winner: form.new_winner }
-        );
-      }
-
-      await insertTimelineEvent(
-        selectedDispute.id,
-        selectedDispute.competition_id,
-        'decision_rendered',
-        `Décision finale : ${finalDecisionConfig[form.decision].label}`,
-        form.rationale,
-        { decision: form.decision, binding: form.mark_binding }
-      );
-
-      await fetchTimeline(selectedDispute.id);
-      addToast({ type: 'success', message: `Décision finale enregistrée : ${finalDecisionConfig[form.decision].label}${form.mark_binding ? ' (Contraignante)' : ''}` });
-      fetchDisputes();
-      closePanel();
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de la décision.' });
-    } finally {
-      setSaving(false);
-    }
+      const row = await applyAppeal(supabase, selectedDispute, 'decide', { decision: form.decision, reason: form.rationale, correction: { red: form.new_red_score, blue: form.new_blue_score, winner: form.new_winner, binding: form.mark_binding } });
+      addToast({ type: 'success', message: row.phase384_correction_pending ? 'Décision enregistrée ; correction sportive à réconcilier avant publication.' : 'Décision enregistrée.' });
+      fetchDisputes(); closePanel();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Décision non confirmée.' }); }
+    finally { setSaving(false); }
   };
-
-  // ── Notify all parties ──────────────────────────────────────────────────────
-  const notifyParties = async (dispute: Dispute) => {
-    if (!dispute.director_decision) {
-      addToast({ type: 'error', message: 'Aucune décision finale enregistrée pour ce litige.' });
-      return;
-    }
+  const reconcileClaim = async (dispute: Dispute) => {
+    if (!dispute.competition_id || saving) return;
     setSaving(true);
     try {
-      const decisionLabel = finalDecisionConfig[dispute.director_decision].label;
-      const bindingNote = dispute.appeal_outcome_binding ? ' Cette décision est contraignante et définitive.' : '';
-      const notifMessage = `Décision finale sur votre appel (${protestTypeLabels[dispute.protest_type]}) concernant ${dispute.athlete_name || 'un athlète'} : ${decisionLabel}.${bindingNote} ${dispute.director_rationale || ''}`;
-
-      await supabase.from('notifications').insert({
-        type: 'score_dispute',
-        title: `Décision Finale — Appel Formel`,
-        message: notifMessage,
-        role_target: 'coach',
-        metadata: { dispute_id: dispute.id, director_decision: dispute.director_decision, binding: dispute.appeal_outcome_binding },
-        is_read: false,
-        created_at: new Date().toISOString(),
-      });
-
-      await supabase.from('notifications').insert({
-        type: 'score_dispute',
-        title: `Décision Finale — Appel Résolu par Directeur`,
-        message: notifMessage,
-        role_target: 'federation',
-        metadata: { dispute_id: dispute.id, director_decision: dispute.director_decision, binding: dispute.appeal_outcome_binding },
-        is_read: false,
-        created_at: new Date().toISOString(),
-      });
-
-      const { error } = await supabase
-        .from('competition_protests')
-        .update({ parties_notified: true, parties_notified_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-        .eq('id', dispute.id);
-      if (error) throw error;
-
-      await insertTimelineEvent(
-        dispute.id,
-        dispute.competition_id,
-        'parties_notified',
-        'Toutes les parties notifiées',
-        `Décision : ${decisionLabel}${dispute.appeal_outcome_binding ? ' (Contraignante)' : ''}`,
-        { decision: dispute.director_decision }
-      );
-
-      addToast({ type: 'success', message: 'Toutes les parties ont été notifiées de la décision finale.' });
+      const args = { p_competition: dispute.competition_id, p_appeal: dispute.id, p_expected: dispute.updated_at };
+      const { data: preview, error } = await supabase.rpc('phase385_reconcile', { p_competition: args.p_competition, p_appeal: args.p_appeal, p_expected: args.p_expected, p_operation: 'preview', p_hash: null });
+      if (error || preview?.status !== 'preview' || preview?.id !== dispute.id || typeof preview?.hash !== 'string') throw new Error(error?.message || 'Aperçu de correction non confirmé.');
+      if (!window.confirm(`Correction vérifiée : ${preview.old_red}–${preview.old_blue} → ${preview.new_red}–${preview.new_blue}. Appliquer la décision et sceller les sources ?`)) return;
+      const { data, error: applyError } = await supabase.rpc('phase385_reconcile', { p_competition: args.p_competition, p_appeal: args.p_appeal, p_expected: args.p_expected, p_operation: 'apply', p_hash: preview.hash });
+      if (applyError || data?.status !== 'applied' || data?.id !== dispute.id || !data?.row || data.row.phase384_correction_pending !== false) throw new Error(applyError?.message || 'Correction non confirmée. Actualisez avant de réessayer.');
+      refreshClaim(data.row);
+      addToast({ type: 'success', message: 'Correction sportive appliquée ; résultat à revalider avant publication.' });
       fetchDisputes();
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de la notification.' });
-    } finally {
-      setSaving(false);
-    }
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Correction non confirmée.' }); }
+    finally { setSaving(false); }
+  };
+  const notifyParties = async (dispute: Dispute) => {
+    if (!dispute.competition_id || saving) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.rpc('phase385_notify_claim', { p_competition: dispute.competition_id, p_appeal: dispute.id });
+      if (error || data?.status !== 'applied' || data?.id !== dispute.id || !data?.row?.phase385_submitter_notified_at) throw new Error(error?.message || 'Notification non confirmée.');
+      if (selectedDispute?.id === dispute.id) refreshClaim(data.row);
+      addToast({ type: 'success', message: 'Notification individuelle du déposant enregistrée.' });
+      fetchDisputes();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Notification non confirmée.' }); }
+    finally { setSaving(false); }
   };
 
   // ── Filter ──────────────────────────────────────────────────────────────────
@@ -839,7 +587,7 @@ export default function FederationDirectorAppealsPage() {
                               {evidenceCount} preuve{evidenceCount > 1 ? 's' : ''}
                             </span>
                           )}
-                          {dispute.parties_notified && (
+                          {(dispute.parties_notified || dispute.phase385_submitter_notified_at) && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
                               <Bell className="w-3 h-3" />
                               Notifié
@@ -909,14 +657,17 @@ export default function FederationDirectorAppealsPage() {
                               <FileText className="w-4 h-4" />
                               Voir détails
                             </button>
-                            {!dispute.parties_notified && (
+                            {dispute.phase384_correction_pending && (
+                              <button disabled={saving} onClick={() => reconcileClaim(dispute)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"><Shield className="w-4 h-4" /> Réconcilier</button>
+                            )}
+                            {!dispute.phase384_correction_pending && !dispute.phase385_submitter_notified_at && (
                               <button
                                 onClick={() => notifyParties(dispute)}
                                 disabled={saving}
                                 className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 transition-colors shadow-sm"
                               >
                                 <Send className="w-4 h-4" />
-                                Notifier parties
+                                Notifier le déposant
                               </button>
                             )}
                           </>
@@ -1558,22 +1309,27 @@ export default function FederationDirectorAppealsPage() {
               </div>
             )}
 
-            {panelTab === 'decision' && selectedDispute.director_decision && !selectedDispute.parties_notified && (
+            {panelTab === 'decision' && selectedDispute.director_decision && selectedDispute.phase384_correction_pending && (
               <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3">
                 <button onClick={closePanel} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
                   Fermer
                 </button>
                 <button
-                  onClick={() => { notifyParties(selectedDispute); closePanel(); }}
+                  onClick={() => reconcileClaim(selectedDispute)}
                   disabled={saving}
                   className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-50 transition-colors shadow-sm"
                 >
                   {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Notifier toutes les parties
+                  Réconcilier la correction
                 </button>
               </div>
             )}
 
+            {panelTab === 'decision' && selectedDispute.director_decision && !selectedDispute.phase384_correction_pending && !selectedDispute.phase385_submitter_notified_at && (
+              <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3">
+                <button disabled={saving} onClick={() => notifyParties(selectedDispute)} className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-50"><Send className="w-4 h-4" /> Notifier le déposant</button>
+              </div>
+            )}
             {(panelTab !== 'decision') && (
               <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
                 <p className="text-xs text-slate-400">

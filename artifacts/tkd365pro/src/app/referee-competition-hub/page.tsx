@@ -380,8 +380,12 @@ export default function RefereeCompetitionHubPage() {
     setUpdatingId(id);
     const updateData: Record<string, unknown> = { assignment_status: newStatus };
     if (newStatus === 'confirmed') updateData.confirmed_at = new Date().toISOString();
-    const { error } = await supabase.from('referee_assignments').update(updateData).eq('id', id);
-    if (error) toastError('Erreur lors de la mise à jour');
+    const { data, error } = await supabase.from('referee_assignments').update(updateData)
+      .eq('id', id).eq('assignment_status', 'pending').select('id').maybeSingle();
+    if (error || !data) {
+      toastError('Désignation inaccessible ou déjà modifiée. Actualisation nécessaire.');
+      await fetchAssignments();
+    }
     else {
       toastSuccess(newStatus === 'confirmed' ? 'Désignation confirmée ✓' : 'Désignation refusée');
       await fetchAssignments();

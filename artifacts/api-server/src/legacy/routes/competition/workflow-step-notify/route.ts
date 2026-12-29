@@ -141,7 +141,7 @@ const MEDAL_LABELS: Record<string, string> = {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { competition_id, competition_name, step, triggered_by } = body as {
+    const { competition_id, step } = body as {
       competition_id: string;
       competition_name: string;
       step: WorkflowStep;
@@ -158,6 +158,14 @@ export async function POST(req: NextRequest) {
     if (!stepConfig) {
       return NextResponse.json({ success: false, error: `Unknown step: ${step}` }, { status: 400 });
     }
+
+    const { data: actor, error: actorError } = await supabase.auth.getUser();
+    const { data: scope, error: scopeError } = await supabase.rpc('phase374_official_manager', { p_competition: competition_id });
+    if (actorError || !actor?.user || scopeError || scope !== true) return NextResponse.json({ success: false, error: 'Autorité compétition requise.' }, { status: 403 });
+    const { data: competition, error: competitionError } = await supabase.from('competitions').select('name,published').eq('id', competition_id).maybeSingle();
+    if (competitionError || !competition?.name) return NextResponse.json({ success: false, error: 'Compétition non vérifiée.' }, { status: 503 });
+    const competition_name = competition.name;
+    const triggered_by = actor.user.id;
 
     if (step === 'results') {
       const { data: workflowState, error: workflowError } = await supabase
@@ -183,13 +191,10 @@ export async function POST(req: NextRequest) {
     }
 
     // ── Fetch enrolled athletes with emails for this competition ──────────────
-    const { data: enrollments } = await supabase
-      .from('event_registrations')
-      .select('user_id, athlete_name, athlete_email')
-      .eq('competition_id', competition_id)
-      .not('user_id', 'is', null);
+    const { data: enrollments, error: enrollmentError } = await supabase.rpc('phase376_workflow_recipients', { p_competition: competition_id });
 
-    const enrolled = enrollments ?? [];
+    if (enrollmentError) return NextResponse.json({ success: false, error: 'Inscriptions non vérifiées.' }, { status: 503 });
+    const enrolled = [...new Map((enrollments ?? []).map(e => [e.user_id,e])).values()];
 
     // ── Fetch athlete profiles to get emails if not in registrations ──────────
     const athleteUserIds = enrolled.map((e) => e.user_id).filter(Boolean);
@@ -251,12 +256,12 @@ export async function POST(req: NextRequest) {
               body: stepConfig.emailBody(competition_name),
               details: stepConfig.details(competition_name),
               recipientEmail,
-              recipientName: e.athlete_name ?? 'Athlète',
+              recipientName: e.full_name ?? 'Athlète',
               ctaLabel: stepConfig.ctaLabel,
               ctaUrl: getSiteUrl(stepConfig.ctaUrl),
             },
           })
-          .then(() => { emailsSentCount++; })
+          .then(({ error }) => { if (error) throw error; emailsSentCount++; })
           .catch((err: unknown) => {
             emailsFailedCount++;
             console.warn('[workflow-step-notify] Email send failed:', err);
@@ -375,10 +380,14 @@ export async function POST(req: NextRequest) {
           clubManagers = managers ?? [];
       }
     } else {
-      const { data: managers, error: managersError } = await supabase
-        .from('user_profiles')
-        .select('id, club_id, email, full_name')
-        .eq('role', 'club');
+      const { data: registeredClubs, error: registeredClubError } = await supabase.from('club_competition_registrants').select('club_id').eq('competition_id', competition_id).eq('reg_status', 'soumis');
+      if (registeredClubError) return NextResponse.json({ success: false, error: 'Clubs inscrits non vérifiés.' }, { status: 503 });
+      const scopedClubIds = [...new Set([...(registeredClubs ?? []).map(r => r.club_id), ...enrolled.map(r => r.club_id)].filter(Boolean))];
+      const { data: federal, error: federalError } = await supabase.rpc('phase375_federal_actor');
+      if (federalError) return NextResponse.json({ success: false, error: 'Autorité fédérale non vérifiée.' }, { status: 503 });
+      const query = supabase.from('user_profiles').select('id, club_id, email, full_name').eq('role', 'club').eq('is_active', true);
+      const broadcast = step === 'enrollment' && competition.published === true && federal === true;
+      const { data: managers, error: managersError } = broadcast ? await query : scopedClubIds.length ? await query.in('club_id', scopedClubIds) : { data: [], error: null };
 
       if (managersError) {
         return NextResponse.json(

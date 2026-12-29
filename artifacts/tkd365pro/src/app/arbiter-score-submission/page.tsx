@@ -1184,16 +1184,11 @@ export default function ArbiterScoreSubmissionPage() {
   const filteredSlots = selectedTatami !== '' ? tatamiSlots.filter(s => s.tatami_number === selectedTatami) : tatamiSlots;
 
   const persistKyorugiSlotScore = async (slot: TatamiSlot, state: KyorugiState, submittedAt: string) => {
-    const { data: existingValidation, error: validationLookupError } = await supabase
-      .from('match_result_validations')
-      .select('id, validation_status')
-      .eq('match_score_id', slot.id)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (validationLookupError) throw validationLookupError;
-    if (existingValidation) {
-      throw new SlotScoreConflictError('Ce score a déjà été transmis à la validation. La valeur validée n’a pas été modifiée.');
+    const { data: scoreLocked, error: validationLookupError } = await supabase.rpc('phase383_slot_score_locked', {
+      p_competition: slot.competition_id, p_slot: slot.id,
+    });
+    if (validationLookupError || scoreLocked !== false) {
+      throw new SlotScoreConflictError('Le score est déjà soumis à validation ou son état ne peut pas être vérifié. Le brouillon local reste conservé.');
     }
 
     const { data: currentSlot, error: slotLookupError } = await supabase

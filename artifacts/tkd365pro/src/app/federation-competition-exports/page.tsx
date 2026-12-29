@@ -8,6 +8,7 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPermissions } from '@/lib/rolePermissions';
 import { runGuardedExport } from '@/lib/exportGuard';
+import {resolvePublishedRows} from '../public-competition-results/publishedVersions';
 import { downloadCSV, rowsToCSV } from '@/lib/csv';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import { openPrintWindow, PRINT_BLOCKED_MESSAGE } from '@/lib/printWindow';
@@ -325,11 +326,11 @@ export default function FederationCompetitionExportsPage() {
         .limit(500),
       supabase
         .from('competition_final_results')
-        .select('athlete_name, athlete_club, category_name, final_rank, created_at')
+        .select('id, athlete_name, athlete_club, category_name, final_rank, medal, created_at')
         .eq('competition_id', selectedCompetition)
         .order('final_rank', { ascending: true })
         .limit(500),
-    ]).then(([rosterRes, payRes, partRes]) => {
+    ]).then(async ([rosterRes, payRes, partRes]) => {
       if (cancelled) return;
       const errors: Partial<Record<TabId, boolean>> = {};
 
@@ -372,12 +373,16 @@ export default function FederationCompetitionExportsPage() {
         );
       }
 
-      if (partRes.error) {
+      let effectiveRows:any[]=[];
+      let versionFailed=false;
+      if(!partRes.error){try{effectiveRows=await resolvePublishedRows(supabase,selectedCompetition,partRes.data??[],true);}catch{versionFailed=true;}}
+      if(cancelled)return;
+      if (partRes.error||versionFailed) {
         errors.participation = true;
         setParticipationData(null);
       } else {
         setParticipationData(
-          (partRes.data ?? []).map((p: any) => {
+          effectiveRows.map((p: any) => {
             const rank = p.final_rank as number | null;
             return {
               'Athlète': p.athlete_name ?? '',

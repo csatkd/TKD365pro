@@ -66,6 +66,8 @@ interface DirectorApproval {
   published_at?: string;
   published_by?: string;
   review_started_at?: string;
+  updated_at?: string;
+  phase383_reviewer?: string;
 }
 
 // ─── Config ───────────────────────────────────────────────────────────────────
@@ -120,12 +122,6 @@ function computeClubStandings(results: FinalResult[]): ClubStanding[] {
   return Object.values(map).sort((a, b) => b.total_points - a.total_points || b.gold - a.gold).map((c, i) => ({ ...c, rank: i + 1 }));
 }
 
-function generateSignatureHash(competitionId: string, userId: string): string {
-  const ts = Date.now().toString(36).toUpperCase();
-  const base = `DIR-${competitionId.slice(0, 8).toUpperCase()}-${userId.slice(0, 6).toUpperCase()}-${ts}`;
-  return base;
-}
-
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function DisciplineTag({ discipline }: { discipline: string }) {
@@ -150,7 +146,7 @@ function StatusBadge({ status }: { status: ApprovalStatus }) {
 
 const STEPS = [
   { id: 1, label: 'Révision des scores', icon: <Eye size={16} />, status: 'under_review' as ApprovalStatus },
-  { id: 2, label: 'Signature numérique', icon: <PenLine size={16} />, status: 'signed' as ApprovalStatus },
+  { id: 2, label: 'Attestation serveur', icon: <PenLine size={16} />, status: 'signed' as ApprovalStatus },
   { id: 3, label: 'Publication officielle', icon: <Globe size={16} />, status: 'published' as ApprovalStatus },
 ];
 
@@ -303,90 +299,38 @@ export default function DirectorResultsApprovalPage() {
     setRequestedSelectionApplied(true);
   }, [competitions, requestedSelectionApplied, loadCompetitionData]);
 
-  // Start review
-  const handleStartReview = async () => {
-    if (!selectedComp || !currentUserId) return;
+  const applyDirectorDecision = async (operation: 'review' | 'sign' | 'reject') => {
+    if (!selectedComp || !currentUserId || (approval?.id && approval.competition_id !== selectedComp.id)) return;
     setLoading(true);
     try {
-      const payload = {
-        competition_id: selectedComp.id,
-        approval_status: 'under_review' as ApprovalStatus,
-        director_notes: directorNotes,
-        review_started_at: new Date().toISOString(),
-        signed_by: currentUserId,
-      };
-      const { data, error } = approval?.id
-        ? await supabase.from('director_results_approvals').update(payload).eq('id', approval.id).select().single()
-        : await supabase.from('director_results_approvals').insert(payload).select().single();
-      if (error) throw error;
-      setApproval(data);
-      showToast('Révision démarrée — examinez les scores avant de signer', 'success');
-      setActiveTab('scores');
-    } catch (err: any) {
-      showToast(err.message || 'Erreur lors du démarrage de la révision', 'error');
-    } finally {
-      setLoading(false);
-    }
+      const id = approval?.id || crypto.randomUUID();
+      const { data, error } = await supabase.rpc('phase383_director_review', {
+        p_competition: selectedComp.id, p_id: id, p_expected: approval?.updated_at ?? null,
+        p_operation: operation, p_notes: directorNotes,
+      });
+      if (error || data?.status !== 'applied' || data.id !== id || data.row?.id !== id || data.row?.competition_id !== selectedComp.id) throw new Error('Décision non confirmée. Rechargez les résultats et vérifiez les droits.');
+      setApproval(data.row);
+      if (operation === 'sign') { setSignatureConfirm(''); setActiveTab('publish'); }
+      if (operation === 'review') setActiveTab('scores');
+      showToast(operation === 'review' ? 'Révision démarrée' : operation === 'sign' ? 'Attestation serveur enregistrée' : 'Résultats rejetés', operation === 'reject' ? 'warning' : 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Décision non confirmée', 'error');
+    } finally { setLoading(false); }
   };
-
-  // Digital signature
-  const handleSign = async () => {
-    if (!selectedComp || !currentUserId || !approval) return;
-    if (signatureConfirm !== currentUserName) {
-      showToast(`Veuillez saisir votre nom exact : "${currentUserName}"`, 'error');
-      return;
+  const handleStartReview = () => applyDirectorDecision('review');
+  const handleSign = () => {
+    if (!currentUserName || signatureConfirm !== currentUserName) {
+      showToast('Veuillez saisir votre nom exact.', 'error'); return;
     }
-    setLoading(true);
-    try {
-      const hash = generateSignatureHash(selectedComp.id, currentUserId);
-      const payload = {
-        approval_status: 'signed' as ApprovalStatus,
-        director_notes: directorNotes,
-        signature_hash: hash,
-        signed_at: new Date().toISOString(),
-        signed_by: currentUserId,
-      };
-      const { data, error } = approval.id
-        ? await supabase.from('director_results_approvals').update(payload).eq('id', approval.id).select().single()
-        : await supabase.from('director_results_approvals').insert({ ...payload, competition_id: selectedComp.id }).select().single();
-      if (error) throw error;
-      setApproval(data);
-      setSignatureConfirm('');
-      showToast('Résultats signés numériquement avec succès', 'success');
-      setActiveTab('publish');
-    } catch (err: any) {
-      showToast(err.message || 'Erreur lors de la signature', 'error');
-    } finally {
-      setLoading(false);
-    }
+    return applyDirectorDecision('sign');
   };
-
+  const handleReject = () => {
+    if (!directorNotes.trim()) { showToast('Veuillez justifier le rejet.', 'error'); return; }
+    return applyDirectorDecision('reject');
+  };
   const openPublicationGate = () => {
-    if (!selectedComp || !approval || approval.approval_status !== 'signed') return;
+    if (!selectedComp || approval?.approval_status !== 'signed') return;
     window.location.assign(`/results-publication-gate?competition_id=${encodeURIComponent(selectedComp.id)}`);
-  };
-
-  // Reject
-  const handleReject = async () => {
-    if (!selectedComp || !approval) return;
-    if (!directorNotes.trim()) {
-      showToast('Veuillez saisir une note de rejet avant de rejeter', 'error');
-      return;
-    }
-    setLoading(true);
-    try {
-      const payload = { approval_status: 'rejected' as ApprovalStatus, director_notes: directorNotes };
-      const { data, error } = approval.id
-        ? await supabase.from('director_results_approvals').update(payload).eq('id', approval.id).select().single()
-        : await supabase.from('director_results_approvals').insert({ ...payload, competition_id: selectedComp.id }).select().single();
-      if (error) throw error;
-      setApproval(data);
-      showToast('Résultats rejetés — les scores doivent être corrigés', 'warning');
-    } catch (err: any) {
-      showToast(err.message || 'Erreur lors du rejet', 'error');
-    } finally {
-      setLoading(false);
-    }
   };
 
   // Filtered categories
@@ -400,8 +344,8 @@ export default function DirectorResultsApprovalPage() {
   const totalCategories = categoryGroups.length;
   const completedCategories = categoryGroups.filter(g => g.hasGold).length;
   const currentStatus = approval?.approval_status ?? 'pending_review';
-  const canStartReview = currentStatus === 'pending_review' || currentStatus === 'rejected';
-  const canSign = currentStatus === 'under_review';
+  const canStartReview = ['pending_review', 'rejected', 'under_review', 'signed'].includes(currentStatus) && workflowPhase !== 'published';
+  const canSign = currentStatus === 'under_review' && approval?.phase383_reviewer !== currentUserId;
   const canPublish = currentStatus === 'signed';
   const isPublished = currentStatus === 'published' || workflowPhase === 'published';
 
@@ -422,7 +366,7 @@ export default function DirectorResultsApprovalPage() {
               Approbation Directeur — Publication Officielle
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Révision des scores finaux, signature numérique et publication vers les athlètes et classements
+              Révision des scores finaux, attestation serveur et publication vers les athlètes et classements
             </p>
           </div>
           {selectedComp && approval && (
@@ -699,7 +643,7 @@ export default function DirectorResultsApprovalPage() {
                     <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl">
                       <BadgeCheck size={20} className="text-blue-600 shrink-0" />
                       <div>
-                        <div className="font-semibold text-blue-800">Résultats signés numériquement</div>
+                        <div className="font-semibold text-blue-800">Résultats attestés par le directeur</div>
                         <div className="text-xs text-blue-600 mt-0.5">Signé le {approval?.signed_at?.slice(0, 10)} · Hash : <code className="font-mono">{approval?.signature_hash}</code></div>
                       </div>
                     </div>
@@ -725,7 +669,7 @@ export default function DirectorResultsApprovalPage() {
                     <div className="border border-blue-200 rounded-xl p-5 bg-blue-50/50 space-y-4">
                       <div className="flex items-center gap-2 text-blue-800 font-semibold">
                         <PenLine size={18} />
-                        Signature numérique du directeur
+                        Attestation serveur du directeur
                       </div>
                       <div className="text-sm text-gray-600">
                         Pour signer numériquement, saisissez votre nom complet exactement tel qu'il apparaît dans votre profil :

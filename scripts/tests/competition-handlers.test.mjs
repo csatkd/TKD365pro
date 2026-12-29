@@ -32,8 +32,17 @@ function fixture(phase) {
     auth: { getUser: async () => ({ data: { user: { id: "staff" } } }) },
     failure: null,
     compensationFailure: false,
-    async rpc(name) {
+    async rpc(name, args) {
       calls.push(name);
+      if (name === 'phase386_rank') {
+        if (client.failure) return { error: { code: client.failure, message: 'private simulation' } };
+        if (client.malformed) return { data: { status: 'applied' } };
+        const skipped = state.federal_ranking_snapshotted;
+        state.federal_ranking_snapshotted = true;
+        return { data: { status: 'applied', competition_id: args.p_competition, skipped,
+          rows_snapshotted: 2, athletes_ranked: 2, top_rankings: [] } };
+      }
+      if (name === 'phase383_publication_ready') return name === client.failure ? { error: { message: 'simulation' } } : { data: client.publicationReady ?? true };
       return name === client.failure ? { error: { message: "simulation" } } : { data: 1 };
     },
     from(table) {
@@ -171,22 +180,28 @@ test("an unconfirmed rollback exposes the phase and recovery details", async () 
   assert.equal(body.recovery.attempted_phase, "closed");
 });
 
-for (const failure of ["refresh_athlete_federal_rankings", "read:athlete_federal_rankings",
-  "insert:competition_workflow_audit_log", "update:competition_workflow_states"]) {
-  test(`federal calculation recovers after ${failure} and skips a completed retry`, async () => {
-    const { state, calls } = fixture("published");
-    client.failure = failure;
-    assert.equal((await federal(request())).status, 500);
-    assert.ok(calls.includes(failure));
-    assert.equal(state.federal_ranking_snapshotted, false);
-    client.failure = null;
-    assert.equal((await federal(request())).status, 200);
-    assert.equal(state.federal_ranking_snapshotted, true);
-    calls.length = 0;
-    assert.equal((await (await federal(request())).json()).skipped, true);
-    assert.deepEqual(calls, ["read:competition_workflow_states"]);
+for (const [code,status] of [["42501",403],["40001",409],["22023",422],["XX000",500]]) {
+  test(`federal RPC failure ${code} is atomic and retry is idempotent`, async () => {
+    const {state,calls}=fixture("published");
+    client.failure=code;
+    const failed=await federal(request());
+    assert.equal(failed.status,status);
+    assert.ok(!(await failed.json()).error.includes("private simulation"));
+    assert.equal(state.federal_ranking_snapshotted,false);
+    client.failure=null;
+    assert.equal((await federal(request())).status,200);
+    assert.equal((await (await federal(request({force:true}))).json()).skipped,true);
+    assert.deepEqual(calls,["phase386_rank","phase386_rank","phase386_rank"]);
   });
 }
+test("federal route rejects unknown and malformed fields and receipt",async()=>{
+  const {calls}=fixture("published");
+  assert.equal((await federal(request({force:"true"}))).status,400);
+  assert.equal((await federal(request({points:1000}))).status,400);
+  assert.deepEqual(calls,[]);
+  client.malformed=true;
+  assert.equal((await federal(request())).status,502);
+});
 
 for (const [phase, target, forced, status] of [
   ["results", "published", true, 400], ["published", "archived", true, 400],
@@ -204,6 +219,80 @@ for (const [phase, target, forced, status] of [
       assert.deepEqual(prerequisite_checks.filter(c => !c.passed).map(c => c.key), ["archive_snapshot_ready"]);
     }
     assert.equal(state.phase, phase);
-    assert.ok(calls.every(key => key.startsWith("read:")));
+    assert.ok(calls.every(key => key.startsWith("read:") || key === "phase383_publication_ready"));
   });
 }
+
+test("official publication fails closed on stale, malformed or unavailable server attestation", async () => {
+  for (const [ready, failure, status] of [[false,null,422],[1,null,422],[true,"phase383_publication_ready",503]]) {
+    const { state, calls } = fixture("results");
+    client.publicationReady = ready;
+    client.failure = failure;
+    const response = await transition(request({ target_phase: "published" }));
+    assert.equal(response.status, status);
+    assert.equal(state.phase, "results");
+    assert.ok(calls.includes("phase383_publication_ready"));
+    assert.ok(calls.every(key => key.startsWith("read:") || key === "phase383_publication_ready"));
+  }
+});
+
+const {POST: reconcileFederal} = await import("../../artifacts/api-server/src/legacy/routes/competition/reconcile-federal-rankings/route.ts");
+test("federal reconciliation rejects arbitrary points, malformed digest and bypass fields",async()=>{
+ const {calls}=fixture('published');
+ assert.equal((await reconcileFederal(request({kind:'adopt',operation:'preview',points:100}))).status,400);
+ assert.equal((await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:"00000000-0000-4000-8000-000000000002",digest:'bad'}))).status,400);
+ assert.equal((await reconcileFederal(request({kind:'repair',operation:'preview',force:true}))).status,400);
+ assert.deepEqual(calls,[]);
+});
+test("federal reconciliation uses scoped RPC, masks errors, rejects malformed receipts",async()=>{
+ fixture('published');
+ const args=[]; const id="00000000-0000-4000-8000-000000000002"; const digest="a".repeat(64);
+ client.rpc=async(name,p)=>{args.push([name,p]);return {data:{status:'approved',request_id:id,digest,replayed:false}}};
+ const response=await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:id,digest}));
+ assert.equal(response.status,200);
+ assert.deepEqual(args,[['phase387_reconcile',{p_competition:"00000000-0000-4000-8000-000000000001",p_kind:'adopt',p_operation:'approve',p_request:id,p_digest:digest}]]);
+ client.rpc=async()=>({error:{code:'42501',message:'secret SQL details'}});
+ const forbidden=await reconcileFederal(request({kind:'repair',operation:'preview'}));
+ assert.equal(forbidden.status,403);assert.ok(!(await forbidden.json()).error.includes('secret SQL'));
+ client.rpc=async()=>({data:{status:'approved',request_id:id,digest:'b'.repeat(64),replayed:false}});
+ assert.equal((await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:id,digest}))).status,502);
+});
+
+const {POST: postPublication}=await import("../../artifacts/api-server/src/legacy/routes/competition/post-publication-review/route.ts");
+test('post-publication rejects client scores, unknown mode and unqualified approval',async()=>{
+ const {calls}=fixture('published');
+ const id='00000000-0000-4000-8000-000000000002';
+ assert.equal((await postPublication(request({mode:'appeal',operation:'submit',request_id:id,result_id:id,reason:'test',points:99}))).status,400);
+ assert.equal((await postPublication(request({mode:'appeal',operation:'constructor'}))).status,400);
+ assert.equal((await postPublication(request({mode:'appeal',operation:'approve',request_id:id,digest:'bad'}))).status,400);
+ assert.deepEqual(calls,[]);
+});
+test('post-publication sends only scoped arguments and masks SQL errors',async()=>{
+ fixture('published');
+ const id='00000000-0000-4000-8000-000000000002';const digest='c'.repeat(64);let args;
+ client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'approved',request_id:id,replayed:false}}};
+ assert.equal((await postPublication(request({mode:'appeal',operation:'approve',request_id:id,digest}))).status,200);
+ assert.deepEqual(args,['phase388_appeal',{p_competition:'00000000-0000-4000-8000-000000000001',p_operation:'approve',p_request:id,p_digest:digest,p_result:null,p_reason:null}]);
+ client.rpc=async()=>({error:{code:'42501',message:'private SQL'}});
+ const fail=await postPublication(request({mode:'collective',operation:'preview'}));
+ assert.equal(fail.status,403);assert.ok(!(await fail.json()).error.includes('private SQL'));
+});
+test('complex review rejects duplicate ranks payload IDs and client points, passes only allowed fields',async()=>{
+ fixture('published');
+ const id='00000000-0000-4000-8000-000000000002',a='00000000-0000-4000-8000-000000000003',b='00000000-0000-4000-8000-000000000004';
+ const base={mode:'complex',operation:'propose',request_id:id,reason:'Decision'};
+ assert.equal((await postPublication(request({...base,changes:[{result_id:a,rank:2},{result_id:a,rank:1}]}))).status,400);
+ assert.equal((await postPublication(request({...base,changes:[{result_id:a,rank:2,points:100},{result_id:b,rank:1}]}))).status,400);
+ let args;client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'proposed',request_id:id,digest:'a'.repeat(64),replayed:false}}};
+ const changes=[{result_id:a,rank:3},{result_id:b,rank:1}];
+ assert.equal((await postPublication(request({...base,changes}))).status,200);
+ assert.equal(args[0],'phase389_review');assert.deepEqual(args[1].p_changes,changes);
+});
+test('document issuance validates receipt and masks errors',async()=>{
+ fixture('published');const id='00000000-0000-4000-8000-000000000002';let args;
+ client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'current',document_id:id,version:1,digest:'a'.repeat(64)}}};
+ assert.equal((await postPublication(request({mode:'document',operation:'issue',request_id:id}))).status,200);
+ assert.equal(args[0],'phase389_issue');assert.equal(args[1].p_operation,undefined);
+ client.rpc=async()=>({data:{status:'current',document_id:id,version:0,digest:'a'.repeat(64)}});
+ assert.equal((await postPublication(request({mode:'document',operation:'issue',request_id:id}))).status,502);
+});

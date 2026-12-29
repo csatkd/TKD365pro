@@ -326,31 +326,18 @@ export default function WeighInPage() {
       let licenseNo = payloadText('license_no', 'license', 'athlete_license', 'licenseNo');
       let athleteId = payloadText('athlete_id', 'athleteId', 'id');
       const badgeToken = payloadText('qr_token', 'token');
-      let badgeMatched = false;
-
-      if (badgeToken || (!licenseNo && !athleteId)) {
-        const { data: badge, error: badgeError } = await supabase
-          .from('accreditation_badges')
-          .select('access_level, athlete_license, competition_id, is_active, valid_from, valid_until')
-          .eq('qr_token', badgeToken || raw)
-          .maybeSingle();
-        if (badgeError) throw new Error(`Vérification du badge impossible : ${badgeError.message}`);
-        if (badge) {
-          badgeMatched = true;
-          if (badge.access_level !== 'athlete') throw new Error('Ce QR appartient à un badge qui n’est pas celui d’un athlète.');
-          if (!badge.is_active) throw new Error('Ce badge d’athlète est désactivé.');
-          const now = Date.now();
-          if (new Date(badge.valid_from).getTime() > now) throw new Error('Ce badge n’est pas encore valide.');
-          if (badge.valid_until && new Date(badge.valid_until).getTime() < now) throw new Error('Ce badge d’athlète a expiré.');
-          if (badge.competition_id && badge.competition_id !== selectedComp) {
-            throw new Error('Ce badge est associé à une autre compétition.');
-          }
-          licenseNo = badge.athlete_license || '';
-          if (!licenseNo) throw new Error('Ce badge n’est pas relié à un numéro de licence.');
-        }
+      const token = badgeToken || (raw.startsWith('tkd382:') ? raw : '');
+      if (token) {
+        const { data, error } = await supabase.rpc('phase382_scan_badge', {
+          p_competition: selectedComp, p_token: token, p_gate: 'Pesée', p_zone: 'Pesée',
+        });
+        if (error || data?.status !== 'granted' || typeof data.id !== 'string' || data.badge?.competition_id !== selectedComp || data.badge?.access_level !== 'athlete' || typeof data.badge?.athlete_id !== 'string') throw new Error('Badge non vérifié pour cette pesée.');
+        athleteId = data.badge.athlete_id;
+        licenseNo = '';
+      } else if (!licenseNo && !athleteId) {
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) throw new Error('Ancien badge non vérifiable.');
+        licenseNo = raw;
       }
-
-      if (!licenseNo && !athleteId && !badgeMatched) licenseNo = raw;
       if (!licenseNo && !athleteId) throw new Error('Le QR ne contient ni numéro de licence ni identifiant d’athlète.');
 
       let athleteQuery = supabase

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { resolveRegistrationDocument } from '@/lib/registrationDocuments';
+import { privatePreviewQueue } from '@/lib/documentRequestPolicy';
 import { Award, Building2, GraduationCap, Shield, ShieldCheck, UserRound } from 'lucide-react';
 
 export type EntityVisualKind = 'federation' | 'league' | 'club' | 'athlete' | 'referee' | 'official' | 'coach' | 'member';
@@ -50,23 +53,50 @@ export default function EntityVisual({
   fit = kind === 'club' || kind === 'league' || kind === 'federation' ? 'contain' : 'cover',
 }: EntityVisualProps) {
   const [imageFailed, setImageFailed] = useState(false);
+  const root=useRef<HTMLDivElement>(null);
   const visual = VISUALS[kind];
   const initials = initialsFromName(name);
 
-  useEffect(() => setImageFailed(false), [imageUrl]);
+  const privateImage = !!imageUrl && (imageUrl.startsWith('tkd-doc:') || /\/storage\/v1\/object\/(?:public|sign|authenticated)\/(?:athlete-files|athlete-certificates|athlete-documents)\//.test(imageUrl));
+  const [resolved, setResolved] = useState<{ref: string; signed: string} | null>(null);
+  const shownImage = privateImage ? (resolved?.ref === imageUrl ? resolved.signed : null) : imageUrl;
+  useEffect(() => {
+    let live=true, started=false;
+    let localUrl:string|null=null;
+    const controller=new AbortController();
+    let observer:IntersectionObserver|undefined;
+    setImageFailed(false);setResolved(null);
+    const start=()=>{
+      if(started||!imageUrl||!live)return;
+      started=true;observer?.disconnect();
+      privatePreviewQueue.run(()=>resolveRegistrationDocument(createClient(),imageUrl,controller.signal),controller.signal)
+        .then(url=>{if(live){localUrl=url;setResolved({ref:imageUrl,signed:url});}else URL.revokeObjectURL(url);})
+        .catch(()=>{if(live)setImageFailed(true);});
+    };
+    if(privateImage&&imageUrl){
+      if(typeof IntersectionObserver==='undefined'||!root.current)start();
+      else{
+        observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting))start();},{rootMargin:'120px'});
+        observer.observe(root.current);
+      }
+    }
+    return()=>{live=false;observer?.disconnect();controller.abort();if(localUrl)URL.revokeObjectURL(localUrl);};
+  },[imageUrl,privateImage]);
 
   return (
     <div
+      ref={root}
       role="img"
-      aria-label={imageUrl && !imageFailed ? `Image de ${visual.label} : ${name}` : `Visuel automatique de ${visual.label}${name ? ` : ${name}` : ''}`}
+      aria-label={shownImage && !imageFailed ? `Image de ${visual.label} : ${name}` : `Visuel automatique de ${visual.label}${name ? ` : ${name}` : ''}`}
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden bg-gradient-to-br ${visual.colors} text-white ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'} ${className}`}
     >
-      {imageUrl && !imageFailed ? (
+      {shownImage && !imageFailed ? (
         <img
-          src={imageUrl}
+          src={shownImage}
           alt=""
           aria-hidden="true"
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setImageFailed(true)}
           className={`absolute inset-0 h-full w-full bg-white ${fit === 'contain' ? 'object-contain' : 'object-cover'} ${shape === 'circle' ? 'rounded-full' : 'rounded-xl'}`}
         />

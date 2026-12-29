@@ -1,8 +1,8 @@
 import { mkdtempSync, mkdirSync, readdirSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 // Purely local isolated cluster; never inherit PGHOST, DATABASE_URL,
 // connection strings, tokens, options or any destination from the caller.
@@ -13,30 +13,107 @@ const candidates = existsSync(installed)
   ? readdirSync(installed).filter(n => /^\d+$/.test(n) && Number(n)>=15).sort((a,b)=>Number(b)-Number(a))
   : [];
 const bin = candidates.map(v=>join(installed,v,'bin'))
-  .find(p=>['initdb','pg_ctl','psql'].every(x=>existsSync(join(p,x))));
+  .find(p=>['initdb','pg_ctl','psql','pg_dump','pg_restore','createdb'].every(x=>existsSync(join(p,x))));
 if (!bin) throw Error('PostgreSQL >=15 binaries unavailable; fixture cannot be marked passed');
-const dir=mkdtempSync(join(tmpdir(),'tkd365-fixture-'));
-const data=join(dir,'data'), socket=join(dir,'socket');
-mkdirSync(socket,{mode:0o700});
-if (!/^\/[A-Za-z0-9/_.-]+$/.test(dir)) throw Error('Unsupported temporary directory path');
-const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC'};
-const run=(exe,args,timeout=45000)=>{
-  const r=spawnSync(join(bin,exe),args,{env,encoding:'utf8',timeout,maxBuffer:1024*1024});
-  if(r.error||r.status!==0)throw Error(exe+' failed: '+String(r.error??r.stderr).slice(0,3500));
-  return (r.stdout??'')+(r.stderr??'');
-};
-let started=false;
-try {
-  run('initdb',['-D',data,'--username=fixture_admin','--auth-local=trust','--auth-host=reject','--no-locale','--encoding=UTF8']);
-  // No network listeners, private 0700 Unix socket, no pre-existing database.
-  run('pg_ctl',['-D',data,'-l',join(dir,'postgres.log'),'-o',"-F -h '' -k "+socket+" -p 17653",'-w','-t','20','start']);
-  started=true;
-  const result=run('psql',['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./rls-fixture.sql',import.meta.url))]);
-  if(!result.includes('RLS_FIXTURE_PASSED:') || !result.includes('PSS_ATOMIC_FIXTURE_PASSED:'))throw Error('Fixture verdict missing');
-  console.log(result.split('\n').filter(x=>x.includes('RLS_FIXTURE_PASSED')||x.includes('PSS_ATOMIC_FIXTURE_PASSED')||x.includes('synthetic authenticated identities')).join('\n'));
-} finally {
-  // pg_ctl can have started postgres before raising an error; use its private
-  // data directory to stop it even when startup reporting was interrupted.
-  if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);
-  rmSync(dir,{recursive:true,force:true});
+// PostgreSQL roles are cluster-wide, not database-local. Each fixture gets
+// its own cluster (also preventing any schema/policy contamination).
+const fixtures = [
+  {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:'],race:true},
+  {file:'phase25-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:','PHASE25_FIXTURE_PASSED:'],restore:true},
+];
+for (const fixture of fixtures) {
+  const dir=mkdtempSync(join(tmpdir(),'tkd365-fixture-'));
+  const data=join(dir,'data'), socket=join(dir,'socket');
+  let started=false;
+  try {
+    mkdirSync(socket,{mode:0o700});
+    if (!/^\/[A-Za-z0-9/_.-]+$/.test(dir)) throw Error('Unsupported temporary directory path');
+    const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC'};
+    const run=(exe,args,timeout=45000)=>{
+      const r=spawnSync(join(bin,exe),args,{env,encoding:'utf8',timeout,maxBuffer:1024*1024});
+      if(r.error||r.status!==0)throw Error(fixture.file+': '+exe+' failed: '+String(r.error??r.stderr).slice(-5000));
+      return (r.stdout??'')+(r.stderr??'');
+    };
+    try {
+      run('initdb',['-D',data,'--username=fixture_admin','--auth-local=trust','--auth-host=reject','--no-locale','--encoding=UTF8']);
+      run('pg_ctl',['-D',data,'-l',join(dir,'postgres.log'),'-o',"-F -h '' -k "+socket+" -p 17653",'-w','-t','20','start']);
+      started=true;
+      const result=run('psql',['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./'+fixture.file,import.meta.url))]);
+      if(!fixture.markers.every(marker=>result.includes(marker)))throw Error(fixture.file+': fixture verdict missing');
+      console.log(result.split('\n').filter(line=>fixture.markers.some(marker=>line.includes(marker))).join('\n'));
+      if(fixture.race){
+        // Twelve distinct PostgreSQL connections contend for the same exact
+        // scoreboard version. Use only known fixture identifiers and local socket.
+        const local=['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'];
+        const id=(prefix,n)=>prefix+'-0000-0000-0000-'+String(n).padStart(12,'0');
+        const competition=id('30000000',1),match=id('40000000',1);
+        const scoreVersion=run('psql',[...local,'-c',"SELECT updated_at FROM public.tatami_sessions WHERE competition_id='"+competition+"'"]).trim();
+        if(!/^\d{4}-\d{2}-\d{2} [0-9:.]+[+-][0-9:]+$/.test(scoreVersion))throw Error('Unexpected fixture score version');
+        const actors=Array.from({length:12},(_,i)=>({actor:id('70000000',i+1),event:id('80000000',i+1),score:i+10}));
+        run('psql',[...local,'-c',"INSERT INTO public.user_profiles VALUES "+actors.map(a=>"('"+a.actor+"','arbitre',true,false,false)").join(',')]);
+        const statement=(a,score=a.score)=>"SET ROLE authenticated; SET fixture.pss_uid='"+a.actor+"'; SELECT public.tkd365_submit_pss_v2('"+a.event+"','"+competition+"',1,'"+match+"',1,'"+scoreVersion+"','manual',"+score+",3,0,0,60);";
+        const invoke=a=>new Promise((resolve,reject)=>{
+          const child=spawn(join(bin,'psql'),[...local,'-c',statement(a)],{env,stdio:['ignore','pipe','pipe']});
+          let stdout='',stderr='';
+          const timer=setTimeout(()=>child.kill('SIGKILL'),20000);
+          child.stdout.on('data',c=>stdout+=c);child.stderr.on('data',c=>stderr+=c);
+          child.on('error',error=>{clearTimeout(timer);reject(error);});
+          child.on('close',code=>{clearTimeout(timer);if(code!==0){reject(Error('Concurrent fixture query failed: '+stderr.slice(-1000)));return;}try{resolve(JSON.parse(stdout.trim()));}catch(error){reject(error);}});
+        });
+        const settled=await Promise.allSettled(actors.map(invoke));
+        if(settled.some(r=>r.status!=='fulfilled'))throw Error('Concurrent fixture SQL invocation failed');
+        const outcomes=settled.map(r=>r.value);
+        const applied=outcomes.filter(r=>r.outcome==='applied'),conflicts=outcomes.filter(r=>r.outcome==='conflict');
+        if(applied.length!==1||conflicts.length!==11)throw Error('Score race accepted more or fewer than one write');
+        const winner=actors.find(a=>a.event===applied[0].feed_id);
+        if(!winner)throw Error('Race winner not identified');
+        const replay=JSON.parse(run('psql',[...local,'-c',statement(winner)]).trim());
+        if(replay.outcome!=='replayed')throw Error('Race winner did not replay');
+        const change=JSON.parse(run('psql',[...local,'-c',statement(winner,winner.score+1)]).trim());
+        if(change.outcome!=='conflict')throw Error('Modified replay accepted');
+        const final=JSON.parse(run('psql',[...local,'-c',"SELECT jsonb_build_object('events',(SELECT count(*) FROM public.pss_data_feeds),'score',(SELECT red_score FROM public.tatami_sessions WHERE competition_id='"+competition+"'),'other',(SELECT red_score FROM public.tatami_sessions WHERE competition_id='"+id('30000000',2)+"'))"]).trim());
+        if(final.events!==3||final.score!==winner.score||final.other!==0)throw Error('Race journal or scoreboard inconsistent');
+        console.log('PHASE27_PSS_RACE_PASSED: 12 actors, 1 committed, 11 conflicts, safe replay, untouched other competition');
+      }
+      if(fixture.restore){
+        // Only the synthetic local cluster is backed up. Database roles live
+        // in the cluster; restore into another database with identical roles.
+        const local=['-w','-h',socket,'-p','17653','-U','fixture_admin'];
+        const archive=join(dir,'fixture.dump');
+        // Compare deterministic row digests for all fixture tables, not counts
+        // alone. Never print the raw rows or the digests.
+        const snapshotSql=`SELECT jsonb_object_agg(name,digest ORDER BY name)::text FROM (
+          SELECT 'storage.buckets' AS name,md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) AS digest FROM storage.buckets t
+          UNION ALL SELECT 'storage.objects',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM storage.objects t
+          UNION ALL SELECT 'user_profiles',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.user_profiles t
+          UNION ALL SELECT 'athletes',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.athletes t
+          UNION ALL SELECT 'entries',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.athlete_competition_entries t
+          UNION ALL SELECT 'clubs',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.clubs t
+          UNION ALL SELECT 'coach_roster',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.coach_athlete_roster t
+          UNION ALL SELECT 'dossiers',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.club_competition_dossiers t
+          UNION ALL SELECT 'public_registrations',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.public_registrations t
+          UNION ALL SELECT 'event_registrations',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.event_registrations t
+          UNION ALL SELECT 'club_document_metadata',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.club_documents t
+          UNION ALL SELECT 'club_docs',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM public.club_registration_documents t
+          UNION ALL SELECT 'inspections',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM tkd23_private.document_inspections t
+          UNION ALL SELECT 'removals',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM tkd23_private.document_removals t
+          UNION ALL SELECT 'audit',md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' ORDER BY to_jsonb(t)::text),'')) FROM tkd23_private.document_audit t
+        ) s`;
+        const snapshot=db=>JSON.parse(run('psql',['-X',...local,'-d',db,'-At','-v','ON_ERROR_STOP=1','-c',snapshotSql]).trim());
+        const before=snapshot('postgres');
+        run('pg_dump',[...local,'-d','postgres','--format=custom','--file',archive]);
+        run('createdb',[...local,'--template=template0','tkd365_restored']);
+        run('pg_restore',[...local,'--exit-on-error','-d','tkd365_restored',archive]);
+        const after=snapshot('tkd365_restored');
+        if(JSON.stringify(before)!==JSON.stringify(after)||Object.keys(before).length!==15)throw Error('Restored database snapshot mismatch');
+        const verified=run('psql',['-X',...local,'-d','tkd365_restored','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./phase26-restore-check.sql',import.meta.url))]);
+        if(!verified.includes('PHASE26_RESTORE_PASSED:'))throw Error('Restoration verdict missing');
+        console.log(verified.split('\n').filter(line=>line.includes('PHASE26_RESTORE_PASSED:')).join('\n'));
+      }
+    } finally {
+      if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);
+    }
+  } finally {
+    rmSync(dir,{recursive:true,force:true});
+  }
 }

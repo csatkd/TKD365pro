@@ -294,7 +294,6 @@ DECLARE
   v_entry JSONB;
   v_deduction JSONB;
   v_judge_name TEXT;
-  v_judge_names TEXT[];
   v_technique NUMERIC;
   v_presentation NUMERIC;
   v_difficulty NUMERIC;
@@ -303,7 +302,12 @@ DECLARE
   v_entry_count INTEGER;
   v_deduction_count INTEGER;
 BEGIN
-  IF NOT public.ap_can_manage_exam_sessions() THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.user_profiles p JOIN public.exam_sessions e ON e.id=p_session_id
+    WHERE p.id=auth.uid() AND p.is_active IS TRUE
+      AND (p.is_super_admin IS TRUE OR (p.is_independent_organizer IS NOT TRUE
+        AND (p.role::text='federation' OR (p.role::text IN ('ligue','maitre') AND e.created_by=p.id))))
+  ) THEN
     RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'Accès réservé au personnel autorisé.';
   END IF;
   IF p_round_number IS NULL OR p_round_number < 1 OR p_round_number > 20 THEN
@@ -322,14 +326,13 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'Session d’examen introuvable.';
   END IF;
-  IF v_session.workflow_status::TEXT <> 'en_cours' OR v_session.scoring_open IS NOT TRUE THEN
+  IF v_session.workflow_status::TEXT IS DISTINCT FROM 'en_cours' OR v_session.scoring_open IS NOT TRUE THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'La notation est fermée pour cette session.';
   END IF;
   IF EXISTS (
     SELECT 1
     FROM public.exam_final_rankings efr
     WHERE efr.session_id = p_session_id
-      AND efr.candidate_id = p_candidate_id
       AND efr.published IS TRUE
   ) THEN
     RAISE EXCEPTION USING ERRCODE = '55000', MESSAGE = 'Les résultats publiés sont verrouillés.';
@@ -360,16 +363,11 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Chaque juge doit avoir un nom unique et renseigné.';
   END IF;
 
-  v_judge_names := ARRAY(
-    SELECT lower(btrim(item->>'judge_name'))
-    FROM jsonb_array_elements(p_entries) item
-  );
-
   DELETE FROM public.exam_score_entries ese
   WHERE ese.session_id = p_session_id
     AND ese.candidate_id = p_candidate_id
     AND ese.round_number = p_round_number
-    AND NOT (lower(btrim(ese.judge_name)) = ANY(v_judge_names));
+    AND NOT (ese.judge_name = ANY(ARRAY(SELECT btrim(item->>'judge_name') FROM jsonb_array_elements(p_entries) item)));
 
   FOR v_entry IN SELECT value FROM jsonb_array_elements(p_entries)
   LOOP
@@ -377,7 +375,8 @@ BEGIN
     v_technique := (v_entry->>'technique_score')::NUMERIC;
     v_presentation := (v_entry->>'presentation_score')::NUMERIC;
     v_difficulty := (v_entry->>'difficulty_score')::NUMERIC;
-    IF v_technique NOT BETWEEN 0 AND 10
+    IF v_technique IS NULL OR v_presentation IS NULL OR v_difficulty IS NULL
+       OR v_technique NOT BETWEEN 0 AND 10
        OR v_presentation NOT BETWEEN 0 AND 10
        OR v_difficulty NOT BETWEEN 0 AND 10
        OR v_technique * 2 <> trunc(v_technique * 2)
@@ -415,7 +414,7 @@ BEGIN
   LOOP
     v_deduction_type := nullif(btrim(v_deduction->>'deduction_type'), '');
     v_deduction_value := (v_deduction->>'deduction_value')::NUMERIC;
-    IF v_deduction_type IS NULL
+    IF v_deduction_type IS NULL OR v_deduction_value IS NULL
        OR v_deduction_value NOT BETWEEN 0 AND 10
        OR v_deduction_value * 2 <> trunc(v_deduction_value * 2) THEN
       RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'Chaque pénalité doit avoir un type et une valeur de 0 à 10 par pas de 0,5.';
@@ -453,6 +452,9 @@ BEGIN
 END;
 $$;
 
+-- Internal aggregate recalculation is not a public mutation endpoint.
+REVOKE ALL ON FUNCTION public.recompute_exam_round_aggregate(UUID, UUID, INTEGER) FROM PUBLIC, anon, authenticated;
+ALTER FUNCTION public.recompute_exam_round_aggregate(UUID, UUID, INTEGER) SET search_path = pg_catalog, public, pg_temp;
 REVOKE ALL ON FUNCTION public.save_exam_candidate_round_scores(UUID, UUID, INTEGER, JSONB, JSONB) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_exam_candidate_round_scores(UUID, UUID, INTEGER, JSONB, JSONB) TO authenticated;
 

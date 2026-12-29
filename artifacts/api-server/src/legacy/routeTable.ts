@@ -1,6 +1,7 @@
 // Route handlers ported from the original Next.js app/api directory.
 // Each entry maps the path under /api to its module and required access policy.
 import type { RoutePolicy } from './routeAuth';
+import * as registrationDocuments from './routes/documents/access/route';
 import * as passwordRecovery from './routes/auth/password-recovery/route';
 import * as r1 from './routes/bracket/validate-result/route';
 import * as r2 from './routes/coach/send-renewal-reminder/route';
@@ -12,6 +13,8 @@ import * as r7 from './routes/competition/auto-publish/route';
 import * as r8 from './routes/competition/auto-seed-brackets/route';
 import * as r9 from './routes/competition/compute-club-rankings/route';
 import * as r10 from './routes/competition/compute-federal-rankings/route';
+import * as reconcileFederal from './routes/competition/reconcile-federal-rankings/route';
+import * as postPublicationReview from './routes/competition/post-publication-review/route';
 import * as r11 from './routes/competition/workflow-step-notify/route';
 import * as r12 from './routes/competition/workflow-transition/route';
 import * as r13 from './routes/email/athlete-approval/route';
@@ -50,6 +53,7 @@ export interface LegacyRouteEntry {
 }
 
 export const legacyRoutes: LegacyRouteEntry[] = [
+  { path: '/documents/access', mod: registrationDocuments, policy: 'authenticated' },
   { path: '/auth/password-recovery', mod: passwordRecovery, policy: 'public' },
   { path: '/bracket/validate-result', mod: r1, policy: 'staff_or_referee' },
   { path: '/coach/send-renewal-reminder', mod: r2, policy: 'staff_or_coach' },
@@ -61,6 +65,8 @@ export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/competition/auto-seed-brackets', mod: r8, policy: 'staff' },
   { path: '/competition/compute-club-rankings', mod: r9, policy: { GET: 'authenticated', POST: 'staff' } },
   { path: '/competition/compute-federal-rankings', mod: r10, policy: { GET: 'authenticated', POST: 'staff' } },
+  { path: '/competition/reconcile-federal-rankings', mod: reconcileFederal, policy: 'staff' },
+  { path: '/competition/post-publication-review', mod: postPublicationReview, policy: 'authenticated' },
   { path: '/competition/workflow-step-notify', mod: r11, policy: 'staff' },
   { path: '/competition/workflow-transition', mod: r12, policy: 'staff' },
   { path: '/competition/score-conflict-archive', mod: scoreConflictArchive, policy: 'score_entry' },

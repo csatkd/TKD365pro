@@ -1,4 +1,5 @@
 'use client';
+import { applyAppeal, uploadAppealAttachment, removeAppealAttachment, openAppealAttachment } from '@/lib/phase384-appeals';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -291,195 +292,47 @@ export default function DirectorMatchDisputeReviewPage() {
   };
 
   // ── Upload evidence files ───────────────────────────────────────────────────
-  const uploadEvidence = async (): Promise<EvidenceFile[]> => {
-    if (!pendingFiles.length || !selectedDispute) return uploadedEvidence;
+  const uploadEvidence = async (): Promise<Dispute | null> => {
+    if (!selectedDispute) return null;
+    let claim = selectedDispute;
     setUploadingFiles(true);
-    const newFiles: EvidenceFile[] = [...uploadedEvidence];
     try {
       for (const file of pendingFiles) {
-        const ext = file.name.split('.').pop();
-        const path = `dispute-evidence/${selectedDispute.id}/${Date.now()}_${file.name}`;
-        const { error } = await supabase.storage
-          .from('federation-documents')
-          .upload(path, file, { upsert: false });
-        if (error) {
-          addToast({ type: 'error', message: `Erreur upload ${file.name}: ${error.message}` });
-        } else {
-          newFiles.push({
-            path,
-            name: file.name,
-            size: file.size,
-            type: file.type,
-            uploaded_at: new Date().toISOString(),
-          });
-        }
+        claim = await uploadAppealAttachment(supabase, claim, file);
+        setSelectedDispute(claim); setUploadedEvidence(claim.evidence_files || []);
+        setPendingFiles(prev => prev.filter(f => f !== file));
       }
-      // Persist evidence_files to DB
-      await supabase
-        .from('competition_protests')
-        .update({ evidence_files: newFiles, updated_at: new Date().toISOString() })
-        .eq('id', selectedDispute.id);
-      setUploadedEvidence(newFiles);
-      setPendingFiles([]);
-      addToast({ type: 'success', message: `${pendingFiles.length} fichier(s) téléversé(s) avec succès.` });
-    } finally {
-      setUploadingFiles(false);
-    }
-    return newFiles;
+      return claim;
+    } finally { setUploadingFiles(false); }
   };
-
-  // ── Remove uploaded evidence ────────────────────────────────────────────────
   const removeEvidence = async (idx: number) => {
-    if (!selectedDispute) return;
-    const file = uploadedEvidence[idx];
-    await supabase.storage.from('federation-documents').remove([file.path]);
-    const updated = uploadedEvidence.filter((_, i) => i !== idx);
-    await supabase
-      .from('competition_protests')
-      .update({ evidence_files: updated, updated_at: new Date().toISOString() })
-      .eq('id', selectedDispute.id);
-    setUploadedEvidence(updated);
-    addToast({ type: 'success', message: 'Fichier supprimé.' });
+    if (!selectedDispute || !uploadedEvidence[idx]) return;
+    try {
+      const row = await removeAppealAttachment(supabase, selectedDispute, uploadedEvidence[idx].path);
+      setSelectedDispute(row); setUploadedEvidence(row.evidence_files || []);
+      addToast({ type: 'success', message: 'Accès à la preuve retiré ; conservation auditée.' });
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Retrait non confirmé.' }); }
   };
-
-  // ── Get signed URL for evidence ─────────────────────────────────────────────
   const getSignedUrl = async (path: string) => {
-    const { data } = await supabase.storage
-      .from('federation-documents')
-      .createSignedUrl(path, 300);
-    if (data?.signedUrl) window.open(data.signedUrl, '_blank');
-    else addToast({ type: 'error', message: 'Impossible de générer le lien de téléchargement.' });
+    if (!selectedDispute) return;
+    try { await openAppealAttachment(supabase, selectedDispute, path); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Accès refusé.' }); }
   };
-
-  // ── Submit decision ─────────────────────────────────────────────────────────
   const submitDecision = async () => {
-    if (!selectedDispute || !form.decision || !form.rationale.trim()) {
-      addToast({ type: 'error', message: 'Veuillez choisir une décision et rédiger une justification.' });
-      return;
-    }
-    if (form.decision === 'reverse' && !form.new_winner) {
-      addToast({ type: 'error', message: 'Veuillez indiquer le nouveau vainqueur pour annuler le résultat.' });
-      return;
-    }
+    if (!selectedDispute || !form.decision || !form.rationale.trim()) return;
     setSaving(true);
     try {
-      // Upload any pending evidence first
-      const finalEvidence = await uploadEvidence();
-
-      // Determine new status
-      const newStatus: DisputeStatus =
-        form.decision === 'uphold' ? 'resolved' :
-        form.decision === 'reverse'? 'resolved' : 'under_review'; // investigate keeps it under_review
-
-      // Update protest
-      const updatePayload: Record<string, unknown> = {
-        director_decision: form.decision,
-        director_rationale: form.rationale,
-        director_decided_by: user?.id,
-        director_decided_at: new Date().toISOString(),
-        status: newStatus,
-        resolution_notes: form.rationale,
-        resolved_by: form.decision !== 'investigate' ? user?.id : null,
-        resolved_at: form.decision !== 'investigate' ? new Date().toISOString() : null,
-        evidence_files: finalEvidence,
-        updated_at: new Date().toISOString(),
-      };
-
-      if (form.decision === 'investigate' && form.investigation_notes.trim()) {
-        updatePayload.director_investigation_notes = form.investigation_notes;
-      }
-
-      const { error: protestErr } = await supabase
-        .from('competition_protests')
-        .update(updatePayload)
-        .eq('id', selectedDispute.id);
-      if (protestErr) throw protestErr;
-
-      // ── Bracket rollback if decision is "reverse" ──────────────────────────
-      if (form.decision === 'reverse' && form.trigger_rollback) {
-        // Update match_score_summary if linked
-        if (linkedScore) {
-          const scoreUpdate: Record<string, unknown> = {
-            winner: form.new_winner,
-            last_updated: new Date().toISOString(),
-          };
-          if (form.new_red_score !== '') scoreUpdate.red_total_score = parseInt(form.new_red_score);
-          if (form.new_blue_score !== '') scoreUpdate.blue_total_score = parseInt(form.new_blue_score);
-          await supabase.from('match_score_summary').update(scoreUpdate).eq('id', linkedScore.id);
-        }
-
-        // Update bracket_matches if linked
-        if (linkedBracketMatch) {
-          const newWinnerName = form.new_winner === 'red'
-            ? linkedBracketMatch.red_athlete
-            : linkedBracketMatch.blue_athlete;
-          await supabase
-            .from('bracket_matches')
-            .update({ winner_name: newWinnerName, status: 'rollback', updated_at: new Date().toISOString() } as Record<string, unknown>)
-            .eq('id', linkedBracketMatch.id);
-        }
-
-        // Mark rollback on protest
-        await supabase
-          .from('competition_protests')
-          .update({
-            bracket_rollback_triggered: true,
-            bracket_rollback_at: new Date().toISOString(),
-            bracket_rollback_by: user?.id,
-          })
-          .eq('id', selectedDispute.id);
-
-        // Insert rollback log
-        const newWinnerName = form.new_winner === 'red'
-          ? (linkedBracketMatch?.red_athlete || linkedScore?.red_athlete || form.new_winner)
-          : (linkedBracketMatch?.blue_athlete || linkedScore?.blue_athlete || form.new_winner);
-
-        await supabase.from('bracket_rollback_log').insert({
-          competition_id: selectedDispute.competition_id,
-          dispute_id: selectedDispute.id,
-          bracket_match_id: linkedBracketMatch?.id || null,
-          original_winner: linkedBracketMatch?.winner || linkedScore?.winner || null,
-          new_winner: newWinnerName,
-          original_red_score: linkedScore?.red_total_score || null,
-          original_blue_score: linkedScore?.blue_total_score || null,
-          new_red_score: form.new_red_score ? parseInt(form.new_red_score) : null,
-          new_blue_score: form.new_blue_score ? parseInt(form.new_blue_score) : null,
-          category_name: selectedDispute.category_name,
-          rollback_reason: form.rationale,
-          rolled_back_by: user?.id,
-          rolled_back_at: new Date().toISOString(),
-        });
-
-        addToast({ type: 'success', message: 'Résultat annulé — Bracket mis à jour automatiquement.' });
-      }
-
-      // Notification to coaches
-      await supabase.from('notifications').insert({
-        type: 'score_dispute',
-        title: form.decision === 'uphold' ?'Litige — Résultat maintenu par le directeur'
-          : form.decision === 'reverse' ?'Litige — Résultat annulé par le directeur' :'Litige — Enquête ouverte par le directeur',
-        message: `Décision du directeur fédéral sur le litige de ${selectedDispute.athlete_name || 'l\'athlète'} (${selectedDispute.category_name || 'catégorie N/A'}) : ${decisionConfig[form.decision as DirectorDecision].label}.`,
-        role_target: 'coach',
-        metadata: {
-          dispute_id: selectedDispute.id,
-          decision: form.decision,
-          athlete_name: selectedDispute.athlete_name,
-          category_name: selectedDispute.category_name,
-          rationale: form.rationale,
-        },
-        is_read: false,
-        created_at: new Date().toISOString(),
+      const claim = await uploadEvidence();
+      if (!claim) return;
+      const row = await applyAppeal(supabase, claim, form.decision === 'investigate' ? 'note' : 'decide', {
+        decision: form.decision === 'reverse' ? 'upheld' : 'dismissed',
+        correction: { red: form.new_red_score, blue: form.new_blue_score, winner: form.new_winner, rollback: form.trigger_rollback },
+        reason: form.rationale + (form.investigation_notes ? '\n' + form.investigation_notes : ''),
       });
-
-      addToast({ type: 'success', message: `Décision "${decisionConfig[form.decision as DirectorDecision].label}" enregistrée avec succès.` });
-      fetchDisputes();
-      fetchRollbackLogs();
-      closePanel();
-    } catch (err: unknown) {
-      addToast({ type: 'error', message: err instanceof Error ? err.message : 'Erreur lors de la décision.' });
-    } finally {
-      setSaving(false);
-    }
+      addToast({ type: 'success', message: row.phase384_correction_pending ? 'Décision enregistrée ; correction du bracket en attente de réconciliation.' : 'Décision enregistrée.' });
+      fetchDisputes(); fetchRollbackLogs(); closePanel();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Décision non confirmée.' }); }
+    finally { setSaving(false); }
   };
 
   // ── Filters ─────────────────────────────────────────────────────────────────

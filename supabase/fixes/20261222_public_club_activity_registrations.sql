@@ -526,7 +526,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog, public
 AS $$
 BEGIN
-  IF auth.uid() IS NULL THEN
+  IF auth.uid() IS NULL OR NOT EXISTS (SELECT 1 FROM public.user_profiles p WHERE p.id=auth.uid() AND p.is_active IS TRUE) THEN
     RETURN;
   END IF;
   RETURN QUERY
@@ -534,6 +534,7 @@ BEGIN
   FROM public.club_event_registrations r
   JOIN public.club_events e ON e.id = r.event_id
   WHERE r.user_id = auth.uid()
+    AND r.club_id = e.club_id
     AND r.event_id = ANY(COALESCE(p_event_ids, ARRAY[]::uuid[]))
     AND r.status IN ('inscrit', 'liste_attente')
     AND e.registration_visibility = 'public'

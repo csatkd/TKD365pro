@@ -1,4 +1,6 @@
 'use client';
+
+import { syncAttendanceViaRpc, attendanceCanResume, OfflineAttendanceConflictError } from '@/lib/attendanceSync';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -60,12 +62,7 @@ const newAttendanceActionId = () => (typeof crypto !== 'undefined' && crypto.ran
     return (character === 'x' ? random : (random & 0x3) | 0x8).toString(16);
   });
 
-class OfflineAttendanceConflictError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'OfflineAttendanceConflictError';
-  }
-}
+
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -968,72 +965,12 @@ export default function CompetitionDayExecutionPage() {
   }, [loadCompetitionData, toastSuccess]);
 
   const syncOneAttendanceAction = useCallback(async (action: LocalAttendanceAction) => {
-    let lookup = supabase
-      .from('competition_attendance')
-      .select('id, attendance_status, marked_at')
-      .eq('competition_id', action.competitionId)
-      .eq('discipline', action.discipline);
-    lookup = action.source === 'kyorugi_registrations'
-      ? lookup.eq('kyorugi_registration_id', action.participantId).is('entry_id', null)
-      : lookup.eq('entry_id', action.participantId).is('kyorugi_registration_id', null);
-    const { data: current, error: lookupError } = await lookup.maybeSingle();
-    if (lookupError) throw lookupError;
-    if (current?.attendance_status === action.status) return;
-
-    const same = (left: unknown, right: unknown) =>
-      (left == null && right == null) || String(left) === String(right);
-    const baseMatches = current
-      ? action.baseExists
-        && same(current.attendance_status, action.baseStatus)
-        && same(current.marked_at, action.baseMarkedAt)
-      : !action.baseExists;
-    if (!baseMatches) {
-      throw new OfflineAttendanceConflictError('Le pointage du participant a changé sur le serveur. La valeur locale reste conservée.');
-    }
-
-    const payload = {
-      competition_id: action.competitionId,
-      entry_id: action.source === 'kyorugi_registrations' ? null : action.participantId,
-      kyorugi_registration_id: action.source === 'kyorugi_registrations' ? action.participantId : null,
-      discipline: action.discipline,
-      attendance_status: action.status,
-      marked_at: action.createdAt,
-      marked_by: action.userId,
-    };
-    if (!current) {
-      const { error } = await supabase.from('competition_attendance').insert(payload);
-      if (error) {
-        let verify = supabase
-          .from('competition_attendance')
-          .select('attendance_status')
-          .eq('competition_id', action.competitionId)
-          .eq('discipline', action.discipline);
-        verify = action.source === 'kyorugi_registrations'
-          ? verify.eq('kyorugi_registration_id', action.participantId).is('entry_id', null)
-          : verify.eq('entry_id', action.participantId).is('kyorugi_registration_id', null);
-        const { data: afterError, error: verifyError } = await verify.maybeSingle();
-        if (verifyError) throw verifyError;
-        if (afterError?.attendance_status === action.status) return;
-        throw new OfflineAttendanceConflictError(`Le pointage n’a pas été créé : ${error.message}`);
-      }
-      return;
-    }
-
-    let update = supabase.from('competition_attendance').update(payload).eq('id', current.id);
-    update = current.attendance_status == null
-      ? update.is('attendance_status', null)
-      : update.eq('attendance_status', current.attendance_status);
-    update = current.marked_at == null
-      ? update.is('marked_at', null)
-      : update.eq('marked_at', current.marked_at);
-    const { data: updated, error } = await update.select('id').maybeSingle();
-    if (error) throw error;
-    if (!updated) throw new OfflineAttendanceConflictError('Le pointage a changé pendant la synchronisation. La valeur locale reste conservée.');
+    return syncAttendanceViaRpc(supabase, action);
   }, [supabase]);
 
   const syncAttendanceQueue = useCallback(async () => {
     if (!isOnline || !user?.id || attendanceQueueStorageError || attendanceSyncingRef.current
-      || attendanceQueue.every(action => action.state !== 'pending' && action.state !== 'failed')) return;
+      || attendanceQueue.every(action => !attendanceCanResume(action))) return;
     attendanceSyncingRef.current = true;
     setAttendanceSyncing(true);
     let successCount = 0;
@@ -1044,7 +981,7 @@ export default function CompetitionDayExecutionPage() {
         const currentQueue = readCompetitionDayAttendanceQueue(user.id);
         setAttendanceQueue(currentQueue);
         const action = currentQueue.find(item =>
-          !processedIds.has(item.id) && (item.state === 'pending' || item.state === 'failed'),
+          !processedIds.has(item.id) && attendanceCanResume(item),
         );
         if (!action) break;
         processedIds.add(action.id);
@@ -1083,7 +1020,7 @@ export default function CompetitionDayExecutionPage() {
   }, [isOnline, user?.id, attendanceQueueStorageError, attendanceQueue, syncOneAttendanceAction, toastError, toastSuccess, loadCompetitionData]);
 
   useEffect(() => {
-    if (isOnline && attendanceQueue.some(action => action.state === 'pending' || action.state === 'failed')) {
+    if (isOnline && attendanceQueue.some(attendanceCanResume)) {
       void syncAttendanceQueue();
     }
     // Queue length catches new work but avoids retry loops for an unchanged failed action.
@@ -1142,50 +1079,13 @@ export default function CompetitionDayExecutionPage() {
       return true;
     };
 
-    if (!isOnline) {
-      if (applyLocal('pending')) toastSuccess(`${p.name} — pointage conservé sur cet appareil.`);
-      return;
+    // Persist before every send, including online. The queue effect sends the
+    // original action; a reload can resume an uncertain syncing action safely.
+    if (applyLocal('pending')) {
+      toastSuccess(isOnline ? 'Pointage conservé, confirmation serveur en attente.' : `${p.name} — pointage conservé sur cet appareil.`);
     }
-    try {
-      await syncOneAttendanceAction(action);
-      const updatedParticipants = participants.map(participant => participant.id === id
-        ? {
-          ...participant,
-          checkin_status: status,
-          checkin_time: status === 'checked_in' ? timeStr : undefined,
-          attendance_record_exists: true,
-          server_checkin_status: status,
-          server_marked_at: now.toISOString(),
-        }
-        : participant);
-      setParticipants(updatedParticipants);
-      try {
-        const snapshot: CompetitionDaySnapshotData = { competition: selectedComp, participants: updatedParticipants, matches, scheduledSlots };
-        const savedAt = writeCompetitionSnapshot(user.id, 'competition-day-data', selectedComp.id, snapshot);
-        setSnapshotInfo({ savedAt, stale: false });
-        setLastRefresh(new Date(savedAt));
-      } catch (error) {
-        setDataWarning(error instanceof Error ? error.message : 'Le pointage ne sera pas disponible hors ligne après rechargement.');
-      }
-      if (status === 'checked_in') toastSuccess(`${p.name} pointé avec succès`);
-      else if (status === 'absent') toastSuccess(`${p.name} marqué absent`);
-      else if (status === 'pending') toastSuccess(`Statut de ${p.name} réinitialisé`);
-    } catch (error: any) {
-      const networkFailure = !navigator.onLine || /failed to fetch|networkerror|network request failed|load failed/i.test(String(error?.message ?? ''));
-      if (networkFailure) {
-        if (applyLocal('pending')) toastSuccess(`${p.name} — pointage en attente de synchronisation.`);
-        return;
-      }
-      if (error instanceof OfflineAttendanceConflictError) {
-        if (applyLocal('conflict', error.message)) toastError(error.message);
-        return;
-      }
-      const schemaMissing = error?.code === 'PGRST205' || error?.code === '42P01';
-      toastError(schemaMissing
-        ? 'La table de présence n’est pas encore installée dans Supabase.'
-        : `Impossible d’enregistrer le statut de présence : ${error?.message || 'erreur inconnue'}`);
-    }
-  }, [participants, selectedComp, user, isOnline, attendanceQueue, attendanceQueueStorageError, matches, scheduledSlots, syncOneAttendanceAction, toastSuccess, toastError]);
+
+  }, [participants, selectedComp, user, isOnline, attendanceQueue, attendanceQueueStorageError, matches, scheduledSlots, toastSuccess, toastError]);
 
   const tabs: { key: ActiveTab; label: string; icon: React.ReactNode; count?: number }[] = [
     { key: 'roster', label: 'Roster Participants', icon: <Users size={15} />, count: participants.length },
@@ -1240,7 +1140,7 @@ export default function CompetitionDayExecutionPage() {
                   )}
                 </div>
               </div>
-              {isOnline && attendanceQueue.some(action => action.state === 'pending' || action.state === 'failed') && (
+              {isOnline && attendanceQueue.some(attendanceCanResume) && (
                 <button onClick={() => void syncAttendanceQueue()} disabled={attendanceSyncing}
                   className="inline-flex items-center gap-2 rounded-lg bg-navy-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
                   <CloudUpload size={14} /> {attendanceSyncing ? 'Synchronisation…' : 'Synchroniser'}

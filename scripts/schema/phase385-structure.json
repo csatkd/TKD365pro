@@ -1,0 +1,16 @@
+[
+  {
+    "path": ".migration-backup/supabase/migrations/20260806170000_federation_ranking_points_history.sql",
+    "sha256": "789228d8aa29701315979e38f93fd18a735a92423063765c684bf434b2c62ba3",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS public.federation_ranking_points_history (\n  id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  athlete_id            UUID REFERENCES public.user_profiles(id) ON DELETE SET NULL,\n  athlete_name          TEXT NOT NULL,\n  athlete_club          TEXT,\n  competition_id        UUID REFERENCES public.competitions(id) ON DELETE CASCADE,\n  competition_name      TEXT NOT NULL,\n  competition_date      DATE,\n  category_name         TEXT NOT NULL,\n  category_difficulty   TEXT NOT NULL DEFAULT 'standard',\n  final_rank            INTEGER NOT NULL,\n  medal                 TEXT CHECK (medal = ANY (ARRAY['gold','silver','bronze'])),\n  base_points           INTEGER NOT NULL DEFAULT 0,\n  difficulty_multiplier NUMERIC(4,2) NOT NULL DEFAULT 1.00,\n  computed_points       INTEGER NOT NULL DEFAULT 0,\n  cumulative_points     INTEGER NOT NULL DEFAULT 0,\n  rank_before           INTEGER,\n  rank_after            INTEGER,\n  rank_delta            INTEGER NOT NULL DEFAULT 0,\n  snapshot_at           TIMESTAMPTZ NOT NULL DEFAULT now(),\n  created_at            TIMESTAMPTZ NOT NULL DEFAULT now()\n);"
+    ]
+  },
+  {
+    "path": ".migration-backup/supabase/migrations/20260728220000_club_medal_leaderboard_realtime.sql",
+    "sha256": "c1df28109d61218371e916fd87a4ea7a6e592eba2e346621620fccd731c6a1b1",
+    "statements": [
+      "CREATE TABLE IF NOT EXISTS public.club_medal_leaderboard (\n  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),\n  competition_id    uuid NOT NULL REFERENCES public.competitions(id) ON DELETE CASCADE,\n  club_name         text NOT NULL,\n  club_id           uuid REFERENCES public.clubs(id) ON DELETE SET NULL,\n  gold_medals       integer NOT NULL DEFAULT 0,\n  silver_medals     integer NOT NULL DEFAULT 0,\n  bronze_medals     integer NOT NULL DEFAULT 0,\n  total_medals      integer NOT NULL DEFAULT 0,\n  total_points      integer NOT NULL DEFAULT 0,\n  athletes_count    integer NOT NULL DEFAULT 0,\n  rank_position     integer NOT NULL DEFAULT 1,\n  last_updated_at   timestamptz NOT NULL DEFAULT now(),\n  created_at        timestamptz NOT NULL DEFAULT now(),\n  UNIQUE (competition_id, club_name)\n);"
+    ]
+  }
+]

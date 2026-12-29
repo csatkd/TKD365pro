@@ -1,0 +1,32 @@
+[
+  {
+    "path": ".migration-backup/supabase/migrations/20260806170000_federation_ranking_points_history.sql",
+    "sha256": "789228d8aa29701315979e38f93fd18a735a92423063765c684bf434b2c62ba3",
+    "statements": [
+      "ALTER TABLE public.competition_categories\n  ADD COLUMN IF NOT EXISTS category_difficulty TEXT NOT NULL DEFAULT 'standard'\n    CHECK (category_difficulty = ANY (ARRAY['local','standard','regional','national','international']));"
+    ]
+  },
+  {
+    "path": ".migration-backup/supabase/migrations/20260812170000_federal_ranking_auto_update.sql",
+    "sha256": "82359b33284b5b07909a373817691d294eef66821f4c8f51635aee7904b78adb",
+    "statements": [
+      "ALTER TABLE public.competition_workflow_states\n  ADD COLUMN IF NOT EXISTS federal_ranking_snapshotted BOOLEAN NOT NULL DEFAULT FALSE,\n  ADD COLUMN IF NOT EXISTS federal_ranking_snapshotted_at TIMESTAMPTZ;"
+    ]
+  },
+  {
+    "path": "supabase/fixes/20261223_fix_federal_ranking_snapshot_registration_ids.sql",
+    "sha256": "e478ea4e86e098606c20192fd9443ae51bdc737633c91598a72a70d6c7b0742b",
+    "statements": [
+      "ALTER TABLE public.federation_ranking_points_history\n  ADD COLUMN IF NOT EXISTS discipline text,\n  ADD COLUMN IF NOT EXISTS source_result_id uuid;"
+    ]
+  },
+  {
+    "path": "supabase/fixes/20261225_federal_ranking_snapshot.sql",
+    "sha256": "9fc3daeba62f8eada6abcd6b3cee7e548c11c8d49c4a68ef247bf5d2fa188e2d",
+    "statements": [
+      "ALTER TABLE public.federation_ranking_points_history ADD COLUMN IF NOT EXISTS ranking_key text;",
+      "ALTER TABLE public.athlete_federal_rankings DROP CONSTRAINT IF EXISTS uq_athlete_federal_rankings_name;",
+      "CREATE UNIQUE INDEX IF NOT EXISTS uq_federal_ranking_key ON public.athlete_federal_rankings(ranking_key);"
+    ]
+  }
+]

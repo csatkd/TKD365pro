@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScoreEntryGuard } from '@/hooks/useRefereeGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
+import { mutateTatamiOnline } from '@/lib/tatamiOnlineMutation';
 import { validateTatamiSessionForm } from '@/lib/validation';
 import CompetitionSelectorModal from '@/components/CompetitionSelectorModal';
 import ActiveCompetitionBadge from '@/components/ActiveCompetitionBadge';
@@ -26,6 +27,7 @@ import {
 } from '@/lib/tatamiOfflineQueue';
 
 interface TatamiSession extends TatamiOfflineSession {
+  updated_at?: string | null;
   tatami_number: number;
   tatami_name: string;
   current_match_id: string | null;
@@ -331,7 +333,7 @@ export default function TatamiScoringPage() {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // PSS Daedo realtime sync — listen to pss_data_feeds and propagate to tatami_sessions
+  // PSS realtime is a read notification, never a second score writer.
   useEffect(() => {
     if (!selectedComp || !isAuthorized || !user?.id) return;
     const operatorId = user.id;
@@ -349,15 +351,9 @@ export default function TatamiScoringPage() {
         if (!operatorRef.current.authorized || operatorRef.current.id !== operatorId ||
           feed.competition_id !== selectedComp || !feed.is_active || !feed.tatami_number) return;
         setPssConnected(true);
-        // Auto-sync PSS data into tatami_sessions
-        await supabase.from('tatami_sessions').update({
-          red_score: feed.red_score,
-          blue_score: feed.blue_score,
-          red_gam_jeom: feed.red_gam_jeom,
-          blue_gam_jeom: feed.blue_gam_jeom,
-          ...(feed.time_remaining_secs !== null ? { time_remaining_secs: feed.time_remaining_secs } : {}),
-          tatami_status: 'active',
-        }).eq('competition_id', feed.competition_id).eq('tatami_number', feed.tatami_number);
+        // The API/RPC is the score authority. The tatami_sessions subscription
+        // below also refreshes after a committed scoreboard change. An inserted
+        // event alone is not proof that its score was applied.
         fetchData();
       })
       .subscribe();
@@ -459,8 +455,11 @@ export default function TatamiScoringPage() {
     const update = { [field]: newVal };
     if (isOnline) {
       if (!canChangeSessionOnline(session)) return;
-      const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
-      if (error) {
+      const result = await mutateTatamiOnline(supabase, session, update);
+      if (result.outcome === 'conflict') {
+        addToast({ type: 'warning', message: 'Le tatami a changé ou sa version est inconnue. Aucun score remplacé.' });
+        fetchData();
+      } else if (result.outcome === 'error') {
         if (queueOfflineUpdate(session, update as TatamiOfflineChanges)) {
           setSessions(prev => prev.map(item => item.id === session.id ? { ...item, ...update } : item));
           addToast({ type: 'warning', message: 'Score conservé localement; il sera vérifié avant synchronisation.' });
@@ -479,8 +478,9 @@ export default function TatamiScoringPage() {
     const update = { is_running: newRunning, tatami_status: newStatus };
     if (isOnline) {
       if (!canChangeSessionOnline(session)) return;
-      const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
-      if (error) addToast({ type: 'error', message: error.message });
+      const result = await mutateTatamiOnline(supabase, session, update);
+      if (result.outcome === 'error') addToast({ type: 'error', message: result.message });
+      else if (result.outcome === 'conflict') { addToast({ type: 'warning', message: 'Le tatami a changé. Actualisez les données avant de poursuivre.' }); fetchData(); }
       else {
         if (activeSession?.id === session.id) {
           setActiveSession(prev => prev ? { ...prev, ...update } : null);
@@ -502,8 +502,9 @@ export default function TatamiScoringPage() {
     };
     if (isOnline) {
       if (!canChangeSessionOnline(session)) return;
-      const { error } = await supabase.from('tatami_sessions').update(update).eq('id', session.id);
-      if (error) addToast({ type: 'error', message: error.message });
+      const result = await mutateTatamiOnline(supabase, session, update);
+      if (result.outcome === 'error') addToast({ type: 'error', message: result.message });
+      else if (result.outcome === 'conflict') { addToast({ type: 'warning', message: 'Le tatami a changé. Actualisez les données avant de poursuivre.' }); fetchData(); }
       else { addToast({ type: 'success', message: 'Match réinitialisé' }); fetchData(); }
     } else {
       if (queueOfflineUpdate(session, update)) {

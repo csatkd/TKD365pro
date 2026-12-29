@@ -170,6 +170,8 @@ function EventFormModal({ event, onClose, onSaved }: EventFormModalProps) {
         date_start: form.date_start,
         date_end: form.date_end || null,
         registration_deadline: form.registration_deadline || null,
+        registration_open_at: form.registration_open_at ? new Date(form.registration_open_at).toISOString() : null,
+        registration_close_at: form.registration_close_at ? new Date(form.registration_close_at).toISOString() : null,
         venue: form.venue || null,
         city: form.city || null,
         participant_limit: form.capacity ? parseInt(form.capacity) : null,
@@ -181,8 +183,8 @@ function EventFormModal({ event, onClose, onSaved }: EventFormModalProps) {
       };
 
       if (event) {
-        const { error } = await supabase.from('tkd_events').update(payload).eq('id', event.id);
-        if (error) throw error;
+        const { data, error } = await supabase.from('tkd_events').update(payload).eq('id', event.id).eq('updated_at', event.updated_at).select('id').maybeSingle();
+        if (error || !data) throw error ?? new Error('Modification non confirmée ; rechargez les données.');
         toastSuccess('Événement mis à jour');
       } else {
         payload.created_by = user?.id ?? null;
@@ -833,16 +835,16 @@ export default function FederationEventSchedulerPage() {
     setTogglingId(event.id);
     try {
       const newOpen = !event.registration_open;
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('tkd_events')
         .update({
           registration_open: newOpen,
           updated_at: new Date().toISOString(),
         })
-        .eq('id', event.id);
-      if (error) throw error;
+        .eq('id', event.id).eq('updated_at', event.updated_at).select('id,registration_open,updated_at').maybeSingle();
+      if (error || !data || data.registration_open !== newOpen) throw error ?? new Error('Ouverture non confirmée ; rechargez les données.');
       toastSuccess(newOpen ? 'Inscriptions ouvertes' : 'Inscriptions fermées');
-      setViewingEvent(prev => prev ? { ...prev, registration_open: newOpen } : null);
+      setViewingEvent(prev => prev ? { ...prev, registration_open: newOpen, updated_at: data.updated_at } : null);
       await loadEvents();
     } catch (err: unknown) {
       toastError(err instanceof Error ? err.message : 'Erreur');

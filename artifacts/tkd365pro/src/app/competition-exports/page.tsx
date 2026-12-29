@@ -1,4 +1,5 @@
 'use client';
+import {resolvePublishedRows} from '../public-competition-results/publishedVersions';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Download, FileText, Users, Trophy, Medal, Printer, FileSpreadsheet, Loader2, CheckCircle2, AlertCircle, Filter, ChevronDown, Calendar, Shield, LayoutGrid, X, Eye, CreditCard,  } from 'lucide-react';
@@ -407,7 +408,7 @@ export default function CompetitionExportsPage() {
   const fetchResults = useCallback(async (): Promise<ResultEntry[]> => {
     const { data, error } = await supabase
       .from('competition_final_results')
-      .select('id, athlete_name, athlete_club, category_name, event_type, final_rank, total_score, created_at, competitions(name, date_start)')
+      .select('id, competition_id, athlete_name, athlete_club, category_name, event_type, final_rank, medal, total_score, created_at, competitions(name, date_start)')
       .order('created_at', { ascending: false })
       .limit(500);
 
@@ -415,7 +416,10 @@ export default function CompetitionExportsPage() {
     if (!data) return [];
 
     const medalMap: Record<number, string> = { 1: '🥇 1er', 2: '🥈 2e', 3: '🥉 3e' };
-    return data.map((r) => {
+    const buckets=new Map<string,typeof data>();
+    for(const r of data){if(!r.competition_id)throw Error('Compétition non identifiée');const rows=buckets.get(r.competition_id)??[];rows.push(r);buckets.set(r.competition_id,rows);}
+    const projected=await Promise.all([...buckets].map(([id,rows])=>resolvePublishedRows(supabase,id,rows,true)));
+    return projected.flat().map((r) => {
       const comp = (Array.isArray(r.competitions) ? r.competitions[0] : r.competitions) as { name?: string; date_start?: string } | null;
       const rank = r.final_rank as number | null;
       return {

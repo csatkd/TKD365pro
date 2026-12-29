@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
@@ -9,6 +9,7 @@ import {
   Filter, RefreshCw, Globe, Swords, LayoutGrid, List
 } from 'lucide-react';
 import Icon from '@/components/ui/AppIcon';
+import {resolvePublishedRows} from '../public-competition-results/publishedVersions';
 
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -294,7 +295,10 @@ export default function OfficialCompetitionResultsPage() {
   }, [supabase]);
 
   // ── Fetch results ───────────────────────────────────────────────────────────
+  const resultRequest=useRef(0);
   const fetchResults = useCallback(async (compId: string) => {
+    const ticket=++resultRequest.current;
+    setAllResults([]);setPodiums([]);setClubStandings([]);
     setLoading(true);
     const { data, error } = await supabase
       .from('competition_final_results')
@@ -303,13 +307,16 @@ export default function OfficialCompetitionResultsPage() {
       .order('category_name')
       .order('final_rank');
 
+    if(ticket!==resultRequest.current)return;
     if (error) {
       addToast('Erreur lors du chargement des résultats', 'error');
       setLoading(false);
       return;
     }
 
-    const results = (data ?? []) as FinalResult[];
+    let results:FinalResult[];
+    try{results=await resolvePublishedRows(supabase,compId,(data??[]) as FinalResult[]);}catch{if(ticket===resultRequest.current){addToast('Version officielle indisponible','error');setLoading(false);}return;}
+    if(ticket!==resultRequest.current)return;
     setAllResults(results);
 
     // Build podiums per category
@@ -369,6 +376,7 @@ export default function OfficialCompetitionResultsPage() {
       setActiveComp(comp);
       fetchResults(selectedComp);
     } else {
+      resultRequest.current++;
       setAllResults([]);
       setPodiums([]);
       setClubStandings([]);

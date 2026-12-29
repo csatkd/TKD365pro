@@ -1,4 +1,5 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -842,15 +843,12 @@ function DocCard({ label, url, status, field, entryId, submitting, onStatusChang
             <Eye className="w-3.5 h-3.5" />
             Prévisualiser
           </button>
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
+          <SecureDocumentLink reference={url}
             className="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 transition-colors"
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Voir le document
-          </a>
+          </SecureDocumentLink>
           <div className="flex gap-1.5">
             <button
               onClick={() => onStatusChange(entryId, field, 'approved')}

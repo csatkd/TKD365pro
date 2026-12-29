@@ -1,4 +1,6 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
+import { uploadRegistrationDocument } from '@/lib/registrationDocuments';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
@@ -79,6 +81,7 @@ interface Registration {
   belt_grade: string;
   category_name: string;
   medical_cert_valid: boolean;
+  medical_cert_status?: string | null;
   medical_cert_url: string | null;
   medical_cert_expiry: string | null;
   payment_status: PaymentStatus;
@@ -201,6 +204,7 @@ export default function AthleteRegistrationPage() {
             weight: parseWeight(athlete?.weight),
             belt_grade: formatBeltGrade(athlete?.belt),
             category_name: row.category_name || row.category || row.weight_category || '',
+            medical_cert_status: row.medical_cert_status,
             medical_cert_valid: row.medical_cert_valid ?? row.medical_cert_status === 'verified',
             medical_cert_url: row.medical_cert_url || null,
             medical_cert_expiry: row.medical_cert_expiry || null,
@@ -322,20 +326,14 @@ export default function AthleteRegistrationPage() {
     let certUrl: string | null = editingReg.medical_cert_url ?? null;
     if (medicalCertFile && user) {
       setUploadingCert(true);
-      const ext = medicalCertFile.name.split('.').pop() ?? 'pdf';
-      const athleteSlug = (editingReg.license_no ?? 'unknown').replace(/[^a-z0-9]/gi, '_').toLowerCase();
-      const filePath = `${user.id}/${athleteSlug}_medical_cert_${Date.now()}.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from('athlete-certificates')
-        .upload(filePath, medicalCertFile, { upsert: true });
-      if (uploadError) {
-        addToast({ type: 'error', message: `Erreur upload certificat : ${uploadError.message}` });
+      try {
+        certUrl = (await uploadRegistrationDocument(supabase, 'athlete-certificates', `athlete/${editingReg.athlete_id}/medical-certs`, medicalCertFile)).reference;
+      } catch {
+        addToast({ type: 'error', message: 'Téléversement du certificat refusé' });
         setSaving(false);
         setUploadingCert(false);
         return;
       }
-      const { data: urlData } = supabase.storage.from('athlete-certificates').getPublicUrl(filePath);
-      certUrl = urlData?.publicUrl ?? filePath;
       setUploadingCert(false);
     }
 
@@ -343,7 +341,7 @@ export default function AthleteRegistrationPage() {
     const certExpiry = editingReg.medical_cert_expiry ?? null;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const certValid = certUrl !== null && certExpiry !== null && new Date(certExpiry) >= today;
+    const certValid = !medicalCertFile && editingReg.medical_cert_valid && certUrl !== null && certExpiry !== null && new Date(certExpiry) >= today;
 
     if (!editingReg.id) {
       const { data: duplicate, error: duplicateError } = await supabase
@@ -389,7 +387,7 @@ export default function AthleteRegistrationPage() {
         medical_cert_valid: certValid,
         medical_cert_url: certUrl,
         medical_cert_expiry: certExpiry,
-        medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
+        medical_cert_status: certUrl ? (!medicalCertFile && editingReg.medical_cert_status ? editingReg.medical_cert_status : 'pending') : 'not_required',
         payment_status: dbPaymentStatus,
         fee_amount: feeAmount,
         entry_fee: feeAmount,
@@ -412,7 +410,7 @@ export default function AthleteRegistrationPage() {
         medical_cert_valid: certValid,
         medical_cert_url: certUrl,
         medical_cert_expiry: certExpiry,
-        medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
+        medical_cert_status: certUrl ? (!medicalCertFile && editingReg.medical_cert_status ? editingReg.medical_cert_status : 'pending') : 'not_required',
         payment_status: dbPaymentStatus,
         fee_amount: feeAmount,
         entry_fee: feeAmount,
@@ -923,14 +921,11 @@ export default function AthleteRegistrationPage() {
                         Exp. {new Date(editingReg.medical_cert_expiry).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                       </span>
                     )}
-                    <a
-                      href={editingReg.medical_cert_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <SecureDocumentLink reference={editingReg.medical_cert_url}
                       className="text-primary-600 hover:underline shrink-0"
                     >
                       Voir
-                    </a>
+                    </SecureDocumentLink>
                   </div>
                 )}
 

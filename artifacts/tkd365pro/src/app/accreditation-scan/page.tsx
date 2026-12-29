@@ -7,32 +7,15 @@ import {
   ShieldCheck, UserRound, X,
 } from 'lucide-react';
 import TopBar from '@/components/TopBar';
-import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 
 type AccessLevel = 'athlete' | 'coach' | 'officiel' | 'staff' | 'volontaire' | 'media' | 'vip' | 'jury';
 type ScanResult = 'granted' | 'denied';
 type Badge = {
-  id: string;
-  holder_name: string;
-  holder_email: string | null;
-  access_level: AccessLevel;
-  competition_id: string | null;
-  competition_name: string | null;
-  is_active: boolean;
-  valid_from: string;
-  valid_until: string | null;
-  zone_access: string[] | null;
-  scan_count: number;
-  last_scanned_at: string | null;
-  notes: string | null;
-  category_name: string | null;
-  tatami_number: number | null;
-  schedule_time: string | null;
-  athlete_license: string | null;
-  club_name: string | null;
-  club_id: string | null;
+  id: string; holder_name: string; access_level: AccessLevel; competition_id: string;
+  competition_name: string | null; club_name: string | null; athlete_license: string | null;
   club_link_status: 'verified' | 'unassigned' | 'needs_review';
+  category_name?: string | null; tatami_number?: number | null; schedule_time?: string | null;
 };
 type CompetitionOption = { id: string; name: string };
 type ScanLog = {
@@ -56,11 +39,9 @@ const ACCESS_LABELS: Record<AccessLevel, string> = {
   athlete: 'Athlète', coach: 'Coach', officiel: 'Officiel', staff: 'Staff',
   volontaire: 'Volontaire', media: 'Média', vip: 'VIP', jury: 'Jury',
 };
-const BADGE_FIELDS = 'id, holder_name, holder_email, access_level, competition_id, competition_name, is_active, valid_from, valid_until, zone_access, scan_count, last_scanned_at, notes, category_name, tatami_number, schedule_time, athlete_license, club_name, club_id, club_link_status';
 const dateTime = (value: string) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 
 export default function AccreditationScanPage() {
-  const { user } = useAuth();
   const supabase = createClient();
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState('');
@@ -89,20 +70,19 @@ export default function AccreditationScanPage() {
   const loadLogs = useCallback(async () => {
     setLogsLoading(true);
     setLogsError('');
-    const { data, error } = await supabase
-      .from('accreditation_scan_logs')
-      .select('id, holder_name, access_level, gate_name, scan_result, reason, scanned_at')
-      .order('scanned_at', { ascending: false })
-      .limit(12);
-    if (error) {
-      setLogsError(`Impossible de charger l’historique : ${error.message}`);
-    } else {
-      setLogs((data || []) as ScanLog[]);
-    }
+    if (!competitionId) { setLogs([]); setLogsLoading(false); return; }
+    const requested = competitionId;
+    const { data, error } = await supabase.rpc('phase382_badge_history', { p_competition: requested });
+    if (scanContextRef.current.competitionId !== requested) return;
+    if (error || !Array.isArray(data)) {
+      setLogs([]);
+      setLogsError('Impossible de charger l’historique autorisé.');
+    } else setLogs(data as ScanLog[]);
     setLogsLoading(false);
-  }, [supabase]);
+  }, [supabase, competitionId]);
 
-  useEffect(() => { void loadLogs(); }, [loadLogs]);
+  useEffect(() => { setOutcome(null); setLogs([]); void loadLogs(); }, [loadLogs]);
+  useEffect(() => { setOutcome(null); }, [gateName, zoneName, competitionId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,72 +110,26 @@ export default function AccreditationScanPage() {
     const scannedAt = new Date().toISOString();
     const scanContext = scanContextRef.current;
     try {
-      const { data: badge, error: lookupError } = await supabase
-        .from('accreditation_badges')
-        .select(BADGE_FIELDS)
-        .eq('qr_token', token)
-        .maybeSingle();
-      if (lookupError) {
-        setOutcome({ kind: 'error', title: 'Vérification impossible', detail: `Erreur de lecture : ${lookupError.message}`, at: scannedAt });
+      if (!scanContext.competitionId || !scanContext.gateName.trim() || !scanContext.zoneName.trim()) {
+        setOutcome({ kind: 'error', title: 'Vérification impossible', detail: 'Sélectionnez la compétition, la porte et la zone.', at: scannedAt });
         return;
       }
-      if (!badge) {
-        setOutcome({ kind: 'unknown', title: 'Badge inconnu', detail: 'Aucune accréditation ne correspond à ce QR. Aucun accès accordé et aucun badge créé.', at: scannedAt });
-        return;
-      }
-
-      const recognized = badge as Badge;
-      const now = Date.now();
-      let reason = '';
-      if (!recognized.is_active) reason = 'Accréditation désactivée';
-      else if (new Date(recognized.valid_from).getTime() > now) reason = `Valide à partir du ${dateTime(recognized.valid_from)}`;
-      else if (recognized.valid_until && new Date(recognized.valid_until).getTime() < now) reason = `Accréditation expirée le ${dateTime(recognized.valid_until)}`;
-      else if (recognized.competition_id && recognized.competition_id !== scanContext.competitionId) {
-        reason = recognized.competition_name
-          ? `Badge réservé à la compétition « ${recognized.competition_name} »`
-          : 'Badge réservé à une autre compétition';
-      } else if ((recognized.zone_access || []).length > 0 && !(recognized.zone_access || []).some((zone) => zone.trim().toLocaleLowerCase('fr') === scanContext.zoneName.trim().toLocaleLowerCase('fr'))) {
-        reason = scanContext.zoneName.trim() ? `Zone non autorisée : ${scanContext.zoneName.trim()}` : 'Zone à vérifier';
-      }
-      const result: ScanResult = reason ? 'denied' : 'granted';
-      const { error: logError } = await supabase.from('accreditation_scan_logs').insert({
-        badge_id: recognized.id,
-        holder_name: recognized.holder_name,
-        access_level: recognized.access_level,
-        gate_name: scanContext.gateName.trim() || 'Entrée principale',
-        scan_result: result,
-        reason: reason || null,
-        scanned_by: user?.id || null,
-        scanned_at: scannedAt,
+      const { data, error } = await supabase.rpc('phase382_scan_badge', {
+        p_competition: scanContext.competitionId, p_token: token,
+        p_gate: scanContext.gateName, p_zone: scanContext.zoneName,
       });
-      if (logError) {
-        setOutcome({
-          kind: 'error',
-          title: 'Décision non enregistrée',
-          detail: `${reason || 'Le badge est valide pour cette zone.'} Aucun accès ne peut être confirmé : impossible d’écrire dans l’historique (${logError.message}).`,
-          badge: recognized,
-          at: scannedAt,
-        });
+      if (scanContextRef.current.competitionId !== scanContext.competitionId || scanContextRef.current.zoneName !== scanContext.zoneName || scanContextRef.current.gateName !== scanContext.gateName) {
+        setOutcome(null);
         return;
       }
-
-      const { data: updatedBadge, error: updateError } = await supabase.from('accreditation_badges')
-        .update({ scan_count: (recognized.scan_count || 0) + 1, last_scanned_at: scannedAt })
-        .eq('id', recognized.id)
-        .select('id')
-        .maybeSingle();
-
-      const writeProblems = [
-        !updatedBadge && !updateError ? 'Aucun badge mis à jour' : '',
-        updateError ? `Compteur : ${updateError.message}` : '',
-      ].filter(Boolean);
-      setOutcome({
-        kind: result,
-        title: result === 'granted' ? 'Accès autorisé' : 'Accès refusé',
-        detail: writeProblems.length ? `${reason || 'Accès autorisé.'} Enregistrement incomplet — ${writeProblems.join(' · ')}` : reason || 'Badge valide pour cette zone.',
-        badge: recognized,
-        at: scannedAt,
-      });
+      if (error || typeof data?.id !== 'string' || !['granted','denied','unknown'].includes(data.status) || typeof data.scanned_at !== 'string' || !Number.isFinite(Date.parse(data.scanned_at))
+          || (data.status === 'granted' && (!data.badge || data.badge.competition_id !== scanContext.competitionId || typeof data.badge.holder_name !== 'string' || data.badge.access_level !== 'athlete'))) {
+        setOutcome({ kind: 'error', title: 'Décision non confirmée', detail: 'Aucun accès ne peut être accordé sans reçu serveur valide.', at: scannedAt });
+        return;
+      }
+      setOutcome({ kind: data.status, title: data.status === 'granted' ? 'Accès autorisé' : data.status === 'unknown' ? 'Badge inconnu' : 'Accès refusé',
+        detail: data.status === 'granted' ? 'Badge vérifié et décision enregistrée.' : (typeof data.reason === 'string' ? data.reason : 'Accès non confirmé.'),
+        badge: data.status === 'granted' ? data.badge as Badge : undefined, at: data.scanned_at });
       void loadLogs();
     } catch (error) {
       setOutcome({
@@ -208,7 +142,7 @@ export default function AccreditationScanPage() {
       busyRef.current = false;
       setBusy(false);
     }
-  }, [loadLogs, supabase, user?.id]);
+  }, [loadLogs, supabase]);
 
   const scanFrame = useCallback(() => {
     if (!activeRef.current) return;
@@ -437,7 +371,7 @@ export default function AccreditationScanPage() {
                           {outcome.badge.club_name && <p className="col-span-2"><span className="font-bold">Club</span> · {outcome.badge.club_name}</p>}
                           {outcome.badge.athlete_license && <p><span className="font-bold">Licence</span> · {outcome.badge.athlete_license}</p>}
                           {outcome.badge.category_name && <p><span className="font-bold">Catégorie</span> · {outcome.badge.category_name}</p>}
-                          {outcome.badge.tatami_number !== null && <p><span className="font-bold">Tatami</span> · {outcome.badge.tatami_number}</p>}
+                          {outcome.badge.tatami_number != null && <p><span className="font-bold">Tatami</span> · {outcome.badge.tatami_number}</p>}
                           {outcome.badge.schedule_time && <p><span className="font-bold">Horaire</span> · {outcome.badge.schedule_time}</p>}
                         </div>
                         {outcome.badge.club_link_status !== 'verified' && (

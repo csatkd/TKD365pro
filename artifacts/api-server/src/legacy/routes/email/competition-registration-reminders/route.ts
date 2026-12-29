@@ -1,5 +1,5 @@
 // @ts-nocheck -- ported as-is from the original Next.js app (which built with ignoreBuildErrors)
-import { getSiteUrl } from '../../../requestContext';
+import { configuredReminderOrigin, dispatchClaimedBatch } from '../reminder-automation';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
 
@@ -16,26 +16,33 @@ import { createClient } from '../../../supabaseServer';
  *   windowDays?: 7 | 3;       // Which window to check (default: both)
  * }
  */
-export async function POST(req: NextRequest) {
+export async function POST(req: NextRequest) { return runReminder(req, await createClient()); }
+export async function runReminder(req: NextRequest, supabase: Awaited<ReturnType<typeof createClient>>, bearer?: string) {
   try {
-    const supabase = await createClient();
-    const body = await req.json().catch(() => ({}));
+    const { data: authData, error: authError } = await supabase.auth.getUser(bearer);
+    if (authError || !authData?.user) return NextResponse.json({ success: false, error: 'Identité authentifiée requise.' }, { status: 401 });
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+      || (body.dryRun !== undefined && typeof body.dryRun !== 'boolean')
+      || (body.windowDays !== undefined && ![7, 3].includes(body.windowDays))) {
+      return NextResponse.json({ success: false, error: 'Fenêtre de notification invalide.' }, { status: 400 });
+    }
     const dryRun = body.dryRun === true;
     const windowFilter: number[] = body.windowDays
       ? [Number(body.windowDays)]
       : [7, 3];
 
     const siteUrl =
-      getSiteUrl();
+      configuredReminderOrigin();
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    today.setUTCHours(0, 0, 0, 0);
 
     // Build target date ranges for each window (±1 day tolerance)
     const windows = windowFilter.map((days) => {
       const from = new Date(today);
-      from.setDate(from.getDate() + days - 1);
+      from.setUTCDate(from.getUTCDate() + days - 1);
       const to = new Date(today);
-      to.setDate(to.getDate() + days + 1);
+      to.setUTCDate(to.getUTCDate() + days + 1);
       return {
         days,
         from: from.toISOString().split('T')[0],
@@ -46,7 +53,7 @@ export async function POST(req: NextRequest) {
 
     // ── Fetch competitions whose deadline falls in any window ─────────────────
     const orFilter = windows
-      .map((w) => `registration_deadline.gte.${w.from},registration_deadline.lte.${w.to}`)
+      .map((w) => `and(registration_deadline.gte.${w.from},registration_deadline.lte.${w.to})`)
       .join(',');
 
     const { data: competitions, error: compErr } = await supabase
@@ -73,10 +80,13 @@ export async function POST(req: NextRequest) {
     let skippedCount = 0;
 
     for (const comp of competitions) {
+      const { data: authorized, error: authError } = await supabase.rpc('phase374_official_manager', { p_competition: comp.id });
+      if (authError) throw new Error('Autorisation compétition non vérifiée.');
+      if (authorized !== true) continue;
       if (!comp.registration_deadline) continue;
 
-      const deadlineDate = new Date(comp.registration_deadline);
-      deadlineDate.setHours(0, 0, 0, 0);
+      const deadlineDate = new Date(String(comp.registration_deadline).slice(0,10));
+      deadlineDate.setUTCHours(0, 0, 0, 0);
       const daysUntil = Math.round(
         (deadlineDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
       );
@@ -97,20 +107,21 @@ export async function POST(req: NextRequest) {
 
       // ── Collect athletes registered for this competition ──────────────────
       // Source 1: athlete_competition_entries (direct athlete registrations)
-      const { data: directEntries } = await supabase
+      const { data: directEntries, error: directError } = await supabase
         .from('athlete_competition_entries')
-        .select('athlete_id, athletes(id, full_name, email, user_id, club_id, clubs(id, name, email))')
-        .eq('competition_id', comp.id);
+        .select('athlete_id, athletes(id, full_name:name, status, email, user_id, club_id, clubs(id, name, email))')
+        .eq('competition_id', comp.id).not('entry_status','in','(rejected,cancelled)');
 
       // Source 2: club_competition_registrants (via club dossiers)
-      const { data: clubRegistrants } = await supabase
+      const { data: clubRegistrants, error: registrantError } = await supabase
         .from('club_competition_registrants')
         .select(
-          'athlete_id, full_name, athletes(id, full_name, email, user_id, club_id), club_competition_dossiers!inner(contact_email, club_id, clubs(id, name, email))'
+          'athlete_id, full_name, athletes(id, full_name:name, status, email, user_id, club_id), club_competition_dossiers!inner(contact_email, club_id, clubs(id, name, email))'
         )
         .eq('competition_id', comp.id)
         .eq('reg_status', 'soumis');
 
+      if (directError || registrantError) throw new Error("Inscriptions non vérifiées.");
       // Build a deduplicated map of athlete_id → athlete info
       type AthleteEntry = {
         athleteId: string;
@@ -128,7 +139,7 @@ export async function POST(req: NextRequest) {
       if (directEntries) {
         for (const entry of directEntries) {
           const ath = (entry as any).athletes;
-          if (!ath || !entry.athlete_id) continue;
+          if (!ath || ath.status !== 'actif' || !entry.athlete_id) continue;
           const club = ath.clubs;
           athleteMap.set(entry.athlete_id, {
             athleteId: entry.athlete_id,
@@ -147,7 +158,7 @@ export async function POST(req: NextRequest) {
         for (const reg of clubRegistrants) {
           const ath = (reg as any).athletes;
           const dossier = (reg as any).club_competition_dossiers;
-          if (!reg.athlete_id) continue;
+          if (!reg.athlete_id || !ath || ath.status !== 'actif' || ath.club_id !== dossier?.club_id) continue;
           if (!athleteMap.has(reg.athlete_id)) {
             const club = dossier?.clubs;
             athleteMap.set(reg.athlete_id, {
@@ -166,14 +177,15 @@ export async function POST(req: NextRequest) {
       // ── Process each athlete ──────────────────────────────────────────────
       for (const [, athlete] of athleteMap) {
         // Check deduplication
-        const { data: existing } = await supabase
+        const { data: existing, error: lookupError } = await supabase
           .from('competition_registration_reminder_logs')
           .select('id')
           .eq('competition_id', comp.id)
           .eq('notification_type', notifType)
-          .eq('athlete_id', athlete.athleteId)
+          .eq('athlete_id', athlete.athleteId).eq('status','sent')
           .maybeSingle();
 
+        if (lookupError) throw new Error('Journal de rappel non vérifié.');
         if (existing) {
           skippedCount++;
           results.push({
@@ -186,13 +198,29 @@ export async function POST(req: NextRequest) {
         }
 
         if (!dryRun) {
+          // ── In-app notification ─────────────────────────────────────────
+          if (athlete.userId) {
+            const { data: notificationId, error: notificationError } = await supabase.rpc('create_competition_registration_inapp_notification', {
+              p_athlete_user_id: athlete.userId,
+              p_athlete_name: athlete.athleteName,
+              p_competition_name: comp.name,
+              p_competition_id: comp.id,
+              p_days_left: daysUntil,
+              p_deadline: String(comp.registration_deadline).slice(0,10),
+            });
+                if (notificationError || typeof notificationId !== 'string') {
+                  return NextResponse.json({ success: false, error: 'Notification interne non confirmée ; vérifier le journal avant réessai.' }, { status: 502 });
+                }
+          }
+
+          await dispatchClaimedBatch(supabase, {p_kind:'registration', p_athlete:athlete.athleteId, p_subject:comp.id, p_deadline:String(comp.registration_deadline).slice(0,10), p_window:matchedWindow.days}, async () => {
           // ── Send email via Resend edge function ─────────────────────────
           const recipients = [
             ...(athlete.athleteEmail ? [athlete.athleteEmail] : []),
             ...(athlete.clubEmail ? [athlete.clubEmail] : []),
           ].filter(Boolean);
 
-          for (const recipientEmail of recipients) {
+          for (const recipientEmail of new Set(recipients)) {
             const emailPayload = {
               alertType: 'federation_event',
               subject: `[TKD365] ⏰ Rappel inscription — ${comp.name} (J-${daysUntil})`,
@@ -213,27 +241,14 @@ export async function POST(req: NextRequest) {
               ctaUrl: `${siteUrl}/athlete-competition-browser`,
             };
 
-            try {
-              await supabase.functions.invoke('send-email-alert', { body: emailPayload });
-            } catch {
-              // Non-blocking: log but continue
-            }
+            const { error } = await supabase.functions.invoke('send-email-alert', { body: emailPayload });
+            if (error) throw new Error('Livraison externe non confirmée.');
           }
 
-          // ── In-app notification ─────────────────────────────────────────
-          if (athlete.userId) {
-            await supabase.rpc('create_competition_registration_inapp_notification', {
-              p_athlete_user_id: athlete.userId,
-              p_athlete_name: athlete.athleteName,
-              p_competition_name: comp.name,
-              p_competition_id: comp.id,
-              p_days_left: daysUntil,
-              p_deadline: comp.registration_deadline,
-            });
-          }
+          });
 
           // ── Log the reminder ────────────────────────────────────────────
-          await supabase.from('competition_registration_reminder_logs').upsert(
+          const { error: logError } = await supabase.from('competition_registration_reminder_logs').upsert(
             {
               competition_id: comp.id,
               competition_name: comp.name,
@@ -253,6 +268,7 @@ export async function POST(req: NextRequest) {
             }
           );
 
+          if (logError) throw new Error('Journal de livraison non confirmé.');
           sentCount++;
           results.push({
             competitionId: comp.id,
@@ -280,7 +296,6 @@ export async function POST(req: NextRequest) {
       results,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Exécution de rappel non confirmée.' }, { status: 502 });
   }
 }

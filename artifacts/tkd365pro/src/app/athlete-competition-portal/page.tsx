@@ -319,7 +319,7 @@ export default function AthleteCompetitionPortalPage() {
             gender: ath.gender,
             date_of_birth: ath.date_of_birth,
             licence_valid: true,
-            medical_cert_valid: true,
+            medical_cert_valid: false,
           });
         } else {
           setAthleteProfile(null);

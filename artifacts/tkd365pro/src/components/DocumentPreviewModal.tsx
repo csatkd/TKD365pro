@@ -1,5 +1,8 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { resolveRegistrationDocument } from '@/lib/registrationDocuments';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
 import { X, Download, ExternalLink, FileText, ZoomIn, ZoomOut, RotateCw, Loader2 } from 'lucide-react';
 
 interface DocumentPreviewModalProps {
@@ -25,7 +28,20 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
   const [imgLoaded, setImgLoaded] = useState(false);
   const [imgError, setImgError] = useState(false);
 
+  const [resolved, setResolved] = useState<{reference: string; url: string | null} | null>(null);
+  const secureUrl = resolved?.reference === url ? resolved.url : null;
+  const failed = resolved?.reference === url && !resolved.url;
   const docType = getDocType(url);
+  useEffect(() => {
+    let live = true;
+    let localUrl: string | null = null;
+    const controller=new AbortController();
+    setResolved(null);
+    if (isOpen) resolveRegistrationDocument(createClient(), url, controller.signal)
+      .then(signed => { if (live) { localUrl=signed; setResolved({reference: url, url: signed}); } else URL.revokeObjectURL(signed); })
+      .catch(() => { if (live) setResolved({reference: url, url: null}); });
+    return () => { live = false; controller.abort(); if(localUrl) URL.revokeObjectURL(localUrl); };
+  }, [isOpen, url]);
 
   // Reset state when modal opens with a new document
   useEffect(() => {
@@ -106,27 +122,20 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
             )}
 
             {/* Download */}
-            <a
-              href={url}
-              download
-              target="_blank"
-              rel="noopener noreferrer"
+            <SecureDocumentLink reference={url}
               title="Télécharger"
               className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors"
             >
               <Download className="w-4 h-4" />
-            </a>
+            </SecureDocumentLink>
 
             {/* Open in new tab */}
-            <a
-              href={url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <SecureDocumentLink reference={url}
               title="Ouvrir dans un nouvel onglet"
               className="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-200 hover:bg-gray-50 text-gray-600 transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
-            </a>
+            </SecureDocumentLink>
 
             {/* Close */}
             <button
@@ -141,7 +150,8 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
 
         {/* ── Preview body ── */}
         <div className="flex-1 overflow-auto bg-gray-100 flex items-center justify-center min-h-0 p-4">
-          {docType === 'image' && (
+          {!secureUrl && <p role="status" className="text-sm text-gray-600">{failed ? "Accès refusé ou pièce indisponible." : "Vérification des droits et analyse de la pièce…"}</p>}
+          {secureUrl && docType === 'image' && (
             <div className="relative flex items-center justify-center w-full h-full">
               {!imgLoaded && !imgError && (
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -152,19 +162,17 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
                 <div className="text-center py-12">
                   <FileText className="w-12 h-12 text-gray-300 mx-auto mb-3" />
                   <p className="text-sm text-gray-500 font-medium">Impossible de charger l'image</p>
-                  <a
-                    href={url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <SecureDocumentLink reference={url}
                     className="mt-3 inline-flex items-center gap-1.5 text-sm text-blue-600 hover:underline"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     Ouvrir dans un nouvel onglet
-                  </a>
+                  </SecureDocumentLink>
                 </div>
               ) : (
                 <img
-                  src={url}
+                  src={secureUrl}
+                  referrerPolicy="no-referrer"
                   alt={label}
                   onLoad={() => setImgLoaded(true)}
                   onError={() => { setImgError(true); setImgLoaded(true); }}
@@ -179,10 +187,11 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
             </div>
           )}
 
-          {docType === 'pdf' && (
+          {secureUrl && docType === 'pdf' && (
             <div className="w-full h-full min-h-[500px] flex flex-col">
               <iframe
-                src={`${url}#toolbar=1&navpanes=0&scrollbar=1`}
+                src={`${secureUrl}#toolbar=1&navpanes=0&scrollbar=1`}
+                referrerPolicy="no-referrer"
                 title={label}
                 className="w-full flex-1 rounded-lg border border-gray-200 bg-white"
                 style={{ minHeight: '500px' }}
@@ -190,29 +199,24 @@ export default function DocumentPreviewModal({ isOpen, onClose, url, label }: Do
             </div>
           )}
 
-          {docType === 'unknown' && (
+          {secureUrl && docType === 'unknown' && (
             <div className="text-center py-16">
               <FileText className="w-14 h-14 text-gray-300 mx-auto mb-4" />
               <p className="text-sm font-semibold text-gray-600 mb-1">Aperçu non disponible</p>
               <p className="text-xs text-gray-400 mb-5">Ce type de fichier ne peut pas être prévisualisé directement.</p>
               <div className="flex items-center justify-center gap-3">
-                <a
-                  href={url}
-                  download
+                <SecureDocumentLink reference={url}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
                 >
                   <Download className="w-4 h-4" />
                   Télécharger
-                </a>
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                </SecureDocumentLink>
+                <SecureDocumentLink reference={url}
                   className="inline-flex items-center gap-2 px-4 py-2 border border-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
                   Ouvrir
-                </a>
+                </SecureDocumentLink>
               </div>
             </div>
           )}

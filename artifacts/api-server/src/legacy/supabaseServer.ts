@@ -20,9 +20,9 @@ function isSupabaseJwt(token: string | null | undefined): token is string {
  */
 // Preserve the production client's inferred type at every call site. The
 // injectable factory must not erase query result inference in API handlers.
-export type SupabaseClientFactory = (explicitBearerToken?: string | null) => ReturnType<typeof defaultCreateClient>;
+export type SupabaseClientFactory = (explicitBearerToken?: string | null, requestFetch?: typeof fetch) => ReturnType<typeof defaultCreateClient>;
 
-async function defaultCreateClient(explicitBearerToken?: string | null) {
+async function defaultCreateClient(explicitBearerToken?: string | null, requestFetch?: typeof fetch) {
   const url = process.env.SUPABASE_URL;
   const anonKey = process.env.SUPABASE_ANON_KEY;
   if (!url || !anonKey) {
@@ -40,15 +40,12 @@ async function defaultCreateClient(explicitBearerToken?: string | null) {
   const bearerToken = isSupabaseJwt(candidateBearer) ? candidateBearer : null;
 
   return createServerClient(url, anonKey, {
-    ...(bearerToken
-      ? {
-          global: {
-            headers: {
-              Authorization: `Bearer ${bearerToken}`,
-            },
-          },
-        }
-      : {}),
+    ...((bearerToken || requestFetch) ? {
+      global: {
+        ...(bearerToken ? {headers:{Authorization:`Bearer ${bearerToken}`}} : {}),
+        ...(requestFetch ? {fetch:requestFetch} : {}),
+      },
+    } : {}),
     cookies: {
       getAll() {
         // An explicit validated Bearer identity must never inherit another
@@ -68,8 +65,8 @@ let clientFactory: SupabaseClientFactory = defaultCreateClient;
  * Server-side Supabase client acting as the signed-in user of the current request.
  * Reads the auth cookies (or the x-sb-token / Bearer JWT headers).
  */
-export async function createClient(explicitBearerToken?: string | null) {
-  return clientFactory(explicitBearerToken);
+export async function createClient(explicitBearerToken?: string | null, requestFetch?: typeof fetch) {
+  return clientFactory(explicitBearerToken,requestFetch);
 }
 
 /** Replace the client factory (tests only); returns a restore function. */

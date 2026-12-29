@@ -6,7 +6,6 @@ import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { CheckCircle2, XCircle, Clock, Eye, Edit2, Send, FileCheck, Shield, Search, RefreshCw, History, Pen, Flag, ArrowRight, CheckCheck, X, BarChart2,  } from 'lucide-react';
-import { alertMedalistResult } from '@/lib/emailAlerts';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -429,7 +428,7 @@ function ReviewModal({
                     <Pen size={18} className={validation.signed_at ? 'text-emerald-600' : 'text-slate-400'} />
                   </div>
                   <div>
-                    <div className="font-700 text-sm text-slate-800">Signature numérique</div>
+                    <div className="font-700 text-sm text-slate-800">Attestation serveur</div>
                     {validation.signed_at ? (
                       <div className="text-xs text-emerald-600 mt-0.5">
                         Signé par <strong>{validation.signer_name}</strong> ({validation.signer_role}) · {timeSince(validation.signed_at)}
@@ -619,380 +618,47 @@ export default function MatchResultValidationPage() {
 
   // ─── Actions ────────────────────────────────────────────────────────────────
 
+  // A decision and its audit record are committed atomically by the server.
+  // No official medal, ranking, notification or score mutation is made here.
+  const applyReview = async (competition: string | null, id: string, score: string, expected: string | null, operation: string, fields: Record<string, unknown> = {}) => {
+    if (!competition) throw new Error('Compétition non vérifiable.');
+    const { data, error } = await supabase.rpc('phase383_match_review', {
+      p_competition: competition, p_id: id, p_score: score, p_expected: expected, p_operation: operation, p_fields: fields,
+    });
+    if (error || data?.status !== 'applied' || data.id !== id || data.row?.id !== id || data.row?.competition_id !== competition || data.row?.match_score_id !== score) throw new Error('Décision non confirmée. Rechargez le dossier et vérifiez vos droits.');
+    return data.row as Validation;
+  };
   const submitForReview = async (match: MatchResult) => {
     setSaving(true);
     try {
-      const { data: val, error } = await supabase.from('match_result_validations').insert({
-        match_score_id: match.id,
-        competition_id: match.competition_id,
-        snapshot_red_name: match.athlete_red_name,
-        snapshot_blue_name: match.athlete_blue_name,
-        snapshot_red_club: match.athlete_red_club,
-        snapshot_blue_club: match.athlete_blue_club,
-        snapshot_score_red: match.score_red,
-        snapshot_score_blue: match.score_blue,
-        snapshot_penalties_red: match.penalties_red,
-        snapshot_penalties_blue: match.penalties_blue,
-        snapshot_winner_side: match.winner_side,
-        snapshot_category: match.category,
-        snapshot_stage: match.stage,
-        snapshot_event_type: match.event_type,
-        validation_status: 'pending_review',
-        created_by: profile?.id ?? null,
-      }).select().single();
-
-      if (error) throw error;
-
-      if (!val) throw new Error('La demande de validation n’a pas été créée.');
-
-      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
-          validation_id: val.id,
-          match_score_id: match.id,
-          action: 'submitted_for_review',
-          performed_by: profile?.id ?? null,
-          performer_name: profile?.fullName ?? null,
-          performer_role: profile?.role ?? null,
-          new_status: 'pending_review',
-          notes: 'Résultat soumis pour révision depuis le tableau de bord live',
-        });
-      if (auditError) {
-        const { error: cleanupError } = await supabase.from('match_result_validations').delete().eq('id', val.id);
-        if (cleanupError) {
-          throw new Error(`La demande existe, mais son journal de suivi a échoué. Identifiant : ${val.id}`);
-        }
-        throw auditError;
-      }
-
+      await applyReview(match.competition_id, crypto.randomUUID(), match.id, null, 'submit');
       showToast('Résultat soumis pour révision', 'success');
       await fetchData();
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'Erreur lors de la soumission', 'error');
-    } finally {
-      setSaving(false);
-    }
+    } catch (err) { showToast(err instanceof Error ? err.message : 'Soumission non confirmée', 'error'); }
+    finally { setSaving(false); }
   };
-
-  const persistReview = async (v: Validation, form: ReviewForm) => {
-    const hasCorrections =
-      Number(form.corrected_score_red) !== v.snapshot_score_red ||
-      Number(form.corrected_score_blue) !== v.snapshot_score_blue ||
-      Number(form.corrected_penalties_red) !== v.snapshot_penalties_red ||
-      Number(form.corrected_penalties_blue) !== v.snapshot_penalties_blue ||
-      form.corrected_winner_side !== (v.snapshot_winner_side ?? '');
-
-    const { error } = await supabase.from('match_result_validations').update({
-      corrected_score_red: hasCorrections ? Number(form.corrected_score_red) : null,
-      corrected_score_blue: hasCorrections ? Number(form.corrected_score_blue) : null,
-      corrected_penalties_red: hasCorrections ? Number(form.corrected_penalties_red) : null,
-      corrected_penalties_blue: hasCorrections ? Number(form.corrected_penalties_blue) : null,
-      corrected_winner_side: hasCorrections && form.corrected_winner_side ? form.corrected_winner_side : null,
-      correction_reason: hasCorrections ? form.correction_reason : null,
-      review_notes: form.review_notes || null,
-      protest_flag: form.protest_flag,
-      protest_notes: form.protest_flag ? form.protest_notes : null,
-      validation_status: 'under_review',
-      reviewed_by: profile?.id ?? null,
-      reviewed_at: new Date().toISOString(),
-    }).eq('id', v.id);
-    if (error) throw error;
-
-    const auditEntries: any[] = [];
-    if (v.validation_status !== 'under_review') {
-      auditEntries.push({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'review_started', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        old_status: v.validation_status, new_status: 'under_review',
-      });
-    }
-    if (hasCorrections) {
-      auditEntries.push({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'score_corrected', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        notes: form.correction_reason,
-      });
-    }
-    if (form.protest_flag && !v.protest_flag) {
-      auditEntries.push({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'protest_noted', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        notes: form.protest_notes,
-      });
-    }
-    if (auditEntries.length > 0) {
-      const { error: auditError } = await supabase.from('match_result_audit_trail').insert(auditEntries);
-      if (auditError) throw auditError;
-    }
-  };
-
-  const saveReview = async (v: Validation, form: ReviewForm) => {
+  const fieldsFor = (form: ReviewForm) => ({
+    score_red: Number(form.corrected_score_red), score_blue: Number(form.corrected_score_blue),
+    penalties_red: Number(form.corrected_penalties_red), penalties_blue: Number(form.corrected_penalties_blue),
+    winner: form.corrected_winner_side, correction_reason: form.correction_reason,
+    review_notes: form.review_notes, protest_flag: form.protest_flag, protest_notes: form.protest_notes,
+  });
+  const runReview = async (v: Validation, operation: string, fields: Record<string, unknown>, message: string, keepOpen = false) => {
     setSaving(true);
     try {
-      await persistReview(v, form);
-      showToast('Révision enregistrée', 'success');
+      const row = await applyReview(v.competition_id, v.id, v.match_score_id, v.updated_at, operation, fields);
+      showToast(message, 'success');
       await fetchData();
-      setSelectedValidation(null);
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'Erreur lors de l’enregistrement', 'error');
-    } finally {
-      setSaving(false);
-    }
+      setSelectedValidation(keepOpen ? row : null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Décision non confirmée', 'error');
+    } finally { setSaving(false); }
   };
-
-  const validateResult = async (v: Validation, form: ReviewForm) => {
-    setSaving(true);
-    try {
-      await persistReview(v, form);
-      const { error } = await supabase.from('match_result_validations').update({
-        validation_status: 'validated',
-        reviewed_by: profile?.id ?? null,
-        reviewed_at: new Date().toISOString(),
-      }).eq('id', v.id);
-      if (error) throw error;
-
-      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'validated', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        old_status: v.validation_status, new_status: 'validated',
-        notes: form.review_notes || null,
-      });
-      if (auditError) throw new Error(`Résultat validé, mais le journal de suivi n’a pas été enregistré : ${auditError.message}`);
-
-      showToast('Résultat validé avec succès', 'success');
-      await fetchData();
-      setSelectedValidation(null);
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'Erreur lors de la validation', 'error');
-      await fetchData();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const rejectResult = async (v: Validation, form: ReviewForm) => {
-    if (!form.review_notes.trim()) {
-      showToast('Veuillez indiquer le motif du rejet dans les notes', 'error');
-      return;
-    }
-    setSaving(true);
-    try {
-      const { error } = await supabase.from('match_result_validations').update({
-        validation_status: 'rejected',
-        review_notes: form.review_notes,
-        reviewed_by: profile?.id ?? null,
-        reviewed_at: new Date().toISOString(),
-      }).eq('id', v.id);
-      if (error) throw error;
-
-      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'rejected', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        old_status: v.validation_status, new_status: 'rejected',
-        notes: form.review_notes,
-      });
-      if (auditError) throw new Error(`Résultat rejeté, mais le journal d’audit n’a pas été enregistré : ${auditError.message}`);
-
-      showToast('Résultat rejeté', 'success');
-      await fetchData();
-      setSelectedValidation(null);
-    } catch {
-      showToast('Erreur lors du rejet', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const signResult = async (v: Validation) => {
-    setSaving(true);
-    try {
-      const ts = new Date().toISOString();
-      const raw = `${v.match_score_id}|${profile?.id}|${ts}|${v.corrected_score_red ?? v.snapshot_score_red}:${v.corrected_score_blue ?? v.snapshot_score_blue}`;
-      // Simple deterministic hash representation (not crypto — just a fingerprint for display)
-      let hash = 0;
-      for (let i = 0; i < raw.length; i++) { hash = ((hash << 5) - hash) + raw.charCodeAt(i); hash |= 0; }
-      const sigHash = Math.abs(hash).toString(16).padStart(8, '0') + '-' + Date.now().toString(16);
-
-      const { error } = await supabase.from('match_result_validations').update({
-        signed_by: profile?.id ?? null,
-        signed_at: ts,
-        signature_hash: sigHash,
-        signer_name: profile?.fullName ?? null,
-        signer_role: profile?.role ?? null,
-      }).eq('id', v.id);
-      if (error) throw error;
-
-      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'signature_applied', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        notes: `Signature: ${sigHash}`,
-      });
-      if (auditError) throw new Error(`Signature apposée, mais le journal d’audit n’a pas été enregistré : ${auditError.message}`);
-
-      showToast('Signature apposée avec succès', 'success');
-      await fetchData();
-      // Refresh selected validation
-      const { data: updated } = await supabase.from('match_result_validations').select('*').eq('id', v.id).single();
-      if (updated) setSelectedValidation(updated as Validation);
-    } catch {
-      showToast('Erreur lors de la signature', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const publishResult = async (v: Validation, notes: string) => {
-    setSaving(true);
-    try {
-      const publishedAt = new Date().toISOString();
-
-      const { error } = await supabase.from('match_result_validations').update({
-        validation_status: 'published',
-        published_by: profile?.id ?? null,
-        published_at: publishedAt,
-        publication_notes: notes || null,
-      }).eq('id', v.id);
-      if (error) throw error;
-
-      // Check whether the competition has officially reached the published phase
-      let isCompetitionPublished = false;
-      if (v.competition_id) {
-        const { data: wf } = await supabase
-          .from('competition_workflow_states')
-          .select('phase')
-          .eq('competition_id', v.competition_id)
-          .maybeSingle();
-        isCompetitionPublished = wf?.phase === 'published' || wf?.phase === 'archived';
-      }
-
-      // ── Determine winner & loser for competition_final_results ─────────────
-      const winnerSide = v.corrected_winner_side ?? v.snapshot_winner_side;
-      const category   = v.snapshot_category ?? 'Général';
-      const eventType  = v.snapshot_event_type ?? 'Kyorugi';
-      const stage      = v.snapshot_stage ?? '';
-
-      // Determine medal based on stage
-      const isFinal        = stage === 'finale';
-      const isPetiteFinale = stage === 'petite_finale';
-
-      type MedalType = 'gold' | 'silver' | 'bronze';
-      interface MedalistEntry {
-        athleteName: string;
-        athleteClub: string | null;
-        finalRank: number;
-        medal: MedalType;
-      }
-
-      const medalists: MedalistEntry[] = [];
-
-      if (isFinal && winnerSide) {
-        const winner = winnerSide === 'red'
-          ? { name: v.snapshot_red_name, club: v.snapshot_red_club }
-          : { name: v.snapshot_blue_name, club: v.snapshot_blue_club };
-        const loser = winnerSide === 'red'
-          ? { name: v.snapshot_blue_name, club: v.snapshot_blue_club }
-          : { name: v.snapshot_red_name, club: v.snapshot_red_club };
-
-        medalists.push({ athleteName: winner.name, athleteClub: winner.club, finalRank: 1, medal: 'gold' });
-        medalists.push({ athleteName: loser.name,  athleteClub: loser.club,  finalRank: 2, medal: 'silver' });
-      } else if (isPetiteFinale && winnerSide) {
-        const winner = winnerSide === 'red'
-          ? { name: v.snapshot_red_name, club: v.snapshot_red_club }
-          : { name: v.snapshot_blue_name, club: v.snapshot_blue_club };
-
-        medalists.push({ athleteName: winner.name, athleteClub: winner.club, finalRank: 3, medal: 'bronze' });
-        // 4th place — no medal, not inserted
-      }
-
-      // Insert medalists into competition_final_results (draft until official publication)
-      if (medalists.length > 0) {
-        const rows = medalists.map((m) => ({
-          competition_id:         v.competition_id ?? null,
-          category_name:          category,
-          event_type:             eventType,
-          athlete_name:           m.athleteName,
-          athlete_club:           m.athleteClub,
-          final_rank:             m.finalRank,
-          medal:                  m.medal,
-          publish_status:         isCompetitionPublished ? 'published' : 'draft',
-          ranking_points_awarded: m.medal === 'gold' ? 100 : m.medal === 'silver' ? 75 : 50,
-          notification_sent:      false,
-          created_by:             profile?.id ?? null,
-        }));
-
-        const { error: cfError } = await supabase
-          .from('competition_final_results')
-          .upsert(rows, { onConflict: 'competition_id,category_name,final_rank' });
-
-        if (cfError) {
-          throw new Error(`Validation enregistrée, mais la mise à jour du podium a échoué : ${cfError.message}`);
-        }
-
-        // Only send official medalist emails once the competition is officially published
-        if (isCompetitionPublished) {
-          let competitionName = 'Compétition';
-          if (v.competition_id) {
-            const { data: comp } = await supabase
-              .from('competitions')
-              .select('name')
-              .eq('id', v.competition_id)
-              .single();
-            if (comp?.name) competitionName = comp.name;
-          }
-
-          await Promise.all(
-            medalists.map((m) =>
-              alertMedalistResult({
-                athleteName:          m.athleteName,
-                competitionName,
-                categoryName:         category,
-                eventType,
-                finalRank:            m.finalRank,
-                medal:                m.medal,
-                rankingPointsAwarded: m.medal === 'gold' ? 100 : m.medal === 'silver' ? 75 : 50,
-                competitionDate:      publishedAt.split('T')[0],
-              })
-            )
-          );
-
-          if (v.competition_id) {
-            await supabase
-              .from('competition_final_results')
-              .update({ notification_sent: true })
-              .eq('competition_id', v.competition_id)
-              .eq('category_name', category)
-              .in('final_rank', medalists.map((m) => m.finalRank));
-          }
-        }
-      }
-
-      const { error: auditError } = await supabase.from('match_result_audit_trail').insert({
-        validation_id: v.id, match_score_id: v.match_score_id,
-        action: 'published', performed_by: profile?.id ?? null,
-        performer_name: profile?.fullName ?? null, performer_role: profile?.role ?? null,
-        old_status: 'validated', new_status: 'published',
-        notes: notes || null,
-      });
-      if (auditError) throw new Error(`Résultat validé, mais le journal d’audit n’a pas été enregistré : ${auditError.message}`);
-
-      showToast(
-        isCompetitionPublished
-          ? 'Résultat publié officiellement'
-          : 'Résultat validé et enregistré en brouillon — les notifications partiront après la publication officielle',
-        'success'
-      );
-      await fetchData();
-      setSelectedValidation(null);
-    } catch (err: unknown) {
-      showToast(err instanceof Error ? err.message : 'Erreur lors de la publication', 'error');
-    } finally {
-      setSaving(false);
-    }
-  };
+  const saveReview = (v: Validation, form: ReviewForm) => runReview(v, 'review', fieldsFor(form), 'Révision enregistrée');
+  const validateResult = (v: Validation, form: ReviewForm) => runReview(v, 'validate', fieldsFor(form), 'Résultat validé avec succès');
+  const rejectResult = (v: Validation, form: ReviewForm) => runReview(v, 'reject', { review_notes: form.review_notes }, 'Résultat rejeté');
+  const signResult = (v: Validation) => runReview(v, 'sign', {}, 'Attestation serveur enregistrée', true);
+  const publishResult = (v: Validation, notes: string) => runReview(v, 'publish', { publication_notes: notes }, 'Journal de validation publié après publication officielle');
 
   // ─── Filtered data ──────────────────────────────────────────────────────────
 

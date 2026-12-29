@@ -1,4 +1,5 @@
 'use client';
+import SecureDocumentLink from '@/components/SecureDocumentLink';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -134,10 +135,10 @@ function DocRow({ icon, label, status, url }: {
         {cfg.label}
       </span>
       {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer"
+        <SecureDocumentLink reference={url}
           className="text-gray-400 hover:text-gray-600 transition-colors">
           <ExternalLink size={11} />
-        </a>
+        </SecureDocumentLink>
       )}
     </div>
   );
