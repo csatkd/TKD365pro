@@ -89,4 +89,25 @@ ALTER TABLE public.grade_passages ADD COLUMN ligue_id uuid REFERENCES public.lig
 CREATE INDEX phase393a_grade_ligue ON public.grade_passages(ligue_id);
 -- Keep territorial access closed until the canonical club affiliation is qualified.
 ALTER TABLE public.grade_passages ADD CONSTRAINT phase393a_ligue_requires_identity CHECK (ligue_id IS NULL OR (athlete_id IS NOT NULL AND club_id IS NOT NULL));
+
+-- A05.01-C: use the canonical club territorial reference, not display names.
+CREATE FUNCTION public.phase393a_territory_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF OLD.ligue_id IS NOT NULL AND NEW.ligue_id IS DISTINCT FROM OLD.ligue_id THEN
+   RAISE EXCEPTION 'Historical league cannot be overwritten' USING ERRCODE='23514';
+  END IF;
+  IF ROW(NEW.athlete_id,NEW.club_id,NEW.ligue_id) IS NOT DISTINCT FROM ROW(OLD.athlete_id,OLD.club_id,OLD.ligue_id) THEN RETURN NEW; END IF;
+ END IF;
+ IF NEW.club_id IS NOT NULL THEN
+  PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id
+   WHERE c.id=NEW.club_id AND l.id=NEW.ligue_id AND c.status::text='actif' AND l.status::text='actif' FOR SHARE OF c,l;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invalid club league jurisdiction' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_territory_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_territory_guard BEFORE INSERT OR UPDATE OF athlete_id,club_id,ligue_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_territory_guard();
+ALTER TABLE public.grade_passages ADD CONSTRAINT phase393a_complete_territory CHECK ((club_id IS NULL) = (ligue_id IS NULL));
 COMMIT;
