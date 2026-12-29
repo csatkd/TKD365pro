@@ -216,7 +216,7 @@ BEGIN
       THEN RAISE EXCEPTION 'Finance DELETE permission mismatch for %: %',actor,changed; END IF;
 
   END LOOP;
-END $;
+END $$;
 RESET ROLE;
 
 -- Remove only the disposable DELETE fixtures left by actors without permission.
