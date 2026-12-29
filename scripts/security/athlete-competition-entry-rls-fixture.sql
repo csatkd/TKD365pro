@@ -76,7 +76,7 @@ INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id)
 VALUES(100,200,'other-owner');
 
 SET ROLE fixture_authenticated;
-DO $
+DO $phase37$
 DECLARE actor text; idx integer:=0; changed integer; deleted integer; failed boolean;
 BEGIN
  FOREACH actor IN ARRAY ARRAY['federation','ligue','super','admin','owner','other-owner','suspended','unknown'] LOOP
@@ -123,6 +123,6 @@ BEGIN
  DELETE FROM athlete_entry_fixture.entries WHERE id=100;
  GET DIAGNOSTICS deleted=ROW_COUNT;
  IF deleted<>0 THEN RAISE EXCEPTION 'Cross-owner delete unexpectedly succeeded'; END IF;
-END $$;
+END $phase37$;
 RESET ROLE;
 SELECT 'PHASE37_ATHLETE_ENTRY_OWNERSHIP_FIXTURE_PASSED: owner pending edits/deletes; staff privileged mutations; cross-owner, approved-owner, admin-only and inactive denied' AS verdict;
