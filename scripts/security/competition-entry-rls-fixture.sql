@@ -14,7 +14,7 @@ INSERT INTO competition_rls_fixture.actors(actor_id,active,staff) VALUES
  ('federation',true,true), ('super',true,true),
  ('club-a',true,false), ('coach-a',true,false), ('athlete-a',true,false),
  ('club-b',true,false), ('coach-b',true,false), ('athlete-b',true,false),
- ('suspended-club',false,false);
+ ('coach-outsider',true,false), ('suspended-club',false,false);
 
 CREATE TABLE competition_rls_fixture.athlete_access (
   actor_id text NOT NULL REFERENCES competition_rls_fixture.actors(actor_id),
@@ -100,7 +100,7 @@ DECLARE actor text; visible_rows integer; changed integer; removed integer;
 BEGIN
  FOREACH actor IN ARRAY ARRAY[
    'federation','super','club-a','coach-a','athlete-a',
-   'club-b','coach-b','athlete-b','suspended-club','unknown'
+   'club-b','coach-b','athlete-b','coach-outsider','suspended-club','unknown'
  ] LOOP
    PERFORM set_config('fixture.identity',actor,true);
    SELECT count(*) INTO visible_rows FROM competition_rls_fixture.entries;
