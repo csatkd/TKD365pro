@@ -992,4 +992,60 @@ BEGIN
  RETURN p_id;
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_consolidate_license_batches(uuid,uuid,uuid,uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+
+-- F: federal receipt, independent consolidation verification and final authorization.
+CREATE TABLE public.phase393a_license_federal_receipts (
+ consolidation_id uuid PRIMARY KEY REFERENCES public.phase393a_license_consolidations(id) ON DELETE RESTRICT,
+ received_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ manifest_sha256 text NOT NULL CHECK(manifest_sha256 ~ '^[0-9a-f]{64}$')
+);
+CREATE TABLE public.phase393a_license_federal_decisions (
+ consolidation_id uuid NOT NULL REFERENCES public.phase393a_license_federal_receipts(consolidation_id) ON DELETE RESTRICT,
+ request_id uuid PRIMARY KEY REFERENCES public.phase393a_license_requests(id) ON DELETE RESTRICT,
+ decided_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ decision text NOT NULL CHECK(decision IN ('approved','rejected')),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.phase393a_license_federal_receipts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.phase393a_license_federal_decisions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_federal_receipts,public.phase393a_license_federal_decisions FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_federal_receipt_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_federal_receipts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE TRIGGER phase393a_federal_decision_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_federal_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_license_federal_actor(p_federation uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id JOIN public.federations z ON z.id=f.federation_id WHERE f.actor_id=auth.uid() AND f.federation_id=p_federation AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND z.is_active IS TRUE)
+$$;
+REVOKE ALL ON FUNCTION public.phase393a_license_federal_actor(uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.phase393a_license_federal_receipt_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' SET TimeZone='UTC' AS $$
+DECLARE c public.phase393a_license_consolidations; n integer; total bigint; digest text;
+BEGIN
+ SELECT * INTO c FROM public.phase393a_license_consolidations WHERE id=NEW.consolidation_id FOR UPDATE;
+ IF NOT FOUND OR NEW.received_by IS DISTINCT FROM auth.uid() OR NOT public.phase393a_license_federal_actor(c.federation_id) THEN RAISE EXCEPTION 'Federal receipt authority denied' USING ERRCODE='42501'; END IF;
+ SELECT count(*),sum(w.approved_count),pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_consolidation_v1',c.id,c.season_id,c.ligue_id,c.federation_id,c.created_by,jsonb_agg(jsonb_build_array(b.id,b.manifest_sha256,w.decisions_sha256,w.approved_count,w.rejected_count) ORDER BY b.id))::text,'UTF8')),'hex') INTO n,total,digest FROM public.phase393a_license_consolidation_items i JOIN public.phase393a_license_league_forwardings w ON w.batch_id=i.batch_id JOIN public.phase393a_license_batches b ON b.id=w.batch_id WHERE i.consolidation_id=c.id AND b.season_id=c.season_id AND b.ligue_id=c.ligue_id AND b.federation_id=c.federation_id;
+ IF n<>c.batch_count OR n<>(SELECT count(*) FROM public.phase393a_license_consolidation_items WHERE consolidation_id=c.id) OR total IS DISTINCT FROM c.approved_count OR digest IS DISTINCT FROM c.manifest_sha256 THEN RAISE EXCEPTION 'Federal consolidation manifest mismatch' USING ERRCODE='23514'; END IF;
+ NEW.manifest_sha256:=digest; NEW.received_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_federal_receipt_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_federal_receipt_guard BEFORE INSERT ON public.phase393a_license_federal_receipts FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_federal_receipt_guard();
+CREATE FUNCTION public.phase393a_license_federal_decision_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE c public.phase393a_license_consolidations;
+BEGIN
+ SELECT * INTO c FROM public.phase393a_license_consolidations WHERE id=NEW.consolidation_id FOR UPDATE;
+ IF NOT FOUND OR NEW.decided_by IS DISTINCT FROM auth.uid() OR NOT public.phase393a_license_federal_actor(c.federation_id) OR NEW.decided_by=c.created_by THEN RAISE EXCEPTION 'Federal decision authority denied' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_consolidation_items i JOIN public.phase393a_license_league_decisions d ON d.batch_id=i.batch_id JOIN public.phase393a_license_requests r ON r.id=d.request_id WHERE i.consolidation_id=c.id AND d.request_id=NEW.request_id AND d.decision='approved' AND r.season_id=c.season_id AND r.ligue_id=c.ligue_id AND r.federation_id=c.federation_id AND d.decided_by<>NEW.decided_by AND r.requested_by<>NEW.decided_by) THEN RAISE EXCEPTION 'No favorable league decision in consolidation' USING ERRCODE='23514'; END IF;
+ IF NEW.decision='approved' AND NOT EXISTS(SELECT 1 FROM public.phase393a_license_requests r JOIN public.athletes a ON a.id=r.athlete_id JOIN public.clubs b ON b.id=a.club_id JOIN public.ligues l ON l.id=b.ligue_id JOIN public.phase393a_license_seasons s ON s.id=r.season_id WHERE r.id=NEW.request_id AND a.club_id=r.club_id AND b.ligue_id=r.ligue_id AND l.federation_id=r.federation_id AND s.federation_id=r.federation_id AND a.status::text='actif' AND b.status::text='actif' AND l.status::text='actif' AND CURRENT_DATE<=s.ends_on AND NOT EXISTS(SELECT 1 FROM public.phase393a_season_licenses x WHERE x.athlete_id=a.id AND x.season_id=s.id)) THEN RAISE EXCEPTION 'Federal eligibility failed' USING ERRCODE='23514'; END IF;
+ NEW.decided_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_federal_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_federal_decision_guard BEFORE INSERT ON public.phase393a_license_federal_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_federal_decision_guard();
+-- Mandatory federal approval link for future issuance (candidate registry has no production data).
+ALTER TABLE public.phase393a_season_licenses ADD COLUMN authorized_request_id uuid NOT NULL UNIQUE REFERENCES public.phase393a_license_federal_decisions(request_id) ON DELETE RESTRICT;
+CREATE FUNCTION public.phase393a_license_issuance_authorization_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_federal_decisions d JOIN public.phase393a_license_requests r ON r.id=d.request_id WHERE d.request_id=NEW.authorized_request_id AND d.decision='approved' AND r.athlete_id=NEW.athlete_id AND r.season_id=NEW.season_id AND r.club_id=NEW.club_id AND r.ligue_id=NEW.ligue_id AND r.federation_id=NEW.federation_id) THEN RAISE EXCEPTION 'Federal approval required for issuance' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_issuance_authorization_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_issuance_authorization_guard BEFORE INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_issuance_authorization_guard();
 COMMIT;
