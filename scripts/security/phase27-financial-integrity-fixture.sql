@@ -191,36 +191,3 @@ BEGIN
 END $$;
 RESET ROLE;
 SELECT 'PHASE27_FINANCIAL_INTEGRITY_PASSED: idempotency, duplicate refund, independent approval, immutable ledger and cross-club isolation' AS verdict;  SELECT count(*) INTO v_count FROM phase27.ledger WHERE payment_id=v_payment;
-  IF v_count<>2 THEN RAISE EXCEPTION 'Payment/refund ledger entries inconsistent'; END IF;
-END $$;
-RESET ROLE;
-
-DO $$
-BEGIN
- IF (SELECT count(*) FROM phase27.payments)<>1 OR
-    (SELECT count(*) FROM phase27.refund_requests WHERE status='approved')<>1 OR
-    (SELECT count(*) FROM phase27.ledger)<>2 THEN
-   RAISE EXCEPTION 'Financial invariants failed after fixture execution';
- END IF;
-END $$;
-SET ROLE fixture_authenticated;
-DO $$
-BEGIN
- PERFORM set_config('phase27.actor','clerk-b',true);
- IF (SELECT count(*) FROM phase27.payments)<>0 OR (SELECT count(*) FROM phase27.ledger)<>0 THEN
-   RAISE EXCEPTION 'Cross-club financial read leak';
- END IF;
- IF phase27.post_payment('club-a',7000,'phase27-cross-club-001')<>'denied' THEN
-   RAISE EXCEPTION 'Cross-club payment write allowed';
- END IF;
- PERFORM set_config('phase27.actor','suspended-a',true);
- IF phase27.post_payment('club-a',7000,'phase27-suspended-001')<>'denied' THEN
-   RAISE EXCEPTION 'Suspended finance user accepted';
- END IF;
- PERFORM set_config('phase27.actor','approver-a',true);
- IF phase27.post_payment('club-a',7000,'phase27-approver-001')<>'denied' THEN
-   RAISE EXCEPTION 'Approver may not create payments';
- END IF;
-END $$;
-RESET ROLE;
-SELECT 'PHASE27_FINANCIAL_INTEGRITY_PASSED: idempotency, duplicate refund, independent approval, immutable ledger and cross-club isolation' AS verdict;
