@@ -28,8 +28,8 @@ USING (
 );
 
 -- Users may submit their own registration; active staff may submit on behalf
--- of another user. The application currently supplies payment fields at
--- INSERT time; this policy does not make those client-supplied values trusted.
+-- of another user. The column-level INSERT grant below prevents clients from
+-- assigning workflow, review, attendance or payment fields.
 CREATE POLICY kyorugi_registrations_insert_owner_or_staff
 ON public.kyorugi_registrations
 FOR INSERT
@@ -55,7 +55,7 @@ WITH CHECK ((SELECT public.is_staff_user()));
 -- privilege plus the staff-only UPDATE policy.
 REVOKE INSERT ON public.kyorugi_registrations FROM anon, authenticated;
 GRANT INSERT (
-  competition_id, club_id, club_name, registrant_type, athlete_id,
+  competition_id, club_name, registrant_type,
   athlete_name, athlete_license, athlete_dob, athlete_gender,
   weight_category, age_category, belt_grade, id_photo_url,
   coach1_name, coach1_license, coach2_name, coach2_license,
