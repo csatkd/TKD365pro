@@ -367,4 +367,45 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_club_request_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_club_request_guard BEFORE INSERT ON public.phase393a_club_territory_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_club_request_guard();
+
+-- A05.02.03-C: ordered territorial decisions, closed local candidate.
+CREATE TABLE public.phase393a_club_territory_decisions (
+ id uuid PRIMARY KEY,
+ request_id uuid NOT NULL REFERENCES public.phase393a_club_territory_requests(id) ON DELETE RESTRICT,
+ step text NOT NULL CHECK(step IN ('origin_ligue','destination_ligue')),
+ decision text NOT NULL CHECK(decision IN ('approve','reject')),
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE(request_id,step),
+ UNIQUE(request_id,actor_id)
+);
+ALTER TABLE public.phase393a_club_territory_decisions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_territory_decisions FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_decision_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_territory_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_club_decision_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r public.phase393a_club_territory_requests%ROWTYPE; expected text; scope_id uuid;
+BEGIN
+ SELECT * INTO STRICT r FROM public.phase393a_club_territory_requests WHERE id=NEW.request_id FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM public.phase393a_club_territory_decisions WHERE request_id=r.id AND decision='reject') THEN RAISE EXCEPTION 'Territory request rejected' USING ERRCODE='23514'; END IF;
+ SELECT CASE count(*) WHEN 0 THEN 'origin_ligue' WHEN 1 THEN 'destination_ligue' ELSE NULL END INTO expected FROM public.phase393a_club_territory_decisions WHERE request_id=r.id;
+ IF NEW.step IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Invalid territory decision sequence' USING ERRCODE='23514'; END IF;
+ scope_id:=CASE NEW.step WHEN 'origin_ligue' THEN r.origin_ligue_id ELSE r.destination_ligue_id END;
+ IF NEW.actor_id IS DISTINCT FROM auth.uid() OR NEW.actor_id=r.requested_by OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=NEW.actor_id AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=scope_id::text) THEN RAISE EXCEPTION 'League decision scope denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=r.destination_ligue_id JOIN public.federations f ON f.id=l.federation_id WHERE c.id=r.club_id AND l.id=r.origin_ligue_id AND f.id=r.federation_id AND m.federation_id=f.id AND f.is_active AND c.status::text='actif' AND l.status::text='actif' AND m.status::text='actif' FOR SHARE OF c,l,m,f;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Stale territorial jurisdiction' USING ERRCODE='23514'; END IF;
+ NEW.decided_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_club_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_decision_guard BEFORE INSERT ON public.phase393a_club_territory_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_club_decision_guard();
+ALTER TABLE public.phase393a_club_territory_requests DROP CONSTRAINT phase393a_club_territory_requests_club_id_key;
+CREATE FUNCTION public.phase393a_club_pending_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.clubs WHERE id=NEW.club_id FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM public.phase393a_club_territory_requests r WHERE r.club_id=NEW.club_id AND NOT EXISTS(SELECT 1 FROM public.phase393a_club_territory_decisions d WHERE d.request_id=r.id AND d.decision='reject')) THEN RAISE EXCEPTION 'Pending territory request exists' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_club_pending_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_pending_guard BEFORE INSERT ON public.phase393a_club_territory_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_club_pending_guard();
 COMMIT;
