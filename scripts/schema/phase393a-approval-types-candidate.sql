@@ -711,4 +711,28 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_athlete_identity_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_athlete_identity_guard BEFORE UPDATE ON public.athletes FOR EACH ROW EXECUTE FUNCTION public.phase393a_athlete_identity_guard();
+
+-- E06.03: immutable observations of license numbers, not issuance or renewal.
+CREATE TABLE public.phase393a_license_history (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ previous_license text,
+ observed_license text,
+ observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(previous_license IS DISTINCT FROM observed_license)
+);
+ALTER TABLE public.phase393a_license_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_history FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_license_history_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_history FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_record_license() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP='INSERT' THEN
+ IF NEW.license_no IS NOT NULL THEN INSERT INTO public.phase393a_license_history(athlete_id,observed_license) VALUES(NEW.id,NEW.license_no); END IF;
+ ELSIF NEW.license_no IS DISTINCT FROM OLD.license_no THEN
+ INSERT INTO public.phase393a_license_history(athlete_id,previous_license,observed_license) VALUES(NEW.id,OLD.license_no,NEW.license_no);
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_record_license() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_record_license AFTER INSERT OR UPDATE OF license_no ON public.athletes FOR EACH ROW EXECUTE FUNCTION public.phase393a_record_license();
 COMMIT;
