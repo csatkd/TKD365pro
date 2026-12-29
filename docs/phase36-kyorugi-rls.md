@@ -35,20 +35,20 @@ Le helper `public.is_federation_staff()` ne vérifie pas explicitement `user_pro
 | UPDATE | Staff actif uniquement |
 | DELETE | Aucun accès client authentifié |
 
-La migration supprime les politiques historiques et les remplace par trois règles explicites, sans modifier les ACL de table, les données, les fonctions, ni les triggers.
+La migration supprime les politiques historiques et les remplace par trois règles explicites. Elle révoque aussi l'INSERT global de `anon` et `authenticated`, puis accorde à `authenticated` l'INSERT uniquement sur les colonnes nécessaires au dépôt (identité de soumission, données sportives et coordonnées de contact). Les colonnes de paiement, de décision, de revue et de présence ne sont pas insérables par le client. Les mises à jour restent soumises au privilège UPDATE existant et à la policy staff-only.
 
 ## Limites et points à traiter séparément
 
-1. Les formulaires Kyorugi envoient actuellement `payment_status`, et le formulaire multi-inscription envoie aussi `payment_amount`, `payment_method` et `payment_reference` depuis le navigateur. Cette phase ne rend pas ces valeurs fiables ; une validation serveur et/ou des droits d'écriture par colonne devront être étudiés avant de considérer le flux financier sécurisé.
+1. Les payloads d'inscription n'envoient plus les champs de paiement ni les statuts de workflow. Les formulaires affichent désormais que la confirmation du paiement est réservée au staff. Les champs financiers restent consultables par les parcours autorisés et modifiables par le staff ; leur rapprochement avec un prestataire de paiement reste hors périmètre.
 2. Les pages `kyorugi-bracket` et `kyorugi-pairings` lisent les inscriptions approuvées sans garde staff visible dans ces fichiers. Avec la lecture limitée au déposant/staff, les comptes non staff ne verront plus les inscriptions d'autres déposants. Vérifier le parcours produit et, si nécessaire, créer une vue minimale dédiée aux tableaux plutôt que rétablir une lecture globale de la table contenant des données personnelles.
 3. `is_staff_user()` autorise aussi les profils actifs avec `is_admin` ou `is_super_admin`. Confirmer que ce périmètre correspond à la gouvernance attendue.
 4. Les tests synthétiques vérifient la logique de politiques dans un PostgreSQL jetable ; ils ne remplacent pas une recette sur un environnement de préproduction avec comptes/relations réels.
 
 ## Vérifications
 
-- Fixture Phase 36 ajoutée au runner PostgreSQL isolé.
-- Premier run a échoué sur un cas négatif mal construit : l'identité `athlete-a` essayait de créer une inscription avec `submitted_by='athlete-a'`, ce qui était légitimement autorisé. La fixture a été corrigée pour utiliser `submitted_by='unrelated-owner'`.
-- Le run de validation du commit `89caa70d` est en cours ; aucun succès PostgreSQL final n'est encore établi.
+- Fixture Phase 36 ajoutée au runner PostgreSQL isolé ; elle vérifie aussi que les colonnes sensibles ne sont pas insérables et que les valeurs par défaut restent sûres.
+- Le run #223 (`52589774441`) a validé avec succès les tests Node et le contrat PostgreSQL isolé ; la recette complète était encore en cours au dernier relevé.
+- Après les ajustements d'interface, le run #224 (`52589921497`) a été déclenché ; sa conclusion doit être vérifiée avant approbation.
 - Tests ciblés : lecture own/staff, insertion own, refus insertion cross-owner pour non-staff, mise à jour staff uniquement, suppression refusée et staff inactif refusé.
 - À la date de préparation, les jobs de la PR #38 « Contrat RLS » et « Régression synthétique » sont réussis ; la recette complète avait terminé ses étapes de test avec succès, son job n'avait pas encore affiché une conclusion finale.
 - Les deux pages de tableaux sont protégées côté interface par `useStaffGuard(['federation','ligue'])`; la RLS reste la barrière d'autorisation des données.
