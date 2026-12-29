@@ -1,4 +1,6 @@
 'use client';
+import { downloadDocument } from '@/lib/privateDocuments';
+import { makePrivateReference } from '@/lib/privateDocumentReference';
 import React, { useEffect, useState, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
@@ -295,6 +297,7 @@ export default function AthletePortalPage() {
   // UI states
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [documentError, setDocumentError] = useState('');
 
   // ── Fetch athlete profile ──────────────────────────────────────────────────
   const fetchAthleteInfo = useCallback(async () => {
@@ -403,13 +406,11 @@ export default function AthletePortalPage() {
       if (files) {
         for (const f of files) {
           if (certs.find((c) => c.path?.includes(f.name))) continue;
-          const { data: urlData } = supabase.storage
-            .from('athlete-documents')
-            .getPublicUrl(`${athleteInfo.id}/certificates/${f.name}`);
+          const reference = makePrivateReference('athlete-documents', `${athleteInfo.id}/certificates/${f.name}`);
           certs.push({
             name: f.name,
             path: `${athleteInfo.id}/certificates/${f.name}`,
-            url: urlData.publicUrl,
+            url: reference,
             uploaded_at: f.created_at ?? '',
           });
         }
@@ -458,17 +459,11 @@ export default function AthletePortalPage() {
   // ── Download certificate ───────────────────────────────────────────────────
   const handleDownload = async (cert: CertificateEntry) => {
     setDownloadingId(cert.path);
+    setDocumentError('');
     try {
-      const response = await fetch(cert.url);
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = cert.name;
-      a.click();
-      URL.revokeObjectURL(url);
+      await downloadDocument(cert.url, ['athlete-files', 'athlete-documents', 'athlete-certificates'], cert.name);
     } catch {
-      window.open(cert.url, '_blank');
+      setDocumentError('Document indisponible. Vérifiez votre connexion et vos droits.');
     } finally {
       setDownloadingId(null);
     }
@@ -1207,6 +1202,7 @@ export default function AthletePortalPage() {
               </h3>
               <span className="text-xs sm:text-sm text-navy-500">{certificates.length} certificat(s)</span>
             </div>
+            {documentError && <p role="alert" className="px-4 py-2 text-sm text-red-600">{documentError}</p>}
             {certificates.length === 0 ? (
               <EmptyState icon={<Award className="w-10 h-10 text-navy-300" />} message="Aucun certificat disponible" />
             ) : (

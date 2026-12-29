@@ -164,13 +164,15 @@ export async function enforceRoutePolicy(
     );
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from('user_profiles')
-    .select(policy === 'score_entry'
-      ? 'id, role, is_active, is_admin, is_super_admin, is_independent_organizer, account_locked'
-      : 'id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
-    .eq('id', user.id)
-    .maybeSingle();
+  // Separate literal queries retain the Supabase type parser's exact field
+  // inference; scoring still requires the explicit non-locked account state.
+  const { data: profile, error: profileError } = policy === 'score_entry'
+    ? await supabase.from('user_profiles')
+        .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer, account_locked')
+        .eq('id', user.id).maybeSingle()
+    : await supabase.from('user_profiles')
+        .select('id, role, is_active, is_admin, is_super_admin, is_independent_organizer')
+        .eq('id', user.id).maybeSingle();
 
   if (profileError) {
     return NextResponse.json(

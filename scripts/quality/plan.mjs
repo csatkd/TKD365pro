@@ -3,7 +3,7 @@
 // a private local PostgreSQL cluster containing only synthetic data.
 const releaseTests = [
   'competition-offline-storage', 'tatami-offline-queue', 'competition-precompetition-anomalies',
-  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory', 'schema-consumer-inventory', 'schema-service-inventory', 'schema-privilege-audit', 'phase-recipient',
+  'competition-command-center', 'competition-supervision', 'competition-assistant', 'paid-ai-removal', 'competition-release-integrity', 'competition-optimization', 'competition-operational', 'competition-role-matrix', 'release-artifact-audit', 'release-handoff', 'loopback-gateway', 'preproduction-readiness', 'tatami-multi-device', 'release-pss-webhook', 'release-pss-manual', 'schema-source-inventory', 'schema-consumer-inventory', 'schema-service-inventory', 'schema-privilege-audit', 'phase-recipient', 'private-document-reference',
 ].map(name => './tests/' + name + '.test.mjs');
 const testStep = ['node','--import','./tests/register-release-ts-resolver.mjs','--test', ...releaseTests, './tests/quality-pipeline.test.mjs'];
 
