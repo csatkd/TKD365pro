@@ -20,6 +20,32 @@ DROP POLICY IF EXISTS users_insert_kyorugi_registrations ON public.kyorugi_regis
 -- An is_admin flag alone must never grant access to all Kyorugi registrations.
 -- Keep this SECURITY DEFINER helper in the non-exposed private schema, pin the
 -- search_path to empty, and qualify every object reference.
+-- Dedicated Kyorugi staff predicate: federation, league or super-admin only.
+-- The private schema is not part of the exposed Data API schema list.
+CREATE SCHEMA IF NOT EXISTS private;
+GRANT USAGE ON SCHEMA private TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.is_kyorugi_staff()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.user_profiles AS p
+    WHERE p.id = auth.uid()
+      AND p.is_active IS TRUE
+      AND (
+        p.role::text IN ('federation', 'ligue')
+        OR COALESCE(p.is_super_admin, false) IS TRUE
+      )
+  );
+$function$;
+REVOKE EXECUTE ON FUNCTION private.is_kyorugi_staff() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.is_kyorugi_staff() TO authenticated;
+
 CREATE POLICY kyorugi_registrations_select_owner_or_staff
 ON public.kyorugi_registrations
 FOR SELECT
