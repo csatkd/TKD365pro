@@ -131,7 +131,7 @@ GRANT EXECUTE ON FUNCTION phase27.post_payment(text,bigint,text),phase27.request
 
 SET ROLE fixture_authenticated;
 DO $$
-DECLARE v_result text; v_payment bigint; v_refund bigint; v_count integer; v_blocked boolean:=false;
+DECLARE v_payment bigint; v_refund bigint; v_count integer;
 BEGIN
  PERFORM set_config('phase27.actor','clerk-a',true);
  IF phase27.post_payment('club-a',5000,'phase27-payment-0001')<>'applied' THEN RAISE EXCEPTION 'First payment not applied'; END IF;
@@ -157,6 +157,49 @@ BEGIN
    IF SQLERRM<>'FINANCIAL_LEDGER_IMMUTABLE' THEN RAISE; END IF;
  END;
 END $;
+RESET ROLE;
+
+DO $
+BEGIN
+ BEGIN
+   UPDATE phase27.ledger SET amount=1 WHERE payment_id=1;
+   RAISE EXCEPTION 'Ledger mutation unexpectedly succeeded';
+ EXCEPTION WHEN insufficient_privilege THEN
+   IF SQLERRM<>'FINANCIAL_LEDGER_IMMUTABLE' THEN RAISE; END IF;
+ END;
+END $;
+
+DO $
+BEGIN
+ IF (SELECT count(*) FROM phase27.payments)<>1 OR
+    (SELECT count(*) FROM phase27.refund_requests WHERE status='approved')<>1 OR
+    (SELECT count(*) FROM phase27.ledger)<>2 THEN
+   RAISE EXCEPTION 'Financial invariants failed after fixture execution';
+ END IF;
+END $$;
+SET ROLE fixture_authenticated;
+DO $$
+BEGIN
+ PERFORM set_config('phase27.actor','clerk-b',true);
+ IF (SELECT count(*) FROM phase27.payments)<>0 OR (SELECT count(*) FROM phase27.ledger)<>0 THEN
+   RAISE EXCEPTION 'Cross-club financial read leak';
+ END IF;
+ IF phase27.post_payment('club-a',7000,'phase27-cross-club-001')<>'denied' THEN
+   RAISE EXCEPTION 'Cross-club payment write allowed';
+ END IF;
+ PERFORM set_config('phase27.actor','suspended-a',true);
+ IF phase27.post_payment('club-a',7000,'phase27-suspended-001')<>'denied' THEN
+   RAISE EXCEPTION 'Suspended finance user accepted';
+ END IF;
+ PERFORM set_config('phase27.actor','approver-a',true);
+ IF phase27.post_payment('club-a',7000,'phase27-approver-001')<>'denied' THEN
+   RAISE EXCEPTION 'Approver may not create payments';
+ END IF;
+END $$;
+RESET ROLE;
+SELECT 'PHASE27_FINANCIAL_INTEGRITY_PASSED: idempotency, duplicate refund, independent approval, immutable ledger and cross-club isolation' AS verdict;  SELECT count(*) INTO v_count FROM phase27.ledger WHERE payment_id=v_payment;
+  IF v_count<>2 THEN RAISE EXCEPTION 'Payment/refund ledger entries inconsistent'; END IF;
+END $$;
 RESET ROLE;
 
 DO $$
