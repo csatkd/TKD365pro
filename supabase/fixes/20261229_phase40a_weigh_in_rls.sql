@@ -2,6 +2,13 @@
 -- Prepared for review only. Do not apply to TKD365 without explicit approval.
 BEGIN;
 
+-- Keep helper functions in a non-exposed schema; authenticated needs USAGE
+-- to evaluate the RLS policy, but must not be able to create objects there.
+CREATE SCHEMA IF NOT EXISTS private AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA private FROM PUBLIC;
+REVOKE ALL ON SCHEMA private FROM anon;
+GRANT USAGE ON SCHEMA private TO authenticated;
+
 CREATE OR REPLACE FUNCTION private.is_weigh_in_staff()
 RETURNS boolean
 LANGUAGE sql
