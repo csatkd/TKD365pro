@@ -93,3 +93,22 @@ L’action notifier n’annonce plus un envoi fictif : elle avertit explicitemen
 - L'ancienne condition acceptait aussi `canAccessAthleteManagement`, permission accordée aux rôles club, coach et maître : elle ouvrait donc l'écran fédéral à des rôles qui ne sont pas administrateurs de compétitions.
 - La résolution des permissions prend maintenant en compte le drapeau de profil `isSuperAdmin`, afin de ne pas confondre le rôle fonctionnel avec le privilège super-administrateur.
 - Ce contrôle est une barrière d'interface uniquement. La confidentialité et les mutations doivent rester garanties par les politiques RLS Supabase ; leur validation spécifique à `athlete_competition_entries` attend toujours le préflight complet (policies, contraintes, triggers et fonctions).
+
+
+## Phase 30 — audit ciblé des permissions RLS des inscriptions
+
+### Constat dans les migrations versionnées (à confirmer sur la base cible)
+
+La migration historique `20261214_scope_registration_payment_access.sql` active RLS sur `athlete_competition_entries`, supprime plusieurs politiques nommées permissives, puis définit quatre politiques pour le rôle `authenticated`. Elles autorisent `SELECT`, mais aussi `INSERT`, `UPDATE` et `DELETE` dès que `is_staff_user()` ou `ap_can_read_athlete(athlete_id)` est vrai.
+
+La fonction `ap_can_read_athlete` couvre le propriétaire de l'athlète, un club actif rattaché au club de l'athlète et un coach actif présent dans son roster. En conséquence, dans l'état décrit par ces migrations, l'accès à la ligne d'inscription est également un droit d'écriture et de suppression pour ces acteurs. La politique UPDATE ne limite pas les colonnes modifiables : un utilisateur autorisé à gérer l'athlète pourrait donc tenter de modifier des champs de statut, d'approbation ou de paiement. Ce constat est une analyse du code SQL versionné, pas une preuve de l'état actuellement déployé.
+
+### Décision de sécurité
+
+- Ne pas remplacer ces politiques par une règle supposée : il faut d'abord confirmer toutes les politiques permissives/restrictives effectives, les privilèges SQL, les rôles et les fonctions référencées sur la base cible.
+- Séparer conceptuellement lecture, soumission propriétaire, gestion opérationnelle du club/coach et décisions fédérales (approbation, statut, paiement, suppression). Les droits de décision ne doivent pas découler automatiquement du droit de lire/gérer le dossier athlète.
+- Étudier une restriction de colonnes pour les mises à jour non fédérales et/ou des RPC transactionnelles contrôlées côté serveur, sans accorder de droit d'approbation ou de paiement aux rôles club/coach.
+- Ajouter des tests négatifs inter-club, coach hors roster, compte inactif, rôle athlète, et tentatives de modification de `entry_status`, `admin_approval_status`, `payment_status` et suppression.
+- Aucun correctif RLS n'est appliqué dans cette phase : la sortie complète du préflight cible reste un prérequis. Le panneau React n'est pas une frontière de sécurité.
+
+Le préflight a été étendu pour relever également les privilèges de table/colonne et les définitions/privilèges des fonctions de sécurité liées aux politiques. Exécuter le fichier complet sur l'environnement cible et joindre toutes les sorties avant de concevoir la migration.
