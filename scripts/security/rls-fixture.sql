@@ -127,3 +127,5 @@ SELECT 'RLS_FIXTURE_PASSED: 13 identities + anonymous; rollback and view isolati
 \ir athlete-competition-entry-insert-fixture.sql
 
 \ir athlete-competition-entry-acl-fixture.sql
+
+\ir phase40a-weigh-in-rls-fixture.sql
