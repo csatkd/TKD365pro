@@ -110,4 +110,31 @@ END $$;
 REVOKE ALL ON FUNCTION public.phase393a_territory_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_territory_guard BEFORE INSERT OR UPDATE OF athlete_id,club_id,ligue_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_territory_guard();
 ALTER TABLE public.grade_passages ADD CONSTRAINT phase393a_complete_territory CHECK ((club_id IS NULL) = (ligue_id IS NULL));
+
+-- A05.01-D: explicit federal affiliation; never select an arbitrary federation.
+-- Local reconstruction only. No automatic backfill or historical data.
+ALTER TABLE public.ligues ADD COLUMN federation_id uuid REFERENCES public.federations(id) ON DELETE RESTRICT;
+CREATE INDEX phase393a_ligue_federation ON public.ligues(federation_id);
+ALTER TABLE public.grade_passages ADD COLUMN federation_id uuid REFERENCES public.federations(id) ON DELETE RESTRICT;
+CREATE INDEX phase393a_grade_federation ON public.grade_passages(federation_id);
+ALTER TABLE public.grade_passages ADD CONSTRAINT phase393a_complete_federation CHECK ((ligue_id IS NULL) = (federation_id IS NULL));
+CREATE FUNCTION public.phase393a_federal_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF OLD.federation_id IS NOT NULL AND NEW.federation_id IS DISTINCT FROM OLD.federation_id THEN
+   RAISE EXCEPTION 'Historical federation cannot be overwritten' USING ERRCODE='23514';
+  END IF;
+  IF ROW(NEW.ligue_id,NEW.federation_id) IS NOT DISTINCT FROM ROW(OLD.ligue_id,OLD.federation_id) THEN RETURN NEW; END IF;
+ END IF;
+ IF NEW.ligue_id IS NOT NULL THEN
+  PERFORM 1 FROM public.ligues l JOIN public.federations f ON f.id=l.federation_id
+   WHERE l.id=NEW.ligue_id AND f.id=NEW.federation_id AND l.status::text='actif' AND f.is_active IS TRUE FOR SHARE OF l,f;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invalid league federation affiliation' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_federal_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_federal_guard BEFORE INSERT OR UPDATE OF ligue_id,federation_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_federal_guard();
+-- No new access grants or approval RPCs until scoped authority is tested.
 COMMIT;
