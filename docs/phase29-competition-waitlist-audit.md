@@ -112,3 +112,17 @@ La fonction `ap_can_read_athlete` couvre le propriétaire de l'athlète, un club
 - Aucun correctif RLS n'est appliqué dans cette phase : la sortie complète du préflight cible reste un prérequis. Le panneau React n'est pas une frontière de sécurité.
 
 Le préflight a été étendu pour relever également les privilèges de table/colonne et les définitions/privilèges des fonctions de sécurité liées aux politiques. Exécuter le fichier complet sur l'environnement cible et joindre toutes les sorties avant de concevoir la migration.
+
+
+## Phase 31 — fixture de non-régression RLS des inscriptions
+
+Un fixture PostgreSQL synthétique a été ajouté dans `scripts/security/competition-entry-rls-fixture.sql` et raccordé au runner isolé `scripts/security/run-rls-fixture.mjs` via `scripts/security/rls-fixture.sql`.
+
+Le contrat simulé vérifie :
+- lecture limitée au personnel fédéral, au propriétaire, au club lié ou au coach autorisé ;
+- insertion réservée au propriétaire de l'athlète ou au personnel ;
+- mise à jour des statuts d'inscription, d'approbation et de paiement réservée au personnel ;
+- suppression réservée au personnel ;
+- refus des comptes inactifs, des acteurs sans lien et des accès inter-clubs.
+
+Le runner échoue désormais si le verdict explicite `COMPETITION_ENTRY_RLS_FIXTURE_PASSED` n'est pas produit. Ce fixture teste un contrat de sécurité cible dans un cluster PostgreSQL jetable ; il ne prouve pas l'état RLS du projet Supabase et n'est pas une migration. Il doit être exécuté par CI ou localement avec PostgreSQL >= 15, sous un utilisateur non-root. Les résultats du préflight réel restent indispensables avant toute correction de production.
