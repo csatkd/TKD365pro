@@ -43,6 +43,7 @@ export default function SuperAdminPublicVerification(){
   <Link href="/super-admin-hub" className="text-sm underline">Retour au hub</Link>
   <h1 className="text-2xl font-bold text-navy-900">Supervision nationale des vérifications publiques</h1>
   {isLoading?<p>Contrôle des droits…</p>:!isAuthorized?<p role="alert">Accès réservé au Super Administrateur.</p>:<>
+   <Link href="/super-admin-documentary-trust" className="inline-flex rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold">Chaîne de confiance documentaire G34</Link>
    <div className="flex flex-wrap items-center gap-4"><p className="text-sm text-slate-600">Indicateurs nationaux agrégés, fenêtre de 24 heures. Aucun identifiant de consultation.</p><button type="button" onClick={()=>setRefresh(n=>n+1)} className="gradient-orange text-white rounded-lg px-4 py-2">Actualiser</button></div>
    {error?<p role="alert">Supervision indisponible. Réessayez en ligne.</p>:!snapshot?<p role="status">Chargement des indicateurs…</p>:<>
     <p className="text-sm">Observation : {snapshot.as_of} · Dernière heure archivée : {snapshot.latest_archive_hour??'Aucune'}</p>

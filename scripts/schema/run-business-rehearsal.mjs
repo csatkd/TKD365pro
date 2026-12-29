@@ -521,6 +521,18 @@ try{
  save('phase393a-g33-public-gateway.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic fixture',tableCount:mG33.tableCount,rlsTables:mG33.rls,dedicatedRoles:'passed',sharedSourceQuota:'passed',archiveIntegrity:'passed',supervision:'passed',historicalLicense:'passed',highAvailability:'not-qualified'});
  save('phase393a-g33-contract-ledger.json',{revision,...lG33});
  console.log('PHASE393A_G33_PROBES_PASSED');
+ stage='phase393a-g34-candidate';
+ query(fixture('./phase393a-g34-trust-chain-candidate.sql'));
+ stage='phase393a-g34-boundary';
+ if(query(fixture('./phase393a-g34-boundary-probes.sql'))!=='PHASE393A_G34_PROBES_PASSED')throw Error('G34 governance, custody or role boundary failed');
+ for(const t of ['phase393a_g34_key_requests','phase393a_g34_key_approvals','phase393a_g34_key_events','phase393a_g34_archive_anchors','phase393a_g34_restorations','phase393a_g33_archives','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G34 synthetic data not rolled back');
+ stage='phase393a-g34-contracts';
+ const mG34=readMetadata(),lG34=criticalLedger(staticContracts,mG33,mG34,catalog);
+ if(mG34.rls!==mG34.tableCount||mG34.tableCount!==mG33.tableCount+5||lG34.critical.remaining!==0||lG34.critical.newlyVisibleColumns!==0)throw Error('G34 contract regression');
+ save('phase393a-g34-trust-chain.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural attestor fixture (cryptography exercised separately)',tableCount:mG34.tableCount,rlsTables:mG34.rls,independentApprovals:'passed',rotationAndRevocation:'passed',archiveBinding:'passed',restorationLedger:'passed',immutable:'passed',physicalWorm:'not-qualified',productionTsa:'not-qualified',highAvailability:'not-qualified'});
+ save('phase393a-g34-contract-ledger.json',{revision,...lG34});
+ console.log('PHASE393A_G34_PROBES_PASSED');
+
 
 
 

@@ -1,0 +1,138 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,generateKeyPairSync,randomUUID,X509Certificate} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync,unlinkSync,symlinkSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {ZERO,digest,publicIdentity,loadPolicy,timestampQuery,timestampProof,verifyTimestamp,signEvent,eventTimestampBytes,eventRecord,verifyLedger,appendEvent,archiveTimestampBytes,sealPackage,verifyPackage,replicatePackage,restorePackage} from '../release/g34-trust-chain.mjs';
+import {signArchive} from '../release/g33-receipt-archive.mjs';
+import {PublicVerificationGateway,parseGatewayConfig} from '../../artifacts/api-server/src/lib/publicVerificationGateway.ts';
+import {qualityPlan} from '../quality/plan.mjs';
+import {isProtectedPath} from '../../artifacts/tkd365pro/src/lib/routeAccess.ts';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const dir=mkdtempSync(join(tmpdir(),'tkd365-g34-test-'));
+const oid='1.3.6.1.4.1.55555.34.1'; // synthetic, never an institutional policy
+const clock=()=>Date.now();
+const ssl=(args)=>execFileSync('/usr/bin/openssl',args,{cwd:dir,env:{PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC'},timeout:20000,maxBuffer:1024*1024,stdio:['ignore','pipe','pipe']});
+const key=()=>{const pair=generateKeyPairSync('ed25519');return {...publicIdentity(pair.publicKey),pem:pair.privateKey.export({type:'pkcs8',format:'pem'})};};
+const roots=[key(),key(),key()],first=key(),second=key();
+let rawPolicy,policy,pin,tsa,ledger,head,archive,package1,firstEvent,firstProof;
+function stamp(data,pol=policy,tsaId=tsa){
+ const q=timestampQuery(data,pol,tsaId);writeFileSync(join(dir,'query.tsq'),q);
+ ssl(['ts','-reply','-config','tsa.cnf','-queryfile','query.tsq','-out','response.tsr']);
+ return timestampProof(q,readFileSync(join(dir,'response.tsr')),tsaId);
+}
+const body=(seq,previous,action,k,predecessor=null,reason)=>({seq,previous,request_id:randomUUID(),action,key_id:k.id,spki:['activate','rotate'].includes(action)?k.spki:null,predecessor,reason});
+function signedEvent(b){
+ const signatures=[signEvent(b,roots[0].pem,policy),signEvent(b,roots[1].pem,policy)];
+ const proof=stamp(eventTimestampBytes(b,signatures,policy));return eventRecord(b,signatures,proof,policy);
+}
+const waitSecond=async()=>{const ms=1000-Date.now()%1000;await new Promise(r=>setTimeout(r,ms+25));};
+before(()=>{
+ // A short-lived test-only CA and a dedicated RFC3161 signing cert. No network or real identity.
+ ssl(['req','-new','-newkey','rsa:2048','-nodes','-x509','-days','2','-subj','/CN=TKD365 Synthetic TSA CA','-addext','basicConstraints=critical,CA:TRUE','-addext','keyUsage=critical,keyCertSign,cRLSign','-keyout','ca.key','-out','ca.pem']);
+ ssl(['req','-new','-newkey','rsa:2048','-nodes','-subj','/CN=TKD365 Synthetic Timestamp','-keyout','tsa.key','-out','tsa.csr']);
+ writeFileSync(join(dir,'tsa.ext'),'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,timeStamping\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n');
+ ssl(['x509','-req','-in','tsa.csr','-CA','ca.pem','-CAkey','ca.key','-CAcreateserial','-days','2','-sha256','-extfile','tsa.ext','-out','tsa.pem']);
+ writeFileSync(join(dir,'serial'),'01\n');
+ writeFileSync(join(dir,'tsa.cnf'),['[tsa]','default_tsa=issuer','[issuer]','serial=serial','crypto_device=builtin','signer_cert=tsa.pem','certs=ca.pem','signer_key=tsa.key','signer_digest=sha256','default_policy='+oid,'digests=sha256','accuracy=secs:1','ordering=yes','tsa_name=yes','ess_cert_id_chain=no','ess_cert_id_alg=sha256'].join('\n')+'\n');
+ const ca=readFileSync(join(dir,'ca.pem'),'utf8');tsa=digest(new X509Certificate(readFileSync(join(dir,'tsa.pem'))).raw);
+ rawPolicy=Buffer.from(JSON.stringify({schema:'tkd365.g34.policy.v1',roots:roots.map(({id,spki})=>({id,spki})),tsa:[{id:tsa,ca_pem:ca,ca_sha256:digest(Buffer.from(ca)),oid,status:'trusted'}]}));
+ pin=digest(rawPolicy);policy=loadPolicy(rawPolicy,pin);
+ ledger={schema:'tkd365.g34.key-ledger.v1',events:[]};head=ZERO;
+ const b=body(1,ZERO,'activate',first,null,'initial');firstEvent=signedEvent(b);firstProof=firstEvent.timestamp;
+ const v=appendEvent(ledger,policy,head,firstEvent);ledger=v.ledger;head=v.head;
+ // A synthetic past-hour G33 receipt; no real identifiers.
+ const h=new Date(Math.floor(Date.now()/3600000)*3600000-7200000).toISOString().replace('.000Z','Z');
+ const checked=new Date(Date.parse(h)+60000).toISOString().replace('.000Z','Z');
+ const sealed=new Date(Date.parse(h)+3600000).toISOString().replace('.000Z','Z');
+ const manifest=JSON.stringify({schema:'tkd365.g33.receipt-archive.v1',hour:h,sealed_at:sealed,count:1,receipts:[{id:randomUUID(),checked_at:checked,kind:'license',document_state:'issued',period:'elapsed',version:null,proof_commitment:'a'.repeat(64),seal_sha256:'b'.repeat(64)}]});
+ archive=signArchive({status:'sealed',manifest,sha256:digest(manifest),receipt_count:1,hour:h},first.pem,first.id);
+ package1=sealPackage(archive,stamp(archiveTimestampBytes(archive,ledger,policy,head)),ledger,policy,head);
+});
+after(()=>rmSync(dir,{recursive:true,force:true}));
+test('root policy pin, three distinct roots, pinned TSA certificate and denied substitution',()=>{
+ assert.throws(()=>loadPolicy(rawPolicy,'f'.repeat(64)),/POLICY_PIN/);
+ const bad=JSON.parse(rawPolicy);bad.roots[2]=bad.roots[0];const b=Buffer.from(JSON.stringify(bad));
+ assert.throws(()=>loadPolicy(b,digest(b)),/POLICY_ROOT/);
+ assert.equal(verifyLedger(ledger,policy,head).active,first.id);
+ const q=JSON.parse(rawPolicy);q.tsa[0].id='e'.repeat(64);
+ const p=Buffer.from(JSON.stringify(q));const fake=loadPolicy(p,digest(p));
+ assert.throws(()=>verifyTimestamp(eventTimestampBytes(firstEvent.body,firstEvent.signatures,policy),{...firstProof,tsa_id:'e'.repeat(64)},fake),/TIMESTAMP_VERIFICATION/);
+});
+test('two distinct root signatures and exact chain checkpoint are mandatory',()=>{
+ const b=body(2,head,'rotate',second,first.id,'scheduled_rotation');
+ const s=signEvent(b,roots[0].pem,policy);
+ assert.throws(()=>eventTimestampBytes(b,[s,s],policy),/ROOT_QUORUM/);
+ assert.throws(()=>signEvent(b,first.pem,policy),/ROOT_NOT_PINNED/);
+ assert.throws(()=>eventTimestampBytes({...b,reason:'invalid'},[s,signEvent(b,roots[1].pem,policy)],policy),/EVENT_BODY/);
+ assert.throws(()=>verifyLedger({schema:ledger.schema,events:[]},policy,head),/LEDGER_CHECKPOINT/);
+ assert.throws(()=>verifyLedger(ledger,policy,ZERO),/LEDGER_CHECKPOINT/);
+});
+test('real synthetic RFC3161 token binds bytes, nonce, policy and signer; modified bytes rejected',()=>{
+ const data=eventTimestampBytes(firstEvent.body,firstEvent.signatures,policy);
+ assert.match(verifyTimestamp(data,firstProof,policy),/^\d{4}-/);
+ assert.throws(()=>verifyTimestamp(Buffer.concat([data,Buffer.from('x')]),firstProof,policy),/TIMESTAMP_VERIFICATION/);
+ const another=timestampQuery(data,policy,tsa).toString('base64');assert.throws(()=>verifyTimestamp(data,{...firstProof,query:another},policy),/TIMESTAMP_VERIFICATION/);
+ const revoked=JSON.parse(rawPolicy);revoked.tsa[0].status='revoked';const r=Buffer.from(JSON.stringify(revoked));assert.throws(()=>verifyTimestamp(data,firstProof,loadPolicy(r,digest(r))),/TSA_UNTRUSTED/);
+});
+test('exact G33 archive and trusted timestamp bound to package hash, altered evidence fails',()=>{
+ const a=verifyPackage(package1.raw,ledger,policy,head,package1.anchor.package_sha256);
+ assert.equal(a.key_id,first.id);assert.equal(a.receipt_count,1);assert.equal(a.manifest_sha256,archive.sha256);
+ const p=JSON.parse(package1.raw);p.signed_archive.signature='x'+p.signed_archive.signature.slice(1);
+ const raw=Buffer.from(JSON.stringify(p));assert.throws(()=>verifyPackage(raw,ledger,policy,head,package1.anchor.package_sha256),/PACKAGE_ANCHOR/);
+ assert.throws(()=>verifyPackage(raw,ledger,policy,head,digest(raw)));
+});
+test('two replicas, exclusive restoration, damaged primary recovered from secondary, both bad fail closed',()=>{
+ const p=join(dir,'primary'),s=join(dir,'secondary'),r=join(dir,'restore');for(const d of [p,s,r])mkdirSync(d);
+ const sha=package1.anchor.package_sha256;
+ assert.throws(()=>replicatePackage(package1.raw,ledger,policy,head,sha,p,p),/REPLICA_SEPARATION/);
+ const result=replicatePackage(package1.raw,ledger,policy,head,sha,p,s);assert.equal(result.copies_verified,2);
+ assert.equal(replicatePackage(package1.raw,ledger,policy,head,sha,p,s).copies_verified,2);
+ const file=sha+'.json';writeFileSync(join(p,file),'corrupt');
+ assert.throws(()=>replicatePackage(package1.raw,ledger,policy,head,sha,p,s),/REPLICA_CONFLICT/);
+ const out=join(r,'recovered.json');assert.equal(restorePackage(ledger,policy,head,sha,p,s,out).restored_from,'secondary');
+ assert.deepEqual(readFileSync(out),package1.raw);assert.throws(()=>restorePackage(ledger,policy,head,sha,p,s,out));
+ assert.throws(()=>restorePackage(ledger,policy,head,sha,p,s,join(p,'new.json')),/RESTORE_ISOLATION/);
+ unlinkSync(join(s,file));symlinkSync(out,join(s,file));
+ assert.throws(()=>restorePackage(ledger,policy,head,sha,p,s,join(r,'bad.json')),/RESTORE_UNAVAILABLE_OR_QUARANTINED/);
+});
+test('rotation preserves old timestamped archives, denies new old-key timestamps, revocation quarantines without deleting bytes',async()=>{
+ await waitSecond();
+ const v=appendEvent(ledger,policy,head,signedEvent(body(2,head,'rotate',second,first.id,'scheduled_rotation')));
+ const retired=verifyLedger(v.ledger,policy,v.head);assert.equal(retired.active,second.id);assert.equal(retired.keys.get(first.id).state,'retired');
+ assert.equal(verifyPackage(package1.raw,v.ledger,policy,v.head,package1.anchor.package_sha256).key_id,first.id);
+ assert.throws(()=>archiveTimestampBytes(archive,v.ledger,policy,v.head),/ARCHIVE_SIGNING_KEY_NOT_ACTIVE/);
+ const staleProof=stamp(archiveTimestampBytes(archive,ledger,policy,head));
+ assert.throws(()=>sealPackage(archive,staleProof,v.ledger,policy,v.head),/ARCHIVE_TIME_WINDOW/);
+ const bad=stamp(Buffer.from('not this archive'));assert.throws(()=>sealPackage(archive,bad,v.ledger,policy,v.head),/TIMESTAMP_VERIFICATION/);
+ const other=appendEvent(v.ledger,policy,v.head,signedEvent(body(3,v.head,'revoke',first,null,'compromise')));
+ assert.equal(verifyLedger(other.ledger,policy,other.head).keys.get(first.id).state,'revoked');
+ assert.throws(()=>verifyPackage(package1.raw,other.ledger,policy,other.head,package1.anchor.package_sha256),/ARCHIVE_KEY_QUARANTINE/);
+ assert.ok(package1.raw.length>0);
+ assert.throws(()=>appendEvent(other.ledger,policy,other.head,signedEvent(body(4,other.head,'rotate',first,second.id,'scheduled_rotation'))),/KEY_TRANSITION/);
+});
+test('a TSA outage or quarantine cannot force login or interrupt the independent live G33 check',async()=>{
+ const now=Date.now(),token='e30.'+Buffer.from(JSON.stringify({role:'tkd365_g33_gateway',exp:Math.floor(now/1000)+60})).toString('base64url')+'.synthetic';
+ const cfg=parseGatewayConfig({SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'synthetic',TKD365_PUBLIC_VERIFY_GATEWAY_JWT:token,TKD365_PUBLIC_VERIFY_RATE_KEY:Buffer.alloc(32,9).toString('base64url')},now);
+ const revoked=JSON.parse(rawPolicy);revoked.tsa[0].status='revoked';const r=Buffer.from(JSON.stringify(revoked));
+ assert.throws(()=>verifyPackage(package1.raw,ledger,loadPolicy(r,digest(r)),head,package1.anchor.package_sha256));
+ let calls=0;const gateway=new PublicVerificationGateway(async(url,init)=>{calls++;assert.match(url,/phase393a_g33_verify$/);assert.equal(init.headers.authorization,'Bearer '+token);return new Response(JSON.stringify({status:'unavailable'}));},()=>now);
+ const reply=await gateway.verify(cfg,'192.0.2.34',null,{p_category:'document',p_reference:'11111111-1111-1111-1111-111111111111',p_fingerprint:'a'.repeat(64),p_number:null});
+ assert.equal(reply.status,200);assert.deepEqual(reply.body,{status:'unavailable'});assert.equal(calls,1);
+});
+test('public portal remains anonymous, G34 candidate and pipeline are isolated',()=>{
+ for(const path of ['/verify-documents','/verify-license','/verify-institutional'])assert.equal(isProtectedPath(path),false);
+ assert.equal(isProtectedPath('/super-admin-public-verification'),true);
+ assert.equal(isProtectedPath('/super-admin-documentary-trust'),true);
+ const admin=read('artifacts/tkd365pro/src/app/super-admin-documentary-trust/page.tsx');
+ assert.match(admin,/useSuperAdminGuard/);assert.match(admin,/phase393a_g34_approve_key/);assert.match(admin,/phase393a_g34_prepare_event/);assert.doesNotMatch(admin,/localStorage|sessionStorage/);
+ assert.match(read('artifacts/tkd365pro/src/components/PublicDocumentPortal.tsx'),/credentials:'omit'/);
+ const sql=read('scripts/schema/phase393a-g34-trust-chain-candidate.sql');
+ assert.match(sql,/tkd365_g34_attestor NOLOGIN NOINHERIT NOBYPASSRLS/);
+ assert.match(sql,/phase393a_history_immutable/);
+ assert.match(sql,/pg_advisory_xact_lock\(365,340\)/);
+ assert.match(read('scripts/schema/run-business-rehearsal.mjs'),/PHASE393A_G34_PROBES_PASSED/);
+ assert.ok(qualityPlan('quick')[0].command.some(x=>x.includes('phase393a-g34-trust-chain')));
+});
