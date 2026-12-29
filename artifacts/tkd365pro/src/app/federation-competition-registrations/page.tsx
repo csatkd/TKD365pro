@@ -84,9 +84,9 @@ function downloadRegistrationsCsv(rows: AthleteRegistration[], competitionName: 
   ]);
   const csv = [headers, ...dataRows]
     .map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','))
-    .join('\\r\\n');
+    .join('\r\n');
   const safeName = competitionName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'competition';
-  const url = URL.createObjectURL(new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = `inscriptions-${safeName}.csv`;
