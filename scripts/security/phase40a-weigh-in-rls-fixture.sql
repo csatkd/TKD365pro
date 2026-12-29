@@ -64,7 +64,7 @@ BEGIN
   n:=n+1;
   PERFORM set_config('phase40a.identity',who,true);
   expected:=who IN ('federation','league','master','super');
-  IF (SELECT count(*) FROM phase40a.weigh_ins) <> CASE WHEN expected THEN 2 ELSE 0 END
+  IF (SELECT count(*) FROM phase40a.weigh_ins) <> (CASE WHEN expected THEN 2 ELSE 0 END)
     THEN RAISE EXCEPTION 'Unexpected SELECT scope for %',who; END IF;
   inserted:=true;
   BEGIN INSERT INTO phase40a.weigh_ins VALUES (100+n,70);
@@ -72,7 +72,7 @@ BEGIN
   IF inserted IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Unexpected INSERT permission for %',who; END IF;
   UPDATE phase40a.weigh_ins SET weight=weight+1 WHERE id=1;
   GET DIAGNOSTICS affected=ROW_COUNT;
-  IF affected <> CASE WHEN expected THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Unexpected UPDATE permission for %',who; END IF;
+  IF affected <> (CASE WHEN expected THEN 1 ELSE 0 END) THEN RAISE EXCEPTION 'Unexpected UPDATE permission for %',who; END IF;
   DELETE FROM phase40a.weigh_ins WHERE id=2;
   GET DIAGNOSTICS affected=ROW_COUNT;
   IF affected <> CASE WHEN expected THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Unexpected DELETE permission for %',who; END IF;
