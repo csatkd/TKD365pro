@@ -21,7 +21,7 @@ test('published export resolution fails closed; drafts keep the prior behavior',
  await assert.rejects(resolvePublishedRows(client,'c',[rows[1]]));
 });
 test('SQL uses a rank permutation, chain, dual control, idempotency and document status',()=>{
- for(const x of ['pg_advisory_xact_lock(365,61)','array_agg(c.before_rank ORDER BY c.before_rank)=array_agg(c.after_rank ORDER BY c.after_rank)','prior_revision','r.proposed_by=me','Stale review','phase389_simple_guard','ORDER BY e.revision DESC LIMIT 1','phase388_refresh_projection','dense_rank()','superseded','sha256','ENABLE ROW LEVEL SECURITY'])assert.ok(sql.includes(x),x);
+ for(const x of ['pg_advisory_xact_lock(365,61)','array_agg(c.before_rank ORDER BY c.before_rank)=array_agg(c.after_rank ORDER BY c.after_rank)','prior_revision','r.proposed_by=me','Stale review','phase389_simple_guard','ORDER BY e.revision DESC LIMIT 1','phase388_refresh_projection','dense_rank()','superseded','sha256','ENABLE ROW LEVEL SECURITY','Read only','GRANT EXECUTE ON FUNCTION public.phase389_issue(uuid,uuid) TO authenticated'])assert.ok(sql.includes(x),x);
  assert.doesNotMatch(sql,/UPDATE public\.competition_final_results\s+SET|UPDATE public\.federation_ranking_points_history\s+SET/);
 });
 test('official download escapes text and requires online server verification',()=>{

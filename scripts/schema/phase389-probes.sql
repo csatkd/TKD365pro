@@ -109,9 +109,9 @@ DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001';a uuid:='fd100000-0
 BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000004',true);
  BEGIN PERFORM public.phase389_review(c,'list');RAISE EXCEPTION 'Athlete review access';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- BEGIN PERFORM public.phase389_award(c,'issue',doc);RAISE EXCEPTION 'Athlete issuance';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.phase389_issue(c,doc);RAISE EXCEPTION 'Athlete issuance';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
- x:=public.phase389_award(c,'issue',doc);
+ x:=public.phase389_issue(c,doc);
  IF x->>'status'<>'current' OR x->>'version'<>'1' THEN RAISE EXCEPTION 'Document v1 missing %',x;END IF;
  BEGIN PERFORM public.phase389_review(c,'propose',a,'[{"result_id":"fc700000-0000-0000-0000-000000000001","rank":1},{"result_id":"fc700000-0000-0000-0000-000000000002","rank":1}]','Invalid');RAISE EXCEPTION 'Duplicate rank accepted';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  x:=public.phase389_review(c,'propose',a,changes,'Synthetic cycle');d:=x->>'digest';
@@ -132,9 +132,9 @@ BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
  x:=public.phase389_review(c,'approve',b,NULL,NULL,d);
  IF x->>'status'<>'approved' THEN RAISE EXCEPTION 'Second review';END IF;
- x:=public.phase389_award(c,'issue',doc2);
+ x:=public.phase389_issue(c,doc2);
  IF x->>'status'<>'current' OR x->>'version'<>'2' THEN RAISE EXCEPTION 'Document v2 %',x;END IF;
- x:=public.phase389_award(c,'issue','fd200000-0000-0000-0000-000000000003');
+ x:=public.phase389_issue(c,'fd200000-0000-0000-0000-000000000003');
  IF x->>'document_id'<>doc2::text THEN RAISE EXCEPTION 'Identical content reissued';END IF;
  x:=public.phase387_reconcile(c,'repair','preview');
  IF x->>'issue'<>'no_aggregate_drift' THEN RAISE EXCEPTION 'Repair would erase new projection %',x;END IF;
@@ -198,7 +198,7 @@ END $$;
 SET ROLE authenticated;
 DO $$ DECLARE x jsonb;c uuid:='fc300000-0000-0000-0000-000000000001';BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
- x:=public.phase389_award(c,'issue','fd200000-0000-0000-0000-000000000004');
+ x:=public.phase389_issue(c,'fd200000-0000-0000-0000-000000000004');
  IF x->>'status'<>'current' OR jsonb_array_length(x->'payload'->'individual')<>0 OR jsonb_array_length(x->'payload'->'collective')<>2 OR x->'collective_clubs'->0->>'gold'<>'2' THEN RAISE EXCEPTION 'Collective document %',x;END IF;
 END $$;
 RESET ROLE;
@@ -208,7 +208,8 @@ DO $$ DECLARE x jsonb;c uuid:='f8000000-0000-0000-0000-000000000001';BEGIN
  IF x->>'status'<>'superseded' OR x::text LIKE '%Synthetic cycle%' OR x::text LIKE '%f6000000-%' THEN RAISE EXCEPTION 'Private review leaked';END IF;
  x:=public.phase388_public_versions(c);
  IF jsonb_array_length(x->'changes')<>3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(x->'changes') v WHERE v->>'rank'='3' AND v->>'medal'='bronze') THEN RAISE EXCEPTION 'Effective public podium incomplete';END IF;
- BEGIN PERFORM public.phase389_award(c,'issue','fd200000-0000-0000-0000-000000000005');RAISE EXCEPTION 'Anonymous issue';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.phase389_issue(c,'fd200000-0000-0000-0000-000000000005');RAISE EXCEPTION 'Anonymous issue';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.phase389_award(c,'issue','fd200000-0000-0000-0000-000000000005');RAISE EXCEPTION 'Read RPC dispatched issuance';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.phase389_review(c,'list');RAISE EXCEPTION 'Anonymous review';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.phase389_award('00000000-0000-0000-0000-000000000000','read');RAISE EXCEPTION 'Private document access';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;

@@ -292,7 +292,7 @@ test('document issuance validates receipt and masks errors',async()=>{
  fixture('published');const id='00000000-0000-4000-8000-000000000002';let args;
  client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'current',document_id:id,version:1,digest:'a'.repeat(64)}}};
  assert.equal((await postPublication(request({mode:'document',operation:'issue',request_id:id}))).status,200);
- assert.equal(args[0],'phase389_award');
+ assert.equal(args[0],'phase389_issue');assert.equal(args[1].p_operation,undefined);
  client.rpc=async()=>({data:{status:'current',document_id:id,version:0,digest:'a'.repeat(64)}});
  assert.equal((await postPublication(request({mode:'document',operation:'issue',request_id:id}))).status,502);
 });

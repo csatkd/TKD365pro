@@ -153,7 +153,7 @@ CREATE FUNCTION public.phase389_document_payload(p_competition uuid) RETURNS jso
  'counter_entries',public.phase388_public_versions(c.id)->'changes')
  FROM public.competitions c WHERE c.id=p_competition
 $$;
-CREATE FUNCTION public.phase389_award(p_competition uuid,p_operation text,p_request uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+CREATE FUNCTION public.phase389_award_internal(p_competition uuid,p_operation text,p_request uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE r public.phase389_documents; payload jsonb; d text; next_version integer;
 BEGIN
  IF NOT public.phase384_public_competition(p_competition) THEN RAISE EXCEPTION 'Publication unavailable' USING ERRCODE='42501'; END IF;
@@ -181,6 +181,17 @@ BEGIN
  IF r.id IS NULL THEN RETURN jsonb_build_object('status','unissued','collective_clubs',public.phase389_collective_standings(p_competition)); END IF;
  RETURN jsonb_build_object('status',CASE WHEN r.digest=d AND NOT EXISTS(SELECT 1 FROM public.phase389_documents n WHERE n.competition_id=p_competition AND n.version>r.version) THEN 'current' ELSE 'superseded' END,'document_id',r.id,'version',r.version,'digest',r.digest,'issued_at',r.issued_at,'payload',r.payload,'collective_clubs',public.phase389_collective_standings(p_competition));
 END $$;
+-- Distinct SQL grants: the anonymous read entry cannot dispatch an issuance.
+CREATE FUNCTION public.phase389_award(p_competition uuid,p_operation text,p_request uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF p_operation IS DISTINCT FROM 'read' THEN RAISE EXCEPTION 'Read only' USING ERRCODE='42501'; END IF;
+ RETURN public.phase389_award_internal(p_competition,'read',p_request);
+END $$;
+CREATE FUNCTION public.phase389_issue(p_competition uuid,p_request uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ SELECT public.phase389_award_internal(p_competition,'issue',p_request)
+$$;
+REVOKE ALL ON FUNCTION public.phase389_award_internal(uuid,text,uuid),public.phase389_issue(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.phase389_issue(uuid,uuid) TO authenticated;
 REVOKE ALL ON FUNCTION public.phase389_medal(integer),public.phase389_base(integer),public.phase389_simple_guard(),public.phase389_candidate(uuid,jsonb),public.phase389_review(uuid,text,uuid,jsonb,text,text),public.phase389_collective_standings(uuid),public.phase389_document_payload(uuid),public.phase389_award(uuid,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.phase389_review(uuid,text,uuid,jsonb,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.phase389_award(uuid,text,uuid) TO anon,authenticated;
