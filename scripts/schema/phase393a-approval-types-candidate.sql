@@ -525,4 +525,40 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_capture_club_admin_impacts() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_capture_club_admin_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_admin_impacts();
+
+-- E05: closed account inventory and fail-closed candidate territorial predicate.
+CREATE TABLE public.phase393a_club_account_impacts (
+ request_id uuid NOT NULL REFERENCES public.phase393a_club_territory_effects(request_id) ON DELETE RESTRICT,
+ profile_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE RESTRICT,
+ observed_role text,
+ observed_active boolean,
+ observed_ligue_id text,
+ observed_independent boolean,
+ PRIMARY KEY(request_id,profile_id)
+);
+ALTER TABLE public.phase393a_club_account_impacts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_account_impacts FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_account_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_account_impacts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_capture_club_account_impacts() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ INSERT INTO public.phase393a_club_account_impacts(request_id,profile_id,observed_role,observed_active,observed_ligue_id,observed_independent)
+ SELECT NEW.request_id,u.id,u.role::text,u.is_active,u.ligue_id::text,u.is_independent_organizer
+ FROM public.user_profiles u JOIN public.phase393a_club_territory_requests r ON u.club_id::text=r.club_id::text WHERE r.id=NEW.request_id;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_capture_club_account_impacts() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_capture_club_account_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_account_impacts();
+-- This predicate is an additional restriction, never a standalone authorization.
+-- Until explicit reauthorization is implemented, any recorded territorial impact denies.
+CREATE FUNCTION public.phase393a_club_territorial_clearance(p_club uuid,p_ligue uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT EXISTS(
+ SELECT 1 FROM public.user_profiles u JOIN public.clubs c ON u.club_id::text=c.id::text
+ JOIN public.ligues l ON l.id=c.ligue_id JOIN public.federations f ON f.id=l.federation_id
+ WHERE u.id=auth.uid() AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE
+ AND u.role::text IN ('club','coach','maitre','arbitre') AND c.id=p_club AND l.id=p_ligue
+ AND u.ligue_id::text=l.id::text AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE
+ AND NOT EXISTS(SELECT 1 FROM public.phase393a_club_account_impacts i WHERE i.profile_id=u.id)
+ );
+$$;
+REVOKE ALL ON FUNCTION public.phase393a_club_territorial_clearance(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
