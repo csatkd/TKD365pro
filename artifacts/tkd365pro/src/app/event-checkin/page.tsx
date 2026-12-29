@@ -202,42 +202,11 @@ export default function EventCheckinPage() {
       // Un QR de licence peut contenir directement le numéro.
     }
 
-    if (badgeToken || (!licenseNo && !athleteId)) {
-      const { data: badge, error: badgeError } = await supabase
-        .from('accreditation_badges')
-        .select('access_level, is_active, valid_from, valid_until')
-        .eq('qr_token', badgeToken || raw)
-        .maybeSingle();
-      if (badgeError) {
-        toastError(`Vérification du badge impossible : ${badgeError.message}`);
-        return;
-      }
-      if (badge) {
-        if (!['athlete', 'coach', 'officiel'].includes(badge.access_level)) {
-          toastError('Seuls les badges d’athlète, de coach et d’officiel peuvent être pointés ici.');
-          return;
-        }
-        if (!badge.is_active) {
-          toastError('Ce badge est désactivé.');
-          return;
-        }
-        const now = Date.now();
-        if (new Date(badge.valid_from).getTime() > now) {
-          toastError('Ce badge n’est pas encore valide.');
-          return;
-        }
-        if (badge.valid_until && new Date(badge.valid_until).getTime() < now) {
-          toastError('Ce badge a expiré.');
-          return;
-        }
-        // Repository contract: no verified event-to-competition FK; do not infer scope from
-        // names or a scanned token.
-        toastError(`Impossible de vérifier ce badge pour « ${selectedEvent?.title || 'cet événement'} » : les événements ne sont pas reliés aux compétitions dans la base. Scannez un QR de licence ou utilisez la recherche manuelle.`);
-        return;
-      } else if (badgeToken) {
-        toastError('Badge d’accréditation introuvable.');
-        return;
-      }
+    // No canonical event-to-competition relation exists. A badge token must
+    // never be reinterpreted as a license, including legacy UUID tokens.
+    if (badgeToken || raw.startsWith('tkd382:') || (!licenseNo && !athleteId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw))) {
+      toastError('Badge non vérifiable pour cet événement. Utilisez une licence ou la recherche manuelle.');
+      return;
     }
 
     if (!licenseNo && !athleteId) licenseNo = raw;

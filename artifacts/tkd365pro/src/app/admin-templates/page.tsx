@@ -620,8 +620,8 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
 
     const shouldIssueQr = selectedTemplate.show_qr_code
       && (selectedTemplate.template_type === 'accreditation' || selectedTemplate.template_type === 'badge');
-    if (shouldIssueQr && !validFrom) {
-      toastError('La date de début de validité est obligatoire.');
+    if (shouldIssueQr && (!validFrom || !validUntil || !selectedCompetitionId || !zoneAccessInput.trim())) {
+      toastError('Compétition, dates de validité et zones sont obligatoires.');
       return;
     }
     if (shouldIssueQr && validUntil && validUntil < validFrom) {
@@ -648,34 +648,20 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
     let documents = targets;
     if (shouldIssueQr) {
       try {
-        if (!globalThis.crypto?.randomUUID) throw new Error('Ce navigateur ne peut pas créer de jetons QR sécurisés.');
-        const selectedCompetition = competitions.find((competition) => competition.id === selectedCompetitionId);
-        const now = new Date().toISOString();
-        const zones = zoneAccessInput.split(',').map((zone) => zone.trim()).filter(Boolean);
-        const badges = targets.map((recipient) => ({
-          holder_name: recipient.full_name,
-          holder_email: recipient.email || null,
-          access_level: 'athlete',
-          club_id: recipient.club_id,
-          club_link_status: recipient.club_id ? 'verified' : 'needs_review',
-          competition_id: selectedCompetitionId || null,
-          competition_name: selectedCompetition?.name ?? recipient.event ?? null,
-          qr_token: globalThis.crypto.randomUUID(),
-          is_active: true,
-          valid_from: new Date(`${validFrom}T00:00:00`).toISOString(),
-          valid_until: validUntil ? new Date(`${validUntil}T23:59:59.999`).toISOString() : null,
-          zone_access: zones,
-          scan_count: 0,
-          athlete_license: recipient.license_number || null,
-          club_name: recipient.club || null,
-          category_name: recipient.category || null,
-          created_by: user?.id ?? null,
-          created_at: now,
-          updated_at: now,
-        }));
-        const { error } = await createClient().from('accreditation_badges').insert(badges);
-        if (error) throw error;
-        documents = targets.map((recipient, index) => ({ ...recipient, qr_token: badges[index].qr_token }));
+        const zones = zoneAccessInput.split(',').map(zone => zone.trim()).filter(Boolean);
+        const { data, error } = await createClient().rpc('phase382_issue_badges', {
+          p_competition: selectedCompetitionId, p_athletes: targets.map(r => r.id),
+          p_from: new Date(`${validFrom}T00:00:00`).toISOString(),
+          p_until: new Date(`${validUntil}T23:59:59.999`).toISOString(), p_zones: zones,
+        });
+        if (error || !Array.isArray(data) || data.length !== targets.length) throw new Error('Émission non confirmée. Vérifiez les inscriptions et la période.');
+        const issued = new Map<string, string>();
+        for (const item of data) {
+          if (typeof item?.athlete_id !== 'string' || typeof item?.qr_token !== 'string' || !item.qr_token.startsWith('tkd382:') || issued.has(item.athlete_id)) throw new Error('Réponse d’émission invalide.');
+          issued.set(item.athlete_id, item.qr_token);
+        }
+        if (targets.some(r => !issued.has(r.id))) throw new Error('Destinataires de l’émission non confirmés.');
+        documents = targets.map(r => ({ ...r, qr_token: issued.get(r.id)! }));
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Erreur inconnue';
         setJobs((prev) => prev.map((job) => job.id === jobId ? { ...job, status: 'error' } : job));
@@ -795,7 +781,7 @@ function PDFGenerationEngine({ templates }: { templates: CredentialTemplate[] })
                     onChange={(e) => setSelectedCompetitionId(e.target.value)}
                     className="mt-1 w-full rounded-lg border border-gray-200 bg-white px-2.5 py-2 text-xs"
                   >
-                    <option value="">Sans compétition spécifique</option>
+                    <option value="">Sélectionner une compétition</option>
                     {competitions.map((competition) => (
                       <option key={competition.id} value={competition.id}>{competition.name}</option>
                     ))}

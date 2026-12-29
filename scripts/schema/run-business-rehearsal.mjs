@@ -27,7 +27,7 @@ const bin=(existsSync(installed)?readdirSync(installed):[]).filter(n=>/^\d+$/.te
 if(!bin)throw Error('PostgreSQL binaries unavailable');
 const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),socket=join(dir,'socket');
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -267,11 +267,23 @@ try{
  save('phase381-contract-ledger.json',{revision,...l381});
  phase381Summary={schema:1,revision,scope:'local-event-draw-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m381.tableCount,rlsTables:m381.rls,columns:m381.columns,enums:m381.enums,baseline:l381.baseline,current:l381.current,critical:l381.critical,resolvedObjects:l381.resolvedObjects,resolvedOriginalColumns:l381.resolvedOriginalColumns,newlyVisibleColumns:l381.newlyVisibleColumns.length,eventScope:'passed',drawAtomic:'passed',directWritesDenied:'passed',journal:'locked',badge:'unverified'};
 
+ stage='phase382-badges-journal';
+ query(fixture('../../supabase/fixes/20261229_phase382_badges_journal.sql'));
+ for(const t of ['phase382_badges','phase382_badge_scans'])if(query("SELECT bool_or(has_table_privilege(r,'public."+t+"','SELECT,INSERT,UPDATE,DELETE')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('Badge table exposed');
+ stage='phase382-probes';
+ if(query(fixture('./phase382-probes.sql'))!=='PHASE382_PROBES_PASSED')throw Error('Badge/journal probes failed');
+ for(const t of ['phase382_badges','phase382_badge_scans','bout_events'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='phase382-contracts';
+ const m382=readMetadata(),l382=criticalLedger(staticContracts,m381,m382,catalog);
+ if(m382.rls!==m382.tableCount||m382.tableCount!==m381.tableCount+2||l382.critical.remaining!==0||l382.critical.newlyVisibleColumns!==0||l382.resolvedObjects<4||l382.current.matchingSites<=l382.baseline.matchingSites)throw Error('Phase382 contract regression');
+ save('phase382-contract-ledger.json',{revision,...l382});
+ phase382Summary={schema:1,revision,scope:'local-badge-journal-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m382.tableCount,rlsTables:m382.rls,columns:m382.columns,enums:m382.enums,baseline:l382.baseline,current:l382.current,critical:l382.critical,resolvedObjects:l382.resolvedObjects,resolvedOriginalColumns:l382.resolvedOriginalColumns,badgeScope:'passed',revocation:'passed',journalReplay:'passed',directWritesDenied:'passed'};
+
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -298,3 +310,6 @@ console.log('PHASE38_TOURNAMENT_RECONCILIATION_PASSED '+JSON.stringify(phase38Su
 
 phase381Summary.disposableClusterDestroyed=true;save('phase381-reconciliation.json',phase381Summary);
 console.log('PHASE381_RECONCILIATION_PASSED '+JSON.stringify(phase381Summary));
+
+phase382Summary.disposableClusterDestroyed=true;save('phase382-reconciliation.json',phase382Summary);
+console.log('PHASE382_RECONCILIATION_PASSED '+JSON.stringify(phase382Summary));

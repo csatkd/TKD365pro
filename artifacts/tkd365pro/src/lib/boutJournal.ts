@@ -42,6 +42,7 @@ export interface BoutEventSnapshot {
 }
 
 export interface BoutEventInput extends BoutEventSnapshot {
+  actionId?: string;
   event_type: BoutEventType;
   side?: 'red' | 'blue' | null;
   delta?: number;
@@ -80,35 +81,22 @@ export async function insertBoutEvent(
   supabase: SupabaseClient,
   target: BoutEventTarget,
   ev: BoutEventInput,
-  actor: BoutEventActor,
+  _actor: BoutEventActor,
 ): Promise<string | null> {
   if (Boolean(target.boutId) === Boolean(target.pairingId) || !target.competitionId) return 'Combat ou pairing unique requis.';
-  const side = ev.side ?? null;
-  let athleteId: string | null = null;
-  const athleteName = side === 'red' ? target.redAthleteName : side === 'blue' ? target.blueAthleteName : null;
-  if (side === 'red') athleteId = target.redAthleteId ?? null;
-  if (side === 'blue') athleteId = target.blueAthleteId ?? null;
-  // No cross-club identity resolution by name in the journal.
-  const { error } = await supabase.from('bout_events').insert({
-    bout_id: target.boutId ?? null,
-    pairing_id: target.pairingId ?? null,
-    competition_id: target.competitionId,
-    event_type: ev.event_type,
-    side,
-    athlete_id: athleteId,
-    athlete_name: athleteName,
-    delta: ev.delta ?? 0,
-    red_score: ev.red_score,
-    blue_score: ev.blue_score,
-    red_gam_jeom: ev.red_gam_jeom,
-    blue_gam_jeom: ev.blue_gam_jeom,
-    round_clock_secs: ev.round_clock_secs ?? null,
-    note: ev.note ?? null,
-    recorded_by: actor.id ?? null,
-    recorded_by_name: actor.name ?? null,
-    occurred_at: new Date().toISOString(),
+  // Identity, participant and server timestamp are derived by the RPC.
+  // An optional stable ID lets the caller reconcile an uncertain receipt.
+  const action = ev.actionId ?? globalThis.crypto?.randomUUID?.();
+  if (!action) return 'Identifiant de journal sécurisé indisponible.';
+  const { data, error } = await supabase.rpc('phase382_append_bout', {
+    p_action: action, p_competition: target.competitionId,
+    p_bout: target.boutId ?? null, p_pairing: target.pairingId ?? null,
+    p_type: ev.event_type, p_side: ev.side ?? null, p_delta: ev.delta ?? 0,
+    p_red: ev.red_score, p_blue: ev.blue_score, p_red_gj: ev.red_gam_jeom, p_blue_gj: ev.blue_gam_jeom,
+    p_clock: ev.round_clock_secs ?? null, p_note: ev.note ?? null,
   });
-  return error ? error.message : null;
+  if (error || data?.status !== 'applied' || data.id !== action || typeof data.occurred_at !== 'string' || !Number.isFinite(Date.parse(data.occurred_at))) return 'Observation non confirmée par le serveur.';
+  return null;
 }
 
 /** Loads the journal of a referee bout or a Kyorugi pairing, oldest first. */
