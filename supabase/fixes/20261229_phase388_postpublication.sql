@@ -77,7 +77,7 @@ BEGIN
  ) THEN RETURN 'specialist_identity_mismatch'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition) THEN RETURN 'no_signed_results'; END IF;
  IF EXISTS(SELECT 1 FROM public.competition_final_results f WHERE f.competition_id=p_competition AND (
- f.athlete_id IS NULL OR f.final_rank<1 OR f.event_type NOT IN ('Kyorugi','Poomsae','Casse') OR f.medal IS DISTINCT FROM CASE f.final_rank WHEN 1 THEN 'gold' WHEN 2 THEN 'silver' WHEN 3 THEN 'bronze' ELSE NULL END
+ f.athlete_id IS NULL OR f.final_rank<1 OR f.event_type NOT IN ('Kyorugi','Poomsae','Casse') OR f.medal IS DISTINCT FROM (CASE f.final_rank WHEN 1 THEN 'gold' WHEN 2 THEN 'silver' WHEN 3 THEN 'bronze' ELSE NULL END)
  OR (SELECT count(*) FROM public.competition_athlete_registrations r JOIN public.athletes a ON a.id=r.athlete_id WHERE r.competition_id=p_competition AND a.user_id=f.athlete_id AND r.discipline=lower(f.event_type) AND r.registration_status='approved' AND r.athlete_name=f.athlete_name AND r.athlete_club IS NOT DISTINCT FROM f.athlete_club)<>1
  OR (SELECT count(*) FROM public.competition_categories c WHERE c.competition_id=p_competition AND c.name=f.category_name AND c.comp_type=f.event_type)<>1
  )) OR EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition GROUP BY athlete_id,event_type,category_name HAVING count(*)>1) OR EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition AND final_rank IN(1,2) GROUP BY event_type,category_name,final_rank HAVING count(*)>1) THEN RETURN 'ambiguous_standings'; END IF;
@@ -122,7 +122,7 @@ BEGIN
  ) THEN RAISE EXCEPTION 'Specialist standings require identity reconciliation' USING ERRCODE='40001'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition) THEN RAISE EXCEPTION 'No eligible standings' USING ERRCODE='22023'; END IF;
  IF EXISTS(SELECT 1 FROM public.competition_final_results f WHERE f.competition_id=p_competition AND (
- f.athlete_id IS NULL OR f.final_rank<1 OR f.event_type NOT IN ('Kyorugi','Poomsae','Casse') OR f.medal IS DISTINCT FROM CASE f.final_rank WHEN 1 THEN 'gold' WHEN 2 THEN 'silver' WHEN 3 THEN 'bronze' ELSE NULL END
+ f.athlete_id IS NULL OR f.final_rank<1 OR f.event_type NOT IN ('Kyorugi','Poomsae','Casse') OR f.medal IS DISTINCT FROM (CASE f.final_rank WHEN 1 THEN 'gold' WHEN 2 THEN 'silver' WHEN 3 THEN 'bronze' ELSE NULL END)
  OR (SELECT count(*) FROM public.competition_athlete_registrations r JOIN public.athletes a ON a.id=r.athlete_id WHERE r.competition_id=p_competition AND a.user_id=f.athlete_id AND r.discipline=lower(f.event_type) AND r.registration_status='approved' AND r.athlete_name=f.athlete_name AND r.athlete_club IS NOT DISTINCT FROM f.athlete_club)<>1
  OR (SELECT count(*) FROM public.competition_categories c WHERE c.competition_id=p_competition AND c.name=f.category_name AND c.comp_type=f.event_type)<>1
  )) OR EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition GROUP BY athlete_id,event_type,category_name HAVING count(*)>1) OR EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition AND final_rank IN(1,2) GROUP BY event_type,category_name,final_rank HAVING count(*)>1) THEN RAISE EXCEPTION 'Ambiguous or ineligible standings' USING ERRCODE='22023'; END IF;
@@ -246,7 +246,7 @@ BEGIN
  UPDATE public.phase388_postpublication_appeals SET status='approved',approved_by=me,updated_at=stamp WHERE id=r.id;
  INSERT INTO public.competition_workflow_audit_log(competition_id,from_step,to_step,transitioned_by,transitioned_at,notes,metadata) VALUES(p_competition,'results','results',me,stamp,'Rectification du podium par contre-écriture',jsonb_build_object('action','phase388_rectification','appeal_id',r.id,'digest',d,'proposed_by',r.proposed_by));
  INSERT INTO public.notifications(user_id,type,title,message)
- SELECT DISTINCT uid,'appeal_decision','Rectification sportive publiée','Un résultat vous concernant a été rectifié. Consultez le résultat officiel versionné.' FROM (
+ SELECT DISTINCT uid,'appeal_decision'::public.notification_type,'Rectification sportive publiée','Un résultat vous concernant a été rectifié. Consultez le résultat officiel versionné.' FROM (
   SELECT unnest(ARRAY[r.submitted_by,(c->>'a_user')::uuid,(c->>'b_user')::uuid,r.proposed_by]) uid
   UNION
   SELECT u.id FROM public.competition_athlete_registrations g JOIN public.athletes h ON h.id=g.athlete_id JOIN public.user_profiles u ON u.club_id::text=g.club_id::text
@@ -261,7 +261,7 @@ DECLARE f public.poomsae_final_results; r public.poomsae_registrations; member j
 BEGIN
  FOR f IN SELECT * FROM public.poomsae_final_results WHERE competition_id=p_competition AND registrant_type IN ('pair','team') ORDER BY id LOOP
   SELECT * INTO r FROM public.poomsae_registrations WHERE id=f.registration_id AND competition_id=p_competition AND registration_status='approved' AND registrant_type=f.registrant_type;
-  IF NOT FOUND OR f.athlete_club IS DISTINCT FROM r.club_name OR nullif(btrim(r.club_name),'') IS NULL OR f.final_rank IS NULL OR f.final_rank<1 OR f.medal IS DISTINCT FROM CASE f.final_rank WHEN 1 THEN 'gold' WHEN 2 THEN 'silver' WHEN 3 THEN 'bronze' ELSE NULL END OR nullif(btrim(f.category_name),'') IS NULL THEN RAISE EXCEPTION 'Collective result not established' USING ERRCODE='40001'; END IF;
+  IF NOT FOUND OR f.athlete_club IS DISTINCT FROM r.club_name OR nullif(btrim(r.club_name),'') IS NULL OR f.final_rank IS NULL OR f.final_rank<1 OR f.medal IS DISTINCT FROM (CASE f.final_rank WHEN 1 THEN 'gold' WHEN 2 THEN 'silver' WHEN 3 THEN 'bronze' ELSE NULL END) OR nullif(btrim(f.category_name),'') IS NULL THEN RAISE EXCEPTION 'Collective result not established' USING ERRCODE='40001'; END IF;
   IF f.registrant_type='pair' THEN
    members:=jsonb_build_array(jsonb_build_object('name',r.athlete_name,'license',r.athlete_license),jsonb_build_object('name',r.pair_partner_name,'license',r.pair_partner_license));
    label:=concat_ws(' / ',r.athlete_name,r.pair_partner_name); expected_n:=2;
