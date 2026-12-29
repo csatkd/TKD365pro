@@ -75,7 +75,11 @@ BEGIN
   IF affected <> (CASE WHEN expected THEN 1 ELSE 0 END) THEN RAISE EXCEPTION 'Unexpected UPDATE permission for %',who; END IF;
   DELETE FROM phase40a.weigh_ins WHERE id=2;
   GET DIAGNOSTICS affected=ROW_COUNT;
-  IF affected <> CASE WHEN expected THEN 1 ELSE 0 END THEN RAISE EXCEPTION 'Unexpected DELETE permission for %',who; END IF;
+  IF affected <> (CASE WHEN expected THEN 1 ELSE 0 END) THEN RAISE EXCEPTION 'Unexpected DELETE permission for %',who; END IF;
+  IF expected THEN
+    INSERT INTO phase40a.weigh_ins VALUES (2,60);
+    DELETE FROM phase40a.weigh_ins WHERE id=100+n;
+  END IF;
  END LOOP;
 END
 $test$;
