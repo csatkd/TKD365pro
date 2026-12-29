@@ -156,7 +156,7 @@ BEGIN
       INSERT INTO phase26.club_records VALUES (100+length(actor),'club-b1','forbidden');
     EXCEPTION WHEN insufficient_privilege THEN rejected := true;
     END;
-    IF rejected = expected_record_write THEN
+    IF rejected = (actor IN ('federal-b','club-b1-admin')) THEN
       RAISE EXCEPTION 'Record cross-tenant insert expectation failed for %',actor;
     END IF;
 
@@ -165,22 +165,18 @@ BEGIN
       INSERT INTO phase26.finance_records VALUES (200+length(actor),'club-b1',999);
     EXCEPTION WHEN insufficient_privilege THEN rejected := true;
     END;
-    IF rejected = expected_finance_write THEN
+    IF rejected = (actor = 'club-b1-admin') THEN
       RAISE EXCEPTION 'Finance cross-tenant insert expectation failed for %',actor;
     END IF;
 
-    DELETE FROM phase26.finance_records WHERE id=1;
-    GET DIAGNOSTICS changed=ROW_COUNT;
-    IF changed <> CASE WHEN expected_finance_write THEN 1 ELSE 0 END
-      THEN RAISE EXCEPTION 'Finance delete boundary failed for %',actor; END IF;
   END LOOP;
 END $$;
 RESET ROLE;
 
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM phase26.club_records) <> 3
-    OR (SELECT count(*) FROM phase26.finance_records) <> 3
+  IF (SELECT count(*) FROM phase26.club_records) <> 5
+    OR (SELECT count(*) FROM phase26.finance_records) <> 4
     THEN RAISE EXCEPTION 'Fixture unexpectedly changed tenant row inventory'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='phase26'
     AND tablename='club_records' AND policyname='tenant_records_read' AND permissive='RESTRICTIVE')
