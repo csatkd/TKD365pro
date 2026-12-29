@@ -74,8 +74,6 @@ DECLARE
  visible_rows integer;
  changed integer;
  deleted integer;
- accepted boolean;
- next_id integer := 100;
  expected_rows integer;
 BEGIN
  FOREACH actor IN ARRAY ARRAY[
@@ -96,6 +94,26 @@ BEGIN
      RAISE EXCEPTION 'UPDATE boundary failed for %',actor;
    END IF;
 
+   DELETE FROM kyorugi_rls_fixture.registrations WHERE id=2;
+   GET DIAGNOSTICS deleted=ROW_COUNT;
+   IF deleted <> 0 THEN RAISE EXCEPTION 'DELETE unexpectedly allowed for %',actor; END IF;
+ END LOOP;
+END $$;
+RESET ROLE;
+
+-- Insert tests run after the read-count assertions so successful fixture
+-- inserts cannot contaminate the expected visibility of later identities.
+SET ROLE fixture_authenticated;
+DO $$
+DECLARE
+ actor text;
+ accepted boolean;
+ next_id integer := 100;
+BEGIN
+ FOREACH actor IN ARRAY ARRAY[
+   'federation','ligue','super','admin','athlete-a','athlete-b','coach','suspended-staff','unknown'
+ ] LOOP
+   PERFORM set_config('fixture.identity',actor,true);
    accepted := true;
    BEGIN
      INSERT INTO kyorugi_rls_fixture.registrations(id,submitted_by)
@@ -115,10 +133,6 @@ BEGIN
      RAISE EXCEPTION 'Cross-owner INSERT unexpectedly allowed for %',actor;
    END IF;
    next_id := next_id + 1;
-
-   DELETE FROM kyorugi_rls_fixture.registrations WHERE id=2;
-   GET DIAGNOSTICS deleted=ROW_COUNT;
-   IF deleted <> 0 THEN RAISE EXCEPTION 'DELETE unexpectedly allowed for %',actor; END IF;
  END LOOP;
 END $$;
 RESET ROLE;
