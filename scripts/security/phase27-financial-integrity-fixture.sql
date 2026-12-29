@@ -139,6 +139,7 @@ BEGIN
  IF phase27.post_payment('club-a',6000,'phase27-payment-0001')<>'conflict' THEN RAISE EXCEPTION 'Changed idempotency payload accepted'; END IF;
  IF phase27.post_payment('club-a',0,'phase27-payment-0002')<>'invalid' THEN RAISE EXCEPTION 'Invalid amount accepted'; END IF;
  SELECT id INTO v_payment FROM phase27.payments WHERE idempotency_key='phase27-payment-0001';
+ PERFORM set_config('phase27.actor','dual-a',true);
  IF phase27.request_refund(v_payment,'Duplicate payment refund')<>'pending' THEN RAISE EXCEPTION 'Refund request not created'; END IF;
  SELECT id INTO v_refund FROM phase27.refund_requests WHERE payment_id=v_payment;
  IF phase27.request_refund(v_payment,'Duplicate refund attempt')<>'conflict' THEN RAISE EXCEPTION 'Duplicate refund request accepted'; END IF;
