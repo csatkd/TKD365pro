@@ -456,4 +456,27 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_capture_club_athlete_impacts() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_capture_club_athlete_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_athlete_impacts();
+
+-- A05.02.03-E02: technical staff observations, not a grant or transfer of authority.
+CREATE TABLE public.phase393a_club_technical_impacts (
+ request_id uuid NOT NULL REFERENCES public.phase393a_club_territory_effects(request_id) ON DELETE RESTRICT,
+ profile_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE RESTRICT,
+ observed_role text NOT NULL CHECK(observed_role IN ('coach','maitre')),
+ observed_active boolean,
+ observed_ligue_id text,
+ PRIMARY KEY(request_id,profile_id)
+);
+ALTER TABLE public.phase393a_club_technical_impacts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_technical_impacts FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_technical_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_technical_impacts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_capture_club_technical_impacts() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ INSERT INTO public.phase393a_club_technical_impacts(request_id,profile_id,observed_role,observed_active,observed_ligue_id)
+ SELECT NEW.request_id,u.id,u.role::text,u.is_active,u.ligue_id::text
+ FROM public.user_profiles u JOIN public.phase393a_club_territory_requests r ON u.club_id::text=r.club_id::text
+ WHERE r.id=NEW.request_id AND u.role::text IN ('coach','maitre');
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_capture_club_technical_impacts() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_capture_club_technical_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_technical_impacts();
 COMMIT;
