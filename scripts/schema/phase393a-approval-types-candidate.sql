@@ -248,9 +248,12 @@ BEGIN
  SELECT count(*) INTO n FROM public.phase393a_transfer_decisions WHERE request_id=r.id;
  expected:=(ARRAY['origin_club','destination_club','origin_ligue','destination_ligue','federal'])[n+1];
  IF NEW.step IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Invalid transfer transition' USING ERRCODE='23514'; END IF;
+ IF NEW.actor_id IS DISTINCT FROM auth.uid() THEN RAISE EXCEPTION 'Actor identity mismatch' USING ERRCODE='42501'; END IF;
  IF NEW.actor_id=r.requested_by THEN RAISE EXCEPTION 'Self review denied' USING ERRCODE='42501'; END IF;
+ IF NEW.step='origin_club' AND NOT public.phase393a_club_territorial_clearance(r.from_club_id,r.from_ligue_id) THEN RAISE EXCEPTION 'Origin clearance required' USING ERRCODE='42501'; END IF;
+ IF NEW.step='destination_club' AND NOT public.phase393a_club_territorial_clearance(r.to_club_id,r.to_ligue_id) THEN RAISE EXCEPTION 'Destination clearance required' USING ERRCODE='42501'; END IF;
  IF NEW.step='federal' THEN
-  -- No verified actor-to-federation UUID binding yet: fail closed.
+  -- Explicit federal authority binding required.
   IF NOT EXISTS(SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id WHERE f.actor_id=NEW.actor_id AND f.federation_id=r.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE) THEN RAISE EXCEPTION 'Federal actor scope denied' USING ERRCODE='42501'; END IF;
   RETURN NEW;
  END IF;
