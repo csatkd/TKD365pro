@@ -953,4 +953,43 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_license_forwarding_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_forwarding_guard BEFORE INSERT ON public.phase393a_license_league_forwardings FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_forwarding_guard();
+
+-- E25: closed atomic consolidation of reviewed club batches.
+CREATE TABLE public.phase393a_license_consolidations (
+ id uuid PRIMARY KEY,
+ season_id uuid NOT NULL REFERENCES public.phase393a_license_seasons(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ batch_count integer NOT NULL CHECK(batch_count BETWEEN 1 AND 1000),
+ approved_count bigint NOT NULL CHECK(approved_count>0),
+ manifest_sha256 text NOT NULL CHECK(manifest_sha256 ~ '^[0-9a-f]{64}$')
+);
+CREATE TABLE public.phase393a_license_consolidation_items (
+ consolidation_id uuid NOT NULL REFERENCES public.phase393a_license_consolidations(id) ON DELETE RESTRICT,
+ batch_id uuid NOT NULL REFERENCES public.phase393a_license_league_forwardings(batch_id) ON DELETE RESTRICT,
+ PRIMARY KEY(consolidation_id,batch_id), UNIQUE(batch_id)
+);
+ALTER TABLE public.phase393a_license_consolidations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.phase393a_license_consolidation_items ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_consolidations,public.phase393a_license_consolidation_items FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_consolidation_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_consolidations FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE TRIGGER phase393a_consolidation_item_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_consolidation_items FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_consolidate_license_batches(p_id uuid,p_season uuid,p_ligue uuid,p_federation uuid,p_batches uuid[]) RETURNS uuid LANGUAGE plpgsql SET search_path='' SET TimeZone='UTC' AS $$
+DECLARE actor uuid:=auth.uid(); n integer; total bigint; digest text;
+BEGIN
+ IF p_id IS NULL OR cardinality(p_batches) IS NULL OR cardinality(p_batches) NOT BETWEEN 1 AND 1000 OR (SELECT count(DISTINCT x) FROM unnest(p_batches) x)<>cardinality(p_batches) THEN RAISE EXCEPTION 'Invalid consolidation manifest' USING ERRCODE='23514'; END IF;
+ PERFORM 1 FROM public.ligues l JOIN public.federations f ON f.id=l.federation_id JOIN public.phase393a_license_seasons s ON s.federation_id=f.id JOIN public.user_profiles u ON u.id=actor WHERE l.id=p_ligue AND f.id=p_federation AND s.id=p_season AND CURRENT_DATE<=s.ends_on AND l.status::text='actif' AND f.is_active IS TRUE AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=l.id::text FOR UPDATE OF l;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Consolidation authority denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.phase393a_license_batches b WHERE b.id=ANY(p_batches) ORDER BY b.id FOR UPDATE;
+ SELECT count(*),sum(w.approved_count),pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_consolidation_v1',p_id,p_season,p_ligue,p_federation,actor,jsonb_agg(jsonb_build_array(b.id,b.manifest_sha256,w.decisions_sha256,w.approved_count,w.rejected_count) ORDER BY b.id))::text,'UTF8')),'hex') INTO n,total,digest FROM public.phase393a_license_league_forwardings w JOIN public.phase393a_license_batches b ON b.id=w.batch_id JOIN public.clubs c ON c.id=b.club_id WHERE b.id=ANY(p_batches) AND b.season_id=p_season AND b.ligue_id=p_ligue AND b.federation_id=p_federation AND c.ligue_id=p_ligue AND c.status::text='actif';
+ IF n<>cardinality(p_batches) THEN RAISE EXCEPTION 'Consolidation batch scope mismatch' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_consolidations WHERE id=p_id AND manifest_sha256=digest AND created_by=actor) THEN RETURN p_id; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_league_decisions d JOIN public.phase393a_license_requests r ON r.id=d.request_id JOIN public.athletes a ON a.id=r.athlete_id WHERE d.batch_id=ANY(p_batches) AND d.decision='approved' AND (a.club_id IS DISTINCT FROM r.club_id OR a.status::text IS DISTINCT FROM 'actif' OR EXISTS(SELECT 1 FROM public.phase393a_season_licenses x WHERE x.athlete_id=a.id AND x.season_id=p_season))) THEN RAISE EXCEPTION 'Consolidated request no longer eligible' USING ERRCODE='23514'; END IF;
+ INSERT INTO public.phase393a_license_consolidations(id,season_id,ligue_id,federation_id,created_by,batch_count,approved_count,manifest_sha256) VALUES(p_id,p_season,p_ligue,p_federation,actor,n,total,digest);
+ INSERT INTO public.phase393a_license_consolidation_items(consolidation_id,batch_id) SELECT p_id,x FROM unnest(p_batches) x;
+ RETURN p_id;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_consolidate_license_batches(uuid,uuid,uuid,uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
