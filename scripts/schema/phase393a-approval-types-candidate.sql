@@ -113,6 +113,26 @@ ALTER TABLE public.grade_passages ADD CONSTRAINT phase393a_complete_territory CH
 
 -- A05.01-D: explicit federal affiliation; never select an arbitrary federation.
 -- Local reconstruction only. No automatic backfill or historical data.
+CREATE TABLE IF NOT EXISTS public.federations (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name           TEXT NOT NULL,
+  short_name     TEXT,
+  country        TEXT,
+  founded_year   INTEGER,
+  president_name TEXT,
+  secretary_name TEXT,
+  email          TEXT,
+  phone          TEXT,
+  website        TEXT,
+  address        TEXT,
+  city           TEXT,
+  logo_url       TEXT,
+  is_active      BOOLEAN NOT NULL DEFAULT true,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.federations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.federations FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE public.ligues ADD COLUMN federation_id uuid REFERENCES public.federations(id) ON DELETE RESTRICT;
 CREATE INDEX phase393a_ligue_federation ON public.ligues(federation_id);
 ALTER TABLE public.grade_passages ADD COLUMN federation_id uuid REFERENCES public.federations(id) ON DELETE RESTRICT;
