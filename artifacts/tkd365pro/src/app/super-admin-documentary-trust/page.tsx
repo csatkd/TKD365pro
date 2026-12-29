@@ -92,6 +92,7 @@ export default function DocumentaryTrust(){
   <Link href="/super-admin-public-verification" className="underline text-sm">Retour à la supervision publique</Link>
   <h1 className="text-2xl font-bold text-navy-900">Chaîne nationale de confiance documentaire</h1>
   {isLoading?<p>Contrôle des droits…</p>:!isAuthorized?<p role="alert">Accès réservé au Super Administrateur actif.</p>:<>
+   <Link href="/super-admin-archive-operations" className="inline-flex rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold">Exploitation et reprises des archives G35</Link>
    <div className="flex gap-3 flex-wrap items-center"><p className="text-sm text-slate-600">Gouvernance des clés d’archives, décisions indépendantes et preuves de restitution. Le portail citoyen reste libre.</p><button className="gradient-orange text-white px-4 py-2 rounded-lg" disabled={busy} onClick={()=>setRefresh(n=>n+1)}>Actualiser</button></div>
    {error&&<p className="rounded-lg bg-amber-50 border border-amber-200 p-3" role="alert">{error}</p>}
    {notice&&<p role="status" className="text-sm bg-navy-50 border rounded-lg p-3">{notice}</p>}

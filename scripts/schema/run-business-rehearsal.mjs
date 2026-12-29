@@ -532,6 +532,18 @@ try{
  save('phase393a-g34-trust-chain.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural attestor fixture (cryptography exercised separately)',tableCount:mG34.tableCount,rlsTables:mG34.rls,independentApprovals:'passed',rotationAndRevocation:'passed',archiveBinding:'passed',restorationLedger:'passed',immutable:'passed',physicalWorm:'not-qualified',productionTsa:'not-qualified',highAvailability:'not-qualified'});
  save('phase393a-g34-contract-ledger.json',{revision,...lG34});
  console.log('PHASE393A_G34_PROBES_PASSED');
+ stage='phase393a-g35-candidate';
+ query(fixture('./phase393a-g35-archive-operations-candidate.sql'));
+ stage='phase393a-g35-boundary';
+ if(query(fixture('./phase393a-g35-boundary-probes.sql'))!=='PHASE393A_G35_PROBES_PASSED')throw Error('G35 queue, leases or archive handoff failed');
+ for(const t of ['phase393a_g35_archive_jobs','phase393a_g35_job_events','phase393a_g34_archive_anchors','phase393a_g33_archives','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G35 synthetic data not rolled back');
+ stage='phase393a-g35-contracts';
+ const mG35=readMetadata(),lG35=criticalLedger(staticContracts,mG34,mG35,catalog);
+ if(mG35.rls!==mG35.tableCount||mG35.tableCount!==mG34.tableCount+2||lG35.critical.remaining!==0||lG35.critical.newlyVisibleColumns!==0)throw Error('G35 contract regression');
+ save('phase393a-g35-archive-operations.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic archive queue',tableCount:mG35.tableCount,rlsTables:mG35.rls,discovery:'passed',leaseRecovery:'passed',spoolBinding:'passed',independentCompletion:'passed',sealedHistory:'passed',physicalWorm:'not-qualified',scheduler:'not-activated'});
+ save('phase393a-g35-contract-ledger.json',{revision,...lG35});
+ console.log('PHASE393A_G35_PROBES_PASSED');
+
 
 
 

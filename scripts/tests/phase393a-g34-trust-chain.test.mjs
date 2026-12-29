@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {ZERO,digest,publicIdentity,loadPolicy,timestampQuery,timestampProof,verifyTimestamp,signEvent,eventTimestampBytes,eventRecord,verifyLedger,appendEvent,archiveTimestampBytes,sealPackage,verifyPackage,replicatePackage,restorePackage} from '../release/g34-trust-chain.mjs';
 import {signArchive} from '../release/g33-receipt-archive.mjs';
+import {prepareSpool,finalizeSpool} from '../release/g35-archive-job.mjs';
 import {PublicVerificationGateway,parseGatewayConfig} from '../../artifacts/api-server/src/lib/publicVerificationGateway.ts';
 import {qualityPlan} from '../quality/plan.mjs';
 import {isProtectedPath} from '../../artifacts/tkd365pro/src/lib/routeAccess.ts';
@@ -121,6 +122,26 @@ test('a TSA outage or quarantine cannot force login or interrupt the independent
  let calls=0;const gateway=new PublicVerificationGateway(async(url,init)=>{calls++;assert.match(url,/phase393a_g33_verify$/);assert.equal(init.headers.authorization,'Bearer '+token);return new Response(JSON.stringify({status:'unavailable'}));},()=>now);
  const reply=await gateway.verify(cfg,'192.0.2.34',null,{p_category:'document',p_reference:'11111111-1111-1111-1111-111111111111',p_fingerprint:'a'.repeat(64),p_number:null});
  assert.equal(reply.status,200);assert.deepEqual(reply.body,{status:'unavailable'});assert.equal(calls,1);
+});
+test('G35 real TSA handoff survives restart without replacing its query or response and verifies two replicas',()=>{
+ const spool=join(dir,'g35-spool'),p=join(dir,'g35-primary'),s=join(dir,'g35-secondary');for(const d of [spool,p,s])mkdirSync(d);
+ const m=JSON.parse(archive.manifest),now=Date.now();
+ const c={status:'claimed',job_id:randomUUID(),hour:m.hour,phase:'prepare',lease_id:randomUUID(),lease_until:new Date(Math.floor(now/1000)*1000+300000).toISOString().replace('.000Z','Z'),attempt:1,manifest_sha256:null,spool_sha256:null};
+ const input={status:'sealed',manifest:archive.manifest,sha256:archive.sha256,receipt_count:m.count,hour:m.hour};
+ const firstHandoff=prepareSpool(c,input,first.pem,policy,ledger,head,tsa,spool,now);
+ const query=readFileSync(join(spool,c.job_id+'.tsq'));
+ assert.deepEqual(prepareSpool({...c,lease_id:randomUUID(),attempt:2},input,first.pem,policy,ledger,head,tsa,spool,now),firstHandoff);
+ assert.deepEqual(readFileSync(join(spool,c.job_id+'.tsq')),query);
+ writeFileSync(join(dir,'query.tsq'),query);ssl(['ts','-reply','-config','tsa.cnf','-queryfile','query.tsq','-out','response.tsr']);
+ const response=readFileSync(join(dir,'response.tsr'));
+ const attached={...c,lease_id:randomUUID(),phase:'attest',manifest_sha256:firstHandoff.manifest_sha256,spool_sha256:firstHandoff.spool_sha256};
+ const result=finalizeSpool(attached,response,policy,ledger,head,spool,p,s,Date.now());
+ assert.equal(result.copies_verified,2);assert.equal(result.state,'awaiting_independent_anchor');
+ assert.deepEqual(finalizeSpool(attached,response,policy,ledger,head,spool,p,s,Date.now()),result);
+ assert.throws(()=>finalizeSpool({...attached,spool_sha256:'f'.repeat(64)},response,policy,ledger,head,spool,p,s,Date.now()),/SPOOL_ANCHOR/);
+ ssl(['ts','-reply','-config','tsa.cnf','-queryfile','query.tsq','-out','response.tsr']);
+ assert.throws(()=>finalizeSpool(attached,readFileSync(join(dir,'response.tsr')),policy,ledger,head,spool,p,s,Date.now()),/SPOOL_CONFLICT/);
+ assert.deepEqual(readFileSync(join(p,result.package_sha256+'.json')),readFileSync(join(s,result.package_sha256+'.json')));
 });
 test('public portal remains anonymous, G34 candidate and pipeline are isolated',()=>{
  for(const path of ['/verify-documents','/verify-license','/verify-institutional'])assert.equal(isProtectedPath(path),false);
