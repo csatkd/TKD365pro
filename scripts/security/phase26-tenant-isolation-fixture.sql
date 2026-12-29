@@ -56,7 +56,7 @@ $$;
 
 CREATE FUNCTION phase26.can_read_finance_org(p_target text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
-AS $
+AS $phase26$
   SELECT EXISTS (
     SELECT 1 FROM phase26.memberships m
     WHERE m.actor = nullif(current_setting('phase26.actor',true),'')
@@ -66,7 +66,7 @@ AS $
         OR (m.role IN ('club_admin','club_finance') AND p_target = m.org_id)
       )
   );
-$;
+$phase26$;
 
 CREATE FUNCTION phase26.can_manage_org(p_target text, p_area text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
