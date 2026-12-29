@@ -130,3 +130,29 @@ Le contrat simulé vérifie :
 Le runner échoue désormais si le verdict explicite `COMPETITION_ENTRY_RLS_FIXTURE_PASSED` n'est pas produit. Ce fixture teste un contrat de sécurité cible dans un cluster PostgreSQL jetable ; il ne prouve pas l'état RLS du projet Supabase et n'est pas une migration. Il doit être exécuté par CI ou localement avec PostgreSQL >= 15, sous un utilisateur non-root. Les résultats du préflight réel restent indispensables avant toute correction de production.
 
 Le workflow `.github/workflows/tkd365-quality.yml` exécute désormais ce runner dans un job dédié sur Ubuntu avec PostgreSQL 16, et la recette complète attend la réussite de ce job. Le statut du workflow sur le dernier commit doit être contrôlé avant de considérer le contrat testé.
+
+
+## Phase 33 — revue des politiques RLS effectivement relevées
+
+**Source :** résultat de la requête en lecture seule sur `pg_policies`, transmis le 29 décembre 2026. Les constats ci-dessous décrivent les expressions retournées par la base interrogée ; ils ne renseignent pas à eux seuls les privilèges SQL (`GRANT`), l'état `relrowsecurity`, les droits au niveau colonne, ni le contenu des fonctions référencées.
+
+### Risques prioritaires
+
+- **`kyorugi_registrations` — critique :** `auth_write_kyorugi_reg` autorise `ALL` à `authenticated` avec `USING (true)` et `WITH CHECK (true)`. `auth_read_kyorugi_reg` autorise également `SELECT` avec `USING (true)`. Ces politiques permissives ne restreignent donc pas les lignes pour les utilisateurs authentifiés auxquels les privilèges SQL correspondants sont accordés. Les politiques plus étroites présentes sur la table ne neutralisent pas ces autorisations permissives.
+- **`athlete_competition_entries` — critique :** les politiques `UPDATE` et `DELETE` acceptent `is_staff_user() OR ap_can_read_athlete(athlete_id)`. La fonction de lecture du dossier athlète étant également accordée à certains propriétaires, clubs et coaches, cette condition étend les mutations de la ligne d'inscription au-delà du personnel fédéral. L'UPDATE n'a pas de restriction de colonnes dans la politique présentée : les champs de statut, approbation et paiement sont donc concernés par le risque. Les privilèges de colonnes et le corps exact de la fonction restent à recouper.
+- **`competition_public_entries` — élevé à examiner :** trois politiques d'insertion destinées à `public` ont `WITH CHECK (true)`. La politique `auth_users_update_own_entries` autorise la mise à jour des lignes du soumissionnaire, sans restriction de colonnes visible dans la politique. `staff_manage_all_entries` s'appuie sur le rôle fédération/ligue du profil, sans condition explicite `is_active` dans son expression. Vérifier aussi si l'accès public en insertion est intentionnel et quelles colonnes sont réellement accordées.
+  
+### Autres observations
+
+- **`competitions` :** plusieurs politiques `SELECT` autorisent `true` aux utilisateurs authentifiés et certaines lectures sont ouvertes à `public`. Plusieurs politiques d'écriture fédérales/administrateur se chevauchent, et `p3_organisateur` autorise `ALL` à un organisateur indépendant approuvé sur ses propres lignes. Il faut vérifier les attentes de confidentialité des compétitions et les fonctions `is_federation_staff()`, `is_federation_or_ligue()` et `is_staff_user()` avant de simplifier.
+- **`competition_categories` :** la lecture est ouverte à `public` et deux politiques publiques de lecture se chevauchent. À conserver si la publication des catégories est intentionnelle ; vérifier séparément la fonction `ccd_is_category_admin()` pour l'écriture.
+- **`competition_public_entries` :** la politique de lecture `anon` `entries_anon_read_just_created` utilise `created_at = now()`. Son comportement exact et sa nécessité fonctionnelle sont à vérifier ; ne pas présumer que cela constitue une protection suffisante.
+
+### Décisions immédiates
+
+1. Ne pas concevoir la promotion atomique de la liste d'attente sur ces permissions non clarifiées.
+2. Préparer une correction séparée des politiques Kyorugi et des mutations de `athlete_competition_entries`, avec un modèle de rôles explicite : soumission, lecture du dossier, gestion opérationnelle, décision fédérale et suppression.
+3. Avant toute migration, récupérer les privilèges de table/colonne, l'état RLS des cinq tables, les définitions des fonctions des politiques et leurs grants EXECUTE ; vérifier les triggers et contraintes associés.
+4. Ajouter des tests négatifs contre lecture/modification inter-utilisateur et inter-club, changement de statut/paiement par un club ou coach, suppression non fédérale, compte inactif et insertion publique de champs sensibles.
+5. Aucune politique n'est modifiée dans Supabase à ce stade. Le résultat `pg_policies` ne prouve pas à lui seul que les rôles disposent des privilèges SQL permettant d'exercer chaque opération.
+
