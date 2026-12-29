@@ -156,3 +156,37 @@ Le workflow `.github/workflows/tkd365-quality.yml` exécute désormais ce runner
 4. Ajouter des tests négatifs contre lecture/modification inter-utilisateur et inter-club, changement de statut/paiement par un club ou coach, suppression non fédérale, compte inactif et insertion publique de champs sensibles.
 5. Aucune politique n'est modifiée dans Supabase à ce stade. Le résultat `pg_policies` ne prouve pas à lui seul que les rôles disposent des privilèges SQL permettant d'exercer chaque opération.
 
+
+
+## Phase 34 — inventaire ACL SQL et plan de tests négatifs
+
+Le préflight en lecture seule a été étendu pour compléter les vues `information_schema` par les ACL PostgreSQL directes. Il relève maintenant :
+- les privilèges de table, y compris les droits accordés à `PUBLIC` et les propriétaires ;
+- les privilèges explicites au niveau colonne ;
+- les privilèges effectifs `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` et `TRIGGER` des rôles Supabase usuels présents ;
+- les privilèges effectifs par colonne pour `SELECT`, `INSERT`, `UPDATE` et `REFERENCES` ;
+- les appartenances entre rôles API et rôles accordés.
+
+Cette extension est nécessaire parce que les politiques RLS ne suffisent pas à déterminer si une opération est exécutable : les privilèges SQL et RLS se cumulent comme deux couches de contrôle. Le résultat doit être interprété avec les politiques, l'état RLS, les propriétaires de tables et les fonctions de sécurité.
+
+### Matrice de tests négatifs à appliquer aux politiques corrigées
+
+| Acteur synthétique | Opération interdite à vérifier | Résultat attendu |
+|---|---|---|
+| Athlète A | lire ou modifier l'inscription de l'athlète B | zéro ligne visible / mutation refusée |
+| Club A | lire ou modifier un athlète du club B | zéro ligne visible / mutation refusée |
+| Club suspendu, même encore lié à l'athlète | lire, insérer ou modifier | refus |
+| Coach actif sans entrée roster | lire ou modifier l'inscription | refus |
+| Coach autorisé sur son roster | changer approbation, paiement ou statut fédéral | refus |
+| Propriétaire d'inscription | s'auto-approuver, marquer payé ou supprimer | refus |
+| Utilisateur authentifié non fédéral | modifier/supprimer une inscription d'un tiers | refus |
+| Compte fédéral inactif | approuver, payer, supprimer ou gérer | refus |
+| Rôle `anon` | lire des inscriptions privées ou injecter des statuts sensibles | refus, sauf champs publics explicitement nécessaires |
+| Personnel fédéral actif | opération de gestion permise dans le périmètre | réussite attendue |
+| Organisateur indépendant approuvé | modifier une compétition étrangère ou les inscriptions d'autrui | refus |
+
+Les tests doivent également couvrir les mises à jour partielles, les tentatives de changement des colonnes `entry_status`, `admin_approval_status`, `payment_status`, les suppressions, et la réexécution des mêmes opérations. Pour les politiques permissives, un test doit vérifier qu'aucune politique `USING (true)` ou `WITH CHECK (true)` non intentionnelle ne ré-ouvre l'accès malgré une politique restrictive plus précise.
+
+### Limite et prochaine décision
+
+Aucune migration corrective n'est encore écrite : les privilèges réels de la base cible doivent d'abord être collectés. Après réception des sorties, les corrections seront conçues table par table, avec une séparation explicite entre lecture, soumission, gestion opérationnelle et décisions fédérales. Les tests de fixture devront reproduire les droits réellement souhaités, puis être complétés par des tests sur une base de développement avec les rôles et fonctions de la cible. Ne pas utiliser `service_role` comme acteur de test pour valider les restrictions RLS, car ce rôle contourne normalement RLS.
