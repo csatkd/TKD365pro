@@ -149,11 +149,13 @@ BEGIN
  IF phase27.approve_refund(v_refund)<>'replayed' THEN RAISE EXCEPTION 'Duplicate approval not idempotent'; END IF;
  SELECT count(*) INTO v_count FROM phase27.ledger WHERE payment_id=v_payment;
  IF v_count<>2 THEN RAISE EXCEPTION 'Payment/refund ledger entries inconsistent'; END IF;
- UPDATE phase27.ledger SET amount=1 WHERE payment_id=v_payment;
- RAISE EXCEPTION 'Ledger mutation unexpectedly succeeded';
-EXCEPTION WHEN insufficient_privilege THEN
- IF SQLERRM<>'FINANCIAL_LEDGER_IMMUTABLE' THEN RAISE; END IF;
-END $$;
+ BEGIN
+   UPDATE phase27.ledger SET amount=1 WHERE payment_id=v_payment;
+   RAISE EXCEPTION 'Ledger mutation unexpectedly succeeded';
+ EXCEPTION WHEN insufficient_privilege THEN
+   IF SQLERRM<>'FINANCIAL_LEDGER_IMMUTABLE' THEN RAISE; END IF;
+ END;
+END $;
 RESET ROLE;
 
 DO $$
