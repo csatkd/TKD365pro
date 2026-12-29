@@ -52,6 +52,8 @@ Le code a donc été ajusté pour ne plus envoyer ces deux champs. La migration 
 - n'accorde aucune mutation anonyme sur les quatre autres tables ;
 - conserve les opérations DML authentifiées identifiées dans les écrans actifs, mais retire leurs privilèges non-DML excessifs.
 
+**Réserve financière à traiter avant application :** la migration candidate conserve l'INSERT public sur `entry_fee`, car le formulaire actif l'envoie et la colonne a un défaut `0`. Cette valeur est fournie par le navigateur et ne constitue donc pas une source de vérité. Un client malveillant peut tenter de la modifier ; la Phase 35 ne doit pas être présentée comme une protection contre la fraude au montant. Avant mise en production, déplacer le calcul/contrôle du montant dans une RPC ou un trigger serveur à partir de la catégorie réelle, puis retirer `entry_fee` des colonnes INSERT accessibles à `anon`.
+
 La politique RLS anonyme `entries_anon_read_just_created` fondée sur `created_at = now()` reste une limite : le droit SELECT accordé aux colonnes n'autorise pas à lui seul la consultation ultérieure d'une inscription. La consultation par code/email doit être revue séparément avec une politique ou RPC à divulgation minimale.
 
 ## 4. Limites de sécurité — ne pas confondre ACL et RLS
