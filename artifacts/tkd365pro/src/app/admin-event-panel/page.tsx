@@ -1241,6 +1241,7 @@ function RegistrationReviewTab() {
   useRealtimeBrackets({ onEntryChange: load });
 
   const handleApproval = async (id: string, status: string, notes?: string) => {
+    if (!canManageCompetitionEntries) { addToast({ type: 'error', message: 'Action réservée au staff actif Federation/Ligue/Super-admin.' }); return; }
     setUpdating(id);
     const updateData: Record<string, string> = { admin_approval_status: status };
     if (notes !== undefined) updateData.admin_notes = notes;
@@ -1812,9 +1813,11 @@ export default function AdminEventPanel() {
   const searchParams = useSearchParams();
   const { isLoading: authLoading } = useStaffGuard();
   const { profile, isSuperAdmin } = useAuth();
+  const canManageCompetitionEntries = profile?.isActive === true && (isSuperAdmin || profile.role === 'federation' || profile.role === 'ligue');
   const canWriteBrackets = canWriteBracketData(profile, isSuperAdmin);
 const visibleTabs = TABS.filter(
-  (tab) => !['brackets', 'workflow'].includes(tab.key) || canWriteBrackets,
+  (tab) => (!['brackets', 'workflow'].includes(tab.key) || canWriteBrackets) &&
+    (!['registrations', 'review'].includes(tab.key) || canManageCompetitionEntries),
 );
   const { toasts, removeToast } = useToast();
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
