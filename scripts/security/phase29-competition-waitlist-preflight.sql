@@ -171,3 +171,67 @@ ORDER BY table_name, ordinal_position;
 -- alter policies, mutate registrations, or claim that historical migrations
 -- are the deployed schema. Use its output to design the transaction and
 -- concurrency fixture for the exact target database.
+
+
+-- 7) Effective SQL privileges granted directly to application roles.
+-- RLS does not replace SQL GRANT/REVOKE; inspect table- and column-level ACLs.
+SELECT
+  table_name,
+  grantee,
+  privilege_type,
+  is_grantable
+FROM information_schema.role_table_grants
+WHERE table_schema = 'public'
+  AND table_name IN (
+    'athlete_competition_entries',
+    'competition_categories',
+    'competitions',
+    'kyorugi_registrations',
+    'competition_public_entries'
+  )
+ORDER BY table_name, grantee, privilege_type;
+
+SELECT
+  table_name,
+  column_name,
+  grantee,
+  privilege_type,
+  is_grantable
+FROM information_schema.column_privileges
+WHERE table_schema = 'public'
+  AND table_name IN (
+    'athlete_competition_entries',
+    'competition_categories',
+    'competitions',
+    'kyorugi_registrations',
+    'competition_public_entries'
+  )
+ORDER BY table_name, column_name, grantee, privilege_type;
+
+-- 8) Definitions and EXECUTE grants for helper routines referenced by RLS.
+-- This captures SECURITY DEFINER boundaries and their actual search_path.
+SELECT
+  p.oid::regprocedure AS routine_signature,
+  p.prosecdef AS security_definer,
+  p.provolatile AS volatility,
+  p.proconfig AS routine_settings,
+  pg_get_functiondef(p.oid) AS definition,
+  COALESCE(array_agg(DISTINCT
+    CASE WHEN acl.privilege_type = 'EXECUTE'
+      THEN acl.grantee::regrole::text END
+  ) FILTER (WHERE acl.privilege_type = 'EXECUTE'), ARRAY[]::text[]) AS execute_grantees
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+LEFT JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl ON true
+WHERE n.nspname = 'public'
+  AND p.proname IN (
+    'is_staff_user',
+    'ap_can_read_athlete',
+    'ap_can_manage_roster_entry',
+    'is_club_dossier_accessible'
+  )
+GROUP BY p.oid
+ORDER BY p.proname, p.oid::regprocedure::text;
+
+-- Compare the above output with pg_policies. Multiple permissive policies
+-- combine with OR; restrictive policies combine with AND. Review both layers.
