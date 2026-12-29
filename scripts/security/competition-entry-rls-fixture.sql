@@ -126,7 +126,7 @@ SET ROLE fixture_authenticated;
 DO $$
 DECLARE actor text; accepted boolean; new_id integer := 200;
 BEGIN
- FOREACH actor IN ARRAY ARRAY['athlete-a','club-a','coach-a','federation','suspended-club'] LOOP
+ FOREACH actor IN ARRAY ARRAY['athlete-a','club-a','coach-a','coach-outsider','federation','suspended-club'] LOOP
    PERFORM set_config('fixture.identity',actor,true);
    accepted := true;
    BEGIN
@@ -146,7 +146,7 @@ SET ROLE fixture_authenticated;
 DO $$
 DECLARE actor text; removed integer;
 BEGIN
- FOREACH actor IN ARRAY ARRAY['club-a','coach-a','athlete-a','club-b','coach-b','athlete-b','suspended-club','unknown','federation'] LOOP
+ FOREACH actor IN ARRAY ARRAY['club-a','coach-a','athlete-a','club-b','coach-b','athlete-b','coach-outsider','suspended-club','unknown','federation'] LOOP
    PERFORM set_config('fixture.identity',actor,true);
    DELETE FROM competition_rls_fixture.entries WHERE id=2;
    GET DIAGNOSTICS removed=ROW_COUNT;
