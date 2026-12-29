@@ -146,7 +146,7 @@ function StatusBadge({ status }: { status: ApprovalStatus }) {
 
 const STEPS = [
   { id: 1, label: 'Révision des scores', icon: <Eye size={16} />, status: 'under_review' as ApprovalStatus },
-  { id: 2, label: 'Signature numérique', icon: <PenLine size={16} />, status: 'signed' as ApprovalStatus },
+  { id: 2, label: 'Attestation serveur', icon: <PenLine size={16} />, status: 'signed' as ApprovalStatus },
   { id: 3, label: 'Publication officielle', icon: <Globe size={16} />, status: 'published' as ApprovalStatus },
 ];
 
@@ -366,7 +366,7 @@ export default function DirectorResultsApprovalPage() {
               Approbation Directeur — Publication Officielle
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Révision des scores finaux, signature numérique et publication vers les athlètes et classements
+              Révision des scores finaux, attestation serveur et publication vers les athlètes et classements
             </p>
           </div>
           {selectedComp && approval && (
@@ -643,7 +643,7 @@ export default function DirectorResultsApprovalPage() {
                     <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-200 rounded-xl">
                       <BadgeCheck size={20} className="text-blue-600 shrink-0" />
                       <div>
-                        <div className="font-semibold text-blue-800">Résultats signés numériquement</div>
+                        <div className="font-semibold text-blue-800">Résultats attestés par le directeur</div>
                         <div className="text-xs text-blue-600 mt-0.5">Signé le {approval?.signed_at?.slice(0, 10)} · Hash : <code className="font-mono">{approval?.signature_hash}</code></div>
                       </div>
                     </div>
@@ -669,7 +669,7 @@ export default function DirectorResultsApprovalPage() {
                     <div className="border border-blue-200 rounded-xl p-5 bg-blue-50/50 space-y-4">
                       <div className="flex items-center gap-2 text-blue-800 font-semibold">
                         <PenLine size={18} />
-                        Signature numérique du directeur
+                        Attestation serveur du directeur
                       </div>
                       <div className="text-sm text-gray-600">
                         Pour signer numériquement, saisissez votre nom complet exactement tel qu'il apparaît dans votre profil :

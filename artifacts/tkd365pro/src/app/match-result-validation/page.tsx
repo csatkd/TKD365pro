@@ -428,7 +428,7 @@ function ReviewModal({
                     <Pen size={18} className={validation.signed_at ? 'text-emerald-600' : 'text-slate-400'} />
                   </div>
                   <div>
-                    <div className="font-700 text-sm text-slate-800">Signature numérique</div>
+                    <div className="font-700 text-sm text-slate-800">Attestation serveur</div>
                     {validation.signed_at ? (
                       <div className="text-xs text-emerald-600 mt-0.5">
                         Signé par <strong>{validation.signer_name}</strong> ({validation.signer_role}) · {timeSince(validation.signed_at)}

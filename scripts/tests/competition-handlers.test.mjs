@@ -205,6 +205,19 @@ for (const [phase, target, forced, status] of [
       assert.deepEqual(prerequisite_checks.filter(c => !c.passed).map(c => c.key), ["archive_snapshot_ready"]);
     }
     assert.equal(state.phase, phase);
-    assert.ok(calls.every(key => key.startsWith("read:")));
+    assert.ok(calls.every(key => key.startsWith("read:") || key === "phase383_publication_ready"));
   });
 }
+
+test("official publication fails closed on stale, malformed or unavailable server attestation", async () => {
+  for (const [ready, failure, status] of [[false,null,422],[1,null,422],[true,"phase383_publication_ready",503]]) {
+    const { state, calls } = fixture("results");
+    client.publicationReady = ready;
+    client.failure = failure;
+    const response = await transition(request({ target_phase: "published" }));
+    assert.equal(response.status, status);
+    assert.equal(state.phase, "results");
+    assert.ok(calls.includes("phase383_publication_ready"));
+    assert.ok(calls.every(key => key.startsWith("read:") || key === "phase383_publication_ready"));
+  }
+});

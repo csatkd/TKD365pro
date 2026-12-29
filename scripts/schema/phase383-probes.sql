@@ -68,6 +68,9 @@ DO $$ BEGIN
  IF public.phase383_publication_ready('d2000000-0000-0000-0000-000000000001') THEN RAISE EXCEPTION 'Stale standings signed'; END IF;
 END $$;
 RESET ROLE;
+DO $$ BEGIN
+ BEGIN UPDATE public.competition_workflow_states SET phase='published' WHERE competition_id='d2000000-0000-0000-0000-000000000001';RAISE EXCEPTION 'Stale direct publication';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
 SET ROLE anon;
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM public.match_protests) OR EXISTS(SELECT 1 FROM public.match_result_validations) OR EXISTS(SELECT 1 FROM public.match_result_audit_trail) THEN RAISE EXCEPTION 'Anonymous read';END IF; END $$;
 RESET ROLE;

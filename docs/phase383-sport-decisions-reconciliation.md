@@ -48,3 +48,7 @@ sources de classement, les notifications, la conservation des audits et les
 grants historiques doivent encore être vérifiés. Pas de garantie d'intégrité
 globale, pas de migration réelle, fusion ou déploiement.
 Identité visuelle et architecture de déploiement inchangées.
+
+Le RPC phase383_slot_score_locked est un P0 nouveau explicitement attendu
+comme absent aux étapes 37.6–38.2 du registre courant ; la phase 38.3 exige
+sa résolution et zéro P0 résiduel, sans exemption des autres références.
