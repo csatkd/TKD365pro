@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { isProtectedPath, resolveRedirect } from "../../artifacts/tkd365pro/src/lib/routeAccess.ts";
+import { canAccessProtectedPathForProfile, canEnterMatchScores, isProtectedPath, resolveRedirect } from "../../artifacts/tkd365pro/src/lib/routeAccess.ts";
 
 const knownRoutes = new Set([
   "/admin-system-config",
@@ -290,4 +290,32 @@ test("coach access is decided from the database role, not auth metadata", () => 
     ),
     null,
   );
+});
+
+
+test("coach and athlete route boundaries remain role-scoped", () => {
+  const coach = profile("coach");
+  const athlete = profile("athlete");
+
+  assert.equal(canAccessProtectedPathForProfile("/coach-dashboard", coach), true);
+  assert.equal(canAccessProtectedPathForProfile("/coach-workspace", coach), true);
+  assert.equal(canAccessProtectedPathForProfile("/athlete-dashboard", coach), false);
+  assert.equal(canAccessProtectedPathForProfile("/federation-partners", coach), false);
+  assert.equal(canAccessProtectedPathForProfile("/super-admin-hub", coach), false);
+
+  assert.equal(canAccessProtectedPathForProfile("/athlete-dashboard", athlete), true);
+  assert.equal(canAccessProtectedPathForProfile("/athlete-competition-hub", athlete), true);
+  assert.equal(canAccessProtectedPathForProfile("/coach-dashboard", athlete), false);
+  assert.equal(canAccessProtectedPathForProfile("/club-finance", athlete), false);
+  assert.equal(canAccessProtectedPathForProfile("/super-admin-hub", athlete), false);
+});
+
+test("score-entry route access requires an active authorized referee or super admin", () => {
+  assert.equal(canEnterMatchScores(profile("arbitre")), true);
+  assert.equal(canEnterMatchScores(profile("athlete", { is_super_admin: true })), true);
+  assert.equal(canEnterMatchScores(profile("coach")), false);
+  assert.equal(canEnterMatchScores(profile("athlete")), false);
+  assert.equal(canEnterMatchScores(profile("arbitre", { is_independent_organizer: true })), false);
+  assert.equal(canEnterMatchScores(profile("arbitre", { is_active: false })), false);
+  assert.equal(canEnterMatchScores(profile("arbitre", { is_active: null })), false);
 });
