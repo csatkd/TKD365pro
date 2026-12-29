@@ -21,7 +21,7 @@
 - Révoquer EXECUTE de PUBLIC et anon ; accorder EXECUTE à authenticated.
 
 ## Tests
-La fixture synthétique couvre 14 identités authentifiées : Fédération, Ligue, Maître, Super-admin, simple admin, club, coach, athlète, profils suspendu/inactif/en attente, rôle inconnu, profil absent et identité vide. Elle teste les quatre opérations, plus anon.
+Deux niveaux de tests sont exécutés dans le cluster PostgreSQL jetable :\n- La fixture comportementale couvre 14 identités authentifiées (Fédération, Ligue, Maître, Super-admin, simple admin, club, coach, athlète, profils suspendu/inactif/en attente, rôle inconnu, profil absent et identité vide) et les quatre opérations, plus anon.\n- La fixture d’intégration applique le fichier de migration réel dans des schémas `public` et `auth` simulés, vérifie la policy installée, les droits du schéma `private` et l’EXECUTE de la fonction, puis rejoue la matrice CRUD des 14 identités et anon. Elle n’utilise aucune connexion Supabase.
 
 ## Limites à vérifier avant approbation
 - Les tests sont isolés et ne prouvent pas encore les parcours sur la base réelle.
@@ -32,6 +32,6 @@ La fixture synthétique couvre 14 identités authentifiées : Fédération, Ligu
 - [x] Audit live read-only.
 - [x] Migration proposée.
 - [x] Fixture PostgreSQL synthétique.
-- [ ] Intégration au runner global et CI.
+- [x] Intégration au runner global ; CI à relancer sur le commit contenant l’exécution réelle de la migration.
 - [ ] Revue humaine.
 - [ ] Application sur TKD365 non autorisée / non effectuée.
