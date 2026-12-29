@@ -92,6 +92,7 @@ interface CategoryDraw {
   status: DrawStatus;
   bracketId: string | null;
   bracketData: BracketData | null;
+  sourceBracketData?: BracketData | null;
   participantsCount: number;
   generatedAt: string | null;
   approvalRequestId: string | null;
@@ -306,6 +307,7 @@ export default function TiragesAuSortPage() {
         bracketType: (existing?.bracket_type as BracketType) || (cat.bracket_type as BracketType) || 'single_elimination',
         status,
         bracketId: existing?.id || null,
+        sourceBracketData: existing?.bracket_data ?? null,
         bracketData: existing?.bracket_data
           ? {
               ...existing.bracket_data,
@@ -545,37 +547,12 @@ export default function TiragesAuSortPage() {
 
     setSubmittingCat(catId);
     try {
-      // Create bracket_approval_request
-      const { data: reqData, error: reqErr } = await supabase
-        .from('bracket_approval_requests')
-        .insert({
-          competition_id: selectedCompId || null,
-          competition_name: selectedComp?.name ?? 'Compétition',
-          discipline: 'kyorugi',
-          category: cat.name,
-          submitted_by: user?.id || null,
-          submitted_by_name: 'Staff fédéral',
-          approval_status: 'pending',
-          total_matches: draw.bracketData?.rounds?.reduce((acc, r) => acc + r.matches.length, 0) ?? 0,
-          completed_matches: 0,
-          bracket_data: draw.bracketData ?? {},
-          bracket_id: draw.bracketId,
-        })
-        .select('id')
-        .single();
-
-      if (reqErr) throw reqErr;
-
-      // Update bracket publication_status to 'submitted'
-      const { error: updErr } = await supabase
-        .from('competition_brackets')
-        .update({
-          publication_status: 'submitted',
-          approval_request_id: reqData.id,
-        })
-        .eq('id', draw.bracketId);
-
-      if (updErr) throw updErr;
+      const { data: reqData, error: reqErr } = await supabase.rpc('phase381_submit_draw', {
+        p_competition: selectedCompId, p_bracket: draw.bracketId, p_expected: draw.sourceBracketData ?? null,
+      });
+      if (reqErr || reqData?.status !== 'applied' || typeof reqData.id !== 'string') {
+        throw new Error('Soumission non confirmée. Actualisez le tableau avant de réessayer.');
+      }
 
       setCategoryDraws(prev => ({
         ...prev,
@@ -603,31 +580,13 @@ export default function TiragesAuSortPage() {
 
     setPublishingCat(catId);
     try {
-      const publishedAt = new Date().toISOString();
-
-      // Update bracket to published
-      const { error: bracketErr } = await supabase
-        .from('competition_brackets')
-        .update({
-          publication_status: 'published',
-          published_at: publishedAt,
-          published_by: user?.id || null,
-        })
-        .eq('id', draw.bracketId);
-      if (bracketErr) throw bracketErr;
-
-      // Update approval request if exists
-      if (draw.approvalRequestId) {
-        await supabase
-          .from('bracket_approval_requests')
-          .update({
-            approval_status: 'approved',
-            reviewed_by: user?.id || null,
-            reviewed_at: publishedAt,
-            published_at: publishedAt,
-          })
-          .eq('id', draw.approvalRequestId);
+      const { data, error } = await supabase.rpc('phase381_publish_draw', {
+        p_competition: selectedCompId, p_bracket: draw.bracketId, p_request: draw.approvalRequestId,
+      });
+      if (error || data?.status !== 'applied' || typeof data.published_at !== 'string' || !Number.isFinite(Date.parse(data.published_at))) {
+        throw new Error('Publication non confirmée. Une validation fédérale indépendante est requise.');
       }
+      const publishedAt = data.published_at;
 
       setCategoryDraws(prev => ({
         ...prev,
@@ -644,7 +603,7 @@ export default function TiragesAuSortPage() {
     } finally {
       setPublishingCat(null);
     }
-  }, [categoryDraws, categories, user?.id]);
+  }, [categoryDraws, categories, selectedCompId, user?.id]);
 
   // ── Filtered categories ──
   const filteredCategories = categories.filter(cat => {

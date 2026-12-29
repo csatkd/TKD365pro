@@ -230,8 +230,8 @@ export default function EventCheckinPage() {
           toastError('Ce badge a expiré.');
           return;
         }
-        // Live schema check: tkd_events has no competition_id column or FK to
-        // competitions, so this event cannot be matched to the badge scope.
+        // Repository contract: no verified event-to-competition FK; do not infer scope from
+        // names or a scanned token.
         toastError(`Impossible de vérifier ce badge pour « ${selectedEvent?.title || 'cet événement'} » : les événements ne sont pas reliés aux compétitions dans la base. Scannez un QR de licence ou utilisez la recherche manuelle.`);
         return;
       } else if (badgeToken) {
@@ -374,53 +374,23 @@ export default function EventCheckinPage() {
     }
     setVerifyLoading(true);
     try {
-      let duplicateQuery = supabase
-        .from('event_checkins')
-        .select('id')
-        .eq('event_id', selectedEvent.id)
-        .eq('session_label', sessionLabel)
-        .is('checkout_at', null);
-      duplicateQuery = holder.holder_role === 'athlete'
-        ? duplicateQuery.eq('license_no', holder.license_no || '')
-        : duplicateQuery.eq('badge_id', holder.badge_id || '');
-      const { data: activeCheckin, error: duplicateCheckError } = await duplicateQuery
-        .limit(1)
-        .maybeSingle();
-      if (duplicateCheckError) {
-        toastError(`Vérification du pointage impossible : ${duplicateCheckError.message}`);
+      if (holder.holder_role !== 'athlete' || holder.badge_id) {
+        toastError('Accréditation non vérifiable pour cet événement.');
         return;
       }
-      if (activeCheckin) {
-        toastError(`${holder.name} est déjà présent(e) pour la session « ${sessionLabel} ».`);
+      const { data, error } = await supabase.rpc('phase381_event_arrive', {
+        p_event: selectedEvent.id, p_athlete: holder.id, p_session: sessionLabel,
+        p_method: method, p_notes: verifyNotes || null,
+      });
+      if (error || typeof data?.id !== 'string' || !['applied', 'already_present'].includes(data.status)) {
+        toastError('Pointage non confirmé. Une inscription approuvée et un accès autorisé sont requis.');
+        return;
+      }
+      if (data.status === 'already_present') {
+        toastError('Athlète déjà présent pour cette session.');
         setVerifyHolder(null);
         setVerifyNotes('');
-        return;
-      }
-
-      const { error } = await supabase.from('event_checkins').insert({
-        event_id: selectedEvent.id,
-        athlete_id: holder.id,
-        license_no: holder.license_no,
-        athlete_name: holder.name,
-        club: holder.club,
-        belt: holder.belt,
-        holder_role: holder.holder_role,
-        badge_id: holder.badge_id,
-        checkin_method: method,
-        checkin_at: new Date().toISOString(),
-        session_label: sessionLabel,
-        notes: verifyNotes || null,
-        verified_by: user?.id || null,
-      });
-      if (error) {
-        if (error.code === '23505') {
-          toastError(`${holder.name} vient d’être enregistré(e) depuis un autre poste pour la session « ${sessionLabel} ».`);
-          setVerifyHolder(null);
-          setVerifyNotes('');
-          loadCheckins();
-          return;
-        }
-        toastError('Erreur lors de l\'enregistrement: ' + error.message);
+        loadCheckins();
         return;
       }
       toastSuccess(`${holder.name} enregistré(e) — ${sessionLabel}`);
@@ -437,11 +407,14 @@ export default function EventCheckinPage() {
   // ─── Checkout ────────────────────────────────────────────────────────────────
 
   const handleCheckout = async (checkinId: string, athleteName: string) => {
-    const { error } = await supabase
-      .from('event_checkins')
-      .update({ checkout_at: new Date().toISOString() })
-      .eq('id', checkinId);
-    if (error) { toastError('Erreur checkout: ' + error.message); return; }
+    if (!selectedEvent) return;
+    const { data, error } = await supabase.rpc('phase381_event_leave', {
+      p_event: selectedEvent.id, p_checkin: checkinId,
+    });
+    if (error || data?.id !== checkinId || !['applied', 'already_left'].includes(data.status)) {
+      toastError('Départ non confirmé. Actualisez la liste avant de réessayer.');
+      return;
+    }
     toastSuccess(`Départ enregistré pour ${athleteName}`);
     loadCheckins();
   };

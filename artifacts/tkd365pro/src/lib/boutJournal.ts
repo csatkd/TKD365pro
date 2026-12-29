@@ -82,14 +82,13 @@ export async function insertBoutEvent(
   ev: BoutEventInput,
   actor: BoutEventActor,
 ): Promise<string | null> {
+  if (Boolean(target.boutId) === Boolean(target.pairingId) || !target.competitionId) return 'Combat ou pairing unique requis.';
   const side = ev.side ?? null;
   let athleteId: string | null = null;
   const athleteName = side === 'red' ? target.redAthleteName : side === 'blue' ? target.blueAthleteName : null;
   if (side === 'red') athleteId = target.redAthleteId ?? null;
   if (side === 'blue') athleteId = target.blueAthleteId ?? null;
-  if (side && !athleteId) {
-    athleteId = await findAthleteIdByName(supabase, athleteName);
-  }
+  // No cross-club identity resolution by name in the journal.
   const { error } = await supabase.from('bout_events').insert({
     bout_id: target.boutId ?? null,
     pairing_id: target.pairingId ?? null,
@@ -117,6 +116,7 @@ export async function loadBoutEvents(
   supabase: SupabaseClient,
   key: { boutId?: string; pairingId?: string },
 ): Promise<BoutEvent[]> {
+  if (Boolean(key.boutId) === Boolean(key.pairingId)) return [];
   let query = supabase.from('bout_events').select('*').order('occurred_at', { ascending: true });
   if (key.boutId) query = query.eq('bout_id', key.boutId);
   else if (key.pairingId) query = query.eq('pairing_id', key.pairingId);
