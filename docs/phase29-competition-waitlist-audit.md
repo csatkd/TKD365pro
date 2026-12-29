@@ -86,3 +86,10 @@ L’action notifier n’annonce plus un envoi fictif : elle avertit explicitemen
 - L'export complet est strictement limité aux inscriptions de la compétition active ; l'export groupé conserve le périmètre des lignes sélectionnées dans cette même compétition.
 - Le format partagé conserve l'en-tête UTF-8 BOM, les fins de ligne CRLF et l'échappement des guillemets CSV.
 - Les actions sont désactivées lorsqu'aucune compétition ou inscription n'est disponible ; aucun accès ni écriture Supabase supplémentaire n'est effectué.
+
+## Phase 29 — durcissement de l'accès au panneau fédéral
+
+- Le panneau des inscriptions exige désormais un profil actif et la permission dédiée `canAccessCompetitionAdmin`.
+- L'ancienne condition acceptait aussi `canAccessAthleteManagement`, permission accordée aux rôles club, coach et maître : elle ouvrait donc l'écran fédéral à des rôles qui ne sont pas administrateurs de compétitions.
+- La résolution des permissions prend maintenant en compte le drapeau de profil `isSuperAdmin`, afin de ne pas confondre le rôle fonctionnel avec le privilège super-administrateur.
+- Ce contrôle est une barrière d'interface uniquement. La confidentialité et les mutations doivent rester garanties par les politiques RLS Supabase ; leur validation spécifique à `athlete_competition_entries` attend toujours le préflight complet (policies, contraintes, triggers et fonctions).
