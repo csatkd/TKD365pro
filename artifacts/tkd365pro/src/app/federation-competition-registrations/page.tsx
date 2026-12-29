@@ -28,6 +28,7 @@ interface Competition {
 
 interface AthleteRegistration {
   id: string;
+  competition_id: string;
   athlete_name: string;
   athlete_code: string;
   club_name: string;
@@ -299,6 +300,7 @@ export default function FederationCompetitionRegistrationsPage() {
         const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
         return {
           id: String(row.id),
+          competition_id: String(row.competition_id ?? ''),
           athlete_name: String(athlete?.name ?? ''),
           athlete_code: String(athlete?.license_no ?? ''),
           club_name: String(athlete?.club ?? ''),
@@ -361,6 +363,7 @@ export default function FederationCompetitionRegistrationsPage() {
         const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
         return {
           id: String(row.id),
+          competition_id: String(row.competition_id ?? ''),
           athlete_name: String(athlete?.name ?? ''),
           athlete_code: String(athlete?.license_no ?? ''),
           club_name: String(athlete?.club ?? ''),
@@ -400,6 +403,7 @@ export default function FederationCompetitionRegistrationsPage() {
   // ─── Derived Data ─────────────────────────────────────────────────────────
 
   const filtered = registrations.filter(r => {
+    const belongsToSelectedCompetition = Boolean(selectedCompetition?.id) && r.competition_id === selectedCompetition.id;
     const matchSearch = !search ||
       r.athlete_name.toLowerCase().includes(search.toLowerCase()) ||
       r.club_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -409,7 +413,7 @@ export default function FederationCompetitionRegistrationsPage() {
     const matchPay = paymentFilter === 'all' || r.payment_status === paymentFilter;
     const matchStatus = statusFilter === 'all' || r.registration_status === statusFilter;
     const matchCat = categoryFilter === 'all' || r.category === categoryFilter;
-    return matchSearch && matchDisc && matchPay && matchStatus && matchCat;
+    return belongsToSelectedCompetition && matchSearch && matchDisc && matchPay && matchStatus && matchCat;
   });
 
   const categories = Array.from(new Set(registrations.map(r => r.category))).sort();
@@ -607,6 +611,10 @@ export default function FederationCompetitionRegistrationsPage() {
       return;
     }
 
+    if (!selectedCompetition?.id || registration.competition_id !== selectedCompetition.id) {
+      addToast("Cette inscription n'appartient plus à la compétition sélectionnée. Actualisez la liste.", 'error');
+      return;
+    }
     const nextCategory = category || registration.category;
     const nextWeightClass = weightClass || registration.weight_class || '';
     setCategorySubmitting(true);
@@ -615,6 +623,7 @@ export default function FederationCompetitionRegistrationsPage() {
         .from('athlete_competition_entries')
         .update({ category_name: nextCategory, weight_category: nextWeightClass || null })
         .eq('id', id)
+        .eq('competition_id', selectedCompetition.id)
         .select('id');
 
       if (error) throw error;
@@ -664,6 +673,7 @@ export default function FederationCompetitionRegistrationsPage() {
       />
 
       <CategoryModal
+        key={editingRegistration?.id ?? 'no-registration'}
         registration={editingRegistration}
         onClose={() => setEditingRegistration(null)}
         onSave={handleCategorySave}
