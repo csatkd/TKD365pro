@@ -928,4 +928,29 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_license_league_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_league_decision_guard BEFORE INSERT ON public.phase393a_license_league_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_league_decision_guard();
+
+-- E06.03.05-E: closed forwarding receipt, only after every item is decided.
+CREATE TABLE public.phase393a_license_league_forwardings (
+ batch_id uuid PRIMARY KEY REFERENCES public.phase393a_license_batch_receipts(batch_id) ON DELETE RESTRICT,
+ forwarded_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ forwarded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ approved_count integer NOT NULL CHECK(approved_count>0),
+ rejected_count integer NOT NULL CHECK(rejected_count>=0),
+ decisions_sha256 text NOT NULL CHECK(decisions_sha256 ~ '^[0-9a-f]{64}$')
+);
+ALTER TABLE public.phase393a_license_league_forwardings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_league_forwardings FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_forwarding_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_league_forwardings FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_license_forwarding_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE b public.phase393a_license_batches; n integer; yes_count integer; digest text;
+BEGIN
+ SELECT * INTO b FROM public.phase393a_license_batches WHERE id=NEW.batch_id FOR UPDATE;
+ IF NOT FOUND OR NEW.forwarded_by IS DISTINCT FROM auth.uid() OR NOT EXISTS(SELECT 1 FROM public.user_profiles u JOIN public.ligues l ON l.id=b.ligue_id JOIN public.clubs c ON c.id=b.club_id JOIN public.federations f ON f.id=b.federation_id JOIN public.phase393a_license_seasons s ON s.id=b.season_id WHERE u.id=NEW.forwarded_by AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=l.id::text AND c.ligue_id=l.id AND l.federation_id=f.id AND s.federation_id=f.id AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE AND CURRENT_DATE<=s.ends_on) THEN RAISE EXCEPTION 'Forwarding authority denied' USING ERRCODE='42501'; END IF;
+ SELECT count(*),count(*) FILTER(WHERE d.decision='approved'),pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_league_forwarding_v1',b.id,b.manifest_sha256,jsonb_agg(jsonb_build_array(d.request_id,d.decision,d.reason,d.decided_by,d.decided_at) ORDER BY d.request_id))::text,'UTF8')),'hex') INTO n,yes_count,digest FROM public.phase393a_license_league_decisions d WHERE d.batch_id=b.id;
+ IF n<>b.request_count OR yes_count=0 THEN RAISE EXCEPTION 'Incomplete or entirely rejected batch' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_league_decisions d JOIN public.phase393a_license_requests r ON r.id=d.request_id JOIN public.athletes a ON a.id=r.athlete_id WHERE d.batch_id=b.id AND d.decision='approved' AND (a.club_id IS DISTINCT FROM b.club_id OR a.status::text IS DISTINCT FROM 'actif' OR EXISTS(SELECT 1 FROM public.phase393a_season_licenses x WHERE x.athlete_id=a.id AND x.season_id=b.season_id))) THEN RAISE EXCEPTION 'Approved request no longer eligible' USING ERRCODE='23514'; END IF;
+ NEW.approved_count:=yes_count; NEW.rejected_count:=n-yes_count; NEW.decisions_sha256:=digest; NEW.forwarded_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_forwarding_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_forwarding_guard BEFORE INSERT ON public.phase393a_license_league_forwardings FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_forwarding_guard();
 COMMIT;
