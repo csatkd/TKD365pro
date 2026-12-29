@@ -86,6 +86,7 @@ CREATE TRIGGER trg_guard_athlete_competition_entry_update
 BEFORE UPDATE ON public.athlete_competition_entries
 FOR EACH ROW
 EXECUTE FUNCTION private.guard_athlete_competition_entry_update();
+REVOKE ALL ON FUNCTION private.guard_athlete_competition_entry_update() FROM PUBLIC, anon, authenticated;
 
 DROP POLICY IF EXISTS athlete_entries_update_scoped
   ON public.athlete_competition_entries;
