@@ -1,0 +1,72 @@
+# Phase 29 — Audit et contrat de la liste d’attente des compétitions
+
+**Statut :** audit de conception, sans migration ni changement de données.  
+**Base d’audit :** `main` au commit `c0feb9939cf0fe50c7aae9f218f76ad6694e4263`.  
+**Périmètre :** inscriptions aux compétitions, statuts d’attente, capacité des catégories et transitions du cycle de vie.
+
+## 1. Constat vérifié dans le dépôt
+
+### Sources d’inscription existantes
+
+- `athlete_competition_entries` est la source commune consultée par le panneau fédéral et par les contrôles du workflow de compétition.
+- Le panneau fédéral `artifacts/tkd365pro/src/app/federation-competition-registrations/page.tsx` mappe déjà les valeurs `waitlisted` et `pending` depuis `entry_status` (avec repli sur `admin_approval_status`).
+- Le module Kyorugi `artifacts/tkd365pro/src/app/kyorugi/page.tsx` utilise aussi `kyorugi_registrations`, possède un statut `waitlisted` et met à jour ce statut directement sur cette table. Il s’agit donc d’un flux historique distinct à préserver pendant toute évolution.
+- Le flux public `competition_public_entries` est encore un autre modèle, avec ses propres statuts et paiements. Il ne doit pas être fusionné implicitement avec les inscriptions authentifiées.
+
+### Défaut fonctionnel constaté dans le panneau fédéral
+
+Dans `federation-competition-registrations/page.tsx`, les actions groupées « confirmer », « annuler » et « marquer payé » modifient actuellement l’état React et affichent un toast de succès, sans appel de persistance à Supabase. L’action « notifier » affiche également un succès sans preuve d’envoi. Ces retours visuels peuvent donc annoncer une opération qui n’a pas été enregistrée.
+
+### Garde-fous du workflow
+
+- Les prérequis de fermeture et de tirage s’appuient sur `athlete_competition_entries` et sur `admin_approval_status`.
+- La transition officielle continue d’être portée par `competition_workflow_states.phase` et l’API `POST /api/competition/workflow-transition`.
+- Une entrée en attente de liste ne doit jamais être promue implicitement par le simple changement d’écran ou par une transition de phase.
+
+## 2. Décision d’architecture
+
+Ne pas créer une seconde table générale d’inscriptions ni détourner `event_registrations` (réservée aux événements génériques).
+
+La Phase 29 doit d’abord stabiliser les transitions de statut et les capacités sur les sources déjà présentes, en conservant des adaptateurs explicites pour les flux historiques. La source et la colonne de statut doivent être déterminées par type de dossier, et non par une mise à jour aveugle de plusieurs colonnes.
+
+## 3. Contrat fonctionnel cible
+
+1. **Admission en liste d’attente** : une inscription éligible qui ne peut entrer dans une catégorie complète reçoit un statut explicite et une date d’entrée immuable.
+2. **Ordre déterministe** : classement par horodatage serveur, puis identifiant stable en cas d’égalité. Aucun ordre fondé sur l’ordre d’affichage du navigateur.
+3. **Capacité atomique** : toute admission, annulation et promotion verrouille la même ligne de catégorie ou utilise une opération transactionnelle équivalente. Deux demandes concurrentes ne peuvent dépasser la capacité.
+4. **Promotion contrôlée** : promotion du premier dossier encore éligible uniquement après libération d’une place. Revalidation côté serveur de l’état du dossier, de l’athlète, de la licence, des justificatifs et des règles propres à la discipline.
+5. **Idempotence** : rejouer la même demande ne crée pas de seconde promotion ni de doublon d’audit.
+6. **Audit** : acteur, compétition, catégorie, inscription, ancien/nouveau statut, motif, horodatage et identifiant de requête ; journal non modifiable par les rôles ordinaires.
+7. **Sécurité** : RLS et contrôle serveur empêchent les lectures inter-club et les promotions par un athlète ou un rôle non autorisé.
+8. **Workflow** : une entrée en attente ne satisfait jamais le seuil d’inscriptions approuvées et ne peut pas être incluse dans les tirages.
+9. **Compatibilité** : les inscriptions historiques Kyorugi et les inscriptions publiques restent visibles et ne sont ni supprimées ni converties sans rapprochement vérifiable.
+
+## 4. Conditions préalables avant la migration de production
+
+Le dépôt contient des migrations historiques sous `.migration-backup/` et des correctifs actifs sous `supabase/fixes/`. Les définitions historiques ne prouvent pas à elles seules le schéma actuellement déployé.
+
+Avant toute migration, il faut vérifier sur une base de développement ou un instantané de schéma :
+- colonnes réelles, types et valeurs autorisées de `athlete_competition_entries`, `kyorugi_registrations` et `competition_public_entries` ;
+- définition réelle de `competition_categories.max_participants` et des relations catégorie/inscription ;
+- contraintes uniques, index, triggers, fonctions RPC et politiques RLS déjà installés ;
+- éventuels statuts `waitlisted` existants et leur historique ;
+- cohérence entre `entry_status` et `admin_approval_status`.
+
+**Aucune migration Supabase réelle n’est incluse ou exécutée dans cette phase d’audit.**
+
+## 5. Tests d’acceptation à ajouter
+
+- Deux admissions simultanées pour la dernière place : une seule admission confirmée, l’autre est mise en attente.
+- Plusieurs dossiers en attente : promotion stricte du premier dossier éligible.
+- Premier dossier devenu inéligible : il est ignoré avec motif d’audit, le suivant est évalué.
+- Annulation répétée et promotion répétée : résultat idempotent.
+- Changement de capacité pendant une file active : aucun dépassement de quota.
+- Tentatives inter-club, compte suspendu, rôle athlète et rôle non fédéral : refus.
+- Entrée en attente exclue des prérequis de tirage et des exports de participants confirmés.
+- Actions groupées du panneau fédéral : persistance vérifiée, erreurs visibles, aucun toast de succès avant confirmation serveur.
+- Flux Kyorugi historique : aucune perte de visibilité ni changement de statut involontaire.
+
+## 6. Prochaine implémentation
+
+La première modification de code doit corriger les actions groupées non persistées du panneau fédéral, avec une mise à jour explicite de la bonne source et du bon champ après vérification du schéma effectif. Ensuite seulement, ajouter la promotion transactionnelle et sa fixture PostgreSQL isolée. Les notifications ne seront annoncées comme envoyées qu’après confirmation d’un service d’envoi réel.
+
