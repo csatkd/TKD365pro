@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import { Swords, RefreshCw, Trash2, CheckCircle2, Clock, ChevronDown, ChevronRight, Play, Trophy, Shuffle, MapPin, Users, Filter, Loader2, X, Edit2, Save, GitBranch, RotateCcw, Zap,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
 import { shuffleForDraw } from '@/lib/randomDraw';
 
@@ -380,6 +381,7 @@ function Scale({ size = 16, className = '' }: { size?: number; className?: strin
 
 export default function KyorugiPairingsPage() {
   const { user } = useAuth();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
   const { showToast, toasts, removeToast } = useToast();
   const supabase = createClient();
 
@@ -563,6 +565,11 @@ export default function KyorugiPairingsPage() {
   });
 
   const currentFormat = FORMAT_CONFIG[format];
+
+  if (guardLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-sm text-gray-500">Vérification des autorisations…</div>;
+  }
+  if (!isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-gray-50">
