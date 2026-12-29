@@ -64,3 +64,30 @@ En l'état du code examiné, le personnel financier Club n'est donc pas représe
 ## Conséquence pour la construction de la fixture
 
 La fixture réelle peut reproduire de façon fiable les identités existantes `federation`, `ligue`, `club`, compte suspendu et rôle inconnu. Elle ne peut pas valider le cas « personnel financier Club » tant que le modèle d'identité correspondant n'est pas défini. Le test devra signaler ce cas comme non mappable / bloquant, et non le faire passer sous un faux rôle. La correction des policies doit également tenir compte du fait que la page web actuelle autorise encore les rôles Fédération et Ligue, même si la gouvernance financière demandée les restreint.
+
+## Rectification — portée réelle de la fixture Phase 26B
+
+La première fixture ajoutée sous `scripts/security/phase26b-real-rls-fixture.sql` n'est **pas** encore une exécution des migrations réelles ni des policies réellement installées. Elle reconstruit dans une base jetable les DDL minimaux, les helpers et une policy `FOR ALL` dérivés des sources. Elle utilise bien `auth.uid()` et les claims JWT, mais ne charge pas le schéma complet TKD365 et ne prouve donc pas que les policies effectives de l'environnement live sont identiques à cette reproduction.
+
+Le libellé CI `PHASE26B_REAL_RLS_REPRODUCED` est trop affirmatif. Le résultat doit être interprété comme une **reproduction source-derived** de la logique identifiée, et non comme un audit des policies déployées. La fixture reste utile comme test de non-régression ciblé, mais elle ne doit pas être utilisée seule pour déclarer la Phase 26B validée.
+
+## Données de rattachement actuellement identifiées
+
+Les migrations et le code examinés montrent :
+- `user_profiles.club_id` et `user_profiles.ligue_id` existent ;
+- `clubs.ligue_id` relie un club à une ligue ;
+- `ligues.federation` est un champ texte, pas une clé étrangère vers une table Fédération ;
+- aucun `user_profiles.federation_id` n'a été identifié dans les recherches du dépôt ;
+- aucun rôle distinct `club_finance` / `finance_staff` n'a été identifié dans le type de rôle applicatif.
+
+Cela ne suffit pas à calculer sans ambiguïté « sa fédération et tous ses descendants » si plusieurs fédérations sont possibles, ni à distinguer un administrateur Club d'un membre du personnel financier. Une règle ne doit pas convertir implicitement le texte `ligues.federation` en relation d'autorisation.
+
+## Conditions préalables à la Phase 26C
+
+1. Définir la relation canonique Fédération → Ligues → Clubs (identifiant stable et clé étrangère), ou confirmer explicitement qu'il n'existe qu'une seule fédération dans le périmètre du produit.
+2. Définir comment le personnel financier Club est représenté : rôle dédié, permission persistée et contrôlée côté serveur, ou table d'affectation dédiée.
+3. Refaire la recette dans un cluster jetable en chargeant les migrations et fixes sources dans leur ordre réel, avec leurs dépendances. Si un chargement complet n'est pas réalisable, le rapport doit nommer précisément les objets source-derived et les objets simulés.
+4. Tester les quatre commandes CRUD, la visibilité inter-club, la réaffectation de `club_id`, ainsi que les cas NULL et les comptes suspendus/inconnus.
+5. Ne préparer la migration corrective qu'après validation de ces deux décisions de modèle et de périmètre.
+
+Aucune migration de production n'est autorisée par ce document.
