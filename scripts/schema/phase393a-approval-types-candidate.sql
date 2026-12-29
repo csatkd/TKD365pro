@@ -673,4 +673,30 @@ BEGIN
  RETURN 'duplicate';
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_admit_deferred(uuid,uuid,uuid,bigint,text) FROM PUBLIC,anon,authenticated,service_role;
+
+-- E05.3.07: narrow typed dispatcher; no dynamic SQL or client-supplied digest.
+-- Admission and business insertion share the same transaction.
+CREATE FUNCTION public.phase393a_submit_deferred_territory(
+ p_operation uuid,p_club uuid,p_origin uuid,p_destination uuid,p_federation uuid,
+ p_epoch bigint,p_reason text,p_evidence text,p_effective date
+) RETURNS text LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE digest text; admission text; actor uuid:=auth.uid();
+BEGIN
+ IF p_club IS NULL OR p_origin IS NULL OR p_destination IS NULL OR p_federation IS NULL
+ OR p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 1 AND 2000
+ OR p_evidence IS NULL OR p_evidence !~ '^[0-9a-f]{64}$' OR p_effective IS NULL THEN
+ RAISE EXCEPTION 'Invalid territory payload' USING ERRCODE='22023'; END IF;
+ digest:=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
+ pg_catalog.jsonb_build_array('club_territory_request_v1',p_club,p_origin,p_destination,p_federation,p_reason,p_evidence,p_effective::text)::text,'UTF8')),'hex');
+ admission:=public.phase393a_admit_deferred(p_operation,p_club,p_origin,p_epoch,digest);
+ IF admission='duplicate' THEN
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_club_territory_requests r WHERE r.id=p_operation AND r.requested_by=actor AND r.club_id=p_club AND r.origin_ligue_id=p_origin AND r.destination_ligue_id=p_destination AND r.federation_id=p_federation AND r.reason=p_reason AND r.evidence_sha256=p_evidence AND r.requested_effective_date=p_effective) THEN
+ RAISE EXCEPTION 'Admission without matching business receipt' USING ERRCODE='23514'; END IF;
+ RETURN 'duplicate';
+ END IF;
+ INSERT INTO public.phase393a_club_territory_requests(id,club_id,origin_ligue_id,destination_ligue_id,federation_id,requested_by,reason,evidence_sha256,requested_effective_date)
+ VALUES(p_operation,p_club,p_origin,p_destination,p_federation,actor,p_reason,p_evidence,p_effective);
+ RETURN 'submitted';
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_submit_deferred_territory(uuid,uuid,uuid,uuid,uuid,bigint,text,text,date) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
