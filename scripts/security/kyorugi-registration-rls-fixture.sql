@@ -47,7 +47,9 @@ CREATE TABLE kyorugi_rls_fixture.registrations (
 INSERT INTO kyorugi_rls_fixture.registrations(id,submitted_by) VALUES
  (1,'athlete-a'),(2,'athlete-b');
 ALTER TABLE kyorugi_rls_fixture.registrations ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE, DELETE ON kyorugi_rls_fixture.registrations TO fixture_authenticated;
+GRANT SELECT, UPDATE, DELETE ON kyorugi_rls_fixture.registrations TO fixture_authenticated;
+REVOKE INSERT ON kyorugi_rls_fixture.registrations FROM fixture_authenticated;
+GRANT INSERT (id, submitted_by) ON kyorugi_rls_fixture.registrations TO fixture_authenticated;
 
 CREATE POLICY select_owner_or_staff
 ON kyorugi_rls_fixture.registrations FOR SELECT TO fixture_authenticated
@@ -133,8 +135,24 @@ BEGIN
      RAISE EXCEPTION 'Cross-owner INSERT unexpectedly allowed for %',actor;
    END IF;
    next_id := next_id + 1;
+
+   -- Client roles cannot assign privileged workflow/payment columns.
+   accepted := true;
+   BEGIN
+     INSERT INTO kyorugi_rls_fixture.registrations(id,submitted_by,payment_status,registration_status)
+     VALUES(next_id,actor,'paid','approved');
+   EXCEPTION WHEN insufficient_privilege THEN accepted := false;
+   END;
+   IF accepted THEN RAISE EXCEPTION 'Sensitive INSERT columns unexpectedly writable for %',actor; END IF;
+   next_id := next_id + 1;
  END LOOP;
 END $$;
 RESET ROLE;
 
-SELECT 'KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED: owner/staff read and insert; active-staff-only update; delete denied; inactive staff denied' AS verdict;
+DO $
+BEGIN
+ IF (SELECT count(*) FROM kyorugi_rls_fixture.registrations WHERE payment_status='en_attente' AND registration_status='pending') < 2 THEN
+   RAISE EXCEPTION 'Sensitive fields did not retain safe defaults';
+ END IF;
+END $;
+SELECT 'KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED: owner/staff read and insert; sensitive insert columns blocked; active-staff-only update; delete denied; inactive staff denied' AS verdict;
