@@ -43,9 +43,27 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  competition-entry-rls:
+    name: Contrat RLS des inscriptions (PostgreSQL isolé)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Installer PostgreSQL 16
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Exécuter les fixtures RLS dans un cluster jetable
+        run: node scripts/security/run-rls-fixture.mjs
+
   complete-quality:
     name: Recette automatisée complète (sans publication)
-    needs: synthetic-regression
+    needs: [synthetic-regression, competition-entry-rls]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
