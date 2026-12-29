@@ -73,8 +73,10 @@ BEGIN
    OR a->'current_entitlement_verified' IS DISTINCT FROM 'false'::jsonb THEN RETURN unavailable; END IF;
   r.kind:='license';r.document_state:='issued';r.period:=a->>'period';
  ELSE
+  -- Detect even an unpublished token collision before consulting the status functions.
+  IF EXISTS(SELECT 1 FROM public.phase39_records d WHERE d.token=p_reference)
+   AND EXISTS(SELECT 1 FROM public.phase391_grades g WHERE g.token=p_reference) THEN RETURN unavailable; END IF;
   a:=public.phase39_check(p_reference);b:=public.phase391_check(p_reference);
-  -- If the random reference exists in both namespaces, fail closed rather than picking a record.
   IF a->>'status'='not_found' THEN a:=b;
   ELSIF b->>'status' IS DISTINCT FROM 'not_found' THEN RETURN unavailable; END IF;
   IF NOT coalesce(a->>'status' IN ('current','superseded','revoked'),false)

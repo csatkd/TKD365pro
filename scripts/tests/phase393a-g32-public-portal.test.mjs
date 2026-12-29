@@ -68,5 +68,6 @@ test('candidate is private by default, logs no lookup inputs, closes old public 
  const table=sql.slice(sql.indexOf('CREATE TABLE public.phase393a_public_verification_receipts'),sql.indexOf('ALTER TABLE'));
  assert.doesNotMatch(table,/athlete_id|license_no|p_reference|p_number|p_fingerprint|ip_address|user_id/);
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.ok(runner.indexOf("stage='phase393a-g32-license'")<runner.indexOf("stage='phase393a-g29-concurrency'"),'rollback-only G29 fixture must run before committed race fixtures');
  for(const probe of ['boundary','license','document','grade']) assert.match(runner,new RegExp('phase393a-g32-'+probe+'-probes.sql'));
 });
