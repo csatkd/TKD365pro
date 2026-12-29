@@ -157,4 +157,37 @@ END $$;
 REVOKE ALL ON FUNCTION public.phase393a_federal_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_federal_guard BEFORE INSERT OR UPDATE OF ligue_id,federation_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_federal_guard();
 -- No new access grants or approval RPCs until scoped authority is tested.
+
+-- A05.02.01: immutable affiliation observations, not retroactive claims.
+CREATE TABLE public.phase393a_affiliation_history (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ grade_passage_id uuid NOT NULL UNIQUE REFERENCES public.grade_passages(id) ON DELETE RESTRICT,
+ observed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.phase393a_affiliation_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_affiliation_history FROM PUBLIC,anon,authenticated,service_role;
+CREATE INDEX phase393a_history_athlete_time ON public.phase393a_affiliation_history(athlete_id,observed_at);
+CREATE FUNCTION public.phase393a_record_affiliation() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.athlete_id IS NOT NULL THEN
+  INSERT INTO public.phase393a_affiliation_history(athlete_id,club_id,ligue_id,federation_id,grade_passage_id)
+  VALUES(NEW.athlete_id,NEW.club_id,NEW.ligue_id,NEW.federation_id,NEW.id)
+  ON CONFLICT(grade_passage_id) DO NOTHING;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_record_affiliation() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_record_affiliation AFTER INSERT OR UPDATE OF athlete_id,club_id,ligue_id,federation_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_record_affiliation();
+CREATE FUNCTION public.phase393a_history_immutable() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ RAISE EXCEPTION 'Affiliation observation is immutable' USING ERRCODE='23514';
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_history_immutable() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_history_immutable BEFORE UPDATE OR DELETE ON public.phase393a_affiliation_history FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
 COMMIT;
