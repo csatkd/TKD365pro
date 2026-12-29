@@ -116,17 +116,13 @@ BEGIN
    IF changed <> CASE WHEN actor IN ('federation','super') THEN 1 ELSE 0 END
    THEN RAISE EXCEPTION 'Sensitive update boundary failed for actor %',actor; END IF;
 
-   DELETE FROM competition_rls_fixture.entries WHERE id=2;
-   GET DIAGNOSTICS removed=ROW_COUNT;
-   IF removed <> CASE WHEN actor IN ('federation','super') THEN 1 ELSE 0 END
-   THEN RAISE EXCEPTION 'Delete boundary failed for actor %',actor; END IF;
  END LOOP;
 END $$;
 RESET ROLE;
 
 SET ROLE fixture_authenticated;
 DO $$
-DECLARE actor text; accepted boolean;
+DECLARE actor text; accepted boolean; new_id integer := 200;
 BEGIN
  FOREACH actor IN ARRAY ARRAY['athlete-a','club-a','coach-a','federation','suspended-club'] LOOP
    PERFORM set_config('fixture.identity',actor,true);
@@ -134,13 +130,28 @@ BEGIN
    BEGIN
      INSERT INTO competition_rls_fixture.entries
        (id,athlete_id,entry_status,admin_approval_status,payment_status,category_name)
-     VALUES (100 + length(actor), 'athlete-a','pending','pending','unpaid','Cadet');
+     VALUES (new_id, 'athlete-a','pending','pending','unpaid','Cadet');
    EXCEPTION WHEN insufficient_privilege THEN accepted := false;
    END;
    IF accepted IS DISTINCT FROM (actor IN ('athlete-a','federation'))
    THEN RAISE EXCEPTION 'Insert ownership boundary failed for actor %',actor; END IF;
+   new_id := new_id + 1;
  END LOOP;
-END $$;
+END $;
+RESET ROLE;
+
+SET ROLE fixture_authenticated;
+DO $
+DECLARE actor text; removed integer;
+BEGIN
+ FOREACH actor IN ARRAY ARRAY['club-a','coach-a','athlete-a','club-b','coach-b','athlete-b','suspended-club','unknown','federation'] LOOP
+   PERFORM set_config('fixture.identity',actor,true);
+   DELETE FROM competition_rls_fixture.entries WHERE id=2;
+   GET DIAGNOSTICS removed=ROW_COUNT;
+   IF removed <> CASE WHEN actor='federation' THEN 1 ELSE 0 END
+   THEN RAISE EXCEPTION 'Delete boundary failed for actor %',actor; END IF;
+ END LOOP;
+END $;
 RESET ROLE;
 
 SELECT 'COMPETITION_ENTRY_RLS_FIXTURE_PASSED: scoped read; owner submission; staff-only approval/payment/update/delete; inactive actor denied' AS verdict;
