@@ -177,7 +177,7 @@ function ConfirmPublishModal({ session, stats, onConfirm, onCancel, publishing }
 export default function BeltExamResultsPage() {
   useStaffGuard();
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const [sessions, setSessions] = useState<BeltExamSession[]>([]);
   const [selectedSession, setSelectedSession] = useState<BeltExamSession | null>(null);
@@ -346,8 +346,7 @@ export default function BeltExamResultsPage() {
     return matchSearch && matchStatus;
   });
 
-  const canPublish = selectedSession && !selectedSession.results_published &&
-    candidates.some((c) => c.exam_decision !== null);
+  const canPublish = profile?.isActive===true&&(profile.isSuperAdmin||(profile.role==='federation'&&!profile.isIndependentOrganizer))&&selectedSession && !selectedSession.results_published && candidates.length>0 && candidates.every(c=>c.exam_decision!==null);
 
   // ─── Render ─────────────────────────────────────────────────────────────────
 

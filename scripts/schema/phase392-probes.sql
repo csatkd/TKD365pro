@@ -34,7 +34,7 @@ BEGIN
  PERFORM public.phase392_registry('key_approve',p_request=>gen_random_uuid(),p_key=>keyhash);
  PERFORM set_config('fixture.uid',minor::text,true);
  x:=public.phase392_history(a);
- IF jsonb_array_length(x->'grades')<>1 OR jsonb_array_length(x->'milestones')<>1 OR jsonb_array_length(x->'transfers')<>1 THEN RAISE EXCEPTION 'Passport history missing';END IF;
+ IF jsonb_array_length(x->'grades')<>1 OR jsonb_array_length(x->'legacy_exams')<>1 OR jsonb_array_length(x->'milestones')<>1 OR jsonb_array_length(x->'transfers')<>1 THEN RAISE EXCEPTION 'Passport history missing';END IF;
  BEGIN PERFORM public.phase392_registry('transfer_propose',p_request=>gen_random_uuid(),p_grade=>g,p_target=>league,p_org=>org,p_purpose=>'Synthetic',p_expires=>expiry);RAISE EXCEPTION 'Minor consent accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  x:=public.phase392_registry('archive_prepare',p_grade=>g,p_key=>keyhash);
  IF x->>'anchor' IS NULL OR x->>'anchor_digest' IS NULL OR x->>'anchor_content' IS NULL THEN RAISE EXCEPTION 'Archive not anchored';END IF;

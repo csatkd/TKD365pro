@@ -9,10 +9,10 @@ type Subject={id:string;name:string};
 type Case={id:string;kind:string;grade:string;status:string;purpose:string;target?:string;org?:string;expires?:string;actor:string};
 type Key={key:string;status:string;spki:string};
 type Mandate={id:string;athlete:string;until:string};
-type History={athlete:Record<string,unknown>;grades:Record<string,unknown>[];declared_grades:Record<string,unknown>[];transfers:Record<string,unknown>[];milestones:Record<string,unknown>[];competitions:Record<string,unknown>[]};
+type History={athlete:Record<string,unknown>;grades:Record<string,unknown>[];declared_grades:Record<string,unknown>[];legacy_exams:Record<string,unknown>[];transfers:Record<string,unknown>[];milestones:Record<string,unknown>[];competitions:Record<string,unknown>[]};
 const box='block w-full border rounded p-2 mb-2';
 const btn='border rounded p-2';
-const labels:Record<string,string>={grades:'Grades certifiés',declared_grades:'Grades déclarés (non certifiés)',transfers:'Historique des clubs (déclaré)',milestones:'Autres distinctions déclarées',competitions:'Documents de compétition'};
+const labels:Record<string,string>={grades:'Grades certifiés',declared_grades:'Grades déclarés (non certifiés)',legacy_exams:'Examens historiques déclarés (non certifiés)',transfers:'Historique des clubs (déclaré)',milestones:'Autres distinctions déclarées',competitions:'Documents de compétition'};
 const fieldLabels:Record<string,string>={name:'Athlète',license:'Licence enregistrée',belt:'Ceinture',status:'Statut',grade:'Grade',date:'Date',title:'Intitulé',from:'Club précédent',to:'Club suivant',kind:'Type',competition:'Compétition',version:'Version',category:'Catégorie',id:'Référence'};
 const entries=(r:Record<string,unknown>)=>Object.entries(r).filter(([,v])=>typeof v==='string'||typeof v==='number').map(([k,v])=><p key={k} className="break-all">{fieldLabels[k]||k} : {String(v)}</p>);
 export default function PassportTrust(){

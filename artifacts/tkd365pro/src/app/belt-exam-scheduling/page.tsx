@@ -430,7 +430,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
   };
 
   const handleSendInvitations = async () => {
-    const toSend = candidates.filter((c) => !c.invitation_sent);
+    const toSend = candidates.filter((c) => c.athlete_id && !c.invitation_sent);
     if (!toSend.length) return;
     setSending(true);
     setSendResult(null);
@@ -454,7 +454,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
     }
   };
 
-  const pendingInvitations = candidates.filter((c) => !c.invitation_sent).length;
+  const pendingInvitations = candidates.filter((c) => c.athlete_id && !c.invitation_sent).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -572,9 +572,9 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
                         <span className="flex items-center gap-1 text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
                           <CheckCircle2 size={11} /> Invité
                         </span>
-                      ) : c.email ? (
+                      ) : c.athlete_id ? (
                         <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">En attente</span>
-                      ) : null}
+                      ) : <span className="text-xs text-slate-500">Profil non lié</span>}
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusCfg.bg} ${statusCfg.color}`}>
                         {statusCfg.label}
                       </span>
