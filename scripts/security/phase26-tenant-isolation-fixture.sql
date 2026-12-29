@@ -137,7 +137,7 @@ SELECT 400+v.n,'club-a1',1000+v.n
 FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10)) AS v(n);
 
 SET ROLE authenticated;
-DO $
+DO $$
 DECLARE
   actor text;
   expected_records integer;
