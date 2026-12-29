@@ -431,7 +431,7 @@ export default function FederationCompetitionRegistrationsPage() {
     : [];
 
   const filtered = competitionRegistrations.filter(r => {
-    const belongsToSelectedCompetition = Boolean(selectedCompetition?.id) && r.competition_id === selectedCompetition.id;
+    const belongsToSelectedCompetition = selectedCompetition !== null && r.competition_id === selectedCompetition.id;
     const matchSearch = !search ||
       r.athlete_name.toLowerCase().includes(search.toLowerCase()) ||
       r.club_name.toLowerCase().includes(search.toLowerCase()) ||
