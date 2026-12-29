@@ -83,4 +83,46 @@ BEGIN
  INSERT INTO public.phase393a_transfer_requests(id,athlete_id,from_club_id,to_club_id,from_ligue_id,to_ligue_id,federation_id,requested_by) VALUES(gen_random_uuid(),a,d,c,m,l,f,actors[6]);
  IF has_function_privilege('authenticated','public.phase393a_apply_transfer(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Direct execution exposed'; END IF;
 END $$;
+
+-- E05.3.08: deferred submission, rollback, successive territory changes and clearance.
+DO $$
+DECLARE f uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); ls uuid[]:=ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()]; us uuid[]:=ARRAY[gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid()]; req uuid; bad uuid:=gen_random_uuid(); i int; j int; k int; ep bigint; h text:=repeat('a',64);
+BEGIN
+ INSERT INTO public.federations(id,name) VALUES(f,'Deferred F');
+ FOR i IN 1..3 LOOP
+ INSERT INTO public.ligues(id,name,code,status,federation_id) VALUES(ls[i],'Deferred L'||i,'P393-DL'||i,'actif',f);
+ END LOOP;
+ INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES(c,'Deferred C','P393-DC','actif',ls[1]);
+ INSERT INTO auth.users(id) SELECT unnest(us);
+ FOR i IN 1..5 LOOP
+ INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id) VALUES(us[i],us[i]::text||'@test.invalid',(CASE WHEN i=1 THEN 'club' WHEN i=5 THEN 'federation' ELSE 'ligue' END)::public.federation_role,true,false,CASE WHEN i=1 THEN c::text END,CASE WHEN i=1 THEN ls[1]::text WHEN i BETWEEN 2 AND 4 THEN ls[i-1]::text END);
+ END LOOP;
+ INSERT INTO public.phase393a_federal_authority(actor_id,federation_id) VALUES(us[5],f);
+ FOR i IN 1..3 LOOP
+ j:=i%3+1; req:=gen_random_uuid();
+ PERFORM set_config('fixture.uid',us[1]::text,true);
+ SELECT phase393a_authz_epoch INTO ep FROM public.user_profiles WHERE id=us[1];
+ IF public.phase393a_submit_deferred_territory(req,c,ls[i],ls[j],f,ep,'test',h,current_date)<>'submitted' THEN RAISE EXCEPTION 'Submission failed'; END IF;
+ IF public.phase393a_submit_deferred_territory(req,c,ls[i],ls[j],f,ep,'test',h,current_date)<>'duplicate' THEN RAISE EXCEPTION 'Duplicate failed'; END IF;
+ BEGIN PERFORM public.phase393a_submit_deferred_territory(req,c,ls[i],ls[j],f,ep,'changed',h,current_date); RAISE EXCEPTION 'Changed payload accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM public.phase393a_submit_deferred_territory(bad,c,ls[i],ls[i],f,ep,'test',h,current_date); RAISE EXCEPTION 'Invalid destination accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ IF EXISTS(SELECT 1 FROM public.phase393a_deferred_admissions WHERE operation_id=bad) THEN RAISE EXCEPTION 'Admission survived failed business insertion'; END IF;
+ PERFORM set_config('fixture.uid',us[i+1]::text,true);
+ INSERT INTO public.phase393a_club_territory_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'origin_ligue','approve',us[i+1],'test');
+ PERFORM set_config('fixture.uid',us[j+1]::text,true);
+ INSERT INTO public.phase393a_club_territory_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'destination_ligue','approve',us[j+1],'test');
+ PERFORM set_config('fixture.uid',us[5]::text,true);
+ INSERT INTO public.phase393a_club_territory_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'federal','approve',us[5],'test');
+ PERFORM public.phase393a_apply_club_territory(req);
+ UPDATE public.user_profiles SET ligue_id=ls[j]::text WHERE id=us[1];
+ PERFORM set_config('fixture.uid',us[1]::text,true);
+ IF public.phase393a_club_territorial_clearance(c,ls[j]) THEN RAISE EXCEPTION 'Uncleared account allowed'; END IF;
+ PERFORM set_config('fixture.uid',us[5]::text,true);
+ INSERT INTO public.phase393a_account_clearances(request_id,profile_id,approved_by,approved_role,reason) VALUES(req,us[1],us[5],'club','test');
+ PERFORM set_config('fixture.uid',us[1]::text,true);
+ IF NOT public.phase393a_club_territorial_clearance(c,ls[j]) OR public.phase393a_check_operation_epoch(ep,c,ls[j]) THEN RAISE EXCEPTION 'Clearance or stale epoch mismatch'; END IF;
+ END LOOP;
+ IF (SELECT count(*) FROM public.phase393a_club_territory_effects e JOIN public.phase393a_club_territory_requests r ON r.id=e.request_id WHERE r.club_id=c)<>3 THEN RAISE EXCEPTION 'Successive effects missing'; END IF;
+ IF has_function_privilege('authenticated','public.phase393a_submit_deferred_territory(uuid,uuid,uuid,uuid,uuid,bigint,text,text,date)','EXECUTE') THEN RAISE EXCEPTION 'Dispatcher exposed'; END IF;
+END $$;
 ROLLBACK;
