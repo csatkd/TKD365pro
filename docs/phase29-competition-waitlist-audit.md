@@ -126,3 +126,5 @@ Le contrat simulé vérifie :
 - refus des comptes inactifs, des acteurs sans lien et des accès inter-clubs.
 
 Le runner échoue désormais si le verdict explicite `COMPETITION_ENTRY_RLS_FIXTURE_PASSED` n'est pas produit. Ce fixture teste un contrat de sécurité cible dans un cluster PostgreSQL jetable ; il ne prouve pas l'état RLS du projet Supabase et n'est pas une migration. Il doit être exécuté par CI ou localement avec PostgreSQL >= 15, sous un utilisateur non-root. Les résultats du préflight réel restent indispensables avant toute correction de production.
+
+Le workflow `.github/workflows/tkd365-quality.yml` exécute désormais ce runner dans un job dédié sur Ubuntu avec PostgreSQL 16, et la recette complète attend la réussite de ce job. Le statut du workflow sur le dernier commit doit être contrôlé avant de considérer le contrat testé.
