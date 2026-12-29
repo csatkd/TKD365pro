@@ -143,23 +143,16 @@ BEGIN
  IF phase27.request_refund(v_payment,'Duplicate payment refund')<>'pending' THEN RAISE EXCEPTION 'Refund request not created'; END IF;
  SELECT id INTO v_refund FROM phase27.refund_requests WHERE payment_id=v_payment;
  IF phase27.request_refund(v_payment,'Duplicate refund attempt')<>'conflict' THEN RAISE EXCEPTION 'Duplicate refund request accepted'; END IF;
- PERFORM set_config('phase27.actor','dual-a',true);
  IF phase27.approve_refund(v_refund)<>'segregation_violation' THEN RAISE EXCEPTION 'Self-approval accepted'; END IF;
  PERFORM set_config('phase27.actor','approver-a',true);
  IF phase27.approve_refund(v_refund)<>'approved' THEN RAISE EXCEPTION 'Independent approval failed'; END IF;
  IF phase27.approve_refund(v_refund)<>'replayed' THEN RAISE EXCEPTION 'Duplicate approval not idempotent'; END IF;
  SELECT count(*) INTO v_count FROM phase27.ledger WHERE payment_id=v_payment;
  IF v_count<>2 THEN RAISE EXCEPTION 'Payment/refund ledger entries inconsistent'; END IF;
- BEGIN
-   UPDATE phase27.ledger SET amount=1 WHERE payment_id=v_payment;
-   RAISE EXCEPTION 'Ledger mutation unexpectedly succeeded';
- EXCEPTION WHEN insufficient_privilege THEN
-   IF SQLERRM<>'FINANCIAL_LEDGER_IMMUTABLE' THEN RAISE; END IF;
- END;
-END $;
+END $$;
 RESET ROLE;
 
-DO $
+DO $$
 BEGIN
  BEGIN
    UPDATE phase27.ledger SET amount=1 WHERE payment_id=1;
@@ -167,9 +160,9 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN
    IF SQLERRM<>'FINANCIAL_LEDGER_IMMUTABLE' THEN RAISE; END IF;
  END;
-END $;
+END $$;
 
-DO $
+DO $$
 BEGIN
  IF (SELECT count(*) FROM phase27.payments)<>1 OR
     (SELECT count(*) FROM phase27.refund_requests WHERE status='approved')<>1 OR
