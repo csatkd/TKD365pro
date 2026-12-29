@@ -87,8 +87,10 @@ const BELT_GRADES = ['Blanche', 'Jaune', 'Orange', 'Verte', 'Bleue', 'Rouge', '1
 
 export default function KyorugiPage() {
   const supabase = createClient();
-  const { user, role } = useAuth();
+  const { user, role, profile, isSuperAdmin } = useAuth();
   const { toasts, addToast, removeToast } = useToast();
+
+  const canManageKyorugi = profile?.isActive === true && (isSuperAdmin || role === 'federation' || role === 'ligue');
 
   const [activeView, setActiveView] = useState<'competitions' | 'register' | 'registrations' | 'manage'>('competitions');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -412,6 +414,7 @@ export default function KyorugiPage() {
   };
 
   const updateRegStatus = async (id: string, registration_status: RegStatus) => {
+    if (!canManageKyorugi) return;
     const { error } = await supabase.from('kyorugi_registrations').update({ registration_status }).eq('id', id);
     if (error) addToast({ type: 'error', message: error.message });
     else { addToast({ type: 'success', message: 'Statut mis à jour' }); fetchData(); }
@@ -470,7 +473,7 @@ export default function KyorugiPage() {
             { key: 'register', label: 'S\'inscrire', icon: Plus },
             { key: 'registrations', label: 'Mes inscriptions', icon: Users },
             { key: 'manage', label: 'Gérer les inscriptions', icon: Shield },
-          ].map((v) => {
+          ].filter((v) => v.key !== 'manage' || canManageKyorugi).map((v) => {
             const VIcon = v.icon;
             return (
               <button key={v.key} onClick={() => setActiveView(v.key as any)}
@@ -1012,7 +1015,7 @@ export default function KyorugiPage() {
         )}
 
         {/* ── Registrations List ── */}
-        {(activeView === 'registrations' || activeView === 'manage') && (
+        {(activeView === 'registrations' || (activeView === 'manage' && canManageKyorugi)) && (
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
