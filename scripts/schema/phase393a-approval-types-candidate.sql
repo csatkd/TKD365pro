@@ -763,4 +763,41 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_season_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_season_guard BEFORE INSERT ON public.phase393a_license_seasons FOR EACH ROW EXECUTE FUNCTION public.phase393a_season_guard();
+
+-- E06.03.05-B: immutable seasonal issuance snapshot; no public issuance endpoint.
+CREATE TABLE public.phase393a_season_licenses (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ season_id uuid NOT NULL REFERENCES public.phase393a_license_seasons(id) ON DELETE RESTRICT,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ license_no text NOT NULL CHECK(length(btrim(license_no)) BETWEEN 1 AND 120 AND license_no=btrim(license_no)),
+ valid_from date NOT NULL,
+ valid_until date NOT NULL CHECK(valid_until>=valid_from),
+ issued_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ issued_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE(athlete_id,season_id),
+ UNIQUE(season_id,license_no)
+);
+ALTER TABLE public.phase393a_season_licenses ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_season_licenses FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_season_license_immutable BEFORE UPDATE OR DELETE ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_season_license_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.issued_by IS DISTINCT FROM auth.uid() OR NOT EXISTS(
+ SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id
+ WHERE f.actor_id=NEW.issued_by AND f.federation_id=NEW.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE
+ ) THEN RAISE EXCEPTION 'License authority denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.athletes a JOIN public.clubs c ON c.id=a.club_id JOIN public.ligues l ON l.id=c.ligue_id JOIN public.federations f ON f.id=l.federation_id JOIN public.phase393a_license_seasons s ON s.federation_id=f.id
+ WHERE a.id=NEW.athlete_id AND c.id=NEW.club_id AND l.id=NEW.ligue_id AND f.id=NEW.federation_id AND s.id=NEW.season_id
+ AND a.status::text='actif' AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE
+ AND a.license_no=NEW.license_no AND NEW.valid_from>=s.starts_on AND NEW.valid_until<=s.ends_on
+ FOR SHARE OF a,c,l,f,s;
+ IF NOT FOUND THEN RAISE EXCEPTION 'License identity, territory or season mismatch' USING ERRCODE='23514'; END IF;
+ NEW.issued_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_season_license_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_season_license_guard BEFORE INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_season_license_guard();
 COMMIT;
