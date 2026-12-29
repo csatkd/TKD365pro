@@ -21,7 +21,7 @@ INSERT INTO kyorugi_rls_fixture.profiles VALUES
  ('coach','coach',true,false,false),
  ('suspended-staff','federation',false,false,false);
 
-CREATE FUNCTION kyorugi_rls_fixture.is_staff_user()
+CREATE FUNCTION kyorugi_rls_fixture.is_kyorugi_staff()
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO ''
 AS $$
@@ -30,11 +30,10 @@ AS $$
    WHERE p.id = nullif(current_setting('fixture.identity',true),'')
      AND p.is_active IS TRUE
      AND (p.role IN ('federation','ligue')
-          OR p.is_super_admin IS TRUE
-          OR p.is_admin IS TRUE)
+          OR p.is_super_admin IS TRUE)
  );
 $$;
-REVOKE ALL ON FUNCTION kyorugi_rls_fixture.is_staff_user() FROM PUBLIC;
+REVOKE ALL ON FUNCTION kyorugi_rls_fixture.is_kyorugi_staff() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION kyorugi_rls_fixture.is_staff_user() TO fixture_authenticated;
 
 CREATE TABLE kyorugi_rls_fixture.registrations (
@@ -84,7 +83,7 @@ BEGIN
    'federation','ligue','super','admin','athlete-a','athlete-b','coach','suspended-staff','unknown'
  ] LOOP
    PERFORM set_config('fixture.identity',actor,true);
-   expected_rows := CASE WHEN actor IN ('federation','ligue','super','admin') THEN 2
+   expected_rows := CASE WHEN actor IN ('federation','ligue','super') THEN 2
                          WHEN actor IN ('athlete-a','athlete-b') THEN 1 ELSE 0 END;
    SELECT count(*) INTO visible_rows FROM kyorugi_rls_fixture.registrations;
    IF visible_rows <> expected_rows THEN
@@ -133,7 +132,7 @@ BEGIN
      VALUES(next_id,'unrelated-owner');
    EXCEPTION WHEN insufficient_privilege THEN accepted := false;
    END;
-   IF accepted AND actor NOT IN ('federation','ligue','super','admin') THEN
+   IF accepted AND actor NOT IN ('federation','ligue','super') THEN
      RAISE EXCEPTION 'Cross-owner INSERT unexpectedly allowed for %',actor;
    END IF;
    next_id := next_id + 1;
@@ -166,4 +165,4 @@ BEGIN
    RAISE EXCEPTION 'Sensitive fields did not retain safe defaults';
  END IF;
 END $check$;
-SELECT 'KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED: owner/staff read and insert; sensitive insert columns blocked; active-staff-only update; delete denied; inactive staff denied' AS verdict;
+SELECT 'KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED: owner/staff read and insert; sensitive insert columns blocked; Federation/Ligue/Super-admin-only update; admin-flag-only denied; delete denied; inactive staff denied' AS verdict;
