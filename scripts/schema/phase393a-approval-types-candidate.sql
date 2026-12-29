@@ -388,10 +388,14 @@ DECLARE r public.phase393a_club_territory_requests%ROWTYPE; expected text; scope
 BEGIN
  SELECT * INTO STRICT r FROM public.phase393a_club_territory_requests WHERE id=NEW.request_id FOR UPDATE;
  IF EXISTS(SELECT 1 FROM public.phase393a_club_territory_decisions WHERE request_id=r.id AND decision='reject') THEN RAISE EXCEPTION 'Territory request rejected' USING ERRCODE='23514'; END IF;
- SELECT CASE count(*) WHEN 0 THEN 'origin_ligue' WHEN 1 THEN 'destination_ligue' ELSE NULL END INTO expected FROM public.phase393a_club_territory_decisions WHERE request_id=r.id;
+ SELECT CASE count(*) WHEN 0 THEN 'origin_ligue' WHEN 1 THEN 'destination_ligue' WHEN 2 THEN 'federal' ELSE NULL END INTO expected FROM public.phase393a_club_territory_decisions WHERE request_id=r.id;
  IF NEW.step IS DISTINCT FROM expected THEN RAISE EXCEPTION 'Invalid territory decision sequence' USING ERRCODE='23514'; END IF;
  scope_id:=CASE NEW.step WHEN 'origin_ligue' THEN r.origin_ligue_id ELSE r.destination_ligue_id END;
+ IF NEW.step='federal' THEN
+ IF NEW.actor_id IS DISTINCT FROM auth.uid() OR NEW.actor_id=r.requested_by OR NOT EXISTS(SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id WHERE f.actor_id=NEW.actor_id AND f.federation_id=r.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE) THEN RAISE EXCEPTION 'Federal scope denied' USING ERRCODE='42501'; END IF;
+ ELSE
  IF NEW.actor_id IS DISTINCT FROM auth.uid() OR NEW.actor_id=r.requested_by OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=NEW.actor_id AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=scope_id::text) THEN RAISE EXCEPTION 'League decision scope denied' USING ERRCODE='42501'; END IF;
+ END IF;
  PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=r.destination_ligue_id JOIN public.federations f ON f.id=l.federation_id WHERE c.id=r.club_id AND l.id=r.origin_ligue_id AND f.id=r.federation_id AND m.federation_id=f.id AND f.is_active AND c.status::text='actif' AND l.status::text='actif' AND m.status::text='actif' FOR SHARE OF c,l,m,f;
  IF NOT FOUND THEN RAISE EXCEPTION 'Stale territorial jurisdiction' USING ERRCODE='23514'; END IF;
  NEW.decided_at:=clock_timestamp();
@@ -403,9 +407,35 @@ ALTER TABLE public.phase393a_club_territory_requests DROP CONSTRAINT phase393a_c
 CREATE FUNCTION public.phase393a_club_pending_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
 BEGIN
  PERFORM 1 FROM public.clubs WHERE id=NEW.club_id FOR UPDATE;
- IF EXISTS(SELECT 1 FROM public.phase393a_club_territory_requests r WHERE r.club_id=NEW.club_id AND NOT EXISTS(SELECT 1 FROM public.phase393a_club_territory_decisions d WHERE d.request_id=r.id AND d.decision='reject')) THEN RAISE EXCEPTION 'Pending territory request exists' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_club_territory_requests r WHERE r.club_id=NEW.club_id AND NOT EXISTS(SELECT 1 FROM public.phase393a_club_territory_effects e WHERE e.request_id=r.id) AND NOT EXISTS(SELECT 1 FROM public.phase393a_club_territory_decisions d WHERE d.request_id=r.id AND d.decision='reject')) THEN RAISE EXCEPTION 'Pending territory request exists' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_club_pending_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_club_pending_guard BEFORE INSERT ON public.phase393a_club_territory_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_club_pending_guard();
+
+-- A05.02.03-D: federal decision and immutable execution receipt, local only.
+CREATE TABLE public.phase393a_club_territory_effects (
+ request_id uuid PRIMARY KEY REFERENCES public.phase393a_club_territory_requests(id) ON DELETE RESTRICT,
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ applied_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.phase393a_club_territory_effects ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_territory_effects FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_effect_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+ALTER TABLE public.phase393a_club_territory_decisions DROP CONSTRAINT phase393a_club_territory_decisions_step_check;
+ALTER TABLE public.phase393a_club_territory_decisions ADD CHECK(step IN ('origin_ligue','destination_ligue','federal'));
+CREATE FUNCTION public.phase393a_apply_club_territory(p_request uuid) RETURNS void LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r public.phase393a_club_territory_requests%ROWTYPE; actor uuid:=auth.uid();
+BEGIN
+ SELECT * INTO STRICT r FROM public.phase393a_club_territory_requests WHERE id=p_request FOR UPDATE;
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id WHERE f.actor_id=actor AND f.federation_id=r.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE) THEN RAISE EXCEPTION 'Federal scope denied' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_club_territory_effects WHERE request_id=r.id) THEN RETURN; END IF;
+ IF (SELECT count(*) FROM public.phase393a_club_territory_decisions WHERE request_id=r.id AND decision='approve')<>3 OR CURRENT_DATE<r.requested_effective_date THEN RAISE EXCEPTION 'Approval or effective date incomplete' USING ERRCODE='23514'; END IF;
+ PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=r.destination_ligue_id JOIN public.federations f ON f.id=l.federation_id WHERE c.id=r.club_id AND l.id=r.origin_ligue_id AND f.id=r.federation_id AND m.federation_id=f.id AND f.is_active AND c.status::text='actif' AND l.status::text='actif' AND m.status::text='actif' FOR UPDATE OF c FOR SHARE OF l,m,f;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Stale territory' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_transfer_requests t WHERE r.club_id IN(t.from_club_id,t.to_club_id) AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_effects e WHERE e.request_id=t.id) AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_decisions d WHERE d.request_id=t.id AND d.decision='reject')) THEN RAISE EXCEPTION 'Pending athlete transfer' USING ERRCODE='23514'; END IF;
+ UPDATE public.clubs SET ligue_id=r.destination_ligue_id WHERE id=r.club_id;
+ INSERT INTO public.phase393a_club_territory_effects(request_id,actor_id) VALUES(r.id,actor);
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_apply_club_territory(uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
