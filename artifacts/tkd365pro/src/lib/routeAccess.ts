@@ -387,6 +387,7 @@ const GATE_EXEMPT = [
 
 const PUBLIC_ROUTE_PREFIXES = [
   '/verify-institutional',
+  '/verify-license',
   '/events-publics',
   '/federation-landing',
   '/clubs-directory',

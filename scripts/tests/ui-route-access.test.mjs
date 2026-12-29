@@ -59,6 +59,7 @@ test("every discovered app page is protected unless it is an explicit public or 
   const publicPages = [
     "/events-publics",
     "/verify-institutional",
+    "/verify-license",
     "/federation-landing",
     "/clubs-directory",
     "/athlete-profiles-publiques",
@@ -297,3 +298,4 @@ test("coach access is decided from the database role, not auth metadata", () => 
     null,
   );
 });
+

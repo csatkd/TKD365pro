@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {Link} from 'wouter';
 import {createClient} from '@/lib/supabase/client';
 import {verificationKinds,statuses,uuidPattern,validateVerification,type Verification} from '@/lib/institutionalVerification';
 
@@ -20,5 +21,6 @@ export default function VerifyInstitutional(){
  <p className="text-sm">Vérifiez la référence et comparez l’empreinte complète figurant sur le document. Un QR valide ne prouve pas à lui seul l’identité du porteur ni l’intégrité du fichier imprimé.</p>
  <form onSubmit={e=>{e.preventDefault();void verify();}} className="space-y-3"><label className="block text-sm">Référence QR<input value={token} onChange={e=>{setToken(e.target.value);setReceipt(null);}} disabled={busy} autoComplete="off" className="block border rounded p-2 w-full"/></label><button disabled={busy} className="gradient-orange text-white rounded px-4 py-2">Vérifier en ligne</button></form>
  {error&&<p role="alert">{error}</p>}{receipt&&<div role="status" className="border rounded p-3"><strong>{statuses[receipt.status]}</strong>{'fingerprint' in receipt&&<><p>{verificationKinds[receipt.kind]} — version {receipt.version}</p><p className="break-all text-xs">{receipt.fingerprint}</p></>}</div>}
+ <Link href="/verify-license" className="block text-sm font-semibold underline text-navy-900">Vérifier une licence sportive sans compte</Link>
  </section></main>;
 }

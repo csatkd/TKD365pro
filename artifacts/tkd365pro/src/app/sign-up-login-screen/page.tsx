@@ -1,4 +1,5 @@
 import React, { Suspense } from "react";
+import { Link } from "wouter";
 import LoginForm from "./components/LoginForm";
 import BrandPanel from "./components/BrandPanel";
 
@@ -24,8 +25,12 @@ export default function SignUpLoginPage() {
           >
             <LoginForm />
           </Suspense>
+          <div className="px-4 py-4 text-center border-t border-slate-200">
+            <Link href="/verify-license" className="text-sm font-semibold text-navy-900 underline">Vérifier une licence sportive — accès libre</Link>
+          </div>
         </main>
       </div>
     </>
   );
 }
+

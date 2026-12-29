@@ -430,10 +430,12 @@ try{
  query(fixture('./phase393a-g29-license-correction-candidate.sql'));
  stage='phase393a-g30-candidate';
  query(fixture('./phase393a-g30-license-alias-candidate.sql'));
+ stage='phase393a-g31-candidate';
+ query(fixture('./phase393a-g31-identity-reconciliation-candidate.sql'));
  stage='phase393a-probes';
  if(query("SELECT CASE WHEN (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.grade_passages'::regclass) AND NOT has_table_privilege('authenticated','public.grade_passages','SELECT') AND NOT has_table_privilege('anon','public.grade_passages','INSERT') AND (SELECT count(*) FROM public.grade_passages)=0 AND EXISTS(SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.exam_session_candidates'::regclass AND confrelid='public.grade_passages'::regclass AND contype='f' AND confdeltype='r') THEN 'PHASE393A_PROBES_PASSED' ELSE 'FAILED' END;")!=='PHASE393A_PROBES_PASSED')throw Error('Phase393a grade reconciliation proof failed');
  const m393a=readMetadata(),l393a=criticalLedger(staticContracts,m392,m393a,catalog);
- if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+43||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
+ if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+46||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
  save('phase393a-contract-ledger.json',{revision,...l393a});
  // Exercise real constraints in a rollback-only synthetic transaction.
  query(fixture('./phase393a-probes.sql'));
@@ -448,6 +450,11 @@ try{
  for(const t of ['phase393a_license_aliases','phase393a_license_lookup_audit','phase393a_license_cancellation_requests','phase393a_license_cancellation_decisions'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G30 synthetic data not rolled back');
  console.log('PHASE393A_G30_PROBES_PASSED');
  save('phase393a-g30-aliases.json',{revision,scope:'rollback-only synthetic aliases, passport, document verification and cancellation',productionAccess:0,aliasSeal:'passed',identityScope:'passed',passportContinuity:'passed',historicalVerification:'passed',dualControl:'passed'});
+ stage='phase393a-g31-probes';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g31-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G31_PROBES_PASSED';"))!=='PHASE393A_G31_PROBES_PASSED')throw Error('G31 reconciliation and anonymous verification proof failed');
+ for(const t of ['phase393a_identity_reconciliation_cases','phase393a_identity_reconciliation_decisions','phase393a_identity_reconciliation_effects'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G31 synthetic data not rolled back');
+ console.log('PHASE393A_G31_PROBES_PASSED');
+ save('phase393a-g31-reconciliation.json',{revision,scope:'rollback-only synthetic reconciliation, heritage and anonymous document verification',productionAccess:0,atomicFinalDecision:'passed',identityResolution:'passed',sourceEvidence:'passed',passportIsolation:'passed',anonymousVerification:'passed'});
  stage='phase393a-concurrency';
  // Independent psql sessions on the disposable Unix socket only.
  const concurrentSql=sql=>new Promise((resolve,reject)=>{
@@ -481,6 +488,23 @@ try{
  if(g30Race.filter(x=>x.status===0).length!==1||g30Race.filter(x=>x.status!==0&&x.err.includes('Cancellation no longer open')).length!==1||query("SELECT status FROM public.phase393a_license_correction_status WHERE case_id='"+g30Loser+"';")!=='cancelled'||query("SELECT count(*) FROM public.phase393a_license_cancellation_decisions WHERE cancellation_id='"+g30Cancellation+"';")!=='1'||query("SELECT count(*) FROM public.phase393a_license_correction_effects WHERE case_id='"+g30Loser+"';")!=='0')throw Error('G30 concurrent cancellation failed');
  save('phase393a-g30-concurrency.json',{revision,sessions:2,decisions:1,cancelled:1,appliedEffects:0,productionAccess:0});
  console.log('PHASE393A_G30_CONCURRENT_CANCELLATION_PASSED');
+ stage='phase393a-g31-concurrency';
+ const g31Case='393a2900-0000-4000-8000-000000000051',g31Third='393a2900-0000-4000-8000-000000000015';
+ query(`BEGIN;
+ INSERT INTO auth.users(id) VALUES('${g31Third}');
+ INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer) VALUES('${g31Third}','g31-race@test.invalid','federation',true,false);
+ INSERT INTO public.phase393a_federal_authority(actor_id,federation_id) VALUES('${g31Third}','393a2900-0000-4000-8000-000000000001');
+ INSERT INTO public.phase393a_license_history(athlete_id,previous_license,observed_license) SELECT id,'P393-G31-RACE-SHARED',license_no FROM public.athletes WHERE id IN ('393a2900-0000-4000-8000-000000000021','393a2900-0000-4000-8000-000000000022');
+ SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000013',true);
+ INSERT INTO public.phase393a_identity_reconciliation_cases(id,federation_id,source_id,canonical_id,action,alias_key,reason,evidence_sha256) VALUES('${g31Case}','393a2900-0000-4000-8000-000000000001','393a2900-0000-4000-8000-000000000021','393a2900-0000-4000-8000-000000000022','distinct_persons','p393-g31-race-shared','Synthetic evidence',repeat('d',64));
+ SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000014',true);
+ INSERT INTO public.phase393a_identity_reconciliation_decisions(case_id,step,decision,reason) VALUES('${g31Case}','review','approved','Reviewed evidence'); COMMIT;`);
+ const g31Final=()=>concurrentSql(`BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','${g31Third}',true); INSERT INTO public.phase393a_identity_reconciliation_decisions(case_id,step,decision,reason) VALUES('${g31Case}','final','approved','Independent final proof'); SELECT pg_sleep(1); COMMIT;`);
+ const g31Race=await Promise.all([g31Final(),g31Final()]);
+ if(g31Race.filter(x=>x.status===0).length!==1||g31Race.filter(x=>x.status!==0&&x.err.includes('Independent reconciliation actor required')).length!==1||query("SELECT count(*) FROM public.phase393a_verified_identity_reconciliations WHERE case_id='"+g31Case+"';")!=='1'||query("SELECT count(*) FROM public.phase393a_identity_reconciliation_decisions WHERE case_id='"+g31Case+"';")!=='2')throw Error('G31 concurrent final approval failed');
+ save('phase393a-g31-concurrency.json',{revision,sessions:2,finalDecisions:1,effects:1,productionAccess:0});
+ console.log('PHASE393A_G31_CONCURRENT_RECONCILIATION_PASSED');
+
 
  stage='phase393a-concurrency';
  // A real competing unique-key insertion in the closed admission ledger.
