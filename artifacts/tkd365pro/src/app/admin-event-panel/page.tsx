@@ -1209,7 +1209,7 @@ function ApprovalBadge({ status }: { status: string }) {
   );
 }
 
-function RegistrationReviewTab() {
+function RegistrationReviewTab({ canManageCompetitionEntries }: { canManageCompetitionEntries: boolean }) {
   const supabase = createClient();
   const { addToast } = useToast();
   const [entries, setEntries] = useState<CompetitionEntry[]>([]);
@@ -1923,7 +1923,7 @@ const visibleTabs = TABS.filter(
           {activeTab === 'categories' && <CategoriesTab />}
           {activeTab === 'brackets' && canWriteBrackets && <BracketsTab />}
           {activeTab === 'registrations' && <RegistrationsTab />}
-          {activeTab === 'review' && <RegistrationReviewTab />}
+          {activeTab === 'review' && <RegistrationReviewTab canManageCompetitionEntries={canManageCompetitionEntries} />}
           {activeTab === 'workflow' && <WorkflowStateMachineTab competitions={competitions} />}
         </div>
       </div>
