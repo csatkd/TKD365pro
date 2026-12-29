@@ -119,3 +119,6 @@ SELECT 'RLS_FIXTURE_PASSED: 13 identities + anonymous; rollback and view isolati
 
 -- Phase 12: actual proposed RPC on a synthetic schema, same private cluster.
 \ir pss-atomic-fixture.sql
+
+-- Phase 27: payment idempotency, refund segregation and immutable ledger.
+\ir phase27-financial-integrity-fixture.sql
