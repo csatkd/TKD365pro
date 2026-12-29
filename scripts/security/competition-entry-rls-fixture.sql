@@ -137,11 +137,11 @@ BEGIN
    THEN RAISE EXCEPTION 'Insert ownership boundary failed for actor %',actor; END IF;
    new_id := new_id + 1;
  END LOOP;
-END $;
+END $$;
 RESET ROLE;
 
 SET ROLE fixture_authenticated;
-DO $
+DO $$
 DECLARE actor text; removed integer;
 BEGIN
  FOREACH actor IN ARRAY ARRAY['club-a','coach-a','athlete-a','club-b','coach-b','athlete-b','suspended-club','unknown','federation'] LOOP
@@ -151,7 +151,7 @@ BEGIN
    IF removed <> CASE WHEN actor='federation' THEN 1 ELSE 0 END
    THEN RAISE EXCEPTION 'Delete boundary failed for actor %',actor; END IF;
  END LOOP;
-END $;
+END $$;
 RESET ROLE;
 
 SELECT 'COMPETITION_ENTRY_RLS_FIXTURE_PASSED: scoped read; owner submission; staff-only approval/payment/update/delete; inactive actor denied' AS verdict;
