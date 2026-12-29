@@ -119,7 +119,7 @@ INSERT INTO public.club_subscription_invoices(id,club_id,invoice_number,due_date
  ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','A',current_date,'20000000-0000-0000-0000-000000000003'),
  ('60000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','B',current_date,'20000000-0000-0000-0000-000000000004');
 
-CREATE FUNCTION public.phase26b_probe_actor(p_actor uuid,p_expected_rows integer,p_should_manage boolean)
+CREATE FUNCTION public.phase26b_probe_actor(p_actor uuid,p_expected_rows integer,p_should_manage boolean,p_club uuid)
 RETURNS void LANGUAGE plpgsql SECURITY INVOKER AS $$
 DECLARE t text; n integer; affected integer; inserted boolean;
 BEGIN
@@ -130,19 +130,19 @@ BEGIN
   inserted:=true;
   BEGIN
    IF t='club_budgets' THEN
-    INSERT INTO public.club_budgets(club_id,year,month,label,created_by) VALUES ('10000000-0000-0000-0000-000000000001',2026,2,'probe',p_actor);
+    INSERT INTO public.club_budgets(club_id,year,month,label,created_by) VALUES (p_club,2026,2,'probe',p_actor);
    ELSIF t='club_transactions' THEN
-    INSERT INTO public.club_transactions(club_id,year,month,transaction_date,type,label,amount,created_by) VALUES ('10000000-0000-0000-0000-000000000001',2026,2,current_date,'revenu','probe',1,p_actor);
+    INSERT INTO public.club_transactions(club_id,year,month,transaction_date,type,label,amount,created_by) VALUES (p_club,2026,2,current_date,'revenu','probe',1,p_actor);
    ELSIF t='club_subscription_plans' THEN
-    INSERT INTO public.club_subscription_plans(club_id,name,created_by) VALUES ('10000000-0000-0000-0000-000000000001','probe',p_actor);
+    INSERT INTO public.club_subscription_plans(club_id,name,created_by) VALUES (p_club,'probe',p_actor);
    ELSE
-    INSERT INTO public.club_subscription_invoices(club_id,invoice_number,due_date,created_by) VALUES ('10000000-0000-0000-0000-000000000001','probe-'||p_actor,current_date,p_actor);
+    INSERT INTO public.club_subscription_invoices(club_id,invoice_number,due_date,created_by) VALUES (p_club,'probe-'||p_actor,current_date,p_actor);
    END IF;
   EXCEPTION WHEN insufficient_privilege THEN inserted:=false;
   END;
   IF inserted IS DISTINCT FROM p_should_manage THEN RAISE EXCEPTION 'Phase26B INSERT mismatch for %',t; END IF;
   IF p_should_manage THEN
-   EXECUTE format('UPDATE public.%I SET updated_at=now() WHERE club_id=''10000000-0000-0000-0000-000000000001''',t);
+   EXECUTE format('UPDATE public.%I SET updated_at=now() WHERE club_id='||quote_literal(p_club)||''',t);
    GET DIAGNOSTICS affected=ROW_COUNT;
    IF affected<2 THEN RAISE EXCEPTION 'Phase26B UPDATE missing rows for %',t; END IF;
    EXECUTE format('DELETE FROM public.%I WHERE club_id=''10000000-0000-0000-0000-000000000001''',t);
@@ -157,14 +157,14 @@ GRANT EXECUTE ON FUNCTION public.phase26b_probe_actor(uuid,integer,boolean) TO a
 
 SET ROLE authenticated;
 -- Existing rules incorrectly grant global CRUD to both federation and league.
-SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000001',2,true);
-SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000002',2,true);
+SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000001',2,true,'10000000-0000-0000-0000-000000000001');
+SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000002',2,true,'10000000-0000-0000-0000-000000000001');
 -- Club accounts are isolated to their own tenant.
-SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000003',1,true);
-SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000004',1,true);
+SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000003',1,true,'10000000-0000-0000-0000-000000000001');
+SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000004',1,true,'10000000-0000-0000-0000-000000000002');
 -- Suspended and unknown roles are denied.
-SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000005',0,false);
-SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000006',0,false);
+SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000005',0,false,'10000000-0000-0000-0000-000000000001');
+SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000006',0,false,'10000000-0000-0000-0000-000000000001');
 RESET ROLE;
 
 SELECT 'PHASE26B_REAL_RLS_REPRODUCED: auth.uid JWT claims; 4 finance tables; SELECT/INSERT/UPDATE/DELETE; federation and league overreach confirmed' AS verdict;
