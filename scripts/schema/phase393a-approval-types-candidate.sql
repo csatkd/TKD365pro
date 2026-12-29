@@ -596,7 +596,7 @@ BEGIN
  AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=l.id::text AND u.role::text=NEW.approved_role
  FOR SHARE OF c,l,f,u;
  IF NOT FOUND THEN RAISE EXCEPTION 'Current jurisdiction or role mismatch' USING ERRCODE='23514'; END IF;
- IF EXISTS(SELECT 1 FROM public.phase393a_club_account_impacts i JOIN public.phase393a_club_territory_effects e ON e.request_id=i.request_id JOIN public.phase393a_club_territory_effects old ON old.request_id=NEW.request_id WHERE i.profile_id=NEW.profile_id AND i.request_id<>NEW.request_id AND e.applied_at>=old.applied_at) THEN RAISE EXCEPTION 'Superseded territorial impact' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_club_account_impacts i JOIN public.phase393a_club_territory_effects e ON e.request_id=i.request_id JOIN public.phase393a_club_territory_effects previous_effect ON previous_effect.request_id=NEW.request_id WHERE i.profile_id=NEW.profile_id AND i.request_id<>NEW.request_id AND e.applied_at>=previous_effect.applied_at) THEN RAISE EXCEPTION 'Superseded territorial impact' USING ERRCODE='23514'; END IF;
  NEW.approved_at:=clock_timestamp();
  RETURN NEW;
 END $$;
