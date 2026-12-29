@@ -76,9 +76,9 @@ DECLARE actor text; idx integer:=0; changed integer; deleted integer; failed boo
 BEGIN
  FOREACH actor IN ARRAY ARRAY['federation','ligue','super','admin','owner','other-owner','suspended','unknown'] LOOP
   idx:=idx+1;
+  PERFORM set_config('fixture.identity',actor,true);
   INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id,submitted_by_role)
   VALUES(idx,100+idx,'owner','club');
-  PERFORM set_config('fixture.identity',actor,true);
 
   UPDATE athlete_entry_fixture.entries SET notes='ordinary edit' WHERE id=idx;
   GET DIAGNOSTICS changed=ROW_COUNT;
