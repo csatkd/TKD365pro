@@ -470,9 +470,7 @@ export default function KyorugiMatchRegistrationPage() {
         coach1_license: en.coach1_license.trim() || null,
         coach2_name: en.coach2_name.trim() || null,
         coach2_license: en.coach2_license.trim() || null,
-        payment_status: en.payment_status,
         notes: en.notes.trim() || null,
-        registration_status: 'pending',
         submitted_by: user?.id || null,
       }));
 
