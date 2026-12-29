@@ -149,7 +149,12 @@ BEGIN
    GET DIAGNOSTICS affected=ROW_COUNT;
    IF affected<>p_expected_rows+1 THEN RAISE EXCEPTION 'Phase26B DELETE visibility mismatch for %: %',t,affected; END IF;
   ELSE
-   UPDATE public.club_budgets SET updated_at=now() WHERE false;
+   EXECUTE format('UPDATE public.%I SET updated_at=now()',t);
+   GET DIAGNOSTICS affected=ROW_COUNT;
+   IF affected<>0 THEN RAISE EXCEPTION 'Phase26B unauthorized UPDATE affected rows in %',t; END IF;
+   EXECUTE format('DELETE FROM public.%I',t);
+   GET DIAGNOSTICS affected=ROW_COUNT;
+   IF affected<>0 THEN RAISE EXCEPTION 'Phase26B unauthorized DELETE affected rows in %',t; END IF;
   END IF;
  END LOOP;
 END $$;
@@ -157,14 +162,26 @@ GRANT EXECUTE ON FUNCTION public.phase26b_probe_actor(uuid,integer,boolean,uuid)
 
 SET ROLE authenticated;
 -- Existing rules incorrectly grant global CRUD to both federation and league.
+BEGIN;
 SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000001',2,true,'10000000-0000-0000-0000-000000000001');
+ROLLBACK;
+BEGIN;
 SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000002',2,true,'10000000-0000-0000-0000-000000000001');
+ROLLBACK;
 -- Club accounts are isolated to their own tenant.
+BEGIN;
 SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000003',1,true,'10000000-0000-0000-0000-000000000001');
+ROLLBACK;
+BEGIN;
 SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000004',1,true,'10000000-0000-0000-0000-000000000002');
+ROLLBACK;
 -- Suspended and unknown roles are denied.
+BEGIN;
 SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000005',0,false,'10000000-0000-0000-0000-000000000001');
+ROLLBACK;
+BEGIN;
 SELECT public.phase26b_probe_actor('20000000-0000-0000-0000-000000000006',0,false,'10000000-0000-0000-0000-000000000001');
+ROLLBACK;
 RESET ROLE;
 
 SELECT 'PHASE26B_REAL_RLS_REPRODUCED: auth.uid JWT claims; 4 finance tables; SELECT/INSERT/UPDATE/DELETE; federation and league overreach confirmed' AS verdict;
