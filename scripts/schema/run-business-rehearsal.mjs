@@ -429,7 +429,7 @@ try{
  stage='phase393a-probes';
  if(query("SELECT CASE WHEN (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.grade_passages'::regclass) AND NOT has_table_privilege('authenticated','public.grade_passages','SELECT') AND NOT has_table_privilege('anon','public.grade_passages','INSERT') AND (SELECT count(*) FROM public.grade_passages)=0 AND EXISTS(SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.exam_session_candidates'::regclass AND confrelid='public.grade_passages'::regclass AND contype='f' AND confdeltype='r') THEN 'PHASE393A_PROBES_PASSED' ELSE 'FAILED' END;")!=='PHASE393A_PROBES_PASSED')throw Error('Phase393a grade reconciliation proof failed');
  const m393a=readMetadata(),l393a=criticalLedger(staticContracts,m392,m393a,catalog);
- if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+24||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
+ if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+26||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
  save('phase393a-contract-ledger.json',{revision,...l393a});
  // Exercise real constraints in a rollback-only synthetic transaction.
  query(fixture('./phase393a-probes.sql'));
