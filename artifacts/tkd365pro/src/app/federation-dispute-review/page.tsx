@@ -1,4 +1,5 @@
 'use client';
+import { applyAppeal } from '@/lib/phase384-appeals';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -200,12 +201,8 @@ export default function FederationDisputeReviewPage() {
   // ── Mark as under review ────────────────────────────────────────────────────
   const markUnderReview = async (dispute: Dispute) => {
     if (dispute.status !== 'open' && dispute.status !== 'pending') return;
-    const { error } = await supabase
-      .from('competition_protests')
-      .update({ status: 'under_review', updated_at: new Date().toISOString() })
-      .eq('id', dispute.id);
-    if (error) addToast({ type: 'error', message: error.message });
-    else { addToast({ type: 'success', message: 'Litige marqué "En examen"' }); fetchDisputes(); }
+    try { await applyAppeal(supabase, dispute, 'review', {}); addToast({ type: 'success', message: 'Litige en examen' }); fetchDisputes(); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Action non confirmée.' }); }
   };
 
   // ── Submit escalation ───────────────────────────────────────────────────────
@@ -216,37 +213,9 @@ export default function FederationDisputeReviewPage() {
     }
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from('competition_protests')
-        .update({
-          status: 'escalated',
-          escalation_reason: reviewForm.escalation_reason,
-          escalation_target: reviewForm.escalation_target,
-          escalation_notes: reviewForm.escalation_notes || null,
-          escalated_by: user?.id,
-          escalated_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', selectedDispute.id);
-      if (error) throw error;
-
-      // Insert notification for escalation target
-      await supabase.from('notifications').insert({
-        type: 'score_dispute',
-        title: 'Litige escaladé pour décision finale',
-        message: `Un litige (${protestTypeLabels[selectedDispute.protest_type]}) concernant ${selectedDispute.athlete_name || 'un athlète'} a été escaladé vers ${escalationTargetLabels[reviewForm.escalation_target as EscalationTarget]} pour appel final.`,
-        role_target: 'federation',
-        metadata: {
-          dispute_id: selectedDispute.id,
-          escalation_target: reviewForm.escalation_target,
-          escalation_reason: reviewForm.escalation_reason,
-          athlete_name: selectedDispute.athlete_name,
-          protest_type: selectedDispute.protest_type,
-        },
-        is_read: false,
-        created_at: new Date().toISOString(),
+      await applyAppeal(supabase, selectedDispute, 'escalate', {
+        reason: reviewForm.escalation_reason, target: reviewForm.escalation_target, notes: reviewForm.escalation_notes,
       });
-
       addToast({ type: 'success', message: `Litige escaladé vers ${escalationTargetLabels[reviewForm.escalation_target as EscalationTarget]} avec succès.` });
       fetchDisputes();
       closeReview();
@@ -269,34 +238,8 @@ export default function FederationDisputeReviewPage() {
     }
     setSaving(true);
     try {
-      const newStatus: DisputeStatus = reviewForm.decision === 'approve' ? 'resolved' : 'rejected';
-      const { error: disputeErr } = await supabase
-        .from('competition_protests')
-        .update({
-          status: newStatus,
-          resolution_notes: reviewForm.rationale,
-          resolved_by: user?.id,
-          resolved_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', selectedDispute.id);
-      if (disputeErr) throw disputeErr;
-
-      // Update match score if requested
-      if (reviewForm.update_score && linkedScore && reviewForm.decision === 'approve') {
-        const scoreUpdate: Record<string, unknown> = { last_updated: new Date().toISOString() };
-        if (reviewForm.new_red_score !== '') scoreUpdate.red_total_score = parseInt(reviewForm.new_red_score);
-        if (reviewForm.new_blue_score !== '') scoreUpdate.blue_total_score = parseInt(reviewForm.new_blue_score);
-        if (reviewForm.new_winner) scoreUpdate.winner = reviewForm.new_winner;
-        if (reviewForm.new_decision_type) scoreUpdate.decision_type = reviewForm.new_decision_type;
-        const { error: scoreErr } = await supabase
-          .from('match_score_summary')
-          .update(scoreUpdate)
-          .eq('id', linkedScore.id);
-        if (scoreErr) throw scoreErr;
-      }
-
-      addToast({ type: 'success', message: `Litige ${newStatus === 'resolved' ? 'approuvé et résolu' : 'rejeté'} avec succès.` });
+      const row = await applyAppeal(supabase, selectedDispute, 'decide', { decision: reviewForm.decision === 'approve' ? 'upheld' : 'dismissed', reason: reviewForm.rationale, correction: { red: reviewForm.new_red_score, blue: reviewForm.new_blue_score, winner: reviewForm.new_winner, decision_type: reviewForm.new_decision_type } });
+      addToast({ type: 'success', message: row.phase384_correction_pending ? 'Décision enregistrée ; correction sportive à réconcilier avant publication.' : 'Litige rejeté.' });
       fetchDisputes();
       closeReview();
     } catch (err: unknown) {

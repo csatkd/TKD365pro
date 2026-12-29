@@ -1,4 +1,5 @@
 'use client';
+import { applyAppeal } from '@/lib/phase384-appeals';
 import React, { useState, useEffect, useCallback } from 'react';
 import TopBar from '@/components/TopBar';
 import { useToast, ToastContainer } from '@/components/ui/Toast';
@@ -10,7 +11,7 @@ import { AlertTriangle, Search, RefreshCw, ChevronDown, Eye, Flag, CheckCircle2,
 export const dynamic = 'force-dynamic';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type DisputeStatus = 'open' | 'pending' | 'under_review' | 'resolved' | 'rejected' | 'withdrawn';
+type DisputeStatus = 'open' | 'pending' | 'under_review' | 'resolved' | 'rejected' | 'withdrawn' | 'escalated';
 type ProtestType = 'score' | 'eligibility' | 'conduct' | 'procedure' | 'other';
 type DiscrepancyFlag = 'score_mismatch' | 'penalty_error' | 'winner_wrong' | 'category_error' | 'other';
 
@@ -75,6 +76,7 @@ const statusConfig: Record<DisputeStatus, { label: string; color: string; bg: st
   under_review: { label: 'En examen',    color: 'text-violet-700', bg: 'bg-violet-50 border border-violet-200', icon: Shield },
   resolved:     { label: 'Résolu',       color: 'text-emerald-700',bg: 'bg-emerald-50 border border-emerald-200', icon: CheckCircle2 },
   rejected:     { label: 'Rejeté',       color: 'text-red-700',    bg: 'bg-red-50 border border-red-200',    icon: XCircle },
+  escalated:    { label: 'Escaladé', color: 'text-orange-700', bg: 'bg-orange-50 border border-orange-200', icon: Clock },
   withdrawn:    { label: 'Retiré',       color: 'text-slate-600',  bg: 'bg-slate-50 border border-slate-200', icon: AlertCircle },
 };
 
@@ -215,36 +217,22 @@ export default function CoachScoreDisputeReviewPage() {
       form.score_ref_id ? `Réf. score: ${form.score_ref_id}` : '',
     ].filter(Boolean).join('\n\n');
 
-    const { error } = await supabase.from('competition_protests').insert({
-      competition_id: form.competition_id || null,
-      submitted_by: user?.id || null,
-      athlete_name: form.athlete_name || null,
-      club_name: form.club_name || null,
-      category_name: form.category_name || null,
-      protest_type: form.protest_type,
-      description: fullDescription,
-      status: 'open',
-    });
-    setSaving(false);
-    if (error) {
-      addToast({ type: 'error', message: error.message });
-    } else {
+    try {
+      await applyAppeal(supabase, { id: crypto.randomUUID(), competition_id: form.competition_id, updated_at: '' }, 'create', {
+        athlete_name: form.athlete_name, club_name: form.club_name, category_name: form.category_name,
+        protest_type: form.protest_type, description: fullDescription, discrepancy_flag: form.discrepancy_flag,
+        score_ref_id: form.score_ref_id || null, evidence_notes: form.evidence_notes,
+      });
       addToast({ type: 'success', message: 'Litige soumis avec succès' });
-      setShowDisputeModal(false);
-      setForm(emptyForm());
-      setPrefillScore(null);
-      fetchDisputes();
-    }
+      setShowDisputeModal(false); setForm(emptyForm()); setPrefillScore(null); fetchDisputes();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Litige non confirmé.' }); }
+    finally { setSaving(false); }
   };
-
-  // ── Withdraw dispute ────────────────────────────────────────────────────────
   const withdrawDispute = async (id: string) => {
-    const { error } = await supabase
-      .from('competition_protests')
-      .update({ status: 'withdrawn', updated_at: new Date().toISOString() })
-      .eq('id', id);
-    if (error) addToast({ type: 'error', message: error.message });
-    else { addToast({ type: 'success', message: 'Litige retiré' }); fetchDisputes(); }
+    const claim = disputes.find(d => d.id === id);
+    if (!claim) return;
+    try { await applyAppeal(supabase, claim, 'withdraw', {}); addToast({ type: 'success', message: 'Litige retiré' }); fetchDisputes(); }
+    catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Retrait non confirmé.' }); }
   };
 
   // ── Filtered lists ──────────────────────────────────────────────────────────

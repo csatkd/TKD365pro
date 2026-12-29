@@ -446,15 +446,11 @@ export default function ResultsValidationPublisher() {
       return;
     }
 
-    const { error } = await supabase.from('leaderboard_publish_log').upsert({
-      competition_id: selectedCompId,
-      category_key: key,
-      publish_status: next,
-      published_by: user?.id ?? null,
-      published_at: next === 'published' ? new Date().toISOString() : null,
-    }, { onConflict: 'competition_id,category_key' });
-    if (error) {
-      addToast(`Impossible d’enregistrer le classement : ${error.message}`, 'error');
+    const { data, error } = await supabase.rpc('phase384_leaderboards', {
+      p_competition: selectedCompId, p_items: [{ key, expected: current, next }],
+    });
+    if (error || data?.status !== 'applied' || data?.count !== 1) {
+      addToast(`Impossible d’enregistrer le classement : ${error?.message || 'réponse non confirmée'}`, 'error');
       return;
     }
 
@@ -479,43 +475,21 @@ export default function ResultsValidationPublisher() {
     setPublishing(true);
     const allKeys = validations.filter(v => v.scoringStatus !== 'missing').map(v => v.categoryKey);
     // Batch upsert
-    const rows = allKeys.map(k => ({
-      competition_id: selectedCompId,
-      category_key: k,
-      publish_status: 'published' as PublishStatus,
-      published_by: user?.id ?? null,
-      published_at: new Date().toISOString(),
-    }));
+    const rows = allKeys.map(k => ({ key: k, expected: publishStatuses[k] || 'draft', next: 'published' }));
     if (rows.length > 0) {
-      const { error } = await supabase.from('leaderboard_publish_log').upsert(rows, { onConflict: 'competition_id,category_key' });
-      if (error) {
-        setPublishing(false);
-        addToast(`Impossible d’enregistrer les classements : ${error.message}`, 'error');
-        return;
+      const { data, error } = await supabase.rpc('phase384_leaderboards', { p_competition: selectedCompId, p_items: rows });
+      if (error || data?.status !== 'applied' || data?.count !== rows.length) {
+        setPublishing(false); addToast(`Impossible d’enregistrer les classements : ${error?.message || 'réponse non confirmée'}`, 'error'); return;
       }
     }
     const newStatuses: Record<string, PublishStatus> = {};
     allKeys.forEach(k => { newStatuses[k] = 'published'; });
     setPublishStatuses(prev => ({ ...prev, ...newStatuses }));
 
-    // Trigger workflow notification
-    if (selectedCompId && selectedComp) {
-      fetch('/api/competition/workflow-step-notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          competition_id: selectedCompId,
-          competition_name: selectedComp.name,
-          step: 'results',
-          triggered_by: user?.id ?? null,
-        }),
-      }).catch(() => {});
-    }
-
     setPublishing(false);
     setConfirmPublishAll(false);
     addToast(`${allKeys.length} classement(s) publiés sur le dashboard public`, 'success');
-  }, [validations, selectedCompId, selectedComp, supabase, user?.id, addToast, openProtests, workflowPhase]);
+  }, [validations, selectedCompId, supabase, publishStatuses, addToast, openProtests, workflowPhase]);
 
   const handlePublishAllClick = useCallback(() => {
     if (workflowPhase !== 'published') {

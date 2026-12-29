@@ -13,6 +13,7 @@ import {buildPhase373} from './phase373-scoring.mjs';
 import {buildPhase374} from './phase374-officials.mjs';
 import {buildPhase38} from './phase38-structure.mjs';
 import {verifyPhase381} from './phase381-provenance.mjs';
+import {verifyPhase384} from './phase384-provenance.mjs';
 import {verifyPhase383} from './phase383-provenance.mjs';
 if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
 const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -30,7 +31,7 @@ const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),s
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
 // A new security-critical contract must be absent until the phase383 SQL is loaded.
 const pendingPhase383Only=ledger=>ledger.critical.remaining===1&&JSON.stringify(ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name))===JSON.stringify(['rpc:phase383_slot_score_locked']);
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -301,11 +302,24 @@ try{
  save('phase383-contract-ledger.json',{revision,...l383});
  phase383Summary={schema:1,revision,scope:'local-sport-decision-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m383.tableCount,rlsTables:m383.rls,columns:m383.columns,enums:m383.enums,baseline:l383.baseline,current:l383.current,critical:l383.critical,resolvedObjects:l383.resolvedObjects,resolvedOriginalColumns:l383.resolvedOriginalColumns,claims:'passed',scoreFreeze:'passed',atomicAudit:'passed',staleAttestationDenied:'passed'};
 
+ stage='phase384-provenance';
+ const appealSql=fixture('../../supabase/fixes/20261229_phase384_appeals.sql');
+ if(verifyPhase384(root,appealSql)!==33)throw Error('Phase384 historical provenance incomplete');
+ query(appealSql);
+ stage='phase384-probes';
+ if(query(fixture('./phase384-probes.sql'))!=='PHASE384_PROBES_PASSED')throw Error('Appeal proof failed');
+ for(const t of ['competition_protests','bracket_matches','formal_appeal_timeline_events','bracket_rollback_log','leaderboard_publish_log','bracket_advancement_log','phase384_attachments','phase384_leaderboard_actions'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ if(query("SELECT count(*) FROM storage.objects;")!=='0')throw Error('Synthetic attachment not rolled back');
+ stage='phase384-contracts';
+ const m384=readMetadata(),l384=criticalLedger(staticContracts,m383,m384,catalog);
+ if(m384.rls!==m384.tableCount||m384.tableCount!==m383.tableCount+8||l384.critical.remaining!==0||l384.critical.newlyVisibleColumns!==0||l384.resolvedObjects<6||l384.current.matchingSites<=l384.baseline.matchingSites)throw Error('Phase384 contract regression '+JSON.stringify({tables:m384.tableCount,rls:m384.rls,resolved:l384.resolvedObjects,current:l384.current,critical:l384.critical,newlyVisible:l384.newlyVisibleColumns.map(x=>x.name)}));
+ save('phase384-contract-ledger.json',{revision,...l384});
+ phase384Summary={schema:1,revision,scope:'local-appeal-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m384.tableCount,rlsTables:m384.rls,columns:m384.columns,enums:m384.enums,baseline:l384.baseline,current:l384.current,critical:l384.critical,resolvedObjects:l384.resolvedObjects,resolvedOriginalColumns:l384.resolvedOriginalColumns,appealScope:'passed',atomicTimeline:'passed',attachmentMetadata:'passed',batchPublication:'passed'};
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -338,3 +352,6 @@ console.log('PHASE382_RECONCILIATION_PASSED '+JSON.stringify(phase382Summary));
 
 phase383Summary.disposableClusterDestroyed=true;save('phase383-reconciliation.json',phase383Summary);
 console.log('PHASE383_RECONCILIATION_PASSED '+JSON.stringify(phase383Summary));
+
+phase384Summary.disposableClusterDestroyed=true;save('phase384-reconciliation.json',phase384Summary);
+console.log('PHASE384_RECONCILIATION_PASSED '+JSON.stringify(phase384Summary));
