@@ -1082,4 +1082,46 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_authorized_registry r WHERE r.request_id=NEW.authorized_request_id AND r.athlete_id=NEW.athlete_id AND r.season_id=NEW.season_id AND r.club_id=NEW.club_id AND r.ligue_id=NEW.ligue_id AND r.federation_id=NEW.federation_id) THEN RAISE EXCEPTION 'Closed federal approval required for issuance' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
+
+-- G: atomic issuance from closed federal authorization, with immutable receipt.
+CREATE TABLE public.phase393a_license_issuance_receipts (
+ license_id uuid PRIMARY KEY REFERENCES public.phase393a_season_licenses(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL UNIQUE REFERENCES public.phase393a_license_federal_decisions(request_id) ON DELETE RESTRICT,
+ issued_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ payload_sha256 text NOT NULL CHECK(payload_sha256 ~ '^[0-9a-f]{64}$')
+);
+ALTER TABLE public.phase393a_license_issuance_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_issuance_receipts FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_issuance_receipt_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_issuance_receipts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_record_license_issuance() RETURNS trigger LANGUAGE plpgsql SET search_path='' SET TimeZone='UTC' AS $$
+DECLARE digest text; closure_digest text;
+BEGIN
+ SELECT decisions_sha256 INTO STRICT closure_digest FROM public.phase393a_license_authorized_registry WHERE request_id=NEW.authorized_request_id;
+ digest:=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_issuance_v1',NEW.id,NEW.authorized_request_id,NEW.athlete_id,NEW.season_id,NEW.club_id,NEW.ligue_id,NEW.federation_id,NEW.license_no,NEW.valid_from,NEW.valid_until,NEW.issued_by,NEW.issued_at,closure_digest)::text,'UTF8')),'hex');
+ INSERT INTO public.phase393a_license_issuance_receipts(license_id,request_id,issued_by,payload_sha256) VALUES(NEW.id,NEW.authorized_request_id,NEW.issued_by,digest);
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_record_license_issuance() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_record_license_issuance AFTER INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_record_license_issuance();
+CREATE FUNCTION public.phase393a_issue_season_license(p_request uuid) RETURNS uuid LANGUAGE plpgsql SET search_path='' SET TimeZone='UTC' AS $$
+DECLARE r public.phase393a_license_requests; s public.phase393a_license_seasons; existing_id uuid; number text; result_id uuid;
+BEGIN
+ SELECT * INTO r FROM public.phase393a_license_requests WHERE id=p_request FOR UPDATE;
+ IF NOT FOUND OR NOT public.phase393a_license_federal_actor(r.federation_id) THEN RAISE EXCEPTION 'Issuance authority denied' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_authorized_registry v WHERE v.request_id=r.id) THEN RAISE EXCEPTION 'Closed federal authorization required' USING ERRCODE='23514'; END IF;
+ SELECT id INTO existing_id FROM public.phase393a_season_licenses WHERE authorized_request_id=r.id;
+ IF FOUND THEN
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_issuance_receipts WHERE license_id=existing_id AND request_id=r.id) THEN RAISE EXCEPTION 'Issuance receipt missing' USING ERRCODE='23514'; END IF;
+ RETURN existing_id;
+ END IF;
+ SELECT * INTO STRICT s FROM public.phase393a_license_seasons WHERE id=r.season_id FOR SHARE;
+ IF CURRENT_DATE>s.ends_on THEN RAISE EXCEPTION 'Season expired' USING ERRCODE='23514'; END IF;
+ SELECT a.license_no INTO number FROM public.athletes a WHERE a.id=r.athlete_id AND a.club_id=r.club_id AND a.status::text='actif' FOR UPDATE;
+ IF NOT FOUND OR number IS NULL OR length(btrim(number))=0 THEN RAISE EXCEPTION 'Existing athlete license number required' USING ERRCODE='23514'; END IF;
+ INSERT INTO public.phase393a_season_licenses(athlete_id,season_id,club_id,ligue_id,federation_id,license_no,valid_from,valid_until,issued_by,authorized_request_id)
+ VALUES(r.athlete_id,r.season_id,r.club_id,r.ligue_id,r.federation_id,number,GREATEST(CURRENT_DATE,s.starts_on),s.ends_on,auth.uid(),r.id) RETURNING id INTO result_id;
+ RETURN result_id;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_issue_season_license(uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
