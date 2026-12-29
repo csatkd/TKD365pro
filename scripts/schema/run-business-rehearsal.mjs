@@ -394,9 +394,9 @@ try{
  stage='phase39-institutional';
  query(fixture('../../supabase/fixes/20261229_phase39_institutional.sql'));
  stage='phase39-probes';
- const previousProbes=fixture('./phase389-probes.sql');
- const trailer="ROLLBACK;\nSELECT 'PHASE389_PROBES_PASSED';";
- if(!previousProbes.includes(trailer)||query(previousProbes.replace(trailer,fixture('./phase39-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE39_PROBES_PASSED';"))!=='PHASE39_PROBES_PASSED')throw Error('Institutional proof failed');
+ const phase39BaseProbes=fixture('./phase389-probes.sql');
+ const phase39Trailer="ROLLBACK;\nSELECT 'PHASE389_PROBES_PASSED';";
+ if(!phase39BaseProbes.includes(phase39Trailer)||query(phase39BaseProbes.replace(phase39Trailer,()=>fixture('./phase39-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE39_PROBES_PASSED';"))!=='PHASE39_PROBES_PASSED')throw Error('Institutional proof failed');
  for(const t of ['phase39_records','phase39_events','phase39_access','document_versions','federation_documents','stage_certificates'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
  stage='phase39-contracts';
  const m39=readMetadata(),l39=criticalLedger(staticContracts,m389,m39,catalog);

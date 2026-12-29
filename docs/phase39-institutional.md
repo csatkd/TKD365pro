@@ -16,3 +16,6 @@ Branche `security/phase-23-registration-documents`, PR #30. Phase 38.9 : workflo
 
 ## Écarts à suivre
 Qualification du circuit grades/diplômes de formation, preuve de représentation parentale, livraison autorisée, politique de conservation/effacement et sauvegarde restaurée en recette isolée ; preuve sur stockage réel hors production, authentification du document binaire et contrôle anti-copie ; revue des politiques historiques et écarts de colonnes restants. Les écritures historiques et les PDF/archives préexistants ne sont ni migrés ni certifiés rétroactivement. Aucun feu vert production.
+
+### Correctif du canal historique
+Le point d'entrée email de compétition refuse l'émission libre depuis une liste de destinataires fournie par le navigateur (HTTP 409), sans appel à un prestataire. Après double validation, notification privée au profil exact ; le registre est consultable sans référence de compétition pour ses propres documents. La livraison email est suspendue jusqu'à preuve du destinataire habilité. Les anciens journaux sans UUID de bénéficiaire restent consultables par l'autorité fédérale, sans rapprochement par nom. La PR 30 ayant été fusionnée extérieurement pendant le travail, le candidat a été publié sur la branche recréée dans la PR brouillon 37 ; aucune fusion par l'intervention Phase 39.

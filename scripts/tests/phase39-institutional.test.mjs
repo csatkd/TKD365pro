@@ -22,3 +22,9 @@ test('client draft and online-only issuance, both upload paths are opaque',()=>{
  for(const route of ['institutional-registry','verify-institutional'])assert.match(read('artifacts/tkd365pro/src/app/'+route+'/page.tsx'),/navigator\.onLine===false/);
  for(const route of ['documents-repository','federation-repository'])assert.match(read('artifacts/tkd365pro/src/app/'+route+'/page.tsx'),/crypto\.randomUUID\(\)/);
 });
+
+test('legacy email route never trusts client-specified recipients or sends uncertified mail',()=>{
+ const route=read('artifacts/api-server/src/legacy/routes/email/competition-certificates/route.ts');
+ assert.doesNotMatch(route,/api\.resend|fetch\(|athleteEmail/);
+ assert.match(route,/status:409/);
+});

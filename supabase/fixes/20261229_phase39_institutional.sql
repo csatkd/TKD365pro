@@ -1,5 +1,6 @@
 -- Candidate only. No production execution. Immutable structured records, not a legal e-signature.
 BEGIN;
+ALTER TYPE public.notification_type ADD VALUE IF NOT EXISTS 'system';
 CREATE TABLE public.phase39_records(
  id uuid PRIMARY KEY, competition_id uuid NOT NULL REFERENCES public.competitions(id),
  award_id uuid NOT NULL REFERENCES public.phase389_documents(id),
@@ -60,9 +61,9 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE r public.phase39_records; a public.phase389_documents; v jsonb; e public.phase39_events; me uuid:=auth.uid(); staff boolean; receiver uuid; subject uuid; s text;
 BEGIN
  IF me IS NULL OR NOT EXISTS(SELECT 1 FROM public.user_profiles WHERE id=me AND is_active IS TRUE) THEN RAISE EXCEPTION 'Active account required' USING ERRCODE='42501'; END IF;
- staff:=public.phase383_federal() AND public.phase374_official_manager(p_competition);
+ staff:=p_competition IS NOT NULL AND public.phase383_federal() AND public.phase374_official_manager(p_competition);
  IF p_operation='list' THEN
-  RETURN jsonb_build_object('rows',coalesce((SELECT jsonb_agg(jsonb_build_object('id',q.id,'kind',q.kind,'version',q.version,'status',public.phase39_status(q),'fingerprint',q.fingerprint) ORDER BY q.created_at DESC) FROM public.phase39_records q WHERE q.id IN (SELECT n.id FROM public.phase39_records n WHERE n.competition_id=p_competition AND (staff OR (n.recipient=me AND EXISTS(SELECT 1 FROM public.phase39_events WHERE record_id=n.id AND action='issued'))) ORDER BY n.created_at DESC LIMIT 100)),'[]'::jsonb));
+  RETURN jsonb_build_object('rows',coalesce((SELECT jsonb_agg(jsonb_build_object('id',q.id,'competition_id',q.competition_id,'kind',q.kind,'version',q.version,'status',public.phase39_status(q),'fingerprint',q.fingerprint) ORDER BY q.created_at DESC) FROM public.phase39_records q WHERE q.id IN (SELECT n.id FROM public.phase39_records n WHERE (p_competition IS NULL OR n.competition_id=p_competition) AND (staff OR (n.recipient=me AND EXISTS(SELECT 1 FROM public.phase39_events WHERE record_id=n.id AND action='issued'))) ORDER BY n.created_at DESC LIMIT 100)),'[]'::jsonb));
  END IF;
  IF p_operation='read' THEN
   SELECT * INTO r FROM public.phase39_records WHERE id=p_record AND competition_id=p_competition;
@@ -107,6 +108,7 @@ BEGIN
     IF p_reason IS NOT NULL OR r.proposed_by=me OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=r.proposed_by AND u.is_active IS TRUE AND (u.is_super_admin IS TRUE OR (u.role::text='federation' AND u.is_independent_organizer IS NOT TRUE))) THEN RAISE EXCEPTION 'Independent approval required' USING ERRCODE='42501'; END IF;
     IF NOT public.phase384_public_competition(p_competition) OR public.phase389_award_internal(p_competition,'read',r.award_id)->>'status' IS DISTINCT FROM 'current' OR public.phase39_status(r)<>'pending' THEN RAISE EXCEPTION 'Stale approval' USING ERRCODE='40001'; END IF;
     INSERT INTO public.phase39_events(id,record_id,action,actor) VALUES(p_request,r.id,'issued',me);
+    IF r.recipient IS NOT NULL THEN INSERT INTO public.notifications(user_id,type,title,message) VALUES(r.recipient,'system'::public.notification_type,'Document disponible','Consultez votre registre institutionnel.'); END IF;
    ELSE
     IF coalesce(length(btrim(p_reason)),0) NOT BETWEEN 1 AND 2000 OR NOT EXISTS(SELECT 1 FROM public.phase39_events WHERE record_id=r.id AND action='issued') THEN RAISE EXCEPTION 'Issued record and reason required' USING ERRCODE='22023'; END IF;
     INSERT INTO public.phase39_events(id,record_id,action,actor,reason) VALUES(p_request,r.id,'revoked',me,p_reason);
@@ -114,7 +116,7 @@ BEGIN
   END IF;
  END IF;
  s:=public.phase39_status(r);
- RETURN jsonb_build_object('id',r.id,'kind',r.kind,'version',r.version,'status',s,'fingerprint',r.fingerprint,'payload',r.payload,'token',CASE WHEN s IN ('current','revoked','superseded') THEN r.token ELSE NULL END);
+ RETURN jsonb_build_object('id',r.id,'competition_id',r.competition_id,'kind',r.kind,'version',r.version,'status',s,'fingerprint',r.fingerprint,'payload',r.payload,'token',CASE WHEN s IN ('current','revoked','superseded') THEN r.token ELSE NULL END);
 END $$;
 REVOKE ALL ON FUNCTION public.phase39_no_rewrite(),public.phase39_hash(public.phase39_records),public.phase39_status(public.phase39_records),public.phase39_check(uuid),public.phase39_registry(text,uuid,uuid,text,uuid,uuid,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.phase39_check(uuid) TO anon,authenticated;
@@ -170,6 +172,11 @@ END $$;
 -- AFTER INSERT guarantees the version-history FK and rolls both changes back on failure.
 CREATE TRIGGER phase39_legacy_version AFTER INSERT ON public.federation_documents FOR EACH ROW EXECUTE FUNCTION public.phase39_legacy_version();
 REVOKE ALL ON FUNCTION public.phase39_legacy_version() FROM PUBLIC,anon,authenticated,service_role;
+-- Historic mail logs do not carry a reliable recipient UUID. No name-based entitlement.
+REVOKE ALL ON public.competition_certificate_delivery_log FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.competition_certificate_delivery_log TO authenticated;
+CREATE POLICY phase39_delivery_read ON public.competition_certificate_delivery_log FOR SELECT TO authenticated USING(public.phase39_staff());
+CREATE POLICY phase39_delivery_cap ON public.competition_certificate_delivery_log AS RESTRICTIVE FOR SELECT TO authenticated USING(public.phase39_staff());
 -- Storage policies restrict even overlapping legacy permissive policies. No public bucket.
 CREATE POLICY phase39_storage_scope ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated USING(bucket_id<>'federation-documents' OR public.phase39_staff()) WITH CHECK(bucket_id<>'federation-documents' OR public.phase39_staff());
 CREATE POLICY phase39_storage_anon ON storage.objects AS RESTRICTIVE FOR ALL TO anon USING(bucket_id<>'federation-documents') WITH CHECK(bucket_id<>'federation-documents');
