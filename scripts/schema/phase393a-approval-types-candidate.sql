@@ -699,4 +699,16 @@ BEGIN
  RETURN 'submitted';
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_submit_deferred_territory(uuid,uuid,uuid,uuid,uuid,bigint,text,text,date) FROM PUBLIC,anon,authenticated,service_role;
+
+-- E06.02: protect permanent athlete UUID across affiliation changes.
+-- No historical backfill and no new identity namespace.
+CREATE FUNCTION public.phase393a_athlete_identity_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.id IS DISTINCT FROM OLD.id THEN RAISE EXCEPTION 'Permanent athlete identity cannot be rewritten' USING ERRCODE='23514'; END IF;
+ IF NEW.club_id IS DISTINCT FROM OLD.club_id AND NEW.license_no IS DISTINCT FROM OLD.license_no THEN
+ RAISE EXCEPTION 'Affiliation change cannot rewrite license simultaneously' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_athlete_identity_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_athlete_identity_guard BEFORE UPDATE ON public.athletes FOR EACH ROW EXECUTE FUNCTION public.phase393a_athlete_identity_guard();
 COMMIT;
