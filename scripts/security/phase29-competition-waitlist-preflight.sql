@@ -233,5 +233,126 @@ WHERE n.nspname = 'public'
 GROUP BY p.oid
 ORDER BY p.proname, p.oid::regprocedure::text;
 
+
+ 
+-- 9) Complete ACL inventory, including PUBLIC grants and table owners.
+-- information_schema.role_table_grants can omit PUBLIC; inspect PostgreSQL
+-- ACL arrays directly, then compare with effective privileges for app roles.
+SELECT
+  c.relname AS table_name,
+  CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+       ELSE pg_get_userbyid(acl.grantee) END AS grantee,
+  pg_get_userbyid(acl.grantor) AS grantor,
+  acl.privilege_type,
+  acl.is_grantable
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN LATERAL aclexplode(
+  COALESCE(c.relacl, acldefault('r', c.relowner))
+) AS acl
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+  AND c.relname IN (
+    'athlete_competition_entries',
+    'competition_categories',
+    'competitions',
+    'kyorugi_registrations',
+    'competition_public_entries'
+  )
+ORDER BY c.relname, grantee, acl.privilege_type;
+
+-- Column-level ACLs (including explicit PUBLIC grants).
+SELECT
+  c.relname AS table_name,
+  a.attname AS column_name,
+  CASE WHEN acl.grantee = 0 THEN 'PUBLIC'
+       ELSE pg_get_userbyid(acl.grantee) END AS grantee,
+  pg_get_userbyid(acl.grantor) AS grantor,
+  acl.privilege_type,
+  acl.is_grantable
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_attribute a ON a.attrelid = c.oid
+CROSS JOIN LATERAL aclexplode(a.attacl) AS acl
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p')
+  AND a.attnum > 0
+  AND NOT a.attisdropped
+  AND c.relname IN (
+    'athlete_competition_entries',
+    'competition_categories',
+    'competitions',
+    'kyorugi_registrations',
+    'competition_public_entries'
+  )
+ORDER BY c.relname, a.attname, grantee, acl.privilege_type;
+
+-- Effective table privileges for the standard Supabase API roles.
+-- Rows are returned only for roles that exist in this database.
+SELECT
+  c.relname AS table_name,
+  r.rolname AS role_name,
+  has_table_privilege(r.oid, c.oid, 'SELECT') AS can_select,
+  has_table_privilege(r.oid, c.oid, 'INSERT') AS can_insert,
+  has_table_privilege(r.oid, c.oid, 'UPDATE') AS can_update,
+  has_table_privilege(r.oid, c.oid, 'DELETE') AS can_delete,
+  has_table_privilege(r.oid, c.oid, 'TRUNCATE') AS can_truncate,
+  has_table_privilege(r.oid, c.oid, 'REFERENCES') AS can_reference,
+  has_table_privilege(r.oid, c.oid, 'TRIGGER') AS can_trigger
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN pg_roles r
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p')
+  AND c.relname IN (
+    'athlete_competition_entries',
+    'competition_categories',
+    'competitions',
+    'kyorugi_registrations',
+    'competition_public_entries'
+  )
+  AND r.rolname IN ('anon', 'authenticated', 'service_role', 'postgres')
+ORDER BY c.relname, r.rolname;
+
+-- Effective column privileges. This matters when a table-wide UPDATE is
+-- absent but a role has UPDATE on selected sensitive columns.
+SELECT
+  c.relname AS table_name,
+  a.attname AS column_name,
+  r.rolname AS role_name,
+  has_column_privilege(r.oid, c.oid, a.attnum, 'SELECT') AS can_select,
+  has_column_privilege(r.oid, c.oid, a.attnum, 'INSERT') AS can_insert,
+  has_column_privilege(r.oid, c.oid, a.attnum, 'UPDATE') AS can_update,
+  has_column_privilege(r.oid, c.oid, a.attnum, 'REFERENCES') AS can_reference
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_attribute a ON a.attrelid = c.oid
+CROSS JOIN pg_roles r
+WHERE n.nspname = 'public'
+  AND c.relkind IN ('r', 'p')
+  AND a.attnum > 0
+  AND NOT a.attisdropped
+  AND c.relname IN (
+    'athlete_competition_entries',
+    'competition_categories',
+    'competitions',
+    'kyorugi_registrations',
+    'competition_public_entries'
+  )
+  AND r.rolname IN ('anon', 'authenticated', 'service_role', 'postgres')
+ORDER BY c.relname, a.attnum, r.rolname;
+
+-- Role membership and ownership context for the API roles.
+SELECT
+  member_role.rolname AS member_role,
+  granted_role.rolname AS granted_role,
+  membership.admin_option
+FROM pg_auth_members membership
+JOIN pg_roles member_role ON member_role.oid = membership.member
+JOIN pg_roles granted_role ON granted_role.oid = membership.roleid
+WHERE member_role.rolname IN ('anon', 'authenticated', 'service_role')
+   OR granted_role.rolname IN ('anon', 'authenticated', 'service_role')
+ORDER BY member_role.rolname, granted_role.rolname;
+
 -- Compare the above output with pg_policies. Multiple permissive policies
 -- combine with OR; restrictive policies combine with AND. Review both layers.
