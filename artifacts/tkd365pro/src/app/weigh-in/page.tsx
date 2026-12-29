@@ -109,7 +109,7 @@ export default function WeighInPage() {
 
   // Fetch linked registration entries for the selected competition
   const fetchLinkedEntries = useCallback(async (compId: string) => {
-    if (!compId) return;
+    if (!isAuthorized || !compId) return;
     const { data } = await supabase
       .from('athlete_competition_entries')
       .select(`
@@ -133,9 +133,10 @@ export default function WeighInPage() {
       });
       setLinkedEntries(map);
     }
-  }, []);
+  }, [isAuthorized]);
 
   const fetchData = useCallback(async () => {
+    if (!isAuthorized) return;
     setLoading(true);
     const query = supabase.from('athlete_weigh_ins').select('*').order('created_at', { ascending: false });
     if (selectedComp) query.eq('competition_id', selectedComp);
@@ -143,29 +144,30 @@ export default function WeighInPage() {
     if (error) addToast({ type: 'error', message: error.message });
     else setWeighIns((data as WeighIn[]) || []);
     setLoading(false);
-  }, [selectedComp]);
+  }, [selectedComp, isAuthorized]);
 
   useEffect(() => {
+    if (!isAuthorized) return;
     const fetchComps = async () => {
       const { data } = await supabase.from('competitions').select('id, name, comp_type').order('date_start', { ascending: false });
       if (data) setCompetitions(data as Competition[]);
     };
     fetchComps();
-  }, []);
+  }, [isAuthorized]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  useEffect(() => {
-    if (selectedComp) fetchLinkedEntries(selectedComp);
-  }, [selectedComp, fetchLinkedEntries]);
+  useEffect(() => { if (isAuthorized) fetchData(); }, [fetchData, isAuthorized]);
 
   useEffect(() => {
-    if (!selectedComp) return;
+    if (isAuthorized && selectedComp) fetchLinkedEntries(selectedComp);
+  }, [isAuthorized, selectedComp, fetchLinkedEntries]);
+
+  useEffect(() => {
+    if (!isAuthorized || !selectedComp) return;
     const ch = supabase.channel(`weigh-ins-${selectedComp}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'athlete_weigh_ins' }, fetchData)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [selectedComp]);
+  }, [isAuthorized, selectedComp, fetchData]);
 
   // Get linked registration for a weigh-in record
   const getLinkedEntry = (wi: WeighIn): LinkedEntry | null => {
@@ -531,6 +533,14 @@ export default function WeighInPage() {
   };
 
   const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all bg-white';
+
+  if (guardLoading) {
+    return <div className="min-h-screen bg-slate-50 flex items-center justify-center" role="status">Vérification des autorisations…</div>;
+  }
+
+  if (!isAuthorized) {
+    return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><p className="text-sm text-navy-600" role="alert">Accès réservé au personnel autorisé.</p></div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
