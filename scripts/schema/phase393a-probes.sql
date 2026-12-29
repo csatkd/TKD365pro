@@ -79,6 +79,9 @@ BEGIN
  INSERT INTO public.phase393a_transfer_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'federal','approve',actors[5],'test');
  PERFORM public.phase393a_apply_transfer(req);
  PERFORM public.phase393a_apply_transfer(req);
+ BEGIN UPDATE public.athletes SET id=gen_random_uuid() WHERE id=a; RAISE EXCEPTION 'Permanent UUID rewritten'; EXCEPTION WHEN check_violation THEN NULL; END;
+ BEGIN UPDATE public.athletes SET club_id=c,license_no='P393-REWRITE' WHERE id=a; RAISE EXCEPTION 'Combined license rewrite accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+
  IF NOT EXISTS(SELECT 1 FROM public.athletes WHERE id=a AND club_id=d AND license_no='P393-TA') OR (SELECT count(*) FROM public.phase393a_transfer_effects WHERE request_id=req)<>1 THEN RAISE EXCEPTION 'Transfer effect mismatch'; END IF;
  INSERT INTO public.phase393a_transfer_requests(id,athlete_id,from_club_id,to_club_id,from_ligue_id,to_ligue_id,federation_id,requested_by) VALUES(gen_random_uuid(),a,d,c,m,l,f,actors[6]);
  IF has_function_privilege('authenticated','public.phase393a_apply_transfer(uuid)','EXECUTE') THEN RAISE EXCEPTION 'Direct execution exposed'; END IF;
