@@ -245,6 +245,7 @@ export default function FederationCompetitionRegistrationsPage() {
   const [selectedCompetition, setSelectedCompetition] = useState<Competition | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -330,6 +331,68 @@ export default function FederationCompetitionRegistrationsPage() {
     });
     return () => { cancelled = true; };
   }, [supabase]);
+
+  // ─── Explicit Refresh ──────────────────────────────────────────────────────
+
+  const handleRefresh = async () => {
+    if (refreshing || loading) return;
+    setRefreshing(true);
+    try {
+      const [{ data: compData, error: compError }, { data: entryData, error: entryError }] = await Promise.all([
+        supabase.from('competitions').select('id, name, date_start, city, location, status'),
+        supabase.from('athlete_competition_entries').select('*, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, belt, license_no, club, gender)'),
+      ]);
+
+      if (compError) throw compError;
+      if (entryError) throw entryError;
+
+      const entries = (entryData ?? []) as any[];
+      const mappedCompetitions: Competition[] = (compData ?? []).map((row: any) => ({
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        date_start: String(row.date_start ?? ''),
+        city: row.city ?? undefined,
+        venue: row.location ?? undefined,
+        status: String(row.status ?? ''),
+        total_registered: entries.filter(entry => entry.competition_id === row.id).length,
+      }));
+      const mappedRegistrations: AthleteRegistration[] = entries.map((row: any) => {
+        const athlete = Array.isArray(row.athlete) ? row.athlete[0] : row.athlete;
+        const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
+        return {
+          id: String(row.id),
+          athlete_name: String(athlete?.name ?? ''),
+          athlete_code: String(athlete?.license_no ?? ''),
+          club_name: String(athlete?.club ?? ''),
+          discipline: String(row.competition_type ?? '').toLowerCase().includes('poomsae') ? 'poomsae' : String(row.competition_type ?? '').toLowerCase().includes('cass') ? 'casse' : 'kyorugi',
+          category: String(row.category_name ?? ''),
+          weight_class: row.weight_category ?? undefined,
+          gender: athlete?.gender === 'F' ? 'F' : 'H',
+          age_category: '',
+          registration_status: rawStatus === 'confirmed' || rawStatus === 'approved' ? 'confirmed' : rawStatus === 'cancelled' || rawStatus === 'rejected' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
+          payment_status: normalizePaymentStatus(row.payment_status),
+          payment_amount: Number(row.entry_fee ?? 0),
+          registered_at: String(row.created_at ?? ''),
+          belt_grade: String(athlete?.belt ?? ''),
+          license_no: String(athlete?.license_no ?? ''),
+          notes: row.notes ?? undefined,
+        };
+      });
+
+      setCompetitions(mappedCompetitions);
+      setRegistrations(mappedRegistrations);
+      setSelectedCompetition(current => mappedCompetitions.find(item => item.id === current?.id) ?? mappedCompetitions[0] ?? null);
+      setSelectedIds(new Set());
+      setLoadError(false);
+      addToast('Données rechargées depuis Supabase.', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors du rechargement.";
+      setLoadError(true);
+      addToast(`Actualisation impossible : ${message}`, 'error');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   // Access guard
   const canAccess = permissions.canAccessCompetitionAdmin || permissions.canAccessAthleteManagement;
@@ -624,9 +687,9 @@ export default function FederationCompetitionRegistrationsPage() {
             <p className="text-sm text-gray-500 mt-0.5">Gestion des athlètes inscrits, statuts de paiement et affectations de catégories</p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => addToast('Données actualisées', 'success')} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-              <RefreshCw size={14} />
-              Actualiser
+            <button onClick={handleRefresh} disabled={refreshing || loading} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              {refreshing ? 'Actualisation…' : 'Actualiser'}
             </button>
             <button className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
               <Download size={14} />
