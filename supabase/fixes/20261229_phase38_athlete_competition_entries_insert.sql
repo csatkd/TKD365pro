@@ -98,6 +98,9 @@ EXECUTE FUNCTION private.guard_athlete_competition_entry_insert();
 
 -- Keep the existing athlete ownership rules, but do not let the legacy
 -- is_staff_user() shortcut (which includes is_admin=true) authorize INSERT.
+-- Anonymous sessions have no valid submitter identity and cannot create entries.
+REVOKE INSERT ON public.athlete_competition_entries FROM anon;
+
 DROP POLICY IF EXISTS athlete_entries_insert_scoped
   ON public.athlete_competition_entries;
 CREATE POLICY athlete_entries_insert_scoped
