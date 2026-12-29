@@ -46,7 +46,7 @@ CREATE POLICY auth_all_weigh_ins ON public.athlete_weigh_ins
 
 -- Run the exact committed migration with a postgres-like owner.
 SET ROLE postgres;
-\\ir ../../supabase/fixes/20261229_phase40a_weigh_in_rls.sql
+\ir ../../supabase/fixes/20261229_phase40a_weigh_in_rls.sql
 RESET ROLE;
 
 -- The migration must install a restrictive policy and a helper callable only
@@ -105,7 +105,7 @@ BEGIN
     PERFORM set_config('request.jwt.claim.sub',coalesce(identity_uuid::text,''),true);
     expected := who IN ('federation','league','master','super');
 
-    IF (SELECT count(*) FROM public.athlete_weigh_ins) <> CASE WHEN expected THEN 2 ELSE 0 END
+    IF (SELECT count(*) FROM public.athlete_weigh_ins) <> (CASE WHEN expected THEN 2 ELSE 0 END)
       THEN RAISE EXCEPTION 'Actual migration SELECT matrix failed for %',who; END IF;
 
     inserted := true;
@@ -118,12 +118,12 @@ BEGIN
 
     UPDATE public.athlete_weigh_ins SET weight=weight+1 WHERE id=1;
     GET DIAGNOSTICS affected=ROW_COUNT;
-    IF affected <> CASE WHEN expected THEN 1 ELSE 0 END
+    IF affected <> (CASE WHEN expected THEN 1 ELSE 0 END)
       THEN RAISE EXCEPTION 'Actual migration UPDATE matrix failed for %',who; END IF;
 
     DELETE FROM public.athlete_weigh_ins WHERE id=2;
     GET DIAGNOSTICS affected=ROW_COUNT;
-    IF affected <> CASE WHEN expected THEN 1 ELSE 0 END
+    IF affected <> (CASE WHEN expected THEN 1 ELSE 0 END)
       THEN RAISE EXCEPTION 'Actual migration DELETE matrix failed for %',who; END IF;
 
     IF expected THEN
