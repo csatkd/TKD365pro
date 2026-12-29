@@ -173,6 +173,9 @@ BEGIN
     IF rejected <> (actor NOT IN ('federal-b','club-b1-admin')) THEN
       RAISE EXCEPTION 'Record cross-tenant insert expectation failed for %',actor;
     END IF;
+    -- Each identity is an independent test case; do not leak successful
+    -- fixture writes into the next identity's visibility assertions.
+    DELETE FROM phase26.club_records WHERE id=100+length(actor);
 
     rejected := false;
     BEGIN
@@ -182,6 +185,7 @@ BEGIN
     IF rejected <> (actor <> 'club-b1-admin') THEN
       RAISE EXCEPTION 'Finance cross-tenant insert expectation failed for %',actor;
     END IF;
+    DELETE FROM phase26.finance_records WHERE id=200+length(actor);
 
   END LOOP;
 END $$;
@@ -189,8 +193,8 @@ RESET ROLE;
 
 DO $$
 BEGIN
-  IF (SELECT count(*) FROM phase26.club_records) <> 5
-    OR (SELECT count(*) FROM phase26.finance_records) <> 4
+  IF (SELECT count(*) FROM phase26.club_records) <> 3
+    OR (SELECT count(*) FROM phase26.finance_records) <> 3
     THEN RAISE EXCEPTION 'Fixture unexpectedly changed tenant row inventory'; END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='phase26'
     AND tablename='club_records' AND policyname='tenant_records_read' AND permissive='RESTRICTIVE')
