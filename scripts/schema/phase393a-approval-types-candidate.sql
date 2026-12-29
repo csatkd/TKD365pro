@@ -190,4 +190,38 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_history_immutable() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_history_immutable BEFORE UPDATE OR DELETE ON public.phase393a_affiliation_history FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+
+-- A05.02.02: isolated transfer request ledger; no approval or application grants.
+CREATE TABLE public.phase393a_transfer_requests (
+ id uuid PRIMARY KEY,
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ from_club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ to_club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ from_ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ to_ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(from_club_id<>to_club_id)
+);
+ALTER TABLE public.phase393a_transfer_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_transfer_requests FROM PUBLIC,anon,authenticated,service_role;
+CREATE UNIQUE INDEX phase393a_one_transfer_request ON public.phase393a_transfer_requests(athlete_id);
+CREATE FUNCTION public.phase393a_transfer_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.athletes a JOIN public.clubs c ON c.id=a.club_id
+ JOIN public.clubs d ON d.id=NEW.to_club_id
+ JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=d.ligue_id
+ JOIN public.federations f ON f.id=l.federation_id
+ WHERE a.id=NEW.athlete_id AND c.id=NEW.from_club_id AND l.id=NEW.from_ligue_id AND m.id=NEW.to_ligue_id
+ AND f.id=NEW.federation_id AND m.federation_id=f.id AND f.is_active IS TRUE
+ AND a.status::text='actif' AND c.status::text='actif' AND d.status::text='actif' AND l.status::text='actif' AND m.status::text='actif'
+ FOR SHARE OF a,c,d,l,m,f;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Invalid transfer jurisdiction' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_transfer_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_transfer_guard BEFORE INSERT ON public.phase393a_transfer_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_transfer_guard();
+CREATE TRIGGER phase393a_transfer_immutable BEFORE UPDATE OR DELETE ON public.phase393a_transfer_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
 COMMIT;
