@@ -325,8 +325,8 @@ export default function CompetitionEntryPage() {
         category_name: form.category_name || null,
         medical_cert_valid: form.medical_cert_valid,
         licence_valid: form.licence_valid,
-        entry_status: 'pending',
-        payment_status: form.payment_method === 'Espèces' ? 'pending_verification' : 'unpaid',
+        // entry_status/payment_status are database-owned defaults. The anon
+        // role intentionally has no INSERT privilege on these workflow fields.
         entry_fee: entryFee,
         notes: form.notes || null,
         submitter_email: form.submitter_email,
