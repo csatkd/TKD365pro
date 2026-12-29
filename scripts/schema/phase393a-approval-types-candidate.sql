@@ -1048,4 +1048,38 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_license_issuance_authorization_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_issuance_authorization_guard BEFORE INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_issuance_authorization_guard();
+
+-- F28: final immutable closure, including entirely rejected consolidations.
+CREATE TABLE public.phase393a_license_federal_closures (
+ consolidation_id uuid PRIMARY KEY REFERENCES public.phase393a_license_federal_receipts(consolidation_id) ON DELETE RESTRICT,
+ closed_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ closed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ approved_count bigint NOT NULL CHECK(approved_count>=0),
+ rejected_count bigint NOT NULL CHECK(rejected_count>=0),
+ decisions_sha256 text NOT NULL CHECK(decisions_sha256 ~ '^[0-9a-f]{64}$')
+);
+ALTER TABLE public.phase393a_license_federal_closures ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_federal_closures FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_federal_closure_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_federal_closures FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_license_closure_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' SET TimeZone='UTC' AS $$
+DECLARE c public.phase393a_license_consolidations; n bigint; yes_count bigint; expected bigint; digest text;
+BEGIN
+ SELECT * INTO c FROM public.phase393a_license_consolidations WHERE id=NEW.consolidation_id FOR UPDATE;
+ IF NOT FOUND OR NEW.closed_by IS DISTINCT FROM auth.uid() OR NOT public.phase393a_license_federal_actor(c.federation_id) THEN RAISE EXCEPTION 'Federal closure authority denied' USING ERRCODE='42501'; END IF;
+ SELECT count(*) INTO expected FROM public.phase393a_license_consolidation_items i JOIN public.phase393a_license_league_decisions d ON d.batch_id=i.batch_id WHERE i.consolidation_id=c.id AND d.decision='approved';
+ SELECT count(*),count(*) FILTER(WHERE d.decision='approved'),pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_federal_closure_v1',c.id,c.manifest_sha256,NEW.closed_by,jsonb_agg(jsonb_build_array(d.request_id,d.decision,d.reason,d.decided_by,d.decided_at) ORDER BY d.request_id))::text,'UTF8')),'hex') INTO n,yes_count,digest FROM public.phase393a_license_federal_decisions d WHERE d.consolidation_id=c.id AND EXISTS(SELECT 1 FROM public.phase393a_license_consolidation_items i JOIN public.phase393a_license_league_decisions l ON l.batch_id=i.batch_id WHERE i.consolidation_id=c.id AND l.request_id=d.request_id AND l.decision='approved');
+ IF expected<>c.approved_count OR n<>expected OR n=0 OR n<>(SELECT count(*) FROM public.phase393a_license_federal_decisions WHERE consolidation_id=c.id) THEN RAISE EXCEPTION 'Federal decisions incomplete or inconsistent' USING ERRCODE='23514'; END IF;
+ NEW.approved_count:=yes_count; NEW.rejected_count:=n-yes_count; NEW.decisions_sha256:=digest; NEW.closed_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_closure_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_federal_closure_guard BEFORE INSERT ON public.phase393a_license_federal_closures FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_closure_guard();
+CREATE VIEW public.phase393a_license_authorized_registry WITH (security_invoker=true) AS
+ SELECT d.request_id,d.consolidation_id,r.athlete_id,r.season_id,r.club_id,r.ligue_id,r.federation_id,d.decided_by,d.decided_at,c.closed_at,c.decisions_sha256
+ FROM public.phase393a_license_federal_decisions d JOIN public.phase393a_license_federal_closures c ON c.consolidation_id=d.consolidation_id JOIN public.phase393a_license_requests r ON r.id=d.request_id WHERE d.decision='approved';
+REVOKE ALL ON public.phase393a_license_authorized_registry FROM PUBLIC,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION public.phase393a_license_issuance_authorization_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_authorized_registry r WHERE r.request_id=NEW.authorized_request_id AND r.athlete_id=NEW.athlete_id AND r.season_id=NEW.season_id AND r.club_id=NEW.club_id AND r.ligue_id=NEW.ligue_id AND r.federation_id=NEW.federation_id) THEN RAISE EXCEPTION 'Closed federal approval required for issuance' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
 COMMIT;
