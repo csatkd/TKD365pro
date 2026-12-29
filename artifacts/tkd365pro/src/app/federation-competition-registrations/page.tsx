@@ -293,7 +293,6 @@ export default function FederationCompetitionRegistrationsPage() {
       const mappedRegistrations: AthleteRegistration[] = entries.map((row: any) => {
         const athlete = Array.isArray(row.athlete) ? row.athlete[0] : row.athlete;
         const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
-        const rawPayment = String(row.payment_status ?? 'en_attente').toLowerCase();
         return {
           id: String(row.id),
           athlete_name: String(athlete?.name ?? ''),
@@ -456,7 +455,6 @@ export default function FederationCompetitionRegistrationsPage() {
                 const row = refreshed.find((item: any) => String(item.id) === reg.id);
                 if (!row) return reg;
                 const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
-                const rawPayment = String(row.payment_status ?? 'unpaid').toLowerCase();
                 return {
                   ...reg,
                   registration_status: rawStatus === 'approved' || rawStatus === 'confirmed' ? 'confirmed' : rawStatus === 'rejected' || rawStatus === 'cancelled' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
