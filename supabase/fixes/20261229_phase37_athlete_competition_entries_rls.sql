@@ -88,6 +88,20 @@ FOR EACH ROW
 EXECUTE FUNCTION private.guard_athlete_competition_entry_update();
 REVOKE ALL ON FUNCTION private.guard_athlete_competition_entry_update() FROM PUBLIC, anon, authenticated;
 
+-- Ensure a submitter can see their own row even if athlete-read
+-- relationships later change; UPDATE visibility depends on SELECT visibility.
+DROP POLICY IF EXISTS athlete_entries_select_scoped
+  ON public.athlete_competition_entries;
+CREATE POLICY athlete_entries_select_scoped
+ON public.athlete_competition_entries
+FOR SELECT
+TO authenticated
+USING (
+  is_staff_user()
+  OR ap_can_read_athlete(athlete_id)
+  OR submitted_by_user_id = (SELECT auth.uid())
+);
+
 DROP POLICY IF EXISTS athlete_entries_update_scoped
   ON public.athlete_competition_entries;
 CREATE POLICY athlete_entries_update_scoped
