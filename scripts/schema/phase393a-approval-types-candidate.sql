@@ -877,4 +877,55 @@ BEGIN
  RETURN p_id;
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_submit_license_batch(uuid,uuid,uuid,uuid,uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+
+-- E06.03.05-E: immutable league receipt and independent manifest verification.
+CREATE TABLE public.phase393a_license_batch_receipts (
+ batch_id uuid PRIMARY KEY REFERENCES public.phase393a_license_batches(id) ON DELETE RESTRICT,
+ received_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ manifest_sha256 text NOT NULL CHECK(manifest_sha256 ~ '^[0-9a-f]{64}$')
+);
+ALTER TABLE public.phase393a_license_batch_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_batch_receipts FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_batch_receipt_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_batch_receipts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_receive_license_batch() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE b public.phase393a_license_batches; digest text; n integer;
+BEGIN
+ SELECT * INTO b FROM public.phase393a_license_batches WHERE id=NEW.batch_id FOR UPDATE;
+ IF NOT FOUND OR NEW.received_by IS DISTINCT FROM auth.uid() OR NOT EXISTS(
+ SELECT 1 FROM public.user_profiles u JOIN public.ligues l ON l.id=b.ligue_id JOIN public.clubs c ON c.id=b.club_id JOIN public.federations f ON f.id=b.federation_id
+ WHERE u.id=NEW.received_by AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=l.id::text AND l.federation_id=f.id AND c.ligue_id=l.id AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE
+ ) THEN RAISE EXCEPTION 'League receipt authority denied' USING ERRCODE='42501'; END IF;
+ SELECT count(*),pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_batch_v1',b.id,b.season_id,b.club_id,b.ligue_id,b.federation_id,b.submitted_by,jsonb_agg(jsonb_build_array(r.id,r.evidence_sha256) ORDER BY r.id))::text,'UTF8')),'hex') INTO n,digest
+ FROM public.phase393a_license_batch_items i JOIN public.phase393a_license_requests r ON r.id=i.request_id
+ WHERE i.batch_id=b.id AND r.season_id=b.season_id AND r.club_id=b.club_id AND r.ligue_id=b.ligue_id AND r.federation_id=b.federation_id;
+ IF n<>b.request_count OR n<>(SELECT count(*) FROM public.phase393a_license_batch_items WHERE batch_id=b.id) OR digest IS DISTINCT FROM b.manifest_sha256 THEN RAISE EXCEPTION 'Batch manifest mismatch' USING ERRCODE='23514'; END IF;
+ NEW.manifest_sha256:=digest; NEW.received_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_receive_license_batch() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_batch_receipt_guard BEFORE INSERT ON public.phase393a_license_batch_receipts FOR EACH ROW EXECUTE FUNCTION public.phase393a_receive_license_batch();
+CREATE TABLE public.phase393a_license_league_decisions (
+ batch_id uuid NOT NULL REFERENCES public.phase393a_license_batch_receipts(batch_id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL,
+ decided_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ decision text NOT NULL CHECK(decision IN ('approved','rejected')),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(batch_id,request_id),
+ FOREIGN KEY(batch_id,request_id) REFERENCES public.phase393a_license_batch_items(batch_id,request_id) ON DELETE RESTRICT
+);
+ALTER TABLE public.phase393a_license_league_decisions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_league_decisions FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_league_decision_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_league_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_license_league_decision_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.phase393a_license_batches b JOIN public.user_profiles u ON u.id=NEW.decided_by JOIN public.ligues l ON l.id=b.ligue_id JOIN public.clubs c ON c.id=b.club_id JOIN public.federations f ON f.id=b.federation_id
+ WHERE b.id=NEW.batch_id AND NEW.decided_by=auth.uid() AND NEW.decided_by<>b.submitted_by AND u.role::text='ligue' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=l.id::text AND l.federation_id=f.id AND c.ligue_id=l.id AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE FOR UPDATE OF b;
+ IF NOT FOUND THEN RAISE EXCEPTION 'League decision authority denied' USING ERRCODE='42501'; END IF;
+ IF NEW.decision='approved' AND NOT EXISTS(SELECT 1 FROM public.phase393a_license_requests r JOIN public.athletes a ON a.id=r.athlete_id JOIN public.phase393a_license_seasons s ON s.id=r.season_id WHERE r.id=NEW.request_id AND a.club_id=r.club_id AND a.status::text='actif' AND CURRENT_DATE<=s.ends_on AND NOT EXISTS(SELECT 1 FROM public.phase393a_season_licenses x WHERE x.athlete_id=r.athlete_id AND x.season_id=r.season_id)) THEN RAISE EXCEPTION 'Request no longer eligible' USING ERRCODE='23514'; END IF;
+ NEW.decided_at:=clock_timestamp(); RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_league_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_league_decision_guard BEFORE INSERT ON public.phase393a_license_league_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_league_decision_guard();
 COMMIT;
