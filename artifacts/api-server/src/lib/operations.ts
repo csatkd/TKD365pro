@@ -6,6 +6,7 @@ export type TrafficGroup = typeof trafficGroups[number];
 export function trafficGroup(url: string): TrafficGroup {
   const path=url.split('?')[0].toLowerCase();
   if(/^\/api\/auth(?:\/|$)|^\/api\/staff\/(?:send-verification|confirm-verification)(?:\/|$)/.test(path))return 'auth';
+  if(path==='/api/public/verify-document')return 'documents';
   if(/^\/api\/documents(?:\/|$)/.test(path))return 'documents';
   if(/^\/api\/(?:pss|bracket)(?:\/|$)|^\/api\/competition\/(?:score-|auto-advance-bracket)/.test(path))return 'scores';
   if(/^\/api\/competition(?:\/|$)/.test(path))return 'competition';

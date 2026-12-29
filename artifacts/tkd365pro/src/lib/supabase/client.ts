@@ -162,10 +162,16 @@ function patchFetch() {
   (window as any).__sb_patched__ = true;
   const orig = window.fetch.bind(window);
   window.fetch = (input, init) => {
-    const token = getToken();
     const url = typeof input === 'string' ? input
       : input instanceof URL ? input.href
       : (input as Request).url;
+    const target=new URL(url,window.location.origin);
+    if(target.origin===window.location.origin&&target.pathname==='/api/public/verify-document'){
+      const headers=new Headers(init?.headers??(input instanceof Request?input.headers:undefined));
+      for(const key of ['authorization','x-sb-token','cookie'])headers.delete(key);
+      return orig(input,{...init,headers,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
+    }
+    const token = getToken();
     if (token && (url.startsWith('/') || url.startsWith(window.location.origin))) {
       init = { ...(init || {}), headers: { ...(init?.headers || {}), 'x-sb-token': token } };
     }

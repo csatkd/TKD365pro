@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'wouter';
 import { ShieldCheck, FileCheck2, QrCode, BadgeCheck, AlertTriangle } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { documentKinds, parseVerificationFragment, validatePublicDocumentReceipt, verificationArgs, type Category, type PublicDocumentReceipt, type VerificationInput } from '@/lib/publicDocumentVerification';
 
 const periodLabels={not_started:'Période indiquée non commencée',within_dates:'Dans les dates indiquées',elapsed:'Période indiquée terminée'};
@@ -37,9 +36,10 @@ export default function PublicDocumentPortal({initialCategory='document'}:{initi
   const controller=new AbortController();abort.current=controller;
   const timer=window.setTimeout(()=>controller.abort(),15000);
   try{
-   const {data,error:rpcError}=await createClient().rpc('phase393a_g32_verify_document',args).abortSignal(controller.signal);
+   const response=await fetch('/api/public/verify-document',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(args),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
+   const data=await response.json();
    if(id!==request.current)return;
-   if(rpcError||!navigator.onLine)throw Error('Unavailable');
+   if((!response.ok&&response.status!==429)||!navigator.onLine)throw Error('Unavailable');
    setResult(validatePublicDocumentReceipt(data));
   }catch{if(id===request.current)setError('Vérification indisponible. Réessayez en ligne.');}
   finally{window.clearTimeout(timer);if(id===request.current){inFlight.current=false;setBusy(false);abort.current=null;}}

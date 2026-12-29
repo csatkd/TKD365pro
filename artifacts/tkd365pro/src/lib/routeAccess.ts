@@ -122,6 +122,7 @@ export const PROTECTED_ROUTES = [
   '/admin-email-templates',
   '/admin-data-populator',
   '/super-admin-hub',
+  '/super-admin-public-verification',
   '/super-admin-roles',
   '/super-admin-staff',
   '/super-admin-users',

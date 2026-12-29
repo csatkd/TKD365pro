@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'wouter';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -820,6 +821,7 @@ export default function SuperAdminHubPage() {
           </div>
         </div>
 
+        <Link href="/super-admin-public-verification" className="mb-5 inline-flex rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold">Supervision nationale du portail de vérification</Link>
         {/* KPI Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
           {[

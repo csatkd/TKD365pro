@@ -49,9 +49,9 @@ test('only sealed license entries from the already-authorized passport are usabl
  assert.deepEqual(extractLicenseProofs(null),[]);
  for(const p of ['components/GradePassport.tsx','components/PassportTrust.tsx','app/institutional-registry/page.tsx'])assert.match(read('artifacts/tkd365pro/src/'+p),/publicVerificationUrl\(/);
 });
-test('portal is online-only, clears URI fragments, uses only the unified RPC and excludes GA',()=>{
+test('portal is online-only, clears URI fragments, uses only the G33 public gateway and excludes GA',()=>{
  const page=read('artifacts/tkd365pro/src/components/PublicDocumentPortal.tsx');
- assert.match(page,/navigator\.onLine===false/);assert.match(page,/history\.replaceState/);assert.match(page,/phase393a_g32_verify_document/);
+ assert.match(page,/navigator\.onLine===false/);assert.match(page,/history\.replaceState/);assert.match(page,/\/api\/public\/verify-document/);assert.doesNotMatch(page,/\.rpc\(/);
  assert.match(page,/addEventListener\('offline'/);assert.match(page,/AbortController/);
  assert.doesNotMatch(page,/localStorage|sessionStorage|phase391_check|phase39_check|phase393a_public_license_check/);
  const analytics=read('artifacts/tkd365pro/src/components/GoogleAnalytics.tsx');

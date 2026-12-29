@@ -498,6 +498,30 @@ try{
  save('phase393a-g32-contract-ledger.json',{revision,...lG32});
  save('phase393a-g32-public-verification.json',{revision,scope:'rollback-only synthetic public verification',productionAccess:0,publication:'blocked',tableCount:mG32.tableCount,rlsTables:mG32.rls,columns:mG32.columns,current:lG32.current,critical:lG32.critical,anonymousLicense:'passed',grade:'passed',competitionDocument:'passed',receiptIntegrity:'passed',legacyBypass:'blocked',sharedQuota:'passed',gatewayRateLimit:'not-qualified'});
  console.log('PHASE393A_G32_PROBES_PASSED');
+ stage='phase393a-g33-candidate';
+ query(fixture('./phase393a-g33-public-gateway-candidate.sql'));
+ stage='phase393a-g33-boundary';
+ const alignG33=async()=>{const seconds=Number(query("SELECT extract(second FROM clock_timestamp())::int;"));if(seconds>=54)await new Promise(resolve=>setTimeout(resolve,(61-seconds)*1000));};
+ await alignG33();
+ if(query(fixture('./phase393a-g33-boundary-probes.sql'))!=='PHASE393A_G33_BOUNDARY_PASSED')throw Error('G33 roles, quotas, archives or supervision failed');
+ stage='phase393a-g33-license';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g33-license-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G33_LICENSE_PASSED';"))!=='PHASE393A_G33_LICENSE_PASSED')throw Error('G33 historical verification regression');
+ for(const t of ['phase393a_g33_service_windows','phase393a_g33_source_windows','phase393a_g33_archives','phase393a_public_verification_receipts','phase393a_public_verification_quota'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G33 synthetic rows not rolled back');
+ stage='phase393a-g33-source-concurrency';
+ await alignG33();
+ const g33Bucket=query("INSERT INTO public.phase393a_g33_service_windows(bucket,admitted,unmatched) VALUES(date_trunc('minute',clock_timestamp()),7,7) RETURNING bucket::text;");
+ query("INSERT INTO public.phase393a_g33_source_windows(bucket,source_key,attempts,misses) VALUES('"+g33Bucket+"',repeat('a',64),7,7); INSERT INTO public.phase393a_public_verification_quota(bucket,attempts) VALUES('"+g33Bucket+"',7);");
+ const g33Call=()=>concurrentSql("BEGIN; SET LOCAL ROLE tkd365_g33_gateway; SET LOCAL lock_timeout='5s'; SELECT public.phase393a_g33_verify(repeat('a',64),'document',gen_random_uuid(),repeat('0',64),NULL)->>'status'; SELECT pg_sleep(0.5); COMMIT;");
+ const g33Race=await Promise.all([g33Call(),g33Call()]);
+ if(g33Race.some(x=>x.status!==0)||g33Race.filter(x=>x.out==='unavailable').length!==1||g33Race.filter(x=>x.out==='busy').length!==1||query("SELECT attempts||':'||misses||':'||limited FROM public.phase393a_g33_source_windows WHERE bucket='"+g33Bucket+"';")!=='8:8:true')throw Error('G33 concurrent source boundary failed');
+ query("DELETE FROM public.phase393a_g33_source_windows WHERE bucket='"+g33Bucket+"'; DELETE FROM public.phase393a_g33_service_windows WHERE bucket='"+g33Bucket+"'; DELETE FROM public.phase393a_public_verification_quota WHERE bucket='"+g33Bucket+"';");
+ stage='phase393a-g33-contracts';
+ const mG33=readMetadata(),lG33=criticalLedger(staticContracts,mG32,mG33,catalog);
+ if(mG33.rls!==mG33.tableCount||mG33.tableCount!==mG32.tableCount+3||lG33.critical.remaining!==0||lG33.critical.newlyVisibleColumns!==0)throw Error('G33 contract regression');
+ save('phase393a-g33-public-gateway.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic fixture',tableCount:mG33.tableCount,rlsTables:mG33.rls,dedicatedRoles:'passed',sharedSourceQuota:'passed',archiveIntegrity:'passed',supervision:'passed',historicalLicense:'passed',highAvailability:'not-qualified'});
+ save('phase393a-g33-contract-ledger.json',{revision,...lG33});
+ console.log('PHASE393A_G33_PROBES_PASSED');
+
 
 
  // Race two fully approved corrections targeting the same normalized number.
