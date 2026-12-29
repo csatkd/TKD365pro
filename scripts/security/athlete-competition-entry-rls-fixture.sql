@@ -84,7 +84,7 @@ BEGIN
   PERFORM set_config('fixture.identity',actor,true);
   UPDATE athlete_entry_fixture.entries SET notes='ordinary edit' WHERE id=idx;
   GET DIAGNOSTICS changed=ROW_COUNT;
-  IF changed <> CASE WHEN actor IN ('federation','ligue','super','owner') THEN 1 ELSE 0 END
+  IF changed <> (CASE WHEN actor IN ('federation','ligue','super','owner') THEN 1 ELSE 0 END)
    THEN RAISE EXCEPTION 'Pending owner/staff UPDATE boundary failed for %',actor; END IF;
 
   failed:=false;
@@ -101,7 +101,7 @@ BEGIN
 
   DELETE FROM athlete_entry_fixture.entries WHERE id=idx;
   GET DIAGNOSTICS deleted=ROW_COUNT;
-  IF deleted <> CASE WHEN actor IN ('federation','ligue','super','owner') THEN 1 ELSE 0 END
+  IF deleted <> (CASE WHEN actor IN ('federation','ligue','super','owner') THEN 1 ELSE 0 END)
    THEN RAISE EXCEPTION 'DELETE boundary failed for %',actor; END IF;
  END LOOP;
 
