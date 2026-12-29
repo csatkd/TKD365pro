@@ -642,4 +642,35 @@ CREATE FUNCTION public.phase393a_check_operation_epoch(p_epoch bigint,p_club uui
  ),false);
 $$;
 REVOKE ALL ON FUNCTION public.phase393a_check_operation_epoch(bigint,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- E05.3.06: closed, actor-bound receipt for deferred operation admission.
+-- Admission is NOT business execution. A future dispatcher must recheck in its transaction.
+CREATE TABLE public.phase393a_deferred_admissions (
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ operation_id uuid NOT NULL,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ observed_epoch bigint NOT NULL CHECK(observed_epoch>=0),
+ payload_sha256 text NOT NULL CHECK(payload_sha256 ~ '^[0-9a-f]{64}$'),
+ admitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(actor_id,operation_id)
+);
+ALTER TABLE public.phase393a_deferred_admissions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_deferred_admissions FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_deferred_admission_immutable BEFORE UPDATE OR DELETE ON public.phase393a_deferred_admissions FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_admit_deferred(p_operation uuid,p_club uuid,p_ligue uuid,p_epoch bigint,p_digest text) RETURNS text LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE actor uuid:=auth.uid(); prior public.phase393a_deferred_admissions%ROWTYPE;
+BEGIN
+ IF actor IS NULL OR p_operation IS NULL OR p_epoch IS NULL OR p_epoch<0 OR p_digest IS NULL OR p_digest !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid deferred operation' USING ERRCODE='22023'; END IF;
+ PERFORM 1 FROM public.clubs WHERE id=p_club FOR SHARE;
+ PERFORM 1 FROM public.user_profiles WHERE id=actor FOR UPDATE;
+ IF NOT public.phase393a_check_operation_epoch(p_epoch,p_club,p_ligue) THEN RAISE EXCEPTION 'Deferred authorization stale or denied' USING ERRCODE='42501'; END IF;
+ INSERT INTO public.phase393a_deferred_admissions(actor_id,operation_id,club_id,ligue_id,observed_epoch,payload_sha256)
+ VALUES(actor,p_operation,p_club,p_ligue,p_epoch,p_digest) ON CONFLICT(actor_id,operation_id) DO NOTHING;
+ IF FOUND THEN RETURN 'admitted'; END IF;
+ SELECT * INTO STRICT prior FROM public.phase393a_deferred_admissions WHERE actor_id=actor AND operation_id=p_operation;
+ IF ROW(prior.club_id,prior.ligue_id,prior.observed_epoch,prior.payload_sha256) IS DISTINCT FROM ROW(p_club,p_ligue,p_epoch,p_digest) THEN RAISE EXCEPTION 'Deferred operation identifier conflict' USING ERRCODE='23505'; END IF;
+ RETURN 'duplicate';
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_admit_deferred(uuid,uuid,uuid,bigint,text) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
