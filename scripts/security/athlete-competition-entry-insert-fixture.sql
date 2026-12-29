@@ -14,7 +14,7 @@ INSERT INTO athlete_entry_insert_fixture.profiles VALUES
   ('federation','federation',true,false,false),
   ('league','ligue',true,false,false),
   ('super','athlete',true,true,false),
-  ('admin-only','admin',true,false,true),
+  ('admin-only','athlete',true,false,true),
   ('club-owner','club',true,false,false),
   ('coach-owner','coach',true,false,false),
   ('other-club','club',true,false,false),
@@ -264,6 +264,13 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
     IF NOT denied THEN RAISE EXCEPTION 'Unauthorized INSERT unexpectedly allowed (%).',inserted_id; END IF;
   END LOOP;
+
+  -- Anonymous sessions have no table INSERT privilege and no submitter identity.
+  denied:=false;
+  BEGIN
+    INSERT INTO athlete_entry_insert_fixture.entries(athlete_id) VALUES(100);
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'Anonymous INSERT unexpectedly allowed'; END IF;
 
   -- Active Federation/Ligue/Super-admin may create staff-managed rows.
   FOREACH staff_actor IN ARRAY ARRAY['federation','league','super'] LOOP
