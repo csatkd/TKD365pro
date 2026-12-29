@@ -91,3 +91,24 @@ Cela ne suffit pas à calculer sans ambiguïté « sa fédération et tous ses d
 5. Ne préparer la migration corrective qu'après validation de ces deux décisions de modèle et de périmètre.
 
 Aucune migration de production n'est autorisée par ce document.
+
+## Décision utilisateur — personnel financier Club (option B)
+
+Décision confirmée : conserver le rôle applicatif existant `club` et attribuer les droits financiers séparément, au moyen d'une permission persistée et vérifiée côté serveur. Aucun nouveau rôle applicatif `club_finance` ne doit être créé.
+
+### Garde-fous obligatoires pour cette permission
+
+- Elle doit être attribuée/révoquée par une fonction ou un acteur explicitement autorisé, jamais par l'utilisateur lui-même.
+- Elle doit être liée à un `club_id` déterminé côté serveur ; un bénéficiaire ne peut ni choisir ni modifier son périmètre.
+- Elle doit être ignorée pour tout compte inactif/suspendu et tout rôle autre que `club`.
+- Elle doit être vérifiée dans les fonctions SQL utilisées par les policies RLS, pas seulement dans l'interface.
+- Elle ne donne que les droits financiers sur les quatre tables ciblées ; elle n'accorde aucun droit de gestion des inscriptions, des membres ou des autres données du club.
+- Les administrateurs Club conservent leurs droits financiers CRUD sur leur club conformément à la matrice. Le personnel financier autorisé reçoit les mêmes droits CRUD, limités au même club.
+
+### État du code existant et choix d'implémentation
+
+Le code protège déjà les champs `user_profiles.permission_overrides` et `role_config` contre les modifications directes par l'utilisateur lui-même dans le trigger `guard_user_profile_security_fields`. Toutefois, l'existence de ces champs ne prouve pas qu'ils soient une source d'autorisation RLS fiable : aucun usage SQL de ces valeurs dans `ap_can_manage_club_row` n'a été établi dans l'audit actuel.
+
+La Phase 26C doit donc d'abord examiner le schéma et les politiques des tables d'override existantes (`user_permission_overrides`, `user_access_overrides`) et leur modèle d'administration. Si elles permettent une attribution explicite, scellée au club et auditable, les réutiliser ; sinon, préparer une table d'affectation dédiée avec historique d'attribution/révocation. Ne pas interpréter un booléen frontend `canViewFinancials` comme une autorisation SQL.
+
+La décision B règle le modèle de permission du personnel financier ; elle ne résout pas encore le lien canonique Fédération → Ligue → Club. La lecture Fédération limitée à son périmètre reste bloquée tant que ce rattachement n'est pas déterminé.
