@@ -143,45 +143,31 @@ WHERE n.nspname = 'public'
   )
 ORDER BY p.proname, p.oid::regprocedure::text;
 
--- 6) Existing status distribution, only for status columns that actually
--- exist. Dynamic SQL avoids referencing a missing column and returns counts
--- without exposing athlete names, contact details, or documents.
-DO $preflight$
-DECLARE
-  item record;
-  status_column text;
-BEGIN
-  FOR item IN
-    SELECT * FROM (VALUES
-      ('athlete_competition_entries', 'entry_status'),
-      ('athlete_competition_entries', 'admin_approval_status'),
-      ('kyorugi_registrations', 'registration_status'),
-      ('competition_public_entries', 'status'),
-      ('competition_public_entries', 'entry_status')
-    ) AS candidates(table_name, column_name)
-  LOOP
-    IF EXISTS (
-      SELECT 1
-      FROM information_schema.columns c
-      WHERE c.table_schema = 'public'
-        AND c.table_name = item.table_name
-        AND c.column_name = item.column_name
-    ) THEN
-      status_column := quote_ident(item.column_name);
-      RAISE NOTICE 'Status counts for %.%:', item.table_name, item.column_name;
-      EXECUTE format(
-        'SELECT %L AS table_name, %L AS column_name, %I::text AS status, count(*) AS row_count FROM public.%I GROUP BY %I ORDER BY %I',
-        item.table_name,
-        item.column_name,
-        item.column_name,
-        item.table_name,
-        item.column_name,
-        item.column_name
-      );
-    END IF;
-  END LOOP;
-END
-$preflight$;
+-- 6) Status-related columns and their native types. The preceding constraint
+-- inventory shows CHECK/ENUM restrictions; compare these with the values
+-- observed in the application before introducing any new status transition.
+SELECT
+  table_name,
+  column_name,
+  data_type,
+  udt_name,
+  is_nullable,
+  column_default
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND (
+    (table_name = 'athlete_competition_entries'
+      AND column_name IN ('entry_status', 'admin_approval_status', 'payment_status', 'created_at', 'category_id', 'competition_id'))
+    OR (table_name = 'competition_categories'
+      AND column_name IN ('max_participants', 'current_participants', 'competition_id', 'is_active'))
+    OR (table_name = 'kyorugi_registrations'
+      AND column_name IN ('registration_status', 'created_at', 'competition_id'))
+    OR (table_name = 'competition_public_entries'
+      AND column_name IN ('status', 'entry_status', 'created_at', 'competition_id'))
+  )
+ORDER BY table_name, ordinal_position;
 
--- Note: the DO block emits notices only. For a tabular status report, run
--- separate SELECT statements after reviewing which status columns exist.
+-- This is a metadata-only preflight. It deliberately does not create tables,
+-- alter policies, mutate registrations, or claim that historical migrations
+-- are the deployed schema. Use its output to design the transaction and
+-- concurrency fixture for the exact target database.
