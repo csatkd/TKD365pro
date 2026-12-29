@@ -119,3 +119,6 @@ SELECT 'RLS_FIXTURE_PASSED: 13 identities + anonymous; rollback and view isolati
 
 -- Phase 12: actual proposed RPC on a synthetic schema, same private cluster.
 \ir pss-atomic-fixture.sql
+
+-- Phase 26: hierarchical federation / league / club and finance isolation.
+\ir phase26-tenant-isolation-fixture.sql
