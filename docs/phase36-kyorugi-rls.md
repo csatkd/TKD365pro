@@ -16,7 +16,7 @@ La table avait les politiques permissives suivantes :
 
 Autres politiques observées : lecture du déposant, lecture staff, insertion du déposant, insertion propriétaire-ou-staff et mise à jour staff. La combinaison permissive permettait à la règle `FOR ALL` de neutraliser les restrictions attendues.
 
-Le helper `public.is_federation_staff()` ne vérifie pas explicitement `user_profiles.is_active`. Le helper `public.is_staff_user()` vérifie `is_active = true`, puis reconnaît les rôles `federation`/`ligue` ou les drapeaux `is_super_admin`/`is_admin`. Un profil actif avec `is_admin=true` obtient donc un accès RLS transversal, même si son rôle métier est différent. Le helper est `SECURITY DEFINER` avec `search_path=public`. Le périmètre `is_admin` doit être validé par la gouvernance avant approbation.
+Le helper `public.is_federation_staff()` ne vérifie pas explicitement `user_profiles.is_active`. `public.is_staff_user()` vérifie `is_active = true`, mais son périmètre global inclut aussi `is_admin`. La Phase 36 n'utilise donc plus ce helper pour les inscriptions Kyorugi : elle définit `private.is_kyorugi_staff()`, qui n'autorise que les profils actifs Federation/Ligue ou Super-admin. Le helper dédié est `SECURITY DEFINER`, situé dans le schéma non exposé `private`, avec `search_path=''`, références qualifiées, et EXECUTE accordé uniquement à `authenticated`.
 
 ## Usages applicatifs examinés
 
@@ -24,16 +24,16 @@ Le helper `public.is_federation_staff()` ne vérifie pas explicitement `user_pro
 - `kyorugi-match-registration/page.tsx` et `kyorugi-multi-registration/page.tsx` : INSERT en lot et SELECT des inscriptions de la compétition.
 - `kyorugi-registration-hub/page.tsx` : écran protégé par `useStaffGuard(['federation','ligue'])`, SELECT et UPDATE des décisions de revue (statut, motif, notes, reviewer et date).
 - `kyorugi-bracket/page.tsx` et `kyorugi-pairings/page.tsx` : lecture des inscriptions approuvées pour les tableaux et appariements. Les deux écrans attendent la fin de `useStaffGuard(['federation','ligue'])`, puis n'affichent rien si `isAuthorized=false`. Le hook autorise aussi `isSuperAdmin`; les autres comptes sont redirigés avant l'affichage des données ou des outils.
-- Le contrôle RLS `is_staff_user()` et le garde d'interface ne sont pas parfaitement alignés : un profil actif avec `is_admin=true` mais sans `is_super_admin` et sans rôle federation/ligue est autorisé par RLS mais refusé par le hook. Cette différence d'accès UI/DB doit être arbitrée.
+- Le périmètre RLS Kyorugi et le garde d'interface sont alignés : Federation, Ligue et Super-admin actifs uniquement. Le drapeau `is_admin` seul n'accorde aucun privilège transversal Kyorugi.
 - Aucun appel applicatif `DELETE` sur cette table n'a été trouvé dans la recherche ciblée.
 
 ## Politique cible proposée
 
 | Opération | Autorisation |
 |---|---|
-| SELECT | Déposant (`submitted_by = auth.uid()`) ou staff actif (`is_staff_user()`) |
-| INSERT | Déposant lui-même ou staff actif |
-| UPDATE | Staff actif uniquement |
+| SELECT | Déposant (`submitted_by = auth.uid()`) ou staff Kyorugi actif (Federation/Ligue/Super-admin) |
+| INSERT | Déposant lui-même ou staff Kyorugi actif |
+| UPDATE | Staff Kyorugi actif uniquement |
 | DELETE | Aucun accès client authentifié |
 
 La migration supprime les politiques historiques et les remplace par trois règles explicites. Elle révoque aussi l'INSERT global de `anon` et `authenticated`, puis accorde à `authenticated` l'INSERT uniquement sur les colonnes réellement utilisées par les formulaires. `club_id` et `athlete_id` sont exclus : aucun des trois payloads ne les envoie. `athlete_email` reste autorisé car les deux formulaires multi-inscriptions l'envoient. Les colonnes de paiement, de décision, de revue et de présence ne sont pas insérables par le client. Les mises à jour restent soumises au privilège UPDATE existant et à la policy staff-only.
@@ -53,17 +53,17 @@ La migration supprime les politiques historiques et les remplace par trois règl
 - [x] `club_id` et `athlete_id` exclus du droit INSERT car absents des payloads ; ils pourraient sinon être forgés via un appel direct à l'API.
 - [x] Paiement, workflow, revue et présence exclus du droit INSERT ; valeurs par défaut réelles : `payment_status='en_attente'`, `registration_status='pending'`.
 - [x] Les écrans bracket/pairings attendent le garde et retournent `null` si non autorisés.
-- [ ] Gouvernance à confirmer : `is_admin` seul doit-il ouvrir l'accès RLS à toutes les inscriptions Kyorugi ?
+- [x] Décision de gouvernance : `is_admin` seul n'accorde aucun accès staff Kyorugi ; seuls Federation, Ligue et Super-admin actifs sont autorisés.
 - [ ] Recette de préproduction avec profils federation, ligue, admin, super-admin, athlète, coach et compte suspendu.
-- [ ] Confirmer le besoin d'accès public aux tableaux ; à défaut, accès staff-only conservé.
+- [x] Décision de gouvernance : tableaux staff-only ; aucune vue publique n'est créée.
 
 ## Vérifications
 
 - Fixture Phase 36 ajoutée au runner PostgreSQL isolé ; elle vérifie aussi que les colonnes sensibles ne sont pas insérables et que les valeurs par défaut restent sûres.
 - Le run #225 (`52590012068`) est terminé avec succès : contrat PostgreSQL isolé, tests Node et recette automatisée complète ; TypeScript intégral, compilations Vite/API et 17 tests navigateur ont réussi.
-- Après la présente revue, la liste des colonnes INSERT et la fixture sont ajustées ; une nouvelle CI doit réussir avant approbation.
+- La PR #39 applique la décision de gouvernance : helper RLS dédié sans `is_admin`, garde UI aligné, onglet de gestion masqué aux non-staff et fixture couvrant le refus des admins seuls. Nouvelle CI requise avant approbation.
 - Tests ciblés : lecture own/staff, insertion own, refus insertion cross-owner pour non-staff, mise à jour staff uniquement, suppression refusée et staff inactif refusé.
 - À la date de préparation, les jobs de la PR #38 « Contrat RLS » et « Régression synthétique » sont réussis ; la recette complète avait terminé ses étapes de test avec succès, son job n'avait pas encore affiché une conclusion finale.
-- Les deux pages de tableaux sont protégées côté interface par `useStaffGuard(['federation','ligue'])`; la RLS reste la barrière d'autorisation des données.
-- La page générale `kyorugi/page.tsx` affiche encore « Gérer les inscriptions » sans filtrage de rôle ; les mutations restent refusées côté serveur par la policy staff-only. Masquer cet onglet aux non-staff évitera une action qui échoue silencieusement.
+- Les pages bracket/pairings et le hub de gestion sont protégés par `useStaffGuard(['federation','ligue'])`, qui autorise également les Super-admins actifs ; la RLS applique le même périmètre via `private.is_kyorugi_staff()`.
+- La page générale `kyorugi/page.tsx` masque désormais « Gérer les inscriptions » aux comptes autres que Federation, Ligue et Super-admin actifs ; le gestionnaire de statut vérifie aussi cette autorisation avant mutation.
 - Migration non exécutée sur TKD365 ; PR en brouillon, en attente d'arbitrage de gouvernance et de nouvelle CI.
