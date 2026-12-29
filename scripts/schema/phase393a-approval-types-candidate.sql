@@ -251,7 +251,8 @@ BEGIN
  IF NEW.actor_id=r.requested_by THEN RAISE EXCEPTION 'Self review denied' USING ERRCODE='42501'; END IF;
  IF NEW.step='federal' THEN
   -- No verified actor-to-federation UUID binding yet: fail closed.
-  RAISE EXCEPTION 'Federal actor scope not qualified' USING ERRCODE='42501';
+  IF NOT EXISTS(SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id WHERE f.actor_id=NEW.actor_id AND f.federation_id=r.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE) THEN RAISE EXCEPTION 'Federal actor scope denied' USING ERRCODE='42501'; END IF;
+  RETURN NEW;
  END IF;
  IF NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=NEW.actor_id AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE AND
  ((NEW.step='origin_club' AND u.role::text='club' AND u.club_id::text=r.from_club_id::text)
@@ -264,4 +265,46 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_decision_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_decision_guard BEFORE INSERT ON public.phase393a_transfer_decisions FOR EACH ROW EXECUTE FUNCTION public.phase393a_decision_guard();
+
+-- A05.02.02-C: explicitly provisioned federal scope, local fixture only.
+CREATE TABLE public.phase393a_federal_authority (
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ PRIMARY KEY(actor_id,federation_id)
+);
+ALTER TABLE public.phase393a_federal_authority ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_federal_authority FROM PUBLIC,anon,authenticated,service_role;
+CREATE TABLE public.phase393a_transfer_effects (
+ request_id uuid PRIMARY KEY REFERENCES public.phase393a_transfer_requests(id) ON DELETE RESTRICT,
+ applied_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ actor_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT
+);
+ALTER TABLE public.phase393a_transfer_effects ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_transfer_effects FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_effect_immutable BEFORE UPDATE OR DELETE ON public.phase393a_transfer_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+DROP INDEX public.phase393a_one_transfer_request;
+CREATE FUNCTION public.phase393a_pending_transfer_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.athletes WHERE id=NEW.athlete_id FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM public.phase393a_transfer_requests r WHERE r.athlete_id=NEW.athlete_id
+ AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_effects e WHERE e.request_id=r.id)
+ AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_decisions d WHERE d.request_id=r.id AND d.decision='reject')) THEN
+ RAISE EXCEPTION 'Pending transfer exists' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_pending_transfer_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_pending_transfer_guard BEFORE INSERT ON public.phase393a_transfer_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_pending_transfer_guard();
+CREATE FUNCTION public.phase393a_apply_transfer(p_request uuid) RETURNS void LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r public.phase393a_transfer_requests%ROWTYPE; actor uuid:=auth.uid();
+BEGIN
+ SELECT * INTO STRICT r FROM public.phase393a_transfer_requests WHERE id=p_request FOR UPDATE;
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id WHERE f.actor_id=actor AND f.federation_id=r.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE) THEN RAISE EXCEPTION 'Federal scope denied' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_transfer_effects WHERE request_id=r.id) THEN RETURN; END IF;
+ IF (SELECT count(*) FROM public.phase393a_transfer_decisions WHERE request_id=r.id AND decision='approve')<>5 THEN RAISE EXCEPTION 'Incomplete approval' USING ERRCODE='23514'; END IF;
+ PERFORM 1 FROM public.athletes a JOIN public.clubs c ON c.id=a.club_id JOIN public.clubs d ON d.id=r.to_club_id JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=d.ligue_id JOIN public.federations f ON f.id=l.federation_id WHERE a.id=r.athlete_id AND c.id=r.from_club_id AND l.id=r.from_ligue_id AND m.id=r.to_ligue_id AND f.id=r.federation_id AND m.federation_id=f.id AND f.is_active AND a.status::text='actif' AND c.status::text='actif' AND d.status::text='actif' AND l.status::text='actif' AND m.status::text='actif' FOR UPDATE OF a FOR SHARE OF c,d,l,m,f;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Stale transfer jurisdiction' USING ERRCODE='23514'; END IF;
+ UPDATE public.athletes SET club_id=r.to_club_id WHERE id=r.athlete_id;
+ INSERT INTO public.phase393a_transfer_effects(request_id,actor_id) VALUES(r.id,actor);
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_apply_transfer(uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
