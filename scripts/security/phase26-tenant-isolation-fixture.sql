@@ -138,13 +138,13 @@ BEGIN
   FOR actor,expected_records,expected_finance,expected_record_write,expected_finance_write IN
     SELECT * FROM (VALUES
       ('federal-a',2,2,true,false),
-      ('federal-b',1,1,true,false),
+      ('federal-b',1,1,false,false),
       ('league-a1-user',1,0,true,false),
-      ('league-a2-user',1,0,true,false),
+      ('league-a2-user',1,0,false,false),
       ('club-a1-admin',1,1,true,true),
       ('club-a1-finance',1,1,false,true),
-      ('club-a2-admin',1,1,true,true),
-      ('club-b1-admin',1,1,true,true),
+      ('club-a2-admin',1,1,false,false),
+      ('club-b1-admin',1,1,false,false),
       ('suspended-a1',0,0,false,false),
       ('unknown-actor',0,0,false,false)
     ) AS matrix(actor,records,finance,record_write,finance_write)
