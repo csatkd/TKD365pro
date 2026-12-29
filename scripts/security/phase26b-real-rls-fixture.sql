@@ -142,18 +142,18 @@ BEGIN
   END;
   IF inserted IS DISTINCT FROM p_should_manage THEN RAISE EXCEPTION 'Phase26B INSERT mismatch for %',t; END IF;
   IF p_should_manage THEN
-   EXECUTE format('UPDATE public.%I SET updated_at=now() WHERE club_id='||quote_literal(p_club)||''',t);
+   EXECUTE format('UPDATE public.%I SET updated_at=now()',t);
    GET DIAGNOSTICS affected=ROW_COUNT;
-   IF affected<2 THEN RAISE EXCEPTION 'Phase26B UPDATE missing rows for %',t; END IF;
-   EXECUTE format('DELETE FROM public.%I WHERE club_id=''10000000-0000-0000-0000-000000000001''',t);
+   IF affected<>p_expected_rows+1 THEN RAISE EXCEPTION 'Phase26B UPDATE visibility mismatch for %: %',t,affected; END IF;
+   EXECUTE format('DELETE FROM public.%I',t);
    GET DIAGNOSTICS affected=ROW_COUNT;
-   IF affected<2 THEN RAISE EXCEPTION 'Phase26B DELETE missing rows for %',t; END IF;
+   IF affected<>p_expected_rows+1 THEN RAISE EXCEPTION 'Phase26B DELETE visibility mismatch for %: %',t,affected; END IF;
   ELSE
    UPDATE public.club_budgets SET updated_at=now() WHERE false;
   END IF;
  END LOOP;
 END $$;
-GRANT EXECUTE ON FUNCTION public.phase26b_probe_actor(uuid,integer,boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.phase26b_probe_actor(uuid,integer,boolean,uuid) TO authenticated;
 
 SET ROLE authenticated;
 -- Existing rules incorrectly grant global CRUD to both federation and league.
