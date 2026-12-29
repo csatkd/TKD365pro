@@ -51,4 +51,5 @@ La migration supprime les politiques historiques et les remplace par trois règl
 - Le run de validation du commit `89caa70d` est en cours ; aucun succès PostgreSQL final n'est encore établi.
 - Tests ciblés : lecture own/staff, insertion own, refus insertion cross-owner pour non-staff, mise à jour staff uniquement, suppression refusée et staff inactif refusé.
 - À la date de préparation, les jobs de la PR #38 « Contrat RLS » et « Régression synthétique » sont réussis ; la recette complète avait terminé ses étapes de test avec succès, son job n'avait pas encore affiché une conclusion finale.
+- Les deux pages de tableaux sont protégées côté interface par `useStaffGuard(['federation','ligue'])`; la RLS reste la barrière d'autorisation des données.
 - Migration non exécutée sur TKD365 ; PR en brouillon en attente de CI et de revue.
