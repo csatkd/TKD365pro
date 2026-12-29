@@ -112,6 +112,7 @@ CREATE TABLE athlete_entry_insert_fixture.entries (
   weigh_in_at timestamptz,
   notes text
 );
+GRANT USAGE, SELECT ON SEQUENCE athlete_entry_insert_fixture.entries_id_seq TO fixture_authenticated;
 
 CREATE FUNCTION athlete_entry_insert_fixture.guard_insert()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
