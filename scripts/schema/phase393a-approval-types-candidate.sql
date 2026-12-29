@@ -83,4 +83,10 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_identity_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_identity_guard BEFORE INSERT OR UPDATE OF athlete_id,club_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_identity_guard();
+
+-- A05.01-B: explicit territorial identity; no inferred affiliation.
+ALTER TABLE public.grade_passages ADD COLUMN ligue_id uuid REFERENCES public.ligues(id) ON DELETE RESTRICT;
+CREATE INDEX phase393a_grade_ligue ON public.grade_passages(ligue_id);
+-- Keep territorial access closed until the canonical club affiliation is qualified.
+ALTER TABLE public.grade_passages ADD CONSTRAINT phase393a_ligue_requires_identity CHECK (ligue_id IS NULL OR (athlete_id IS NOT NULL AND club_id IS NOT NULL));
 COMMIT;
