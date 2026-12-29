@@ -307,4 +307,28 @@ BEGIN
  INSERT INTO public.phase393a_transfer_effects(request_id,actor_id) VALUES(r.id,actor);
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_apply_transfer(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- A05.02.03-A: immutable territorial observations on grade records.
+CREATE TABLE public.phase393a_club_territory_history (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ grade_passage_id uuid NOT NULL UNIQUE REFERENCES public.grade_passages(id) ON DELETE RESTRICT,
+ observed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.phase393a_club_territory_history ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_territory_history FROM PUBLIC,anon,authenticated,service_role;
+CREATE INDEX phase393a_club_territory_time ON public.phase393a_club_territory_history(club_id,observed_at);
+CREATE TRIGGER phase393a_club_territory_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_territory_history FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_record_club_territory() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NEW.club_id IS NOT NULL THEN
+ INSERT INTO public.phase393a_club_territory_history(club_id,ligue_id,federation_id,grade_passage_id)
+ VALUES(NEW.club_id,NEW.ligue_id,NEW.federation_id,NEW.id) ON CONFLICT(grade_passage_id) DO NOTHING;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_record_club_territory() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_record_club_territory AFTER INSERT OR UPDATE OF club_id,ligue_id,federation_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_record_club_territory();
 COMMIT;
