@@ -1,0 +1,52 @@
+# Phase 36 — RLS des inscriptions Kyorugi
+
+## Périmètre et environnement
+
+- Table contrôlée : `public.kyorugi_registrations`.
+- Environnement inspecté en lecture seule : projet Supabase `TKD365` (`qywzetccwmneankasxgs`).
+- Cette phase prépare une migration et un contrat de test isolé. **Aucun SQL de cette phase n'a été exécuté sur TKD365.**
+- Branche : `security/phase36-kyorugi-rls-20261229`, empilée sur la branche de la PR #38 (Phase 35).
+
+## Constat réel
+
+La table avait les politiques permissives suivantes :
+
+- `auth_write_kyorugi_reg` : `FOR ALL TO authenticated USING (true) WITH CHECK (true)`.
+- `auth_read_kyorugi_reg` : `FOR SELECT TO authenticated USING (true)`.
+
+Autres politiques observées : lecture du déposant, lecture staff, insertion du déposant, insertion propriétaire-ou-staff et mise à jour staff. La combinaison permissive permettait à la règle `FOR ALL` de neutraliser les restrictions attendues.
+
+Le helper `public.is_federation_staff()` ne vérifie pas explicitement `user_profiles.is_active`. Le helper `public.is_staff_user()` vérifie au contraire `is_active = true` et reconnaît les rôles federation/ligue ainsi que les drapeaux super-admin/admin. La migration choisit ce dernier helper pour les opérations staff.
+
+## Usages applicatifs examinés
+
+- `kyorugi/page.tsx` : SELECT des inscriptions, INSERT d'une inscription et UPDATE du statut.
+- `kyorugi-match-registration/page.tsx` et `kyorugi-multi-registration/page.tsx` : INSERT en lot et SELECT des inscriptions de la compétition.
+- `kyorugi-registration-hub/page.tsx` : écran protégé par `useStaffGuard(['federation','ligue'])`, SELECT et UPDATE des décisions de revue (statut, motif, notes, reviewer et date).
+- `kyorugi-bracket/page.tsx` et `kyorugi-pairings/page.tsx` : lecture des inscriptions approuvées pour les tableaux et appariements ; ces pages ne montrent pas de garde staff dans le code examiné.
+- Aucun appel applicatif `DELETE` sur cette table n'a été trouvé dans la recherche ciblée.
+
+## Politique cible proposée
+
+| Opération | Autorisation |
+|---|---|
+| SELECT | Déposant (`submitted_by = auth.uid()`) ou staff actif (`is_staff_user()`) |
+| INSERT | Déposant lui-même ou staff actif |
+| UPDATE | Staff actif uniquement |
+| DELETE | Aucun accès client authentifié |
+
+La migration supprime les politiques historiques et les remplace par trois règles explicites, sans modifier les ACL de table, les données, les fonctions, ni les triggers.
+
+## Limites et points à traiter séparément
+
+1. Les formulaires Kyorugi envoient actuellement `payment_status`, et le formulaire multi-inscription envoie aussi `payment_amount`, `payment_method` et `payment_reference` depuis le navigateur. Cette phase ne rend pas ces valeurs fiables ; une validation serveur et/ou des droits d'écriture par colonne devront être étudiés avant de considérer le flux financier sécurisé.
+2. Les pages `kyorugi-bracket` et `kyorugi-pairings` lisent les inscriptions approuvées sans garde staff visible dans ces fichiers. Avec la lecture limitée au déposant/staff, les comptes non staff ne verront plus les inscriptions d'autres déposants. Vérifier le parcours produit et, si nécessaire, créer une vue minimale dédiée aux tableaux plutôt que rétablir une lecture globale de la table contenant des données personnelles.
+3. `is_staff_user()` autorise aussi les profils actifs avec `is_admin` ou `is_super_admin`. Confirmer que ce périmètre correspond à la gouvernance attendue.
+4. Les tests synthétiques vérifient la logique de politiques dans un PostgreSQL jetable ; ils ne remplacent pas une recette sur un environnement de préproduction avec comptes/relations réels.
+
+## Vérifications
+
+- Fixture Phase 36 ajoutée au runner PostgreSQL isolé.
+- Tests attendus : lecture own/staff, insertion own, refus insertion cross-owner pour non-staff, mise à jour staff uniquement, suppression refusée et staff inactif refusé.
+- À la date de préparation, les jobs de la PR #38 « Contrat RLS » et « Régression synthétique » sont réussis ; la recette complète avait terminé ses étapes de test avec succès, son job n'avait pas encore affiché une conclusion finale.
+- Migration non exécutée sur TKD365 ; PR en brouillon en attente de CI et de revue.
