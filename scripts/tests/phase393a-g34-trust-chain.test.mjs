@@ -157,3 +157,22 @@ test('public portal remains anonymous, G34 candidate and pipeline are isolated',
  assert.match(read('scripts/schema/run-business-rehearsal.mjs'),/PHASE393A_G34_PROBES_PASSED/);
  assert.ok(qualityPlan('quick')[0].command.some(x=>x.includes('phase393a-g34-trust-chain')));
 });
+
+test('G36 independent full-day inventory: fallback backup, exact recovery, damage and revocation quarantine',async()=>{
+ const {backupSnapshot,restoreSnapshot}=await import('../release/g36-recovery.mjs');
+ const utc=t=>new Date(t).toISOString().replace('.000Z','Z');
+ const until=Math.floor(Date.now()/3600000)*3600000,from=until-86400000,x=package1.anchor;
+ const i={schema:'tkd365.g36.inventory.v1',id:randomUUID(),from:utc(from),until:utc(until),captured_at:utc(Math.floor(Date.now()/1000)*1000),ledger_head:head,expected_count:1,missing_eligible_hours:0,
+  packages:[{hour:x.hour,package_sha256:x.package_sha256,manifest_sha256:x.manifest_sha256,key_id:x.key_id,receipt_count:x.receipt_count,eligibility:'eligible'}]};
+ const raw=Buffer.from(JSON.stringify(i)),ip=digest(raw),l=Buffer.from(JSON.stringify(ledger)),p=join(dir,'g36-primary'),s=join(dir,'g36-secondary'),b=join(dir,'g36-backup'),r=join(dir,'g36-restored');
+ mkdirSync(p);mkdirSync(s);const f=x.package_sha256+'.json';writeFileSync(join(p,f),'damaged');writeFileSync(join(s,f),package1.raw);
+ const backup=backupSnapshot(raw,ip,rawPolicy,pin,l,head,p,s,b);
+ assert.equal(JSON.parse(readFileSync(join(b,'manifest.json'))).packages[0].source,'secondary');
+ const recover=(dest,ledgerBytes=l,tip=head,backupPin=backup.backup_sha256)=>restoreSnapshot(b,backupPin,ip,rawPolicy,pin,ledgerBytes,tip,dest,randomUUID());
+ const result=recover(r),report=JSON.parse(result.report);assert.equal(report.qualified,true);assert.equal(report.verified_count,1);assert.equal(digest(result.report),result.report_sha256);assert.deepEqual(readFileSync(join(r,'verified',f)),package1.raw);
+ assert.throws(()=>recover(r));assert.throws(()=>recover(join(dir,'g36-bad-pin'),l,head,'f'.repeat(64)),/INDEPENDENT_PIN/);
+ const event=signedEvent(body(2,head,'revoke',first,null,'compromise')),revoked=appendEvent(ledger,policy,head,event);
+ const q=join(dir,'g36-quarantine'),quarantine=JSON.parse(recover(q,Buffer.from(JSON.stringify(revoked.ledger)),revoked.head).report);
+ assert.equal(quarantine.qualified,false);assert.equal(quarantine.quarantined_count,1);assert.deepEqual(readFileSync(join(q,'quarantine',f)),package1.raw);
+ writeFileSync(join(b,'packages',f),'damaged');const damaged=JSON.parse(recover(join(dir,'g36-damaged')).report);assert.equal(damaged.failed_count,1);assert.equal(damaged.qualified,false);
+});

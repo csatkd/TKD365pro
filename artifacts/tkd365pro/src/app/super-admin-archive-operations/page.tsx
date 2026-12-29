@@ -36,6 +36,7 @@ export default function ArchiveOperations(){
  }
  return <div className="min-h-screen bg-navy-50/30"><TopBar/><main className="max-w-6xl mx-auto p-5 space-y-5">
   <Link href="/super-admin-documentary-trust" className="text-sm underline">Retour à la chaîne de confiance</Link>
+  <Link href="/super-admin-continuity-center" className="text-sm underline block">Centre national de continuité</Link>
   <h1 className="text-2xl font-bold text-navy-900">Exploitation des archives — G35</h1>
   {isLoading?<p>Contrôle des droits…</p>:!isAuthorized?<p role="alert">Accès réservé au Super Administrateur actif.</p>:<>
    <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-slate-600">Indicateurs de la file privée ; aucun identifiant citoyen.</p><button type="button" disabled={busy} onClick={()=>setRefresh(n=>n+1)} className="gradient-orange rounded-lg text-white px-4 py-2">Actualiser</button></div>

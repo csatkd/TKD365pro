@@ -543,6 +543,17 @@ try{
  save('phase393a-g35-archive-operations.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic archive queue',tableCount:mG35.tableCount,rlsTables:mG35.rls,discovery:'passed',leaseRecovery:'passed',spoolBinding:'passed',independentCompletion:'passed',sealedHistory:'passed',physicalWorm:'not-qualified',scheduler:'not-activated'});
  save('phase393a-g35-contract-ledger.json',{revision,...lG35});
  console.log('PHASE393A_G35_PROBES_PASSED');
+ stage='phase393a-g36-candidate';
+ query(fixture('./phase393a-g36-continuity-candidate.sql'));
+ stage='phase393a-g36-boundary';
+ if(query(fixture('./phase393a-g36-boundary-probes.sql'))!=='PHASE393A_G36_PROBES_PASSED')throw Error('G36 continuity boundary failed');
+ for(const t of ['phase393a_g36_inventories','phase393a_g36_exercises','phase393a_g36_observations','phase393a_g36_incidents','phase393a_g36_incident_events','phase393a_g34_archive_anchors','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G36 synthetic data not rolled back');
+ stage='phase393a-g36-contracts';
+ const mG36=readMetadata(),lG36=criticalLedger(staticContracts,mG35,mG36,catalog);
+ if(mG36.rls!==mG36.tableCount||mG36.tableCount!==mG35.tableCount+5||lG36.critical.remaining!==0||lG36.critical.newlyVisibleColumns!==0)throw Error('G36 contract regression');
+ save('phase393a-g36-continuity.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic continuity',tableCount:mG36.tableCount,rlsTables:mG36.rls,roleBoundary:'passed',inventory:'passed',incidentGovernance:'passed',revocation:'passed',sealedHistory:'passed',physicalWorm:'not-qualified',scheduler:'not-activated'});
+ save('phase393a-g36-contract-ledger.json',{revision,...lG36});
+ console.log('PHASE393A_G36_PROBES_PASSED');
 
 
 
