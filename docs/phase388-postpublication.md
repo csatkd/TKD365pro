@@ -1,0 +1,21 @@
+# Phase 38.8 — Recours post-publication et palmarès versionné
+
+## Point de départ
+Phase 38.7 : les trois tâches GitHub Actions du workflow 52487967868 sont terminées avec succès (204 tables RLS, 3 435 colonnes, 95 enums, 127 objets et 45 références résiduels, zéro P0 statique). Travail exclusif depuis GitHub, candidat SQL de recette jetable ; aucune migration réelle, accès Supabase de production, fusion ni déploiement.
+
+## Contre-écriture
+- Recours individuel après publication/archivage et reçu de classement existant. Dépôt par l'athlète concerné, un club/coach/maître dont la fiche de rôle et l'inscription approuvée prouvent le périmètre, ou une autorité fédérale. Consultation privée du dossier ; retrait avant proposition, rejet motivé ou proposition de rectification. Le déposant ne peut valider et le proposant ne peut approuver.
+- Cas qualifié : inversion administrative des places 1 et 2 d'une même discipline/catégorie, avec deux profils distincts et contributions concordantes. Aucun score client, aucune réécriture du podium signé. Deux contre-écritures référencées par IDs source, points recalculés par échange des contributions déjà vérifiées, reçu initial conservé, projection fédérale et clubs recalculée transactionnellement. Un résultat déjà rectifié est bloqué ; les décisions de match, réattributions complexes, bronze, sanctions et contre-écritures successives restent à instruire.
+- Le calcul fédéral ultérieur et la réparation 38.7 lisent la projection effective afin de ne pas annuler les corrections. Les historiques originaux de rang et les scores restent inchangés. Le reçu initial n'est jamais modifié, son rejeu présente le top actuel. La page publique principale applique les versions validées et son export CSV les reflète ; les autres lectures/export historiques qui utilisent directement la table source n'ont pas été tous transférés à la projection versionnée. La page porte de publication conserve les sources originales et affiche le dossier.
+- Notification interne dédupliquée au déposant, aux deux athlètes, au responsable proposant et aux contacts actifs des clubs reliés par une inscription approuvée et un club_id vérifié. Pas de push, email ni diffusion indiscriminée ; pas de licence ni de motif privé dans la projection publique.
+
+## Classements collectifs
+Poomsae : paire de deux membres ou équipe de trois, registration approuvée, résultat signé, label et club exacts, licences et identités canoniques distinctes, preuve de composition. Double validation fédérale avec empreinte, verrou partagé, registre privé, scellement des sources. Le résultat collectif certifié apparaît séparément sur la page publique, sans exposer la liste de licences/profils ni créer de points individuels. Les équipes d'autres tailles, les collectifs Kyorugi/Casse, les licences non reliées et les données divergentes restent bloqués. Les points collectifs de club et la clôture automatique d'une compétition exclusivement collective nécessitent un barème et une qualification métier distincts.
+
+## Sécurité et qualification
+- RLS sur trois nouveaux registres, droits directs révoqués, RPC à portée contrôlée, journalisation et projection atomiques, identifiants idempotents, contrôle du digest, verrou global commun aux Phases 38.6/38.7. Les opérations de décision ne sont jamais différées hors ligne par la nouvelle UI.
+- 478/478 tests rapides ; 33/33 tests API/handlers ; TypeScript API et web intégral réussis localement. Recette PostgreSQL de GitHub requise : droits multi-rôles, fraude du digest, double validation, invariants historiques, projection, notifications, paire et équipe, rejet d'un double membre, confidentialité publique et rejeu. La concurrence repose sur le même verrou testé à deux connexions en 38.7 ; pas encore une épreuve parallèle complète de deux recours concurrents.
+- Aucune nouvelle revendication de conformité en production. Le rapport de reconstruction et les écarts de contrats sont émis par la CI, pas estimés.
+
+## Suite
+Phase 38.9 : couverture des lecteurs et exports officiels restants par la version effective, décisions sportives complexes et contre-écritures en chaîne, règles explicites de classement collectif/archivage, et recette concurrente de bout en bout.

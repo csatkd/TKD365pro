@@ -133,6 +133,7 @@ const EXPECTED_ROUTE_POLICIES = {
   "GET /competition/compute-federal-rankings": "authenticated",
   "POST /competition/compute-federal-rankings": "staff",
   "POST /competition/reconcile-federal-rankings": "staff",
+  "POST /competition/post-publication-review": "authenticated",
   "POST /competition/workflow-step-notify": "staff",
   "POST /competition/workflow-transition": "staff",
   "POST /competition/score-conflict-archive": "score_entry",

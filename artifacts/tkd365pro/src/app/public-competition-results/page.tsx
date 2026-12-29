@@ -1,6 +1,9 @@
 'use client';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
+import {useAuth} from '@/contexts/AuthContext';
+import PostPublicationReview from '../results-publication-gate/PostPublicationReview';
+import {applyPublishedVersions,type CollectiveStanding} from './publishedVersions';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy, Medal, Star, Swords, Zap, Search, Filter, ChevronDown, ChevronUp, Globe, Building2, Users, Calendar, MapPin, Eye, RefreshCw, Download, History } from 'lucide-react';
 
@@ -448,6 +451,10 @@ export default function PublicCompetitionResultsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>('');
   const [results, setResults] = useState<MedalResult[]>([]);
+  const [collective,setCollective]=useState<CollectiveStanding[]>([]);
+  const [rectified,setRectified]=useState(0);
+  const fetchVersion=useRef(0);
+  const {user,profile}=useAuth();
   const [matchups, setMatchups] = useState<MatchupRecord[]>([]);
   const [activeTab, setActiveTab] = useState<TabId>('categories');
   const [disciplineFilter, setDisciplineFilter] = useState<string>('all');
@@ -505,7 +512,9 @@ export default function PublicCompetitionResultsPage() {
   // Fetch results for selected competition
   const fetchResults = useCallback(async () => {
     if (!selectedCompId) return;
+    const ticket=++fetchVersion.current;
     setResultsLoading(true);
+    setCollective([]);setRectified(0);
     setWorkflowPhaseLoading(true);
     setError(null);
     const { data: workflowState, error: workflowError } = await supabase
@@ -513,6 +522,7 @@ export default function PublicCompetitionResultsPage() {
       .select('phase')
       .eq('competition_id', selectedCompId)
       .maybeSingle();
+    if(ticket!==fetchVersion.current)return;
     if (workflowError) {
       setError(workflowError.message);
       setWorkflowPhase(null);
@@ -523,7 +533,7 @@ export default function PublicCompetitionResultsPage() {
     }
     setWorkflowPhase(workflowState?.phase ?? null);
     setWorkflowPhaseLoading(false);
-    if (workflowState?.phase !== 'published') {
+    if (workflowState?.phase !== 'published' && workflowState?.phase !== 'archived') {
       setResults([]);
       setResultsLoading(false);
       return;
@@ -534,11 +544,18 @@ export default function PublicCompetitionResultsPage() {
       .select('id, competition_id, category_name, event_type, athlete_name, athlete_club, final_rank, medal, total_score')
       .eq('competition_id', selectedCompId)
       .order('final_rank');
+    if(ticket!==fetchVersion.current)return;
     if (err) {
       setError(err.message);
       setResults([]);
     } else {
-      setResults((data as MedalResult[]) || []);
+      try {
+        const {data: versions,error: versionError}=await supabase.rpc('phase388_public_versions',{p_competition:selectedCompId});
+        if(ticket!==fetchVersion.current)return;
+        if(versionError)throw Error('Impossible de vérifier les versions officielles.');
+        const effective=applyPublishedVersions((data as MedalResult[])||[],versions);
+        setResults(effective.results);setCollective(effective.collective);setRectified(effective.rectified);
+      }catch(e){if(ticket!==fetchVersion.current)return;setResults([]);setCollective([]);setRectified(0);setError(e instanceof Error?e.message:'Version officielle indisponible.');}
     }
     setResultsLoading(false);
   }, [selectedCompId]);
@@ -655,6 +672,10 @@ export default function PublicCompetitionResultsPage() {
           </div>
         </div>
 
+        {rectified>0&&<p className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900">{rectified} résultats rectifiés officiellement. Les scores et matchs historiques ne sont pas réécrits.</p>}
+        {collective.length>0&&<section className="bg-white border rounded-xl p-4 space-y-2"><h2 className="font-semibold">Poomsae — classements collectifs certifiés</h2>{collective.map(r=><div key={r.result_id} className="text-sm flex justify-between gap-2"><span>{r.category} · {r.kind==='pair'?'Paire':'Équipe'} · {r.name} ({r.club})</span><span>Place {r.rank}</span></div>)}</section>}
+        {user&&profile?.isActive&&selectedCompId&&(workflowPhase==='published'||workflowPhase==='archived')&&<PostPublicationReview key={user.id+':'+selectedCompId} userId={user.id} federal={false} competitionId={selectedCompId} results={results} onApplied={()=>{void fetchResults();}}/>}
+
         {/* Competition Selector */}
         {competitions.length === 0 ? (
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-6 text-center text-amber-700">
@@ -751,7 +772,7 @@ export default function PublicCompetitionResultsPage() {
                     <RefreshCw size={12} /> Réessayer
                   </button>
                 </div>
-              ) : !workflowPhaseLoading && workflowPhase !== 'published' ? (
+              ) : !workflowPhaseLoading && workflowPhase !== 'published' && workflowPhase !== 'archived' ? (
                 <div className="text-center py-12 text-amber-800">
                   <Globe size={32} className="mx-auto mb-3 text-amber-500" />
                   <p className="text-sm font-semibold">Résultats non publiés</p>

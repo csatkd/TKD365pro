@@ -257,3 +257,23 @@ test("federal reconciliation uses scoped RPC, masks errors, rejects malformed re
  client.rpc=async()=>({data:{status:'approved',request_id:id,digest:'b'.repeat(64),replayed:false}});
  assert.equal((await reconcileFederal(request({kind:'adopt',operation:'approve',request_id:id,digest}))).status,502);
 });
+
+const {POST: postPublication}=await import("../../artifacts/api-server/src/legacy/routes/competition/post-publication-review/route.ts");
+test('post-publication rejects client scores, unknown mode and unqualified approval',async()=>{
+ const {calls}=fixture('published');
+ const id='00000000-0000-4000-8000-000000000002';
+ assert.equal((await postPublication(request({mode:'appeal',operation:'submit',request_id:id,result_id:id,reason:'test',points:99}))).status,400);
+ assert.equal((await postPublication(request({mode:'appeal',operation:'constructor'}))).status,400);
+ assert.equal((await postPublication(request({mode:'appeal',operation:'approve',request_id:id,digest:'bad'}))).status,400);
+ assert.deepEqual(calls,[]);
+});
+test('post-publication sends only scoped arguments and masks SQL errors',async()=>{
+ fixture('published');
+ const id='00000000-0000-4000-8000-000000000002';const digest='c'.repeat(64);let args;
+ client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'approved',request_id:id,replayed:false}}};
+ assert.equal((await postPublication(request({mode:'appeal',operation:'approve',request_id:id,digest}))).status,200);
+ assert.deepEqual(args,['phase388_appeal',{p_competition:'00000000-0000-4000-8000-000000000001',p_operation:'approve',p_request:id,p_digest:digest,p_result:null,p_reason:null}]);
+ client.rpc=async()=>({error:{code:'42501',message:'private SQL'}});
+ const fail=await postPublication(request({mode:'collective',operation:'preview'}));
+ assert.equal(fail.status,403);assert.ok(!(await fail.json()).error.includes('private SQL'));
+});

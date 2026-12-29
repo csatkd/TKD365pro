@@ -9,6 +9,7 @@ import WorkflowBlockedBanner from '@/components/WorkflowBlockedBanner';
 import { useStaffGuard } from '@/hooks/useStaffGuard';
 import { useAuth } from '@/contexts/AuthContext';
 import RankingReconciliation from './RankingReconciliation';
+import PostPublicationReview from './PostPublicationReview';
 
 export const dynamic = 'force-dynamic';
 
@@ -1214,6 +1215,9 @@ export default function ResultsPublicationGatePage() {
                     )}
                     {canReconcileRanking && user && selectedComp && (workflowPhase === 'published' || workflowPhase === 'archived') && (
                       <RankingReconciliation key={user.id+':'+selectedComp} competitionId={selectedComp} onApproved={()=>{void fetchResults(selectedComp);}} />
+                    )}
+                    {canReconcileRanking && user && selectedComp && (workflowPhase === 'published' || workflowPhase === 'archived') && (
+                      <PostPublicationReview key={'post:'+user.id+':'+selectedComp} userId={user.id} federal={true} competitionId={selectedComp} results={results} onApplied={()=>{void fetchResults(selectedComp);}} />
                     )}
                   </div>
                 )}

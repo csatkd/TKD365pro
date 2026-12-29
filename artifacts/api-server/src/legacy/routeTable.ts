@@ -14,6 +14,7 @@ import * as r8 from './routes/competition/auto-seed-brackets/route';
 import * as r9 from './routes/competition/compute-club-rankings/route';
 import * as r10 from './routes/competition/compute-federal-rankings/route';
 import * as reconcileFederal from './routes/competition/reconcile-federal-rankings/route';
+import * as postPublicationReview from './routes/competition/post-publication-review/route';
 import * as r11 from './routes/competition/workflow-step-notify/route';
 import * as r12 from './routes/competition/workflow-transition/route';
 import * as r13 from './routes/email/athlete-approval/route';
@@ -65,6 +66,7 @@ export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/competition/compute-club-rankings', mod: r9, policy: { GET: 'authenticated', POST: 'staff' } },
   { path: '/competition/compute-federal-rankings', mod: r10, policy: { GET: 'authenticated', POST: 'staff' } },
   { path: '/competition/reconcile-federal-rankings', mod: reconcileFederal, policy: 'staff' },
+  { path: '/competition/post-publication-review', mod: postPublicationReview, policy: 'authenticated' },
   { path: '/competition/workflow-step-notify', mod: r11, policy: 'staff' },
   { path: '/competition/workflow-transition', mod: r12, policy: 'staff' },
   { path: '/competition/score-conflict-archive', mod: scoreConflictArchive, policy: 'score_entry' },
