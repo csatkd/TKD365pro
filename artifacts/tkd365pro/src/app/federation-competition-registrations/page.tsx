@@ -288,7 +288,7 @@ export default function FederationCompetitionRegistrationsPage() {
   const [editingRegistration, setEditingRegistration] = useState<AthleteRegistration | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
-  const permissions = getPermissions(profile?.role);
+  const permissions = getPermissions(profile?.role, profile?.isSuperAdmin === true);
 
   useEffect(() => {
     let cancelled = false;
@@ -420,7 +420,9 @@ export default function FederationCompetitionRegistrationsPage() {
   };
 
   // Access guard
-  const canAccess = permissions.canAccessCompetitionAdmin || permissions.canAccessAthleteManagement;
+  // Least-privilege UI gate: only active competition administrators may use this screen.
+  // This is not a substitute for the Supabase RLS policies protecting the underlying tables.
+  const canAccess = profile?.isActive === true && permissions.canAccessCompetitionAdmin;
 
   // ─── Derived Data ─────────────────────────────────────────────────────────
 
