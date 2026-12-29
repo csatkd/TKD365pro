@@ -28,6 +28,7 @@ interface Competition {
 
 interface AthleteRegistration {
   id: string;
+  competition_id: string;
   athlete_name: string;
   athlete_code: string;
   club_name: string;
@@ -64,6 +65,37 @@ const registrationStatusConfig: Record<RegistrationStatus, { label: string; colo
   waitlisted: { label: 'Liste d\'att.', color: 'text-violet-700', bg: 'bg-violet-100' },
 };
 
+function normalizePaymentStatus(value: unknown): PaymentStatus {
+  const status = String(value ?? '').trim().toLowerCase();
+  if (status === 'paid' || status === 'payé' || status === 'paye') return 'payé';
+  if (status === 'waived' || status === 'exonéré' || status === 'exonere') return 'exonéré';
+  if (status === 'cancelled' || status === 'canceled' || status === 'annulé' || status === 'annule') return 'annulé';
+  if (status === 'refunded' || status === 'remboursé' || status === 'rembourse') return 'remboursé';
+  return 'en_attente';
+}
+
+function downloadRegistrationsCsv(rows: AthleteRegistration[], competitionName: string): void {
+  const headers = ['Athlète', 'Licence', 'Club', 'Ligue', 'Discipline', 'Catégorie', 'Poids', 'Genre', 'Statut inscription', 'Statut paiement', 'Montant', 'Date inscription'];
+  const dataRows = rows.map(registration => [
+    registration.athlete_name, registration.license_no, registration.club_name,
+    registration.ligue_name ?? '', registration.discipline, registration.category,
+    registration.weight_class ?? '', registration.gender, registration.registration_status,
+    registration.payment_status, registration.payment_amount, registration.registered_at,
+  ]);
+  const csv = [headers, ...dataRows]
+    .map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','))
+    .join('\r\n');
+  const safeName = competitionName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'competition';
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `inscriptions-${safeName}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={13} /> },
@@ -77,9 +109,10 @@ interface BulkActionModalProps {
   selectedCount: number;
   onConfirm: () => void;
   onClose: () => void;
+  submitting?: boolean;
 }
 
-function BulkActionModal({ action, selectedCount, onConfirm, onClose }: BulkActionModalProps) {
+function BulkActionModal({ action, selectedCount, onConfirm, onClose, submitting = false }: BulkActionModalProps) {
   if (!action) return null;
 
   const config = {
@@ -101,7 +134,7 @@ function BulkActionModal({ action, selectedCount, onConfirm, onClose }: BulkActi
             <h3 className="font-semibold text-gray-900 text-base">{c.title}</h3>
             <p className="text-sm text-gray-500 mt-1">{c.desc}</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} disabled={submitting} className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             <X size={18} />
           </button>
         </div>
@@ -109,8 +142,8 @@ function BulkActionModal({ action, selectedCount, onConfirm, onClose }: BulkActi
           <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
             Annuler
           </button>
-          <button onClick={onConfirm} className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors ${c.btnClass}`}>
-            {c.btn}
+          <button onClick={onConfirm} disabled={submitting} className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${c.btnClass}`}>
+            {submitting ? "Enregistrement…" : c.btn}
           </button>
         </div>
       </div>
@@ -124,9 +157,10 @@ interface CategoryModalProps {
   registration: AthleteRegistration | null;
   onClose: () => void;
   onSave: (id: string, category: string, weightClass: string) => void;
+  submitting?: boolean;
 }
 
-function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
+function CategoryModal({ registration, onClose, onSave, submitting = false }: CategoryModalProps) {
   const [category, setCategory] = useState(registration?.category || '');
   const [weightClass, setWeightClass] = useState(registration?.weight_class || '');
 
@@ -147,7 +181,7 @@ function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
             <h3 className="font-semibold text-gray-900 text-base">Modifier la catégorie</h3>
             <p className="text-sm text-gray-500 mt-0.5">{registration.athlete_name} — {registration.club_name}</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+          <button onClick={onClose} disabled={submitting} className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
             <X size={18} />
           </button>
         </div>
@@ -210,11 +244,11 @@ function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
         </div>
 
         <div className="flex gap-3 justify-end mt-5">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
+          <button onClick={onClose} disabled={submitting} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
             Annuler
           </button>
-          <button onClick={() => onSave(registration.id, category, weightClass)} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
-            Enregistrer
+          <button onClick={() => onSave(registration.id, category, weightClass)} disabled={submitting} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {submitting ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </div>
@@ -234,6 +268,7 @@ export default function FederationCompetitionRegistrationsPage() {
   const [selectedCompetition, setSelectedCompetition] = useState<Competition | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -245,12 +280,15 @@ export default function FederationCompetitionRegistrationsPage() {
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<'confirm' | 'cancel' | 'payment' | 'export' | 'notify' | null>(null);
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
+  const [categorySubmitting, setCategorySubmitting] = useState(false);
+  const [rowSubmittingIds, setRowSubmittingIds] = useState<Set<string>>(new Set());
 
   // Modals
   const [editingRegistration, setEditingRegistration] = useState<AthleteRegistration | null>(null);
   const [showFilters, setShowFilters] = useState(false);
 
-  const permissions = getPermissions(profile?.role);
+  const permissions = getPermissions(profile?.role, profile?.isSuperAdmin === true);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,9 +320,9 @@ export default function FederationCompetitionRegistrationsPage() {
       const mappedRegistrations: AthleteRegistration[] = entries.map((row: any) => {
         const athlete = Array.isArray(row.athlete) ? row.athlete[0] : row.athlete;
         const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
-        const rawPayment = String(row.payment_status ?? 'en_attente').toLowerCase();
         return {
           id: String(row.id),
+          competition_id: String(row.competition_id ?? ''),
           athlete_name: String(athlete?.name ?? ''),
           athlete_code: String(athlete?.license_no ?? ''),
           club_name: String(athlete?.club ?? ''),
@@ -294,7 +332,7 @@ export default function FederationCompetitionRegistrationsPage() {
           gender: athlete?.gender === 'F' ? 'F' : 'H',
           age_category: '',
           registration_status: rawStatus === 'confirmed' || rawStatus === 'approved' ? 'confirmed' : rawStatus === 'cancelled' || rawStatus === 'rejected' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
-          payment_status: (['payé', 'exonéré', 'annulé', 'remboursé'].includes(rawPayment) ? rawPayment : 'en_attente') as PaymentStatus,
+          payment_status: normalizePaymentStatus(row.payment_status),
           payment_amount: Number(row.entry_fee ?? 0),
           registered_at: String(row.created_at ?? ''),
           belt_grade: String(athlete?.belt ?? ''),
@@ -318,12 +356,82 @@ export default function FederationCompetitionRegistrationsPage() {
     return () => { cancelled = true; };
   }, [supabase]);
 
+  // ─── Explicit Refresh ──────────────────────────────────────────────────────
+
+  const handleRefresh = async () => {
+    if (refreshing || loading) return;
+    setRefreshing(true);
+    try {
+      const [{ data: compData, error: compError }, { data: entryData, error: entryError }] = await Promise.all([
+        supabase.from('competitions').select('id, name, date_start, city, location, status'),
+        supabase.from('athlete_competition_entries').select('*, athlete:athletes!athlete_competition_entries_athlete_id_fkey(name, belt, license_no, club, gender)'),
+      ]);
+
+      if (compError) throw compError;
+      if (entryError) throw entryError;
+
+      const entries = (entryData ?? []) as any[];
+      const mappedCompetitions: Competition[] = (compData ?? []).map((row: any) => ({
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        date_start: String(row.date_start ?? ''),
+        city: row.city ?? undefined,
+        venue: row.location ?? undefined,
+        status: String(row.status ?? ''),
+        total_registered: entries.filter(entry => entry.competition_id === row.id).length,
+      }));
+      const mappedRegistrations: AthleteRegistration[] = entries.map((row: any) => {
+        const athlete = Array.isArray(row.athlete) ? row.athlete[0] : row.athlete;
+        const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
+        return {
+          id: String(row.id),
+          competition_id: String(row.competition_id ?? ''),
+          athlete_name: String(athlete?.name ?? ''),
+          athlete_code: String(athlete?.license_no ?? ''),
+          club_name: String(athlete?.club ?? ''),
+          discipline: String(row.competition_type ?? '').toLowerCase().includes('poomsae') ? 'poomsae' : String(row.competition_type ?? '').toLowerCase().includes('cass') ? 'casse' : 'kyorugi',
+          category: String(row.category_name ?? ''),
+          weight_class: row.weight_category ?? undefined,
+          gender: athlete?.gender === 'F' ? 'F' : 'H',
+          age_category: '',
+          registration_status: rawStatus === 'confirmed' || rawStatus === 'approved' ? 'confirmed' : rawStatus === 'cancelled' || rawStatus === 'rejected' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
+          payment_status: normalizePaymentStatus(row.payment_status),
+          payment_amount: Number(row.entry_fee ?? 0),
+          registered_at: String(row.created_at ?? ''),
+          belt_grade: String(athlete?.belt ?? ''),
+          license_no: String(athlete?.license_no ?? ''),
+          notes: row.notes ?? undefined,
+        };
+      });
+
+      setCompetitions(mappedCompetitions);
+      setRegistrations(mappedRegistrations);
+      setSelectedCompetition(current => mappedCompetitions.find(item => item.id === current?.id) ?? mappedCompetitions[0] ?? null);
+      setSelectedIds(new Set());
+      setLoadError(false);
+      addToast('Données rechargées depuis Supabase.', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors du rechargement.";
+      setLoadError(true);
+      addToast(`Actualisation impossible : ${message}`, 'error');
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   // Access guard
-  const canAccess = permissions.canAccessCompetitionAdmin || permissions.canAccessAthleteManagement;
+  // Least-privilege UI gate: only active competition administrators may use this screen.
+  // This is not a substitute for the Supabase RLS policies protecting the underlying tables.
+  const canAccess = profile?.isActive === true && permissions.canAccessCompetitionAdmin;
 
   // ─── Derived Data ─────────────────────────────────────────────────────────
 
-  const filtered = registrations.filter(r => {
+  const competitionRegistrations = selectedCompetition
+    ? registrations.filter(r => r.competition_id === selectedCompetition.id)
+    : [];
+
+  const filtered = competitionRegistrations.filter(r => {
+    const belongsToSelectedCompetition = selectedCompetition !== null && r.competition_id === selectedCompetition.id;
     const matchSearch = !search ||
       r.athlete_name.toLowerCase().includes(search.toLowerCase()) ||
       r.club_name.toLowerCase().includes(search.toLowerCase()) ||
@@ -333,20 +441,20 @@ export default function FederationCompetitionRegistrationsPage() {
     const matchPay = paymentFilter === 'all' || r.payment_status === paymentFilter;
     const matchStatus = statusFilter === 'all' || r.registration_status === statusFilter;
     const matchCat = categoryFilter === 'all' || r.category === categoryFilter;
-    return matchSearch && matchDisc && matchPay && matchStatus && matchCat;
+    return belongsToSelectedCompetition && matchSearch && matchDisc && matchPay && matchStatus && matchCat;
   });
 
-  const categories = Array.from(new Set(registrations.map(r => r.category))).sort();
+  const categories = Array.from(new Set(competitionRegistrations.map(r => r.category))).sort();
 
   const stats = {
-    total: registrations.length,
-    confirmed: registrations.filter(r => r.registration_status === 'confirmed').length,
-    pending: registrations.filter(r => r.registration_status === 'pending').length,
-    cancelled: registrations.filter(r => r.registration_status === 'cancelled').length,
-    paid: registrations.filter(r => r.payment_status === 'payé').length,
-    unpaid: registrations.filter(r => r.payment_status === 'en_attente').length,
-    totalRevenue: registrations.filter(r => r.payment_status === 'payé').reduce((s, r) => s + r.payment_amount, 0),
-    pendingRevenue: registrations.filter(r => r.payment_status === 'en_attente').reduce((s, r) => s + r.payment_amount, 0),
+    total: competitionRegistrations.length,
+    confirmed: competitionRegistrations.filter(r => r.registration_status === 'confirmed').length,
+    pending: competitionRegistrations.filter(r => r.registration_status === 'pending').length,
+    cancelled: competitionRegistrations.filter(r => r.registration_status === 'cancelled').length,
+    paid: competitionRegistrations.filter(r => r.payment_status === 'payé').length,
+    unpaid: competitionRegistrations.filter(r => r.payment_status === 'en_attente').length,
+    totalRevenue: competitionRegistrations.filter(r => r.payment_status === 'payé').reduce((s, r) => s + r.payment_amount, 0),
+    pendingRevenue: competitionRegistrations.filter(r => r.payment_status === 'en_attente').reduce((s, r) => s + r.payment_amount, 0),
   };
 
   // ─── Selection Handlers ───────────────────────────────────────────────────
@@ -360,70 +468,208 @@ export default function FederationCompetitionRegistrationsPage() {
   };
 
   const toggleSelectAll = () => {
-    if (selectedIds.size === filtered.length) {
-      setSelectedIds(new Set());
+    const allVisibleSelected = filtered.length > 0 && filtered.every(r => selectedIds.has(r.id));
+    if (allVisibleSelected) {
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        filtered.forEach(r => next.delete(r.id));
+        return next;
+      });
     } else {
-      setSelectedIds(new Set(filtered.map(r => r.id)));
+      setSelectedIds(prev => new Set([...prev, ...filtered.map(r => r.id)]));
     }
   };
 
   // ─── Bulk Action Handler ──────────────────────────────────────────────────
 
-  const handleBulkConfirm = () => {
-    const count = selectedIds.size;
-    if (bulkAction === 'confirm') {
-      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, registration_status: 'confirmed' as RegistrationStatus } : r));
-      addToast(`${count} inscription(s) confirmée(s)`, 'success');
-    } else if (bulkAction === 'cancel') {
-      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, registration_status: 'cancelled' as RegistrationStatus } : r));
-      addToast(`${count} inscription(s) annulée(s)`, 'success');
-    } else if (bulkAction === 'payment') {
-      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
-      addToast(`${count} paiement(s) marqué(s) comme payé`, 'success');
-    } else if (bulkAction === 'export') {
-      const selected = registrations.filter(registration => selectedIds.has(registration.id));
-      if (loadError) addToast('Export impossible : les inscriptions n’ont pas pu être chargées.', 'error');
-      else if (selected.length === 0) addToast('Aucune inscription à exporter. Aucun fichier généré.', 'warning');
-      else {
-        const rows = selected.map(registration => [
-          registration.athlete_name,
-          registration.license_no,
-          registration.club_name,
-          registration.ligue_name ?? '',
-          registration.discipline,
-          registration.category,
-          registration.weight_class ?? '',
-          registration.gender,
-          registration.registration_status,
-          registration.payment_status,
-          registration.payment_amount,
-          registration.registered_at,
-        ]);
-        const csv = [
-          ['Athlète', 'Licence', 'Club', 'Ligue', 'Discipline', 'Catégorie', 'Poids', 'Genre', 'Statut inscription', 'Statut paiement', 'Montant', 'Date inscription'],
-          ...rows,
-        ].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n');
-        const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `inscriptions-${selectedCompetition?.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? 'competition'}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+  const handleBulkConfirm = async () => {
+    if (bulkSubmitting || !bulkAction) return;
+    const selected = competitionRegistrations.filter(r => selectedIds.has(r.id));
+    const ids = selected.map(r => r.id);
+    if (ids.length === 0) {
+      addToast('Sélectionnez au moins une inscription.', 'warning');
+      setBulkAction(null);
+      return;
+    }
+
+    if (bulkAction === 'export') {
+      if (loadError || selected.length === 0) {
+        addToast('Export impossible : aucune inscription disponible.', 'error');
+      } else {
+        downloadRegistrationsCsv(selected, selectedCompetition?.name ?? 'competition');
         addToast(`Export CSV téléchargé (${selected.length} inscriptions).`, 'success');
       }
-    } else if (bulkAction === 'notify') {
-      addToast(`Notification envoyée à ${count} athlète(s)`, 'success');
+      setBulkAction(null);
+      setSelectedIds(new Set());
+      return;
     }
-    setBulkAction(null);
-    setSelectedIds(new Set());
+
+    if (bulkAction === 'notify') {
+      addToast("Aucun service de notification n'est raccordé à cette action : aucun message n'a été envoyé.", 'warning');
+      setBulkAction(null);
+      return;
+    }
+
+    if (!selectedCompetition?.id) {
+      addToast('Sélectionnez une compétition avant de modifier les inscriptions.', 'error');
+      return;
+    }
+    setBulkSubmitting(true);
+    try {
+      const update = bulkAction === 'confirm'
+        ? { entry_status: 'approved', admin_approval_status: 'approved' }
+        : bulkAction === 'cancel'
+          ? { entry_status: 'rejected', admin_approval_status: 'rejected' }
+          : { payment_status: 'paid' };
+
+      const { data, error } = await supabase
+        .from('athlete_competition_entries')
+        .update(update)
+        .in('id', ids)
+        .eq('competition_id', selectedCompetition.id)
+        .select('id');
+
+      if (error) throw error;
+      const updatedIds = new Set((data ?? []).map((row: { id: string }) => String(row.id)));
+      if (updatedIds.size !== ids.length) {
+        await supabase
+          .from('athlete_competition_entries')
+          .select('id, entry_status, admin_approval_status, payment_status')
+          .eq('competition_id', selectedCompetition.id)
+          .in('id', ids)
+          .then(({ data: refreshed, error: refreshError }) => {
+            if (!refreshError && refreshed) {
+              setRegistrations(prev => prev.map(reg => {
+                const row = refreshed.find((item: any) => String(item.id) === reg.id);
+                if (!row) return reg;
+                const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
+                return {
+                  ...reg,
+                  registration_status: rawStatus === 'approved' || rawStatus === 'confirmed' ? 'confirmed' : rawStatus === 'rejected' || rawStatus === 'cancelled' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
+                  payment_status: normalizePaymentStatus(row.payment_status),
+                };
+              }));
+            }
+          });
+        addToast(`${updatedIds.size}/${ids.length} inscription(s) modifiée(s). Certaines lignes n'ont pas été accessibles ou mises à jour.`, 'warning');
+      } else {
+        setRegistrations(prev => prev.map(reg => {
+          if (!updatedIds.has(reg.id)) return reg;
+          if (bulkAction === 'confirm') return { ...reg, registration_status: 'confirmed' };
+          if (bulkAction === 'cancel') return { ...reg, registration_status: 'cancelled' };
+          return { ...reg, payment_status: 'payé' };
+        }));
+        const label = bulkAction === 'confirm' ? 'inscription(s) approuvée(s)' : bulkAction === 'cancel' ? 'inscription(s) rejetée(s)' : 'paiement(s) marqué(s) payé(s)';
+        addToast(`${updatedIds.size} ${label} et enregistré(s).`, 'success');
+      }
+      setSelectedIds(new Set());
+      setBulkAction(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors de l'enregistrement.";
+      addToast(`Échec de l'enregistrement : ${message}`, 'error');
+    } finally {
+      setBulkSubmitting(false);
+    }
+  };
+
+  // ─── Single-row Actions ───────────────────────────────────────────────────
+
+  const handleSingleRowAction = async (id: string, action: 'confirm' | 'payment') => {
+    if (rowSubmittingIds.has(id)) return;
+    if (!selectedCompetition?.id) {
+      addToast('Sélectionnez une compétition avant de modifier les inscriptions.', 'error');
+      return;
+    }
+    const registration = registrations.find(item => item.id === id);
+    if (!registration) {
+      addToast("Cette inscription n'est plus disponible. Actualisez la liste.", 'error');
+      return;
+    }
+
+    setRowSubmittingIds(prev => new Set(prev).add(id));
+    try {
+      const update = action === 'confirm'
+        ? { entry_status: 'approved', admin_approval_status: 'approved' }
+        : { payment_status: 'paid' };
+      const { data, error } = await supabase
+        .from('athlete_competition_entries')
+        .update(update)
+        .eq('id', id)
+        .eq('competition_id', selectedCompetition.id)
+        .select('id');
+
+      if (error) throw error;
+      if (!data?.some(row => String(row.id) === id)) {
+        throw new Error("Aucune ligne n'a été modifiée. Vérifiez les droits d'accès et actualisez la liste.");
+      }
+
+      setRegistrations(prev => prev.map(item => item.id !== id ? item : action === 'confirm'
+        ? { ...item, registration_status: 'confirmed' }
+        : { ...item, payment_status: 'payé' }));
+      addToast(action === 'confirm' ? 'Inscription confirmée et enregistrée.' : 'Paiement confirmé et enregistré.', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors de l'enregistrement.";
+      addToast(`Échec de l'enregistrement : ${message}`, 'error');
+    } finally {
+      setRowSubmittingIds(prev => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   };
 
   // ─── Category Save ────────────────────────────────────────────────────────
 
-  const handleCategorySave = (id: string, category: string, weightClass: string) => {
-    setRegistrations(prev => prev.map(r => r.id === id ? { ...r, category: category || r.category, weight_class: weightClass || r.weight_class } : r));
-    setEditingRegistration(null);
-    addToast('Catégorie mise à jour', 'success');
+  const handleCategorySave = async (id: string, category: string, weightClass: string) => {
+    if (categorySubmitting) return;
+    const registration = registrations.find(item => item.id === id);
+    if (!registration) {
+      addToast("Cette inscription n'est plus disponible. Actualisez la liste.", 'error');
+      return;
+    }
+
+    if (!selectedCompetition?.id || registration.competition_id !== selectedCompetition.id) {
+      addToast("Cette inscription n'appartient plus à la compétition sélectionnée. Actualisez la liste.", 'error');
+      return;
+    }
+    const nextCategory = category || registration.category;
+    const nextWeightClass = weightClass || registration.weight_class || '';
+    setCategorySubmitting(true);
+    try {
+      const { data, error } = await supabase
+        .from('athlete_competition_entries')
+        .update({ category_name: nextCategory, weight_category: nextWeightClass || null })
+        .eq('id', id)
+        .eq('competition_id', selectedCompetition.id)
+        .select('id');
+
+      if (error) throw error;
+      if (!data?.some(row => String(row.id) === id)) {
+        throw new Error("Aucune ligne n'a été modifiée. Vérifiez les droits d'accès et actualisez la liste.");
+      }
+
+      setRegistrations(prev => prev.map(item => item.id === id
+        ? { ...item, category: nextCategory, weight_class: nextWeightClass || undefined }
+        : item));
+      setEditingRegistration(null);
+      addToast('Catégorie et poids enregistrés.', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors de l'enregistrement.";
+      addToast(`Échec de la mise à jour : ${message}`, 'error');
+    } finally {
+      setCategorySubmitting(false);
+    }
+  };
+
+  const handleExportAll = () => {
+    if (loading || refreshing) return;
+    if (loadError || !selectedCompetition || competitionRegistrations.length === 0) {
+      addToast('Aucune inscription disponible pour cette compétition.', 'warning');
+      return;
+    }
+    downloadRegistrationsCsv(competitionRegistrations, selectedCompetition.name);
+    addToast(`Export CSV téléchargé (${competitionRegistrations.length} inscriptions).`, 'success');
   };
 
   if (!canAccess) {
@@ -450,13 +696,16 @@ export default function FederationCompetitionRegistrationsPage() {
         action={bulkAction}
         selectedCount={selectedIds.size}
         onConfirm={handleBulkConfirm}
-        onClose={() => setBulkAction(null)}
+        onClose={() => !bulkSubmitting && setBulkAction(null)}
+        submitting={bulkSubmitting}
       />
 
       <CategoryModal
+        key={editingRegistration?.id ?? 'no-registration'}
         registration={editingRegistration}
         onClose={() => setEditingRegistration(null)}
         onSave={handleCategorySave}
+        submitting={categorySubmitting}
       />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-5">
@@ -476,11 +725,11 @@ export default function FederationCompetitionRegistrationsPage() {
             <p className="text-sm text-gray-500 mt-0.5">Gestion des athlètes inscrits, statuts de paiement et affectations de catégories</p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => addToast('Données actualisées', 'success')} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors">
-              <RefreshCw size={14} />
-              Actualiser
+            <button onClick={handleRefresh} disabled={refreshing || loading} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+              {refreshing ? 'Actualisation…' : 'Actualiser'}
             </button>
-            <button className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+            <button onClick={handleExportAll} disabled={loading || refreshing || !selectedCompetition || competitionRegistrations.length === 0} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               <Download size={14} />
               Exporter tout
             </button>
@@ -625,7 +874,7 @@ export default function FederationCompetitionRegistrationsPage() {
         <div className="flex items-center justify-between px-1">
           <span className="text-sm text-gray-500">
             <span className="font-semibold text-gray-700">{filtered.length}</span> inscription(s) affichée(s)
-            {filtered.length !== registrations.length && <span className="text-gray-400"> sur {registrations.length}</span>}
+            {filtered.length !== competitionRegistrations.length && <span className="text-gray-400"> sur {competitionRegistrations.length}</span>}
           </span>
           <span className="text-xs text-gray-400">{loadError ? '—' : selectedCompetition?.name ?? 'Aucune compétition sélectionnée'}</span>
         </div>
@@ -638,7 +887,7 @@ export default function FederationCompetitionRegistrationsPage() {
                 <tr className="bg-gray-50 border-b border-gray-200">
                   <th className="w-10 px-3 py-3">
                     <button onClick={toggleSelectAll} className="text-gray-400 hover:text-gray-600 transition-colors">
-                      {selectedIds.size === filtered.length && filtered.length > 0
+                      {filtered.length > 0 && filtered.every(r => selectedIds.has(r.id))
                         ? <CheckSquare size={16} className="text-blue-600" />
                         : <Square size={16} />}
                     </button>
@@ -725,20 +974,16 @@ export default function FederationCompetitionRegistrationsPage() {
                             <Tag size={14} />
                           </button>
                           {reg.payment_status === 'en_attente' && (
-                            <button onClick={() => {
-                              setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
-                              addToast('Paiement confirmé', 'success');
-                            }} title="Confirmer paiement"
-                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                            <button onClick={() => handleSingleRowAction(reg.id, 'payment')} disabled={rowSubmittingIds.has(reg.id)}
+                              title="Confirmer paiement" aria-label={`Confirmer le paiement de ${reg.athlete_name}`}
+                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                               <CreditCard size={14} />
                             </button>
                           )}
                           {reg.registration_status === 'pending' && (
-                            <button onClick={() => {
-                              setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, registration_status: 'confirmed' as RegistrationStatus } : r));
-                              addToast('Inscription confirmée', 'success');
-                            }} title="Confirmer inscription"
-                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                            <button onClick={() => handleSingleRowAction(reg.id, 'confirm')} disabled={rowSubmittingIds.has(reg.id)}
+                              title="Confirmer inscription" aria-label={`Confirmer l'inscription de ${reg.athlete_name}`}
+                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                               <UserCheck size={14} />
                             </button>
                           )}
@@ -759,9 +1004,9 @@ export default function FederationCompetitionRegistrationsPage() {
                 <span className="mx-2 text-gray-300">|</span>
                 En attente : <span className="font-semibold text-amber-700">{formatCurrencyXOF(stats.pendingRevenue)}</span>
               </span>
-              <button className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors">
-                <FileText size={12} />
-                Rapport complet
+              <button onClick={handleExportAll} disabled={loading || refreshing || competitionRegistrations.length === 0} className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <Download size={12} />
+                Exporter le rapport CSV
               </button>
             </div>
           )}
