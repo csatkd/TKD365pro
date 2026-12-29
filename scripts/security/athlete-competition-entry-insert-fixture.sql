@@ -177,7 +177,7 @@ CREATE TRIGGER guard_insert BEFORE INSERT ON athlete_entry_insert_fixture.entrie
 FOR EACH ROW EXECUTE FUNCTION athlete_entry_insert_fixture.guard_insert();
 
 ALTER TABLE athlete_entry_insert_fixture.entries ENABLE ROW LEVEL SECURITY;
-GRANT SELECT,INSERT ON athlete_entry_insert_fixture.entries TO fixture_authenticated;
+GRANT SELECT,INSERT ON athlete_entry_insert_fixture.entries TO fixture_authenticated, fixture_anon;
 CREATE POLICY insert_read ON athlete_entry_insert_fixture.entries
 FOR SELECT TO fixture_authenticated
 USING (submitted_by_user_id=nullif(current_setting('fixture.identity',true),'')
@@ -265,13 +265,6 @@ BEGIN
     IF NOT denied THEN RAISE EXCEPTION 'Unauthorized INSERT unexpectedly allowed (%).',inserted_id; END IF;
   END LOOP;
 
-  -- Anonymous sessions have no table INSERT privilege and no submitter identity.
-  denied:=false;
-  BEGIN
-    INSERT INTO athlete_entry_insert_fixture.entries(athlete_id) VALUES(100);
-  EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
-  IF NOT denied THEN RAISE EXCEPTION 'Anonymous INSERT unexpectedly allowed'; END IF;
-
   -- Active Federation/Ligue/Super-admin may create staff-managed rows.
   FOREACH staff_actor IN ARRAY ARRAY['federation','league','super'] LOOP
     PERFORM set_config('fixture.identity',staff_actor,true);
@@ -287,5 +280,15 @@ BEGIN
     THEN RAISE EXCEPTION 'Staff INSERT privilege or server identity failed (%)',staff_actor; END IF;
   END LOOP;
 END $phase38$;
+RESET ROLE;
+SET ROLE fixture_anon;
+DO $phase38_anon$
+DECLARE denied boolean:=false;
+BEGIN
+  BEGIN
+    INSERT INTO athlete_entry_insert_fixture.entries(athlete_id) VALUES(100);
+  EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+  IF NOT denied THEN RAISE EXCEPTION 'Anonymous INSERT unexpectedly allowed'; END IF;
+END $phase38_anon$;
 RESET ROLE;
 SELECT 'PHASE38_ATHLETE_ENTRY_INSERT_FIXTURE_PASSED: ownership, staff boundary, forged workflow/finance/verification normalized' AS verdict;
