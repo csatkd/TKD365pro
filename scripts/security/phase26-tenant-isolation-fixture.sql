@@ -185,10 +185,28 @@ BEGIN
     IF changed <> (CASE WHEN expected_record_write THEN 1 ELSE 0 END)
       THEN RAISE EXCEPTION 'Record cross-tenant update for %',actor; END IF;
 
+    -- A permitted update must not be able to move a row into another tenant.
+    rejected := false;
+    BEGIN
+      UPDATE phase26.club_records SET org_id='club-b1' WHERE id=1;
+    EXCEPTION WHEN insufficient_privilege THEN rejected := true;
+    END;
+    IF rejected <> expected_record_write
+      THEN RAISE EXCEPTION 'Record tenant reassignment guard mismatch for %',actor; END IF;
+
     UPDATE phase26.finance_records SET amount=amount+1 WHERE id=1;
     GET DIAGNOSTICS changed=ROW_COUNT;
     IF changed <> (CASE WHEN expected_finance_write THEN 1 ELSE 0 END)
       THEN RAISE EXCEPTION 'Finance cross-tenant update for %',actor; END IF;
+
+    -- Finance writers are likewise blocked from moving a record across clubs.
+    rejected := false;
+    BEGIN
+      UPDATE phase26.finance_records SET org_id='club-b1' WHERE id=1;
+    EXCEPTION WHEN insufficient_privilege THEN rejected := true;
+    END;
+    IF rejected <> expected_finance_write
+      THEN RAISE EXCEPTION 'Finance tenant reassignment guard mismatch for %',actor; END IF;
 
     rejected := false;
     BEGIN
