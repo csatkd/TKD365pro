@@ -49,3 +49,18 @@ La Phase 26B doit donc fournir une fixture métier dédiée, dérivée du schém
 ## Décision
 
 La recette ne doit pas être marquée réussie avant que l'écart de gouvernance ci-dessus soit reproduit dans la fixture et que la matrice attendue soit confrontée aux politiques effectives. Une correction des politiques de production nécessitera une migration distincte et une validation explicite ; elle n'est pas incluse dans cette préparation de test.
+
+## Vérification du rôle « personnel financier Club »
+
+L'examen des types et de l'écran financier ne révèle pas de rôle distinct pour le personnel financier Club :
+
+- `FederationRole` ne contient que `federation`, `ligue`, `club`, `coach`, `arbitre`, `maitre`, `athlete` et `organisateur` ;
+- `src/app/club-finance/page.tsx` déclare `CLUB_FINANCE_ROLES = ['club', 'federation', 'ligue']` ;
+- `useClubGuard` autorise un rôle applicatif de cette liste ou le super-admin ;
+- `rolePermissions.ts` expose des indicateurs d'interface comme `canViewFinancials`, mais ils ne constituent pas une identité SQL distincte et ne sont pas consommés par `ap_can_manage_club_row`.
+
+En l'état du code examiné, le personnel financier Club n'est donc pas représenté comme rôle distinct dans `user_profiles.role`. Il ne faut pas créer un acteur fictif dans la fixture ni considérer une permission d'interface comme une preuve d'autorisation RLS. La matrice Phase 26 contient une catégorie métier qui n'a pas encore de mapping de données/identité explicite.
+
+## Conséquence pour la construction de la fixture
+
+La fixture réelle peut reproduire de façon fiable les identités existantes `federation`, `ligue`, `club`, compte suspendu et rôle inconnu. Elle ne peut pas valider le cas « personnel financier Club » tant que le modèle d'identité correspondant n'est pas défini. Le test devra signaler ce cas comme non mappable / bloquant, et non le faire passer sous un faux rôle. La correction des policies doit également tenir compte du fait que la page web actuelle autorise encore les rôles Fédération et Ligue, même si la gouvernance financière demandée les restreint.
