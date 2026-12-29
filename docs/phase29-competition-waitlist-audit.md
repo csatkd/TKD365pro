@@ -72,5 +72,5 @@ Avant toute migration, il faut vérifier sur une base de développement ou un in
 
 L’action notifier n’annonce plus un envoi fictif : elle avertit explicitement qu’aucun service d’envoi n’est raccordé. L’export CSV conserve son encodage UTF-8 BOM et ses fins de ligne. En cas de mise à jour partielle ou refusée par RLS, l’interface affiche un avertissement ou l’erreur serveur au lieu de simuler une réussite.
 
-**Étape suivante :** ajouter la promotion transactionnelle et sa fixture PostgreSQL isolée, après vérification du schéma effectif et des contraintes uniques. Les notifications ne seront annoncées comme envoyées qu’après confirmation d’un service d’envoi réel.
+**Étape suivante :** exécuter `scripts/security/phase29-competition-waitlist-preflight.sql` sur la base de développement / cible et examiner colonnes, contraintes, index, RLS, triggers et routines déjà installés. Ce préflight est strictement en lecture seule et ne présume pas que les migrations archivées sont déployées. La fonction de promotion transactionnelle et sa fixture PostgreSQL isolée seront conçues à partir de ces résultats, afin de ne pas inventer de colonnes ni contourner des protections existantes. Les notifications ne seront annoncées comme envoyées qu’après confirmation d’un service d’envoi réel.
 
