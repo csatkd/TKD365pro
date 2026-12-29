@@ -64,6 +64,15 @@ const registrationStatusConfig: Record<RegistrationStatus, { label: string; colo
   waitlisted: { label: 'Liste d\'att.', color: 'text-violet-700', bg: 'bg-violet-100' },
 };
 
+function normalizePaymentStatus(value: unknown): PaymentStatus {
+  const status = String(value ?? '').trim().toLowerCase();
+  if (status === 'paid' || status === 'payé' || status === 'paye') return 'payé';
+  if (status === 'waived' || status === 'exonéré' || status === 'exonere') return 'exonéré';
+  if (status === 'cancelled' || status === 'canceled' || status === 'annulé' || status === 'annule') return 'annulé';
+  if (status === 'refunded' || status === 'remboursé' || status === 'rembourse') return 'remboursé';
+  return 'en_attente';
+}
+
 const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={13} /> },
@@ -296,7 +305,7 @@ export default function FederationCompetitionRegistrationsPage() {
           gender: athlete?.gender === 'F' ? 'F' : 'H',
           age_category: '',
           registration_status: rawStatus === 'confirmed' || rawStatus === 'approved' ? 'confirmed' : rawStatus === 'cancelled' || rawStatus === 'rejected' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
-          payment_status: (['payé', 'exonéré', 'annulé', 'remboursé'].includes(rawPayment) ? rawPayment : 'en_attente') as PaymentStatus,
+          payment_status: normalizePaymentStatus(row.payment_status),
           payment_amount: Number(row.entry_fee ?? 0),
           registered_at: String(row.created_at ?? ''),
           belt_grade: String(athlete?.belt ?? ''),
@@ -451,7 +460,7 @@ export default function FederationCompetitionRegistrationsPage() {
                 return {
                   ...reg,
                   registration_status: rawStatus === 'approved' || rawStatus === 'confirmed' ? 'confirmed' : rawStatus === 'rejected' || rawStatus === 'cancelled' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
-                  payment_status: rawPayment === 'paid' || rawPayment === 'payé' ? 'payé' : rawPayment === 'waived' || rawPayment === 'exonéré' ? 'exonéré' : rawPayment === 'cancelled' || rawPayment === 'annulé' ? 'annulé' : 'en_attente',
+                  payment_status: normalizePaymentStatus(row.payment_status),
                 };
               }));
             }
