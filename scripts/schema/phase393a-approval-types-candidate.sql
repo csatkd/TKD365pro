@@ -620,4 +620,26 @@ CREATE OR REPLACE FUNCTION public.phase393a_club_territorial_clearance(p_club uu
  );
 $$;
 REVOKE ALL ON FUNCTION public.phase393a_club_territorial_clearance(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- E05.3.05: server-side authorization epoch, not a JWT claim or session revocation.
+ALTER TABLE public.user_profiles ADD COLUMN phase393a_authz_epoch bigint NOT NULL DEFAULT 0 CHECK(phase393a_authz_epoch>=0);
+CREATE FUNCTION public.phase393a_profile_epoch_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF ROW(NEW.role,NEW.is_active,NEW.club_id,NEW.ligue_id,NEW.is_independent_organizer,NEW.is_super_admin)
+ IS DISTINCT FROM ROW(OLD.role,OLD.is_active,OLD.club_id,OLD.ligue_id,OLD.is_independent_organizer,OLD.is_super_admin) THEN
+ NEW.phase393a_authz_epoch:=OLD.phase393a_authz_epoch+1;
+ ELSIF NEW.phase393a_authz_epoch IS DISTINCT FROM OLD.phase393a_authz_epoch THEN
+ RAISE EXCEPTION 'Authorization epoch is server managed' USING ERRCODE='42501';
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_profile_epoch_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_profile_epoch_guard BEFORE UPDATE ON public.user_profiles FOR EACH ROW EXECUTE FUNCTION public.phase393a_profile_epoch_guard();
+-- A queued operation must supply its observed epoch; this is only an additional guard.
+CREATE FUNCTION public.phase393a_check_operation_epoch(p_epoch bigint,p_club uuid,p_ligue uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT COALESCE(public.phase393a_club_territorial_clearance(p_club,p_ligue) AND EXISTS(
+ SELECT 1 FROM public.user_profiles u WHERE u.id=auth.uid() AND u.phase393a_authz_epoch=p_epoch
+ ),false);
+$$;
+REVOKE ALL ON FUNCTION public.phase393a_check_operation_epoch(bigint,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
