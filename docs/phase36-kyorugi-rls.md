@@ -42,7 +42,7 @@ La migration supprime les politiques historiques et les remplace par trois règl
 
 1. Les payloads d'inscription n'envoient plus les champs de paiement ni les statuts de workflow. Les formulaires affichent désormais que la confirmation du paiement est réservée au staff. Les champs financiers restent consultables par les parcours autorisés et modifiables par le staff ; leur rapprochement avec un prestataire de paiement reste hors périmètre.
 2. Les pages de tableaux sont désormais gardées côté interface ; un non-staff ne peut pas y afficher les inscriptions ou les outils. La décision actuelle est staff-only ; ne pas créer de vue publique ni rétablir une lecture globale de la table contenant des données personnelles.
-3. `is_staff_user()` autorise les profils actifs avec `is_admin` ou `is_super_admin`, tandis que `useStaffGuard(['federation','ligue'])` autorise les rôles federation/ligue et `isSuperAdmin`. Un profil `is_admin` seul est donc autorisé par RLS mais bloqué dans les écrans de tableaux. La gouvernance doit choisir le périmètre voulu ; ne pas élargir le hook global sans revue de ses autres usages.
+3. La fonction globale `is_staff_user()` conserve son périmètre partagé, mais les policies Kyorugi n'en dépendent plus : elles utilisent `private.is_kyorugi_staff()`, limité à Federation/Ligue/Super-admin actifs. Le drapeau `is_admin` seul est refusé par RLS comme par l'interface.
 4. Les tests synthétiques vérifient la logique de politiques dans un PostgreSQL jetable ; ils ne remplacent pas une recette sur un environnement de préproduction avec comptes/relations réels.
 
 ## Revue finale de sécurité — 29 décembre 2026
