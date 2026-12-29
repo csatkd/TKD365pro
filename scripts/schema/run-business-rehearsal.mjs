@@ -424,6 +424,15 @@ try{
  if(m392.rls!==m392.tableCount||m392.tableCount!==m391.tableCount+8||l392.critical.remaining!==0||l392.critical.newlyVisibleColumns!==0)throw Error('Phase392 contract regression '+JSON.stringify({tables:m392.tableCount,rls:m392.rls,current:l392.current,critical:l392.critical}));
  save('phase392-contract-ledger.json',{revision,...l392});
  phase392Summary={schema:1,revision,scope:'local-passport-trust-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m392.tableCount,rlsTables:m392.rls,columns:m392.columns,enums:m392.enums,baseline:l392.baseline,current:l392.current,critical:l392.critical,resolvedObjects:l392.resolvedObjects,resolvedOriginalColumns:l392.resolvedOriginalColumns,historyScope:'passed',keyLifecycle:'passed',archiveAnchor:'passed',consentBoundTransfer:'passed',mandateWithdrawal:'passed',correctionLedger:'passed'};
+ stage='phase393a-grade-reconciliation';
+ query(fixture('./phase393a-approval-types-candidate.sql'));
+ stage='phase393a-probes';
+ if(query("SELECT CASE WHEN (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.grade_passages'::regclass) AND NOT has_table_privilege('authenticated','public.grade_passages','SELECT') AND NOT has_table_privilege('anon','public.grade_passages','INSERT') AND (SELECT count(*) FROM public.grade_passages)=0 AND EXISTS(SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.exam_session_candidates'::regclass AND confrelid='public.grade_passages'::regclass AND contype='f' AND confdeltype='r') THEN 'PHASE393A_PROBES_PASSED' ELSE 'FAILED' END;")!=='PHASE393A_PROBES_PASSED')throw Error('Phase393a grade reconciliation proof failed');
+ const m393a=readMetadata(),l393a=criticalLedger(staticContracts,m392,m393a,catalog);
+ if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+1||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
+ save('phase393a-contract-ledger.json',{revision,...l393a});
+ console.log('PHASE393A_PROBES_PASSED');
+
 
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
