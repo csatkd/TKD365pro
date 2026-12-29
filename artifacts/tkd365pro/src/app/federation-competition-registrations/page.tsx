@@ -258,6 +258,7 @@ export default function FederationCompetitionRegistrationsPage() {
   const [bulkAction, setBulkAction] = useState<'confirm' | 'cancel' | 'payment' | 'export' | 'notify' | null>(null);
   const [bulkSubmitting, setBulkSubmitting] = useState(false);
   const [categorySubmitting, setCategorySubmitting] = useState(false);
+  const [rowSubmittingIds, setRowSubmittingIds] = useState<Set<string>>(new Set());
 
   // Modals
   const [editingRegistration, setEditingRegistration] = useState<AthleteRegistration | null>(null);
@@ -483,6 +484,53 @@ export default function FederationCompetitionRegistrationsPage() {
       addToast(`Échec de l'enregistrement : ${message}`, 'error');
     } finally {
       setBulkSubmitting(false);
+    }
+  };
+
+  // ─── Single-row Actions ───────────────────────────────────────────────────
+
+  const handleSingleRowAction = async (id: string, action: 'confirm' | 'payment') => {
+    if (rowSubmittingIds.has(id)) return;
+    if (!selectedCompetition?.id) {
+      addToast('Sélectionnez une compétition avant de modifier les inscriptions.', 'error');
+      return;
+    }
+    const registration = registrations.find(item => item.id === id);
+    if (!registration) {
+      addToast("Cette inscription n'est plus disponible. Actualisez la liste.", 'error');
+      return;
+    }
+
+    setRowSubmittingIds(prev => new Set(prev).add(id));
+    try {
+      const update = action === 'confirm'
+        ? { entry_status: 'approved', admin_approval_status: 'approved' }
+        : { payment_status: 'paid' };
+      const { data, error } = await supabase
+        .from('athlete_competition_entries')
+        .update(update)
+        .eq('id', id)
+        .eq('competition_id', selectedCompetition.id)
+        .select('id');
+
+      if (error) throw error;
+      if (!data?.some(row => String(row.id) === id)) {
+        throw new Error("Aucune ligne n'a été modifiée. Vérifiez les droits d'accès et actualisez la liste.");
+      }
+
+      setRegistrations(prev => prev.map(item => item.id !== id ? item : action === 'confirm'
+        ? { ...item, registration_status: 'confirmed' }
+        : { ...item, payment_status: 'payé' }));
+      addToast(action === 'confirm' ? 'Inscription confirmée et enregistrée.' : 'Paiement confirmé et enregistré.', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors de l'enregistrement.";
+      addToast(`Échec de l'enregistrement : ${message}`, 'error');
+    } finally {
+      setRowSubmittingIds(prev => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -825,20 +873,16 @@ export default function FederationCompetitionRegistrationsPage() {
                             <Tag size={14} />
                           </button>
                           {reg.payment_status === 'en_attente' && (
-                            <button onClick={() => {
-                              setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
-                              addToast('Paiement confirmé', 'success');
-                            }} title="Confirmer paiement"
-                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                            <button onClick={() => handleSingleRowAction(reg.id, 'payment')} disabled={rowSubmittingIds.has(reg.id)}
+                              title="Confirmer paiement" aria-label={`Confirmer le paiement de ${reg.athlete_name}`}
+                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                               <CreditCard size={14} />
                             </button>
                           )}
                           {reg.registration_status === 'pending' && (
-                            <button onClick={() => {
-                              setRegistrations(prev => prev.map(r => r.id === reg.id ? { ...r, registration_status: 'confirmed' as RegistrationStatus } : r));
-                              addToast('Inscription confirmée', 'success');
-                            }} title="Confirmer inscription"
-                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors">
+                            <button onClick={() => handleSingleRowAction(reg.id, 'confirm')} disabled={rowSubmittingIds.has(reg.id)}
+                              title="Confirmer inscription" aria-label={`Confirmer l'inscription de ${reg.athlete_name}`}
+                              className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                               <UserCheck size={14} />
                             </button>
                           )}
