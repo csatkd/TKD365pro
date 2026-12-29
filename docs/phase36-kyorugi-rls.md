@@ -23,7 +23,7 @@ Le helper `public.is_federation_staff()` ne vérifie pas explicitement `user_pro
 - `kyorugi/page.tsx` : SELECT des inscriptions, INSERT d'une inscription et UPDATE du statut.
 - `kyorugi-match-registration/page.tsx` et `kyorugi-multi-registration/page.tsx` : INSERT en lot et SELECT des inscriptions de la compétition.
 - `kyorugi-registration-hub/page.tsx` : écran protégé par `useStaffGuard(['federation','ligue'])`, SELECT et UPDATE des décisions de revue (statut, motif, notes, reviewer et date).
-- `kyorugi-bracket/page.tsx` et `kyorugi-pairings/page.tsx` : lecture des inscriptions approuvées pour les tableaux et appariements ; ces pages ne montrent pas de garde staff dans le code examiné.
+- `kyorugi-bracket/page.tsx` et `kyorugi-pairings/page.tsx` : lecture des inscriptions approuvées pour les tableaux et appariements. La Phase 36 ajoute `useStaffGuard(['federation','ligue'])` à ces deux écrans ; les comptes non staff sont redirigés avant d'afficher les données ou les outils de génération/modification.
 - Aucun appel applicatif `DELETE` sur cette table n'a été trouvé dans la recherche ciblée.
 
 ## Politique cible proposée
@@ -47,6 +47,8 @@ La migration supprime les politiques historiques et les remplace par trois règl
 ## Vérifications
 
 - Fixture Phase 36 ajoutée au runner PostgreSQL isolé.
-- Tests attendus : lecture own/staff, insertion own, refus insertion cross-owner pour non-staff, mise à jour staff uniquement, suppression refusée et staff inactif refusé.
+- Premier run a échoué sur un cas négatif mal construit : l'identité `athlete-a` essayait de créer une inscription avec `submitted_by='athlete-a'`, ce qui était légitimement autorisé. La fixture a été corrigée pour utiliser `submitted_by='unrelated-owner'`.
+- Le run de validation du commit `89caa70d` est en cours ; aucun succès PostgreSQL final n'est encore établi.
+- Tests ciblés : lecture own/staff, insertion own, refus insertion cross-owner pour non-staff, mise à jour staff uniquement, suppression refusée et staff inactif refusé.
 - À la date de préparation, les jobs de la PR #38 « Contrat RLS » et « Régression synthétique » sont réussis ; la recette complète avait terminé ses étapes de test avec succès, son job n'avait pas encore affiché une conclusion finale.
 - Migration non exécutée sur TKD365 ; PR en brouillon en attente de CI et de revue.
