@@ -20,14 +20,14 @@ BEGIN
 END $$;
 
 -- Reconstruct the historical shape without its permissive policies.
-DO $ BEGIN
+DO $$ BEGIN
  IF to_regtype('public.exam_result') IS NULL THEN
   CREATE TYPE public.exam_result AS ENUM ('reçu','ajourné','en attente','absent');
  END IF;
  IF to_regtype('public.belt_category') IS NULL THEN
   CREATE TYPE public.belt_category AS ENUM ('couleur','noire');
  END IF;
-END $;
+END $$;
 CREATE TABLE public.grade_passages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   candidate_name TEXT NOT NULL DEFAULT '',
