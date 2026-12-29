@@ -61,7 +61,12 @@ BEGIN
       AND cmd='ALL'
   ) THEN RAISE EXCEPTION 'Actual migration did not install expected restrictive policy'; END IF;
   IF has_function_privilege('anon','private.is_weigh_in_staff()','EXECUTE')
-    OR has_function_privilege('PUBLIC','private.is_weigh_in_staff()','EXECUTE') THEN
+    OR EXISTS (
+      SELECT 1 FROM pg_proc p
+      CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) a
+      WHERE p.oid='private.is_weigh_in_staff()'::regprocedure
+        AND a.grantee=0 AND a.privilege_type='EXECUTE'
+    ) THEN
     RAISE EXCEPTION 'Helper EXECUTE leaked to anon or PUBLIC';
   END IF;
   IF NOT has_schema_privilege('authenticated','private','USAGE')
