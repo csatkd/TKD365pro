@@ -54,6 +54,20 @@ AS $$
   );
 $$;
 
+CREATE FUNCTION phase26.can_read_finance_org(p_target text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM phase26.memberships m
+    WHERE m.actor = nullif(current_setting('phase26.actor',true),'')
+      AND m.active IS TRUE
+      AND (
+        (m.role = 'federation_admin' AND phase26.is_within(p_target,m.org_id))
+        OR (m.role IN ('club_admin','club_finance') AND p_target = m.org_id)
+      )
+  );
+$;
+
 CREATE FUNCTION phase26.can_manage_org(p_target text, p_area text)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
@@ -69,8 +83,8 @@ AS $$
       )
   );
 $$;
-REVOKE ALL ON FUNCTION phase26.is_within(text,text), phase26.can_read_org(text), phase26.can_manage_org(text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION phase26.is_within(text,text), phase26.can_read_org(text), phase26.can_manage_org(text,text) TO authenticated;
+REVOKE ALL ON FUNCTION phase26.is_within(text,text), phase26.can_read_org(text), phase26.can_read_finance_org(text), phase26.can_manage_org(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION phase26.can_read_org(text), phase26.can_read_finance_org(text), phase26.can_manage_org(text,text) TO authenticated;
 
 CREATE TABLE phase26.club_records (
   id integer PRIMARY KEY, org_id text NOT NULL REFERENCES phase26.organisations(id), payload text NOT NULL
@@ -100,7 +114,7 @@ ALTER TABLE phase26.finance_records ENABLE ROW LEVEL SECURITY;
 GRANT SELECT,INSERT,UPDATE,DELETE ON phase26.finance_records TO authenticated;
 CREATE POLICY legacy_finance_read ON phase26.finance_records FOR SELECT TO authenticated USING (true);
 CREATE POLICY tenant_finance_read ON phase26.finance_records AS RESTRICTIVE FOR SELECT TO authenticated
-  USING (phase26.can_read_org(org_id));
+  USING (phase26.can_read_finance_org(org_id));
 CREATE POLICY tenant_finance_insert ON phase26.finance_records FOR INSERT TO authenticated
   WITH CHECK (phase26.can_manage_org(org_id,'finance'));
 CREATE POLICY tenant_finance_update ON phase26.finance_records FOR UPDATE TO authenticated
@@ -125,8 +139,8 @@ BEGIN
     SELECT * FROM (VALUES
       ('federal-a',2,2,true,false),
       ('federal-b',1,1,true,false),
-      ('league-a1-user',1,1,true,false),
-      ('league-a2-user',1,1,true,false),
+      ('league-a1-user',1,0,true,false),
+      ('league-a2-user',1,0,true,false),
       ('club-a1-admin',1,1,true,true),
       ('club-a1-finance',1,1,false,true),
       ('club-a2-admin',1,1,true,true),
