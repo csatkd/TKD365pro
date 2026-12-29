@@ -49,6 +49,9 @@ CREATE TABLE public.belt_exam_candidates(
  athlete_id uuid REFERENCES public.athletes(id) ON DELETE SET NULL,full_name text NOT NULL,email text,license_no text,club_name text,current_belt text,age integer,
  invitation_sent boolean DEFAULT false,invitation_sent_at timestamptz,candidate_status public.exam_candidate_status DEFAULT 'invité',result_notes text,created_at timestamptz DEFAULT CURRENT_TIMESTAMP
 );
+-- Exact result metadata (20260607190000); never a source of certified promotions.
+ALTER TABLE public.belt_exam_candidates ADD COLUMN IF NOT EXISTS exam_score numeric(5,2),ADD COLUMN IF NOT EXISTS exam_grade text,ADD COLUMN IF NOT EXISTS exam_decision text CHECK(exam_decision IN ('reçu','ajourné','absent')),ADD COLUMN IF NOT EXISTS result_published boolean DEFAULT false,ADD COLUMN IF NOT EXISTS belt_promoted boolean DEFAULT false;
+ALTER TABLE public.belt_exam_sessions ADD COLUMN IF NOT EXISTS results_published boolean DEFAULT false,ADD COLUMN IF NOT EXISTS results_published_at timestamptz;
 CREATE TABLE public.belt_grading_rules(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),from_belt_id text NOT NULL,to_belt_id text NOT NULL,min_months integer NOT NULL DEFAULT 3,
  min_years integer NOT NULL DEFAULT 0,min_age integer,max_age integer,requires_coach_approval boolean NOT NULL DEFAULT true,
@@ -79,6 +82,60 @@ CREATE POLICY phase392_schedule_scope ON public.belt_exam_sessions FOR ALL TO au
 CREATE POLICY phase392_candidate_scope ON public.belt_exam_candidates FOR ALL TO authenticated USING(EXISTS(SELECT 1 FROM public.belt_exam_sessions s WHERE s.id=session_id)) WITH CHECK(EXISTS(SELECT 1 FROM public.belt_exam_sessions s WHERE s.id=session_id));
 CREATE POLICY phase392_rules_read ON public.belt_grading_rules FOR SELECT TO authenticated USING(public.phase392_active_user());
 CREATE POLICY phase392_rules_manage ON public.belt_grading_rules FOR ALL TO authenticated USING(public.phase39_staff()) WITH CHECK(public.phase39_staff());
+-- Protect historical publication flags and prevent edits after declared publication.
+CREATE FUNCTION public.phase392_legacy_exam_guard() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+BEGIN
+ IF current_user IN ('authenticated','anon') THEN
+ IF TG_TABLE_NAME='belt_exam_sessions' THEN
+  IF TG_OP='DELETE' THEN IF OLD.results_published IS TRUE THEN RAISE EXCEPTION 'Published legacy session' USING ERRCODE='42501';END IF;
+  ELSIF TG_OP='INSERT' THEN IF NEW.results_published IS TRUE OR NEW.results_published_at IS NOT NULL THEN RAISE EXCEPTION 'Use declared publication' USING ERRCODE='42501';END IF;
+  ELSIF OLD.results_published IS TRUE OR NEW.results_published IS DISTINCT FROM OLD.results_published OR NEW.results_published_at IS DISTINCT FROM OLD.results_published_at THEN RAISE EXCEPTION 'Use declared publication' USING ERRCODE='42501';END IF;
+ ELSE
+  IF TG_OP='DELETE' THEN IF OLD.result_published IS TRUE OR EXISTS(SELECT 1 FROM public.belt_exam_sessions WHERE id=OLD.session_id AND results_published IS TRUE) THEN RAISE EXCEPTION 'Published legacy candidate' USING ERRCODE='42501';END IF;
+  ELSIF TG_OP='INSERT' THEN IF NEW.result_published IS TRUE OR NEW.belt_promoted IS TRUE OR NEW.invitation_sent IS TRUE OR NEW.invitation_sent_at IS NOT NULL OR EXISTS(SELECT 1 FROM public.belt_exam_sessions WHERE id=NEW.session_id AND results_published IS TRUE) THEN RAISE EXCEPTION 'Invalid legacy candidate' USING ERRCODE='42501';END IF;
+  ELSIF OLD.result_published IS TRUE OR NEW.session_id IS DISTINCT FROM OLD.session_id OR NEW.result_published IS DISTINCT FROM OLD.result_published OR NEW.belt_promoted IS DISTINCT FROM OLD.belt_promoted OR NEW.invitation_sent IS DISTINCT FROM OLD.invitation_sent OR NEW.invitation_sent_at IS DISTINCT FROM OLD.invitation_sent_at OR EXISTS(SELECT 1 FROM public.belt_exam_sessions WHERE id=OLD.session_id AND results_published IS TRUE) THEN RAISE EXCEPTION 'Use scoped legacy workflow' USING ERRCODE='42501';END IF;
+ END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD;END IF;RETURN NEW;
+END $$;
+CREATE TRIGGER phase392_legacy_exam_guard BEFORE INSERT OR UPDATE OR DELETE ON public.belt_exam_sessions FOR EACH ROW EXECUTE FUNCTION public.phase392_legacy_exam_guard();
+CREATE TRIGGER phase392_legacy_exam_guard BEFORE INSERT OR UPDATE OR DELETE ON public.belt_exam_candidates FOR EACH ROW EXECUTE FUNCTION public.phase392_legacy_exam_guard();
+REVOKE ALL ON FUNCTION public.phase392_legacy_exam_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.phase392_legacy_action(p_session uuid,p_action text,p_candidates uuid[] DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE s public.belt_exam_sessions; n integer; expected integer; me uuid:=auth.uid();
+BEGIN
+ SELECT * INTO s FROM public.belt_exam_sessions WHERE id=p_session FOR UPDATE;
+ IF s.id IS NULL OR NOT public.phase392_exam_manager(s.created_by) THEN RAISE EXCEPTION 'Legacy session scope denied' USING ERRCODE='42501';END IF;
+ PERFORM pg_advisory_xact_lock(365,63);
+ IF p_action='invite' THEN
+ IF s.status::text NOT IN ('planifié','en_cours') OR s.results_published IS TRUE OR coalesce(cardinality(p_candidates),0) NOT BETWEEN 1 AND 100 OR (SELECT count(DISTINCT x) FROM unnest(p_candidates) x)<>cardinality(p_candidates) OR (SELECT count(*) FROM public.belt_exam_candidates WHERE session_id=s.id AND id=ANY(p_candidates))<>cardinality(p_candidates) THEN RAISE EXCEPTION 'Invalid invitation scope' USING ERRCODE='22023';END IF;
+ ELSIF p_action='publish' THEN
+ IF NOT public.phase383_federal() OR p_candidates IS NOT NULL THEN RAISE EXCEPTION 'Federal declared publication required' USING ERRCODE='42501';END IF;
+ IF s.results_published IS TRUE THEN RETURN jsonb_build_object('success',true,'sent',0,'failed',0,'declared',true);END IF;
+ IF s.status::text='annulé' OR NOT EXISTS(SELECT 1 FROM public.belt_exam_candidates WHERE session_id=s.id) OR EXISTS(SELECT 1 FROM public.belt_exam_candidates WHERE session_id=s.id AND exam_decision IS NULL) THEN RAISE EXCEPTION 'All results required' USING ERRCODE='22023';END IF;
+ ELSE RAISE EXCEPTION 'Invalid operation' USING ERRCODE='22023';END IF;
+ -- Select DB-bound identities only. Never use a caller-supplied email or name.
+ WITH eligible AS(
+ SELECT c.id AS candidate,a.user_id AS recipient FROM public.belt_exam_candidates c JOIN public.athletes a ON a.id=c.athlete_id
+ WHERE c.session_id=s.id AND (p_action='publish' OR (c.id=ANY(p_candidates) AND c.invitation_sent IS NOT TRUE)) AND public.phase391_active(a.user_id) AND a.date_of_birth+interval '18 years'<=CURRENT_DATE
+ UNION
+ SELECT c.id,h.representative FROM public.belt_exam_candidates c JOIN public.phase391_guardians h ON h.athlete_id=c.athlete_id WHERE c.session_id=s.id AND (p_action='publish' OR (c.id=ANY(p_candidates) AND c.invitation_sent IS NOT TRUE)) AND public.phase391_guard_valid(h)
+ ), notified AS (
+ INSERT INTO public.notifications(user_id,type,title,message) SELECT recipient,'system',CASE WHEN p_action='invite' THEN 'Convocation sportive disponible' ELSE 'Résultat déclaré disponible' END,'Consultez votre espace privé TKD365.' FROM eligible RETURNING user_id
+ ), marked AS (
+ UPDATE public.belt_exam_candidates c SET invitation_sent=true,invitation_sent_at=clock_timestamp() WHERE p_action='invite' AND c.id IN (SELECT candidate FROM eligible) RETURNING c.id
+ )
+ SELECT count(*) INTO n FROM notified;
+ IF p_action='publish' THEN
+ UPDATE public.belt_exam_candidates SET result_published=true,belt_promoted=false,candidate_status=exam_decision::public.exam_candidate_status WHERE session_id=s.id;
+ UPDATE public.belt_exam_sessions SET results_published=true,results_published_at=clock_timestamp(),status='terminé' WHERE id=s.id;
+ RETURN jsonb_build_object('success',true,'sent',n,'failed',0,'declared',true);
+ END IF;
+ SELECT count(*) INTO expected FROM public.belt_exam_candidates WHERE session_id=s.id AND id=ANY(p_candidates) AND invitation_sent IS NOT TRUE;
+ RETURN jsonb_build_object('success',true,'sent',n,'failed',expected,'channel','private_in_app');
+END $$;
+REVOKE ALL ON FUNCTION public.phase392_legacy_action(uuid,text,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.phase392_legacy_action(uuid,text,uuid[]) TO authenticated;
 -- Legacy schedules are explicitly NOT a certified grade source (phase391_source uses exam_sessions).
 -- Exact version and current file existence, never a name/address match.
 CREATE OR REPLACE FUNCTION public.phase391_guard_valid(g public.phase391_guardians) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$

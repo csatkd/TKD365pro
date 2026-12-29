@@ -38,3 +38,8 @@ test('browser verification queries only opaque anchor and public key IDs and rej
  assert.deepEqual(calls,[anchor,key]);
  assert.equal(await verifyPassportArchive(JSON.stringify(archive),async()=>({...proof,status:'revoked'}),lookupKey),false);
 });
+
+test('legacy exam invitation and result publication do not trust names, email addresses or direct belt promotion',()=>{
+ const api=file('artifacts/api-server/src/legacy/routes/email/belt-exam-invitation/route.ts');assert.match(api,/phase392_legacy_action/);assert.doesNotMatch(api,/send-email-alert|recipientEmail/);
+ const ui=file('artifacts/tkd365pro/src/app/belt-exam-results/page.tsx');assert.match(ui,/phase392_legacy_action/);assert.doesNotMatch(ui,/\.from\('athletes'\)\s*\.update/);
+});

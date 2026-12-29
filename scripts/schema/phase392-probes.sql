@@ -2,7 +2,7 @@
 INSERT INTO public.ligues(id,name,code,status) VALUES('39200000-0000-0000-0000-000000000001','Synthetic league','P392','actif');
 UPDATE public.user_profiles SET ligue_id='39200000-0000-0000-0000-000000000001' WHERE id='39100000-0000-0000-0000-000000000006';
 INSERT INTO public.belt_exam_sessions(id,title,exam_date,target_belt_id,created_by) VALUES('39280000-0000-0000-0000-000000000001','Legacy synthetic',CURRENT_DATE,'bleue','39100000-0000-0000-0000-000000000001');
-INSERT INTO public.belt_exam_candidates(id,session_id,athlete_id,full_name,candidate_status) VALUES('39280000-0000-0000-0000-000000000002','39280000-0000-0000-0000-000000000001','39110000-0000-0000-0000-000000000001','Synthetic','reçu');
+INSERT INTO public.belt_exam_candidates(id,session_id,athlete_id,full_name,candidate_status,exam_decision) VALUES('39280000-0000-0000-0000-000000000002','39280000-0000-0000-0000-000000000001','39110000-0000-0000-0000-000000000001','Synthetic','reçu','reçu');
 INSERT INTO public.athlete_milestones(athlete_id,title,milestone_date) VALUES('39110000-0000-0000-0000-000000000001','Synthetic milestone',CURRENT_DATE);
 INSERT INTO public.athlete_club_transfers(athlete_id,to_club,transfer_date) VALUES('39110000-0000-0000-0000-000000000001','Synthetic club',CURRENT_DATE);
 SET ROLE authenticated;
@@ -26,6 +26,10 @@ BEGIN
  PERFORM set_config('fixture.uid',second_actor::text,true);
  PERFORM public.phase391_registry('approve',p_id=>g,p_request=>gen_random_uuid(),p_digest=>digest);
  PERFORM public.phase391_registry('guardian_approve',p_id=>h,p_request=>gen_random_uuid(),p_digest=>pd);
+ BEGIN UPDATE public.belt_exam_candidates SET belt_promoted=true WHERE id='39280000-0000-0000-0000-000000000002';RAISE EXCEPTION 'Legacy promotion forged';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF (public.phase392_legacy_action('39280000-0000-0000-0000-000000000001','invite',ARRAY['39280000-0000-0000-0000-000000000002'::uuid])->>'sent')::int<>1 THEN RAISE EXCEPTION 'Scoped legacy invitation missing';END IF;
+ IF (public.phase392_legacy_action('39280000-0000-0000-0000-000000000001','invite',ARRAY['39280000-0000-0000-0000-000000000002'::uuid])->>'sent')::int<>0 THEN RAISE EXCEPTION 'Invitation replay';END IF;
+ IF public.phase392_legacy_action('39280000-0000-0000-0000-000000000001','publish')->>'declared'<>'true' OR EXISTS(SELECT 1 FROM public.belt_exam_candidates WHERE belt_promoted IS TRUE) THEN RAISE EXCEPTION 'Legacy automatic promotion';END IF;
  BEGIN PERFORM public.phase392_registry('archive_prepare',p_grade=>g,p_key=>keyhash);RAISE EXCEPTION 'Pending key accepted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM public.phase392_registry('key_approve',p_request=>gen_random_uuid(),p_key=>keyhash);
  PERFORM set_config('fixture.uid',minor::text,true);
