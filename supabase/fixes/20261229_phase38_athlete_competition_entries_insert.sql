@@ -28,7 +28,12 @@ BEGIN
 
   v_profile_found := FOUND;
 
-  IF v_profile_found AND v_profile_active IS NOT TRUE THEN
+  IF NOT v_profile_found THEN
+    RAISE EXCEPTION 'Un profil actif autorisé est requis pour déposer une inscription'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF v_profile_active IS NOT TRUE THEN
     RAISE EXCEPTION 'Un profil suspendu ne peut pas déposer une inscription'
       USING ERRCODE = '42501';
   END IF;
