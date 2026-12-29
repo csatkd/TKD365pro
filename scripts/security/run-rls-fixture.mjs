@@ -33,7 +33,7 @@ try {
   started=true;
   const result=run('psql',['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-v','ON_ERROR_STOP=1','-f',fileURLToPath(new URL('./rls-fixture.sql',import.meta.url))]);
   if(!result.includes('RLS_FIXTURE_PASSED:') || !result.includes('PSS_ATOMIC_FIXTURE_PASSED:') || !result.includes('COMPETITION_ENTRY_RLS_FIXTURE_PASSED:') || !result.includes('KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED:') || !result.includes('PHASE37_ATHLETE_ENTRY_OWNERSHIP_FIXTURE_PASSED:') || !result.includes('PHASE38_ATHLETE_ENTRY_INSERT_FIXTURE_PASSED:'))throw Error('Fixture verdict missing');
-  console.log(result.split('\n').filter(x=>x.includes('RLS_FIXTURE_PASSED')||x.includes('PSS_ATOMIC_FIXTURE_PASSED')||x.includes('COMPETITION_ENTRY_RLS_FIXTURE_PASSED')||x.includes('KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED')||x.includes('synthetic authenticated identities')).join('\n'));
+  console.log(result.split('\n').filter(x=>x.includes('RLS_FIXTURE_PASSED')||x.includes('PSS_ATOMIC_FIXTURE_PASSED')||x.includes('COMPETITION_ENTRY_RLS_FIXTURE_PASSED')||x.includes('KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED')||x.includes('PHASE37_ATHLETE_ENTRY_OWNERSHIP_FIXTURE_PASSED')||x.includes('PHASE38_ATHLETE_ENTRY_INSERT_FIXTURE_PASSED')||x.includes('synthetic authenticated identities')).join('\n'));
 } finally {
   // pg_ctl can have started postgres before raising an error; use its private
   // data directory to stop it even when startup reporting was interrupted.
