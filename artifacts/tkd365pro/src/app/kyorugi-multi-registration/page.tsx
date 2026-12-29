@@ -407,86 +407,10 @@ function EntryCard({
             </div>
           </div>
 
-          {/* ── Payment Tracking ── */}
-          <div>
-            <div className="flex items-center gap-2 mb-3">
-              <CreditCard size={14} className="text-purple-500" />
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Suivi des Paiements</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Payment status */}
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Statut de paiement</label>
-                <div className="grid grid-cols-2 gap-2">
-                  {(Object.entries(PAYMENT_STATUS_CONFIG) as [PaymentStatus, typeof PAYMENT_STATUS_CONFIG[PaymentStatus]][]).map(([key, cfg]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => onChange(entry.id, 'payment_status', key)}
-                      className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                        entry.payment_status === key
-                          ? `${cfg.bg} ${cfg.color} ${cfg.border} ring-2 ring-offset-1 ring-current`
-                          : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      {cfg.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Payment method */}
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Mode de paiement</label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {PAYMENT_METHODS.map(m => (
-                    <button
-                      key={m.value}
-                      type="button"
-                      onClick={() => onChange(entry.id, 'payment_method', m.value)}
-                      className={`py-1.5 px-2 rounded-lg text-xs font-medium border transition-colors flex flex-col items-center gap-0.5 ${
-                        entry.payment_method === m.value
-                          ? 'bg-purple-100 text-purple-700 border-purple-300 ring-1 ring-purple-400' :'bg-white text-slate-500 border-slate-200 hover:border-purple-200'
-                      }`}
-                    >
-                      <span>{m.icon}</span>
-                      <span className="leading-tight">{m.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Amount */}
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                  <Banknote size={11} className="inline mr-1" />Montant (FCFA)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="500"
-                  value={entry.payment_amount}
-                  onChange={e => onChange(entry.id, 'payment_amount', e.target.value)}
-                  placeholder="0"
-                  className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-400 placeholder:text-slate-300"
-                />
-              </div>
-
-              {/* Reference */}
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                  <Hash size={11} className="inline mr-1" />Référence / N° Reçu
-                </label>
-                <input
-                  type="text"
-                  value={entry.payment_reference}
-                  onChange={e => onChange(entry.id, 'payment_reference', e.target.value)}
-                  placeholder="REF-2026-XXXX"
-                  className="border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-400 placeholder:text-slate-300"
-                />
-              </div>
-            </div>
-          </div>
+          {/* Payment status is assigned by staff after verification. */}
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-3">
+            Le paiement est enregistré « en attente » lors du dépôt. Le montant, le mode, la référence et la confirmation sont gérés par le personnel habilité.
+          </p>
 
           {/* ── Notes ── */}
           <div className="flex flex-col gap-1">
@@ -630,12 +554,7 @@ export default function KyorugiMultiRegistrationPage() {
         coach1_license: en.coach1_license.trim() || null,
         coach2_name: en.coach2_name.trim() || null,
         coach2_license: en.coach2_license.trim() || null,
-        payment_status: en.payment_status,
-        payment_amount: en.payment_amount ? parseFloat(en.payment_amount) : 0,
-        payment_method: en.payment_method,
-        payment_reference: en.payment_reference.trim() || null,
         notes: en.notes.trim() || null,
-        registration_status: 'pending',
         submitted_by: user?.id || null,
       }));
 

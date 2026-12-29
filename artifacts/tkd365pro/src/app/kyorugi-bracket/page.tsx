@@ -3,6 +3,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { Swords, Trophy, RefreshCw, GripVertical, ArrowUpDown, Shuffle, CheckCircle2, Play, Users, Filter, LayoutGrid,  } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { useStaffGuard } from '@/hooks/useStaffGuard';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Competition {
@@ -194,6 +195,7 @@ function SeedRow({
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function KyorugiBracketPage() {
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
   const supabase = createClient();
 
   const [competitions, setCompetitions] = useState<Competition[]>([]);
@@ -363,6 +365,11 @@ export default function KyorugiBracketPage() {
 
   const finaleMatch = categoryMatches.find((m) => m.round_name === 'Finale' && m.match_status === 'completed');
   const petiteFinaleMatch = categoryMatches.find((m) => m.round_name === 'Petite finale' && m.match_status === 'completed');
+
+  if (guardLoading) {
+    return <div className="min-h-screen flex items-center justify-center text-sm text-gray-500">Vérification des autorisations…</div>;
+  }
+  if (!isAuthorized) return null;
 
   return (
     <div className="min-h-screen bg-slate-50">

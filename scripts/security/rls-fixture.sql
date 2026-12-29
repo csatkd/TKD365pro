@@ -121,3 +121,4 @@ SELECT 'RLS_FIXTURE_PASSED: 13 identities + anonymous; rollback and view isolati
 \ir pss-atomic-fixture.sql
 
 \ir competition-entry-rls-fixture.sql
+\ir kyorugi-registration-rls-fixture.sql

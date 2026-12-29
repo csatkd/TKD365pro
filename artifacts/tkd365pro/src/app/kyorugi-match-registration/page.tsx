@@ -328,25 +328,7 @@ function EntryCard({
             <span className="text-xs font-700 text-navy-500 uppercase tracking-wider">Paiement & Notes</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-600 text-navy-600 uppercase tracking-wide">Statut de paiement</label>
-              <div className="grid grid-cols-2 gap-2">
-                {(Object.entries(PAYMENT_STATUS_CONFIG) as [PaymentStatus, typeof PAYMENT_STATUS_CONFIG[PaymentStatus]][]).map(([key, cfg]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => onChange(entry.id, 'payment_status', key)}
-                    className={`py-2 px-3 rounded-xl text-xs font-600 border transition-colors ${
-                      entry.payment_status === key
-                        ? `${cfg.bg} ${cfg.color} ${cfg.border} ring-2 ring-offset-1 ring-current`
-                        : 'bg-white text-navy-500 border-navy-200 hover:border-navy-300'
-                    }`}
-                  >
-                    {cfg.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-3">Le paiement reste « en attente » à la soumission. Sa confirmation est réservée au personnel habilité.</p>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-600 text-navy-600 uppercase tracking-wide">Notes</label>
               <textarea
@@ -470,9 +452,7 @@ export default function KyorugiMatchRegistrationPage() {
         coach1_license: en.coach1_license.trim() || null,
         coach2_name: en.coach2_name.trim() || null,
         coach2_license: en.coach2_license.trim() || null,
-        payment_status: en.payment_status,
         notes: en.notes.trim() || null,
-        registration_status: 'pending',
         submitted_by: user?.id || null,
       }));
 
