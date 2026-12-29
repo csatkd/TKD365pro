@@ -125,6 +125,7 @@ Le contrat simulé vérifie :
 - suppression réservée au personnel ;
 - refus des comptes inactifs, des acteurs sans lien et des accès inter-clubs ;
 - cas négatif renforcé : un club suspendu conserve volontairement un lien synthétique avec un athlète, afin de prouver que le contrôle `active` bloque réellement l'accès et pas seulement l'absence d'association.
+- ajout d'un coach actif sans entrée de roster : il doit voir zéro inscription et ne peut ni soumettre, ni modifier les statuts, ni supprimer le dossier d'un athlète auquel il n'est pas affecté.
 
 Le runner échoue désormais si le verdict explicite `COMPETITION_ENTRY_RLS_FIXTURE_PASSED` n'est pas produit. Ce fixture teste un contrat de sécurité cible dans un cluster PostgreSQL jetable ; il ne prouve pas l'état RLS du projet Supabase et n'est pas une migration. Il doit être exécuté par CI ou localement avec PostgreSQL >= 15, sous un utilisateur non-root. Les résultats du préflight réel restent indispensables avant toute correction de production.
 
