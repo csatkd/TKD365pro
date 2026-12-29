@@ -438,4 +438,22 @@ BEGIN
  INSERT INTO public.phase393a_club_territory_effects(request_id,actor_id) VALUES(r.id,actor);
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_apply_club_territory(uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- A05.02.03-E01: immutable athlete impact snapshot at territorial execution.
+CREATE TABLE public.phase393a_club_athlete_impacts (
+ request_id uuid NOT NULL REFERENCES public.phase393a_club_territory_effects(request_id) ON DELETE RESTRICT,
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ PRIMARY KEY(request_id,athlete_id)
+);
+ALTER TABLE public.phase393a_club_athlete_impacts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_athlete_impacts FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_athlete_impact_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_athlete_impacts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_capture_club_athlete_impacts() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ INSERT INTO public.phase393a_club_athlete_impacts(request_id,athlete_id)
+ SELECT NEW.request_id,a.id FROM public.athletes a JOIN public.phase393a_club_territory_requests r ON r.club_id=a.club_id WHERE r.id=NEW.request_id;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_capture_club_athlete_impacts() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_capture_club_athlete_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_athlete_impacts();
 COMMIT;
