@@ -431,7 +431,9 @@ try{
  const m393a=readMetadata(),l393a=criticalLedger(staticContracts,m392,m393a,catalog);
  if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+1||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
  save('phase393a-contract-ledger.json',{revision,...l393a});
- console.log('PHASE393A_PROBES_PASSED');
+ // Exercise real constraints in a rollback-only synthetic transaction.
+ query(fixture('./phase393a-probes.sql'));
+ console.log('PHASE393A_PROBES_PASSED '+JSON.stringify({revision,tableCount:m393a.tableCount,rlsTables:m393a.rls,columns:m393a.columns,enums:m393a.enums,current:l393a.current,critical:l393a.critical,resolvedObjects:l393a.resolvedObjects,resolvedOriginalColumns:l393a.resolvedOriginalColumns}));
 
 
 }finally{
