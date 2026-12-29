@@ -70,16 +70,18 @@ CREATE POLICY entries_delete ON athlete_entry_fixture.entries FOR DELETE TO fixt
   (submitted_by_user_id=nullif(current_setting('fixture.identity',true),'')
    AND entry_status='pending' AND COALESCE(admin_approval_status,'pending')='pending'));
 
+INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id,submitted_by_role)
+SELECT n,100+n,'owner','club' FROM generate_series(1,8) AS n;
+INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id)
+VALUES(100,200,'other-owner');
+
 SET ROLE fixture_authenticated;
-DO $$
+DO $
 DECLARE actor text; idx integer:=0; changed integer; deleted integer; failed boolean;
 BEGIN
  FOREACH actor IN ARRAY ARRAY['federation','ligue','super','admin','owner','other-owner','suspended','unknown'] LOOP
   idx:=idx+1;
   PERFORM set_config('fixture.identity',actor,true);
-  INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id,submitted_by_role)
-  VALUES(idx,100+idx,'owner','club');
-
   UPDATE athlete_entry_fixture.entries SET notes='ordinary edit' WHERE id=idx;
   GET DIAGNOSTICS changed=ROW_COUNT;
   IF changed <> CASE WHEN actor IN ('federation','ligue','super','owner') THEN 1 ELSE 0 END
@@ -115,8 +117,6 @@ BEGIN
  IF deleted<>0 THEN RAISE EXCEPTION 'Owner deleted an approved entry'; END IF;
 
  -- Owner cannot mutate a row owned by another account.
- INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id)
- VALUES(100,200,'other-owner');
  UPDATE athlete_entry_fixture.entries SET notes='cross owner' WHERE id=100;
  GET DIAGNOSTICS changed=ROW_COUNT;
  IF changed<>0 THEN RAISE EXCEPTION 'Cross-owner update unexpectedly succeeded'; END IF;
