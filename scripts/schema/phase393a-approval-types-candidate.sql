@@ -835,4 +835,46 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_license_request_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_license_request_guard BEFORE INSERT ON public.phase393a_license_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_request_guard();
+
+-- E06.03.05-D: atomic immutable collective submission, closed candidate.
+CREATE TABLE public.phase393a_license_batches (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ season_id uuid NOT NULL REFERENCES public.phase393a_license_seasons(id) ON DELETE RESTRICT,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ submitted_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ request_count integer NOT NULL CHECK(request_count BETWEEN 1 AND 1000),
+ manifest_sha256 text NOT NULL CHECK(manifest_sha256 ~ '^[0-9a-f]{64}$')
+);
+CREATE TABLE public.phase393a_license_batch_items (
+ batch_id uuid NOT NULL REFERENCES public.phase393a_license_batches(id) ON DELETE RESTRICT,
+ request_id uuid NOT NULL REFERENCES public.phase393a_license_requests(id) ON DELETE RESTRICT,
+ PRIMARY KEY(batch_id,request_id), UNIQUE(request_id)
+);
+ALTER TABLE public.phase393a_license_batches ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.phase393a_license_batch_items ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_batches,public.phase393a_license_batch_items FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_batch_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_batches FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE TRIGGER phase393a_batch_item_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_batch_items FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_submit_license_batch(p_id uuid,p_season uuid,p_club uuid,p_ligue uuid,p_federation uuid,p_requests uuid[]) RETURNS uuid LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE n integer; digest text; actor uuid:=auth.uid();
+BEGIN
+ n:=cardinality(p_requests);
+ IF p_id IS NULL OR n IS NULL OR n NOT BETWEEN 1 AND 1000 OR (SELECT count(DISTINCT x) FROM unnest(p_requests) x)<>n THEN RAISE EXCEPTION 'Invalid batch manifest' USING ERRCODE='23514'; END IF;
+ PERFORM 1 FROM public.clubs WHERE id=p_club FOR UPDATE;
+ IF NOT public.phase393a_club_territorial_clearance(p_club,p_ligue) OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=actor AND u.role::text='club') THEN RAISE EXCEPTION 'Batch authority denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.phase393a_license_seasons s JOIN public.ligues l ON l.federation_id=s.federation_id WHERE s.id=p_season AND s.federation_id=p_federation AND l.id=p_ligue AND CURRENT_DATE<=s.ends_on FOR SHARE OF s,l;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Batch season mismatch' USING ERRCODE='23514'; END IF;
+ PERFORM 1 FROM public.phase393a_license_requests r JOIN public.athletes a ON a.id=r.athlete_id WHERE r.id=ANY(p_requests) AND r.season_id=p_season AND r.club_id=p_club AND r.ligue_id=p_ligue AND r.federation_id=p_federation AND a.club_id=p_club AND a.status::text='actif' ORDER BY r.id FOR UPDATE OF r,a;
+ IF (SELECT count(*) FROM public.phase393a_license_requests r JOIN public.athletes a ON a.id=r.athlete_id WHERE r.id=ANY(p_requests) AND r.season_id=p_season AND r.club_id=p_club AND r.ligue_id=p_ligue AND r.federation_id=p_federation AND a.club_id=p_club AND a.status::text='actif')<>n THEN RAISE EXCEPTION 'Batch request scope mismatch' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_requests r JOIN public.phase393a_season_licenses x ON x.athlete_id=r.athlete_id AND x.season_id=r.season_id WHERE r.id=ANY(p_requests)) THEN RAISE EXCEPTION 'Already issued license in batch' USING ERRCODE='23514'; END IF;
+ SELECT pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.jsonb_build_array('license_batch_v1',p_id,p_season,p_club,p_ligue,p_federation,actor,(SELECT jsonb_agg(jsonb_build_array(r.id,r.evidence_sha256) ORDER BY r.id) FROM public.phase393a_license_requests r WHERE r.id=ANY(p_requests)))::text,'UTF8')),'hex') INTO digest;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_batches b WHERE b.id=p_id AND b.manifest_sha256=digest AND b.submitted_by=actor) THEN RETURN p_id; END IF;
+ INSERT INTO public.phase393a_license_batches(id,season_id,club_id,ligue_id,federation_id,submitted_by,request_count,manifest_sha256) VALUES(p_id,p_season,p_club,p_ligue,p_federation,actor,n,digest);
+ INSERT INTO public.phase393a_license_batch_items(batch_id,request_id) SELECT p_id,x FROM unnest(p_requests) x;
+ RETURN p_id;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_submit_license_batch(uuid,uuid,uuid,uuid,uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
