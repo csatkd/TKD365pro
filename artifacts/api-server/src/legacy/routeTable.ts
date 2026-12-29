@@ -81,7 +81,7 @@ export const legacyRoutes: LegacyRouteEntry[] = [
   { path: '/email/competition-update', mod: r21, policy: 'staff' },
   { path: '/email/enrollment-confirmed', mod: r22, policy: 'staff_or_club' },
   { path: '/email/event-assignment', mod: r23, policy: 'staff' },
-  { path: '/email/exam-approval-certificates', mod: r24, policy: 'staff' },
+  { path: '/email/exam-approval-certificates', mod: r24, policy: 'authenticated' },
   { path: '/email/expiry-notifications', mod: r25, policy: 'staff_or_cron' },
   { path: '/email/invoice-notification', mod: r26, policy: 'staff_or_club' },
   { path: '/email/kyorugi-registration-review', mod: r27, policy: 'staff' },

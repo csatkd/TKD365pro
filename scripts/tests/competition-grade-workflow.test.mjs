@@ -27,7 +27,7 @@ test("session approval never sends grade certificates before exam results", () =
 });
 
 test("certificate archive is signed only from a server-read current receipt; no arbitrary email", () => {
-  assert.match(certificateRoute, /phase391_registry/);
+  assert.match(certificateRoute, /phase392_registry/);
   assert.match(certificateRoute, /status!=='current'/);
   assert.match(certificateRoute, /signGradeArchive/);
   assert.doesNotMatch(certificateRoute, /api\.resend|athleteEmail|fetch\(/);

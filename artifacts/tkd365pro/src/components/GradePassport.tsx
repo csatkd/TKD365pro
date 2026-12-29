@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import PassportTrust from './PassportTrust';
 import {QRCodeSVG} from 'qrcode.react';
 import {useAuth} from '@/contexts/AuthContext';
 import {createClient} from '@/lib/supabase/client';
@@ -47,7 +48,7 @@ export default function GradePassport(){
    {rows.map(r=><div key={r.id} className="border rounded p-3"><p>Diplôme de grade · v{r.version} · {statuses[r.status]}</p><div className="flex gap-3 flex-wrap">
     <button disabled={busy} onClick={()=>void run('read',{p_id:r.id})}>Consulter</button>
     {federal&&r.status==='pending'&&<button disabled={busy} onClick={()=>mutation('approve',r)}>Valider (second agent)</button>}
-    {federal&&r.status==='current'&&<><button disabled={busy||!uuidPattern.test(target)} onClick={()=>mutation('notify',r)}>Notifier le destinataire habilité</button><button disabled={busy} onClick={()=>void downloadSigned(r)}>Archive Ed25519 (fédéral)</button></>}
+    {federal&&r.status==='current'&&<><button disabled={busy||!uuidPattern.test(target)} onClick={()=>mutation('notify',r)}>Notifier le destinataire habilité</button></>}{r.status==='current'&&<button disabled={busy} onClick={()=>void downloadSigned(r)}>Archive Ed25519</button>}
     {federal&&r.status!=='revoked'&&<button disabled={busy||!reason.trim()} onClick={()=>mutation('revoke',r)}>Révoquer</button>}
    </div></div>)}
    {federal&&<details><summary className="cursor-pointer font-medium">Gestion fédérale : proposition, mandat, transmission</summary>
@@ -70,5 +71,6 @@ export default function GradePassport(){
     <p className="text-xs break-all">Empreinte : {record.fingerprint}</p>{record.token&&uuidPattern.test(record.token)&&<QRCodeSVG value={verificationUrl(window.location.origin,record.token)} size={120}/>}
     <p className="text-xs">{record.status==='pending'?'BROUILLON NON CERTIFIÉ — validation indépendante requise. ':''}Impression non signée ; l’archive Ed25519 est un fichier distinct. Vérification en ligne indispensable. Aucune signature qualifiée n’est revendiquée.</p>
     <button className="print:hidden border rounded p-2" onClick={()=>window.print()}>Imprimer / PDF</button></article>}
+  <PassportTrust/>
  </section>;
 }

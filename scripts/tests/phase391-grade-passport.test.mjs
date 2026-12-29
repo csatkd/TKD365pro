@@ -25,5 +25,5 @@ test('private grade and mandate paths require independent approval and locked ex
  const sql=read('supabase/fixes/20261229_phase391_grade_passport.sql');
  for(const x of ["r.published IS TRUE","r.decision::text='réussi'","action_type='results_published'","phase391_guard_valid","date_of_birth+interval '18 years'","pg_advisory_xact_lock(365,63)","Independent current approval required","ON CONFLICT DO NOTHING","ENABLE ROW LEVEL SECURITY","phase39_no_rewrite"])assert.ok(sql.includes(x),x);
  const ui=read('artifacts/tkd365pro/src/components/GradePassport.tsx');assert.match(ui,/navigator\.onLine===false/);assert.doesNotMatch(ui,/localStorage|sessionStorage/);
- const route=read('artifacts/api-server/src/legacy/routes/email/exam-approval-certificates/route.ts');assert.match(route,/phase391_registry/);assert.match(route,/Cache-Control/);assert.doesNotMatch(route,/api\.resend|fetch\(/);
+ const route=read('artifacts/api-server/src/legacy/routes/email/exam-approval-certificates/route.ts');assert.match(route,/phase392_registry/);assert.match(route,/Cache-Control/);assert.doesNotMatch(route,/api\.resend|fetch\(/);
 });

@@ -148,7 +148,7 @@ const EXPECTED_ROUTE_POLICIES = {
   "POST /email/competition-update": "staff",
   "POST /email/enrollment-confirmed": "staff_or_club",
   "POST /email/event-assignment": "staff",
-  "POST /email/exam-approval-certificates": "staff",
+  "POST /email/exam-approval-certificates": "authenticated",
   "GET /email/expiry-notifications": "staff_or_cron",
   "POST /email/expiry-notifications": "staff_or_cron",
   "POST /email/invoice-notification": "staff_or_club",
