@@ -32,14 +32,14 @@ Le rôle `is_admin=true` seul pouvait aussi emprunter le chemin staff de l'ancie
 2. L'identité du déposant, son rôle et les horodatages sont imposés par la base, jamais par le navigateur.
 3. Pour les non-staff, le trigger force l'inscription à l'état pending, les montants à zéro, le paiement à unpaid, les validations à false/pending, et neutralise les champs de revue, résultat et pesée.
 4. Les profils actifs Federation/Ligue/Super-admin conservent le flux staff ; `is_admin=true` seul ne suffit pas.
-5. La policy INSERT autorise le staff via `private.is_competition_entry_staff()`, ou un propriétaire/club/coach non-staff autorisé par `ap_can_read_athlete`, avec identité et états pending imposés.
+5. Le privilège INSERT est retiré à `anon`. La policy INSERT autorise le staff via `private.is_competition_entry_staff()`, ou un propriétaire/club/coach non-staff autorisé par `ap_can_read_athlete`, avec identité et états pending imposés.
 6. L'interface n'envoie plus les champs workflow/finance/validation pour les insertions non-staff ; les protections serveur restent l'autorité.
 
 ## Tests
 - Fixture PostgreSQL jetable ajoutée au runner global.
 - Couvre déposant falsifié, rôle falsifié, statut approuvé, montant et paiement falsifiés, validation, revue, résultat et pesée.
 - Vérifie les chemins club, coach, athlète propriétaire, Federation, Ligue et Super-admin.
-- Vérifie le refus d'un autre club, d'un profil admin seul, d'un profil suspendu, d'un rôle inconnu et d'une identité sans profil.
+- Vérifie le refus d'un autre club, d'un profil admin seul (y compris rôle athlete avec `is_admin=true`), d'un profil suspendu, d'un rôle inconnu, d'une identité sans profil et d'une session anonyme.
 
 ## Points à vérifier en CI et revue
 - Fixture Phase 38 doit passer dans le cluster PostgreSQL isolé.
