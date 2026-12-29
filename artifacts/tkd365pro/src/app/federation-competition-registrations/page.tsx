@@ -134,9 +134,10 @@ interface CategoryModalProps {
   registration: AthleteRegistration | null;
   onClose: () => void;
   onSave: (id: string, category: string, weightClass: string) => void;
+  submitting?: boolean;
 }
 
-function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
+function CategoryModal({ registration, onClose, onSave, submitting = false }: CategoryModalProps) {
   const [category, setCategory] = useState(registration?.category || '');
   const [weightClass, setWeightClass] = useState(registration?.weight_class || '');
 
@@ -223,8 +224,8 @@ function CategoryModal({ registration, onClose, onSave }: CategoryModalProps) {
           <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
             Annuler
           </button>
-          <button onClick={() => onSave(registration.id, category, weightClass)} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
-            Enregistrer
+          <button onClick={() => onSave(registration.id, category, weightClass)} disabled={submitting} className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed">
+            {submitting ? "Enregistrement…" : "Enregistrer"}
           </button>
         </div>
       </div>
@@ -256,6 +257,7 @@ export default function FederationCompetitionRegistrationsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<'confirm' | 'cancel' | 'payment' | 'export' | 'notify' | null>(null);
   const [bulkSubmitting, setBulkSubmitting] = useState(false);
+  const [categorySubmitting, setCategorySubmitting] = useState(false);
 
   // Modals
   const [editingRegistration, setEditingRegistration] = useState<AthleteRegistration | null>(null);
@@ -486,10 +488,40 @@ export default function FederationCompetitionRegistrationsPage() {
 
   // ─── Category Save ────────────────────────────────────────────────────────
 
-  const handleCategorySave = (id: string, category: string, weightClass: string) => {
-    setRegistrations(prev => prev.map(r => r.id === id ? { ...r, category: category || r.category, weight_class: weightClass || r.weight_class } : r));
-    setEditingRegistration(null);
-    addToast('Catégorie mise à jour', 'success');
+  const handleCategorySave = async (id: string, category: string, weightClass: string) => {
+    if (categorySubmitting) return;
+    const registration = registrations.find(item => item.id === id);
+    if (!registration) {
+      addToast("Cette inscription n'est plus disponible. Actualisez la liste.", 'error');
+      return;
+    }
+
+    const nextCategory = category || registration.category;
+    const nextWeightClass = weightClass || registration.weight_class || '';
+    setCategorySubmitting(true);
+    try {
+      const { data, error } = await supabase
+        .from('athlete_competition_entries')
+        .update({ category_name: nextCategory, weight_category: nextWeightClass || null })
+        .eq('id', id)
+        .select('id');
+
+      if (error) throw error;
+      if (!data?.some(row => String(row.id) === id)) {
+        throw new Error("Aucune ligne n'a été modifiée. Vérifiez les droits d'accès et actualisez la liste.");
+      }
+
+      setRegistrations(prev => prev.map(item => item.id === id
+        ? { ...item, category: nextCategory, weight_class: nextWeightClass || undefined }
+        : item));
+      setEditingRegistration(null);
+      addToast('Catégorie et poids enregistrés.', 'success');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors de l'enregistrement.";
+      addToast(`Échec de la mise à jour : ${message}`, 'error');
+    } finally {
+      setCategorySubmitting(false);
+    }
   };
 
   if (!canAccess) {
@@ -524,6 +556,7 @@ export default function FederationCompetitionRegistrationsPage() {
         registration={editingRegistration}
         onClose={() => setEditingRegistration(null)}
         onSave={handleCategorySave}
+        submitting={categorySubmitting}
       />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-5">
