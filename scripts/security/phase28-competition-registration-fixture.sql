@@ -172,15 +172,15 @@ CREATE POLICY profile_self_read ON phase28.profiles FOR SELECT TO fixture_authen
 CREATE POLICY athlete_scoped_read ON phase28.athletes FOR SELECT TO fixture_authenticated
  USING (EXISTS (SELECT 1 FROM phase28.profiles p
    WHERE p.actor=nullif(current_setting('phase28.actor',true),'') AND p.active IS TRUE
-     AND (p.athlete_id=id OR (p.role='club_admin' AND p.club_id=club_id))));
+     AND (p.athlete_id=id OR (p.role='club_admin' AND p.club_id=athletes.club_id))));
 GRANT USAGE,SELECT ON SEQUENCE phase28.entries_id_seq TO fixture_authenticated;
 CREATE POLICY entry_read_scoped ON phase28.entries FOR SELECT TO fixture_authenticated
  USING (
    EXISTS (SELECT 1 FROM phase28.profiles p WHERE p.actor=nullif(current_setting('phase28.actor',true),'')
-     AND p.active IS TRUE AND p.athlete_id=athlete_id)
+     AND p.active IS TRUE AND p.athlete_id=entries.athlete_id)
    OR EXISTS (SELECT 1 FROM phase28.profiles p JOIN phase28.athletes a ON a.club_id=p.club_id
      WHERE p.actor=nullif(current_setting('phase28.actor',true),'') AND p.active IS TRUE
-       AND p.role='club_admin' AND a.id=athlete_id)
+       AND p.role='club_admin' AND a.id=entries.athlete_id)
  );
 CREATE POLICY entry_insert_owner ON phase28.entries FOR INSERT TO fixture_authenticated
  WITH CHECK (EXISTS (SELECT 1 FROM phase28.profiles p
