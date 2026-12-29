@@ -146,32 +146,39 @@ DECLARE
   expected_finance_write boolean;
   expected_record_delete boolean;
   expected_finance_delete boolean;
+  expected_record_target_visible boolean;
+  expected_finance_target_visible boolean;
   seen integer;
   changed integer;
   rejected boolean;
   actor_index integer := 0;
 BEGIN
   FOR actor,expected_records,expected_finance,expected_record_write,expected_finance_write,
-      expected_record_delete,expected_finance_delete IN
+      expected_record_delete,expected_finance_delete,expected_record_target_visible,expected_finance_target_visible IN
     SELECT * FROM (VALUES
-      ('federal-a',2,2,true,false,true,false),
-      ('federal-b',1,1,false,false,false,false),
-      ('league-a1-user',1,0,true,false,true,false),
-      ('league-a2-user',1,0,false,false,false,false),
-      ('club-a1-admin',1,1,true,true,true,true),
-      ('club-a1-finance',1,1,false,true,false,true),
-      ('club-a2-admin',1,1,false,false,false,false),
-      ('club-b1-admin',1,1,false,false,false,false),
-      ('suspended-a1',0,0,false,false,false,false),
-      ('unknown-actor',0,0,false,false,false,false)
-    ) AS matrix(actor,records,finance,record_write,finance_write,record_delete,finance_delete)
+      ('federal-a',2,2,true,false,true,false,true,true),
+      ('federal-b',1,1,false,false,false,false,false,false),
+      ('league-a1-user',1,0,true,false,true,false,true,false),
+      ('league-a2-user',1,0,false,false,false,false,false,false),
+      ('club-a1-admin',1,1,true,true,true,true,true,true),
+      ('club-a1-finance',1,1,false,true,false,true,true,true),
+      ('club-a2-admin',1,1,false,false,false,false,false,false),
+      ('club-b1-admin',1,1,false,false,false,false,false,false),
+      ('suspended-a1',0,0,false,false,false,false,false,false),
+      ('unknown-actor',0,0,false,false,false,false,false,false)
+    ) AS matrix(actor,records,finance,record_write,finance_write,record_delete,finance_delete,record_target_visible,finance_target_visible)
   LOOP
     actor_index := actor_index + 1;
     PERFORM set_config('phase26.actor',actor,true);
-    SELECT count(*) INTO seen FROM phase26.club_records;
+    -- Count only the three baseline rows; DELETE fixtures are checked separately.
+    SELECT count(*) INTO seen FROM phase26.club_records WHERE id BETWEEN 1 AND 3;
     IF seen <> expected_records THEN RAISE EXCEPTION 'Record tenant read leak for %: %',actor,seen; END IF;
-    SELECT count(*) INTO seen FROM phase26.finance_records;
+    SELECT count(*) INTO seen FROM phase26.finance_records WHERE id BETWEEN 1 AND 3;
     IF seen <> expected_finance THEN RAISE EXCEPTION 'Finance tenant read leak for %: %',actor,seen; END IF;
+    SELECT count(*) INTO seen FROM phase26.club_records WHERE id=300+actor_index;
+    IF (seen=1) <> expected_record_target_visible THEN RAISE EXCEPTION 'Record DELETE fixture visibility leak for %',actor; END IF;
+    SELECT count(*) INTO seen FROM phase26.finance_records WHERE id=400+actor_index;
+    IF (seen=1) <> expected_finance_target_visible THEN RAISE EXCEPTION 'Finance DELETE fixture visibility leak for %',actor; END IF;
 
     UPDATE phase26.club_records SET payload='changed-by-'||actor WHERE id=1;
     GET DIAGNOSTICS changed=ROW_COUNT;
