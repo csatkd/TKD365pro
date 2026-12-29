@@ -277,3 +277,22 @@ test('post-publication sends only scoped arguments and masks SQL errors',async()
  const fail=await postPublication(request({mode:'collective',operation:'preview'}));
  assert.equal(fail.status,403);assert.ok(!(await fail.json()).error.includes('private SQL'));
 });
+test('complex review rejects duplicate ranks payload IDs and client points, passes only allowed fields',async()=>{
+ fixture('published');
+ const id='00000000-0000-4000-8000-000000000002',a='00000000-0000-4000-8000-000000000003',b='00000000-0000-4000-8000-000000000004';
+ const base={mode:'complex',operation:'propose',request_id:id,reason:'Decision'};
+ assert.equal((await postPublication(request({...base,changes:[{result_id:a,rank:2},{result_id:a,rank:1}]}))).status,400);
+ assert.equal((await postPublication(request({...base,changes:[{result_id:a,rank:2,points:100},{result_id:b,rank:1}]}))).status,400);
+ let args;client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'proposed',request_id:id,digest:'a'.repeat(64),replayed:false}}};
+ const changes=[{result_id:a,rank:3},{result_id:b,rank:1}];
+ assert.equal((await postPublication(request({...base,changes}))).status,200);
+ assert.equal(args[0],'phase389_review');assert.deepEqual(args[1].p_changes,changes);
+});
+test('document issuance validates receipt and masks errors',async()=>{
+ fixture('published');const id='00000000-0000-4000-8000-000000000002';let args;
+ client.rpc=async(name,p)=>{args=[name,p];return {data:{status:'current',document_id:id,version:1,digest:'a'.repeat(64)}}};
+ assert.equal((await postPublication(request({mode:'document',operation:'issue',request_id:id}))).status,200);
+ assert.equal(args[0],'phase389_award');
+ client.rpc=async()=>({data:{status:'current',document_id:id,version:0,digest:'a'.repeat(64)}});
+ assert.equal((await postPublication(request({mode:'document',operation:'issue',request_id:id}))).status,502);
+});

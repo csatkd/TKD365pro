@@ -33,7 +33,7 @@ const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),s
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
 // A new security-critical contract must be absent until the phase383 SQL is loaded.
 const pendingPhase383Only=ledger=>ledger.critical.remaining===1&&JSON.stringify(ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name))===JSON.stringify(['rpc:phase383_slot_score_locked']);
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary,phase388Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary,phase388Summary,phase389Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -381,11 +381,21 @@ try{
  if(m388.rls!==m388.tableCount||m388.tableCount!==m387.tableCount+3||l388.critical.remaining!==0||l388.critical.newlyVisibleColumns!==0)throw Error('Phase388 contract regression '+JSON.stringify({tables:m388.tableCount,rls:m388.rls,current:l388.current,critical:l388.critical}));
  save('phase388-contract-ledger.json',{revision,...l388});
  phase388Summary={schema:1,revision,scope:'local-postpublication-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m388.tableCount,rlsTables:m388.rls,columns:m388.columns,enums:m388.enums,baseline:l388.baseline,current:l388.current,critical:l388.critical,resolvedObjects:l388.resolvedObjects,resolvedOriginalColumns:l388.resolvedOriginalColumns,appeal:'passed',counterEntry:'passed',collective:'passed',publicProjection:'passed'};
+ stage='phase389-versioned-awards';
+ query(fixture('../../supabase/fixes/20261229_phase389_versioned_awards.sql'));
+ stage='phase389-probes';
+ if(query(fixture('./phase389-probes.sql'))!=='PHASE389_PROBES_PASSED')throw Error('Versioned awards proof failed');
+ for(const t of ['phase389_reviews','phase389_entries','phase389_documents','federation_ranking_points_history','club_medal_leaderboard'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='phase389-contracts';
+ const m389=readMetadata(),l389=criticalLedger(staticContracts,m388,m389,catalog);
+ if(m389.rls!==m389.tableCount||m389.tableCount!==m388.tableCount+3||l389.critical.remaining!==0||l389.critical.newlyVisibleColumns!==0)throw Error('Phase389 contract regression '+JSON.stringify({tables:m389.tableCount,rls:m389.rls,current:l389.current,critical:l389.critical}));
+ save('phase389-contract-ledger.json',{revision,...l389});
+ phase389Summary={schema:1,revision,scope:'local-versioned-awards-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m389.tableCount,rlsTables:m389.rls,columns:m389.columns,enums:m389.enums,baseline:l389.baseline,current:l389.current,critical:l389.critical,resolvedObjects:l389.resolvedObjects,resolvedOriginalColumns:l389.resolvedOriginalColumns,complexPermutation:'passed',chainedRevision:'passed',staleReview:'passed',documentVersion:'passed',collectiveMedals:'passed'};
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase388Summary||!phase387Summary||!phase386Summary||!phase385Summary||!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase389Summary||!phase388Summary||!phase387Summary||!phase386Summary||!phase385Summary||!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -433,3 +443,6 @@ console.log('PHASE387_RECONCILIATION_PASSED '+JSON.stringify(phase387Summary));
 
 phase388Summary.disposableClusterDestroyed=true;save('phase388-postpublication.json',phase388Summary);
 console.log('PHASE388_POSTPUBLICATION_PASSED '+JSON.stringify(phase388Summary));
+
+phase389Summary.disposableClusterDestroyed=true;save('phase389-versioned-awards.json',phase389Summary);
+console.log('PHASE389_VERSIONED_AWARDS_PASSED '+JSON.stringify(phase389Summary));

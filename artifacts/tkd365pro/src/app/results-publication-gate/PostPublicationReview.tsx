@@ -1,5 +1,6 @@
 'use client';
 import React,{useEffect,useRef,useState} from 'react';
+import VersionedAwards from './VersionedAwards';
 type Result={id:string;athlete_name:string;category_name:string;final_rank:number};
 type Appeal={id:string;result_id:string;status:string;reason:string;decision_reason:string|null;digest:string|null;submitted_by:string;proposed_by:string|null};
 export default function PostPublicationReview({competitionId,userId,federal,results,onApplied}:{competitionId:string;userId:string;federal:boolean;results:Result[];onApplied:()=>void}){
@@ -35,7 +36,7 @@ export default function PostPublicationReview({competitionId,userId,federal,resu
  };
  const submit=()=>{if(!submitId.current)submitId.current=crypto.randomUUID();void call('appeal','submit',{request_id:submitId.current,result_id:resultId,reason});};
  const collectivePropose=()=>{const id=collectiveId||crypto.randomUUID();setCollectiveId(id);void call('collective','propose',{request_id:id,digest:collectiveDigest});};
- return <section className="bg-white rounded-xl border border-gray-200 p-4 space-y-3" aria-label="Recours post-publication">
+ return <><section className="bg-white rounded-xl border border-gray-200 p-4 space-y-3" aria-label="Recours post-publication">
   <h4 className="font-semibold text-gray-900">Recours post-publication</h4>
   <p className="text-sm text-gray-600">Rectification motivée et indépendante de l’attribution des deux premières places individuelles. Le résultat initial reste conservé.</p>
   <label className="block text-sm font-medium">Résultat contesté<select className="block w-full mt-1 border rounded-lg p-2 text-sm" disabled={busy} value={resultId} onChange={e=>{setResultId(e.target.value);submitId.current='';}}><option value="">Sélectionner</option>{results.filter(r=>r.final_rank===1||r.final_rank===2).map(r=><option key={r.id} value={r.id}>{r.category_name} — {r.athlete_name} (place {r.final_rank})</option>)}</select></label>
@@ -54,5 +55,5 @@ export default function PostPublicationReview({competitionId,userId,federal,resu
    <button disabled={busy||!collectiveId||!collectiveDigest} className="bg-emerald-700 text-white rounded-lg px-3 py-2 text-sm disabled:opacity-50" onClick={()=>void call('collective','approve',{request_id:collectiveId,digest:collectiveDigest})}>Valider comme second responsable</button>
   </div>}
   {message&&<p role="status" className="text-sm text-gray-700">{message}</p>}
- </section>;
+ </section>{federal&&<VersionedAwards competitionId={competitionId} userId={userId} results={results} onApplied={onApplied}/>}</>;
 }

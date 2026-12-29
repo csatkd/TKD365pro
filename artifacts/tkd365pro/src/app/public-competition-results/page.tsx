@@ -4,6 +4,7 @@ import TopBar from '@/components/TopBar';
 import {useAuth} from '@/contexts/AuthContext';
 import PostPublicationReview from '../results-publication-gate/PostPublicationReview';
 import {applyPublishedVersions,type CollectiveStanding} from './publishedVersions';
+import OfficialAwardDocument from './OfficialAwardDocument';
 import { createClient } from '@/lib/supabase/client';
 import { Trophy, Medal, Star, Swords, Zap, Search, Filter, ChevronDown, ChevronUp, Globe, Building2, Users, Calendar, MapPin, Eye, RefreshCw, Download, History } from 'lucide-react';
 
@@ -673,6 +674,7 @@ export default function PublicCompetitionResultsPage() {
         </div>
 
         {rectified>0&&<p className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-900">{rectified} résultats rectifiés officiellement. Les scores et matchs historiques ne sont pas réécrits.</p>}
+        {selectedCompId&&(workflowPhase==='published'||workflowPhase==='archived')&&<OfficialAwardDocument key={selectedCompId} competitionId={selectedCompId}/>}
         {collective.length>0&&<section className="bg-white border rounded-xl p-4 space-y-2"><h2 className="font-semibold">Poomsae — classements collectifs certifiés</h2>{collective.map(r=><div key={r.result_id} className="text-sm flex justify-between gap-2"><span>{r.category} · {r.kind==='pair'?'Paire':'Équipe'} · {r.name} ({r.club})</span><span>Place {r.rank}</span></div>)}</section>}
         {user&&profile?.isActive&&selectedCompId&&(workflowPhase==='published'||workflowPhase==='archived')&&<PostPublicationReview key={user.id+':'+selectedCompId} userId={user.id} federal={false} competitionId={selectedCompId} results={results} onApplied={()=>{void fetchResults();}}/>}
 

@@ -1,0 +1,21 @@
+# Phase 38.9 — Palmarès officiels versionnés et rectifications complexes
+
+## Point de départ et périmètre
+Phase 38.8, workflow GitHub 52491637943 : 3/3 tâches réussies (207/207 tables RLS, 3 487 colonnes, 95 enums, 127 objets et 45 références de colonnes résiduels, zéro P0 statique). Le travail est exclusivement issu du dépôt GitHub, sans accès à Supabase production, migration réelle, fusion ou déploiement. Le candidat SQL n'est pas un installateur.
+
+## Décision sportive et chaîne de contre-écritures
+- Une révision motivée peut permuter les places existantes de 2 à 100 résultats individuels de la même discipline et catégorie, y compris les places non médaillées. Aucun changement des scores, des sportifs inscrits, du nombre de places ou de la multiplicité des rangs. Le barème fédéral existant est appliqué côté serveur, sans points fournis par le client.
+- Registres privés sous RLS et droits directs révoqués, historique de révisions append-only. Double contrôle fédéral, proposition idempotente, empreinte liée aux rangs/points avant/après et à la dernière révision. Une proposition concurrente devenue obsolète est refusée ; le verrou global partagé 38.6–38.8 sérialise les écritures. Le chemin 38.8 simple ne peut réécrire une catégorie ayant une révision complexe.
+- L'historique signé initial et les anciens reçus demeurent inchangés. Projection fédérale/club et notifications atomiques. La réparation 38.7 et les classements futurs lisent la projection effective. Un club perdant toute médaille peut disparaître du classement individuel des clubs sans falsifier d'autres identités.
+- Le panneau fédéral existant est étendu ; le motif de décision est obligatoire. Les décisions sensibles ne sont ni mises en file hors ligne ni considérées appliquées avant reçu serveur.
+
+## Collectifs et palmarès
+- Les paires et équipes Poomsae certifiées en 38.8 alimentent un classement collectif distinct des clubs par or, argent, bronze, ex aequo à rang égal. Pas de points collectifs inventés ni attribution de points individuels aux membres.
+- Le document officiel est un instantané JSON canonique côté PostgreSQL : compétition, résultats individuels, collectifs, médailles des clubs, version, identifiant, empreinte SHA-256 du contenu. Les résultats collectifs uniquement sont admissibles si certifiés. Identité du proposant, motifs, licences et profils des membres ne sont pas publics.
+- Émission fédérale authentifiée et journalisée ; une même version est rejouée sans duplication. La lecture publique d'un document précédent indique explicitement qu'il est remplacé lorsque la projection a changé, même avant la nouvelle émission. La vérification exige publication et connexion. La version imprimable HTML est générée à partir du reçu vérifié et peut être imprimée en PDF : ce n'est ni un PDF cryptographiquement signé ni une signature électronique légale.
+- Page publique et page des résultats officiels, exports de compétition et exports fédéraux de participation : lecture des rangs effectifs ; les exports historiques partiels restent des extractions (pas des documents certifiés). Les autres parcours spécialisés, diplômes, attestations et procès-verbaux historiques ne sont pas tous raccordés ; ne pas les présenter comme palmarès certifiés. Les fichiers hors ligne précédemment téléchargés ne peuvent être révoqués à distance.
+
+## Qualification
+- 482/482 tests rapides, 35/35 API/handlers, TypeScript frontend intégral et API sans erreur en local. La recette métier GitHub doit valider une permutation à trois, une révision successive après 38.8, le rejet d'une proposition concurrente obsolète, les rôles, le rejeu et l'immutabilité des sources, le statut historique des documents et l'émission collective. La recette du verrou à deux connexions 38.7 est conservée ; pas de preuve nouvelle de deux approbations HTTP réellement simultanées.
+- Les deux nouveaux contrats RPC sont intégrés au registre de reconstruction ; les chiffres définitifs sont issus de la CI. Aucun écart historique n'est déclaré résolu sans preuve.
+- Architecture, PWA offline-first, interfaces et options cPanel/VPS préservées. Les décisions de combat, disqualifications, reconstitutions de tableau, autres collectifs, points collectifs et clôture automatique exclusivement collective restent à qualifier, avec validation fédérale des règles. NO-GO production.
