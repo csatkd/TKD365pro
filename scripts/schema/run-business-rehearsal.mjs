@@ -433,6 +433,28 @@ try{
  save('phase393a-contract-ledger.json',{revision,...l393a});
  // Exercise real constraints in a rollback-only synthetic transaction.
  query(fixture('./phase393a-probes.sql'));
+ stage='phase393a-concurrency';
+ // Independent psql sessions on the disposable Unix socket only.
+ const concurrentSql=sql=>new Promise((resolve,reject)=>{
+ const child=spawn(join(bin,'psql'),['-X','-h',socket,'-p','17655','-U','fixture_admin','-w','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'],{env,stdio:['pipe','pipe','pipe']});
+ let out='',err='';const timer=setTimeout(()=>child.kill('SIGKILL'),15000);
+ child.stdout.on('data',v=>out+=v);child.stderr.on('data',v=>err+=v);
+ child.on('error',e=>{clearTimeout(timer);reject(e);});
+ child.on('close',status=>{clearTimeout(timer);resolve({status,out:out.trim(),err});});
+ child.stdin.on('error',()=>{});child.stdin.end(sql);
+ });
+ // A real competing unique-key insertion in the closed admission ledger.
+ // This tests the database uniqueness primitive, not the full dispatcher.
+ query(`INSERT INTO public.federations(id,name) VALUES('393a0000-0000-4000-8000-000000000001','Concurrency fixture');
+ INSERT INTO public.ligues(id,name,code,status,federation_id) VALUES('393a0000-0000-4000-8000-000000000002','Concurrency L','P393-CL','actif','393a0000-0000-4000-8000-000000000001');
+ INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES('393a0000-0000-4000-8000-000000000003','Concurrency C','P393-CC','actif','393a0000-0000-4000-8000-000000000002');
+ INSERT INTO auth.users(id) VALUES('393a0000-0000-4000-8000-000000000004');`);
+ const insertAdmission=`INSERT INTO public.phase393a_deferred_admissions(actor_id,operation_id,club_id,ligue_id,observed_epoch,payload_sha256) VALUES('393a0000-0000-4000-8000-000000000004','393a0000-0000-4000-8000-000000000005','393a0000-0000-4000-8000-000000000003','393a0000-0000-4000-8000-000000000002',0,repeat('a',64)) ON CONFLICT(actor_id,operation_id) DO NOTHING RETURNING 'inserted';`;
+ const race=await Promise.all([concurrentSql("BEGIN; SET LOCAL lock_timeout='5s'; "+insertAdmission+" SELECT pg_sleep(1); COMMIT;"),concurrentSql("BEGIN; SET LOCAL lock_timeout='5s'; "+insertAdmission+" SELECT pg_sleep(1); COMMIT;")]);
+ if(race.some(x=>x.status!==0)||race.filter(x=>x.out.includes('inserted')).length!==1||query("SELECT count(*) FROM public.phase393a_deferred_admissions WHERE operation_id='393a0000-0000-4000-8000-000000000005';")!=='1')throw Error('Concurrent admission uniqueness failed');
+ save('phase393a-concurrency.json',{revision,sessions:2,insertions:1,scope:'admission unique key only',productionAccess:0});
+ console.log('PHASE393A_CONCURRENT_ADMISSION_PASSED');
+
  console.log('PHASE393A_PROBES_PASSED '+JSON.stringify({revision,tableCount:m393a.tableCount,rlsTables:m393a.rls,columns:m393a.columns,enums:m393a.enums,current:l393a.current,critical:l393a.critical,resolvedObjects:l393a.resolvedObjects,resolvedOriginalColumns:l393a.resolvedOriginalColumns}));
 
 
