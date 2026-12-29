@@ -157,12 +157,12 @@ BEGIN
 
     UPDATE phase26.club_records SET payload='changed-by-'||actor WHERE id=1;
     GET DIAGNOSTICS changed=ROW_COUNT;
-    IF changed <> CASE WHEN expected_record_write THEN 1 ELSE 0 END
+    IF changed <> (CASE WHEN expected_record_write THEN 1 ELSE 0 END)
       THEN RAISE EXCEPTION 'Record cross-tenant update for %',actor; END IF;
 
     UPDATE phase26.finance_records SET amount=amount+1 WHERE id=1;
     GET DIAGNOSTICS changed=ROW_COUNT;
-    IF changed <> CASE WHEN expected_finance_write THEN 1 ELSE 0 END
+    IF changed <> (CASE WHEN expected_finance_write THEN 1 ELSE 0 END)
       THEN RAISE EXCEPTION 'Finance cross-tenant update for %',actor; END IF;
 
     rejected := false;
@@ -170,7 +170,7 @@ BEGIN
       INSERT INTO phase26.club_records VALUES (100+length(actor),'club-b1','forbidden');
     EXCEPTION WHEN insufficient_privilege THEN rejected := true;
     END;
-    IF rejected = (actor IN ('federal-b','club-b1-admin')) THEN
+    IF rejected <> (actor NOT IN ('federal-b','club-b1-admin')) THEN
       RAISE EXCEPTION 'Record cross-tenant insert expectation failed for %',actor;
     END IF;
 
@@ -179,7 +179,7 @@ BEGIN
       INSERT INTO phase26.finance_records VALUES (200+length(actor),'club-b1',999);
     EXCEPTION WHEN insufficient_privilege THEN rejected := true;
     END;
-    IF rejected = (actor = 'club-b1-admin') THEN
+    IF rejected <> (actor <> 'club-b1-admin') THEN
       RAISE EXCEPTION 'Finance cross-tenant insert expectation failed for %',actor;
     END IF;
 
