@@ -408,7 +408,9 @@ export default function AthleteRegistrationPage() {
         .update(canManageEntries ? staffFields : editableFields)
         .eq('id', editingReg.id);
     } else {
-      result = await supabase.from('athlete_competition_entries').insert({
+      // Non-staff submit only athlete documents and descriptive fields.
+      // The database trigger owns submitter identity and all workflow/finance state.
+      const insertPayload = {
         athlete_id: editingReg.athlete_id,
         competition_id: competitionId,
         competition_name: competition?.name || '',
@@ -419,20 +421,20 @@ export default function AthleteRegistrationPage() {
         category: categoryName,
         category_name: categoryName,
         weight_category: categoryName,
-        entry_status: registrationStatus,
-        admin_approval_status: approvalStatus,
-        medical_cert_valid: certValid,
         medical_cert_url: certUrl,
         medical_cert_expiry: certExpiry,
-        medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
-        payment_status: dbPaymentStatus,
-        fee_amount: feeAmount,
-        entry_fee: feeAmount,
         notes: editingReg.notes || '',
-        submitted_by_user_id: user?.id ?? null,
-        submitted_by_role: profile?.role || 'club',
-        submitted_at: new Date().toISOString(),
-      });
+        ...(canManageEntries ? {
+          entry_status: registrationStatus,
+          admin_approval_status: approvalStatus,
+          medical_cert_valid: certValid,
+          medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
+          payment_status: dbPaymentStatus,
+          fee_amount: feeAmount,
+          entry_fee: feeAmount,
+        } : {}),
+      };
+      result = await supabase.from('athlete_competition_entries').insert(insertPayload);
     }
     const { error } = result;
     setSaving(false);
