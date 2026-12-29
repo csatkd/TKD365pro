@@ -34,7 +34,7 @@ AS $$
  );
 $$;
 REVOKE ALL ON FUNCTION kyorugi_rls_fixture.is_kyorugi_staff() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION kyorugi_rls_fixture.is_staff_user() TO fixture_authenticated;
+GRANT EXECUTE ON FUNCTION kyorugi_rls_fixture.is_kyorugi_staff() TO fixture_authenticated;
 
 CREATE TABLE kyorugi_rls_fixture.registrations (
   id integer PRIMARY KEY,
@@ -56,18 +56,18 @@ CREATE POLICY select_owner_or_staff
 ON kyorugi_rls_fixture.registrations FOR SELECT TO fixture_authenticated
 USING (
  submitted_by = nullif(current_setting('fixture.identity',true),'')
- OR (SELECT kyorugi_rls_fixture.is_staff_user())
+ OR (SELECT kyorugi_rls_fixture.is_kyorugi_staff())
 );
 CREATE POLICY insert_owner_or_staff
 ON kyorugi_rls_fixture.registrations FOR INSERT TO fixture_authenticated
 WITH CHECK (
  submitted_by = nullif(current_setting('fixture.identity',true),'')
- OR (SELECT kyorugi_rls_fixture.is_staff_user())
+ OR (SELECT kyorugi_rls_fixture.is_kyorugi_staff())
 );
 CREATE POLICY update_staff_only
 ON kyorugi_rls_fixture.registrations FOR UPDATE TO fixture_authenticated
-USING ((SELECT kyorugi_rls_fixture.is_staff_user()))
-WITH CHECK ((SELECT kyorugi_rls_fixture.is_staff_user()));
+USING ((SELECT kyorugi_rls_fixture.is_kyorugi_staff()))
+WITH CHECK ((SELECT kyorugi_rls_fixture.is_kyorugi_staff()));
 -- No DELETE policy is intentional.
 
 SET ROLE fixture_authenticated;
@@ -93,7 +93,7 @@ BEGIN
    UPDATE kyorugi_rls_fixture.registrations
      SET registration_status='approved', reviewed_by=actor WHERE id=1;
    GET DIAGNOSTICS changed=ROW_COUNT;
-   IF changed <> (CASE WHEN actor IN ('federation','ligue','super','admin') THEN 1 ELSE 0 END) THEN
+   IF changed <> (CASE WHEN actor IN ('federation','ligue','super') THEN 1 ELSE 0 END) THEN
      RAISE EXCEPTION 'UPDATE boundary failed for %',actor;
    END IF;
 
