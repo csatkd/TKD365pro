@@ -15,16 +15,18 @@ DROP POLICY IF EXISTS staff_read_kyorugi_registrations ON public.kyorugi_registr
 DROP POLICY IF EXISTS staff_update_kyorugi_registrations ON public.kyorugi_registrations;
 DROP POLICY IF EXISTS users_insert_kyorugi_registrations ON public.kyorugi_registrations;
 
--- Users can read only their own submissions. Active federation/league staff,
--- super-admins and admins are checked through the existing is_staff_user()
--- helper, which explicitly requires user_profiles.is_active = true.
+-- Kyorugi governance is intentionally narrower than the global is_staff_user():
+-- only active federation/league profiles and active super-admins manage rows.
+-- An is_admin flag alone must never grant access to all Kyorugi registrations.
+-- Keep this SECURITY DEFINER helper in the non-exposed private schema, pin the
+-- search_path to empty, and qualify every object reference.
 CREATE POLICY kyorugi_registrations_select_owner_or_staff
 ON public.kyorugi_registrations
 FOR SELECT
 TO authenticated
 USING (
   submitted_by = (SELECT auth.uid())
-  OR (SELECT public.is_staff_user())
+  OR (SELECT private.is_kyorugi_staff())
 );
 
 -- Users may submit their own registration; active staff may submit on behalf
@@ -36,7 +38,7 @@ FOR INSERT
 TO authenticated
 WITH CHECK (
   submitted_by = (SELECT auth.uid())
-  OR (SELECT public.is_staff_user())
+  OR (SELECT private.is_kyorugi_staff())
 );
 
 -- Only active staff may change an existing registration, including its
@@ -46,8 +48,8 @@ CREATE POLICY kyorugi_registrations_update_staff_only
 ON public.kyorugi_registrations
 FOR UPDATE
 TO authenticated
-USING ((SELECT public.is_staff_user()))
-WITH CHECK ((SELECT public.is_staff_user()));
+USING ((SELECT private.is_kyorugi_staff()))
+WITH CHECK ((SELECT private.is_kyorugi_staff()));
 
 -- RLS controls rows, not columns. Restrict INSERT at the SQL privilege layer so
 -- clients cannot forge review, attendance, registration or payment fields.
