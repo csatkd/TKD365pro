@@ -49,6 +49,19 @@ TO authenticated
 USING ((SELECT public.is_staff_user()))
 WITH CHECK ((SELECT public.is_staff_user()));
 
+-- RLS controls rows, not columns. Restrict INSERT at the SQL privilege layer so
+-- clients cannot forge review, attendance, registration or payment fields.
+-- Active staff can still set these fields later through the existing UPDATE
+-- privilege plus the staff-only UPDATE policy.
+REVOKE INSERT ON public.kyorugi_registrations FROM anon, authenticated;
+GRANT INSERT (
+  competition_id, club_id, club_name, registrant_type, athlete_id,
+  athlete_name, athlete_license, athlete_dob, athlete_gender,
+  weight_category, age_category, belt_grade, id_photo_url,
+  coach1_name, coach1_license, coach2_name, coach2_license,
+  team_name, team_members, notes, athlete_email, submitted_by
+) ON public.kyorugi_registrations TO authenticated;
+
 -- Deliberately no DELETE policy: no active application delete call was found.
 -- Service-role / database-owner maintenance remains outside this RLS policy set.
 
