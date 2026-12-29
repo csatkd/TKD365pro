@@ -857,6 +857,8 @@ export default function AthleteRegistrationPage() {
                 </div>
               </div>
 
+              {canManageEntries && (
+                <>
               {/* Status & Payment */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -899,6 +901,9 @@ export default function AthleteRegistrationPage() {
                 />
                 {formErrors.fee_amount && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.fee_amount}</p>}
               </div>
+
+                </>
+              )}
 
               {/* Medical Cert — replaced checkbox with file upload + expiry */}
               <div className="space-y-3 p-3 rounded-xl bg-navy-50 border border-navy-100">
