@@ -19,6 +19,10 @@ INSERT INTO public.kyorugi_registrations(id,competition_id,athlete_id,athlete_na
  ('fa000000-0000-0000-0000-000000000001','f8000000-0000-0000-0000-000000000001','f7000000-0000-0000-0000-000000000001','Same Name','Alpha','approved'),('fa000000-0000-0000-0000-000000000002','f8000000-0000-0000-0000-000000000001','f7000000-0000-0000-0000-000000000002','Same Name','Alpha','approved');
 INSERT INTO public.kyorugi_final_results(competition_id,registration_id,category_name,athlete_name,athlete_club,final_rank,medal) VALUES
  ('f8000000-0000-0000-0000-000000000001','fa000000-0000-0000-0000-000000000001','Fixture','Same Name','Alpha',1,'gold'),('f8000000-0000-0000-0000-000000000001','fa000000-0000-0000-0000-000000000002','Fixture','Same Name','Alpha',2,'silver');
+INSERT INTO public.poomsae_registrations(id,competition_id,athlete_name,athlete_license,club_name,registration_status) VALUES ('fa000000-0000-0000-0000-000000000003','f8000000-0000-0000-0000-000000000001','Same Name','P386-1','Alpha','approved');
+INSERT INTO public.poomsae_final_results(competition_id,registration_id,category_name,athlete_name,athlete_club,final_rank,medal) VALUES ('f8000000-0000-0000-0000-000000000001','fa000000-0000-0000-0000-000000000003','Forms','Same Name','Alpha',1,'gold');
+INSERT INTO public.casse_registrations(id,competition_id,athlete_name,athlete_license,club_name,registration_status) VALUES ('fa000000-0000-0000-0000-000000000004','f8000000-0000-0000-0000-000000000001','Same Name','P386-2','Alpha','approved');
+INSERT INTO public.casse_final_results(competition_id,registration_id,category_name,athlete_name,athlete_club,final_rank,medal) VALUES ('f8000000-0000-0000-0000-000000000001','fa000000-0000-0000-0000-000000000004','Break','Same Name','Alpha',1,'gold');
 SET ROLE authenticated;
 DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; x jsonb; t timestamptz;
 BEGIN
@@ -30,7 +34,7 @@ BEGIN
  BEGIN PERFORM public.phase386_rank(c); RAISE EXCEPTION 'Early ranking'; EXCEPTION WHEN serialization_failure THEN NULL; END;
 END $$;
 RESET ROLE;
-SELECT set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
+DO $$ BEGIN PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true); END $$;
 UPDATE public.competition_workflow_states SET phase='published',results_published=true WHERE competition_id='f8000000-0000-0000-0000-000000000001';
 DO $$ BEGIN
  BEGIN UPDATE public.competition_workflow_states SET federal_ranking_snapshotted=true; RAISE EXCEPTION 'Forged completion'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -59,6 +63,7 @@ RESET ROLE;
 DO $$ BEGIN
  IF (SELECT count(*) FROM public.federation_ranking_points_history)<>4 OR (SELECT sum(total_points) FROM public.athlete_federal_rankings)<>345 OR (SELECT count(*) FROM public.phase386_ranking_receipts)<>1 OR NOT EXISTS(SELECT 1 FROM public.competition_workflow_states WHERE federal_ranking_snapshotted) THEN RAISE EXCEPTION 'Partial or duplicated ranking'; END IF;
  BEGIN UPDATE public.competition_final_results SET ranking_points_awarded=999; RAISE EXCEPTION 'Sealed source modified'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN UPDATE public.competition_workflow_states SET results_published=false; RAISE EXCEPTION 'Sealed publication reverted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN UPDATE public.competition_categories SET category_difficulty='national'; RAISE EXCEPTION 'Sealed difficulty modified'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 SET ROLE anon;

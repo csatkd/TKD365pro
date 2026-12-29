@@ -12,9 +12,9 @@ Candidat GitHub uniquement sur la PR 30. La Phase 38.5 (workflow 52482653514) a 
 - Pas de changement visuel, offline-first, cPanel/VPS ou automatisation de production.
 
 ## Preuves et limites
-- Local Node : 472/472 tests rapides ; 19/19 tests handlers, dont erreur RPC, paramètres interdits, reçu incorrect, rejeu avec force.
-- PostgreSQL synthétique : preuve ajoutée à la recette jetable (homonymes, trois disciplines génériques, miroir Kyorugi, droits organisateur/athlète/anonyme, fraude du drapeau, panne d'audit et rollback, scellement, rejeu). Résultat GitHub requis avant qualification ; le poste de travail ne possède pas PostgreSQL.
-- Les résultats spécialisés seuls, équipes/paires, dossiers sans profil vérifiable, catégories ambiguës et historiques sans reçu restent bloqués, sans effacement ni reconstitution fictive. Les licences de Poomsae/Casse et les miroirs spécialisés doivent faire l'objet de cas de recette supplémentaires.
+- Local Node : 472/472 tests rapides ; 330/330 tests compétition (dont 19/19 tests handlers), dont erreur RPC, paramètres interdits, reçu incorrect, rejeu avec force).
+- PostgreSQL synthétique : preuve ajoutée à la recette jetable (homonymes, trois disciplines génériques, miroirs Kyorugi/Poomsae/Casse, droits organisateur/athlète/anonyme, fraude du drapeau, panne d'audit et rollback, scellement, rejeu). Premier passage : assertions exécutées, mais le contrôleur a détecté une ligne de sortie parasite (set_config), corrigée sans modifier les assertions. Résultat GitHub final requis avant qualification ; le poste de travail ne possède pas PostgreSQL.
+- Les résultats spécialisés seuls, équipes/paires, dossiers sans profil vérifiable, catégories ambiguës et historiques sans reçu restent bloqués, sans effacement ni reconstitution fictive. Les doublons de licences, les équipes et les paires doivent faire l’objet de cas de recette supplémentaires.
 - Pas de reprise automatique du stock historique, pas de correction d'un résultat déjà classé, pas de preuve concurrente à plusieurs connexions ni d'attestation en environnement réel. Le refus est volontaire et requiert une phase de réconciliation, non un contournement.
 - Les contrôles en environnement réel et le déploiement restent interdits ; ce fichier SQL est un candidat de recette, pas une migration à lancer.
 

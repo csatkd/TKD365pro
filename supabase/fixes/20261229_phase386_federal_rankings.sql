@@ -53,7 +53,7 @@ BEGIN
  END IF;
  SELECT * INTO r FROM public.phase386_ranking_receipts WHERE competition_id=NEW.competition_id;
  IF r.competition_id IS NOT NULL THEN
-  IF NEW.federal_ranking_snapshotted IS NOT TRUE OR NEW.federal_ranking_snapshotted_at IS DISTINCT FROM r.created_at OR NEW.phase NOT IN ('published','archived') THEN RAISE EXCEPTION 'Ranking state must match receipt' USING ERRCODE='42501'; END IF;
+  IF NEW.federal_ranking_snapshotted IS NOT TRUE OR NEW.federal_ranking_snapshotted_at IS DISTINCT FROM r.created_at OR NEW.results_published IS NOT TRUE OR NEW.phase NOT IN ('published','archived') THEN RAISE EXCEPTION 'Ranking state must match receipt' USING ERRCODE='42501'; END IF;
  ELSIF NEW.federal_ranking_snapshotted IS TRUE OR NEW.federal_ranking_snapshotted_at IS NOT NULL THEN RAISE EXCEPTION 'Ranking receipt missing' USING ERRCODE='42501';
  END IF;
  IF TG_OP='UPDATE' AND OLD.competition_id IS DISTINCT FROM NEW.competition_id THEN RAISE EXCEPTION 'Workflow identity immutable' USING ERRCODE='42501'; END IF;
