@@ -426,13 +426,20 @@ try{
  phase392Summary={schema:1,revision,scope:'local-passport-trust-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m392.tableCount,rlsTables:m392.rls,columns:m392.columns,enums:m392.enums,baseline:l392.baseline,current:l392.current,critical:l392.critical,resolvedObjects:l392.resolvedObjects,resolvedOriginalColumns:l392.resolvedOriginalColumns,historyScope:'passed',keyLifecycle:'passed',archiveAnchor:'passed',consentBoundTransfer:'passed',mandateWithdrawal:'passed',correctionLedger:'passed'};
  stage='phase393a-grade-reconciliation';
  query(fixture('./phase393a-approval-types-candidate.sql'));
+ stage='phase393a-g29-candidate';
+ query(fixture('./phase393a-g29-license-correction-candidate.sql'));
  stage='phase393a-probes';
  if(query("SELECT CASE WHEN (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.grade_passages'::regclass) AND NOT has_table_privilege('authenticated','public.grade_passages','SELECT') AND NOT has_table_privilege('anon','public.grade_passages','INSERT') AND (SELECT count(*) FROM public.grade_passages)=0 AND EXISTS(SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.exam_session_candidates'::regclass AND confrelid='public.grade_passages'::regclass AND contype='f' AND confdeltype='r') THEN 'PHASE393A_PROBES_PASSED' ELSE 'FAILED' END;")!=='PHASE393A_PROBES_PASSED')throw Error('Phase393a grade reconciliation proof failed');
  const m393a=readMetadata(),l393a=criticalLedger(staticContracts,m392,m393a,catalog);
- if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+38||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
+ if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+39||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
  save('phase393a-contract-ledger.json',{revision,...l393a});
  // Exercise real constraints in a rollback-only synthetic transaction.
  query(fixture('./phase393a-probes.sql'));
+ stage='phase393a-g29-probes';
+ if(query(fixture('./phase393a-g29-probes.sql'))!=='PHASE393A_G29_PROBES_PASSED')throw Error('G29 correction proof failed');
+ if(query('SELECT count(*) FROM public.phase393a_license_correction_effects;')!=='0')throw Error('G29 synthetic data not rolled back');
+ console.log('PHASE393A_G29_PROBES_PASSED');
+ save('phase393a-g29-correction.json',{revision,scope:'rollback-only synthetic correction and renewal',productionAccess:0,transactionalApplication:'passed',historicalPreservation:'passed',authorityAndRetirement:'passed'});
  stage='phase393a-concurrency';
  // Independent psql sessions on the disposable Unix socket only.
  const concurrentSql=sql=>new Promise((resolve,reject)=>{
@@ -443,6 +450,22 @@ try{
  child.on('close',status=>{clearTimeout(timer);resolve({status,out:out.trim(),err});});
  child.stdin.on('error',()=>{});child.stdin.end(sql);
  });
+ // Race two fully approved corrections targeting the same normalized number.
+ stage='phase393a-g29-concurrency';
+ query(fixture('./phase393a-g29-race.sql'));
+ const g29Execute=id=>concurrentSql(`BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000014',true); SELECT public.phase393a_apply_license_correction('${id}'); SELECT pg_sleep(1); COMMIT;`);
+ const g29Cases=['393a2900-0000-4000-8000-000000000031','393a2900-0000-4000-8000-000000000032'];
+ const g29Race=await Promise.all(g29Cases.map(g29Execute));
+ if(g29Race.filter(x=>x.status===0).length!==1||g29Race.filter(x=>x.status!==0&&x.err.includes('Correction number collision or retired number')).length!==1||
+ query("SELECT count(*) FROM public.phase393a_license_correction_effects WHERE case_id IN ('393a2900-0000-4000-8000-000000000031','393a2900-0000-4000-8000-000000000032');")!=='1'||
+ query("SELECT count(*) FROM public.athletes WHERE license_no='P393-G29-RACE-NEW';")!=='1'||
+ query("SELECT count(*) FROM public.athletes WHERE license_no IN ('P393-G29-RACE-OLD-1','P393-G29-RACE-OLD-2');")!=='1')throw Error('G29 concurrent correction uniqueness failed');
+ const g29Winner=g29Cases[g29Race.findIndex(x=>x.status===0)];
+ const g29Replay=await Promise.all([g29Execute(g29Winner),g29Execute(g29Winner)]);
+ if(g29Replay.some(x=>x.status!==0)||query("SELECT count(*) FROM public.phase393a_license_correction_effects WHERE case_id='"+g29Winner+"';")!=='1')throw Error('G29 concurrent replay failed');
+ save('phase393a-g29-concurrency.json',{revision,sessions:2,competingCorrections:2,applied:1,rejected:1,replayEffects:1,productionAccess:0});
+ console.log('PHASE393A_G29_CONCURRENT_CORRECTIONS_PASSED');
+ stage='phase393a-concurrency';
  // A real competing unique-key insertion in the closed admission ledger.
  // This tests the database uniqueness primitive, not the full dispatcher.
  query(`INSERT INTO public.federations(id,name) VALUES('393a0000-0000-4000-8000-000000000001','Concurrency fixture');
