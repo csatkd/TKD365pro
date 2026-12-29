@@ -41,7 +41,7 @@ La migration supprime les politiques historiques et les remplace par trois règl
 ## Limites et points à traiter séparément
 
 1. Les payloads d'inscription n'envoient plus les champs de paiement ni les statuts de workflow. Les formulaires affichent désormais que la confirmation du paiement est réservée au staff. Les champs financiers restent consultables par les parcours autorisés et modifiables par le staff ; leur rapprochement avec un prestataire de paiement reste hors périmètre.
-2. Les pages de tableaux sont désormais gardées côté interface ; un non-staff ne peut pas y afficher les inscriptions ou les outils. Si un affichage public est nécessaire, créer une vue/API minimale dédiée aux tableaux plutôt que rétablir une lecture globale de la table contenant des données personnelles.
+2. Les pages de tableaux sont désormais gardées côté interface ; un non-staff ne peut pas y afficher les inscriptions ou les outils. La décision actuelle est staff-only ; ne pas créer de vue publique ni rétablir une lecture globale de la table contenant des données personnelles.
 3. `is_staff_user()` autorise les profils actifs avec `is_admin` ou `is_super_admin`, tandis que `useStaffGuard(['federation','ligue'])` autorise les rôles federation/ligue et `isSuperAdmin`. Un profil `is_admin` seul est donc autorisé par RLS mais bloqué dans les écrans de tableaux. La gouvernance doit choisir le périmètre voulu ; ne pas élargir le hook global sans revue de ses autres usages.
 4. Les tests synthétiques vérifient la logique de politiques dans un PostgreSQL jetable ; ils ne remplacent pas une recette sur un environnement de préproduction avec comptes/relations réels.
 
