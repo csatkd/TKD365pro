@@ -194,6 +194,7 @@ SET ROLE fixture_authenticated;
 DO $phase38$
 DECLARE
   inserted_id integer;
+  staff_actor text;
   denied boolean;
   rec athlete_entry_insert_fixture.entries%ROWTYPE;
 BEGIN
@@ -259,20 +260,18 @@ BEGIN
   END LOOP;
 
   -- Active Federation/Ligue/Super-admin may create staff-managed rows.
-  FOREACH inserted_id IN ARRAY ARRAY[1,2,3] LOOP
-    PERFORM set_config('fixture.identity',
-      CASE inserted_id WHEN 1 THEN 'federation' WHEN 2 THEN 'league' ELSE 'super' END,true);
+  FOREACH staff_actor IN ARRAY ARRAY['federation','league','super'] LOOP
+    PERFORM set_config('fixture.identity',staff_actor,true);
     INSERT INTO athlete_entry_insert_fixture.entries(
       athlete_id,submitted_by_user_id,submitted_by_role,entry_status,
       admin_approval_status,payment_status,fee_amount
     ) VALUES(100,'spoofed','spoofed','approved','approved','paid',350)
     RETURNING id INTO inserted_id;
     SELECT * INTO rec FROM athlete_entry_insert_fixture.entries WHERE id=inserted_id;
-    IF rec.submitted_by_user_id IS DISTINCT FROM
-       CASE inserted_id WHEN -1 THEN 'none' ELSE rec.submitted_by_user_id END
+    IF rec.submitted_by_user_id IS DISTINCT FROM staff_actor
        OR rec.entry_status<>'approved' OR rec.admin_approval_status<>'approved'
        OR rec.payment_status<>'paid' OR rec.fee_amount<>350
-    THEN RAISE EXCEPTION 'Staff INSERT privilege or server identity failed'; END IF;
+    THEN RAISE EXCEPTION 'Staff INSERT privilege or server identity failed (%)',staff_actor; END IF;
   END LOOP;
 END $phase38$;
 RESET ROLE;
