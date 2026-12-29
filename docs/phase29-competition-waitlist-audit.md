@@ -1,6 +1,6 @@
 # Phase 29 — Audit et contrat de la liste d’attente des compétitions
 
-**Statut :** audit de conception, sans migration ni changement de données.  
+**Statut :** audit de conception et première correction du panneau fédéral ; sans migration ni changement de données.  
 **Base d’audit :** `main` au commit `c0feb9939cf0fe50c7aae9f218f76ad6694e4263`.  
 **Périmètre :** inscriptions aux compétitions, statuts d’attente, capacité des catégories et transitions du cycle de vie.
 
@@ -68,5 +68,9 @@ Avant toute migration, il faut vérifier sur une base de développement ou un in
 
 ## 6. Prochaine implémentation
 
-La première modification de code doit corriger les actions groupées non persistées du panneau fédéral, avec une mise à jour explicite de la bonne source et du bon champ après vérification du schéma effectif. Ensuite seulement, ajouter la promotion transactionnelle et sa fixture PostgreSQL isolée. Les notifications ne seront annoncées comme envoyées qu’après confirmation d’un service d’envoi réel.
+**Première correction livrée dans cette PR :** les actions groupées confirmer, annuler et marquer payé utilisent désormais une mise à jour Supabase de `athlete_competition_entries`, limitée à la compétition sélectionnée, et n’affichent un succès qu’après retour serveur avec toutes les lignes attendues. Les statuts d’approbation sont enregistrés sous `approved` / `rejected` dans `entry_status` et `admin_approval_status`, et le paiement sous `paid`, conformément aux conventions déjà utilisées par le formulaire fédéral.
+
+L’action notifier n’annonce plus un envoi fictif : elle avertit explicitement qu’aucun service d’envoi n’est raccordé. L’export CSV conserve son encodage UTF-8 BOM et ses fins de ligne. En cas de mise à jour partielle ou refusée par RLS, l’interface affiche un avertissement ou l’erreur serveur au lieu de simuler une réussite.
+
+**Étape suivante :** ajouter la promotion transactionnelle et sa fixture PostgreSQL isolée, après vérification du schéma effectif et des contraintes uniques. Les notifications ne seront annoncées comme envoyées qu’après confirmation d’un service d’envoi réel.
 
