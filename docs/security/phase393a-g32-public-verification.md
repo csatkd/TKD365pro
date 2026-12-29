@@ -34,3 +34,6 @@ Seul un résultat exact reçoit un reçu horodaté UTC et un SHA-256 sur représ
 - 9/9 tests G31/G32 ciblés réussis ; syntaxe Node du lanceur de recette vérifiée.
 - 10/12 tests `ui-route-access` réussis ; les deux tests de couverture exhaustive des liens et du menu ne sont pas concluants dans le répertoire partiel (29 liens examinés, `TopBar.tsx` absent). Leur verdict relève du dépôt complet en CI.
 - Aucun serveur PostgreSQL local n'est disponible dans ce répertoire. Les probes SQL, TypeScript intégral, build et recette navigateur ne sont pas déclarés réussis avant leurs résultats réels.
+
+### Régression étendue après correction d'ordre des fixtures
+Les 20 tests autonomes des suites Phase39, Phase39.1, Phase39.2, G31 et G32 ont réussi sur les fichiers récupérés du dépôt ; syntaxe du lanceur Node vérifiée. Les tests G32 rollback-only sont exécutés avant la création des fixtures concurrentes persistantes G29-G31, et le moteur refuse même une collision de références entre registres non publiés et publiés. Les 21 fichiers de code/tests de cette intervention ont été relus par empreinte Git sur le head publié. Aucun verdict PostgreSQL ni CI intégral n'est annoncé sans un workflow de la révision finale.
