@@ -60,15 +60,18 @@ BEGIN
  INSERT INTO public.athletes(id,name,license_no,status,club_id) VALUES(a,'Transfer A','P393-TA','actif',c);
  INSERT INTO auth.users(id) SELECT unnest(actors);
  FOR i IN 1..6 LOOP
- INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id) VALUES(actors[i],actors[i]::text||'@test.invalid',(CASE WHEN i<=2 THEN 'club' WHEN i<=4 THEN 'ligue' WHEN i=5 THEN 'federation' ELSE 'athlete' END)::public.federation_role,true,false,CASE i WHEN 1 THEN c::text WHEN 2 THEN d::text END,CASE i WHEN 3 THEN l::text WHEN 4 THEN m::text END);
+ INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id) VALUES(actors[i],actors[i]::text||'@test.invalid',(CASE WHEN i<=2 THEN 'club' WHEN i<=4 THEN 'ligue' WHEN i=5 THEN 'federation' ELSE 'athlete' END)::public.federation_role,true,false,CASE i WHEN 1 THEN c::text WHEN 2 THEN d::text END,CASE WHEN i IN(1,3) THEN l::text WHEN i IN(2,4) THEN m::text END);
  END LOOP;
  INSERT INTO public.phase393a_transfer_requests(id,athlete_id,from_club_id,to_club_id,from_ligue_id,to_ligue_id,federation_id,requested_by) VALUES(req,a,c,d,l,m,f,actors[6]);
  BEGIN INSERT INTO public.phase393a_transfer_requests(id,athlete_id,from_club_id,to_club_id,from_ligue_id,to_ligue_id,federation_id,requested_by) VALUES(gen_random_uuid(),a,c,d,l,m,f,actors[6]); RAISE EXCEPTION 'Duplicate pending request accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
+ PERFORM set_config('fixture.uid',actors[2]::text,true);
  BEGIN INSERT INTO public.phase393a_transfer_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'destination_club','approve',actors[2],'test'); RAISE EXCEPTION 'Skipped step accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
  BEGIN INSERT INTO public.phase393a_transfer_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'origin_club','approve',actors[2],'test'); RAISE EXCEPTION 'Wrong club accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  FOR i IN 1..4 LOOP
+ PERFORM set_config('fixture.uid',actors[i]::text,true);
  INSERT INTO public.phase393a_transfer_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,steps[i],'approve',actors[i],'test');
  END LOOP;
+ PERFORM set_config('fixture.uid',actors[5]::text,true);
  BEGIN INSERT INTO public.phase393a_transfer_decisions(id,request_id,step,decision,actor_id,reason) VALUES(gen_random_uuid(),req,'federal','approve',actors[5],'test'); RAISE EXCEPTION 'Unbound federal actor accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  INSERT INTO public.phase393a_federal_authority(actor_id,federation_id) VALUES(actors[5],f);
  PERFORM set_config('fixture.uid',actors[5]::text,true);
