@@ -24,7 +24,7 @@ objets, 48 références de colonnes, 187 tables RLS, 3216 colonnes, 95 enums.
   exacte avec le JSON brut chargé, verrou, rejet des résultats existants et
   idempotence de la demande. Publication atomique fédérale par un compte distinct,
   blocage si contestation ouverte/retenue ou vote négatif, même date serveur pour
-  les deux écritures. Les mutations directes de transition sont bloquées.
+  les deux écritures. Les mutations directes de transition et la suppression d’un tableau soumis sont bloquées. La référence client published_by retirée est remplacée par une preuve structurelle de présence dans le contrôle antérieur.
   Les autres interfaces de vote/approbation restent à qualifier, aucun quorum
   nouveau n'est présumé. L'accès au journal reste verrouillé dans le fixture,
   sa mutation multi-rôles et sa compatibilité historique restent à traiter.

@@ -246,7 +246,10 @@ try{
  for(const t of [...tournament.addedTables,'public.phase38_attendance_receipts'])if(query('SELECT count(*) FROM '+t+';')!=='0')throw Error('Synthetic rows not rolled back');
  stage='phase38-contracts';
  const p38=readMetadata(),l38=criticalLedger(staticContracts,automationMetadata,p38,catalog);
- if(p38.rls!==p38.tableCount||p38.tableCount!==automationMetadata.tableCount+tournament.addedTables.length+1||p38.enums!==automationMetadata.enums+tournament.enumCount||l38.resolvedObjects<24||l38.resolvedOriginalColumns<22||l38.critical.newlyVisibleColumns!==0||l38.critical.remaining!==0||l38.current.matchingSites<=l38.baseline.matchingSites)throw Error('Phase38 coverage regression');
+ // Phase 38.1 retires the client-supplied published_by literal; keep its
+ // structural proof instead of counting a removed frontend reference.
+ const retiredPublicationActor=!staticContracts.sites.some(s=>s.name==='competition_brackets'&&s.columns.includes('published_by'))&&p38.tables.competition_brackets?.includes('published_by')?1:0;
+ if(p38.rls!==p38.tableCount||p38.tableCount!==automationMetadata.tableCount+tournament.addedTables.length+1||p38.enums!==automationMetadata.enums+tournament.enumCount||l38.resolvedObjects<24||l38.resolvedOriginalColumns+retiredPublicationActor<22||l38.critical.newlyVisibleColumns!==0||l38.critical.remaining!==0||l38.current.matchingSites<=l38.baseline.matchingSites)throw Error('Phase38 coverage regression');
  save('phase38-contract-ledger.json',{revision,...l38});
  phase38Summary={schema:1,revision,scope:'local-tournament-structure-and-attendance-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:p38.tableCount,rlsTables:p38.rls,columns:p38.columns,enums:p38.enums,baseline:l38.baseline,current:l38.current,critical:l38.critical,resolvedObjects:l38.resolvedObjects,resolvedOriginalColumns:l38.resolvedOriginalColumns,newlyVisibleColumns:l38.newlyVisibleColumns.length,lockedStructuralTables:tournament.addedTables.length-1,attendanceScope:'passed',attendanceReplay:'passed',staleWriteDenied:'passed',directMutationDenied:'passed'};
 

@@ -43,7 +43,8 @@ BEGIN
  IF e.event_status::text NOT IN ('publié','en cours') THEN RAISE EXCEPTION 'Event not open' USING ERRCODE='22023'; END IF;
  SELECT * INTO a FROM public.athletes WHERE id=p_athlete FOR UPDATE;
  IF NOT FOUND OR a.status IS DISTINCT FROM 'actif' OR a.user_id IS NULL OR nullif(btrim(a.license_no),'') IS NULL
- OR NOT EXISTS(SELECT 1 FROM public.event_registrations r WHERE r.event_id=p_event AND r.user_id=a.user_id AND r.registrant_type::text='athlete' AND r.registration_status::text='approved') THEN
+ OR NOT EXISTS(SELECT 1 FROM public.event_registrations r WHERE r.event_id=p_event AND r.user_id=a.user_id AND r.registrant_type::text='athlete' AND r.registration_status::text='approved'
+ AND (r.license_number=a.license_no OR (nullif(btrim(r.license_number),'') IS NULL AND (SELECT count(*) FROM public.athletes linked WHERE linked.user_id=a.user_id AND linked.status::text='actif')=1))) THEN
  RAISE EXCEPTION 'Verified approved athlete required' USING ERRCODE='42501'; END IF;
  SELECT id INTO existing FROM public.event_checkins WHERE event_id=p_event AND athlete_id=p_athlete AND session_label=btrim(p_session) AND holder_role='athlete' AND checkout_at IS NULL;
  IF FOUND THEN RETURN jsonb_build_object('status','already_present','id',existing); END IF;
@@ -114,7 +115,7 @@ BEGIN
  SELECT * INTO r FROM public.bracket_approval_requests WHERE id=p_request AND competition_id=p_competition AND bracket_id=p_bracket FOR UPDATE;
  IF NOT FOUND OR r.bracket_data IS DISTINCT FROM b.bracket_data OR r.submitted_by IS NULL OR r.submitted_by=auth.uid() THEN RAISE EXCEPTION 'Independent review required' USING ERRCODE='42501'; END IF;
  IF b.publication_status='published' AND r.approval_status='approved' AND b.published_at=r.published_at THEN RETURN jsonb_build_object('status','applied','published_at',b.published_at); END IF;
- IF b.publication_status NOT IN ('submitted','approved') OR r.approval_status NOT IN ('pending','approved') OR b.is_generated IS NOT TRUE
+ IF b.publication_status IS NULL OR r.approval_status IS NULL OR b.publication_status NOT IN ('submitted','approved') OR r.approval_status NOT IN ('pending','approved') OR b.is_generated IS NOT TRUE
  OR EXISTS(SELECT 1 FROM public.bracket_disputes d WHERE d.request_id=r.id AND d.dispute_status::text IN ('open','investigating','resolved_upheld'))
  OR EXISTS(SELECT 1 FROM public.bracket_approval_votes v WHERE v.request_id=r.id AND v.decision='reject') THEN RAISE EXCEPTION 'Draw review blocked' USING ERRCODE='22023'; END IF;
  t:=clock_timestamp();
@@ -129,15 +130,19 @@ CREATE OR REPLACE FUNCTION public.phase381_draw_guard()
 RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
 BEGIN
  IF current_user IN ('authenticated','anon','service_role') THEN
-  IF TG_OP='INSERT' THEN
+  IF TG_OP='DELETE' THEN
+   IF OLD.publication_status IS DISTINCT FROM 'draft' OR OLD.approval_request_id IS NOT NULL THEN RAISE EXCEPTION 'Submitted draw cannot be deleted directly' USING ERRCODE='42501'; END IF;
+   RETURN OLD;
+  ELSIF TG_OP='INSERT' THEN
    IF NEW.publication_status IS DISTINCT FROM 'draft' OR NEW.approval_request_id IS NOT NULL OR NEW.published_at IS NOT NULL OR NEW.published_by IS NOT NULL THEN RAISE EXCEPTION 'Draw transition requires RPC' USING ERRCODE='42501'; END IF;
   ELSIF NEW.publication_status IS DISTINCT FROM OLD.publication_status OR NEW.approval_request_id IS DISTINCT FROM OLD.approval_request_id OR NEW.published_at IS DISTINCT FROM OLD.published_at OR NEW.published_by IS DISTINCT FROM OLD.published_by
    OR (OLD.publication_status IS DISTINCT FROM 'draft' AND (NEW.bracket_data IS DISTINCT FROM OLD.bracket_data OR NEW.competition_id IS DISTINCT FROM OLD.competition_id OR NEW.category_name IS DISTINCT FROM OLD.category_name OR NEW.is_generated IS DISTINCT FROM OLD.is_generated)) THEN RAISE EXCEPTION 'Draw transition requires RPC' USING ERRCODE='42501';
   END IF;
  END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
  RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.phase381_draw_guard() FROM PUBLIC,anon,authenticated,service_role;
-CREATE TRIGGER phase381_draw_guard BEFORE INSERT OR UPDATE ON public.competition_brackets FOR EACH ROW EXECUTE FUNCTION public.phase381_draw_guard();
+CREATE TRIGGER phase381_draw_guard BEFORE INSERT OR UPDATE OR DELETE ON public.competition_brackets FOR EACH ROW EXECUTE FUNCTION public.phase381_draw_guard();
 -- Existing vote/dispute mutation paths remain locked in this fixture.
 COMMIT;

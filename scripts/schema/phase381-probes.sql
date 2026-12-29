@@ -38,6 +38,7 @@ BEGIN
  y:=public.phase381_submit_draw(c,b,'{"rounds":[{"matches":[{}]}]}');
  IF x IS DISTINCT FROM y OR req IS NULL THEN RAISE EXCEPTION 'Draw replay changed'; END IF;
  BEGIN UPDATE public.competition_brackets SET publication_status='published' WHERE id=b; RAISE EXCEPTION 'Direct publication accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN DELETE FROM public.competition_brackets WHERE id=b; RAISE EXCEPTION 'Submitted draw deleted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.phase381_publish_draw(c,b,req); RAISE EXCEPTION 'League publication accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('fixture.uid',other::text,true);
  IF EXISTS(SELECT 1 FROM public.event_checkins) OR EXISTS(SELECT 1 FROM public.bracket_approval_requests) THEN RAISE EXCEPTION 'Foreign league read'; END IF;
