@@ -106,9 +106,9 @@ BEGIN
  END LOOP;
 
  -- Once approved, even the owner cannot update or delete the entry.
+ PERFORM set_config('fixture.identity','owner',true);
  INSERT INTO athlete_entry_fixture.entries(id,athlete_id,submitted_by_user_id,entry_status,admin_approval_status)
  VALUES(99,199,'owner','approved','approved');
- PERFORM set_config('fixture.identity','owner',true);
  UPDATE athlete_entry_fixture.entries SET notes='late edit' WHERE id=99;
  GET DIAGNOSTICS changed=ROW_COUNT;
  IF changed<>0 THEN RAISE EXCEPTION 'Owner edited an approved entry'; END IF;
