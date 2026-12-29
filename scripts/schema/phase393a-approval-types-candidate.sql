@@ -735,4 +735,32 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_record_license() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_record_license AFTER INSERT OR UPDATE OF license_no ON public.athletes FOR EACH ROW EXECUTE FUNCTION public.phase393a_record_license();
+
+-- E06.03.05: closed candidate season registry; dates are explicit, not inferred.
+CREATE TABLE public.phase393a_license_seasons (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ code text NOT NULL CHECK(length(btrim(code)) BETWEEN 1 AND 40),
+ starts_on date NOT NULL,
+ ends_on date NOT NULL CHECK(ends_on>=starts_on),
+ created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ UNIQUE(federation_id,code)
+);
+ALTER TABLE public.phase393a_license_seasons ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_seasons FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_season_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_seasons FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_season_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.federations WHERE id=NEW.federation_id AND is_active IS TRUE FOR UPDATE;
+ IF NOT FOUND OR NEW.created_by IS DISTINCT FROM auth.uid() OR NOT EXISTS(
+ SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id
+ WHERE f.actor_id=NEW.created_by AND f.federation_id=NEW.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE
+ ) THEN RAISE EXCEPTION 'Season authority denied' USING ERRCODE='42501'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_license_seasons s WHERE s.federation_id=NEW.federation_id AND daterange(s.starts_on,s.ends_on,'[]') && daterange(NEW.starts_on,NEW.ends_on,'[]')) THEN RAISE EXCEPTION 'Overlapping license seasons' USING ERRCODE='23514'; END IF;
+ NEW.created_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_season_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_season_guard BEFORE INSERT ON public.phase393a_license_seasons FOR EACH ROW EXECUTE FUNCTION public.phase393a_season_guard();
 COMMIT;
