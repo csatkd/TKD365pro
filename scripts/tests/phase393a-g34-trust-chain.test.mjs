@@ -8,6 +8,8 @@ import {join} from 'node:path';
 import {ZERO,digest,publicIdentity,loadPolicy,timestampQuery,timestampProof,verifyTimestamp,signEvent,eventTimestampBytes,eventRecord,verifyLedger,appendEvent,archiveTimestampBytes,sealPackage,verifyPackage,replicatePackage,restorePackage} from '../release/g34-trust-chain.mjs';
 import {signArchive} from '../release/g33-receipt-archive.mjs';
 import {prepareSpool,finalizeSpool} from '../release/g35-archive-job.mjs';
+import {loadWitnessPolicy,signAnchor,anchorTimestampBytes,sealAnchor,verifyAnchor,verifyAnchorChain,qualifyLogicalPair} from '../release/g37-witness.mjs';
+import {backupSnapshot} from '../release/g36-recovery.mjs';
 import {PublicVerificationGateway,parseGatewayConfig} from '../../artifacts/api-server/src/lib/publicVerificationGateway.ts';
 import {qualityPlan} from '../quality/plan.mjs';
 import {isProtectedPath} from '../../artifacts/tkd365pro/src/lib/routeAccess.ts';
@@ -175,4 +177,42 @@ test('G36 independent full-day inventory: fallback backup, exact recovery, damag
  const q=join(dir,'g36-quarantine'),quarantine=JSON.parse(recover(q,Buffer.from(JSON.stringify(revoked.ledger)),revoked.head).report);
  assert.equal(quarantine.qualified,false);assert.equal(quarantine.quarantined_count,1);assert.deepEqual(readFileSync(join(q,'quarantine',f)),package1.raw);
  writeFileSync(join(b,'packages',f),'damaged');const damaged=JSON.parse(recover(join(dir,'g36-damaged')).report);assert.equal(damaged.failed_count,1);assert.equal(damaged.qualified,false);
+});
+
+test('G37 two independent witness signatures and genuine laboratory RFC3161 anchor chain',()=>{
+ const ws=[key(),key(),key()],raw=Buffer.from(JSON.stringify({schema:'tkd365.g37.witness-policy.v1',witnesses:ws.map(({id,spki})=>({id,spki}))}));
+ const wp=loadWitnessPolicy(raw,digest(raw),policy),s1='a'.repeat(64),s2='b'.repeat(64);
+ const make=(seq,prior,subject,kind)=>JSON.stringify({schema:'tkd365.g37.anchor-body.v1',sequence:seq,previous_sha256:prior,subject_kind:kind,subject_id:randomUUID(),subject_sha256:subject,ledger_head:head});
+ const one=make(1,ZERO,s1,'continuity_snapshot'),signatures1=ws.slice(0,2).map(w=>signAnchor(one,w.pem,wp,s1,ZERO,1));
+ const firstAnchor=sealAnchor(one,signatures1,stamp(anchorTimestampBytes(one,signatures1,wp)),wp,policy,s1,ZERO,1);
+ const two=make(2,firstAnchor.sha256,s2,'integrity_audit'),signatures2=ws.slice(1).map(w=>signAnchor(two,w.pem,wp,s2,firstAnchor.sha256,2));
+ const secondAnchor=sealAnchor(two,signatures2,stamp(anchorTimestampBytes(two,signatures2,wp)),wp,policy,s2,firstAnchor.sha256,2);
+ assert.equal(verifyAnchorChain([firstAnchor.raw,secondAnchor.raw],wp,policy,[s1,s2],secondAnchor.sha256).sequence,2);
+ assert.throws(()=>verifyAnchorChain([firstAnchor.raw],wp,policy,[s1],secondAnchor.sha256),/ANCHOR_CHECKPOINT/);
+ assert.throws(()=>verifyAnchor(secondAnchor.raw,wp,policy,s2,ZERO,2),/ANCHOR_PIN/);
+ // The actual CLI consumes only fixture files; independent subject, head and policy pins are mandatory.
+ const file=(name,content)=>{const path=join(dir,'g37-cli-'+name);writeFileSync(path,content,{mode:0o600});return path;};
+ const bodyFile=file('body',one),witnessFile=file('witness-policy',raw),policyFile=file('trust-policy',rawPolicy),ledgerFile=file('ledger',JSON.stringify(ledger)),privateFile=file('private',ws[0].pem),anchorFile=file('anchor',firstAnchor.raw);
+ const cli=new URL('../release/g37-witness.mjs',import.meta.url).pathname;
+ const common=[bodyFile,s1,ZERO,'1',witnessFile,digest(raw),policyFile,pin,ledgerFile,head];
+ const invoke=(mode,args)=>execFileSync(process.execPath,[cli,mode,...common,...args],{stdio:['ignore','pipe','pipe'],timeout:20000});
+ assert.deepEqual(JSON.parse(invoke('sign',[privateFile])),signatures1[0]);
+ assert.equal(JSON.parse(invoke('verify',[anchorFile,firstAnchor.sha256])).sha256,firstAnchor.sha256);
+ assert.throws(()=>invoke('verify',[anchorFile,'f'.repeat(64)]));
+
+ const altered=JSON.parse(firstAnchor.raw);altered.body+=' ';assert.throws(()=>verifyAnchor(Buffer.from(JSON.stringify(altered)),wp,policy,s1,ZERO,1),/WITNESS_SIGNATURE/);
+});
+
+test('G37 dual logical recoveries: exact independent copies and no false physical WORM qualification',()=>{
+ const utc=t=>new Date(t).toISOString().replace('.000Z','Z');const until=Math.floor(Date.now()/3600000)*3600000,x=package1.anchor;
+ const i={schema:'tkd365.g36.inventory.v1',id:randomUUID(),from:utc(until-86400000),until:utc(until),captured_at:utc(Math.floor(Date.now()/1000)*1000),ledger_head:head,expected_count:1,missing_eligible_hours:0,
+  packages:[{hour:x.hour,package_sha256:x.package_sha256,manifest_sha256:x.manifest_sha256,key_id:x.key_id,receipt_count:x.receipt_count,eligibility:'eligible'}]};
+ const raw=Buffer.from(JSON.stringify(i)),ip=digest(raw),l=Buffer.from(JSON.stringify(ledger)),p=join(dir,'g37-primary'),s=join(dir,'g37-secondary'),a=join(dir,'g37-backup-a'),b=join(dir,'g37-backup-b');
+ mkdirSync(p);mkdirSync(s);const f=x.package_sha256+'.json';writeFileSync(join(p,f),package1.raw);writeFileSync(join(s,f),package1.raw);
+ const ba=backupSnapshot(raw,ip,rawPolicy,pin,l,head,p,s,a),bb=backupSnapshot(raw,ip,rawPolicy,pin,l,head,s,p,b);
+ const opts={backupA:a,backupB:b,backupPinA:ba.backup_sha256,backupPinB:bb.backup_sha256,inventoryPin:ip,policyRaw:rawPolicy,policyPin:pin,ledgerRaw:l,head,restoreA:join(dir,'g37-restored-a'),restoreB:join(dir,'g37-restored-b')};
+ const result=qualifyLogicalPair(opts),proof=JSON.parse(result.evidence);
+ assert.equal(proof.verified_count,2);assert.equal(proof.scope,'logical-isolation-only');assert.equal(proof.physical_worm,'not-qualified');assert.equal(proof.real_failover,'not-qualified');assert.equal(proof.publication,'blocked');assert.equal(digest(result.evidence),result.evidence_sha256);
+ assert.deepEqual(readFileSync(join(opts.restoreA,'verified',f)),package1.raw);assert.deepEqual(readFileSync(join(opts.restoreB,'verified',f)),package1.raw);
+ writeFileSync(join(b,'packages',f),'damaged');assert.throws(()=>qualifyLogicalPair({...opts,restoreA:join(dir,'g37-failure-a'),restoreB:join(dir,'g37-failure-b')}),/PAIR_NOT_QUALIFIED/);
 });

@@ -126,6 +126,7 @@ export const PROTECTED_ROUTES = [
   '/super-admin-documentary-trust',
   '/super-admin-archive-operations',
   '/super-admin-continuity-center',
+  '/super-admin-qualification',
   '/super-admin-roles',
   '/super-admin-staff',
   '/super-admin-users',

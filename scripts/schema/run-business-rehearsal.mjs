@@ -554,6 +554,17 @@ try{
  save('phase393a-g36-continuity.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic continuity',tableCount:mG36.tableCount,rlsTables:mG36.rls,roleBoundary:'passed',inventory:'passed',incidentGovernance:'passed',revocation:'passed',sealedHistory:'passed',physicalWorm:'not-qualified',scheduler:'not-activated'});
  save('phase393a-g36-contract-ledger.json',{revision,...lG36});
  console.log('PHASE393A_G36_PROBES_PASSED');
+ stage='phase393a-g37-candidate';
+ query(fixture('./phase393a-g37-qualification-candidate.sql'));
+ stage='phase393a-g37-boundary';
+ if(query(fixture('./phase393a-g37-boundary-probes.sql'))!=='PHASE393A_G37_PROBES_PASSED')throw Error('G37 qualification boundary failed');
+ for(const t of ['phase393a_g37_audits','phase393a_g37_approvals','phase393a_g37_snapshots','phase393a_g37_pairs','phase393a_g37_anchors','phase393a_g36_incidents','phase393a_g35_job_events'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G37 synthetic data not rolled back');
+ stage='phase393a-g37-contracts';
+ const mG37=readMetadata(),lG37=criticalLedger(staticContracts,mG36,mG37,catalog);
+ if(mG37.rls!==mG37.tableCount||mG37.tableCount!==mG36.tableCount+5||lG37.critical.remaining!==0||lG37.critical.newlyVisibleColumns!==0)throw Error('G37 contract regression');
+ save('phase393a-g37-qualification.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG37.tableCount,rlsTables:mG37.rls,audit:'passed',anchorBinding:'passed',independentApproval:'passed',latch:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
+ save('phase393a-g37-contract-ledger.json',{revision,...lG37});
+ console.log('PHASE393A_G37_PROBES_PASSED');
 
 
 
