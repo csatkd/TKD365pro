@@ -18,7 +18,7 @@ if (!bin) throw Error('PostgreSQL >=15 binaries unavailable; fixture cannot be m
 // PostgreSQL roles are cluster-wide, not database-local. Each fixture gets
 // its own cluster (also preventing any schema/policy contamination).
 const fixtures = [
-  {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:'],race:true},
+  {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:','PHASE26_TENANT_ISOLATION_PASSED:'],race:true},
   {file:'phase25-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:','PHASE25_FIXTURE_PASSED:'],restore:true},
 ];
 for (const fixture of fixtures) {
