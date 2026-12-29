@@ -99,6 +99,8 @@ interface Dispute {
   director_rationale?: string | null;
   director_decided_by?: string | null;
   director_decided_at?: string | null;
+  phase384_correction_pending?: boolean;
+  phase385_submitter_notified_at?: string | null;
   parties_notified?: boolean | null;
   parties_notified_at?: string | null;
   formal_appeal_submitted_at?: string | null;
@@ -358,8 +360,33 @@ export default function FederationDirectorAppealsPage() {
     } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Décision non confirmée.' }); }
     finally { setSaving(false); }
   };
-  const notifyParties = async (_dispute: Dispute) => {
-    addToast({ type: 'error', message: 'Notification nominative non encore vérifiée : aucun envoi collectif effectué.' });
+  const reconcileClaim = async (dispute: Dispute) => {
+    if (!dispute.competition_id || saving) return;
+    setSaving(true);
+    try {
+      const args = { p_competition: dispute.competition_id, p_appeal: dispute.id, p_expected: dispute.updated_at };
+      const { data: preview, error } = await supabase.rpc('phase385_reconcile', { p_competition: args.p_competition, p_appeal: args.p_appeal, p_expected: args.p_expected, p_operation: 'preview', p_hash: null });
+      if (error || preview?.status !== 'preview' || preview?.id !== dispute.id || typeof preview?.hash !== 'string') throw new Error(error?.message || 'Aperçu de correction non confirmé.');
+      if (!window.confirm(`Correction vérifiée : ${preview.old_red}–${preview.old_blue} → ${preview.new_red}–${preview.new_blue}. Appliquer la décision et sceller les sources ?`)) return;
+      const { data, error: applyError } = await supabase.rpc('phase385_reconcile', { p_competition: args.p_competition, p_appeal: args.p_appeal, p_expected: args.p_expected, p_operation: 'apply', p_hash: preview.hash });
+      if (applyError || data?.status !== 'applied' || data?.id !== dispute.id || !data?.row || data.row.phase384_correction_pending !== false) throw new Error(applyError?.message || 'Correction non confirmée. Actualisez avant de réessayer.');
+      refreshClaim(data.row);
+      addToast({ type: 'success', message: 'Correction sportive appliquée ; résultat à revalider avant publication.' });
+      fetchDisputes();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Correction non confirmée.' }); }
+    finally { setSaving(false); }
+  };
+  const notifyParties = async (dispute: Dispute) => {
+    if (!dispute.competition_id || saving) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.rpc('phase385_notify_claim', { p_competition: dispute.competition_id, p_appeal: dispute.id });
+      if (error || data?.status !== 'applied' || data?.id !== dispute.id || !data?.row?.phase385_submitter_notified_at) throw new Error(error?.message || 'Notification non confirmée.');
+      if (selectedDispute?.id === dispute.id) refreshClaim(data.row);
+      addToast({ type: 'success', message: 'Notification individuelle du déposant enregistrée.' });
+      fetchDisputes();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Notification non confirmée.' }); }
+    finally { setSaving(false); }
   };
 
   // ── Filter ──────────────────────────────────────────────────────────────────
@@ -560,7 +587,7 @@ export default function FederationDirectorAppealsPage() {
                               {evidenceCount} preuve{evidenceCount > 1 ? 's' : ''}
                             </span>
                           )}
-                          {dispute.parties_notified && (
+                          {(dispute.parties_notified || dispute.phase385_submitter_notified_at) && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">
                               <Bell className="w-3 h-3" />
                               Notifié
@@ -630,14 +657,17 @@ export default function FederationDirectorAppealsPage() {
                               <FileText className="w-4 h-4" />
                               Voir détails
                             </button>
-                            {!dispute.parties_notified && (
+                            {dispute.phase384_correction_pending && (
+                              <button disabled={saving} onClick={() => reconcileClaim(dispute)} className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"><Shield className="w-4 h-4" /> Réconcilier</button>
+                            )}
+                            {!dispute.phase384_correction_pending && !dispute.phase385_submitter_notified_at && (
                               <button
                                 onClick={() => notifyParties(dispute)}
                                 disabled={saving}
                                 className="flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 transition-colors shadow-sm"
                               >
                                 <Send className="w-4 h-4" />
-                                Notifier parties
+                                Notifier le déposant
                               </button>
                             )}
                           </>
@@ -1279,22 +1309,27 @@ export default function FederationDirectorAppealsPage() {
               </div>
             )}
 
-            {panelTab === 'decision' && selectedDispute.director_decision && !selectedDispute.parties_notified && (
+            {panelTab === 'decision' && selectedDispute.director_decision && selectedDispute.phase384_correction_pending && (
               <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3">
                 <button onClick={closePanel} className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
                   Fermer
                 </button>
                 <button
-                  onClick={() => { notifyParties(selectedDispute); closePanel(); }}
+                  onClick={() => reconcileClaim(selectedDispute)}
                   disabled={saving}
                   className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-50 transition-colors shadow-sm"
                 >
                   {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  Notifier toutes les parties
+                  Réconcilier la correction
                 </button>
               </div>
             )}
 
+            {panelTab === 'decision' && selectedDispute.director_decision && !selectedDispute.phase384_correction_pending && !selectedDispute.phase385_submitter_notified_at && (
+              <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-3">
+                <button disabled={saving} onClick={() => notifyParties(selectedDispute)} className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-sky-600 rounded-lg hover:bg-sky-700 disabled:opacity-50"><Send className="w-4 h-4" /> Notifier le déposant</button>
+              </div>
+            )}
             {(panelTab !== 'decision') && (
               <div className="px-6 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
                 <p className="text-xs text-slate-400">
