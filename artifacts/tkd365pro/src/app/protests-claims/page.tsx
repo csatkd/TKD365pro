@@ -28,6 +28,8 @@ interface Protest {
   category_name: string;
   submitted_at: string;
   created_at: string;
+  updated_at: string;
+  submitted_by?: string;
 }
 
 interface Competition {
@@ -104,41 +106,34 @@ export default function ProtestsClaimsPage() {
     }
 
     setSaving(true);
-    const payload = {
-      competition_id: editingProtest.competition_id || selectedComp || null,
-      match_reference: editingProtest.match_reference || '',
-      protesting_club: editingProtest.protesting_club || '',
-      protesting_athlete: editingProtest.protesting_athlete || '',
-      protest_reason: editingProtest.protest_reason || '',
-      protest_details: editingProtest.protest_details || '',
-      protest_status: editingProtest.protest_status || 'submitted',
-      reviewed_by_name: editingProtest.reviewed_by_name || '',
-      resolution_notes: editingProtest.resolution_notes || '',
-      tatami_number: editingProtest.tatami_number || null,
-      category_name: editingProtest.category_name || '',
-      submitted_by: user?.id || null,
-    };
-    let dbError: unknown;
-    if (editingProtest.id) {
-      const { error } = await supabase.from('match_protests').update(payload).eq('id', editingProtest.id);
-      dbError = error;
-    } else {
-      const { error } = await supabase.from('match_protests').insert(payload);
-      dbError = error;
-    }
-    setSaving(false);
-    if (dbError) addToast({ type: 'error', message: (dbError as any).message });
-    else { addToast({ type: 'success', message: 'Réclamation sauvegardée' }); setShowModal(false); setEditingProtest(null); fetchData(); }
+    try {
+      const competition = editingProtest.competition_id || selectedComp;
+      const id = editingProtest.id || crypto.randomUUID();
+      const { data, error } = await supabase.rpc('phase383_protest', {
+        p_competition: competition, p_id: id, p_expected: editingProtest.updated_at ?? null,
+        p_operation: editingProtest.id ? 'edit' : 'create',
+        p_fields: { match_reference: editingProtest.match_reference || '', protesting_club: editingProtest.protesting_club || '',
+          protesting_athlete: editingProtest.protesting_athlete || '', protest_reason: editingProtest.protest_reason || '',
+          protest_details: editingProtest.protest_details || '', tatami_number: editingProtest.tatami_number || null,
+          category_name: editingProtest.category_name || '' },
+      });
+      if (error || data?.status !== 'applied' || data.id !== id || data.row?.competition_id !== competition) throw Error('Réclamation non confirmée. Rechargez le dossier.');
+      addToast({ type: 'success', message: 'Réclamation sauvegardée' }); setShowModal(false); setEditingProtest(null); fetchData();
+    } catch (err) { addToast({ type: 'error', message: err instanceof Error ? err.message : 'Réclamation non confirmée' }); }
+    finally { setSaving(false); }
   };
 
-  const updateStatus = async (id: string, status: ProtestStatus, resolution?: string) => {
-    const { error } = await supabase.from('match_protests').update({
-      protest_status: status,
-      reviewed_at: new Date().toISOString(),
-      reviewed_by_name: user?.email || '',
-      resolution_notes: resolution || '',
-    }).eq('id', id);
-    if (error) addToast({ type: 'error', message: error.message });
+  const updateStatus = async (id: string, status: ProtestStatus, _resolution?: string) => {
+    const p = protests.find(row => row.id === id);
+    if (!p) return;
+    const operation = ({ under_review: 'review', accepted: 'accept', rejected: 'reject', withdrawn: 'withdraw' } as const)[status as 'under_review' | 'accepted' | 'rejected' | 'withdrawn'];
+    if (!operation) return;
+    const reason = operation === 'review' ? '' : window.prompt('Motif détaillé de la décision :')?.trim();
+    if (operation !== 'review' && !reason) return;
+    const { data, error } = await supabase.rpc('phase383_protest', {
+      p_competition: p.competition_id, p_id: id, p_expected: p.updated_at, p_operation: operation, p_fields: { resolution_notes: reason },
+    });
+    if (error || data?.status !== 'applied' || data.id !== id || data.row?.protest_status !== status) addToast({ type: 'error', message: 'Décision non confirmée. Vérifiez votre rôle et rechargez.' });
     else { addToast({ type: 'success', message: 'Statut mis à jour' }); fetchData(); }
   };
 
@@ -423,28 +418,7 @@ export default function ProtestsClaimsPage() {
                 <label className="block text-xs font-600 text-navy-600 mb-1.5">Détails de la réclamation</label>
                 <textarea value={editingProtest.protest_details || ''} onChange={e => setEditingProtest(p => ({ ...p, protest_details: e.target.value }))} rows={3} className={inputClass} placeholder="Description détaillée..." />
               </div>
-              {editingProtest.id && (
-                <>
-                  <div>
-                    <label className="block text-xs font-600 text-navy-600 mb-1.5">Statut</label>
-                    <select value={editingProtest.protest_status || 'submitted'} onChange={e => setEditingProtest(p => ({ ...p, protest_status: e.target.value as ProtestStatus }))} className={inputClass}>
-                      <option value="submitted">Soumise</option>
-                      <option value="under_review">En examen</option>
-                      <option value="accepted">Acceptée</option>
-                      <option value="rejected">Rejetée</option>
-                      <option value="withdrawn">Retirée</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-600 text-navy-600 mb-1.5">Examiné par</label>
-                    <input value={editingProtest.reviewed_by_name || ''} onChange={e => setEditingProtest(p => ({ ...p, reviewed_by_name: e.target.value }))} className={inputClass} placeholder="Nom du responsable" />
-                  </div>
-                  <div className="col-span-2">
-                    <label className="block text-xs font-600 text-navy-600 mb-1.5">Notes de résolution</label>
-                    <textarea value={editingProtest.resolution_notes || ''} onChange={e => setEditingProtest(p => ({ ...p, resolution_notes: e.target.value }))} rows={2} className={inputClass} placeholder="Décision et justification..." />
-                  </div>
-                </>
-              )}
+
             </div>
             <div className="flex justify-end gap-3 p-6 border-t border-navy-100">
               <button onClick={() => { setShowModal(false); setEditingProtest(null); }} className="px-5 py-3 rounded-xl border border-navy-200 text-sm text-navy-600 hover:bg-navy-50 active:scale-95">Annuler</button>

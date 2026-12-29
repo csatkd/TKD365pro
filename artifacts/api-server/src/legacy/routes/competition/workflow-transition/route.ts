@@ -1152,6 +1152,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (target_phase === 'published') {
+      const { data: ready, error: readyError } = await supabase.rpc('phase383_publication_ready', { p_competition: competition_id });
+      if (readyError || ready !== true) {
+        return NextResponse.json({ success: false, error: 'Attestation serveur absente, périmée ou litige en cours.' }, { status: readyError ? 503 : 422 });
+      }
+    }
+
     // ── Récupérer l'état actuel du workflow ───────────────────────────────────
     const { data: workflowState, error: stateError } = await supabase
       .from('competition_workflow_states')

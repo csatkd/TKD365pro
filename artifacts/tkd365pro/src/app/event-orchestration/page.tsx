@@ -60,10 +60,11 @@ interface Protest {
   match_reference: string;
   protesting_club: string;
   protest_reason: string;
-  protest_status: 'pending' | 'under_review' | 'upheld' | 'dismissed';
+  protest_status: 'submitted' | 'under_review' | 'accepted' | 'rejected' | 'withdrawn';
   tatami_number: number | null;
   category_name: string;
   submitted_at: string;
+  updated_at: string;
 }
 
 interface Competition {
@@ -113,19 +114,8 @@ const BOUT_STATUS_COLORS: Record<string, string> = {
   cancelled: 'bg-red-100 text-red-600',
 };
 
-const PROTEST_STATUS_LABELS: Record<string, string> = {
-  pending: 'En attente',
-  under_review: 'En examen',
-  upheld: 'Acceptée',
-  dismissed: 'Rejetée',
-};
-
-const PROTEST_STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-amber-100 text-amber-700',
-  under_review: 'bg-blue-100 text-blue-700',
-  upheld: 'bg-green-100 text-green-700',
-  dismissed: 'bg-red-100 text-red-600',
-};
+const PROTEST_STATUS_LABELS: Record<string, string> = { submitted: 'En attente', under_review: 'En examen', accepted: 'Acceptée', rejected: 'Rejetée', withdrawn: 'Retirée' };
+const PROTEST_STATUS_COLORS: Record<string, string> = { submitted: 'bg-amber-100 text-amber-700', under_review: 'bg-blue-100 text-blue-700', accepted: 'bg-green-100 text-green-700', rejected: 'bg-red-100 text-red-600', withdrawn: 'bg-slate-100 text-slate-600' };
 
 const BROADCAST_TYPE_COLORS: Record<string, string> = {
   info: 'bg-blue-50 border-blue-200 text-blue-800',
@@ -271,7 +261,7 @@ export default function EventOrchestrationPage() {
   const [broadcastType, setBroadcastType] = useState<'info' | 'warning' | 'result' | 'announcement'>('info');
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
 
-  const [protestFilter, setProtestFilter] = useState<'all' | 'pending' | 'under_review'>('all');
+  const [protestFilter, setProtestFilter] = useState<'all' | 'submitted' | 'under_review'>('all');
   const [updatingProtest, setUpdatingProtest] = useState<string | null>(null);
 
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -327,7 +317,7 @@ export default function EventOrchestrationPage() {
       .order('submitted_at', { ascending: false });
     if (!error && data) {
       setProtests(data as Protest[]);
-      const open = data.filter((p: Protest) => ['pending', 'under_review'].includes(p.protest_status)).length;
+      const open = data.filter((p: Protest) => ['submitted', 'under_review'].includes(p.protest_status)).length;
       setStats(prev => ({ ...prev, openProtests: open }));
     }
   }, [supabase]);
@@ -407,20 +397,21 @@ export default function EventOrchestrationPage() {
   }, [supabase, addToast]);
 
   // ── Update protest ─────────────────────────────────────────────────────────
-  const handleUpdateProtest = useCallback(async (protestId: string, status: 'under_review' | 'upheld' | 'dismissed') => {
+  const handleUpdateProtest = useCallback(async (protestId: string, status: 'under_review' | 'accepted' | 'rejected') => {
+    const row = protests.find(p => p.id === protestId && p.competition_id === selectedCompId);
+    if (!row) return;
+    const reason = status === 'under_review' ? '' : window.prompt('Motif détaillé de la décision :')?.trim();
+    if (status !== 'under_review' && !reason) return;
     setUpdatingProtest(protestId);
-    const { error } = await supabase
-      .from('match_protests')
-      .update({ protest_status: status })
-      .eq('id', protestId);
-    if (error) {
-      addToast({ type: 'error', message: 'Erreur lors de la mise à jour de la réclamation.' });
-    } else {
-      addToast({ type: 'success', message: 'Réclamation mise à jour.' });
-      loadProtests(selectedCompId);
-    }
+    const { data, error } = await supabase.rpc('phase383_protest', {
+      p_competition: selectedCompId, p_id: row.id, p_expected: row.updated_at,
+      p_operation: status === 'under_review' ? 'review' : status === 'accepted' ? 'accept' : 'reject',
+      p_fields: { resolution_notes: reason },
+    });
+    if (error || data?.status !== 'applied' || data.id !== row.id || data.row?.protest_status !== status) addToast({ type: 'error', message: 'Décision non confirmée.' });
+    else { addToast({ type: 'success', message: 'Réclamation mise à jour.' }); loadProtests(selectedCompId); }
     setUpdatingProtest(null);
-  }, [supabase, addToast, loadProtests, selectedCompId]);
+  }, [supabase, addToast, loadProtests, selectedCompId, protests]);
 
   // ── Send broadcast ─────────────────────────────────────────────────────────
   const handleSendBroadcast = useCallback(async () => {
@@ -694,7 +685,7 @@ export default function EventOrchestrationPage() {
               <div className="space-y-4">
                 {/* Filter */}
                 <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-3 px-3 sm:mx-0 sm:px-0 sm:flex-wrap">
-                  {(['all', 'pending', 'under_review'] as const).map(f => (
+                  {(['all', 'submitted', 'under_review'] as const).map(f => (
                     <button
                       key={f}
                       onClick={() => setProtestFilter(f)}
@@ -734,9 +725,9 @@ export default function EventOrchestrationPage() {
                           </p>
                         </div>
                         <p className="text-sm text-foreground bg-muted/50 rounded-lg px-3 py-2 mb-3">{protest.protest_reason}</p>
-                        {['pending', 'under_review'].includes(protest.protest_status) && (
+                        {['submitted', 'under_review'].includes(protest.protest_status) && (
                           <div className="flex gap-2 flex-wrap">
-                            {protest.protest_status === 'pending' && (
+                            {protest.protest_status === 'submitted' && (
                               <button
                                 onClick={() => handleUpdateProtest(protest.id, 'under_review')}
                                 disabled={updatingProtest === protest.id}
@@ -747,7 +738,7 @@ export default function EventOrchestrationPage() {
                               </button>
                             )}
                             <button
-                              onClick={() => handleUpdateProtest(protest.id, 'upheld')}
+                              onClick={() => handleUpdateProtest(protest.id, 'accepted')}
                               disabled={updatingProtest === protest.id}
                               className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg bg-green-50 border border-green-200 text-green-700 text-xs font-medium hover:bg-green-100 transition-colors disabled:opacity-50 min-h-[44px]"
                             >
@@ -755,7 +746,7 @@ export default function EventOrchestrationPage() {
                               Accepter
                             </button>
                             <button
-                              onClick={() => handleUpdateProtest(protest.id, 'dismissed')}
+                              onClick={() => handleUpdateProtest(protest.id, 'rejected')}
                               disabled={updatingProtest === protest.id}
                               className="flex-1 sm:flex-none px-3 py-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium hover:bg-red-100 transition-colors disabled:opacity-50 min-h-[44px]"
                             >

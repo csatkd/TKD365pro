@@ -34,6 +34,7 @@ function fixture(phase) {
     compensationFailure: false,
     async rpc(name) {
       calls.push(name);
+      if (name === 'phase383_publication_ready') return name === client.failure ? { error: { message: 'simulation' } } : { data: client.publicationReady ?? true };
       return name === client.failure ? { error: { message: "simulation" } } : { data: 1 };
     },
     from(table) {

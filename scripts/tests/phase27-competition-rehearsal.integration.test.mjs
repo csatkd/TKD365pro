@@ -75,6 +75,7 @@ function mockClient(actor){
       };return query;
     },
     async rpc(name,args){
+      if(name==='phase383_publication_ready')return {data:!!actor&&actor.active!==false&&['federation','ligue','super_admin'].includes(actor.role)&&tables.get('director_results_approvals').some(r=>r.competition_id===args.p_competition&&r.approval_status==='signed'&&!!r.signature_hash),error:null};
       assert.equal(name,'tkd365_submit_pss_v2');
       assert.ok(actor&&!actor.expired&&actor.active!==false&&(actor.role==='super_admin'||actor.role==='arbitre'&&!actor.independent));
       rpcCalls++;
