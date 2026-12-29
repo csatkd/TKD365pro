@@ -74,6 +74,28 @@ function normalizePaymentStatus(value: unknown): PaymentStatus {
   return 'en_attente';
 }
 
+function downloadRegistrationsCsv(rows: AthleteRegistration[], competitionName: string): void {
+  const headers = ['Athlète', 'Licence', 'Club', 'Ligue', 'Discipline', 'Catégorie', 'Poids', 'Genre', 'Statut inscription', 'Statut paiement', 'Montant', 'Date inscription'];
+  const dataRows = rows.map(registration => [
+    registration.athlete_name, registration.license_no, registration.club_name,
+    registration.ligue_name ?? '', registration.discipline, registration.category,
+    registration.weight_class ?? '', registration.gender, registration.registration_status,
+    registration.payment_status, registration.payment_amount, registration.registered_at,
+  ]);
+  const csv = [headers, ...dataRows]
+    .map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','))
+    .join('\\r\\n');
+  const safeName = competitionName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'competition';
+  const url = URL.createObjectURL(new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `inscriptions-${safeName}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 const disciplineConfig: Record<Discipline, { label: string; color: string; bg: string; border: string; icon: React.ReactNode }> = {
   kyorugi: { label: 'Kyorugi', color: 'text-red-700',    bg: 'bg-red-50',    border: 'border-red-200',    icon: <Swords size={13} /> },
   poomsae: { label: 'Poomsae', color: 'text-purple-700', bg: 'bg-purple-50', border: 'border-purple-200', icon: <Star size={13} /> },
@@ -472,22 +494,7 @@ export default function FederationCompetitionRegistrationsPage() {
       if (loadError || selected.length === 0) {
         addToast('Export impossible : aucune inscription disponible.', 'error');
       } else {
-        const rows = selected.map(registration => [
-          registration.athlete_name, registration.license_no, registration.club_name,
-          registration.ligue_name ?? '', registration.discipline, registration.category,
-          registration.weight_class ?? '', registration.gender, registration.registration_status,
-          registration.payment_status, registration.payment_amount, registration.registered_at,
-        ]);
-        const csv = [
-          ['Athlète', 'Licence', 'Club', 'Ligue', 'Discipline', 'Catégorie', 'Poids', 'Genre', 'Statut inscription', 'Statut paiement', 'Montant', 'Date inscription'],
-          ...rows,
-        ].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n');
-        const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `inscriptions-${selectedCompetition?.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? 'competition'}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadRegistrationsCsv(selected, selectedCompetition?.name ?? 'competition');
         addToast(`Export CSV téléchargé (${selected.length} inscriptions).`, 'success');
       }
       setBulkAction(null);
@@ -653,6 +660,16 @@ export default function FederationCompetitionRegistrationsPage() {
     }
   };
 
+  const handleExportAll = () => {
+    if (loading || refreshing) return;
+    if (loadError || !selectedCompetition || competitionRegistrations.length === 0) {
+      addToast('Aucune inscription disponible pour cette compétition.', 'warning');
+      return;
+    }
+    downloadRegistrationsCsv(competitionRegistrations, selectedCompetition.name);
+    addToast(`Export CSV téléchargé (${competitionRegistrations.length} inscriptions).`, 'success');
+  };
+
   if (!canAccess) {
     return (
       <div className="min-h-screen bg-gray-50">
@@ -710,7 +727,7 @@ export default function FederationCompetitionRegistrationsPage() {
               <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               {refreshing ? 'Actualisation…' : 'Actualiser'}
             </button>
-            <button className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+            <button onClick={handleExportAll} disabled={loading || refreshing || !selectedCompetition || competitionRegistrations.length === 0} className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               <Download size={14} />
               Exporter tout
             </button>
@@ -985,9 +1002,9 @@ export default function FederationCompetitionRegistrationsPage() {
                 <span className="mx-2 text-gray-300">|</span>
                 En attente : <span className="font-semibold text-amber-700">{formatCurrencyXOF(stats.pendingRevenue)}</span>
               </span>
-              <button className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors">
-                <FileText size={12} />
-                Rapport complet
+              <button onClick={handleExportAll} disabled={loading || refreshing || competitionRegistrations.length === 0} className="flex items-center gap-1.5 text-xs font-medium text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                <Download size={12} />
+                Exporter le rapport CSV
               </button>
             </div>
           )}
