@@ -1,11 +1,12 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
+import {publicVerificationUrl} from '@/lib/publicDocumentVerification';
 import TopBar from '@/components/TopBar';
 import GradePassport from '@/components/GradePassport';
 import {useAuth} from '@/contexts/AuthContext';
 import {createClient} from '@/lib/supabase/client';
-import {kinds,statuses,uuidPattern,verificationUrl,type Kind,type Status} from '@/lib/institutionalVerification';
+import {kinds,statuses,uuidPattern,type Kind,type Status} from '@/lib/institutionalVerification';
 
 type Row={id:string;competition_id:string;kind:Kind;version:number;status:Status;fingerprint:string};
 type Receipt=Row&{token:string|null;payload:{competition:string;date:string;award_version:number;award_digest:string;details:Record<string,unknown>}};
@@ -44,7 +45,7 @@ export default function InstitutionalRegistry(){
  {receipt&&<article className="bg-white border-2 border-navy-900 rounded-xl p-8 space-y-3 break-inside-avoid"><h2 className="font-bold text-xl text-navy-900">TKD365 Pro — {kinds[receipt.kind]}</h2><p className="font-bold">{statuses[receipt.status]} · Version {receipt.version}</p><p>{receipt.payload.competition} · {receipt.payload.date}</p>
  {Object.entries(receipt.payload.details).map(([k,v])=><p key={k}>{({name:'Nom',club:'Club',category:'Catégorie',discipline:'Discipline',rank:'Rang',medal:'Médaille',individual_count:'Résultats individuels',collective_count:'Résultats collectifs'} as Record<string,string>)[k]||k} : {String(v??'—')}</p>)}
  <p>Palmarès source v{receipt.payload.award_version}</p><p className="text-xs break-all">Empreinte : {receipt.fingerprint}</p>
- {receipt.token&&uuidPattern.test(receipt.token)&&<><QRCodeSVG value={verificationUrl(window.location.origin,receipt.token)} size={120}/><p className="text-xs break-all">Référence : {receipt.token}</p></>}
+ {receipt.token&&uuidPattern.test(receipt.token)&&<><QRCodeSVG value={publicVerificationUrl(window.location.origin,import.meta.env.BASE_URL,'document',receipt.token,receipt.fingerprint)} size={120}/><p className="text-xs break-all">Référence : {receipt.token}</p></>}
  <p className="text-xs">{receipt.status==='pending'?'BROUILLON NON CERTIFIÉ — validation indépendante requise.':'Extrait du registre applicatif, sans signature électronique qualifiée. Vérifier en ligne avant usage.'}</p><button className="print:hidden border rounded p-2" onClick={()=>window.print()}>Imprimer / PDF</button></article>}
  <GradePassport/>
  </main></div>;

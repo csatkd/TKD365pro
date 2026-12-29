@@ -26,6 +26,7 @@ export default function SignUpLoginPage() {
             <LoginForm />
           </Suspense>
           <div className="px-4 py-4 text-center border-t border-slate-200">
+            <Link href="/verify-documents" className="block text-sm font-semibold text-navy-900 underline mb-2">Portail public de vérification des documents</Link>
             <Link href="/verify-license" className="text-sm font-semibold text-navy-900 underline">Vérifier une licence sportive — accès libre</Link>
           </div>
         </main>

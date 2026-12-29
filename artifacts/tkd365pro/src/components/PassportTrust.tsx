@@ -4,12 +4,14 @@ import {useAuth} from '@/contexts/AuthContext';
 import {createClient} from '@/lib/supabase/client';
 import {verifyPassportArchive} from '@/lib/passportArchiveVerification';
 import {uuidPattern} from '@/lib/institutionalVerification';
+import {QRCodeSVG} from 'qrcode.react';
+import {extractLicenseProofs,publicVerificationUrl} from '@/lib/publicDocumentVerification';
 
 type Subject={id:string;name:string};
 type Case={id:string;kind:string;grade:string;status:string;purpose:string;target?:string;org?:string;expires?:string;actor:string};
 type Key={key:string;status:string;spki:string};
 type Mandate={id:string;athlete:string;until:string};
-type History={athlete:Record<string,unknown>;grades:Record<string,unknown>[];declared_grades:Record<string,unknown>[];legacy_exams:Record<string,unknown>[];transfers:Record<string,unknown>[];milestones:Record<string,unknown>[];competitions:Record<string,unknown>[]};
+type History={license_lineage?:unknown;athlete:Record<string,unknown>;grades:Record<string,unknown>[];declared_grades:Record<string,unknown>[];legacy_exams:Record<string,unknown>[];transfers:Record<string,unknown>[];milestones:Record<string,unknown>[];competitions:Record<string,unknown>[]};
 const box='block w-full border rounded p-2 mb-2';
 const btn='border rounded p-2';
 const labels:Record<string,string>={grades:'Grades certifiés',declared_grades:'Grades déclarés (non certifiés)',legacy_exams:'Examens historiques déclarés (non certifiés)',transfers:'Historique des clubs (déclaré)',milestones:'Autres distinctions déclarées',competitions:'Documents de compétition'};
@@ -52,6 +54,14 @@ export default function PassportTrust(){
   <button className={btn} disabled={busy} onClick={()=>void call('phase392_history',{},d=>{if(!Array.isArray(d.subjects))throw Error();setSubjects(d.subjects);setHistory(null);})}>Mes passeports / personnes représentées</button>
   {subjects.map(s=><button key={s.id} className={btn+' mr-2'} disabled={busy} onClick={()=>{setHistory(null);void call('phase392_history',{p_athlete:s.id},setHistory);}}>{s.name}</button>)}
   {history&&<div className="space-y-2 border rounded p-3">{entries(history.athlete)}{Object.entries(labels).map(([k,label])=><details key={k}><summary>{label}</summary>{(history[k as keyof History] as Record<string,unknown>[]).map((r,i)=><div key={i} className="border-t p-2 text-sm">{entries(r)}</div>)}</details>)}</div>}
+  {history&&extractLicenseProofs(history.license_lineage).length>0&&<details className="border rounded-lg p-3"><summary className="font-semibold">Preuves de vérification des licences délivrées</summary>
+   <p className="text-sm text-slate-600 mt-2">Références issues du registre fédéral scellé. Ce QR permet le contrôle public, il ne délivre pas une nouvelle licence.</p>
+   {extractLicenseProofs(history.license_lineage).map(proof=><div key={proof.id} className="border-t mt-3 pt-3 text-sm space-y-1">
+    <p className="font-semibold">Numéro : {proof.number}</p><p>Dates indiquées : {proof.from} — {proof.until}</p>
+    <QRCodeSVG size={124} value={publicVerificationUrl(window.location.origin,import.meta.env.BASE_URL,'license',proof.id,proof.seal)}/>
+    <p className="break-all">Référence : {proof.id}</p><p className="text-xs break-all">Empreinte : {proof.seal}</p>
+   </div>)}
+  </details>}
   <details><summary className="font-medium">Mandats et transmissions à une ligue habilitée</summary>
    <p className="text-sm">Consentement explicite du titulaire majeur ou de son représentant validé. Aucune pièce jointe ni envoi externe. Accès limité à un compte de ligue identifié, sept jours au maximum.</p>
    <button className={btn} disabled={busy} onClick={()=>registry('my_mandates',{},false,d=>setMandates(d.rows))}>Mes mandats actifs</button>

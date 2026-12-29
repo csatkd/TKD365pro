@@ -60,6 +60,7 @@ test("every discovered app page is protected unless it is an explicit public or 
     "/events-publics",
     "/verify-institutional",
     "/verify-license",
+    "/verify-documents",
     "/federation-landing",
     "/clubs-directory",
     "/athlete-profiles-publiques",

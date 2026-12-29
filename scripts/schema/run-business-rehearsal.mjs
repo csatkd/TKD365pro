@@ -506,6 +506,40 @@ try{
  console.log('PHASE393A_G31_CONCURRENT_RECONCILIATION_PASSED');
 
 
+ stage='phase393a-g32-candidate';
+ query(fixture('./phase393a-g32-public-verification-candidate.sql'));
+ stage='phase393a-g32-boundary';
+ if(query(fixture('./phase393a-g32-boundary-probes.sql'))!=='PHASE393A_G32_BOUNDARY_PASSED')throw Error('G32 quota and grant boundary failed');
+ stage='phase393a-g32-license';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g32-license-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G32_LICENSE_PASSED';"))!=='PHASE393A_G32_LICENSE_PASSED')throw Error('G32 historical license proof failed');
+ stage='phase393a-g32-document';
+ // Temporarily enable prior verifier only in disposable rollback setup; G32 probes revoke it
+ // before exercising the actual anonymous entry point. No privilege survives the transaction.
+ const g32DocumentFixture=phase39BaseProbes.replace(phase39Trailer,()=> "GRANT EXECUTE ON FUNCTION public.phase39_check(uuid) TO anon,authenticated;\n"+fixture('./phase39-probes.sql')+fixture('./phase393a-g32-document-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE393A_G32_DOCUMENT_PASSED';");
+ if(query(g32DocumentFixture)!=='PHASE393A_G32_DOCUMENT_PASSED')throw Error('G32 competition document proof failed');
+ stage='phase393a-g32-grade';
+ const g32GradeTrailer="ROLLBACK;\nSELECT 'PHASE391_PROBES_PASSED';";
+ const g32GradeBase=fixture('./phase391-probes.sql').replace('BEGIN;','BEGIN;\nGRANT EXECUTE ON FUNCTION public.phase391_check(uuid) TO anon,authenticated;');
+ if(!g32GradeBase.includes(g32GradeTrailer)||query(g32GradeBase.replace(g32GradeTrailer,()=>fixture('./phase393a-g32-grade-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE393A_G32_GRADE_PASSED';"))!=='PHASE393A_G32_GRADE_PASSED')throw Error('G32 grade proof failed');
+ for(const t of ['phase393a_public_verification_quota','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G32 synthetic data not rolled back');
+ stage='phase393a-g32-quota-concurrency';
+ // Avoid a minute boundary during the two-session ceiling test.
+ const g32Seconds=Number(query("SELECT extract(second FROM clock_timestamp())::int;"));
+ if(g32Seconds>=56)await new Promise(resolve=>setTimeout(resolve,(61-g32Seconds)*1000));
+ const g32Bucket=query("INSERT INTO public.phase393a_public_verification_quota(bucket,attempts) VALUES(date_trunc('minute',clock_timestamp()),119) RETURNING bucket::text;");
+ const g32QuotaCall=role=>concurrentSql("BEGIN; SET LOCAL ROLE "+role+"; SET LOCAL lock_timeout='5s'; SELECT public.phase393a_g32_verify_document('document',gen_random_uuid(),repeat('0',64),NULL)->>'status'; SELECT pg_sleep(0.5); COMMIT;");
+ const g32QuotaRace=await Promise.all([g32QuotaCall('anon'),g32QuotaCall('authenticated')]);
+ if(g32QuotaRace.some(x=>x.status!==0)||g32QuotaRace.filter(x=>x.out==='unavailable').length!==1||g32QuotaRace.filter(x=>x.out==='busy').length!==1||query("SELECT attempts FROM public.phase393a_public_verification_quota WHERE bucket='"+g32Bucket+"';")!=='120')throw Error('G32 concurrent shared quota failed');
+ query("DELETE FROM public.phase393a_public_verification_quota WHERE bucket='"+g32Bucket+"';");
+ if(query('SELECT count(*) FROM public.phase393a_public_verification_quota;')!=='0')throw Error('G32 concurrency synthetic quota not removed');
+ save('phase393a-g32-quota-concurrency.json',{revision,sessions:2,accepted:1,throttled:1,productionAccess:0});
+ stage='phase393a-g32-contracts';
+ const mG32=readMetadata(),lG32=criticalLedger(staticContracts,m393a,mG32,catalog);
+ if(mG32.rls!==mG32.tableCount||mG32.tableCount!==m393a.tableCount+2||lG32.critical.remaining!==0||lG32.critical.newlyVisibleColumns!==0)throw Error('G32 contract regression');
+ save('phase393a-g32-contract-ledger.json',{revision,...lG32});
+ save('phase393a-g32-public-verification.json',{revision,scope:'rollback-only synthetic public verification',productionAccess:0,publication:'blocked',tableCount:mG32.tableCount,rlsTables:mG32.rls,columns:mG32.columns,current:lG32.current,critical:lG32.critical,anonymousLicense:'passed',grade:'passed',competitionDocument:'passed',receiptIntegrity:'passed',legacyBypass:'blocked',sharedQuota:'passed',gatewayRateLimit:'not-qualified'});
+ console.log('PHASE393A_G32_PROBES_PASSED');
+
  stage='phase393a-concurrency';
  // A real competing unique-key insertion in the closed admission ledger.
  // This tests the database uniqueness primitive, not the full dispatcher.

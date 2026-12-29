@@ -2,9 +2,10 @@
 import {useEffect,useRef,useState} from 'react';
 import PassportTrust from './PassportTrust';
 import {QRCodeSVG} from 'qrcode.react';
+import {publicVerificationUrl} from '@/lib/publicDocumentVerification';
 import {useAuth} from '@/contexts/AuthContext';
 import {createClient} from '@/lib/supabase/client';
-import {uuidPattern,verificationUrl,statuses,type Status} from '@/lib/institutionalVerification';
+import {uuidPattern,statuses,type Status} from '@/lib/institutionalVerification';
 
 type Grade={id:string;version:number;status:Status;fingerprint:string;token?:string|null;payload?:Record<string,unknown>;issued_at?:string|null};
 type Guardian={id:string;athlete:string;representative:string;proof:string;digest:string;until:string;status:string};
@@ -68,7 +69,7 @@ export default function GradePassport(){
   </div>
   {record&&<article className="bg-white border-2 border-navy-900 rounded-xl p-8 space-y-3 break-inside-avoid"><h2 className="font-bold text-xl text-navy-900">TKD365 Pro — Diplôme de grade</h2><p>{statuses[record.status]} · v{record.version}</p>
     {Object.entries(record.payload||{}).map(([k,v])=><p key={k}>{({name:'Athlète',session_title:'Examen',exam_date:'Date',target_belt:'Grade',decision:'Décision',published_at:'Publication'} as Record<string,string>)[k]||k} : {String(v??'—')}</p>)}
-    <p className="text-xs break-all">Empreinte : {record.fingerprint}</p>{record.token&&uuidPattern.test(record.token)&&<QRCodeSVG value={verificationUrl(window.location.origin,record.token)} size={120}/>}
+    <p className="text-xs break-all">Empreinte : {record.fingerprint}</p>{record.token&&uuidPattern.test(record.token)&&<><QRCodeSVG value={publicVerificationUrl(window.location.origin,import.meta.env.BASE_URL,'document',record.token,record.fingerprint)} size={120}/><p className="text-xs break-all">Référence : {record.token}</p></>}
     <p className="text-xs">{record.status==='pending'?'BROUILLON NON CERTIFIÉ — validation indépendante requise. ':''}Impression non signée ; l’archive Ed25519 est un fichier distinct. Vérification en ligne indispensable. Aucune signature qualifiée n’est revendiquée.</p>
     <button className="print:hidden border rounded p-2" onClick={()=>window.print()}>Imprimer / PDF</button></article>}
   <PassportTrust/>

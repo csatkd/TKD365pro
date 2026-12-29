@@ -385,9 +385,9 @@ const GATE_EXEMPT = [
   '/auth/',
 ];
 
+// Verification pages are exact public paths, not a public subtree.
+const PUBLIC_VERIFICATION_ROUTES = new Set(['/verify-institutional','/verify-license','/verify-documents']);
 const PUBLIC_ROUTE_PREFIXES = [
-  '/verify-institutional',
-  '/verify-license',
   '/events-publics',
   '/federation-landing',
   '/clubs-directory',
@@ -444,6 +444,7 @@ function normalizePathname(pathname: string): string {
 export function isProtectedPath(pathname: string, knownRoutes?: ReadonlySet<string>): boolean {
   const normalizedPath = normalizePathname(pathname);
   if (
+    PUBLIC_VERIFICATION_ROUTES.has(normalizedPath) ||
     PUBLIC_ROUTE_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path)) ||
     GATE_EXEMPT.some((path) => matchesPathPrefix(normalizedPath, path))
   ) {

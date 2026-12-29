@@ -19,7 +19,9 @@ test('institutional candidate has distinct private and public grants and immutab
 test('client draft and online-only issuance, both upload paths are opaque',()=>{
  const draft=read('artifacts/tkd365pro/src/app/certificate-generator/page.tsx');
  assert.match(draft,/BROUILLON NON CERTIFI/);
- for(const route of ['institutional-registry','verify-institutional'])assert.match(read('artifacts/tkd365pro/src/app/'+route+'/page.tsx'),/navigator\.onLine===false/);
+ assert.match(read('artifacts/tkd365pro/src/app/institutional-registry/page.tsx'),/navigator\.onLine===false/);
+ assert.match(read('artifacts/tkd365pro/src/app/verify-institutional/page.tsx'),/PublicDocumentPortal/);
+ assert.match(read('artifacts/tkd365pro/src/components/PublicDocumentPortal.tsx'),/navigator\.onLine===false/);
  for(const route of ['documents-repository','federation-repository'])assert.match(read('artifacts/tkd365pro/src/app/'+route+'/page.tsx'),/crypto\.randomUUID\(\)/);
 });
 

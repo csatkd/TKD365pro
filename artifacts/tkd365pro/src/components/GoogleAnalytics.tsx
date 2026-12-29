@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from '@/lib/next-compat/navigation';
 import Script from '@/lib/next-compat/script';
 
 const GA_MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID;
+const publicVerifier = (path: string) => /(?:^|\/)(verify-documents|verify-license|verify-institutional)\/?$/.test(path);
 const hasGA = GA_MEASUREMENT_ID && GA_MEASUREMENT_ID !== 'your-google-analytics-id-here';
 
 function GoogleAnalyticsInner() {
@@ -11,7 +12,7 @@ function GoogleAnalyticsInner() {
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    if (!hasGA) return;
+    if (!hasGA || publicVerifier(pathname)) return;
     const url = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : '');
     if (typeof window !== 'undefined' && window.gtag) {
       window.gtag('config', GA_MEASUREMENT_ID as string, { page_path: url });
@@ -22,7 +23,12 @@ function GoogleAnalyticsInner() {
 }
 
 export default function GoogleAnalyticsTracker() {
-  if (!hasGA) return null;
+  const pathname=usePathname();
+  const privateProofPage=publicVerifier(pathname);
+  useEffect(()=>{
+    if(hasGA&&typeof window!=='undefined') (window as unknown as Record<string,unknown>)['ga-disable-'+GA_MEASUREMENT_ID]=privateProofPage;
+  },[privateProofPage]);
+  if (!hasGA || privateProofPage) return null;
 
   return (
     <>
@@ -40,6 +46,7 @@ export default function GoogleAnalyticsTracker() {
             gtag('js', new Date());
             gtag('config', '${GA_MEASUREMENT_ID}', {
               page_path: window.location.pathname,
+              page_location: window.location.origin + window.location.pathname,
               send_page_view: true
             });
           `,
