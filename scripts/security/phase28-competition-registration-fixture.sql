@@ -162,8 +162,17 @@ CREATE TRIGGER validate_competition_entry
  BEFORE INSERT OR UPDATE ON phase28.entries
  FOR EACH ROW EXECUTE FUNCTION phase28.validate_entry();
 
+ALTER TABLE phase28.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE phase28.athletes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE phase28.entries ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON phase28.profiles,phase28.athletes TO fixture_authenticated;
 GRANT SELECT,INSERT ON phase28.entries TO fixture_authenticated;
+CREATE POLICY profile_self_read ON phase28.profiles FOR SELECT TO fixture_authenticated
+ USING (actor=nullif(current_setting('phase28.actor',true),''));
+CREATE POLICY athlete_scoped_read ON phase28.athletes FOR SELECT TO fixture_authenticated
+ USING (EXISTS (SELECT 1 FROM phase28.profiles p
+   WHERE p.actor=nullif(current_setting('phase28.actor',true),'') AND p.active IS TRUE
+     AND (p.athlete_id=id OR (p.role='club_admin' AND p.club_id=club_id))));
 GRANT USAGE,SELECT ON SEQUENCE phase28.entries_id_seq TO fixture_authenticated;
 CREATE POLICY entry_read_scoped ON phase28.entries FOR SELECT TO fixture_authenticated
  USING (
