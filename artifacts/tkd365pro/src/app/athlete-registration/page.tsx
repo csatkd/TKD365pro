@@ -479,7 +479,7 @@ export default function AthleteRegistrationPage() {
 
   const deleteReg = async (id: string) => {
     const entry = registrations.find((item) => item.id === id);
-    const canDelete = canManageEntries || (!!user?.id && entry?.submitted_by_user_id === user.id && entry.registration_status === 'pending' && (entry.admin_approval_status || 'pending') === 'pending');
+    const canDelete = canManageEntries || (!!user?.id && !!entry && entry.submitted_by_user_id === user.id && entry.registration_status === 'pending' && (entry.admin_approval_status || 'pending') === 'pending');
     if (!canDelete) { addToast({ type: 'error', message: 'Seul le déposant peut supprimer une inscription encore en attente, ou le staff actif.' }); return; }
     const { error } = await supabase.from('athlete_competition_entries').delete().eq('id', id);
     if (error) addToast({ type: 'error', message: error.message });
