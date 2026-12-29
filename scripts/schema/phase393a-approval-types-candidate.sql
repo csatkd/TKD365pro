@@ -501,4 +501,28 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_capture_club_official_impacts() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_capture_club_official_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_official_impacts();
+
+-- E04: snapshot club administrative profiles; never infer a signature mandate.
+CREATE TABLE public.phase393a_club_admin_impacts (
+ request_id uuid NOT NULL REFERENCES public.phase393a_club_territory_effects(request_id) ON DELETE RESTRICT,
+ profile_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE RESTRICT,
+ observed_role text NOT NULL CHECK(observed_role='club'),
+ observed_active boolean,
+ observed_ligue_id text,
+ review_required boolean NOT NULL DEFAULT true CHECK(review_required),
+ PRIMARY KEY(request_id,profile_id)
+);
+ALTER TABLE public.phase393a_club_admin_impacts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_club_admin_impacts FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_club_admin_immutable BEFORE UPDATE OR DELETE ON public.phase393a_club_admin_impacts FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_capture_club_admin_impacts() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ INSERT INTO public.phase393a_club_admin_impacts(request_id,profile_id,observed_role,observed_active,observed_ligue_id)
+ SELECT NEW.request_id,u.id,u.role::text,u.is_active,u.ligue_id::text
+ FROM public.user_profiles u JOIN public.phase393a_club_territory_requests r ON u.club_id::text=r.club_id::text
+ WHERE r.id=NEW.request_id AND u.role::text='club' AND u.is_independent_organizer IS NOT TRUE;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_capture_club_admin_impacts() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_capture_club_admin_impacts AFTER INSERT ON public.phase393a_club_territory_effects FOR EACH ROW EXECUTE FUNCTION public.phase393a_capture_club_admin_impacts();
 COMMIT;
