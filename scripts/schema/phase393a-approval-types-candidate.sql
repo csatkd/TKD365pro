@@ -1118,7 +1118,8 @@ BEGIN
  SELECT * INTO STRICT s FROM public.phase393a_license_seasons WHERE id=r.season_id FOR SHARE;
  IF CURRENT_DATE>s.ends_on THEN RAISE EXCEPTION 'Season expired' USING ERRCODE='23514'; END IF;
  SELECT a.license_no INTO number FROM public.athletes a WHERE a.id=r.athlete_id AND a.club_id=r.club_id AND a.status::text='actif' FOR UPDATE;
- IF NOT FOUND OR number IS NULL OR length(btrim(number))=0 THEN RAISE EXCEPTION 'Existing athlete license number required' USING ERRCODE='23514'; END IF;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Athlete not eligible' USING ERRCODE='23514'; END IF;
+ number:=public.phase393a_assign_national_number(r.id);
  INSERT INTO public.phase393a_season_licenses(athlete_id,season_id,club_id,ligue_id,federation_id,license_no,valid_from,valid_until,issued_by,authorized_request_id)
  VALUES(r.athlete_id,r.season_id,r.club_id,r.ligue_id,r.federation_id,number,GREATEST(CURRENT_DATE,s.starts_on),s.ends_on,auth.uid(),r.id) RETURNING id INTO result_id;
  RETURN result_id;
@@ -1169,4 +1170,57 @@ BEGIN
  RETURN p_id;
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_issue_license_batch(uuid,uuid,uuid[]) FROM PUBLIC,anon,authenticated,service_role;
+
+-- G27: permanent national number registry; historical numbers are reserved, never recycled.
+CREATE TABLE public.phase393a_national_license_numbers (
+ athlete_id uuid PRIMARY KEY REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ license_no text NOT NULL CHECK(length(btrim(license_no)) BETWEEN 1 AND 120 AND license_no=btrim(license_no)),
+ authorized_request_id uuid NOT NULL UNIQUE REFERENCES public.phase393a_license_federal_decisions(request_id) ON DELETE RESTRICT,
+ assigned_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ assigned_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ source text NOT NULL CHECK(source IN ('legacy','generated'))
+);
+CREATE UNIQUE INDEX phase393a_national_number_unique ON public.phase393a_national_license_numbers(federation_id,lower(license_no));
+ALTER TABLE public.phase393a_national_license_numbers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_national_license_numbers FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_national_number_immutable BEFORE UPDATE OR DELETE ON public.phase393a_national_license_numbers FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_assign_national_number(p_request uuid) RETURNS text LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r public.phase393a_license_requests; a public.athletes; existing public.phase393a_national_license_numbers; num text; origin text;
+BEGIN
+ SELECT * INTO r FROM public.phase393a_license_requests WHERE id=p_request FOR UPDATE;
+ IF NOT FOUND OR NOT public.phase393a_license_federal_actor(r.federation_id) THEN RAISE EXCEPTION 'Number assignment authority denied' USING ERRCODE='42501'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_license_authorized_registry WHERE request_id=r.id) THEN RAISE EXCEPTION 'Closed authorization required' USING ERRCODE='23514'; END IF;
+ SELECT * INTO a FROM public.athletes WHERE id=r.athlete_id AND club_id=r.club_id AND status::text='actif' FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Athlete not eligible' USING ERRCODE='23514'; END IF;
+ SELECT * INTO existing FROM public.phase393a_national_license_numbers WHERE athlete_id=a.id;
+ IF FOUND THEN
+ IF existing.federation_id<>r.federation_id OR a.license_no IS DISTINCT FROM existing.license_no THEN RAISE EXCEPTION 'Permanent number mismatch' USING ERRCODE='23514'; END IF;
+ RETURN existing.license_no;
+ END IF;
+ num:=a.license_no; origin:='legacy';
+ IF num IS NULL OR btrim(num)='' THEN
+ IF r.request_kind<>'initial' THEN RAISE EXCEPTION 'Renewal requires existing number' USING ERRCODE='23514'; END IF;
+ num:='TKD-'||upper(replace(a.id::text,'-','')); origin:='generated';
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.athletes x WHERE x.id<>a.id AND lower(btrim(x.license_no))=lower(btrim(num))) OR EXISTS(SELECT 1 FROM public.phase393a_license_history h WHERE h.athlete_id<>a.id AND (lower(btrim(h.previous_license))=lower(btrim(num)) OR lower(btrim(h.observed_license))=lower(btrim(num)))) THEN RAISE EXCEPTION 'Historical number collision' USING ERRCODE='23505'; END IF;
+ INSERT INTO public.phase393a_national_license_numbers(athlete_id,federation_id,license_no,authorized_request_id,assigned_by,source) VALUES(a.id,r.federation_id,num,r.id,auth.uid(),origin);
+ IF a.license_no IS DISTINCT FROM num THEN UPDATE public.athletes SET license_no=num WHERE id=a.id; END IF;
+ RETURN num;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_assign_national_number(uuid) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION public.phase393a_permanent_number_guard() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.phase393a_national_license_numbers n WHERE n.athlete_id=NEW.id AND n.license_no IS DISTINCT FROM NEW.license_no) OR EXISTS(SELECT 1 FROM public.phase393a_national_license_numbers n WHERE n.athlete_id<>NEW.id AND lower(n.license_no)=lower(btrim(NEW.license_no))) THEN RAISE EXCEPTION 'Permanent national number conflict' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_permanent_number_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_permanent_number_guard BEFORE INSERT OR UPDATE OF license_no ON public.athletes FOR EACH ROW EXECUTE FUNCTION public.phase393a_permanent_number_guard();
+CREATE FUNCTION public.phase393a_season_number_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.phase393a_national_license_numbers n WHERE n.athlete_id=NEW.athlete_id AND n.federation_id=NEW.federation_id AND n.license_no=NEW.license_no) THEN RAISE EXCEPTION 'Permanent national number required' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_season_number_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_season_number_guard BEFORE INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_season_number_guard();
 COMMIT;
