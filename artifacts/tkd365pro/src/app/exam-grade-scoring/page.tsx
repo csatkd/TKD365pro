@@ -437,37 +437,9 @@ export default function ExamGradeScoringPage() {
     setAuditTrail(data ?? []);
   }
 
-  async function deliverGradeCertificates(sessionId: string) {
-    const response = await fetch('/api/email/exam-approval-certificates', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId }),
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok || !data) {
-      throw new Error(data?.error || 'Les certificats n’ont pas pu être envoyés.');
-    }
-    return {
-      sent: Number(data.sent ?? 0),
-      failed: Number(data.failed ?? 0),
-      skipped: Number(data.skipped ?? 0),
-    };
-  }
-
-  async function retryGradeCertificates() {
-    if (!selectedSession || sendingCertificates) return;
-    setSendingCertificates(true);
-    try {
-      const result = await deliverGradeCertificates(selectedSession.id);
-      showToast(
-        `${result.sent} certificat(s) envoyé(s), ${result.skipped} ignoré(s) ou déjà traité(s)${result.failed ? `, ${result.failed} échec(s)` : ''}`,
-        result.failed ? 'error' : 'success',
-      );
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Échec de l’envoi des certificats.', 'error');
-    } finally {
-      setSendingCertificates(false);
-    }
+  function retryGradeCertificates() {
+    if (!selectedSession) return;
+    window.location.assign('/institutional-registry');
   }
 
   // ── Score entry mutations ──────────────────────────────────────────────────
@@ -631,16 +603,8 @@ export default function ExamGradeScoringPage() {
         deliveryMessages.push('notifications non confirmées');
       }
 
-      try {
-        const certificateResult = await deliverGradeCertificates(selectedSession.id);
-        if (certificateResult.failed > 0) deliveryFailed = true;
-        deliveryMessages.push(`${certificateResult.sent} certificat(s) envoyé(s), ${certificateResult.failed} échec(s), ${certificateResult.skipped} ignoré(s) ou déjà traité(s)`);
-      } catch {
-        deliveryFailed = true;
-        deliveryMessages.push('certificats non confirmés');
-      } finally {
-        setSendingCertificates(false);
-      }
+      deliveryMessages.push('diplômes à proposer dans le passeport sportif privé');
+      setSendingCertificates(false);
 
       showToast(
         `${result?.published_count ?? 0} résultat(s) publié(s) · ${result?.promoted_count ?? 0} ceinture(s) mise(s) à jour · ${deliveryMessages.join(' · ')}`,
@@ -770,7 +734,7 @@ export default function ExamGradeScoringPage() {
                   className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
                 >
                   {sendingCertificates ? <RefreshCw size={13} className="animate-spin" /> : <Send size={13} />}
-                  Renvoyer les certificats manquants
+                  Émettre les diplômes certifiés
                 </button>
               </div>
             ) : (

@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import TopBar from '@/components/TopBar';
+import GradePassport from '@/components/GradePassport';
 import {useAuth} from '@/contexts/AuthContext';
 import {createClient} from '@/lib/supabase/client';
 import {kinds,statuses,uuidPattern,verificationUrl,type Kind,type Status} from '@/lib/institutionalVerification';
@@ -45,5 +46,6 @@ export default function InstitutionalRegistry(){
  <p>Palmarès source v{receipt.payload.award_version}</p><p className="text-xs break-all">Empreinte : {receipt.fingerprint}</p>
  {receipt.token&&uuidPattern.test(receipt.token)&&<><QRCodeSVG value={verificationUrl(window.location.origin,receipt.token)} size={120}/><p className="text-xs break-all">Référence : {receipt.token}</p></>}
  <p className="text-xs">{receipt.status==='pending'?'BROUILLON NON CERTIFIÉ — validation indépendante requise.':'Extrait du registre applicatif, sans signature électronique qualifiée. Vérifier en ligne avant usage.'}</p><button className="print:hidden border rounded p-2" onClick={()=>window.print()}>Imprimer / PDF</button></article>}
+ <GradePassport/>
  </main></div>;
 }

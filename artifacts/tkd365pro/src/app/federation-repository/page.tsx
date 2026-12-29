@@ -25,6 +25,7 @@ interface FederationDocument {
   file_type?: string;
   tags: string[];
   related_entity?: string;
+  related_id?: string;
   issued_date?: string;
   expiry_date?: string;
   uploaded_by?: string;
@@ -55,6 +56,7 @@ interface UploadForm {
   category: DocCategory;
   tags: string;
   related_entity: string;
+  related_id: string;
   issued_date: string;
   expiry_date: string;
   change_summary: string;
@@ -79,7 +81,7 @@ const ALL_CATEGORIES: DocCategory[] = [
 
 const EMPTY_FORM: UploadForm = {
   title: '', description: '', category: 'circulaire_officielle',
-  tags: '', related_entity: '', issued_date: '', expiry_date: '',
+  tags: '', related_entity: '', related_id: '', issued_date: '', expiry_date: '',
   change_summary: '', file: null,
 };
 
@@ -166,6 +168,7 @@ export default function FederationRepositoryPage() {
   // ─── Upload ───────────────────────────────────────────────────────────────
 
   const handleUpload = async () => {
+    if (uploadForm.related_id.trim() && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uploadForm.related_id.trim())) { addToast('UUID lié invalide','error'); return; }
     if (!uploadForm.title.trim()) { addToast('Le titre est requis', 'error'); return; }
     if (!user) { addToast('Vous devez être connecté', 'error'); return; }
     setUploading(true);
@@ -203,6 +206,7 @@ export default function FederationRepositoryPage() {
           file_type: fileType,
           tags,
           related_entity: uploadForm.related_entity.trim() || null,
+          related_id: uploadForm.related_id.trim() || null,
           issued_date: uploadForm.issued_date || null,
           expiry_date: uploadForm.expiry_date || null,
           uploaded_by: user.id,
@@ -258,6 +262,7 @@ export default function FederationRepositoryPage() {
           file_type: newVersionForm.file.type,
           tags: newVersionDoc.tags,
           related_entity: newVersionDoc.related_entity,
+          related_id: newVersionDoc.related_id || null,
           issued_date: newVersionDoc.issued_date,
           expiry_date: newVersionDoc.expiry_date,
           uploaded_by: user.id,
@@ -657,9 +662,10 @@ export default function FederationRepositoryPage() {
                   value={uploadForm.related_entity}
                   onChange={e => setUploadForm(f => ({ ...f, related_entity: e.target.value }))}
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  placeholder="ex: Compétition nationale 2025"
+                  placeholder="ex: guardian_authority (mandat contrôlé)"
                 />
               </div>
+              <div><label className="block text-xs font-medium text-gray-700 mb-1">UUID de l’entité liée (justificatif de représentation)</label><input className="w-full px-3 py-2 border rounded-lg text-sm" value={uploadForm.related_id} onChange={e=>setUploadForm(f=>({...f,related_id:e.target.value}))}/></div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Fichier (PDF, Word, Excel, Image)</label>
                 <div

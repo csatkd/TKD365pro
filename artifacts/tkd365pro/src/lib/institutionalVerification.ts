@@ -3,7 +3,8 @@ export const kinds = { diplome_medaille: 'Diplôme de médaille', attestation_pa
 export const statuses = { current: 'Valide au moment du contrôle', superseded: 'Remplacé — historique', revoked: 'Révoqué', pending: 'En attente de validation', unavailable: 'Vérification indisponible', not_found: 'Référence inconnue' } as const;
 export type Kind = keyof typeof kinds;
 export type Status = keyof typeof statuses;
-export type Verification = { status: 'unavailable' | 'not_found' } | { status: 'current' | 'superseded' | 'revoked'; kind: Kind; version: number; fingerprint: string };
+export const verificationKinds={...kinds,diplome_grade:'Diplôme de grade'} as const;
+export type Verification = { status: 'unavailable' | 'not_found' } | { status: 'current' | 'superseded' | 'revoked'; kind: keyof typeof verificationKinds; version: number; fingerprint: string };
 export function validateVerification(value: unknown): Verification {
   if (!value || typeof value !== 'object') throw Error('Réponse invalide');
   const v = value as Record<string, unknown>;
@@ -11,9 +12,9 @@ export function validateVerification(value: unknown): Verification {
     if (Object.keys(v).length !== 1) throw Error('Réponse invalide');
     return { status: v.status };
   }
-  if (Object.keys(v).length !== 4 || !['current','superseded','revoked'].includes(String(v.status)) || !Object.hasOwn(kinds,String(v.kind)) ||
+  if (Object.keys(v).length !== 4 || !['current','superseded','revoked'].includes(String(v.status)) || !Object.hasOwn(verificationKinds,String(v.kind)) ||
       !Number.isSafeInteger(v.version) || Number(v.version) < 1 || typeof v.fingerprint !== 'string' || !/^[0-9a-f]{64}$/.test(v.fingerprint)) throw Error('Réponse invalide');
-  return { status: v.status as 'current'|'superseded'|'revoked', kind: v.kind as Kind, version: Number(v.version), fingerprint: v.fingerprint };
+  return { status: v.status as 'current'|'superseded'|'revoked', kind: v.kind as keyof typeof verificationKinds, version: Number(v.version), fingerprint: v.fingerprint };
 }
 export function verificationUrl(origin: string, token: string) {
   if (!uuidPattern.test(token)) throw Error('Référence invalide');
