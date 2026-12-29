@@ -100,3 +100,15 @@ test('retired paid AI references fail the build audit in both web and API artifa
   assert.ok(r.findings.includes('web:RETIRED_PAID_AI_REFERENCE'));
   assert.ok(r.findings.includes('api:RETIRED_PAID_AI_REFERENCE'));
 });
+
+
+test('public SEO metadata never advertises unsupported athlete or club totals',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {fileURLToPath}=await import('node:url');
+  const html=await readFile(fileURLToPath(new URL('../../artifacts/tkd365pro/index.html',import.meta.url)),'utf8');
+  assert.doesNotMatch(html,/12\\s*847|847\\s+clubs/i);
+  assert.match(html,/<html lang="fr">/);
+  assert.match(html,/<meta name="description" content="[^"]{40,}"/);
+  assert.match(html,/<meta property="og:description" content="[^"]{40,}"/);
+  assert.match(html,/<meta name="twitter:description" content="[^"]{40,}"/);
+});
