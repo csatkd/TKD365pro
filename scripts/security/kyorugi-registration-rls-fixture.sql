@@ -126,7 +126,7 @@ BEGIN
    accepted := true;
    BEGIN
      INSERT INTO kyorugi_rls_fixture.registrations(id,submitted_by)
-     VALUES(next_id,'athlete-a');
+     VALUES(next_id,'unrelated-owner');
    EXCEPTION WHEN insufficient_privilege THEN accepted := false;
    END;
    IF accepted AND actor NOT IN ('federation','ligue','super','admin') THEN
