@@ -393,8 +393,6 @@ export default function KyorugiPage() {
       coach2_license: form.coach2_license,
       team_name: regType === 'team' ? form.team_name : '',
       team_members: regType === 'team' ? teamMembers : [],
-      registration_status: 'pending',
-      payment_status: 'en_attente',
       notes: form.notes,
       submitted_by: user?.id || null,
     };
