@@ -800,4 +800,39 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.phase393a_season_license_guard() FROM PUBLIC,anon,authenticated,service_role;
 CREATE TRIGGER phase393a_season_license_guard BEFORE INSERT ON public.phase393a_season_licenses FOR EACH ROW EXECUTE FUNCTION public.phase393a_season_license_guard();
+
+-- E06.03.05-C: individual candidate dossier prepared by the affiliated club.
+CREATE TABLE public.phase393a_license_requests (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ athlete_id uuid NOT NULL REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ season_id uuid NOT NULL REFERENCES public.phase393a_license_seasons(id) ON DELETE RESTRICT,
+ club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ligue_id uuid NOT NULL REFERENCES public.ligues(id) ON DELETE RESTRICT,
+ federation_id uuid NOT NULL REFERENCES public.federations(id) ON DELETE RESTRICT,
+ request_kind text NOT NULL CHECK(request_kind IN ('initial','renewal')),
+ prior_license_id uuid REFERENCES public.phase393a_season_licenses(id) ON DELETE RESTRICT,
+ evidence_sha256 text NOT NULL CHECK(evidence_sha256 ~ '^[0-9a-f]{64}$'),
+ requested_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ requested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK((request_kind='renewal')=(prior_license_id IS NOT NULL)),
+ UNIQUE(athlete_id,season_id)
+);
+ALTER TABLE public.phase393a_license_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_license_requests FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_license_request_immutable BEFORE UPDATE OR DELETE ON public.phase393a_license_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_license_request_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.clubs WHERE id=NEW.club_id FOR UPDATE;
+ IF NEW.requested_by IS DISTINCT FROM auth.uid() OR NOT public.phase393a_club_territorial_clearance(NEW.club_id,NEW.ligue_id) OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=auth.uid() AND u.role::text='club') THEN RAISE EXCEPTION 'License request authority denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.athletes a JOIN public.clubs c ON c.id=a.club_id JOIN public.ligues l ON l.id=c.ligue_id JOIN public.federations f ON f.id=l.federation_id JOIN public.phase393a_license_seasons s ON s.federation_id=f.id
+ WHERE a.id=NEW.athlete_id AND c.id=NEW.club_id AND l.id=NEW.ligue_id AND f.id=NEW.federation_id AND s.id=NEW.season_id AND a.status::text='actif' AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE AND CURRENT_DATE<=s.ends_on FOR SHARE OF a,l,f,s;
+ IF NOT FOUND THEN RAISE EXCEPTION 'License request territory or season mismatch' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_season_licenses x WHERE x.athlete_id=NEW.athlete_id AND x.season_id=NEW.season_id) THEN RAISE EXCEPTION 'License already issued' USING ERRCODE='23514'; END IF;
+ IF NEW.request_kind='renewal' AND NOT EXISTS(SELECT 1 FROM public.phase393a_season_licenses x JOIN public.phase393a_license_seasons p ON p.id=x.season_id JOIN public.phase393a_license_seasons n ON n.id=NEW.season_id WHERE x.id=NEW.prior_license_id AND x.athlete_id=NEW.athlete_id AND x.federation_id=NEW.federation_id AND p.ends_on<n.starts_on) THEN RAISE EXCEPTION 'Invalid prior license' USING ERRCODE='23514'; END IF;
+ IF NEW.request_kind='initial' AND EXISTS(SELECT 1 FROM public.phase393a_season_licenses x WHERE x.athlete_id=NEW.athlete_id AND x.federation_id=NEW.federation_id) THEN RAISE EXCEPTION 'Existing license requires renewal' USING ERRCODE='23514'; END IF;
+ NEW.requested_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_license_request_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_license_request_guard BEFORE INSERT ON public.phase393a_license_requests FOR EACH ROW EXECUTE FUNCTION public.phase393a_license_request_guard();
 COMMIT;
