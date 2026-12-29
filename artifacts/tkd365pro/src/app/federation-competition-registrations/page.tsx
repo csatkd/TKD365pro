@@ -77,9 +77,10 @@ interface BulkActionModalProps {
   selectedCount: number;
   onConfirm: () => void;
   onClose: () => void;
+  submitting?: boolean;
 }
 
-function BulkActionModal({ action, selectedCount, onConfirm, onClose }: BulkActionModalProps) {
+function BulkActionModal({ action, selectedCount, onConfirm, onClose, submitting = false }: BulkActionModalProps) {
   if (!action) return null;
 
   const config = {
@@ -109,8 +110,8 @@ function BulkActionModal({ action, selectedCount, onConfirm, onClose }: BulkActi
           <button onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors">
             Annuler
           </button>
-          <button onClick={onConfirm} className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors ${c.btnClass}`}>
-            {c.btn}
+          <button onClick={onConfirm} disabled={submitting} className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${c.btnClass}`}>
+            {submitting ? "Enregistrement…" : c.btn}
           </button>
         </div>
       </div>
@@ -245,6 +246,7 @@ export default function FederationCompetitionRegistrationsPage() {
   // Selection
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<'confirm' | 'cancel' | 'payment' | 'export' | 'notify' | null>(null);
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
 
   // Modals
   const [editingRegistration, setEditingRegistration] = useState<AthleteRegistration | null>(null);
@@ -369,41 +371,31 @@ export default function FederationCompetitionRegistrationsPage() {
 
   // ─── Bulk Action Handler ──────────────────────────────────────────────────
 
-  const handleBulkConfirm = () => {
-    const count = selectedIds.size;
-    if (bulkAction === 'confirm') {
-      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, registration_status: 'confirmed' as RegistrationStatus } : r));
-      addToast(`${count} inscription(s) confirmée(s)`, 'success');
-    } else if (bulkAction === 'cancel') {
-      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, registration_status: 'cancelled' as RegistrationStatus } : r));
-      addToast(`${count} inscription(s) annulée(s)`, 'success');
-    } else if (bulkAction === 'payment') {
-      setRegistrations(prev => prev.map(r => selectedIds.has(r.id) ? { ...r, payment_status: 'payé' as PaymentStatus } : r));
-      addToast(`${count} paiement(s) marqué(s) comme payé`, 'success');
-    } else if (bulkAction === 'export') {
-      const selected = registrations.filter(registration => selectedIds.has(registration.id));
-      if (loadError) addToast('Export impossible : les inscriptions n’ont pas pu être chargées.', 'error');
-      else if (selected.length === 0) addToast('Aucune inscription à exporter. Aucun fichier généré.', 'warning');
-      else {
+  const handleBulkConfirm = async () => {
+    if (bulkSubmitting || !bulkAction) return;
+    const ids = Array.from(selectedIds);
+    const selected = registrations.filter(r => selectedIds.has(r.id));
+    if (ids.length === 0) {
+      addToast('Sélectionnez au moins une inscription.', 'warning');
+      setBulkAction(null);
+      return;
+    }
+
+    if (bulkAction === 'export') {
+      if (loadError || selected.length === 0) {
+        addToast('Export impossible : aucune inscription disponible.', 'error');
+      } else {
         const rows = selected.map(registration => [
-          registration.athlete_name,
-          registration.license_no,
-          registration.club_name,
-          registration.ligue_name ?? '',
-          registration.discipline,
-          registration.category,
-          registration.weight_class ?? '',
-          registration.gender,
-          registration.registration_status,
-          registration.payment_status,
-          registration.payment_amount,
-          registration.registered_at,
+          registration.athlete_name, registration.license_no, registration.club_name,
+          registration.ligue_name ?? '', registration.discipline, registration.category,
+          registration.weight_class ?? '', registration.gender, registration.registration_status,
+          registration.payment_status, registration.payment_amount, registration.registered_at,
         ]);
         const csv = [
           ['Athlète', 'Licence', 'Club', 'Ligue', 'Discipline', 'Catégorie', 'Poids', 'Genre', 'Statut inscription', 'Statut paiement', 'Montant', 'Date inscription'],
           ...rows,
-        ].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\r\n');
-        const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+        ].map(row => row.map(value => `"${String(value ?? '').replaceAll('"', '""')}"`).join(',')).join('\\r\\n');
+        const url = URL.createObjectURL(new Blob(['\\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
         const link = document.createElement('a');
         link.href = url;
         link.download = `inscriptions-${selectedCompetition?.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? 'competition'}.csv`;
@@ -411,11 +403,78 @@ export default function FederationCompetitionRegistrationsPage() {
         URL.revokeObjectURL(url);
         addToast(`Export CSV téléchargé (${selected.length} inscriptions).`, 'success');
       }
-    } else if (bulkAction === 'notify') {
-      addToast(`Notification envoyée à ${count} athlète(s)`, 'success');
+      setBulkAction(null);
+      setSelectedIds(new Set());
+      return;
     }
-    setBulkAction(null);
-    setSelectedIds(new Set());
+
+    if (bulkAction === 'notify') {
+      addToast("Aucun service de notification n'est raccordé à cette action : aucun message n'a été envoyé.", 'warning');
+      setBulkAction(null);
+      return;
+    }
+
+    if (!selectedCompetition?.id) {
+      addToast('Sélectionnez une compétition avant de modifier les inscriptions.', 'error');
+      return;
+    }
+    setBulkSubmitting(true);
+    try {
+      const update = bulkAction === 'confirm'
+        ? { entry_status: 'approved', admin_approval_status: 'approved' }
+        : bulkAction === 'cancel'
+          ? { entry_status: 'rejected', admin_approval_status: 'rejected' }
+          : { payment_status: 'paid' };
+
+      const { data, error } = await supabase
+        .from('athlete_competition_entries')
+        .update(update)
+        .in('id', ids)
+        .eq('competition_id', selectedCompetition.id)
+        .select('id');
+
+      if (error) throw error;
+      const updatedIds = new Set((data ?? []).map((row: { id: string }) => String(row.id)));
+      if (updatedIds.size !== ids.length) {
+        await supabase
+          .from('athlete_competition_entries')
+          .select('id, entry_status, admin_approval_status, payment_status')
+          .eq('competition_id', selectedCompetition.id)
+          .in('id', ids)
+          .then(({ data: refreshed, error: refreshError }) => {
+            if (!refreshError && refreshed) {
+              setRegistrations(prev => prev.map(reg => {
+                const row = refreshed.find((item: any) => String(item.id) === reg.id);
+                if (!row) return reg;
+                const rawStatus = String(row.entry_status ?? row.admin_approval_status ?? 'pending').toLowerCase();
+                const rawPayment = String(row.payment_status ?? 'unpaid').toLowerCase();
+                return {
+                  ...reg,
+                  registration_status: rawStatus === 'approved' || rawStatus === 'confirmed' ? 'confirmed' : rawStatus === 'rejected' || rawStatus === 'cancelled' ? 'cancelled' : rawStatus === 'waitlisted' ? 'waitlisted' : 'pending',
+                  payment_status: rawPayment === 'paid' || rawPayment === 'payé' ? 'payé' : rawPayment === 'waived' || rawPayment === 'exonéré' ? 'exonéré' : rawPayment === 'cancelled' || rawPayment === 'annulé' ? 'annulé' : 'en_attente',
+                };
+              }));
+            }
+          });
+        addToast(`${updatedIds.size}/${ids.length} inscription(s) modifiée(s). Certaines lignes n'ont pas été accessibles ou mises à jour.`, 'warning');
+      } else {
+        setRegistrations(prev => prev.map(reg => {
+          if (!updatedIds.has(reg.id)) return reg;
+          if (bulkAction === 'confirm') return { ...reg, registration_status: 'confirmed' };
+          if (bulkAction === 'cancel') return { ...reg, registration_status: 'cancelled' };
+          return { ...reg, payment_status: 'payé' };
+        }));
+        const label = bulkAction === 'confirm' ? 'inscription(s) approuvée(s)' : bulkAction === 'cancel' ? 'inscription(s) rejetée(s)' : 'paiement(s) marqué(s) payé(s)';
+        addToast(`${updatedIds.size} ${label} et enregistré(s).`, 'success');
+      }
+      setSelectedIds(new Set());
+      setBulkAction(null);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erreur inconnue lors de l'enregistrement.";
+      addToast(`Échec de l'enregistrement : ${message}`, 'error');
+    } finally {
+      setBulkSubmitting(false);
+    }
   };
 
   // ─── Category Save ────────────────────────────────────────────────────────
@@ -450,7 +509,8 @@ export default function FederationCompetitionRegistrationsPage() {
         action={bulkAction}
         selectedCount={selectedIds.size}
         onConfirm={handleBulkConfirm}
-        onClose={() => setBulkAction(null)}
+        onClose={() => !bulkSubmitting && setBulkAction(null)}
+        submitting={bulkSubmitting}
       />
 
       <CategoryModal
