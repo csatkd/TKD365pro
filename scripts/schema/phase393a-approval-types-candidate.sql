@@ -358,6 +358,7 @@ BEGIN
  PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id JOIN public.ligues m ON m.id=NEW.destination_ligue_id JOIN public.federations f ON f.id=l.federation_id
  WHERE c.id=NEW.club_id AND l.id=NEW.origin_ligue_id AND f.id=NEW.federation_id AND m.federation_id=f.id AND f.is_active IS TRUE AND c.status::text='actif' AND l.status::text='actif' AND m.status::text='actif' FOR UPDATE OF c FOR SHARE OF l,m,f;
  IF NOT FOUND THEN RAISE EXCEPTION 'Invalid club territory' USING ERRCODE='23514'; END IF;
+ IF NOT public.phase393a_club_territorial_clearance(NEW.club_id,NEW.origin_ligue_id) THEN RAISE EXCEPTION 'Territorial clearance required' USING ERRCODE='42501'; END IF;
  IF NEW.requested_effective_date < CURRENT_DATE THEN RAISE EXCEPTION 'Past effective date' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM public.phase393a_transfer_requests r WHERE NEW.club_id IN (r.from_club_id,r.to_club_id)
  AND NOT EXISTS(SELECT 1 FROM public.phase393a_transfer_effects e WHERE e.request_id=r.id)
