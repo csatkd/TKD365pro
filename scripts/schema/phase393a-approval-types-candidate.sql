@@ -561,4 +561,59 @@ CREATE FUNCTION public.phase393a_club_territorial_clearance(p_club uuid,p_ligue 
  );
 $$;
 REVOKE ALL ON FUNCTION public.phase393a_club_territorial_clearance(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+
+-- E05.2: explicit federal clearance of an individual impact, bound to current role and jurisdiction.
+CREATE TABLE public.phase393a_account_clearances (
+ request_id uuid NOT NULL,
+ profile_id uuid NOT NULL,
+ approved_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
+ approved_role text NOT NULL CHECK(approved_role IN ('club','coach','maitre','arbitre')),
+ reason text NOT NULL CHECK(length(btrim(reason)) BETWEEN 1 AND 2000),
+ approved_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(request_id,profile_id),
+ FOREIGN KEY(request_id,profile_id) REFERENCES public.phase393a_club_account_impacts(request_id,profile_id) ON DELETE RESTRICT,
+ CHECK(profile_id<>approved_by)
+);
+ALTER TABLE public.phase393a_account_clearances ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.phase393a_account_clearances FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_account_clearance_immutable BEFORE UPDATE OR DELETE ON public.phase393a_account_clearances FOR EACH ROW EXECUTE FUNCTION public.phase393a_history_immutable();
+CREATE FUNCTION public.phase393a_account_clearance_guard() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE r public.phase393a_club_territory_requests%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT r FROM public.phase393a_club_territory_requests WHERE id=NEW.request_id;
+ IF NEW.approved_by IS DISTINCT FROM auth.uid() OR NEW.approved_by=NEW.profile_id OR NOT EXISTS(
+ SELECT 1 FROM public.phase393a_federal_authority f JOIN public.user_profiles u ON u.id=f.actor_id
+ WHERE f.actor_id=auth.uid() AND f.federation_id=r.federation_id AND u.role::text='federation' AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE
+ ) THEN RAISE EXCEPTION 'Federal clearance denied' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.clubs c JOIN public.ligues l ON l.id=c.ligue_id JOIN public.federations f ON f.id=l.federation_id
+ JOIN public.user_profiles u ON u.club_id::text=c.id::text
+ WHERE c.id=r.club_id AND l.id=r.destination_ligue_id AND f.id=r.federation_id AND f.is_active IS TRUE
+ AND c.status::text='actif' AND l.status::text='actif' AND u.id=NEW.profile_id AND u.is_active IS TRUE
+ AND u.is_independent_organizer IS NOT TRUE AND u.ligue_id::text=l.id::text AND u.role::text=NEW.approved_role
+ FOR SHARE OF c,l,f,u;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Current jurisdiction or role mismatch' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM public.phase393a_club_account_impacts i JOIN public.phase393a_club_territory_effects e ON e.request_id=i.request_id JOIN public.phase393a_club_territory_effects old ON old.request_id=NEW.request_id WHERE i.profile_id=NEW.profile_id AND i.request_id<>NEW.request_id AND e.applied_at>=old.applied_at) THEN RAISE EXCEPTION 'Superseded territorial impact' USING ERRCODE='23514'; END IF;
+ NEW.approved_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_account_clearance_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_account_clearance_guard BEFORE INSERT ON public.phase393a_account_clearances FOR EACH ROW EXECUTE FUNCTION public.phase393a_account_clearance_guard();
+CREATE OR REPLACE FUNCTION public.phase393a_club_territorial_clearance(p_club uuid,p_ligue uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT EXISTS(
+ SELECT 1 FROM public.user_profiles u JOIN public.clubs c ON u.club_id::text=c.id::text
+ JOIN public.ligues l ON l.id=c.ligue_id JOIN public.federations f ON f.id=l.federation_id
+ WHERE u.id=auth.uid() AND u.is_active IS TRUE AND u.is_independent_organizer IS NOT TRUE
+ AND u.role::text IN ('club','coach','maitre','arbitre') AND c.id=p_club AND l.id=p_ligue
+ AND u.ligue_id::text=l.id::text AND c.status::text='actif' AND l.status::text='actif' AND f.is_active IS TRUE
+ AND NOT EXISTS(
+ SELECT 1 FROM public.phase393a_club_account_impacts i JOIN public.phase393a_club_territory_effects e ON e.request_id=i.request_id
+ WHERE i.profile_id=u.id AND NOT EXISTS(
+ SELECT 1 FROM public.phase393a_club_account_impacts j JOIN public.phase393a_club_territory_effects newer ON newer.request_id=j.request_id
+ WHERE j.profile_id=u.id AND newer.applied_at>e.applied_at)
+ AND NOT EXISTS(SELECT 1 FROM public.phase393a_account_clearances a JOIN public.phase393a_club_territory_requests r ON r.id=a.request_id
+ WHERE a.request_id=i.request_id AND a.profile_id=u.id AND a.approved_role=u.role::text AND r.club_id=c.id AND r.destination_ligue_id=l.id AND r.federation_id=f.id)
+ )
+ );
+$$;
+REVOKE ALL ON FUNCTION public.phase393a_club_territorial_clearance(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;
