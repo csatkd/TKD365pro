@@ -40,6 +40,8 @@ GRANT EXECUTE ON FUNCTION kyorugi_rls_fixture.is_staff_user() TO fixture_authent
 CREATE TABLE kyorugi_rls_fixture.registrations (
   id integer PRIMARY KEY,
   submitted_by text NOT NULL,
+  club_id uuid,
+  athlete_id uuid,
   registration_status text NOT NULL DEFAULT 'pending',
   payment_status text NOT NULL DEFAULT 'en_attente',
   reviewed_by text
@@ -144,6 +146,15 @@ BEGIN
    EXCEPTION WHEN insufficient_privilege THEN accepted := false;
    END;
    IF accepted THEN RAISE EXCEPTION 'Sensitive INSERT columns unexpectedly writable for %',actor; END IF;
+   next_id := next_id + 1;
+
+   accepted := true;
+   BEGIN
+     INSERT INTO kyorugi_rls_fixture.registrations(id,submitted_by,club_id,athlete_id)
+     VALUES(next_id,actor,gen_random_uuid(),gen_random_uuid());
+   EXCEPTION WHEN insufficient_privilege THEN accepted := false;
+   END;
+   IF accepted THEN RAISE EXCEPTION 'Unexposed club/athlete linkage columns writable for %',actor; END IF;
    next_id := next_id + 1;
  END LOOP;
 END $$;
