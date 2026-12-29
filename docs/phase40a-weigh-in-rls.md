@@ -13,6 +13,7 @@
 - La table possède trois triggers métier : affectation automatique de bracket, synchronisation vers les inscriptions et mise à jour de `updated_at`. La migration ne les modifie pas.
 
 ## Correction proposée
+- Créer le schéma `private` s'il est absent, retirer son accès à PUBLIC et anon, et accorder uniquement USAGE à authenticated (aucun droit CREATE).
 - Ajouter `private.is_weigh_in_staff()`, SECURITY DEFINER, STABLE, `SET search_path = ''`, avec références entièrement qualifiées.
 - Autoriser uniquement un profil existant et actif dont le rôle est `federation`, `ligue`, `maitre`, ou dont `is_super_admin` est vrai.
 - Ne pas accorder de privilège au simple drapeau `is_admin`.
