@@ -57,4 +57,30 @@ REVOKE ALL ON public.grade_passages FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE public.exam_session_candidates ADD COLUMN grade_passage_id uuid REFERENCES public.grade_passages(id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX phase393a_candidate_grade_passage_unique ON public.exam_session_candidates(grade_passage_id) WHERE grade_passage_id IS NOT NULL;
 -- No direct grants: historical records are not certified or exposed by this fixture.
+
+-- A05.01: exact athlete and club identities, never infer from names.
+ALTER TABLE public.grade_passages
+ ADD COLUMN athlete_id uuid REFERENCES public.athletes(id) ON DELETE RESTRICT,
+ ADD COLUMN club_id uuid REFERENCES public.clubs(id) ON DELETE RESTRICT,
+ ADD CONSTRAINT phase393a_identity_pair CHECK ((athlete_id IS NULL) = (club_id IS NULL));
+CREATE INDEX phase393a_grade_athlete ON public.grade_passages(athlete_id);
+CREATE INDEX phase393a_grade_club ON public.grade_passages(club_id);
+CREATE FUNCTION public.phase393a_identity_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF OLD.athlete_id IS NOT NULL AND (NEW.athlete_id IS DISTINCT FROM OLD.athlete_id OR NEW.club_id IS DISTINCT FROM OLD.club_id) THEN
+   RAISE EXCEPTION 'Historical affiliation cannot be overwritten' USING ERRCODE='23514';
+  END IF;
+  IF NEW.athlete_id IS NOT DISTINCT FROM OLD.athlete_id AND NEW.club_id IS NOT DISTINCT FROM OLD.club_id THEN RETURN NEW; END IF;
+ END IF;
+ IF NEW.athlete_id IS NOT NULL THEN
+  PERFORM 1 FROM public.athletes a JOIN public.clubs c ON c.id=a.club_id
+   WHERE a.id=NEW.athlete_id AND c.id=NEW.club_id AND a.status::text='actif' AND c.status::text='actif' FOR SHARE OF a,c;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Invalid athlete club affiliation' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.phase393a_identity_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER phase393a_identity_guard BEFORE INSERT OR UPDATE OF athlete_id,club_id ON public.grade_passages FOR EACH ROW EXECUTE FUNCTION public.phase393a_identity_guard();
 COMMIT;
