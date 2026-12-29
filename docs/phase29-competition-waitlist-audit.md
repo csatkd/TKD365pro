@@ -80,3 +80,9 @@ L’action notifier n’annonce plus un envoi fictif : elle avertit explicitemen
 
 **Étape suivante :** exécuter `scripts/security/phase29-competition-waitlist-preflight.sql` sur la base de développement / cible et examiner colonnes, contraintes, index, RLS, triggers et routines déjà installés. Ce préflight est strictement en lecture seule et ne présume pas que les migrations archivées sont déployées. La fonction de promotion transactionnelle et sa fixture PostgreSQL isolée seront conçues à partir de ces résultats, afin de ne pas inventer de colonnes ni contourner des protections existantes. Les notifications ne seront annoncées comme envoyées qu’après confirmation d’un service d’envoi réel.
 
+## Phase 29 — export CSV complet du panneau fédéral
+
+- Le bouton « Exporter tout » et l'action de rapport du tableau déclenchent désormais un téléchargement CSV réel.
+- L'export complet est strictement limité aux inscriptions de la compétition active ; l'export groupé conserve le périmètre des lignes sélectionnées dans cette même compétition.
+- Le format partagé conserve l'en-tête UTF-8 BOM, les fins de ligne CRLF et l'échappement des guillemets CSV.
+- Les actions sont désactivées lorsqu'aucune compétition ou inscription n'est disponible ; aucun accès ni écriture Supabase supplémentaire n'est effectué.
