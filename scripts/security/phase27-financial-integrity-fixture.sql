@@ -190,4 +190,4 @@ BEGIN
  END IF;
 END $$;
 RESET ROLE;
-SELECT 'PHASE27_FINANCIAL_INTEGRITY_PASSED: idempotency, duplicate refund, independent approval, immutable ledger and cross-club isolation' AS verdict;  SELECT count(*) INTO v_count FROM phase27.ledger WHERE payment_id=v_payment;
+SELECT 'PHASE27_FINANCIAL_INTEGRITY_PASSED: idempotency, duplicate refund, independent approval, immutable ledger and cross-club isolation' AS verdict;
