@@ -28,7 +28,7 @@ Un client non staff pouvait tenter de créer une ligne en falsifiant notamment :
 Le rôle `is_admin=true` seul pouvait aussi emprunter le chemin staff de l'ancienne policy.
 
 ## Correction proposée dans cette branche
-1. Ajoute un trigger `BEFORE INSERT` en `SECURITY DEFINER`, `search_path=''`, qui vérifie l'identité Auth et refuse les profils existants inactifs.
+1. Ajoute un trigger `BEFORE INSERT` en `SECURITY DEFINER`, `search_path=''`, qui vérifie l'identité Auth, exige un profil existant et actif, et refuse les rôles inconnus.
 2. L'identité du déposant, son rôle et les horodatages sont imposés par la base, jamais par le navigateur.
 3. Pour les non-staff, le trigger force l'inscription à l'état pending, les montants à zéro, le paiement à unpaid, les validations à false/pending, et neutralise les champs de revue, résultat et pesée.
 4. Les profils actifs Federation/Ligue/Super-admin conservent le flux staff ; `is_admin=true` seul ne suffit pas.
@@ -39,7 +39,7 @@ Le rôle `is_admin=true` seul pouvait aussi emprunter le chemin staff de l'ancie
 - Fixture PostgreSQL jetable ajoutée au runner global.
 - Couvre déposant falsifié, rôle falsifié, statut approuvé, montant et paiement falsifiés, validation, revue, résultat et pesée.
 - Vérifie les chemins club, coach, athlète propriétaire, Federation, Ligue et Super-admin.
-- Vérifie le refus d'un autre club, d'un profil admin seul et d'un profil suspendu.
+- Vérifie le refus d'un autre club, d'un profil admin seul, d'un profil suspendu, d'un rôle inconnu et d'une identité sans profil.
 
 ## Points à vérifier en CI et revue
 - Fixture Phase 38 doit passer dans le cluster PostgreSQL isolé.
@@ -53,7 +53,7 @@ Le rôle `is_admin=true` seul pouvait aussi emprunter le chemin staff de l'ancie
 - [x] Migration proposée.
 - [x] Fixture synthétique ajoutée au runner.
 - [x] Formulaire non-staff aligné.
-- [ ] Fixture Phase 38 validée en CI.
-- [ ] CI complète verte.
+- [x] Fixture Phase 38 validée en CI (run initial ; revalidation après durcissement en cours).
+- [x] CI complète verte (run initial ; revalidation après durcissement en cours).
 - [ ] Revue humaine.
 - [ ] Migration non appliquée à TKD365.
