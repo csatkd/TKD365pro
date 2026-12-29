@@ -104,18 +104,18 @@ BEGIN
  ] LOOP
    PERFORM set_config('fixture.identity',actor,true);
    SELECT count(*) INTO visible_rows FROM competition_rls_fixture.entries;
-   IF visible_rows <> CASE
+   IF visible_rows <> (CASE
      WHEN actor IN ('federation','super') THEN 2
      WHEN actor IN ('club-a','coach-a','athlete-a') THEN 1
      WHEN actor IN ('club-b','coach-b','athlete-b') THEN 1
-     ELSE 0 END
+     ELSE 0 END)
    THEN RAISE EXCEPTION 'Unexpected row visibility for actor %: %',actor,visible_rows; END IF;
 
    UPDATE competition_rls_fixture.entries
      SET entry_status='approved', admin_approval_status='approved', payment_status='paid'
      WHERE id=1;
    GET DIAGNOSTICS changed=ROW_COUNT;
-   IF changed <> CASE WHEN actor IN ('federation','super') THEN 1 ELSE 0 END
+   IF changed <> (CASE WHEN actor IN ('federation','super') THEN 1 ELSE 0 END)
    THEN RAISE EXCEPTION 'Sensitive update boundary failed for actor %',actor; END IF;
 
  END LOOP;
@@ -150,7 +150,7 @@ BEGIN
    PERFORM set_config('fixture.identity',actor,true);
    DELETE FROM competition_rls_fixture.entries WHERE id=2;
    GET DIAGNOSTICS removed=ROW_COUNT;
-   IF removed <> CASE WHEN actor='federation' THEN 1 ELSE 0 END
+   IF removed <> (CASE WHEN actor='federation' THEN 1 ELSE 0 END)
    THEN RAISE EXCEPTION 'Delete boundary failed for actor %',actor; END IF;
  END LOOP;
 END $$;
