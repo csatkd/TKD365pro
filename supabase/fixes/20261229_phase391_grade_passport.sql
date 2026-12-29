@@ -86,7 +86,7 @@ CREATE FUNCTION public.phase391_can_read(g public.phase391_grades,p_actor uuid) 
 $$;
 CREATE FUNCTION public.phase391_registry(p_operation text,p_id uuid DEFAULT NULL,p_request uuid DEFAULT NULL,p_candidate uuid DEFAULT NULL,p_athlete uuid DEFAULT NULL,p_representative uuid DEFAULT NULL,p_proof uuid DEFAULT NULL,p_digest text DEFAULT NULL,p_until date DEFAULT NULL,p_target uuid DEFAULT NULL,p_reason text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE me uuid:=auth.uid(); staff boolean; g public.phase391_grades; h public.phase391_guardians; src jsonb; e public.phase391_events; state text; act text; v integer;
+DECLARE me uuid:=auth.uid(); staff boolean; g public.phase391_grades; h public.phase391_guardians; src jsonb; prior_event public.phase391_events; state text; act text; v integer;
 BEGIN
  IF NOT public.phase391_active(me) THEN RAISE EXCEPTION 'Active account required' USING ERRCODE='42501'; END IF;
  staff:=public.phase383_federal();
@@ -134,9 +134,9 @@ BEGIN
  IF p_operation LIKE 'guardian_%' THEN SELECT * INTO h FROM public.phase391_guardians WHERE id=p_id; ELSE SELECT * INTO g FROM public.phase391_grades WHERE id=p_id; END IF;
  IF g.id IS NULL AND h.id IS NULL THEN RAISE EXCEPTION 'Unknown record' USING ERRCODE='22023'; END IF;
  IF (g.id IS NOT NULL AND p_digest IS DISTINCT FROM public.phase391_fingerprint(g)) OR (h.id IS NOT NULL AND p_digest IS DISTINCT FROM h.proof_digest) THEN RAISE EXCEPTION 'Digest mismatch' USING ERRCODE='40001'; END IF;
- SELECT * INTO e FROM public.phase391_events WHERE id=p_request;
- IF e.id IS NOT NULL THEN
- IF ROW(e.grade_id,e.guardian_id,e.action,e.actor,e.target,e.reason) IS DISTINCT FROM ROW(g.id,h.id,act,me,p_target,p_reason) THEN RAISE EXCEPTION 'Request conflict' USING ERRCODE='40001'; END IF;
+ SELECT * INTO prior_event FROM public.phase391_events WHERE id=p_request;
+ IF prior_event.id IS NOT NULL THEN
+ IF ROW(prior_event.grade_id,prior_event.guardian_id,prior_event.action,prior_event.actor,prior_event.target,prior_event.reason) IS DISTINCT FROM ROW(g.id,h.id,act,me,p_target,p_reason) THEN RAISE EXCEPTION 'Request conflict' USING ERRCODE='40001'; END IF;
  ELSE
  IF act='approved' THEN
  IF me=coalesce(g.proposed_by,h.proposed_by) OR me=h.representative OR NOT EXISTS(SELECT 1 FROM public.user_profiles u WHERE u.id=coalesce(g.proposed_by,h.proposed_by) AND u.is_active IS TRUE AND (u.is_super_admin IS TRUE OR (u.role::text='federation' AND u.is_independent_organizer IS NOT TRUE)))
