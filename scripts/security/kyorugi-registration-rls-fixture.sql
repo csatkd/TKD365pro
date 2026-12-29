@@ -149,10 +149,10 @@ BEGIN
 END $$;
 RESET ROLE;
 
-DO $
+DO $check$
 BEGIN
  IF (SELECT count(*) FROM kyorugi_rls_fixture.registrations WHERE payment_status='en_attente' AND registration_status='pending') < 2 THEN
    RAISE EXCEPTION 'Sensitive fields did not retain safe defaults';
  END IF;
-END $;
+END $check$;
 SELECT 'KYORUGI_REGISTRATION_RLS_FIXTURE_PASSED: owner/staff read and insert; sensitive insert columns blocked; active-staff-only update; delete denied; inactive staff denied' AS verdict;
