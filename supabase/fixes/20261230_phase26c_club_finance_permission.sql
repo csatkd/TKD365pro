@@ -94,7 +94,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $profile_revoke$
 DECLARE
   v_grant record;
   v_reason text;
@@ -131,7 +131,7 @@ BEGIN
   END LOOP;
   RETURN NEW;
 END;
-$;
+$profile_revoke$;
 REVOKE ALL ON FUNCTION private.revoke_finance_on_profile_change() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_phase26c_revoke_finance_on_profile_change ON public.user_profiles;
 CREATE TRIGGER trg_phase26c_revoke_finance_on_profile_change
@@ -146,7 +146,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $member_guard$
 BEGIN
   IF NEW.club_id IS DISTINCT FROM OLD.club_id
      AND EXISTS (
@@ -158,7 +158,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$member_guard$;
 REVOKE ALL ON FUNCTION private.prevent_member_club_change_with_invoices() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_phase26c_prevent_member_club_change_with_invoices ON public.club_members;
 CREATE TRIGGER trg_phase26c_prevent_member_club_change_with_invoices
