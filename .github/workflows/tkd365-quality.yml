@@ -3,6 +3,8 @@ name: TKD365 Pro — Qualité logicielle
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [security/phase26c-club-finance-permission-20261230]
   workflow_dispatch:
 
 permissions:
