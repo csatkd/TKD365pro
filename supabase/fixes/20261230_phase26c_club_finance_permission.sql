@@ -51,7 +51,7 @@ AS $$
   ), false);
 $$;
 REVOKE ALL ON FUNCTION private.club_finance_permission_active(uuid,uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.club_finance_permission_active(uuid,uuid) TO authenticated;
+-- Internal helper: executable only through the SECURITY DEFINER access checker.
 
 CREATE OR REPLACE FUNCTION private.club_finance_access(p_club_id uuid)
 RETURNS boolean
