@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS private.club_finance_permission_events (
   reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 3 AND 1000),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
+ALTER TABLE private.club_finance_permission_events ALTER COLUMN actor_id DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS club_finance_permission_latest_idx
   ON private.club_finance_permission_events(user_id, club_id, event_no DESC);
 
