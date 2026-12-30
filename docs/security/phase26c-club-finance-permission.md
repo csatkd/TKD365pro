@@ -100,6 +100,7 @@ Pour les 40 lignes sans club, `created_by` pointe vers des profils de rôle `clu
 
 Fichiers ajoutés sur la branche :
 - `supabase/fixes/20261230_phase26c_club_finance_permission.sql` : table d'événements privée `private.club_finance_permission_events`, événements grant/revoke ordonnés par identité séquentielle, trigger empêchant UPDATE/DELETE, fonctions RPC réservées au super-admin actif et fonctions de contrôle RLS.
+- Le trigger `trg_00_phase26c_invoice_member_club_guard` vérifie avant le remplissage historique que `club_subscription_invoices.club_id` correspond au club du `member_id`, à l'insertion comme à la mise à jour ; la fixture teste l'association valide et le refus inter-club.
 - `scripts/security/phase26c-club-finance-fixture.sql` : fixture isolée avec rôles PostgreSQL `anon`/`authenticated`, shim `auth.uid()` lisant `request.jwt.claim.sub`, quatre tables financières, les 40 lignes historiques orphelines et inclusion de la migration Phase 26C réelle par `psql \\ir`.
 - `scripts/security/run-rls-fixture.mjs` : exécute cette fixture dans un cluster jetable séparé.
 - `.github/workflows/tkd365-quality.yml` : déclenchement CI sur les pushes de cette branche.
