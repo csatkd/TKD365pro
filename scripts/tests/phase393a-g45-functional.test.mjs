@@ -55,3 +55,28 @@ test('badge and federation templates use database authority; historic permissive
  for(const [, , pin] of g45Sources)assert.match(pin,/^[a-f0-9]{64}$/);
  assert.throws(()=>buildG45({statements:new Map()}),/source mismatch/);
 });
+
+test('G45.03: every finance RPC checks the requested club before reading or mutating',()=>{
+ for(const fn of ['g45_finance_book','g45_finance_reverse','g45_finance_archive_budget','g45_finance_close']){
+  const start=finance.indexOf('CREATE FUNCTION public.'+fn+'(');
+  assert.notEqual(start,-1,fn+' exists');
+  const next=finance.indexOf('CREATE FUNCTION public.',start+1);
+  const body=finance.slice(start,next<0?finance.length:next);
+  assert.match(body,/g45_finance_write\(p_club\)/,fn+' requires actor-club authority');
+ }
+ assert.match(finance,/WHERE id=p_id AND club_id=p_club/);
+ assert.match(finance,/WHERE club_id=p_club AND year=p_year AND month=p_month/);
+});
+test('G45.03: cross-club updates and direct transaction writes are denied at the database boundary',()=>{
+ assert.match(finance,/USING\(tkd23_private\.g45_finance_write\(club_id\) AND archived_at IS NULL\) WITH CHECK\(tkd23_private\.g45_finance_write\(club_id\) AND archived_at IS NULL\)/);
+ assert.match(finance,/REVOKE ALL ON public\.club_transactions FROM authenticated/);
+ assert.match(finance,/CREATE POLICY g45_transaction_read ON public\.club_transactions FOR SELECT TO authenticated USING\(tkd23_private\.g44_finance_scope\(club_id\)\)/);
+ assert.match(finance,/NEW\.club_id IS DISTINCT FROM OLD\.club_id/);
+ assert.match(finance,/NEW\.created_by IS DISTINCT FROM OLD\.created_by/);
+});
+test('G45.03: league and federation scope remains read-only in the finance client',()=>{
+ assert.match(page,/const canWrite = !!clubId && profile\?\.role === 'club'/);
+ assert.match(page,/const allowed = profile\?\.role === 'club' \? clubs\.filter\(\(c: ClubScope\) => c\.club_id === profile\.clubId\) : clubs/);
+ assert.match(page,/c\.can_write/);
+ assert.match(page,/\.eq\('club_id', clubId\)/);
+});
