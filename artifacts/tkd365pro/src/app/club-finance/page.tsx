@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { formatCurrencyXOF } from '@/lib/countryProfile';
+import { useUnsavedWork } from '@/lib/unsavedWorkRegistry';
 import TopBar from '@/components/TopBar';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth, type FederationRole } from '@/contexts/AuthContext';
@@ -161,6 +162,7 @@ export default function ClubFinancePage() {
   const scopeSerial = useRef(0);
   const mutationLock = useRef(false);
   const transactionId = useRef('');
+  const unresolvedBooking = useRef<{ actor: string; club: string; id: string } | null>(null);
   const budgetId = useRef('');
   const transactions = snapshot?.key === dataKey ? snapshot.transactions : [];
   const budgets = snapshot?.key === dataKey ? snapshot.budgets : [];
@@ -173,11 +175,17 @@ export default function ClubFinancePage() {
   const [budgetFormTarget, setBudgetFormTarget] = useState<ClubBudget | null>(null);
   const [budgetForm, setBudgetForm] = useState<BudgetFormData>(defaultBudgetForm);
   const [savingBudget, setSavingBudget] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [budgetError, setBudgetError] = useState('');
+  useUnsavedWork('club-finance-operation', 'Écriture financière non confirmée', !!user?.id && (showForm || showBudgetForm || saving || savingBudget || unresolvedBooking.current?.actor === user.id));
   const [filterType, setFilterType] = useState<TransactionType | 'all'>('all');
   const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'budgets'>('overview');
 
   // ─── Data Fetching ─────────────────────────────────────────────────────────
 
+  useEffect(() => {
+    if (unresolvedBooking.current && unresolvedBooking.current.actor !== user?.id) unresolvedBooking.current = null;
+  }, [user?.id]);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
     window.addEventListener('online', update);
@@ -221,6 +229,8 @@ export default function ClubFinancePage() {
       const tx = (txRes.data as ClubTransaction[]) || [];
       const bg = (budgetRes.data as ClubBudget[]) || [];
       if (tx.some(t => t.club_id !== clubId) || bg.some(b => b.club_id !== clubId)) throw Error('Périmètre financier incohérent.');
+      const unresolved = unresolvedBooking.current;
+      if (unresolved?.actor === user.id && unresolved.club === clubId && tx.some(t => t.id === unresolved.id)) unresolvedBooking.current = null;
       setSnapshot({ key: dataKey, transactions: tx, budgets: bg, closed: (periodRes.data ?? []).map((p: { month: number }) => p.month) });
     } catch {
       if (request === readSerial.current && activeKey.current === dataKey) addToast('Registre financier indisponible.', 'error');
@@ -286,12 +296,14 @@ export default function ClubFinancePage() {
 
   const handleSave = async () => {
     if (!mutationReady()) return;
+    setFormError('');
     const amt = Number(formData.amount);
     if (!formData.label.trim() || !Number.isSafeInteger(amt) || amt <= 0 || amt > 9999999999) {
-      addToast('Libellé et montant entier positif en FCFA requis.', 'error'); return;
+      setFormError('Libellé et montant entier positif en FCFA requis.'); return;
     }
     if (!transactionId.current) transactionId.current = crypto.randomUUID();
     const id = transactionId.current;
+    unresolvedBooking.current = { actor: user.id, club: clubId, id };
     mutationLock.current = true; setSaving(true);
     try {
       const { data, error } = await supabase.rpc('g45_finance_book', {
@@ -300,10 +312,11 @@ export default function ClubFinancePage() {
         p_reference: formData.reference.trim() || null, p_notes: formData.notes.trim() || null, p_member: null,
       });
       if (error || data !== id) throw Error('Écriture non confirmée. Réessayez la même opération.');
+      if (unresolvedBooking.current?.id === id) unresolvedBooking.current = null;
       if (activeKey.current !== dataKey) return;
       addToast('Transaction enregistrée', 'success'); setShowForm(false); setFormData(defaultForm);
       transactionId.current = ''; await fetchData();
-    } catch { if (activeKey.current === dataKey) addToast('Écriture non confirmée. Réessayez la même opération.', 'error'); }
+    } catch { if (activeKey.current === dataKey) setFormError('Écriture non confirmée. Réessayez la même opération.'); }
     finally { mutationLock.current = false; setSaving(false); }
   };
 
@@ -323,6 +336,7 @@ export default function ClubFinancePage() {
   const openBudgetForm = (budget?: ClubBudget) => {
     if (!mutationReady() || (budget && budget.club_id !== clubId)) return;
     budgetId.current = budget?.id ?? crypto.randomUUID();
+    setBudgetError('');
     setBudgetFormTarget(budget ?? null);
     setShowBudgetForm(true);
     setBudgetForm(budget ? {
@@ -336,13 +350,14 @@ export default function ClubFinancePage() {
 
   const handleSaveBudget = async () => {
     if (!mutationReady() || (budgetFormTarget && budgetFormTarget.club_id !== clubId)) return;
+    setBudgetError('');
     const amount = Number(budgetForm.allocated_amount);
     if (!budgetForm.label.trim()) {
-      addToast('Le libellé du budget est requis.', 'error');
+      setBudgetError('Le libellé du budget est requis.');
       return;
     }
     if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 9999999999) {
-      addToast('Le budget doit être un montant entier en FCFA, supérieur à zéro.', 'error');
+      setBudgetError('Le budget doit être un montant entier en FCFA, supérieur à zéro.');
       return;
     }
 
@@ -366,7 +381,7 @@ export default function ClubFinancePage() {
       setShowBudgetForm(false);
       await fetchData();
     } catch (err: unknown) {
-      if (activeKey.current === dataKey) addToast(err instanceof Error ? err.message : 'Impossible d’enregistrer le budget.', 'error');
+      if (activeKey.current === dataKey) setBudgetError(err instanceof Error ? err.message : 'Impossible d’enregistrer le budget.');
     } finally {
       mutationLock.current = false; setSavingBudget(false);
     }
@@ -444,7 +459,17 @@ export default function ClubFinancePage() {
             </div>
             <button
               disabled={!canWrite || !snapshot || saving || savingBudget}
-              onClick={() => { if (!mutationReady()) return; transactionId.current = crypto.randomUUID(); setShowForm(true); setFormData(defaultForm); }}
+              onClick={() => {
+                if (!mutationReady()) return;
+                const unresolved = unresolvedBooking.current;
+                if (unresolved?.actor === user.id && unresolved.club === clubId) {
+                  transactionId.current = unresolved.id;
+                  addToast('Une écriture reste à confirmer. Ressaisissez exactement la même opération.', 'error');
+                } else if (unresolved?.actor === user.id) {
+                  addToast('Vérifiez d’abord l’écriture non confirmée dans son club d’origine.', 'error'); return;
+                } else transactionId.current = crypto.randomUUID();
+                setFormError(''); setShowForm(true); setFormData(defaultForm);
+              }}
               className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition-colors"
             >
               <Plus className="w-4 h-4" /> Nouvelle transaction
@@ -641,8 +666,8 @@ export default function ClubFinancePage() {
                         <div key={c.cat} className="px-6 py-4">
                           <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{c.label}</p>
                           <div className="flex items-center justify-between">
-                            <span className="text-sm text-blue-700 font-medium">+{formatAmount(c.revenus)}</span>
-                            <span className="text-sm text-red-600 font-medium">−{formatAmount(c.depenses)}</span>
+                            <span className="text-sm text-blue-700 font-medium">{c.revenus >= 0 ? '+' : '−'}{formatAmount(Math.abs(c.revenus))}</span>
+                            <span className="text-sm text-red-600 font-medium">{c.depenses >= 0 ? '−' : '+'}{formatAmount(Math.abs(c.depenses))}</span>
                           </div>
                           <div className="mt-2 h-1.5 bg-slate-100 rounded-full overflow-hidden">
                             {(c.revenus + c.depenses) > 0 && (
@@ -843,11 +868,11 @@ export default function ClubFinancePage() {
 
       {/* ── Add Transaction Modal ── */}
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="club-transaction-form-title" className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <h2 className="text-base font-semibold text-slate-800">Nouvelle transaction</h2>
-              <button onClick={() => setShowForm(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
+              <h2 id="club-transaction-form-title" className="text-base font-semibold text-slate-800">Nouvelle transaction</h2>
+              <button disabled={saving} aria-label="Fermer" onClick={() => setShowForm(false)} className="p-1.5 hover:bg-slate-100 rounded-lg transition-colors">
                 <X className="w-5 h-5 text-slate-500" />
               </button>
             </div>
@@ -948,8 +973,10 @@ export default function ClubFinancePage() {
                 />
               </div>
             </div>
+            {formError && <p role="alert" className="mx-6 my-2 text-sm text-red-700">{formError}</p>}
             <div className="px-6 py-4 border-t border-slate-100 flex justify-end gap-3">
               <button
+                disabled={saving}
                 onClick={() => setShowForm(false)}
                 className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
               >
@@ -969,19 +996,19 @@ export default function ClubFinancePage() {
       )}
 
       {showBudgetForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/40 p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="club-budget-form-title"
-            className="w-full max-w-lg rounded-2xl bg-white shadow-2xl"
+            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <h2 id="club-budget-form-title" className="text-base font-semibold text-slate-800">
                 {budgetFormTarget ? 'Modifier le budget' : 'Nouveau budget du club'}
               </h2>
               <button
-                onClick={() => setShowBudgetForm(false)}
+                disabled={savingBudget} onClick={() => setShowBudgetForm(false)}
                 className="rounded-lg p-1.5 transition-colors hover:bg-slate-100"
                 aria-label="Fermer"
               >
@@ -1045,9 +1072,10 @@ export default function ClubFinancePage() {
                 />
               </div>
             </div>
+            {budgetError && <p role="alert" className="mx-6 my-2 text-sm text-red-700">{budgetError}</p>}
             <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
               <button
-                onClick={() => setShowBudgetForm(false)}
+                disabled={savingBudget} onClick={() => setShowBudgetForm(false)}
                 className="rounded-xl px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
               >
                 Annuler

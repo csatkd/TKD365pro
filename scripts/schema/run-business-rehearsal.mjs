@@ -627,6 +627,25 @@ try{
  save('phase393a-g45-contract-ledger.json',{revision,...lG45});
  save('phase393a-g45-functional.json',{revision,productionAccess:0,publication:'blocked',scope:'rollback-only-disposable-functional-rehearsal',tableCount:mG45.tableCount,rlsTables:mG45.rls,financialJournal:'passed',counterEntries:'passed',periodClosure:'passed',financialScope:'passed',badgePrivacy:'passed',federalTemplates:'passed',rpcContract:'passed',syntheticRollback:'passed',current:lG45.current,critical:lG45.critical,reconciledHistorical:reconciled,runtimeCompatibility:'not-qualified',externalAttestation:'not-provided'});
  console.log('PHASE393A_G45_PROBES_PASSED');
+ stage='phase393a-g45-concurrency';
+ const g45Actor='393a4500-0000-4000-8000-000000000001',g45Club='393a4500-0000-4000-8000-000000000002',g45League='393a4500-0000-4000-8000-000000000003',g45Fed='393a4500-0000-4000-8000-000000000004';
+ const g45ReplayId='393a4500-0000-4000-8000-000000000011',g45ConflictId='393a4500-0000-4000-8000-000000000012',g45CloseId='393a4500-0000-4000-8000-000000000013';
+ query(`BEGIN; INSERT INTO public.federations(id,name) VALUES('${g45Fed}','G45 concurrency synthetic');
+ INSERT INTO public.ligues(id,name,code,status,federation_id) VALUES('${g45League}','G45 concurrence','G45-RACE-L','actif','${g45Fed}');
+ INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES('${g45Club}','G45 concurrence','G45-RACE-C','actif','${g45League}');
+ INSERT INTO auth.users(id) VALUES('${g45Actor}');
+ INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id) VALUES('${g45Actor}','g45-race@synthetic.invalid','club',true,false,'${g45Club}','${g45League}'); COMMIT;`);
+ const g45Session=sql=>concurrentSql(`BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','${g45Actor}',true); SET LOCAL ROLE authenticated; ${sql}; SELECT pg_sleep(0.4); COMMIT;`);
+ const g45Book=(id,date,amount)=>g45Session(`SELECT public.g45_finance_book('${id}','${g45Club}','${date}','revenu','autre','G45 synthetic',${amount},'confirme',NULL,NULL,NULL)`);
+ const replayRace=await Promise.all([g45Book(g45ReplayId,'2025-03-01',100),g45Book(g45ReplayId,'2025-03-01',100)]);
+ if(replayRace.some(r=>r.status!==0||!r.out.split('\n').includes(g45ReplayId))||query(`SELECT count(*) FROM public.club_transactions WHERE id='${g45ReplayId}';`)!=='1'||query(`SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id='${g45ReplayId}';`)!=='1')throw Error('G45 concurrent exact replay failed');
+ const conflictRace=await Promise.all([g45Book(g45ConflictId,'2025-03-01',100),g45Book(g45ConflictId,'2025-03-01',101)]);
+ if(conflictRace.filter(r=>r.status===0).length!==1||conflictRace.filter(r=>r.status!==0&&r.err.includes('Operation identifier conflict')).length!==1||query(`SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id='${g45ConflictId}';`)!=='1')throw Error('G45 concurrent conflict failed');
+ const [posting,closing]=await Promise.all([g45Book(g45CloseId,'2025-04-01',100),g45Session(`SELECT public.g45_finance_close('${g45Club}',2025,4)`)]);
+ if(closing.status!==0||(posting.status!==0&&!posting.err.includes('Accounting period is closed'))||query(`SELECT (confirmed_count=(SELECT count(*) FROM public.club_transactions WHERE id='${g45CloseId}') AND income=(SELECT coalesce(sum(amount),0) FROM public.club_transactions WHERE id='${g45CloseId}'))::text FROM public.phase393a_g45_finance_periods WHERE club_id='${g45Club}' AND year=2025 AND month=4;`)!=='true')throw Error('G45 concurrent closure inconsistent');
+ save('phase393a-g45-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'independent-sessions-disposable-cluster',exactReplay:'passed',changedReplay:'passed',closureSerialization:'passed',sessionsPerRace:2});
+ console.log('PHASE393A_G45_CONCURRENCY_PASSED');
+
 
 
 

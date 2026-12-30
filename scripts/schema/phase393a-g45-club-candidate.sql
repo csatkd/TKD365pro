@@ -90,3 +90,7 @@ CREATE POLICY g45_template_edit ON public.event_templates FOR UPDATE TO authenti
 CREATE POLICY g45_template_delete ON public.event_templates FOR DELETE TO authenticated USING(tkd23_private.g45_template_authority(federation_id));
 GRANT SELECT,DELETE ON public.event_templates TO authenticated;
 GRANT INSERT(name,discipline,description,category_count,tatami_count,is_default,registration_deadline_days,late_registration_days,weigh_in_deadline_days,config),UPDATE(name,discipline,description,category_count,tatami_count,is_default,registration_deadline_days,late_registration_days,weigh_in_deadline_days,config) ON public.event_templates TO authenticated;
+
+-- Consumer contract (athlete-registration-portal AgeWeightTemplate.color_code: string | null).
+-- No historical values, seed or authority inferred; category table remains locked.
+ALTER TABLE public.kyorugi_age_weight_templates ADD COLUMN color_code text;

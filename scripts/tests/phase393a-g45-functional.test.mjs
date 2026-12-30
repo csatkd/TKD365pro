@@ -19,12 +19,14 @@ test('finance fail closed on scope changes, offline, stale data or mismatched re
  assert.match(page,/activeKey\.current !== dataKey/);
  assert.match(page,/tx\.some\(t => t\.club_id !== clubId\)/);
  assert.match(page,/navigator\.onLine/);
+ assert.match(page,/useUnsavedWork\('club-finance-operation'/);
  assert.match(page,/Aucune écriture financière n’est mise en file hors ligne/);
  assert.doesNotMatch(page,/localStorage|sessionStorage|indexedDB/);
 });
 test('booking uses stable operation ID, verifies reply, and exact replay is server guarded',()=>{
  assert.match(page,/p_id: id, p_club: clubId/);
  assert.match(page,/data !== id/);
+ assert.match(page,/unresolvedBooking\.current = \{ actor: user.id, club: clubId, id \}/);
  assert.match(finance,/Operation identifier conflict/);
  assert.match(finance,/IS NOT DISTINCT FROM \(p_date,p_type,p_category/);
  assert.match(finance,/pg_advisory_xact_lock/);

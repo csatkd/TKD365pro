@@ -38,6 +38,8 @@ jobs:
         run: node --import=./scripts/quality/guard-local-network.mjs --import=./scripts/tests/register-release-ts-resolver.mjs --test scripts/tests/phase393a-g44-functional.test.mjs
       - name: Régression G45 finance et contrats métier isolés
         run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g45-functional.test.mjs
+      - name: Régressions complémentaires des clubs et modèles
+        run: node --import=./scripts/quality/guard-local-network.mjs --import=./scripts/tests/register-release-ts-resolver.mjs --test scripts/tests/club-activity-registrations.test.mjs scripts/tests/club-assignment-corrections.test.mjs scripts/tests/competition-template-persistence.test.mjs
       - name: Tests hors ligne
         run: node scripts/quality/run-quality.mjs quick
       - name: Résumé et rapport
@@ -149,6 +151,8 @@ jobs:
           fi
       - name: Audit, TypeScript, compilation, tests et recette navigateur
         run: node scripts/quality/run-quality.mjs full
+      - name: Régression G45 impression des cartes de membre
+        run: node --import=./scripts/quality/guard-local-network.mjs --import=./scripts/tests/register-g45-badge-resolver.mjs --test scripts/tests/club-member-badges.test.mjs
       - name: Résumé et rapport
         if: always()
         shell: bash
