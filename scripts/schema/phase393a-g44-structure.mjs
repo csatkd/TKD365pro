@@ -11,7 +11,7 @@ const records=[
  [finance,'table','public.club_transactions','39cd4291321d9ebe565c6008dc876f2c0e8cb9ecca610f921da4c32f9c2582a0'],
  [template,'table','public.event_templates','f04440b49dd3c4927b8a38ada26aafd5ef2aecf754eff4bec633b7736a7ea212'],
  ['supabase/fixes/20261217_add_club_logo_url.sql','alter-table','public.clubs','8412b1c9c8dd503a4908751835a329b1560b649666e13e3ad07493626367f15d'],
- ['supabase/fixes/20261217_add_ligue_logo_url.sql','alter-table','public.ligues','74cae2c0cbc2a15864e1f9155b26c4747f02db6f0886c77bfb0291e491b63'],
+ ['supabase/fixes/20261217_add_ligue_logo_url.sql','alter-table','public.ligues','74cae2c0cbc2a15864e1f9155b26c4747f02db6f0886c77b71bfb0291e491b63'],
 ];
 export const g44Sources=Object.freeze(records.map(entry=>Object.freeze([...entry])));
 export const g44Tables=Object.freeze(['club_budgets','club_transactions','event_templates']);

@@ -80,6 +80,7 @@ test('G44 server templates keep API and operator-only metrics separate from SPA 
 });
 test('G44 rejects absent, wrong or altered provenance before SQL; allowlist has no historical grants or data',()=>{
  assert.equal(g44Sources.length,8);assert.equal(g44Tables.length,3);
+ for(const source of g44Sources)assert.match(source[3],/^[a-f0-9]{64}$/);
  assert.throws(()=>buildG44({statements:new Map()}),/source mismatch/);
  const [path,kind,object,pin]=g44Sources[0];
  assert.throws(()=>buildG44({statements:new Map([[path+':'+pin,{kind,object,variant:'unspecified',sql:'DROP TABLE public.clubs;'}]])}),/source mismatch/);
