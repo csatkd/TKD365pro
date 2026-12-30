@@ -6,6 +6,45 @@ CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
 GRANT USAGE ON SCHEMA private TO authenticated;
 
+-- An invoice's tenant must agree with its referenced club member. The legacy
+-- fill trigger only fills a NULL club_id; it does not validate a client-supplied
+-- club_id against member_id. Run this guard first (alphabetical trigger order).
+CREATE OR REPLACE FUNCTION private.enforce_invoice_member_club()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_member_club_id uuid;
+BEGIN
+  IF NEW.member_id IS NOT NULL THEN
+    SELECT m.club_id INTO v_member_club_id
+    FROM public.club_members m
+    WHERE m.id = NEW.member_id;
+
+    IF NOT FOUND OR v_member_club_id IS NULL THEN
+      RAISE EXCEPTION 'invoice member must belong to a club'
+        USING ERRCODE = '23514';
+    END IF;
+
+    IF NEW.club_id IS NULL THEN
+      NEW.club_id := v_member_club_id;
+    ELSIF NEW.club_id IS DISTINCT FROM v_member_club_id THEN
+      RAISE EXCEPTION 'invoice club_id must match its member club'
+        USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION private.enforce_invoice_member_club() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_phase26c_invoice_member_club_guard ON public.club_subscription_invoices;
+CREATE TRIGGER trg_phase26c_invoice_member_club_guard
+  BEFORE INSERT OR UPDATE ON public.club_subscription_invoices
+  FOR EACH ROW EXECUTE FUNCTION private.enforce_invoice_member_club();
+
+
 CREATE TABLE IF NOT EXISTS private.club_finance_permission_events (
   event_no bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   event_id uuid NOT NULL DEFAULT gen_random_uuid() UNIQUE,
