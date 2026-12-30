@@ -74,7 +74,7 @@ interface BudgetFormData {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const CLUB_FINANCE_ROLES: FederationRole[] = ['club', 'federation', 'ligue'];
+const CLUB_FINANCE_ROLES: FederationRole[] = ['club'];
 
 const MONTHS_FR = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -133,8 +133,10 @@ const formatAmount = formatCurrencyXOF;
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ClubFinancePage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { isAuthorized, isLoading: accessLoading } = useClubGuard(CLUB_FINANCE_ROLES);
+  const [financePermissionLoading, setFinancePermissionLoading] = useState(true);
+  const [hasFinancePermission, setHasFinancePermission] = useState(false);
   const { toasts, addToast, removeToast } = useToast();
   const supabase = createClient();
 
@@ -155,6 +157,97 @@ export default function ClubFinancePage() {
   const [savingBudget, setSavingBudget] = useState(false);
   const [filterType, setFilterType] = useState<TransactionType | 'all'>('all');
   const [activeTab, setActiveTab] = useState<'overview' | 'transactions' | 'budgets'>('overview');
+
+  useEffect(() => {
+    let active = true;
+    const checkFinancePermission = async () => {
+      if (accessLoading) return;
+      if (!isAuthorized || profile?.role !== 'club' || !user) {
+        if (active) {
+          setHasFinancePermission(false);
+          setFinancePermissionLoading(false);
+        }
+        return;
+      }
+      setFinancePermissionLoading(true);
+      const { data, error } = await supabase.rpc('has_own_club_finance_permission');
+      if (!active) return;
+      setHasFinancePermission(!error && data === true);
+      setFinancePermissionLoading(false);
+    };
+    void checkFinancePermission();
+    return () => { active = false; };
+  }, [accessLoading, isAuthorized, profile?.role, user?.id, supabase]);
+
+  // Revalidate persisted finance access during an open session. RLS remains
+  // authoritative; this client check promptly removes already-rendered data
+  // after a grant is revoked or the permission service cannot be verified.
+  useEffect(() => {
+    if (accessLoading || !isAuthorized || profile?.role !== 'club' || !user) return;
+
+    let active = true;
+    let checking = false;
+    const revalidatePermission = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const { data, error } = await supabase.rpc('has_own_club_finance_permission');
+        if (!active) return;
+        const allowed = !error && data === true;
+        if (!allowed) {
+          if (hasFinancePermission) {
+            addToast(
+              error
+                ? "Accès financier masqué : impossible de vérifier votre autorisation."
+                : "Votre permission financière a été révoquée.",
+              'error',
+            );
+          }
+          setHasFinancePermission(false);
+          setTransactions([]);
+          setBudgets([]);
+          setShowForm(false);
+          setShowBudgetForm(false);
+        } else {
+          setHasFinancePermission(true);
+        }
+      } catch {
+        if (!active) return;
+        if (hasFinancePermission) {
+          addToast("Accès financier masqué : impossible de vérifier votre autorisation.", 'error');
+        }
+        setHasFinancePermission(false);
+        setTransactions([]);
+        setBudgets([]);
+        setShowForm(false);
+        setShowBudgetForm(false);
+      } finally {
+        checking = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void revalidatePermission();
+    }, 30_000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void revalidatePermission();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [
+    accessLoading,
+    isAuthorized,
+    profile?.role,
+    user?.id,
+    supabase,
+    hasFinancePermission,
+    addToast,
+  ]);
 
   // ─── Data Fetching ─────────────────────────────────────────────────────────
 
@@ -188,8 +281,16 @@ export default function ClubFinancePage() {
   }, [selectedYear]);
 
   useEffect(() => {
-    if (isAuthorized) void fetchData();
-  }, [fetchData, isAuthorized]);
+    // Do not query financial tables while the individual permission is
+    // unresolved or absent. PostgreSQL RLS remains the enforcement boundary.
+    if (!isAuthorized || financePermissionLoading || !hasFinancePermission) {
+      setTransactions([]);
+      setBudgets([]);
+      setLoading(false);
+      return;
+    }
+    void fetchData();
+  }, [fetchData, isAuthorized, financePermissionLoading, hasFinancePermission]);
 
   // ─── Computed Values ───────────────────────────────────────────────────────
 
@@ -344,10 +445,23 @@ export default function ClubFinancePage() {
     await fetchData();
   };
 
-  if (accessLoading || !isAuthorized) {
+  if (accessLoading || !isAuthorized || financePermissionLoading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-blue-600" aria-label="Vérification des accès" />
+      </div>
+    );
+  }
+
+  if (!hasFinancePermission) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+        <div className="max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="text-lg font-semibold text-slate-900">Accès financier non autorisé</h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Ce compte Club ne dispose pas d’une permission financière active. Contactez le super-administrateur pour toute demande d’attribution.
+          </p>
+        </div>
       </div>
     );
   }

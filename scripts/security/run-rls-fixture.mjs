@@ -21,6 +21,7 @@ const fixtures = [
   {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:','PHASE26_TENANT_ISOLATION_PASSED:'],race:true},
   {file:'phase25-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:','PHASE25_FIXTURE_PASSED:'],restore:true},
   {file:'phase26b-real-rls-fixture.sql', markers:['PHASE26B_SOURCE_DERIVED_REPRODUCED:']},
+  {file:'phase26c-club-finance-fixture.sql', markers:['PHASE26C_FINANCE_RLS_PASSED:'],authorizationRace:true},
 ];
 for (const fixture of fixtures) {
   const dir=mkdtempSync(join(tmpdir(),'tkd365-fixture-'));
@@ -75,6 +76,53 @@ for (const fixture of fixtures) {
         const final=JSON.parse(run('psql',[...local,'-c',"SELECT jsonb_build_object('events',(SELECT count(*) FROM public.pss_data_feeds),'score',(SELECT red_score FROM public.tatami_sessions WHERE competition_id='"+competition+"'),'other',(SELECT red_score FROM public.tatami_sessions WHERE competition_id='"+id('30000000',2)+"'))"]).trim());
         if(final.events!==3||final.score!==winner.score||final.other!==0)throw Error('Race journal or scoreboard inconsistent');
         console.log('PHASE27_PSS_RACE_PASSED: 12 actors, 1 committed, 11 conflicts, safe replay, untouched other competition');
+      }
+      if(fixture.authorizationRace){
+        // Prove the authorizing super-admin row is locked by BOTH RPCs:
+        // a concurrent demotion must wait until the grant/revoke transaction commits.
+        const local=['-X','-w','-h',socket,'-p','17653','-U','fixture_admin','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'];
+        const actor='20000000-0000-0000-0000-000000000001';
+        const target='20000000-0000-0000-0000-000000000006';
+        const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+        const launch=sql=>{
+          const child=spawn(join(bin,'psql'),[...local,'-c',sql],{env,stdio:['ignore','pipe','pipe']});
+          let stdout='',stderr='';
+          child.stdout.on('data',c=>stdout+=c);child.stderr.on('data',c=>stderr+=c);
+          const done=new Promise((resolve,reject)=>child.on('close',code=>{
+            if(code!==0)reject(Error('Phase 26C concurrent SQL failed: '+stderr.slice(-1500)));
+            else resolve(stdout.trim());
+          }));
+          return {child,done};
+        };
+        const waitFor=async(sql,label)=>{
+          for(let n=0;n<80;n++){
+            if(run('psql',[...local,'-c',sql]).trim()==='1')return true;
+            await pause(50);
+          }
+          throw Error('Timed out waiting for '+label);
+        };
+        const assertActorLock=async(kind,rpc)=>{
+          const appA='phase26c_'+kind+'_rpc';
+          const appB='phase26c_'+kind+'_demotion';
+          const a=launch("SET application_name='"+appA+"'; BEGIN; SET ROLE authenticated; SELECT set_config('request.jwt.claim.sub','"+actor+"',false); SELECT public."+rpc+"('"+target+"','concurrent actor-lock fixture'); SELECT pg_sleep(3); COMMIT;");
+          let b=null;
+          try{
+            await waitFor("SELECT 1 FROM pg_stat_activity WHERE application_name='"+appA+"' AND query LIKE '%pg_sleep%' AND state='active' LIMIT 1",appA+' transaction pause');
+            b=launch("SET application_name='"+appB+"'; UPDATE public.user_profiles SET is_active=false WHERE id='"+actor+"';");
+            await waitFor("SELECT 1 FROM pg_stat_activity WHERE application_name='"+appB+"' AND wait_event_type='Lock' LIMIT 1",appB+' row-lock wait');
+            await Promise.all([a.done,b.done]);
+            run('psql',[...local,'-c',"UPDATE public.user_profiles SET is_active=true WHERE id='"+actor+"';"]);
+          }catch(error){
+            a.child.kill('SIGKILL');
+            if(b)b.child.kill('SIGKILL');
+            throw error;
+          }
+        };
+        await assertActorLock('grant','grant_club_finance_permission');
+        await assertActorLock('revoke','revoke_club_finance_permission');
+        const final=run('psql',[...local,'-c',"SELECT count(*) FROM private.club_finance_permission_events WHERE user_id='"+target+"' AND actor_id='"+actor+"' AND event_type IN ('granted','revoked')"]);
+        if(Number(final.trim())<2)throw Error('Concurrent grant/revoke audit events missing');
+        console.log('PHASE26C_ACTOR_LOCK_RACE_PASSED: grant and revoke both serialize concurrent super-admin demotion');
       }
       if(fixture.restore){
         // Only the synthetic local cluster is backed up. Database roles live

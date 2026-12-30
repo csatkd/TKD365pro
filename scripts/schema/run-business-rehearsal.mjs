@@ -32,7 +32,13 @@ if(!bin)throw Error('PostgreSQL binaries unavailable');
 const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),socket=join(dir,'socket');
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
 // A new security-critical contract must be absent until the phase383 SQL is loaded.
-const pendingPhase383Only=ledger=>ledger.critical.remaining===1&&JSON.stringify(ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name))===JSON.stringify(['rpc:phase383_slot_score_locked']);
+// Phase 26C introduces its own P0 RPC contract and is validated by the dedicated
+// Phase 26C PostgreSQL/RLS fixture; keep that independent candidate out of this
+// Phase 376 closure gate while still requiring Phase 376's own contracts to close.
+const pendingPhase383Only=ledger=>{
+ const pending=ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name).filter(name=>name!=='rpc:has_own_club_finance_permission');
+ return ledger.critical.remaining===pending.length&&pending.length===1&&pending[0]==='rpc:phase383_slot_score_locked';
+};
 let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary,phase388Summary,phase389Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
@@ -300,7 +306,11 @@ try{
  for(const t of ['phase383_sport_actions','match_result_validations','match_result_audit_trail','match_protests','director_results_approvals'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
  stage='phase383-contracts';
  const m383=readMetadata(),l383=criticalLedger(staticContracts,m382,m383,catalog);
- if(m383.rls!==m383.tableCount||m383.tableCount!==m382.tableCount+1||m383.columns!==m382.columns+16||l383.critical.remaining!==0||l383.critical.newlyVisibleColumns!==0||l383.resolvedObjects<5||l383.current.matchingSites<=l383.baseline.matchingSites)throw Error('Phase383 contract regression '+JSON.stringify({tables:m383.tableCount,rls:m383.rls,columns:m383.columns,priorColumns:m382.columns,resolved:l383.resolvedObjects,baseline:l383.baseline,current:l383.current,critical:l383.critical}));
+ const unresolved383P0=l383.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name);
+ // The Phase 26C UI-hint RPC is exercised by its dedicated RLS fixture; this
+ // broader Phase 383 rehearsal must still close every Phase 383 P0 contract.
+ const phase26cOnly=unresolved383P0.length===1&&unresolved383P0[0]==='rpc:has_own_club_finance_permission';
+ if(m383.rls!==m383.tableCount||m383.tableCount!==m382.tableCount+1||m383.columns!==m382.columns+16||l383.critical.remaining!==0||!phase26cOnly&&unresolved383P0.length!==0||l383.critical.newlyVisibleColumns!==0||l383.resolvedObjects<5||l383.current.matchingSites<=l383.baseline.matchingSites)throw Error('Phase383 contract regression '+JSON.stringify({tables:m383.tableCount,rls:m383.rls,columns:m383.columns,priorColumns:m382.columns,resolved:l383.resolvedObjects,baseline:l383.baseline,current:l383.current,critical:l383.critical,unresolved383P0}));
  save('phase383-contract-ledger.json',{revision,...l383});
  phase383Summary={schema:1,revision,scope:'local-sport-decision-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m383.tableCount,rlsTables:m383.rls,columns:m383.columns,enums:m383.enums,baseline:l383.baseline,current:l383.current,critical:l383.critical,resolvedObjects:l383.resolvedObjects,resolvedOriginalColumns:l383.resolvedOriginalColumns,claims:'passed',scoreFreeze:'passed',atomicAudit:'passed',staleAttestationDenied:'passed'};
 
