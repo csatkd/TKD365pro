@@ -114,7 +114,36 @@ BEGIN
     RAISE EXCEPTION 'missing target revoke unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
 END $rpc_grant_negative_cases$;
-DO $$
+-- The RPC must reject an otherwise valid super-admin when inactive or locked.
+RESET ROLE;
+UPDATE public.user_profiles SET is_active=false
+ WHERE id='20000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+DO $inactive_superadmin$
+BEGIN
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000005','inactive actor');
+    RAISE EXCEPTION 'inactive super-admin grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+END $inactive_superadmin$;
+RESET ROLE;
+UPDATE public.user_profiles SET is_active=true, account_locked=true
+ WHERE id='20000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+DO $locked_superadmin$
+BEGIN
+  BEGIN
+    PERFORM public.revoke_club_finance_permission('20000000-0000-0000-0000-000000000004','locked actor');
+    RAISE EXCEPTION 'locked super-admin revoke unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+END $locked_superadmin$;
+RESET ROLE;
+UPDATE public.user_profiles SET account_locked=false
+ WHERE id='20000000-0000-0000-0000-000000000001';
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
+
+DO $
 DECLARE actor uuid; allowed boolean; t text; n integer; rows integer;
 BEGIN
  IF NOT has_schema_privilege('authenticated','private','USAGE')
