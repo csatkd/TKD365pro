@@ -179,6 +179,76 @@ export default function ClubFinancePage() {
     return () => { active = false; };
   }, [accessLoading, isAuthorized, profile?.role, user?.id, supabase]);
 
+  // Revalidate persisted finance access during an open session. RLS remains
+  // authoritative; this client check promptly removes already-rendered data
+  // after a grant is revoked or the permission service cannot be verified.
+  useEffect(() => {
+    if (accessLoading || !isAuthorized || profile?.role !== 'club' || !user) return;
+
+    let active = true;
+    let checking = false;
+    const revalidatePermission = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const { data, error } = await supabase.rpc('has_own_club_finance_permission');
+        if (!active) return;
+        const allowed = !error && data === true;
+        if (!allowed) {
+          if (hasFinancePermission) {
+            addToast(
+              error
+                ? "Accès financier masqué : impossible de vérifier votre autorisation."
+                : "Votre permission financière a été révoquée.",
+              'error',
+            );
+          }
+          setHasFinancePermission(false);
+          setTransactions([]);
+          setBudgets([]);
+          setShowForm(false);
+          setShowBudgetForm(false);
+        } else {
+          setHasFinancePermission(true);
+        }
+      } catch {
+        if (!active) return;
+        if (hasFinancePermission) {
+          addToast("Accès financier masqué : impossible de vérifier votre autorisation.", 'error');
+        }
+        setHasFinancePermission(false);
+        setTransactions([]);
+        setBudgets([]);
+        setShowForm(false);
+        setShowBudgetForm(false);
+      } finally {
+        checking = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void revalidatePermission();
+    }, 30_000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void revalidatePermission();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [
+    accessLoading,
+    isAuthorized,
+    profile?.role,
+    user?.id,
+    supabase,
+    hasFinancePermission,
+    addToast,
+  ]);
+
   // ─── Data Fetching ─────────────────────────────────────────────────────────
 
   const fetchData = useCallback(async () => {
