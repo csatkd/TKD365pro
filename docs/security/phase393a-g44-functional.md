@@ -1,0 +1,16 @@
+# A05.02.03–E06.03.05–G44 — recette fonctionnelle isolée
+
+## Point de départ vérifié
+G43 : commit `687b4af20171ec0f91ac75866caff1ddd9e13170`, run [52748313096](https://github.com/csatkd/TKD365pro/actions/runs/52748313096) : quatre jobs réussis, quatre archives contrôlées par SHA-256 et 43 preuves G40 rejouées. Registre historique : 120 objets et 42 références de colonnes manquants, aucun P0 identifié, 305/305 tables protégées par RLS dans la reconstruction. La PR 37 était ouverte, divergente de main et non fusionnable ; aucune fusion effectuée.
+
+## Contrôles G44
+- Reconstruction de trois tables et de deux colonnes historiques, à partir de huit instructions épinglées par SHA-256 ; aucun ancien DROP, jeu métier, ni politique permissive n'est réactivé. Trois objets et deux références d'origine visés ; le registre CI calcule les éventuels nouveaux écarts.
+- Finance club : politiques territoriales à partir du profil actif et des rattachements club/ligue/fédération ; contrôle du membre associé à une écriture, refus de déplacement d'une écriture entre clubs et usurpation du créateur. Neuf identités synthétiques, quatre clubs, trois ligues, deux fédérations ; annulation transactionnelle des jeux. Le modèle de templates compétition demeure fermé tant que son autorisation métier n'est pas démontrée.
+- Réexécution du circuit de licence et passeport, refus de mutations directes et de passerelle réservée aux utilisateurs authentifiés, contrôle des diplômes et de leur vérification publique par rôle technique dédié. Tous les jeux PostgreSQL restent jetables.
+- Régression navigateur : accès anonyme aux routes nationales, refus de réponses contenant des champs personnels non autorisés, effacement de preuve lors de la perte de réseau. Régressions locales ciblées sur accès aux grades, rôles, séparations cPanel/VPS et configurations isolées. Les fixtures HTTP du navigateur sont synthétiques ; elles ne sont pas des réponses d'une infrastructure réelle.
+- Réception G44 : vérification de la convergence des deux jobs PostgreSQL et du SHA de révision, statut des trois jobs amont et interdiction de publication. Rapports G44 distincts des registres historiques G39–G43.
+
+## Limites / conditions de sortie
+Les tables candidates n'équivalent pas à une migration, ni à une recette réelle de l'ensemble des parcours. Le frontend finance historique requiert encore le rattachement club explicite des mutations ; la compatibilité runtime n'est pas qualifiée. Les templates restent fermés. La qualification cPanel/VPS est statique et sur configurations synthétiques : aucun hôte, certificat, exercice physique ou bascule réelle n'a été attesté. Les sept domaines G43 restent soumis à réception contradictoire indépendante réelle ; aucune attestation simulée. Une recette intégrée frontend/API/PostgreSQL de tous les parcours et les essais d'infrastructure restent requis avant autorisation.
+
+Aucune modification de l'identité graphique, des routes, de l'architecture applicative ou du principe du portail public gratuit et sans compte. Aucun accès Supabase production, migration réelle, fusion ou déploiement. La publication demeure bloquée. Les résultats définitifs sont ceux des artefacts GitHub Actions de la révision G44, et non une anticipation de leur résultat.

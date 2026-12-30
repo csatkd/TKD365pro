@@ -17,6 +17,7 @@ import {verifyPhase386} from './phase386-provenance.mjs';
 import {verifyPhase385} from './phase385-provenance.mjs';
 import {verifyPhase384} from './phase384-provenance.mjs';
 import {verifyPhase383} from './phase383-provenance.mjs';
+import {buildG44,g44Tables} from './phase393a-g44-structure.mjs';
 if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
@@ -589,6 +590,24 @@ try{
  save('phase393a-g39-reception.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG39.tableCount,rlsTables:mG39.rls,g38Regression:'passed',witnessMirror:'passed',recheckBinding:'passed',roleBoundary:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
  save('phase393a-g39-contract-ledger.json',{revision,...lG39});
  console.log('PHASE393A_G39_PROBES_PASSED');
+ stage='phase393a-g44-structure';
+ query('BEGIN;\n'+buildG44(catalog)+'\n'+fixture('./phase393a-g44-finance-candidate.sql')+'\nCOMMIT;');
+ stage='phase393a-g44-finance';
+ if(query(fixture('./phase393a-g44-finance-probes.sql'))!=='PHASE393A_G44_FINANCE_PASSED')throw Error('G44 finance isolation failed');
+ for(const table of g44Tables)if(query('SELECT count(*) FROM public.'+table+';')!=='0')throw Error('G44 synthetic rows not rolled back');
+ if(query("SELECT bool_or(has_table_privilege(r,'public.event_templates','SELECT,INSERT,UPDATE,DELETE') OR has_any_column_privilege(r,'public.event_templates','SELECT,INSERT,UPDATE,REFERENCES')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('G44 template access unexpectedly open');
+ stage='phase393a-g44-license-boundary';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g33-license-probes.sql')+fixture('./phase393a-g44-license-boundary.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G44_LICENSE_PASSED';"))!=='PHASE393A_G44_LICENSE_PASSED')throw Error('G44 license / passport perimeter failed');
+ stage='phase393a-g44-grade-gateway';
+ if(query(g32GradeBase.replace(g32GradeTrailer,()=>fixture('./phase393a-g44-grade-gateway.sql')+"\nROLLBACK;\nSELECT 'PHASE393A_G44_GRADE_PASSED';"))!=='PHASE393A_G44_GRADE_PASSED')throw Error('G44 grade gateway failed');
+ for(const t of ['phase393a_public_verification_receipts','phase393a_g33_source_windows','phase393a_season_licenses','phase391_grades','phase391_guardians'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G44 protected rows not rolled back');
+ stage='phase393a-g44-contracts';
+ const mG44=readMetadata(),lG44=criticalLedger(staticContracts,mG39,mG44,catalog);
+ if(mG44.rls!==mG44.tableCount||mG44.tableCount!==mG39.tableCount+g44Tables.length||lG44.resolvedObjects!==3||lG44.resolvedOriginalColumns!==2||lG44.critical.remaining!==0||lG44.critical.newlyVisibleColumns!==0)throw Error('G44 structural or critical contract regression '+JSON.stringify({current:lG44.current,critical:lG44.critical}));
+ save('phase393a-g44-contract-ledger.json',{revision,...lG44});
+ save('phase393a-g44-functional.json',{revision,productionAccess:0,publication:'blocked',scope:'rollback-only-disposable-functional-rehearsal',tableCount:mG44.tableCount,rlsTables:mG44.rls,financeIsolation:'passed',licenseWorkflowAndGateway:'passed',directPassportAndIssuanceDenied:'passed',gradeGatewayAndPrivacy:'passed',syntheticRollback:'passed',current:lG44.current,critical:lG44.critical,frontendFinanceContract:'requires-explicit-club-binding',runtimeCompatibility:'not-qualified',externalAttestation:'not-provided'});
+ console.log('PHASE393A_G44_PROBES_PASSED');
+
 
 
 

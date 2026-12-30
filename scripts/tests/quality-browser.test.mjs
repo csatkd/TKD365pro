@@ -52,7 +52,7 @@ function fixtureRows(table,active,unknownCall=false,profileOverride={}){
   if(table==='competition_categories')return [{id:'category-fixture',competition_id:compId,name:'Seniors',comp_type:'Combat'}];
   return [];
 }
-async function withFixture({viewport,session=false,active=true,unknownCall=false,profileOverride={},metadata={}},run){
+async function withFixture({viewport,session=false,active=true,unknownCall=false,profileOverride={},metadata={},publicVerification=null},run){
   const fixtureUser={...user,user_metadata:metadata};
   const context=await browser.newContext({viewport,serviceWorkers:'block'});
   const dataReads=[],writeAttempts=[],pageErrors=[];
@@ -64,6 +64,10 @@ async function withFixture({viewport,session=false,active=true,unknownCall=false
       const url=new URL(req.url());
       const method=req.method();
       if(url.origin===appUrl && !url.pathname.startsWith('/api/') && ['GET','HEAD'].includes(method))return route.continue();
+      if(url.origin===appUrl && url.pathname==='/api/public/verify-document' && method==='POST' && publicVerification){
+        const response=await publicVerification(req);
+        return route.fulfill({status:response.status??200,contentType:'application/json',body:JSON.stringify(response.body)});
+      }
       if(url.origin!==FIXTURE_ORIGIN){
         if(url.origin===appUrl && url.pathname.startsWith('/api/') && method==='GET')return route.fulfill({status:200,contentType:'application/json',body:'[]'});
         return route.abort();
@@ -259,4 +263,50 @@ test('technical supervision reports corrupt PSS journal, preserves it and record
     await panel.getByText('Journal PSS non vérifiable',{exact:true}).waitFor();
     await noHorizontalOverflow(page);
   });
+});
+
+// The POST handler below is a deliberately synthetic transport fixture. No
+// physical document or independent attestation is created by browser tests.
+for(const pathname of ['/verify-license','/verify-documents','/verify-institutional']){
+ test('G44 anonymous public document route '+pathname,{timeout:90000},async()=>{
+  await withFixture({viewport:{width:390,height:844}},async(page,reads)=>{
+   await page.goto(appUrl+pathname);
+   await page.getByRole('heading',{name:'Vérifier un document sportif'}).waitFor();
+   await page.getByText('Accès libre · gratuit · sans compte',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'Vérifier gratuitement'}).waitFor();
+   assert.equal(new URL(page.url()).pathname,pathname);
+   assert.equal(await page.getByRole('heading',{name:'Connexion',exact:true}).count(),0);
+   assert.ok(!reads.includes('phase393a_season_licenses')&&!reads.includes('athletes'));
+   await noHorizontalOverflow(page);
+  });
+ });
+}
+test('G44 public verification uses anonymous POST, rejects unexpected personal data, clears receipt offline',{timeout:90000},async()=>{
+ const ref='00000000-0000-4000-8000-000000000044',fingerprint='a'.repeat(64);
+ const valid={status:'verified',kind:'license',document_state:'issued',period:'within_dates',version:null,
+  checked_at:'2026-12-30T00:00:00Z',receipt_id:'00000000-0000-4000-8000-000000000045',seal:'b'.repeat(64),current_entitlement_verified:false};
+ let calls=0;
+ const publicVerification=async req=>{
+  const headers=await req.allHeaders();
+  assert.equal(headers.authorization,undefined);assert.equal(headers.cookie,undefined);
+  assert.deepEqual(req.postDataJSON(),{p_category:'license',p_reference:ref,p_fingerprint:fingerprint,p_number:'G44-SYNTHETIC'});
+  calls++;
+  return {body:calls===1?{...valid,full_name:'SYNTHETIC-PRIVATE'}:valid};
+ };
+ await withFixture({viewport:{width:390,height:844},publicVerification},async page=>{
+  await page.goto(appUrl+'/verify-license?untrusted=ignored#type=license&ref='+ref+'&sha='+fingerprint);
+  await page.getByLabel('Numéro exact imprimé sur la licence').fill('G44-SYNTHETIC');
+  await page.getByRole('button',{name:'Vérifier gratuitement'}).click();
+  await page.getByText('Vérification indisponible. Réessayez en ligne.',{exact:true}).waitFor();
+  assert.equal(await page.getByText('SYNTHETIC-PRIVATE',{exact:true}).count(),0);
+  assert.equal(new URL(page.url()).hash,'');assert.equal(new URL(page.url()).search,'');
+  await page.getByRole('button',{name:'Vérifier gratuitement'}).click();
+  await page.getByRole('heading',{name:'Preuve de délivrance authentifiée'}).waitFor();
+  await page.context().setOffline(true);
+  await page.getByRole('heading',{name:'Preuve de délivrance authentifiée'}).waitFor({state:'detached'});
+  await page.getByText('La connexion est nécessaire pour un contrôle fiable.',{exact:true}).waitFor();
+  assert.equal(calls,2);
+  await page.context().setOffline(false);
+  assert.equal(await page.getByRole('heading',{name:'Preuve de délivrance authentifiée'}).count(),0);
+ });
 });
