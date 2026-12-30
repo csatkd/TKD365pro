@@ -89,6 +89,14 @@ SELECT public.grant_club_finance_permission('20000000-0000-0000-0000-00000000000
 DO $$
 DECLARE actor uuid; allowed boolean; t text; n integer; rows integer;
 BEGIN
+ IF NOT has_schema_privilege('authenticated','private','USAGE')
+    OR has_schema_privilege('authenticated','private','CREATE') THEN
+  RAISE EXCEPTION 'private schema must grant USAGE only to authenticated';
+ END IF;
+ IF NOT has_function_privilege('authenticated','private.club_finance_access(uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','private.club_finance_permission_active(uuid,uuid)','EXECUTE') THEN
+  RAISE EXCEPTION 'private function execution grants are too broad or missing';
+ END IF;
  FOR actor,allowed IN SELECT * FROM (VALUES
   ('20000000-0000-0000-0000-000000000001'::uuid,false),
   ('20000000-0000-0000-0000-000000000002'::uuid,false),
