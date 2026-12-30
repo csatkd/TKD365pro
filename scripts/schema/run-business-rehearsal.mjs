@@ -35,7 +35,10 @@ const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTEN
 // Phase 26C introduces its own P0 RPC contract and is validated by the dedicated
 // Phase 26C PostgreSQL/RLS fixture; keep that independent candidate out of this
 // Phase 376 closure gate while still requiring Phase 376's own contracts to close.
-const pendingPhase383Only=ledger=>ledger.critical.remaining===2&&JSON.stringify(ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name).filter(name=>name!=='rpc:has_own_club_finance_permission'))===JSON.stringify(['rpc:phase383_slot_score_locked']);
+const pendingPhase383Only=ledger=>{
+ const pending=ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name).filter(name=>name!=='rpc:has_own_club_finance_permission');
+ return ledger.critical.remaining===pending.length&&pending.length===1&&pending[0]==='rpc:phase383_slot_score_locked';
+};
 let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary,phase388Summary,phase389Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
