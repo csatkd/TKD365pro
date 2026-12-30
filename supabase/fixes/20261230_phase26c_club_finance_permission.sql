@@ -50,7 +50,7 @@ AS $$
     LIMIT 1
   ), false);
 $$;
-REVOKE ALL ON FUNCTION private.club_finance_permission_active(uuid,uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.club_finance_permission_active(uuid,uuid) FROM PUBLIC, anon, authenticated;
 -- Internal helper: executable only through the SECURITY DEFINER access checker.
 
 CREATE OR REPLACE FUNCTION private.club_finance_access(p_club_id uuid)
@@ -204,6 +204,14 @@ ALTER TABLE public.club_budgets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.club_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.club_subscription_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.club_subscription_invoices ENABLE ROW LEVEL SECURITY;
+
+-- RLS does not govern TRUNCATE, REFERENCES or TRIGGER privileges.
+REVOKE ALL ON TABLE public.club_budgets, public.club_transactions,
+  public.club_subscription_plans, public.club_subscription_invoices FROM PUBLIC, anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.club_budgets, public.club_transactions,
+  public.club_subscription_plans, public.club_subscription_invoices TO authenticated;
+REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLE public.club_budgets, public.club_transactions,
+  public.club_subscription_plans, public.club_subscription_invoices FROM PUBLIC, anon, authenticated;
 
 CREATE POLICY club_budgets_finance_select ON public.club_budgets FOR SELECT TO authenticated
   USING (club_id IS NOT NULL AND private.club_finance_access(club_id));
