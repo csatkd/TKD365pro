@@ -49,7 +49,6 @@ INSERT INTO public.club_subscription_plans
 GRANT USAGE ON SCHEMA public,auth TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.club_budgets,public.club_transactions,
  public.club_subscription_plans,public.club_subscription_invoices TO authenticated;
-GRANT SELECT (id, club_id), UPDATE (club_id) ON public.club_members TO authenticated;
 -- Seed a legacy permissive policy on each table: migration must remove every
 -- permissive policy, not merely add a restrictive one beside it.
 ALTER TABLE public.club_budgets ENABLE ROW LEVEL SECURITY;
@@ -209,17 +208,6 @@ BEGIN
   RAISE EXCEPTION 'cross-club invoice/member association unexpectedly succeeded';
  EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
 
- -- Existing invoices prevent a later member reassignment to another club.
- BEGIN
-  UPDATE public.club_members SET club_id='10000000-0000-0000-0000-000000000002'
-  WHERE id='70000000-0000-0000-0000-000000000001';
-  RAISE EXCEPTION 'member with invoices was unexpectedly reassigned across clubs';
- EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
- IF NOT EXISTS (SELECT 1 FROM public.club_members
-   WHERE id='70000000-0000-0000-0000-000000000001'
-     AND club_id='10000000-0000-0000-0000-000000000001') THEN
-  RAISE EXCEPTION 'member club changed despite linked invoices';
- END IF;
  DELETE FROM public.club_subscription_invoices WHERE label IN ('invoice-same-club','invoice-derived-club');
  -- Verify the migration removed the permissive policy from all four tables.
  IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public'
@@ -231,7 +219,23 @@ BEGIN
     (SELECT count(*) FROM public.club_subscription_invoices)<>0 THEN
   RAISE EXCEPTION 'legacy NULL rows exposed';
  END IF;
-END $$;
+END $;
+
+-- Test the member/invoice integrity trigger as the fixture owner. This is not
+-- an RLS policy test on club_members; authenticated must not gain member UPDATE.
+DO $member_reassignment_guard$
+BEGIN
+ BEGIN
+  UPDATE public.club_members SET club_id='10000000-0000-0000-0000-000000000002'
+  WHERE id='70000000-0000-0000-0000-000000000001';
+  RAISE EXCEPTION 'member with invoices was unexpectedly reassigned across clubs';
+ EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+ IF NOT EXISTS (SELECT 1 FROM public.club_members
+   WHERE id='70000000-0000-0000-0000-000000000001'
+     AND club_id='10000000-0000-0000-0000-000000000001') THEN
+  RAISE EXCEPTION 'member club changed despite linked invoices';
+ END IF;
+END $member_reassignment_guard$;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 
 -- A profile move automatically revokes the old club grant, which must remain
