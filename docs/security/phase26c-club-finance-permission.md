@@ -95,6 +95,30 @@ Pour les 40 lignes sans club, `created_by` pointe vers des profils de rôle `clu
 - Auditer les interfaces et les appels applicatifs : une restriction d'interface ne remplace jamais le contrôle PostgreSQL.
 - Ne pas accorder implicitement au super-admin l'accès aux données financières ; ne pas traiter la lecture fédérale comme résolue par cette phase.
 
+
+## Implémentation préparatoire Phase 26C (branche dédiée)
+
+Fichiers ajoutés sur la branche :
+- `supabase/fixes/20261230_phase26c_club_finance_permission.sql` : table d'événements privée `private.club_finance_permission_events`, événements grant/revoke ordonnés par identité séquentielle, trigger empêchant UPDATE/DELETE, fonctions RPC réservées au super-admin actif et fonctions de contrôle RLS.
+- `scripts/security/phase26c-club-finance-fixture.sql` : fixture isolée avec rôles PostgreSQL `anon`/`authenticated`, shim `auth.uid()` lisant `request.jwt.claim.sub`, quatre tables financières et les 40 lignes historiques orphelines.
+- `scripts/security/run-rls-fixture.mjs` : exécute cette fixture dans un cluster jetable séparé.
+- `.github/workflows/tkd365-quality.yml` : déclenchement CI sur les pushes de cette branche.
+
+### Garanties mises en œuvre dans le draft SQL
+
+- Permission représentée par un journal append-only : l'état effectif est déterminé par le dernier événement de la paire utilisateur/club. Une révocation ajoute un événement et ne supprime jamais l'attribution initiale.
+- Attribution : acteur identifié par `auth.uid()`, super-admin actif et non verrouillé, cible différente de l'acteur, profil Club actif/non verrouillé et club UUID valide existant dérivé du profil.
+- Révocation : réservée au même type d'acteur super-admin ; elle peut aussi révoquer une permission devenue inactive côté compte ou déplacée vers un autre club, afin qu'une ancienne autorisation ne puisse pas redevenir active lors d'une réactivation.
+- Accès CRUD : réservé au profil Club actif/non verrouillé, au club courant dérivé du profil et à une permission active. Le super-admin, la Fédération, la Ligue, les comptes Club non autorisés et les autres clubs n'obtiennent pas d'accès implicite.
+- Les anciennes policies des quatre tables sont supprimées dynamiquement avant création de policies SELECT/INSERT/UPDATE/DELETE séparées. Les lignes `club_id IS NULL` sont toujours refusées.
+- `club_id` envoyé par le client ne peut pas étendre le périmètre : les clauses RLS vérifient l'égalité au club du profil pour chaque mutation et les deux côtés d'UPDATE.
+
+### Portée et limites de la fixture
+
+La fixture est exécutée dans un cluster PostgreSQL jetable et vérifie la matrice d'identité, les opérations CRUD sur les quatre tables, le cloisonnement inter-club, les refus des rôles Fédération/Ligue/super-admin, la révocation et l'immutabilité du journal, ainsi que la conservation et l'invisibilité des 40 lignes NULL. Elle reproduit le contrat SQL à partir des constats/migrations sources ; elle ne charge pas l'intégralité des migrations Supabase ni ne prouve à elle seule que le schéma live est identique. Le rapport CI devra donc la qualifier de fixture isolée source-derived, et non de test d'intégration live.
+
+**Aucun SQL n'a été exécuté sur le projet Supabase TKD365.** Cette migration reste un draft à revoir ; aucune PR, approbation, fusion ou publication n'est incluse dans cette étape.
+
 ## Matrice de tests exigée
 
 Pour chaque table financière, tester séparément SELECT, INSERT, UPDATE et DELETE pour :
