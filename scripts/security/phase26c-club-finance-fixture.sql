@@ -55,7 +55,7 @@ CREATE POLICY legacy_open ON public.club_subscription_plans FOR ALL TO authentic
 CREATE POLICY legacy_open ON public.club_subscription_invoices FOR ALL TO authenticated USING(true) WITH CHECK(true);
 
 -- Apply the real Phase 26C migration file inside this disposable cluster.
-\\ir ../../supabase/fixes/20261230_phase26c_club_finance_permission.sql
+\ir ../../supabase/fixes/20261230_phase26c_club_finance_permission.sql
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
