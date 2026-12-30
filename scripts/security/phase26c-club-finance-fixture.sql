@@ -60,7 +60,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  WHERE user_id=p_user_id AND club_id=p_club_id ORDER BY event_no DESC LIMIT 1),false)
 $$;
 GRANT USAGE ON SCHEMA private TO authenticated;
-GRANT EXECUTE ON FUNCTION private.club_finance_permission_active(uuid,uuid) TO authenticated;
+-- Internal helper: executable only through the SECURITY DEFINER access checker.
 CREATE FUNCTION private.club_finance_access(p_club_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT p_club_id IS NOT NULL AND EXISTS(
