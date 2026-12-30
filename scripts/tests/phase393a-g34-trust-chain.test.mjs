@@ -216,3 +216,28 @@ test('G37 dual logical recoveries: exact independent copies and no false physica
  assert.deepEqual(readFileSync(join(opts.restoreA,'verified',f)),package1.raw);assert.deepEqual(readFileSync(join(opts.restoreB,'verified',f)),package1.raw);
  writeFileSync(join(b,'packages',f),'damaged');assert.throws(()=>qualifyLogicalPair({...opts,restoreA:join(dir,'g37-failure-a'),restoreB:join(dir,'g37-failure-b')}),/PAIR_NOT_QUALIFIED/);
 });
+
+test('G38 genuine witness lifecycle: initialize, rotate, revoke, historical retention and fail-closed signing',async()=>{
+ const {loadGovernancePolicy,signLifecycle,lifecycleTimestampBytes,sealLifecycle,verifyLifecycle,signManagedAnchor,verifyManagedAnchor}=await import('../release/g38-qualification.mjs');
+ const g=[key(),key(),key()],w1=[key(),key(),key()],w2=[key(),key(),key()],pub=({id,spki})=>({id,spki});
+ const raw=Buffer.from(JSON.stringify({schema:'tkd365.g38.governance-policy.v1',roots:g.map(pub)})),gov=loadGovernancePolicy(raw,digest(raw),policy,[first.id,second.id]);
+ const make=(seq,prior,action,ws,target=null)=>JSON.stringify({schema:'tkd365.g38.witness-event-body.v1',sequence:seq,previous_sha256:prior,request_id:randomUUID(),action,roster:ws.map(pub).sort((a,b)=>a.id<b.id?-1:1),target_id:target});
+ const record=(b,prior,seq)=>{const ss=g.slice(0,2).map(k=>signLifecycle(b,k.pem,gov,digest(b),prior,seq));return sealLifecycle(b,ss,stamp(lifecycleTimestampBytes(b,ss,gov)),gov,policy,digest(b),prior,seq);};
+ const initial=record(make(1,ZERO,'initialize',w1),ZERO,1);
+ let state=verifyLifecycle([initial.raw],gov,policy,initial.sha256,[first.id,second.id]);
+ const subject='c'.repeat(64),anchorBody=JSON.stringify({schema:'tkd365.g37.anchor-body.v1',sequence:1,previous_sha256:ZERO,subject_kind:'segmented_audit',subject_id:randomUUID(),subject_sha256:subject,ledger_head:head});
+ const ss=w1.slice(0,2).map(w=>signManagedAnchor(anchorBody,w.pem,state,subject,ZERO,1)),wp={witnesses:w1.map(pub)};
+ const a=sealAnchor(anchorBody,ss,stamp(anchorTimestampBytes(anchorBody,ss,wp)),wp,policy,subject,ZERO,1);
+ assert.equal(verifyManagedAnchor(a.raw,state,policy,subject,ZERO,1,{current:true}).status,'eligible');
+ await waitSecond();const rotation=record(make(2,initial.sha256,'rotate',w2),initial.sha256,2);
+ state=verifyLifecycle([initial.raw,rotation.raw],gov,policy,rotation.sha256,[first.id,second.id]);
+ assert.equal(verifyManagedAnchor(a.raw,state,policy,subject,ZERO,1).status,'eligible');
+ assert.throws(()=>verifyManagedAnchor(a.raw,state,policy,subject,ZERO,1,{current:true}),/WITNESS_NOT_ACTIVE/);
+ assert.throws(()=>signManagedAnchor(anchorBody,w1[0].pem,state,subject,ZERO,1),/WITNESS_NOT_ACTIVE/);
+ const rev=record(make(3,rotation.sha256,'revoke',[],w1[0].id),rotation.sha256,3);
+ state=verifyLifecycle([initial.raw,rotation.raw,rev.raw],gov,policy,rev.sha256,[first.id,second.id]);
+ assert.equal(verifyManagedAnchor(a.raw,state,policy,subject,ZERO,1).status,'quarantined');
+ assert.throws(()=>verifyLifecycle([initial.raw,rotation.raw],gov,policy,rev.sha256,[first.id,second.id]),/WITNESS_CHECKPOINT/);
+ const reintroduce=record(make(4,rev.sha256,'rotate',w1),rev.sha256,4);
+ assert.throws(()=>verifyLifecycle([initial.raw,rotation.raw,rev.raw,reintroduce.raw],gov,policy,reintroduce.sha256,[first.id,second.id]),/WITNESS_INDEPENDENCE/);
+});

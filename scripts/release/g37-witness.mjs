@@ -11,7 +11,7 @@ const hash=s=>typeof s==='string'&&/^[a-f0-9]{64}$/.test(s);
 const uuid=s=>typeof s==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(s);
 const fail=code=>{throw Error(code);};
 const bytes=v=>Buffer.from(JSON.stringify(v),'utf8');
-const kinds=['integrity_audit','continuity_snapshot','logical_recovery_pair'];
+const kinds=['integrity_audit','continuity_snapshot','logical_recovery_pair','segmented_audit','institutional_dossier'];
 const domain=(name,data)=>Buffer.concat([Buffer.from(name+'\0'),Buffer.isBuffer(data)?data:bytes(data)]);
 function decode(s,n){if(typeof s!=='string')fail('ENCODING');const b=Buffer.from(s,'base64');if(b.length!==n||b.toString('base64')!==s)fail('ENCODING');return b;}
 function publicKey(r){const key=createPublicKey({key:decode(r.spki,44),type:'spki',format:'der'});if(publicIdentity(key).id!==r.id)fail('WITNESS_KEY');return key;}

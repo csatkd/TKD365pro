@@ -33,6 +33,7 @@ export default function Qualification(){
  }
  return <div className="min-h-screen bg-navy-50/30"><TopBar/><main className="max-w-6xl mx-auto p-5 space-y-5">
  <Link href="/super-admin-continuity-center" className="text-sm underline">Retour au centre de continuité</Link>
+ <Link href="/super-admin-industrialization" className="text-sm underline block">Industrialisation et dossier de mise en service G38</Link>
  <h1 className="text-2xl font-bold text-navy-900">Qualification documentaire G37</h1>
  {isLoading?<p>Contrôle des droits…</p>:!isAuthorized?<p role="alert">Accès réservé au Super Administrateur actif.</p>:<>
  <div className="bg-amber-50 border border-amber-200 rounded-xl p-4"><h2 className="font-semibold">Mise en service bloquée</h2><p className="text-sm">Qualification de stockage WORM physique, reprise après sinistre multisite réelle et décision de publication distincte restent requises.</p></div>

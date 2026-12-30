@@ -565,6 +565,17 @@ try{
  save('phase393a-g37-qualification.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG37.tableCount,rlsTables:mG37.rls,audit:'passed',anchorBinding:'passed',independentApproval:'passed',latch:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
  save('phase393a-g37-contract-ledger.json',{revision,...lG37});
  console.log('PHASE393A_G37_PROBES_PASSED');
+ stage='phase393a-g38-candidate';
+ query(fixture('./phase393a-g38-industrialization-candidate.sql'));
+ stage='phase393a-g38-boundary';
+ if(query(fixture('./phase393a-g38-boundary-probes.sql'))!=='PHASE393A_G38_PROBES_PASSED')throw Error('G38 industrialization boundary failed');
+ for(const t of ['phase393a_g38_campaigns','phase393a_g38_segments','phase393a_g38_rechecks','phase393a_g38_campaign_seals','phase393a_g38_witness_requests','phase393a_g38_witness_approvals','phase393a_g38_witness_events','phase393a_g38_evidence','phase393a_g38_dossiers','phase393a_g37_anchors'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G38 synthetic data not rolled back');
+ stage='phase393a-g38-contracts';
+ const mG38=readMetadata(),lG38=criticalLedger(staticContracts,mG37,mG38,catalog);
+ if(mG38.rls!==mG38.tableCount||mG38.tableCount!==mG37.tableCount+9||lG38.critical.remaining!==0||lG38.critical.newlyVisibleColumns!==0)throw Error('G38 contract regression');
+ save('phase393a-g38-industrialization.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG38.tableCount,rlsTables:mG38.rls,segmentedAudit:'passed',witnessLifecycle:'passed',dossierBoundary:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
+ save('phase393a-g38-contract-ledger.json',{revision,...lG38});
+ console.log('PHASE393A_G38_PROBES_PASSED');
 
 
 
