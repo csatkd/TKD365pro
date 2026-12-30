@@ -145,19 +145,20 @@ BEGIN
     RAISE EXCEPTION 'active super-administrator required' USING ERRCODE = '42501';
   END IF;
 
-  SELECT CASE WHEN NULLIF(btrim(t.club_id),'') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-              THEN t.club_id::uuid ELSE NULL END
-    INTO v_club_id
-  FROM public.user_profiles t
-  WHERE t.id = p_user_id AND t.role::text = 'club'
-    AND t.is_active IS TRUE AND COALESCE(t.account_locked,false) IS FALSE
-  FOR UPDATE;
-  IF v_club_id IS NULL OR NOT EXISTS (SELECT 1 FROM public.clubs c WHERE c.id=v_club_id) THEN
-    RAISE EXCEPTION 'target must be an active, unlocked Club account linked to an existing club'
-      USING ERRCODE = '42501';
+  -- Lock an existing target profile to serialize concurrent grant/revoke.
+  PERFORM 1 FROM public.user_profiles WHERE id = p_user_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'target profile not found' USING ERRCODE = '42501';
   END IF;
 
-  IF NOT private.club_finance_permission_active(p_user_id,v_club_id) THEN
+  -- Revoke the currently active grant even if the target was later suspended,
+  -- deactivated, or moved to another club. Never derive revocation from client input.
+  SELECT e.club_id INTO v_club_id
+  FROM private.club_finance_permission_events e
+  WHERE e.user_id = p_user_id
+  ORDER BY e.event_no DESC
+  LIMIT 1;
+  IF v_club_id IS NULL OR NOT private.club_finance_permission_active(p_user_id,v_club_id) THEN
     RAISE EXCEPTION 'permission is not active' USING ERRCODE = '23514';
   END IF;
 
