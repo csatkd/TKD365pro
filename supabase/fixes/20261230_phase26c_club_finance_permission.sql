@@ -39,8 +39,8 @@ BEGIN
 END;
 $;
 REVOKE ALL ON FUNCTION private.enforce_invoice_member_club() FROM PUBLIC, anon, authenticated;
-DROP TRIGGER IF EXISTS trg_phase26c_invoice_member_club_guard ON public.club_subscription_invoices;
-CREATE TRIGGER trg_phase26c_invoice_member_club_guard
+DROP TRIGGER IF EXISTS trg_00_phase26c_invoice_member_club_guard ON public.club_subscription_invoices;
+CREATE TRIGGER trg_00_phase26c_invoice_member_club_guard
   BEFORE INSERT OR UPDATE ON public.club_subscription_invoices
   FOR EACH ROW EXECUTE FUNCTION private.enforce_invoice_member_club();
 
