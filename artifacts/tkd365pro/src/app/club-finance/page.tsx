@@ -471,7 +471,7 @@ export default function ClubFinancePage() {
         </div>}
         {!online ? <p role="status" className="rounded-xl bg-white p-4 text-slate-600">Connexion requise pour consulter et modifier la comptabilité. Aucune écriture financière n’est mise en file hors ligne.</p>
           : !clubId && !loading ? <p role="status" className="rounded-xl bg-white p-4 text-slate-600">Sélectionnez un club autorisé pour consulter son registre.</p>
-          : !snapshot && !loading ? <p role="status" className="rounded-xl bg-white p-4 text-slate-600">Registre indisponible. Actualisez pour réessayer.</p>
+          : snapshot?.key !== dataKey && !loading ? <p role="status" className="rounded-xl bg-white p-4 text-slate-600">Registre indisponible. Actualisez pour réessayer.</p>
           : loading ? (
           <div className="flex items-center justify-center py-24">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500" />

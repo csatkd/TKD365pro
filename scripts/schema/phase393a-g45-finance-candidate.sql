@@ -69,7 +69,7 @@ BEGIN
  IF TG_TABLE_NAME='club_transactions' THEN
   IF NEW.year<>extract(year FROM NEW.transaction_date)::int OR NEW.month<>extract(month FROM NEW.transaction_date)::int OR
    NEW.amount<>trunc(NEW.amount) OR NEW.amount=0 OR (NEW.reversal_of IS NULL AND NEW.amount<0) OR (NEW.reversal_of IS NOT NULL AND NEW.amount>0)
-   OR NOT tkd23_private.g44_finance_member(NEW.club_id,NEW.member_id) THEN RAISE EXCEPTION 'Invalid financial record' USING ERRCODE='22023'; END IF;
+   OR (TG_OP='INSERT' AND NOT tkd23_private.g44_finance_member(NEW.club_id,NEW.member_id)) THEN RAISE EXCEPTION 'Invalid financial record' USING ERRCODE='22023'; END IF;
  ELSE
   IF NEW.allocated_amount<=0 OR NEW.allocated_amount<>trunc(NEW.allocated_amount) THEN RAISE EXCEPTION 'Invalid budget' USING ERRCODE='22023'; END IF;
  END IF;
@@ -100,6 +100,10 @@ CREATE TRIGGER g45_journal_immutable BEFORE UPDATE OR DELETE ON public.phase393a
 -- Direct transaction writes are replaced by explicitly scoped, replay-safe RPCs.
 REVOKE ALL ON public.club_transactions FROM authenticated;
 REVOKE INSERT(id,club_id,year,month,transaction_date,type,category,label,amount,status,member_id,reference,notes,created_by),UPDATE(year,month,transaction_date,type,category,label,amount,status,member_id,reference,notes) ON public.club_transactions FROM authenticated;
+-- An historic entry belongs to the posting club even after the member moves.
+-- The entry contains no current member profile; the membership was validated on insertion.
+DROP POLICY g44_transaction_read ON public.club_transactions;
+CREATE POLICY g45_transaction_read ON public.club_transactions FOR SELECT TO authenticated USING(tkd23_private.g44_finance_scope(club_id));
 GRANT SELECT ON public.club_transactions TO authenticated;
 REVOKE DELETE ON public.club_budgets FROM authenticated;
 DROP POLICY g44_budget_add ON public.club_budgets;

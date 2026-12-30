@@ -36,13 +36,17 @@ BEGIN
  BEGIN DELETE FROM public.club_transactions WHERE id=t1; RAISE EXCEPTION 'G45 physical delete'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  INSERT INTO public.club_budgets(id,club_id,year,month,label,allocated_amount,created_by) VALUES(b1,c1,2025,2,'Synthetic budget',10,a[1]);
  UPDATE public.club_budgets SET allocated_amount=20 WHERE id=b1;
- IF public.g45_finance_archive_budget(c1,b1,'Synthetic archive')<>b1 OR (SELECT archived_at FROM public.club_budgets WHERE id=b1) IS NULL THEN RAISE EXCEPTION 'G45 budget archive'; END IF;
+ IF public.g45_finance_archive_budget(c1,b1,'Synthetic archive')<>b1 THEN RAISE EXCEPTION 'G45 budget archive receipt'; END IF;
+ IF (SELECT archived_at FROM public.club_budgets WHERE id=b1) IS NULL THEN RAISE EXCEPTION 'G45 budget archive persisted'; END IF;
  IF public.g45_finance_archive_budget(c1,b1,'Synthetic archive')<>b1 THEN RAISE EXCEPTION 'G45 budget archive replay'; END IF;
  BEGIN DELETE FROM public.club_budgets WHERE id=b1; RAISE EXCEPTION 'G45 budget delete'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM public.g45_finance_book(pending_id,c1,'2025-01-06','depense','autre','Pending',50,'en_attente',NULL,NULL,NULL);
  BEGIN PERFORM public.g45_finance_close(c1,2025,1); RAISE EXCEPTION 'G45 closed pending'; EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
- IF public.g45_finance_reverse(c1,pending_id,'Pending cancellation')<>pending_id OR (SELECT status FROM public.club_transactions WHERE id=pending_id)<>'annule' THEN RAISE EXCEPTION 'G45 pending cancellation'; END IF;
- IF NOT public.g45_finance_close(c1,2025,1) OR NOT public.g45_finance_close(c1,2025,1) OR (SELECT count(*) FROM public.g45_finance_periods(c1,2025))<>1 THEN RAISE EXCEPTION 'G45 period close'; END IF;
+ IF public.g45_finance_reverse(c1,pending_id,'Pending cancellation')<>pending_id THEN RAISE EXCEPTION 'G45 pending cancellation receipt'; END IF;
+ IF (SELECT status FROM public.club_transactions WHERE id=pending_id)<>'annule' THEN RAISE EXCEPTION 'G45 pending cancellation persisted'; END IF;
+ IF NOT public.g45_finance_close(c1,2025,1) THEN RAISE EXCEPTION 'G45 period close receipt'; END IF;
+ IF NOT public.g45_finance_close(c1,2025,1) THEN RAISE EXCEPTION 'G45 period close replay'; END IF;
+ IF (SELECT count(*) FROM public.g45_finance_periods(c1,2025))<>1 THEN RAISE EXCEPTION 'G45 period close persisted'; END IF;
  BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c1,'2025-01-07','revenu','autre','Closed',10,'confirme',NULL,NULL,NULL); RAISE EXCEPTION 'G45 late posting'; EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
  BEGIN INSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES(c1,2025,1,'Closed',10,a[1]); RAISE EXCEPTION 'G45 closed budget'; EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
  SELECT to_jsonb(t) INTO snap FROM public.club_transactions t WHERE id=t1;
@@ -86,6 +90,11 @@ BEGIN
   PERFORM set_config('fixture.uid',a[i]::text,true);
   IF EXISTS(SELECT 1 FROM public.g45_finance_clubs()) THEN RAISE EXCEPTION 'G45 unauthorized account'; END IF;
  END LOOP;
+ EXECUTE 'RESET ROLE';
+ UPDATE public.club_members SET club_id=c2 WHERE id=m1;
+ PERFORM set_config('fixture.uid',a[1]::text,true);
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ IF NOT EXISTS(SELECT 1 FROM public.club_transactions WHERE id=t1 AND amount=200) THEN RAISE EXCEPTION 'G45 financial history lost after member transfer'; END IF;
  EXECUTE 'RESET ROLE';
  IF (SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE club_id=c1)<>8 OR
   NOT EXISTS(SELECT 1 FROM public.phase393a_g45_finance_periods WHERE club_id=c1 AND income=200 AND expense=0 AND confirmed_count=1) THEN RAISE EXCEPTION 'G45 audit or closure mismatch'; END IF;

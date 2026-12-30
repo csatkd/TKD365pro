@@ -16,6 +16,9 @@ BEGIN
    IF NEW.qr_token IS DISTINCT FROM OLD.qr_token THEN RAISE EXCEPTION 'Revocation cannot change QR' USING ERRCODE='42501'; END IF;
    NEW.revoked_at:=clock_timestamp();
   END IF;
+ ELSE
+  IF NEW.created_by IS DISTINCT FROM OLD.created_by THEN RAISE EXCEPTION 'Badge issuer immutable without renewal' USING ERRCODE='42501'; END IF;
+  NEW.issued_at:=OLD.issued_at; NEW.revoked_at:=OLD.revoked_at;
  END IF;
  NEW.updated_at:=clock_timestamp();
  RETURN NEW;
