@@ -88,3 +88,18 @@ test('G45.04: PostgreSQL multi-club probes cover foreign budget, period and clos
  assert.match(probes,/G45\.04 foreign budget insert/);
  assert.match(probes,/g45_finance_periods\(c1,2025\)/);
 });
+
+test('G45.05: PostgreSQL probes enforce immutable budget ownership and creator',()=>{
+ const probes=read('scripts/schema/phase393a-g45-probes.sql');
+ assert.match(probes,/G45 budget club reassignment/);
+ assert.match(probes,/G45 budget creator reassignment/);
+ assert.match(probes,/G45 budget identity mutated/);
+});
+test('G45.05: league and federation scopes are exact, read-only and isolated',()=>{
+ const probes=read('scripts/schema/phase393a-g45-probes.sql');
+ assert.match(probes,/club_id NOT IN\(c1,c2\)/);
+ assert.match(probes,/club_id NOT IN\(c1,c2,c3\)/);
+ assert.match(probes,/G45 league close/);
+ assert.match(probes,/G45 federation write/);
+ assert.match(probes,/G45 foreign federation finance scope/);
+});
