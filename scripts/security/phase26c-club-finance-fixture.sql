@@ -54,8 +54,28 @@ CREATE POLICY legacy_open ON public.club_transactions FOR ALL TO authenticated U
 CREATE POLICY legacy_open ON public.club_subscription_plans FOR ALL TO authenticated USING(true) WITH CHECK(true);
 CREATE POLICY legacy_open ON public.club_subscription_invoices FOR ALL TO authenticated USING(true) WITH CHECK(true);
 
+-- Anonymous requests must fail at the SQL privilege boundary as well as RLS.
+-- This verifies the anon role is not accidentally granted table or RPC access.
 -- Apply the real Phase 26C migration file inside this disposable cluster.
 \ir ../../supabase/fixes/20261230_phase26c_club_finance_permission.sql
+
+SET ROLE anon;
+DO $
+DECLARE t text;
+BEGIN
+ FOREACH t IN ARRAY ARRAY['club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices'] LOOP
+  BEGIN
+   EXECUTE format('SELECT count(*) FROM public.%I',t);
+   RAISE EXCEPTION 'anonymous SELECT unexpectedly succeeded: %',t;
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+ END LOOP;
+ BEGIN
+  PERFORM public.grant_club_finance_permission(
+   '20000000-0000-0000-0000-000000000004','anonymous attempt');
+  RAISE EXCEPTION 'anonymous grant RPC unexpectedly succeeded';
+ EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+END $;
+RESET ROLE;
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
