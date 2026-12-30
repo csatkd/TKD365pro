@@ -6,6 +6,32 @@ CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA private TO authenticated;
 
+-- Harden the existing shared fill trigger without changing its behavior:
+-- every referenced object is schema-qualified and search_path is empty.
+CREATE OR REPLACE FUNCTION public.ap_fill_club_id()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $fill_club_id$
+BEGIN
+  IF NEW.club_id IS NULL THEN
+    IF TG_TABLE_NAME = 'club_subscription_invoices' THEN
+      IF NEW.member_id IS NOT NULL THEN
+        SELECT m.club_id INTO NEW.club_id
+        FROM public.club_members m WHERE m.id = NEW.member_id;
+      END IF;
+    END IF;
+    IF NEW.club_id IS NULL AND NOT public.is_staff_user() THEN
+      NEW.club_id := public.ap_current_club_id();
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$fill_club_id$;
+REVOKE ALL ON FUNCTION public.ap_fill_club_id() FROM PUBLIC, anon, authenticated;
+
+
 -- An invoice's tenant must agree with its referenced club member. The legacy
 -- fill trigger only fills a NULL club_id; it does not validate a client-supplied
 -- club_id against member_id. Run this guard first (alphabetical trigger order).
