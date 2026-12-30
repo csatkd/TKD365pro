@@ -102,6 +102,7 @@ BEGIN
     EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id<>c4 OR can_write) THEN
   RAISE EXCEPTION 'G45 foreign federation own scope';
  END IF;
+ PERFORM set_config('fixture.uid',a[4]::text,true);
  INSERT INTO public.event_templates(name,discipline) VALUES('Synthetic federal template','kyorugi') RETURNING id INTO template_id;
  UPDATE public.event_templates SET name='Edited synthetic template' WHERE id=template_id;
  IF NOT EXISTS(SELECT 1 FROM public.event_templates WHERE id=template_id AND federation_id=f AND created_by=a[4]) THEN RAISE EXCEPTION 'G45 federal template'; END IF;
