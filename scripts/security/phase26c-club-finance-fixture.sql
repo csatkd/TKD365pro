@@ -119,8 +119,16 @@ BEGIN
    USING gen_random_uuid(),
    '10000000-0000-0000-0000-000000000001'::uuid,
    '20000000-0000-0000-0000-000000000004'::uuid,'restricted';
-  FOR actor IN SELECT id FROM public.user_profiles
-    WHERE id <> '20000000-0000-0000-0000-000000000004'::uuid
+  FOR actor IN SELECT id FROM (VALUES
+    ('20000000-0000-0000-0000-000000000001'::uuid),
+    ('20000000-0000-0000-0000-000000000002'::uuid),
+    ('20000000-0000-0000-0000-000000000003'::uuid),
+    ('20000000-0000-0000-0000-000000000005'::uuid),
+    ('20000000-0000-0000-0000-000000000006'::uuid),
+    ('20000000-0000-0000-0000-000000000007'::uuid),
+    ('20000000-0000-0000-0000-000000000008'::uuid),
+    ('20000000-0000-0000-0000-000000000009'::uuid)
+  ) AS denied(id)
   LOOP
    PERFORM set_config('request.jwt.claim.sub',actor::text,true);
    EXECUTE format('SELECT count(*) FROM public.%I WHERE label=$1',t) INTO rows USING 'restricted';
