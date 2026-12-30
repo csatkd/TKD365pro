@@ -86,6 +86,48 @@ RESET ROLE;
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 SELECT public.grant_club_finance_permission('20000000-0000-0000-0000-000000000004','approved financial staff');
+-- RPC negative cases: only an active, unlocked super-admin may grant/revoke.
+DO $rpc_grant_negative_cases$
+BEGIN
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000001','self grant');
+    RAISE EXCEPTION 'self grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL; END;
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000004','duplicate grant');
+    RAISE EXCEPTION 'duplicate grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '23505' THEN NULL; END;
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000009','unknown role target');
+    RAISE EXCEPTION 'unknown-role target grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000007','inactive target');
+    RAISE EXCEPTION 'inactive target grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000008','locked target');
+    RAISE EXCEPTION 'locked target grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  UPDATE public.user_profiles SET is_active=false
+    WHERE id='20000000-0000-0000-0000-000000000001';
+  BEGIN
+    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000005','inactive actor');
+    RAISE EXCEPTION 'inactive super-admin grant unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  UPDATE public.user_profiles SET is_active=true, account_locked=true
+    WHERE id='20000000-0000-0000-0000-000000000001';
+  BEGIN
+    PERFORM public.revoke_club_finance_permission('20000000-0000-0000-0000-000000000004','locked actor');
+    RAISE EXCEPTION 'locked super-admin revoke unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  UPDATE public.user_profiles SET account_locked=false
+    WHERE id='20000000-0000-0000-0000-000000000001';
+  BEGIN
+    PERFORM public.revoke_club_finance_permission('99999999-0000-0000-0000-000000000099','missing target');
+    RAISE EXCEPTION 'missing target revoke unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+END $rpc_grant_negative_cases$;
 DO $$
 DECLARE actor uuid; allowed boolean; t text; n integer; rows integer;
 BEGIN
