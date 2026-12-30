@@ -14,7 +14,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $phase26c$
 DECLARE
   v_member_club_id uuid;
 BEGIN
@@ -37,7 +37,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$phase26c$;
 REVOKE ALL ON FUNCTION private.enforce_invoice_member_club() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_00_phase26c_invoice_member_club_guard ON public.club_subscription_invoices;
 CREATE TRIGGER trg_00_phase26c_invoice_member_club_guard
