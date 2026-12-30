@@ -49,6 +49,7 @@ INSERT INTO public.club_subscription_plans
 GRANT USAGE ON SCHEMA public,auth TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.club_budgets,public.club_transactions,
  public.club_subscription_plans,public.club_subscription_invoices TO authenticated;
+GRANT UPDATE (club_id) ON public.club_members TO authenticated;
 -- Seed a legacy permissive policy on each table: migration must remove every
 -- permissive policy, not merely add a restrictive one beside it.
 ALTER TABLE public.club_budgets ENABLE ROW LEVEL SECURITY;
