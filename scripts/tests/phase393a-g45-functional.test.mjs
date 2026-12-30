@@ -23,6 +23,10 @@ test('finance fail closed on scope changes, offline, stale data or mismatched re
  assert.match(page,/Aucune écriture financière n’est mise en file hors ligne/);
  assert.doesNotMatch(page,/localStorage|sessionStorage|indexedDB/);
 });
+test('pending booking is narrowed before actor and club dereference',()=>{
+ assert.match(page,/if \(unresolved && unresolved\.actor === user\.id && unresolved\.club === clubId/);
+ assert.doesNotMatch(page,/if \(unresolved\?\.actor === user\.id && unresolved\.club === clubId/);
+});
 test('booking uses stable operation ID, verifies reply, and exact replay is server guarded',()=>{
  assert.match(page,/p_id: id, p_club: clubId/);
  assert.match(page,/data !== id/);
