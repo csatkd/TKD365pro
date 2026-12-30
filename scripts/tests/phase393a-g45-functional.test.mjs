@@ -117,6 +117,7 @@ test('G45.06: failed caller transaction rolls back both finance row and audit ev
  assert.match(probes,/G45 rollback sentinel/);
  assert.match(probes,/G45 transaction and audit were not rolled back atomically/);
  assert.match(probes,/phase393a_g45_finance_journal/);
+ assert.match(probes,/RESET ROLE';[\\s\\S]*?count\\(\\*\\) INTO audit_before[\\s\\S]*?SET LOCAL ROLE authenticated/);
 });
 test('G45.06: finance mutations serialize by club and audit through transactional triggers',()=>{
  assert.match(finance,/pg_advisory_xact_lock/);
