@@ -1,0 +1,78 @@
+{
+  "schema": "tkd365.g41.github-observation.v1",
+  "repository": "csatkd/TKD365pro",
+  "observed_at": "2026-12-30T12:13:53Z",
+  "pr": {
+    "number": 37,
+    "head_ref": "security/phase-23-registration-documents",
+    "head_sha": "06c036e26b866d4ce2d8e12cce62200dee883c84",
+    "base_ref": "main",
+    "base_sha": "2dbb4daee52e62735865dc7bd19d1ce4eaacf8da",
+    "state": "open",
+    "merged": false,
+    "mergeable": false,
+    "mergeable_state": "unknown"
+  },
+  "run": {
+    "id": "52724773058",
+    "attempt": "1",
+    "event": "push",
+    "head_sha": "06c036e26b866d4ce2d8e12cce62200dee883c84",
+    "workflow_path": ".github/workflows/tkd365-quality.yml",
+    "status": "completed",
+    "conclusion": "success",
+    "completed_at": "2026-12-30T09:55:30.945Z"
+  },
+  "jobs": [
+    {
+      "id": "163179208567",
+      "name": "Régression synthétique (Node)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": "163179208955",
+      "name": "Recette structurelle métier ciblée (sans publication)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": "163179209060",
+      "name": "Recette automatisée complète (sans publication)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": "163181996997",
+      "name": "G39/G40/G41 — dossier de réception provisoire",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "18230390587",
+      "name": "tkd365-quality-quick",
+      "digest": "sha256:d3523a0ff12ea465ccb85c086fb1723922b478ddbf12b054d04613d0a79c4f4b",
+      "expired": false
+    },
+    {
+      "id": "18229548371",
+      "name": "tkd365-g39-g40-g41-reception",
+      "digest": "sha256:b901bdcff13c19edfd40d1c93e7b100b921175167b6d974037824b5dc023b6fa",
+      "expired": false
+    },
+    {
+      "id": "18229333206",
+      "name": "tkd365-business-schema",
+      "digest": "sha256:30a27d9b6a1738d9125da183f80fbed7e4bbc33b2de17d9d20c61a121916f0da",
+      "expired": false
+    },
+    {
+      "id": "18229004846",
+      "name": "tkd365-quality-full",
+      "digest": "sha256:4a23277d9a8eb05319c85e809a04a3fad1bacad81caad67aa725cf3ed665b056",
+      "expired": false
+    }
+  ]
+}

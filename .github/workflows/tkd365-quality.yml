@@ -32,6 +32,8 @@ jobs:
           node-version: '24'
       - name: Régression G42 des archives (ZIP synthétiques, hors réseau)
         run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g42-archive-recheck.test.mjs
+      - name: Régression G43 de la réception progressive (preuves synthétiques, hors réseau)
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g43-intake.test.mjs
       - name: Tests hors ligne
         run: node scripts/quality/run-quality.mjs quick
       - name: Résumé et rapport
@@ -210,7 +212,16 @@ jobs:
           G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
           G40_FULL_RESULT: ${{ needs.complete-quality.result }}
         run: node scripts/release/g41-instruction.mjs collect
-      - name: Résumé provisoire G39/G40/G41
+      - name: G43 — inventaire provisoire des sept domaines (aucune preuve privée)
+        if: always()
+        env:
+          G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
+          G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
+          G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+        run: |
+          mkdir -p quality-results/reception
+          node --import=./scripts/quality/guard-local-network.mjs scripts/release/g43-intake.mjs collect > quality-results/reception/g43-collect.json
+      - name: Résumé provisoire G39/G40/G41/G43
         if: always()
         shell: bash
         run: |
@@ -223,6 +234,11 @@ jobs:
             cat quality-results/reception/g40-collected.md >> "$GITHUB_STEP_SUMMARY"
           else
             echo "NO-GO : provenance CI G40 indisponible." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -s quality-results/reception/g43-collect.json ]; then
+            echo "G43 : inventaire provisoire, aucune attestation indépendante reçue par la CI." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : inventaire G43 indisponible." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -f quality-results/reception/g41-collect.md ]; then
             cat quality-results/reception/g41-collect.md >> "$GITHUB_STEP_SUMMARY"
