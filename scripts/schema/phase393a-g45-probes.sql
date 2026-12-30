@@ -97,7 +97,11 @@ BEGIN
     EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id NOT IN(c1,c2,c3)) THEN RAISE EXCEPTION 'G45 federation scope'; END IF;
  BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c1,'2025-01-04','revenu','autre','Federation',2,'confirme',NULL,NULL,NULL); RAISE EXCEPTION 'G45 federation write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('fixture.uid',a[7]::text,true);
- IF EXISTS(SELECT 1 FROM public.g45_finance_clubs()) THEN RAISE EXCEPTION 'G45 foreign federation finance scope'; END IF;
+ IF (SELECT count(*) FROM public.g45_finance_clubs())<>1 OR
+    NOT EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id=c4 AND NOT can_write) OR
+    EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id<>c4 OR can_write) THEN
+  RAISE EXCEPTION 'G45 foreign federation own scope';
+ END IF;
  INSERT INTO public.event_templates(name,discipline) VALUES('Synthetic federal template','kyorugi') RETURNING id INTO template_id;
  UPDATE public.event_templates SET name='Edited synthetic template' WHERE id=template_id;
  IF NOT EXISTS(SELECT 1 FROM public.event_templates WHERE id=template_id AND federation_id=f AND created_by=a[4]) THEN RAISE EXCEPTION 'G45 federal template'; END IF;
