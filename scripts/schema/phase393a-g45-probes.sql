@@ -5,7 +5,7 @@ DECLARE f uuid:=gen_random_uuid(); foreign_f uuid:=gen_random_uuid(); l uuid:=ge
  m1 uuid:=gen_random_uuid(); m2 uuid:=gen_random_uuid(); n integer;
  a uuid[]:=ARRAY(SELECT gen_random_uuid() FROM generate_series(1,9));
  b1 uuid:=gen_random_uuid(); t1 uuid:=gen_random_uuid(); pending_id uuid:=gen_random_uuid(); bid uuid; uid uuid;
- rev uuid; token uuid:=gen_random_uuid(); other_token uuid:=gen_random_uuid(); template_id uuid; ans jsonb; snap jsonb;
+ rev uuid; rollback_id uuid:=gen_random_uuid(); token uuid:=gen_random_uuid(); other_token uuid:=gen_random_uuid(); template_id uuid; ans jsonb; snap jsonb;
 BEGIN
  INSERT INTO public.federations(id,name) VALUES(f,'G45 synthetic F'),(foreign_f,'G45 synthetic other F');
  INSERT INTO public.ligues(id,name,code,status,federation_id) VALUES
@@ -29,6 +29,19 @@ BEGIN
  IF public.g45_finance_book(t1,c1,'2025-01-04','cotisation','cotisations','Synthetic membership',200,'confirme',NULL,NULL,m1)<>t1 THEN RAISE EXCEPTION 'G45 book'; END IF;
  IF public.g45_finance_book(t1,c1,'2025-01-04','cotisation','cotisations','Synthetic membership',200,'confirme',NULL,NULL,m1)<>t1 OR (SELECT count(*) FROM public.club_transactions)<>1 THEN RAISE EXCEPTION 'G45 idempotency'; END IF;
  BEGIN PERFORM public.g45_finance_book(t1,c1,'2025-01-04','cotisation','cotisations','Synthetic membership',201,'confirme',NULL,NULL,m1); RAISE EXCEPTION 'G45 changed replay'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ -- A successful write and its audit row must roll back together if the caller's transaction aborts.
+ SELECT count(*) INTO n FROM public.club_transactions;
+ SELECT count(*) INTO i FROM public.phase393a_g45_finance_journal;
+ BEGIN
+  PERFORM public.g45_finance_book(rollback_id,c1,'2025-01-08','revenu','autre','Rollback sentinel',37,'confirme',NULL,NULL,NULL);
+  RAISE EXCEPTION 'G45 rollback sentinel';
+ EXCEPTION WHEN raise_exception THEN NULL;
+ END;
+ IF EXISTS(SELECT 1 FROM public.club_transactions WHERE id=rollback_id) OR
+    (SELECT count(*) FROM public.club_transactions)<>n OR
+    (SELECT count(*) FROM public.phase393a_g45_finance_journal)<>i THEN
+  RAISE EXCEPTION 'G45 transaction and audit were not rolled back atomically';
+ END IF;
  BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c2,'2025-01-04','cotisation','cotisations','Foreign',200,'confirme',NULL,NULL,NULL); RAISE EXCEPTION 'G45 club spoof'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c1,'2025-01-04','cotisation','cotisations','Foreign minor',200,'confirme',NULL,NULL,m2); RAISE EXCEPTION 'G45 minor spoof'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO public.club_transactions(club_id,year,month,transaction_date,type,label,amount,created_by) VALUES(c1,2025,1,'2025-01-05','revenu','Bypass',2,a[1]); RAISE EXCEPTION 'G45 direct create'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
