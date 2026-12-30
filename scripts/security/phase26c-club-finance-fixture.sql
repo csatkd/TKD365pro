@@ -338,15 +338,28 @@ BEGIN
   BEGIN
     DELETE FROM public.club_members
     WHERE id='70000000-0000-0000-0000-000000000001';
-    RAISE EXCEPTION 'member with invoices was unexpectedly deleted';
+    -- Use a distinct SQLSTATE so this assertion cannot be mistaken for the
+    -- integrity trigger's expected 23514 rejection.
+    RAISE EXCEPTION 'member with invoices was unexpectedly deleted'
+      USING ERRCODE = 'P0001';
   EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+END $member_delete_guard$;
+RESET ROLE;
+
+-- Verify the invoice as fixture owner: the authenticated Club user has no
+-- finance permission, so RLS correctly hides the invoice from that identity.
+DO $member_delete_owner_check$
+BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.club_subscription_invoices
     WHERE label='invoice-same-club'
       AND member_id='70000000-0000-0000-0000-000000000001') THEN
     RAISE EXCEPTION 'invoice was lost after denied member deletion';
   END IF;
-END $member_delete_guard$;
-RESET ROLE;
+  IF NOT EXISTS (SELECT 1 FROM public.club_members
+    WHERE id='70000000-0000-0000-0000-000000000001') THEN
+    RAISE EXCEPTION 'member was deleted despite linked invoice';
+  END IF;
+END $member_delete_owner_check$;
 
 -- The preceding CRUD matrix runs as authenticated; restore the fixture owner
 -- for this trigger-specific check, then re-enter authenticated for the RPC.
