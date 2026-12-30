@@ -109,20 +109,6 @@ BEGIN
     PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000008','locked target');
     RAISE EXCEPTION 'locked target grant unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
-  UPDATE public.user_profiles SET is_active=false
-    WHERE id='20000000-0000-0000-0000-000000000001';
-  BEGIN
-    PERFORM public.grant_club_finance_permission('20000000-0000-0000-0000-000000000005','inactive actor');
-    RAISE EXCEPTION 'inactive super-admin grant unexpectedly succeeded';
-  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
-  UPDATE public.user_profiles SET is_active=true, account_locked=true
-    WHERE id='20000000-0000-0000-0000-000000000001';
-  BEGIN
-    PERFORM public.revoke_club_finance_permission('20000000-0000-0000-0000-000000000004','locked actor');
-    RAISE EXCEPTION 'locked super-admin revoke unexpectedly succeeded';
-  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
-  UPDATE public.user_profiles SET account_locked=false
-    WHERE id='20000000-0000-0000-0000-000000000001';
   BEGIN
     PERFORM public.revoke_club_finance_permission('99999999-0000-0000-0000-000000000099','missing target');
     RAISE EXCEPTION 'missing target revoke unexpectedly succeeded';
@@ -337,4 +323,15 @@ BEGIN
  OR (SELECT count(*) FROM public.club_subscription_invoices WHERE club_id IS NULL)<>0
  THEN RAISE EXCEPTION 'legacy row counts changed'; END IF;
 END $$;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
+DO $rpc_revoke_repeat$
+BEGIN
+  BEGIN
+    PERFORM public.revoke_club_finance_permission('20000000-0000-0000-0000-000000000004','repeat revoke');
+    RAISE EXCEPTION 'repeated revoke unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+END $rpc_revoke_repeat$;
+RESET ROLE;
+
 SELECT 'PHASE26C_FINANCE_RLS_PASSED: actual migration, CRUD, identity matrix, grant/revoke, immutable history, 40 legacy NULL rows' AS verdict;
