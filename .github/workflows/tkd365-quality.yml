@@ -1,6 +1,11 @@
 name: TKD365 Pro — Qualité logicielle
 
 on:
+  # PR checks are not scheduled while the PR conflicts with main. This trigger
+  # runs only isolated quality on the dedicated candidate branch; never deploy.
+  push:
+    branches:
+      - security/phase-23-registration-documents
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -9,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tkd365-quality-${{ github.event.pull_request.number || github.ref }}
+  group: tkd365-quality-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -36,6 +41,11 @@ jobs:
           else
             echo "Rapport indisponible : vérification non confirmée." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Provenance G40 du job quick
+        if: always()
+        env:
+          G40_JOB_STATUS: ${{ job.status }}
+        run: node scripts/release/g40-counter-reception.mjs stamp quick
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -46,7 +56,6 @@ jobs:
 
   business-schema-quality:
     name: Recette structurelle métier ciblée (sans publication)
-    needs: synthetic-regression
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -72,6 +81,11 @@ jobs:
           fi
       - name: Reconstruction métier dans un cluster PostgreSQL jetable
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
+      - name: Provenance G40 du job business
+        if: always()
+        env:
+          G40_JOB_STATUS: ${{ job.status }}
+        run: node scripts/release/g40-counter-reception.mjs stamp business
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -98,12 +112,12 @@ jobs:
             quality-results/full/phase391-*.json
             quality-results/full/phase392-*.json
             quality-results/full/phase393a-*.json
+            quality-results/full/g40-ci-job.json
           if-no-files-found: warn
           retention-days: 14
 
   complete-quality:
     name: Recette automatisée complète (sans publication)
-    needs: synthetic-regression
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -136,6 +150,11 @@ jobs:
           else
             echo "Rapport indisponible : qualité complète non confirmée." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Provenance G40 du job full
+        if: always()
+        env:
+          G40_JOB_STATUS: ${{ job.status }}
+        run: node scripts/release/g40-counter-reception.mjs stamp full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -145,7 +164,7 @@ jobs:
           retention-days: 14
 
   documentary-reception:
-    name: G39 — procès-verbal technique provisoire
+    name: G39/G40 — procès-verbal contradictoire provisoire
     needs: [synthetic-regression, business-schema-quality, complete-quality]
     if: always()
     runs-on: ubuntu-24.04
@@ -175,7 +194,14 @@ jobs:
           path: quality-results/business
       - name: Contrôle des preuves collectées sans autorisation de publication
         run: node scripts/release/g39-reception.mjs collect
-      - name: Résumé provisoire G39
+      - name: Vérifier l'exécution commune et les résultats indépendants des jobs G40
+        if: always()
+        env:
+          G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
+          G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
+          G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+        run: node scripts/release/g40-counter-reception.mjs collect
+      - name: Résumé provisoire G39/G40
         if: always()
         shell: bash
         run: |
@@ -184,10 +210,15 @@ jobs:
           else
             echo "NO-GO : preuves de réception indisponibles." >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f quality-results/reception/g40-collected.md ]; then
+            cat quality-results/reception/g40-collected.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : provenance CI G40 indisponible." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tkd365-g39-reception
+          name: tkd365-g39-g40-reception
           path: quality-results/reception/
           if-no-files-found: warn
           retention-days: 14
