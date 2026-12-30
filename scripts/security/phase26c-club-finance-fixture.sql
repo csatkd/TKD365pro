@@ -34,8 +34,14 @@ CREATE TABLE public.club_budgets(id uuid PRIMARY KEY,club_id uuid,created_by uui
 CREATE TABLE public.club_transactions(LIKE public.club_budgets INCLUDING ALL);
 CREATE TABLE public.club_subscription_plans(LIKE public.club_budgets INCLUDING ALL);
 CREATE TABLE public.club_subscription_invoices(
- id uuid PRIMARY KEY,club_id uuid,created_by uuid,label text,member_id uuid REFERENCES public.club_members(id)
+ id uuid PRIMARY KEY,club_id uuid,created_by uuid,label text,
+ member_id uuid REFERENCES public.club_members(id),
+ plan_id uuid REFERENCES public.club_subscription_plans(id) ON DELETE CASCADE
 );
+INSERT INTO public.club_subscription_plans(id,club_id,created_by,label)
+VALUES('50000000-0000-0000-0000-000000000100',
+ '10000000-0000-0000-0000-000000000001',
+ '20000000-0000-0000-0000-000000000001','plan-with-history');
 INSERT INTO public.club_budgets
  SELECT ('30000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,NULL,
         '20000000-0000-0000-0000-000000000007'::uuid,'legacy budget '||n FROM generate_series(1,10) n;
@@ -295,6 +301,27 @@ END $phase26c_acl$;
 
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
 -- an RLS policy test on club_members; authenticated must not gain member UPDATE.
+-- Verify that a plan referenced by an invoice cannot cascade-delete
+-- historical invoice data. The plan row is intentionally retained.
+INSERT INTO public.club_subscription_invoices(id,club_id,created_by,label,plan_id)
+VALUES(gen_random_uuid(),'10000000-0000-0000-0000-000000000001',
+ '20000000-0000-0000-0000-000000000001','invoice-plan-linked',
+ '50000000-0000-0000-0000-000000000100');
+DO $plan_delete_guard$
+BEGIN
+  BEGIN
+    DELETE FROM public.club_subscription_plans
+    WHERE id='50000000-0000-0000-0000-000000000100';
+    RAISE EXCEPTION 'plan with invoices was unexpectedly deleted';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+  IF NOT EXISTS (SELECT 1 FROM public.club_subscription_invoices
+    WHERE label='invoice-plan-linked'
+      AND plan_id='50000000-0000-0000-0000-000000000100') THEN
+    RAISE EXCEPTION 'invoice was lost after denied plan deletion';
+  END IF;
+END $plan_delete_guard$;
+DELETE FROM public.club_subscription_invoices WHERE label='invoice-plan-linked';
+
 -- A same-club Club account without finance permission must not be able to
 -- cascade-delete invoices by deleting their member row.
 RESET ROLE;
