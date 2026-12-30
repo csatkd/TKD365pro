@@ -187,6 +187,19 @@ BEGIN
  VALUES(gen_random_uuid(),'10000000-0000-0000-0000-000000000001',
    '20000000-0000-0000-0000-000000000004','invoice-same-club',
    '70000000-0000-0000-0000-000000000001');
+ INSERT INTO public.club_subscription_invoices(id,club_id,created_by,label,member_id)
+ VALUES(gen_random_uuid(),NULL,'20000000-0000-0000-0000-000000000004',
+   'invoice-derived-club','70000000-0000-0000-0000-000000000001');
+ IF NOT EXISTS (SELECT 1 FROM public.club_subscription_invoices
+   WHERE label='invoice-derived-club'
+     AND club_id='10000000-0000-0000-0000-000000000001') THEN
+  RAISE EXCEPTION 'invoice club_id was not derived from member';
+ END IF;
+ BEGIN
+  UPDATE public.club_subscription_invoices SET member_id='70000000-0000-0000-0000-000000000002'
+  WHERE label='invoice-same-club';
+  RAISE EXCEPTION 'cross-club invoice/member update unexpectedly succeeded';
+ EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
  BEGIN
   INSERT INTO public.club_subscription_invoices(id,club_id,created_by,label,member_id)
   VALUES(gen_random_uuid(),'10000000-0000-0000-0000-000000000001',
@@ -194,7 +207,7 @@ BEGIN
     '70000000-0000-0000-0000-000000000002');
   RAISE EXCEPTION 'cross-club invoice/member association unexpectedly succeeded';
  EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
- DELETE FROM public.club_subscription_invoices WHERE label='invoice-same-club';
+ DELETE FROM public.club_subscription_invoices WHERE label IN ('invoice-same-club','invoice-derived-club');
  -- Verify the migration removed the permissive policy from all four tables.
  IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public'
    AND tablename IN ('club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices')
