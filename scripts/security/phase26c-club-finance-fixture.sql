@@ -68,7 +68,10 @@ CREATE POLICY legacy_open ON public.club_subscription_invoices FOR ALL TO authen
 
 -- Model the existing same-club member DELETE path for a non-finance Club user.
 ALTER TABLE public.club_members ENABLE ROW LEVEL SECURITY;
-GRANT DELETE ON public.club_members TO authenticated;
+GRANT SELECT, DELETE ON public.club_members TO authenticated;
+CREATE POLICY fixture_member_select_scoped ON public.club_members
+  FOR SELECT TO authenticated
+  USING (club_id='10000000-0000-0000-0000-000000000001');
 CREATE POLICY fixture_member_delete_scoped ON public.club_members
   FOR DELETE TO authenticated
   USING (club_id='10000000-0000-0000-0000-000000000001');
