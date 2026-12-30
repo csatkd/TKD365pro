@@ -101,5 +101,6 @@ test('G45.05: league and federation scopes are exact, read-only and isolated',()
  assert.match(probes,/club_id NOT IN\(c1,c2,c3\)/);
  assert.match(probes,/G45 league close/);
  assert.match(probes,/G45 federation write/);
- assert.match(probes,/G45 foreign federation finance scope/);
+ assert.match(probes,/G45 foreign federation own scope/);
+ assert.match(probes,/club_id=c4 AND NOT can_write/);
 });
