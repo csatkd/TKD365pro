@@ -85,6 +85,8 @@ interface Registration {
   fee_amount: number;
   notes: string;
   created_at: string;
+  submitted_by_user_id?: string | null;
+  admin_approval_status?: string | null;
 }
 
 interface Competition {
@@ -113,7 +115,8 @@ const GENDER_OPTIONS = [{ value: 'H', label: 'Homme' }, { value: 'F', label: 'Fe
 
 export default function AthleteRegistrationPage() {
   const supabase = createClient();
-  const { user, profile } = useAuth();
+  const { user, profile, isSuperAdmin } = useAuth();
+  const canManageEntries = profile?.isActive === true && (isSuperAdmin || profile.role === 'federation' || profile.role === 'ligue');
   const { toasts, addToast, removeToast } = useToast();
   const { isAuthorized, isLoading } = useClubGuard(['federation', 'ligue', 'club', 'coach']);
 
@@ -149,6 +152,7 @@ export default function AthleteRegistrationPage() {
           weight_category,
           entry_status,
           admin_approval_status,
+          submitted_by_user_id,
           payment_status,
           medical_cert_url,
           medical_cert_status,
@@ -208,6 +212,8 @@ export default function AthleteRegistrationPage() {
             fee_amount: Number(row.fee_amount ?? row.entry_fee ?? 0),
             notes: row.notes || '',
             created_at: row.created_at,
+            submitted_by_user_id: row.submitted_by_user_id || null,
+            admin_approval_status: row.admin_approval_status || 'pending',
           };
         }) as Registration[]);
       }
@@ -374,7 +380,7 @@ export default function AthleteRegistrationPage() {
     const isNew = !editingReg.id;
     let result;
     if (editingReg.id) {
-      result = await supabase.from('athlete_competition_entries').update({
+      const editableFields = {
         competition_id: competitionId,
         competition_name: competition?.name || editingReg.competition_name || '',
         competition_type: competitionType,
@@ -384,17 +390,23 @@ export default function AthleteRegistrationPage() {
         category: categoryName,
         category_name: categoryName,
         weight_category: categoryName,
+        medical_cert_url: certUrl,
+        medical_cert_expiry: certExpiry,
+        notes: editingReg.notes || '',
+      };
+      const staffFields = {
+        ...editableFields,
         entry_status: registrationStatus,
         admin_approval_status: approvalStatus,
         medical_cert_valid: certValid,
-        medical_cert_url: certUrl,
-        medical_cert_expiry: certExpiry,
         medical_cert_status: certUrl ? (certValid ? 'verified' : 'submitted') : 'not_required',
         payment_status: dbPaymentStatus,
         fee_amount: feeAmount,
         entry_fee: feeAmount,
-        notes: editingReg.notes || '',
-      }).eq('id', editingReg.id);
+      };
+      result = await supabase.from('athlete_competition_entries')
+        .update(canManageEntries ? staffFields : editableFields)
+        .eq('id', editingReg.id);
     } else {
       result = await supabase.from('athlete_competition_entries').insert({
         athlete_id: editingReg.athlete_id,
@@ -450,6 +462,7 @@ export default function AthleteRegistrationPage() {
   };
 
   const updateStatus = async (id: string, status: RegistrationStatus) => {
+    if (!canManageEntries) { addToast({ type: 'error', message: 'Action réservée au staff actif.' }); return; }
     const approvalStatus = status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'pending';
     const { error } = await supabase
       .from('athlete_competition_entries')
@@ -465,6 +478,9 @@ export default function AthleteRegistrationPage() {
   };
 
   const deleteReg = async (id: string) => {
+    const entry = registrations.find((item) => item.id === id);
+    const canDelete = canManageEntries || (!!user?.id && !!entry && entry.submitted_by_user_id === user.id && entry.registration_status === 'pending' && (entry.admin_approval_status || 'pending') === 'pending');
+    if (!canDelete) { addToast({ type: 'error', message: 'Seul le déposant peut supprimer une inscription encore en attente, ou le staff actif.' }); return; }
     const { error } = await supabase.from('athlete_competition_entries').delete().eq('id', id);
     if (error) addToast({ type: 'error', message: error.message });
     else { addToast({ type: 'success', message: 'Inscription supprimée' }); fetchData(); }
@@ -643,38 +659,26 @@ export default function AthleteRegistrationPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1">
-                          {reg.registration_status === 'pending' && (
+                          {canManageEntries && reg.registration_status === 'pending' && (
                             <>
-                              <button
-                                onClick={() => updateStatus(reg.id, 'approved')}
-                                title="Approuver"
-                                className="p-2 rounded-lg bg-green-50 text-green-600 hover:bg-green-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center"
-                              >
+                              <button onClick={() => updateStatus(reg.id, 'approved')} title="Approuver" className="p-2 rounded-lg bg-green-50 text-green-600 hover:bg-green-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center">
                                 <CheckCircle2 size={14} />
                               </button>
-                              <button
-                                onClick={() => updateStatus(reg.id, 'rejected')}
-                                title="Rejeter"
-                                className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center"
-                              >
+                              <button onClick={() => updateStatus(reg.id, 'rejected')} title="Rejeter" className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center">
                                 <X size={14} />
                               </button>
                             </>
                           )}
-                          <button
-                            onClick={() => { setEditingReg(reg); setFormErrors({}); setMedicalCertFile(null); setShowModal(true); }}
-                            title="Modifier"
-                            className="p-2 rounded-lg bg-navy-50 text-navy-600 hover:bg-navy-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center"
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            onClick={() => deleteReg(reg.id)}
-                            title="Supprimer"
-                            className="p-2 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          {(canManageEntries || (!!user?.id && reg.submitted_by_user_id === user.id && reg.registration_status === 'pending' && (reg.admin_approval_status || 'pending') === 'pending')) && (
+                            <>
+                              <button onClick={() => { setEditingReg(reg); setFormErrors({}); setMedicalCertFile(null); setShowModal(true); }} title="Modifier" className="p-2 rounded-lg bg-navy-50 text-navy-600 hover:bg-navy-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center">
+                                <Pencil size={14} />
+                              </button>
+                              <button onClick={() => deleteReg(reg.id)} title="Supprimer" className="p-2 rounded-lg bg-red-50 text-red-500 hover:bg-red-100 transition-all min-w-[36px] min-h-[36px] flex items-center justify-center">
+                                <Trash2 size={14} />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -853,6 +857,8 @@ export default function AthleteRegistrationPage() {
                 </div>
               </div>
 
+              {canManageEntries && (
+                <>
               {/* Status & Payment */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -895,6 +901,9 @@ export default function AthleteRegistrationPage() {
                 />
                 {formErrors.fee_amount && <p className="text-xs text-red-600 mt-1 flex items-center gap-1"><AlertCircle size={11} />{formErrors.fee_amount}</p>}
               </div>
+
+                </>
+              )}
 
               {/* Medical Cert — replaced checkbox with file upload + expiry */}
               <div className="space-y-3 p-3 rounded-xl bg-navy-50 border border-navy-100">

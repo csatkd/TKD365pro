@@ -112,7 +112,7 @@ function calcAge(birthDate: string | null): number | null {
 export default function StaffEventRegistrationPage() {
   const supabase = createClient();
   const { user, profile } = useAuth();
-  const { isAuthorized, isLoading: guardLoading } = useStaffGuard();
+  const { isAuthorized, isLoading: guardLoading } = useStaffGuard(['federation', 'ligue']);
 
   const [activeTab, setActiveTab] = useState<TabKey>('register');
   const [competitions, setCompetitions] = useState<Competition[]>([]);
