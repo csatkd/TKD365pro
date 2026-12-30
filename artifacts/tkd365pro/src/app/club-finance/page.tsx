@@ -170,10 +170,16 @@ export default function ClubFinancePage() {
         return;
       }
       setFinancePermissionLoading(true);
-      const { data, error } = await supabase.rpc('has_own_club_finance_permission');
-      if (!active) return;
-      setHasFinancePermission(!error && data === true);
-      setFinancePermissionLoading(false);
+      try {
+        const { data, error } = await supabase.rpc('has_own_club_finance_permission');
+        if (!active) return;
+        setHasFinancePermission(!error && data === true);
+      } catch {
+        // Fail closed if the permission check rejects (for example, a network error).
+        if (active) setHasFinancePermission(false);
+      } finally {
+        if (active) setFinancePermissionLoading(false);
+      }
     };
     void checkFinancePermission();
     return () => { active = false; };
