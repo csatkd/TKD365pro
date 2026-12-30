@@ -207,6 +207,18 @@ BEGIN
     '70000000-0000-0000-0000-000000000002');
   RAISE EXCEPTION 'cross-club invoice/member association unexpectedly succeeded';
  EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+
+ -- Existing invoices prevent a later member reassignment to another club.
+ BEGIN
+  UPDATE public.club_members SET club_id='10000000-0000-0000-0000-000000000002'
+  WHERE id='70000000-0000-0000-0000-000000000001';
+  RAISE EXCEPTION 'member with invoices was unexpectedly reassigned across clubs';
+ EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+ IF NOT EXISTS (SELECT 1 FROM public.club_members
+   WHERE id='70000000-0000-0000-0000-000000000001'
+     AND club_id='10000000-0000-0000-0000-000000000001') THEN
+  RAISE EXCEPTION 'member club changed despite linked invoices';
+ END IF;
  DELETE FROM public.club_subscription_invoices WHERE label IN ('invoice-same-club','invoice-derived-club');
  -- Verify the migration removed the permissive policy from all four tables.
  IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public'
@@ -220,6 +232,33 @@ BEGIN
  END IF;
 END $$;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
+
+-- A profile move automatically revokes the old club grant, which must remain
+-- revoked even if the profile later returns to that club.
+SELECT public.grant_club_finance_permission(
+ '20000000-0000-0000-0000-000000000005','profile move regression fixture');
+RESET ROLE;
+UPDATE public.user_profiles
+ SET club_id='10000000-0000-0000-0000-000000000002'
+ WHERE id='20000000-0000-0000-0000-000000000005';
+DO $
+BEGIN
+ IF private.club_finance_permission_active(
+   '20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001') THEN
+  RAISE EXCEPTION 'profile move did not revoke former-club finance permission';
+ END IF;
+END $;
+UPDATE public.user_profiles
+ SET club_id='10000000-0000-0000-0000-000000000001'
+ WHERE id='20000000-0000-0000-0000-000000000005';
+DO $
+BEGIN
+ IF private.club_finance_permission_active(
+   '20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001') THEN
+  RAISE EXCEPTION 'stale former-club permission reactivated after profile returned';
+ END IF;
+END $;
+SET ROLE authenticated;
 SELECT public.revoke_club_finance_permission('20000000-0000-0000-0000-000000000004','access no longer required');
 RESET ROLE;
 
