@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Régression G42 des archives (ZIP synthétiques, hors réseau)
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g42-archive-recheck.test.mjs
       - name: Tests hors ligne
         run: node scripts/quality/run-quality.mjs quick
       - name: Résumé et rapport

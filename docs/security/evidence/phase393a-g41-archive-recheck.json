@@ -1,0 +1,63 @@
+{
+  "schema": "tkd365.g42.archive-recheck.v1",
+  "revision": "98550a478ed25bf86bf78010404d3f10734878a7",
+  "run": {
+    "run_id": "52653692528",
+    "attempt": "1",
+    "event": "pull_request"
+  },
+  "mode": "fresh-observation-replay",
+  "observed_at": "2026-12-30T09:44:53Z",
+  "observation_sha256": "8d3ec4df7a58554e66695ce9944a7ddfe763b00d60f385df5361159ed1f883d6",
+  "manifest_sha256": "c625e9d2f3e9d3bcefc7d0a7de9214704a7ae53b56230832f090d3c7d93b3bfd",
+  "manifestPinSource": "archive-bound-to-api-observation-not-institutional-signature",
+  "archives": [
+    {
+      "name": "tkd365-quality-quick",
+      "bytes": 1142,
+      "sha256": "64a99b091ab333dde3d9b154e99c2ad19aab15438c5cde5ee8f08c43b1220492",
+      "members": 3,
+      "selected": 2
+    },
+    {
+      "name": "tkd365-business-schema",
+      "bytes": 831409,
+      "sha256": "c7829e080e3aaa5b8fa341f99775a041d6d715049dc9598d531f0772f2eaf0b2",
+      "members": 68,
+      "selected": 20
+    },
+    {
+      "name": "tkd365-quality-full",
+      "bytes": 2955989,
+      "sha256": "df19accee12455623c20c0c4054cee85281c86dd5ef4064fac64340cf29894f0",
+      "members": 102,
+      "selected": 21
+    },
+    {
+      "name": "tkd365-g39-g40-g41-reception",
+      "bytes": 7898,
+      "sha256": "06b10f5eaaa659eac4599dc02129e09514fdb7393c25ab8db592206c733aabc0",
+      "members": 8,
+      "selected": 4
+    }
+  ],
+  "archiveIntegrity": {
+    "passed": 4,
+    "required": 4
+  },
+  "contentIntegrity": {
+    "passed": 43,
+    "required": 43
+  },
+  "reconstructedReceipts": 3,
+  "integrationAtObservation": "conflict",
+  "base_sha": "2dbb4daee52e62735865dc7bd19d1ce4eaacf8da",
+  "externalAttestations": "not-provided",
+  "physicalWorm": "not-qualified",
+  "multisite": "not-qualified",
+  "decision": "NO-GO",
+  "publication": "blocked",
+  "institutionalDecision": "not-granted",
+  "productionAccess": 0,
+  "publicPortal": "public-free-no-account-no-password"
+}

@@ -1,0 +1,78 @@
+{
+  "schema": "tkd365.g41.github-observation.v1",
+  "repository": "csatkd/TKD365pro",
+  "observed_at": "2026-12-30T09:44:53Z",
+  "pr": {
+    "number": 37,
+    "head_ref": "security/phase-23-registration-documents",
+    "head_sha": "98550a478ed25bf86bf78010404d3f10734878a7",
+    "base_ref": "main",
+    "base_sha": "2dbb4daee52e62735865dc7bd19d1ce4eaacf8da",
+    "state": "open",
+    "merged": false,
+    "mergeable": false,
+    "mergeable_state": "dirty"
+  },
+  "run": {
+    "id": "52653692528",
+    "attempt": "1",
+    "event": "pull_request",
+    "head_sha": "98550a478ed25bf86bf78010404d3f10734878a7",
+    "workflow_path": ".github/workflows/tkd365-quality.yml",
+    "status": "completed",
+    "conclusion": "success",
+    "completed_at": "2026-12-30T01:30:56Z"
+  },
+  "jobs": [
+    {
+      "id": "162947356182",
+      "name": "Recette structurelle métier ciblée (sans publication)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": "162947356555",
+      "name": "Recette automatisée complète (sans publication)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": "162947356750",
+      "name": "Régression synthétique (Node)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": "162949508770",
+      "name": "G39/G40/G41 — dossier de réception provisoire",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "18201925315",
+      "name": "tkd365-quality-full",
+      "digest": "sha256:df19accee12455623c20c0c4054cee85281c86dd5ef4064fac64340cf29894f0",
+      "expired": false
+    },
+    {
+      "id": "18200743207",
+      "name": "tkd365-quality-quick",
+      "digest": "sha256:64a99b091ab333dde3d9b154e99c2ad19aab15438c5cde5ee8f08c43b1220492",
+      "expired": false
+    },
+    {
+      "id": "18200561980",
+      "name": "tkd365-business-schema",
+      "digest": "sha256:c7829e080e3aaa5b8fa341f99775a041d6d715049dc9598d531f0772f2eaf0b2",
+      "expired": false
+    },
+    {
+      "id": "18200504388",
+      "name": "tkd365-g39-g40-g41-reception",
+      "digest": "sha256:06b10f5eaaa659eac4599dc02129e09514fdb7393c25ab8db592206c733aabc0",
+      "expired": false
+    }
+  ]
+}
