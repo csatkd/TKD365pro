@@ -111,3 +111,24 @@ test('G45.05: federal template insertion restores the authorized federation iden
  assert.ok(foreignScope>=0 && templateInsert>foreignScope);
  assert.match(probes.slice(foreignScope,templateInsert),/PERFORM set_config\('fixture\.uid',a\[4\]::text,true\);/);
 });
+
+test('G45.06: failed caller transaction rolls back both finance row and audit evidence',()=>{
+ const probes=read('scripts/schema/phase393a-g45-probes.sql');
+ assert.match(probes,/G45 rollback sentinel/);
+ assert.match(probes,/G45 transaction and audit were not rolled back atomically/);
+ assert.match(probes,/count\(\*\) INTO i FROM public\.phase393a_g45_finance_journal/);
+});
+test('G45.06: finance mutations serialize by club and audit through transactional triggers',()=>{
+ assert.match(finance,/pg_advisory_xact_lock/);
+ for(const fn of ['g45_finance_book','g45_finance_reverse','g45_finance_archive_budget','g45_finance_close']){
+  const start=finance.indexOf('CREATE FUNCTION public.'+fn+'(');
+  assert.notEqual(start,-1,fn+' exists');
+  const next=finance.indexOf('CREATE FUNCTION public.',start+1);
+  const body=finance.slice(start,next<0?finance.length:next);
+  assert.match(body,/g45_finance_lock\(p_club\)/,fn+' serializes club writes');
+ }
+ assert.match(finance,/CREATE TRIGGER g45_transaction_audit AFTER INSERT OR UPDATE ON public\.club_transactions/);
+ assert.match(finance,/CREATE TRIGGER g45_budget_audit AFTER INSERT OR UPDATE ON public\.club_budgets/);
+ assert.match(finance,/CREATE TRIGGER g45_period_audit AFTER INSERT ON public\.phase393a_g45_finance_periods/);
+ assert.match(finance,/CREATE TRIGGER g45_journal_immutable BEFORE UPDATE OR DELETE ON public\.phase393a_g45_finance_journal/);
+});
