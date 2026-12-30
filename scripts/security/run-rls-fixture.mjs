@@ -20,6 +20,7 @@ if (!bin) throw Error('PostgreSQL >=15 binaries unavailable; fixture cannot be m
 const fixtures = [
   {file:'rls-fixture.sql', markers:['RLS_FIXTURE_PASSED:','PSS_ATOMIC_FIXTURE_PASSED:','PHASE26_TENANT_ISOLATION_PASSED:'],race:true},
   {file:'phase25-fixture.sql', markers:['PHASE23_FIXTURE_PASSED:','PHASE25_FIXTURE_PASSED:'],restore:true},
+  {file:'phase26c-club-finance-fixture.sql', markers:['PHASE26C_FINANCE_RLS_PASSED:']},
 ];
 for (const fixture of fixtures) {
   const dir=mkdtempSync(join(tmpdir(),'tkd365-fixture-'));
