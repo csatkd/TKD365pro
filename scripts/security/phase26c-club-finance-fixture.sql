@@ -92,6 +92,14 @@ BEGIN
    '20000000-0000-0000-0000-000000000004'::uuid,'phase26c';
   EXECUTE format('SELECT count(*) FROM public.%I WHERE label=$1',t) INTO rows USING 'phase26c';
   IF rows<>1 THEN RAISE EXCEPTION 'insert/select failed: %',t; END IF;
+  BEGIN
+   EXECUTE format('UPDATE public.%I SET club_id=$1 WHERE label=$2',t)
+    USING '10000000-0000-0000-0000-000000000002'::uuid,'phase26c';
+   RAISE EXCEPTION 'club reassignment unexpectedly succeeded: %',t;
+  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  EXECUTE format('SELECT count(*) FROM public.%I WHERE label=$1 AND club_id=$2',t) INTO rows
+   USING 'phase26c','10000000-0000-0000-0000-000000000001'::uuid;
+  IF rows<>1 THEN RAISE EXCEPTION 'failed update changed ownership: %',t; END IF;
   EXECUTE format('UPDATE public.%I SET label=$1 WHERE label=$2',t) USING 'updated','phase26c';
   GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'update failed: %',t; END IF;
   EXECUTE format('DELETE FROM public.%I WHERE label=$1',t) USING 'updated';
