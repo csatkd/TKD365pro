@@ -109,7 +109,7 @@ export default function WeighInPage() {
 
   // Fetch linked registration entries for the selected competition
   const fetchLinkedEntries = useCallback(async (compId: string) => {
-    if (!compId) return;
+    if (!isAuthorized || !compId) return;
     const { data } = await supabase
       .from('athlete_competition_entries')
       .select(`
@@ -133,9 +133,10 @@ export default function WeighInPage() {
       });
       setLinkedEntries(map);
     }
-  }, []);
+  }, [isAuthorized]);
 
   const fetchData = useCallback(async () => {
+    if (!isAuthorized) return;
     setLoading(true);
     const query = supabase.from('athlete_weigh_ins').select('*').order('created_at', { ascending: false });
     if (selectedComp) query.eq('competition_id', selectedComp);
@@ -143,29 +144,30 @@ export default function WeighInPage() {
     if (error) addToast({ type: 'error', message: error.message });
     else setWeighIns((data as WeighIn[]) || []);
     setLoading(false);
-  }, [selectedComp]);
+  }, [selectedComp, isAuthorized]);
 
   useEffect(() => {
+    if (!isAuthorized) return;
     const fetchComps = async () => {
       const { data } = await supabase.from('competitions').select('id, name, comp_type').order('date_start', { ascending: false });
       if (data) setCompetitions(data as Competition[]);
     };
     fetchComps();
-  }, []);
+  }, [isAuthorized]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  useEffect(() => {
-    if (selectedComp) fetchLinkedEntries(selectedComp);
-  }, [selectedComp, fetchLinkedEntries]);
+  useEffect(() => { if (isAuthorized) fetchData(); }, [fetchData, isAuthorized]);
 
   useEffect(() => {
-    if (!selectedComp) return;
+    if (isAuthorized && selectedComp) fetchLinkedEntries(selectedComp);
+  }, [isAuthorized, selectedComp, fetchLinkedEntries]);
+
+  useEffect(() => {
+    if (!isAuthorized || !selectedComp) return;
     const ch = supabase.channel(`weigh-ins-${selectedComp}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'athlete_weigh_ins' }, fetchData)
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, [selectedComp]);
+  }, [isAuthorized, selectedComp, fetchData]);
 
   // Get linked registration for a weigh-in record
   const getLinkedEntry = (wi: WeighIn): LinkedEntry | null => {
@@ -175,7 +177,7 @@ export default function WeighInPage() {
   };
 
   const saveWeighIn = async () => {
-    if (!editingWI) return;
+    if (!editingWI || !isAuthorized) return;
     setSaving(true);
     setLastAutoAssign(null);
     const payload = {
@@ -209,78 +211,46 @@ export default function WeighInPage() {
     setSaving(false);
     if (err) {
       addToast({ type: 'error', message: (err as any).message });
-    } else {
-      if (savedId && payload.weigh_in_status === 'passed' && payload.measured_weight) {
-        const { data: saved } = await supabase
-          .from('athlete_weigh_ins')
-          .select('auto_assignment_status, auto_assigned_category_name, license_no, athlete_id')
-          .eq('id', savedId)
-          .single();
-        if (saved) {
-          const assignStatus = saved.auto_assignment_status as AutoAssignmentStatus;
-          let registrationSyncError = '';
+      return;
+    }
 
-          if (assignStatus === 'assigned' && (!saved.auto_assigned_category_name || !payload.competition_id)) {
-            registrationSyncError = 'Compétition ou catégorie assignée manquante.';
-          }
+    if (savedId && payload.weigh_in_status === 'passed' && payload.measured_weight) {
+      const { data: saved, error: readError } = await supabase
+        .from('athlete_weigh_ins')
+        .select('auto_assignment_status, auto_assigned_category_name')
+        .eq('id', savedId)
+        .single();
 
-          if (assignStatus === 'assigned' && saved.auto_assigned_category_name && payload.competition_id) {
-            let athleteId = saved.athlete_id || editingWI.athlete_id || null;
-            const licenseNo = saved.license_no || payload.license_no;
-            if (!athleteId && licenseNo) {
-              const { data: athlete, error: athleteLookupError } = await supabase
-                .from('athletes')
-                .select('id')
-                .eq('license_no', licenseNo)
-                .maybeSingle();
-              if (athleteLookupError) registrationSyncError = athleteLookupError.message;
-              else athleteId = athlete?.id || null;
-            }
-
-            if (!registrationSyncError && !athleteId) {
-              registrationSyncError = 'Aucun dossier athlète lié à cette pesée.';
-            } else if (!registrationSyncError && athleteId) {
-              const { data: updatedEntries, error: entrySyncError } = await supabase
-                .from('athlete_competition_entries')
-                .update({ weight_category: saved.auto_assigned_category_name })
-                .eq('competition_id', payload.competition_id)
-                .eq('athlete_id', athleteId)
-                .ilike('discipline', 'kyorugi')
-                .select('id');
-              if (entrySyncError) registrationSyncError = entrySyncError.message;
-              else if (!updatedEntries?.length) {
-                registrationSyncError = 'Aucune inscription Kyorugi accessible n’a été mise à jour.';
-              }
-            }
-          }
-
-          setLastAutoAssign({ name: saved.auto_assigned_category_name || '', status: assignStatus });
-          if (assignStatus === 'assigned') {
-            if (registrationSyncError) {
-              addToast({ type: 'error', message: `Pesée enregistrée et bracket assigné, mais la catégorie d’inscription n’a pas été synchronisée : ${registrationSyncError}` });
-            } else {
-              addToast({ type: 'success', message: `Pesée validée — bracket assigné : ${saved.auto_assigned_category_name}. Catégorie d’inscription synchronisée.` });
-            }
-          } else if (assignStatus === 'no_match') {
-            addToast({ type: 'error', message: '⚠️ Pesée validée — Aucun bracket correspondant trouvé pour ce poids/genre/catégorie d\'âge' });
-          } else {
-            addToast({ type: 'success', message: 'Pesée enregistrée' });
-          }
+      if (readError) {
+        addToast({ type: 'error', message: 'Pesée enregistrée, mais le résultat d’affectation automatique n’a pas pu être relu : ' + readError.message });
+      } else if (saved) {
+        const assignStatus = saved.auto_assignment_status as AutoAssignmentStatus;
+        setLastAutoAssign({ name: saved.auto_assigned_category_name || '', status: assignStatus });
+        if (assignStatus === 'assigned') {
+          addToast({
+            type: 'success',
+            message: 'Pesée validée — bracket assigné : ' + saved.auto_assigned_category_name + '. La synchronisation de l’inscription est effectuée dans la même transaction.',
+          });
+        } else if (assignStatus === 'no_match') {
+          addToast({ type: 'error', message: "⚠️ Pesée validée — Aucun bracket correspondant trouvé pour ce poids/genre/catégorie d'âge" });
         } else {
           addToast({ type: 'success', message: 'Pesée enregistrée' });
         }
-      } else if (payload.weigh_in_status === 'failed') {
-        addToast({ type: 'error', message: 'Pesée hors catégorie enregistrée. Le statut de l’inscription est synchronisé automatiquement.' });
-      } else if (payload.weigh_in_status === 'absent') {
-        addToast({ type: 'error', message: 'Absence enregistrée. Le statut de l’inscription est synchronisé automatiquement.' });
       } else {
         addToast({ type: 'success', message: 'Pesée enregistrée' });
       }
-      setShowModal(false);
-      setEditingWI(null);
-      fetchData();
-      if (selectedComp) fetchLinkedEntries(selectedComp);
+    } else if (payload.weigh_in_status === 'failed') {
+      addToast({ type: 'error', message: 'Pesée hors catégorie enregistrée. Le statut de l’inscription est synchronisé automatiquement.' });
+    } else if (payload.weigh_in_status === 'absent') {
+      addToast({ type: 'error', message: 'Absence enregistrée. Le statut de l’inscription est synchronisé automatiquement.' });
+    } else {
+      addToast({ type: 'success', message: 'Pesée enregistrée' });
     }
+
+    setShowModal(false);
+    setEditingWI(null);
+    fetchData();
+    if (selectedComp) fetchLinkedEntries(selectedComp);
   };
 
   const stopQrCamera = useCallback(() => {
@@ -531,6 +501,14 @@ export default function WeighInPage() {
   };
 
   const inputClass = 'w-full px-3.5 py-2.5 rounded-xl border border-navy-200 text-sm text-navy-800 placeholder-navy-300 focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-400 transition-all bg-white';
+
+  if (guardLoading) {
+    return <div className="min-h-screen bg-slate-50 flex items-center justify-center" role="status">Vérification des autorisations…</div>;
+  }
+
+  if (!isAuthorized) {
+    return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><p className="text-sm text-navy-600" role="alert">Accès réservé au personnel autorisé.</p></div>;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
