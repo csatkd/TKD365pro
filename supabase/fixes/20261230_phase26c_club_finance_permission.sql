@@ -78,12 +78,91 @@ CREATE TABLE IF NOT EXISTS private.club_finance_permission_events (
   user_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE RESTRICT,
   club_id uuid NOT NULL REFERENCES public.clubs(id) ON DELETE RESTRICT,
   event_type text NOT NULL CHECK (event_type IN ('granted','revoked')),
-  actor_id uuid NOT NULL REFERENCES public.user_profiles(id) ON DELETE RESTRICT,
+  actor_id uuid REFERENCES public.user_profiles(id) ON DELETE RESTRICT,
   reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 3 AND 1000),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS club_finance_permission_latest_idx
   ON private.club_finance_permission_events(user_id, club_id, event_no DESC);
+
+-- Revoke active grants transactionally whenever a beneficiary's eligibility
+-- changes (club, role, active state, or account lock). A system-generated event
+-- has NULL actor_id; the reason records the invalidating profile change.
+CREATE OR REPLACE FUNCTION private.revoke_finance_on_profile_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+DECLARE
+  v_grant record;
+  v_reason text;
+BEGIN
+  IF OLD.club_id IS NOT DISTINCT FROM NEW.club_id
+     AND OLD.role IS NOT DISTINCT FROM NEW.role
+     AND OLD.is_active IS NOT DISTINCT FROM NEW.is_active
+     AND OLD.account_locked IS NOT DISTINCT FROM NEW.account_locked THEN
+    RETURN NEW;
+  END IF;
+
+  v_reason := CASE
+    WHEN OLD.club_id IS DISTINCT FROM NEW.club_id THEN 'Automatically revoked: beneficiary club assignment changed'
+    WHEN OLD.role IS DISTINCT FROM NEW.role THEN 'Automatically revoked: beneficiary role changed'
+    WHEN NEW.is_active IS NOT TRUE THEN 'Automatically revoked: beneficiary became inactive'
+    ELSE 'Automatically revoked: beneficiary account was locked'
+  END;
+
+  FOR v_grant IN
+    SELECT e.club_id
+    FROM private.club_finance_permission_events e
+    WHERE e.user_id = NEW.id
+      AND e.event_type = 'granted'
+      AND NOT EXISTS (
+        SELECT 1 FROM private.club_finance_permission_events newer
+        WHERE newer.user_id=e.user_id AND newer.club_id=e.club_id
+          AND newer.event_no>e.event_no
+      )
+    ORDER BY e.event_no
+  LOOP
+    INSERT INTO private.club_finance_permission_events
+      (user_id,club_id,event_type,actor_id,reason)
+    VALUES (NEW.id,v_grant.club_id,'revoked',auth.uid(),v_reason);
+  END LOOP;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION private.revoke_finance_on_profile_change() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_phase26c_revoke_finance_on_profile_change ON public.user_profiles;
+CREATE TRIGGER trg_phase26c_revoke_finance_on_profile_change
+  AFTER UPDATE OF club_id, role, is_active, account_locked ON public.user_profiles
+  FOR EACH ROW EXECUTE FUNCTION private.revoke_finance_on_profile_change();
+
+-- A member with invoices cannot be reassigned to another club: doing so would
+-- leave historical invoices visible under the old tenant. Require an explicit
+-- invoice migration/reconciliation workflow instead of silently changing ownership.
+CREATE OR REPLACE FUNCTION private.prevent_member_club_change_with_invoices()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $
+BEGIN
+  IF NEW.club_id IS DISTINCT FROM OLD.club_id
+     AND EXISTS (
+       SELECT 1 FROM public.club_subscription_invoices i
+       WHERE i.member_id = OLD.id
+     ) THEN
+    RAISE EXCEPTION 'member club cannot change while invoices reference the member'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$;
+REVOKE ALL ON FUNCTION private.prevent_member_club_change_with_invoices() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_phase26c_prevent_member_club_change_with_invoices ON public.club_members;
+CREATE TRIGGER trg_phase26c_prevent_member_club_change_with_invoices
+  BEFORE UPDATE OF club_id ON public.club_members
+  FOR EACH ROW EXECUTE FUNCTION private.prevent_member_club_change_with_invoices();
 
 ALTER TABLE private.club_finance_permission_events ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.club_finance_permission_events FROM PUBLIC, anon, authenticated;
