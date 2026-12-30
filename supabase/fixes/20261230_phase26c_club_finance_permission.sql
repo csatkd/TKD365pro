@@ -141,6 +141,33 @@ CREATE TRIGGER trg_phase26c_revoke_finance_on_profile_change
 -- A member with invoices cannot be reassigned to another club: doing so would
 -- leave historical invoices visible under the old tenant. Require an explicit
 -- invoice migration/reconciliation workflow instead of silently changing ownership.
+-- Subscription plans are historical references for invoices. Do not allow
+-- ON DELETE CASCADE to erase invoice history through an otherwise authorized
+-- plan deletion; an explicit archival workflow is required instead.
+CREATE OR REPLACE FUNCTION private.prevent_plan_delete_with_invoices()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $plan_guard$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.club_subscription_invoices i
+    WHERE i.plan_id = OLD.id
+  ) THEN
+    RAISE EXCEPTION 'subscription plan cannot be deleted while invoices reference it'
+      USING ERRCODE = '23514';
+  END IF;
+  RETURN OLD;
+END;
+$plan_guard$;
+REVOKE ALL ON FUNCTION private.prevent_plan_delete_with_invoices() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS trg_phase26c_prevent_plan_delete_with_invoices ON public.club_subscription_plans;
+CREATE TRIGGER trg_phase26c_prevent_plan_delete_with_invoices
+  BEFORE DELETE ON public.club_subscription_plans
+  FOR EACH ROW EXECUTE FUNCTION private.prevent_plan_delete_with_invoices();
+
+
 CREATE OR REPLACE FUNCTION private.prevent_member_club_change_with_invoices()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -323,11 +350,13 @@ BEGIN
     RAISE EXCEPTION 'invalid permission revoke request' USING ERRCODE = '22023';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.user_profiles a
-    WHERE a.id = v_actor AND a.is_super_admin IS TRUE
-      AND a.is_active IS TRUE AND COALESCE(a.account_locked,false) IS FALSE
-  ) THEN
+  -- Keep the authorizing profile stable until this audit event commits.
+  -- Concurrent demotion, deactivation, or account locking must serialize.
+  PERFORM 1 FROM public.user_profiles a
+  WHERE a.id = v_actor AND a.is_super_admin IS TRUE
+    AND a.is_active IS TRUE AND COALESCE(a.account_locked,false) IS FALSE
+  FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'active super-administrator required' USING ERRCODE = '42501';
   END IF;
 
