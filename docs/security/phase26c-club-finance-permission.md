@@ -5,7 +5,7 @@
 - Branche dédiée : `security/phase26c-club-finance-permission-20261230`
 - Base : `main` au commit `5a9cb1fd7f6d070f784a7a6c1f62dfe34a06dd64`
 - Phase 26B reste séparée et non intégrée : sa branche comporte 14 commits d'avance sur `main`.
-- Aucun changement Supabase live, aucune migration exécutée, aucune PR créée, aucun merge ni déploiement.
+- Aucun changement Supabase live, aucune migration exécutée, PR #49 ouverte en brouillon, aucun merge ni déploiement.
 
 ## Décisions métier confirmées
 
@@ -100,7 +100,8 @@ Pour les 40 lignes sans club, `created_by` pointe vers des profils de rôle `clu
 
 Fichiers ajoutés sur la branche :
 - `supabase/fixes/20261230_phase26c_club_finance_permission.sql` : table d'événements privée `private.club_finance_permission_events`, événements grant/revoke ordonnés par identité séquentielle, trigger empêchant UPDATE/DELETE, fonctions RPC réservées au super-admin actif et fonctions de contrôle RLS.
-- Le trigger `trg_00_phase26c_invoice_member_club_guard` vérifie avant le remplissage historique que `club_subscription_invoices.club_id` correspond au club du `member_id`, à l'insertion comme à la mise à jour ; la fixture teste l'association valide et le refus inter-club.
+- Le trigger `trg_00_phase26c_invoice_member_club_guard` vérifie que `club_subscription_invoices.club_id` correspond au club du `member_id`, à l'insertion comme à la mise à jour. Un second trigger interdit le changement de club d'un membre tant qu'une facture le référence, pour préserver la cohérence historique.
+- Un trigger sur `user_profiles` ajoute une révocation append-only dès que le club, le rôle, l'état actif ou le verrouillage du bénéficiaire change. Les événements système utilisent `actor_id = NULL` et un motif explicite ; un retour ultérieur à l'ancien club ne réactive pas l'ancienne permission.
 - `scripts/security/phase26c-club-finance-fixture.sql` : fixture isolée avec rôles PostgreSQL `anon`/`authenticated`, shim `auth.uid()` lisant `request.jwt.claim.sub`, quatre tables financières, les 40 lignes historiques orphelines et inclusion de la migration Phase 26C réelle par `psql \\ir`.
 - `scripts/security/run-rls-fixture.mjs` : exécute cette fixture dans un cluster jetable séparé.
 - `.github/workflows/tkd365-quality.yml` : déclenchement CI sur les pushes de cette branche.
@@ -116,9 +117,9 @@ Fichiers ajoutés sur la branche :
 
 ### Portée et limites de la fixture
 
-La fixture est exécutée dans un cluster PostgreSQL jetable et applique le fichier de migration Phase 26C réel sur un schéma minimal dérivé des tables sources. Elle vérifie la matrice d'identité, les opérations CRUD sur les quatre tables, le cloisonnement inter-club, la suppression des anciennes policies permissives, les refus des rôles Fédération/Ligue/super-admin, la révocation et l'immutabilité du journal, ainsi que la conservation et l'invisibilité des 40 lignes NULL. Elle ne charge pas l'intégralité des migrations Supabase et ne prouve pas à elle seule que le schéma live est identique : c'est un test d'intégration de la migration sur un schéma minimal jetable, pas un test d'intégration live.
+La fixture est exécutée dans un cluster PostgreSQL jetable et applique le fichier de migration Phase 26C réel sur un schéma minimal dérivé des tables sources. Elle vérifie la matrice d'identité, les opérations CRUD sur les quatre tables, le cloisonnement inter-club, la suppression des anciennes policies permissives, les refus des rôles Fédération/Ligue/super-admin, la révocation et l'immutabilité du journal, ainsi que la conservation et l'invisibilité des 40 lignes NULL. Elle teste aussi la révocation automatique après déplacement du profil, l'absence de réactivation après retour au club d'origine et le blocage du déplacement d'un membre référencé par une facture. Elle ne charge pas l'intégralité des migrations Supabase et ne prouve pas à elle seule que le schéma live est identique : c'est un test d'intégration de la migration sur un schéma minimal jetable, pas un test d'intégration live.
 
-**Aucun SQL n'a été exécuté sur le projet Supabase TKD365.** Cette migration reste un draft à revoir ; aucune PR, approbation, fusion ou publication n'est incluse dans cette étape.
+**Aucun SQL n'a été exécuté sur le projet Supabase TKD365.** Cette migration reste un draft à revoir ; la PR #49 reste en brouillon ; aucune approbation, fusion ou publication n'est incluse dans cette étape.
 
 ## Matrice de tests exigée
 
