@@ -242,23 +242,30 @@ RESET ROLE;
 UPDATE public.user_profiles
  SET club_id='10000000-0000-0000-0000-000000000002'
  WHERE id='20000000-0000-0000-0000-000000000005';
-DO $
+DO $profile_move_check$
 BEGIN
  IF private.club_finance_permission_active(
    '20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001') THEN
   RAISE EXCEPTION 'profile move did not revoke former-club finance permission';
  END IF;
-END $;
+ IF NOT EXISTS (SELECT 1 FROM private.club_finance_permission_events
+   WHERE user_id='20000000-0000-0000-0000-000000000005'
+     AND club_id='10000000-0000-0000-0000-000000000001'
+     AND event_type='revoked' AND actor_id IS NULL
+     AND reason LIKE 'Automatically revoked:%') THEN
+  RAISE EXCEPTION 'system revocation event was not audited as an automatic event';
+ END IF;
+END $profile_move_check$;
 UPDATE public.user_profiles
  SET club_id='10000000-0000-0000-0000-000000000001'
  WHERE id='20000000-0000-0000-0000-000000000005';
-DO $
+DO $profile_return_check$
 BEGIN
  IF private.club_finance_permission_active(
    '20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001') THEN
   RAISE EXCEPTION 'stale former-club permission reactivated after profile returned';
  END IF;
-END $;
+END $profile_return_check$;
 SET ROLE authenticated;
 SELECT public.revoke_club_finance_permission('20000000-0000-0000-0000-000000000004','access no longer required');
 RESET ROLE;
