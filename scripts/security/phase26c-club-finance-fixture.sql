@@ -222,6 +222,9 @@ BEGIN
 END $$;
 
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
+-- The preceding CRUD matrix runs as authenticated; restore the fixture owner
+-- for this trigger-specific check, then re-enter authenticated for the RPC.
+RESET ROLE;
 -- an RLS policy test on club_members; authenticated must not gain member UPDATE.
 DO $member_reassignment_guard$
 BEGIN
@@ -240,6 +243,7 @@ SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001'
 
 -- A profile move automatically revokes the old club grant, which must remain
 -- revoked even if the profile later returns to that club.
+SET ROLE authenticated;
 SELECT public.grant_club_finance_permission(
  '20000000-0000-0000-0000-000000000005','profile move regression fixture');
 RESET ROLE;
