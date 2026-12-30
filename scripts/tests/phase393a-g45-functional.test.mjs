@@ -80,3 +80,11 @@ test('G45.03: league and federation scope remains read-only in the finance clien
  assert.match(page,/c\.can_write/);
  assert.match(page,/\.eq\('club_id', clubId\)/);
 });
+
+test('G45.04: PostgreSQL multi-club probes cover foreign budget, period and closure access',()=>{
+ const probes=read('scripts/schema/phase393a-g45-probes.sql');
+ assert.match(probes,/G45\.04 club B finance isolation/);
+ assert.match(probes,/G45\.04 foreign close/);
+ assert.match(probes,/G45\.04 foreign budget insert/);
+ assert.match(probes,/g45_finance_periods\(c1,2025\)/);
+});
