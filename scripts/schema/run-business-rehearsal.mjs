@@ -576,6 +576,20 @@ try{
  save('phase393a-g38-industrialization.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG38.tableCount,rlsTables:mG38.rls,segmentedAudit:'passed',witnessLifecycle:'passed',dossierBoundary:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
  save('phase393a-g38-contract-ledger.json',{revision,...lG38});
  console.log('PHASE393A_G38_PROBES_PASSED');
+ stage='phase393a-g39-candidate';
+ query(fixture('./phase393a-g39-reception-candidate.sql'));
+ stage='phase393a-g39-boundary';
+ // Repeat G38 positive/negative paths under the hardened definitions.
+ if(query(fixture('./phase393a-g38-boundary-probes.sql'))!=='PHASE393A_G38_PROBES_PASSED')throw Error('G38 regression under G39');
+ if(query(fixture('./phase393a-g39-boundary-probes.sql'))!=='PHASE393A_G39_PROBES_PASSED')throw Error('G39 reception boundary failed');
+ for(const t of ['phase393a_g38_campaigns','phase393a_g38_segments','phase393a_g38_rechecks','phase393a_g38_campaign_seals','phase393a_g38_witness_requests','phase393a_g38_witness_approvals','phase393a_g38_witness_events'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G39 synthetic data not rolled back');
+ stage='phase393a-g39-contracts';
+ const mG39=readMetadata(),lG39=criticalLedger(staticContracts,mG38,mG39,catalog);
+ if(mG39.rls!==mG39.tableCount||mG39.tableCount!==mG38.tableCount||lG39.critical.remaining!==0||lG39.critical.newlyVisibleColumns!==0)throw Error('G39 contract regression');
+ save('phase393a-g39-reception.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG39.tableCount,rlsTables:mG39.rls,g38Regression:'passed',witnessMirror:'passed',recheckBinding:'passed',roleBoundary:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
+ save('phase393a-g39-contract-ledger.json',{revision,...lG39});
+ console.log('PHASE393A_G39_PROBES_PASSED');
+
 
 
 
