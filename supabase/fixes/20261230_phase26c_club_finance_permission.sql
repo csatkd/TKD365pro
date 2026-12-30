@@ -87,8 +87,8 @@ CREATE INDEX IF NOT EXISTS club_finance_permission_latest_idx
   ON private.club_finance_permission_events(user_id, club_id, event_no DESC);
 
 -- Revoke active grants transactionally whenever a beneficiary's eligibility
--- changes (club, role, active state, or account lock). A system-generated event
--- has NULL actor_id; the reason records the invalidating profile change.
+-- changes (club, role, active state, or account lock). The triggering principal is recorded through auth.uid() when available; the
+-- reason records the invalidating profile change.
 CREATE OR REPLACE FUNCTION private.revoke_finance_on_profile_change()
 RETURNS trigger
 LANGUAGE plpgsql
