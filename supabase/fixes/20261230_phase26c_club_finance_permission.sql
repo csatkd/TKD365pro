@@ -131,6 +131,7 @@ DECLARE
   v_actor uuid := auth.uid();
   v_club_id uuid;
   v_event_id uuid;
+  v_revoked_count integer := 0;
 BEGIN
   IF v_actor IS NULL OR p_user_id IS NULL OR p_user_id = v_actor
      OR p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 3 AND 1000 THEN
@@ -145,26 +146,36 @@ BEGIN
     RAISE EXCEPTION 'active super-administrator required' USING ERRCODE = '42501';
   END IF;
 
-  -- Lock an existing target profile to serialize concurrent grant/revoke.
+  -- Serialize changes against grant/revoke for this beneficiary.
   PERFORM 1 FROM public.user_profiles WHERE id = p_user_id FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'target profile not found' USING ERRCODE = '42501';
   END IF;
 
-  -- Revoke the currently active grant even if the target was later suspended,
-  -- deactivated, or moved to another club. Never derive revocation from client input.
-  SELECT e.club_id INTO v_club_id
-  FROM private.club_finance_permission_events e
-  WHERE e.user_id = p_user_id
-  ORDER BY e.event_no DESC
-  LIMIT 1;
-  IF v_club_id IS NULL OR NOT private.club_finance_permission_active(p_user_id,v_club_id) THEN
+  -- Revoke every still-active club-scoped grant, including stale grants if the
+  -- target was suspended, deactivated, or moved to another club.
+  FOR v_club_id IN
+    SELECT e.club_id
+    FROM private.club_finance_permission_events e
+    WHERE e.user_id = p_user_id
+      AND e.event_type = 'granted'
+      AND NOT EXISTS (
+        SELECT 1 FROM private.club_finance_permission_events newer
+        WHERE newer.user_id = e.user_id
+          AND newer.club_id = e.club_id
+          AND newer.event_no > e.event_no
+      )
+    ORDER BY e.event_no
+  LOOP
+    INSERT INTO private.club_finance_permission_events(user_id,club_id,event_type,actor_id,reason)
+    VALUES(p_user_id,v_club_id,'revoked',v_actor,btrim(p_reason))
+    RETURNING event_id INTO v_event_id;
+    v_revoked_count := v_revoked_count + 1;
+  END LOOP;
+
+  IF v_revoked_count = 0 THEN
     RAISE EXCEPTION 'permission is not active' USING ERRCODE = '23514';
   END IF;
-
-  INSERT INTO private.club_finance_permission_events(user_id,club_id,event_type,actor_id,reason)
-  VALUES(p_user_id,v_club_id,'revoked',v_actor,btrim(p_reason))
-  RETURNING event_id INTO v_event_id;
   RETURN v_event_id;
 END;
 $$;
