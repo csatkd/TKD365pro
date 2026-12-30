@@ -60,6 +60,13 @@ CREATE POLICY legacy_open ON public.club_transactions FOR ALL TO authenticated U
 CREATE POLICY legacy_open ON public.club_subscription_plans FOR ALL TO authenticated USING(true) WITH CHECK(true);
 CREATE POLICY legacy_open ON public.club_subscription_invoices FOR ALL TO authenticated USING(true) WITH CHECK(true);
 
+-- Model the existing same-club member DELETE path for a non-finance Club user.
+ALTER TABLE public.club_members ENABLE ROW LEVEL SECURITY;
+GRANT DELETE ON public.club_members TO authenticated;
+CREATE POLICY fixture_member_delete_scoped ON public.club_members
+  FOR DELETE TO authenticated
+  USING (club_id='10000000-0000-0000-0000-000000000001');
+
 -- Anonymous requests must fail at the SQL privilege boundary as well as RLS.
 -- This verifies the anon role is not accidentally granted table or RPC access.
 -- Apply the real Phase 26C migration file inside this disposable cluster.
@@ -146,6 +153,13 @@ SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001'
 DO $phase26c_acl$
 DECLARE actor uuid; allowed boolean; t text; n integer; rows integer;
 BEGIN
+ IF current_setting('server_version_num')::integer >= 170000 THEN
+  FOREACH t IN ARRAY ARRAY['club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices'] LOOP
+   IF has_table_privilege('authenticated',format('public.%I',t),'MAINTAIN') THEN
+    RAISE EXCEPTION 'authenticated retains MAINTAIN on %',t;
+   END IF;
+  END LOOP;
+ END IF;
  IF NOT has_schema_privilege('authenticated','private','USAGE')
     OR has_schema_privilege('authenticated','private','CREATE') THEN
   RAISE EXCEPTION 'private schema must grant USAGE only to authenticated';
@@ -281,9 +295,28 @@ END $phase26c_acl$;
 
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
 -- an RLS policy test on club_members; authenticated must not gain member UPDATE.
+-- A same-club Club account without finance permission must not be able to
+-- cascade-delete invoices by deleting their member row.
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000005',false);
+DO $member_delete_guard$
+BEGIN
+  BEGIN
+    DELETE FROM public.club_members
+    WHERE id='70000000-0000-0000-0000-000000000001';
+    RAISE EXCEPTION 'member with invoices was unexpectedly deleted';
+  EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+  IF NOT EXISTS (SELECT 1 FROM public.club_subscription_invoices
+    WHERE label='invoice-same-club'
+      AND member_id='70000000-0000-0000-0000-000000000001') THEN
+    RAISE EXCEPTION 'invoice was lost after denied member deletion';
+  END IF;
+END $member_delete_guard$;
+RESET ROLE;
+
 -- The preceding CRUD matrix runs as authenticated; restore the fixture owner
 -- for this trigger-specific check, then re-enter authenticated for the RPC.
-RESET ROLE;
 DO $member_reassignment_guard$
 BEGIN
  BEGIN
