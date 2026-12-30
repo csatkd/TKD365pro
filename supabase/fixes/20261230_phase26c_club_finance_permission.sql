@@ -148,6 +148,17 @@ SECURITY DEFINER
 SET search_path = ''
 AS $member_guard$
 BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF EXISTS (
+      SELECT 1 FROM public.club_subscription_invoices i
+      WHERE i.member_id = OLD.id
+    ) THEN
+      RAISE EXCEPTION 'member cannot be deleted while invoices reference the member'
+        USING ERRCODE = '23514';
+    END IF;
+    RETURN OLD;
+  END IF;
+
   IF NEW.club_id IS DISTINCT FROM OLD.club_id
      AND EXISTS (
        SELECT 1 FROM public.club_subscription_invoices i
@@ -162,7 +173,7 @@ $member_guard$;
 REVOKE ALL ON FUNCTION private.prevent_member_club_change_with_invoices() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS trg_phase26c_prevent_member_club_change_with_invoices ON public.club_members;
 CREATE TRIGGER trg_phase26c_prevent_member_club_change_with_invoices
-  BEFORE UPDATE OF club_id ON public.club_members
+  BEFORE DELETE OR UPDATE OF club_id ON public.club_members
   FOR EACH ROW EXECUTE FUNCTION private.prevent_member_club_change_with_invoices();
 
 ALTER TABLE private.club_finance_permission_events ENABLE ROW LEVEL SECURITY;
@@ -261,11 +272,13 @@ BEGIN
     RAISE EXCEPTION 'invalid permission grant request' USING ERRCODE = '22023';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.user_profiles a
-    WHERE a.id = v_actor AND a.is_super_admin IS TRUE
-      AND a.is_active IS TRUE AND COALESCE(a.account_locked,false) IS FALSE
-  ) THEN
+  -- Lock the authorizing profile until the audit event commits. A concurrent
+  -- demotion, deactivation, or account lock must serialize before/after this RPC.
+  PERFORM 1 FROM public.user_profiles a
+  WHERE a.id = v_actor AND a.is_super_admin IS TRUE
+    AND a.is_active IS TRUE AND COALESCE(a.account_locked,false) IS FALSE
+  FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'active super-administrator required' USING ERRCODE = '42501';
   END IF;
 
@@ -381,6 +394,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.club_budgets, public.club_t
   public.club_subscription_plans, public.club_subscription_invoices TO authenticated;
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLE public.club_budgets, public.club_transactions,
   public.club_subscription_plans, public.club_subscription_invoices FROM PUBLIC, anon, authenticated;
+
+-- PostgreSQL 17 introduced MAINTAIN; keep older supported clusters compatible.
+DO $phase26c_revoke_maintain$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 170000 THEN
+    EXECUTE 'REVOKE MAINTAIN ON TABLE public.club_budgets, public.club_transactions, public.club_subscription_plans, public.club_subscription_invoices FROM PUBLIC, anon, authenticated';
+  END IF;
+END
+$phase26c_revoke_maintain$;
 
 CREATE POLICY club_budgets_finance_select ON public.club_budgets FOR SELECT TO authenticated
   USING (club_id IS NOT NULL AND private.club_finance_access(club_id));
