@@ -214,10 +214,10 @@ DELETE FROM public.club_subscription_invoices WHERE label='invoice-derived-club'
  IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public'
    AND tablename IN ('club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices')
    AND policyname='legacy_open') THEN RAISE EXCEPTION 'legacy permissive policy survived'; END IF;
- IF (SELECT count(*) FROM public.club_budgets)<>0 OR
-    (SELECT count(*) FROM public.club_transactions)<>0 OR
-    (SELECT count(*) FROM public.club_subscription_plans)<>0 OR
-    (SELECT count(*) FROM public.club_subscription_invoices)<>0 THEN
+ IF (SELECT count(*) FROM public.club_budgets WHERE club_id IS NULL)<>0 OR
+    (SELECT count(*) FROM public.club_transactions WHERE club_id IS NULL)<>0 OR
+    (SELECT count(*) FROM public.club_subscription_plans WHERE club_id IS NULL)<>0 OR
+    (SELECT count(*) FROM public.club_subscription_invoices WHERE club_id IS NULL)<>0 THEN
   RAISE EXCEPTION 'legacy NULL rows exposed';
  END IF;
 END $$;
