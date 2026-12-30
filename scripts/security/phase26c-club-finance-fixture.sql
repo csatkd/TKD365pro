@@ -70,7 +70,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
    AND p.club_id::uuid=p_club_id AND EXISTS(SELECT 1 FROM public.clubs c WHERE c.id=p_club_id)
    AND private.club_finance_permission_active(p.id,p_club_id))
 $$;
-GRANT EXECUTE ON FUNCTION private.club_finance_access(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION private.club_finance_access(uuid) FROM PUBLIC,anon;\nGRANT EXECUTE ON FUNCTION private.club_finance_access(uuid) TO authenticated;
 CREATE FUNCTION public.grant_club_finance_permission(p_user_id uuid,p_reason text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE a uuid:=auth.uid(); c uuid; e uuid;
@@ -98,8 +98,8 @@ BEGIN
  INSERT INTO private.club_finance_permission_events(user_id,club_id,event_type,actor_id,reason)
  VALUES(p_user_id,c,'revoked',a,btrim(p_reason)) RETURNING event_id INTO e; RETURN e;
 END $$;
-GRANT EXECUTE ON FUNCTION public.grant_club_finance_permission(uuid,text) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.revoke_club_finance_permission(uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.grant_club_finance_permission(uuid,text) FROM PUBLIC,anon,authenticated;\nGRANT EXECUTE ON FUNCTION public.grant_club_finance_permission(uuid,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.revoke_club_finance_permission(uuid,text) FROM PUBLIC,anon,authenticated;\nGRANT EXECUTE ON FUNCTION public.revoke_club_finance_permission(uuid,text) TO authenticated;
 
 DO $$
 DECLARE t text; p record;
