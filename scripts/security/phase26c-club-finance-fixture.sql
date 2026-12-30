@@ -92,6 +92,35 @@ BEGIN
    '20000000-0000-0000-0000-000000000004'::uuid,'phase26c';
   EXECUTE format('SELECT count(*) FROM public.%I WHERE label=$1',t) INTO rows USING 'phase26c';
   IF rows<>1 THEN RAISE EXCEPTION 'insert/select failed: %',t; END IF;
+
+  -- Exercise the actual table policies for every denied identity, not only
+  -- the SECURITY DEFINER predicate. Seed one protected row as the grantee.
+  EXECUTE format('INSERT INTO public.%I VALUES ($1,$2,$3,$4)',t)
+   USING gen_random_uuid(),
+   '10000000-0000-0000-0000-000000000001'::uuid,
+   '20000000-0000-0000-0000-000000000004'::uuid,'restricted';
+  FOR actor IN SELECT id FROM public.user_profiles
+    WHERE id <> '20000000-0000-0000-0000-000000000004'::uuid
+  LOOP
+   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
+   EXECUTE format('SELECT count(*) FROM public.%I WHERE label=$1',t) INTO rows USING 'restricted';
+   IF rows<>0 THEN RAISE EXCEPTION 'unauthorized SELECT exposed row: %, %',t,actor; END IF;
+   EXECUTE format('UPDATE public.%I SET label=$1 WHERE label=$2',t) USING 'tampered','restricted';
+   GET DIAGNOSTICS n=ROW_COUNT;
+   IF n<>0 THEN RAISE EXCEPTION 'unauthorized UPDATE changed row: %, %',t,actor; END IF;
+   EXECUTE format('DELETE FROM public.%I WHERE label=$1',t) USING 'restricted';
+   GET DIAGNOSTICS n=ROW_COUNT;
+   IF n<>0 THEN RAISE EXCEPTION 'unauthorized DELETE changed row: %, %',t,actor; END IF;
+   BEGIN
+    EXECUTE format('INSERT INTO public.%I VALUES ($1,$2,$3,$4)',t)
+     USING gen_random_uuid(),'10000000-0000-0000-0000-000000000001'::uuid,
+     actor,'unauthorized-insert';
+    RAISE EXCEPTION 'unauthorized INSERT unexpectedly succeeded: %, %',t,actor;
+   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
+  END LOOP;
+  PERFORM set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000004',true);
+  EXECUTE format('DELETE FROM public.%I WHERE label=$1',t) USING 'restricted';
+
   BEGIN
    EXECUTE format('UPDATE public.%I SET club_id=$1 WHERE label=$2',t)
     USING '10000000-0000-0000-0000-000000000002'::uuid,'phase26c';
