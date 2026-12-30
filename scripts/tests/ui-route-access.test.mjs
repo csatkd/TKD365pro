@@ -58,6 +58,9 @@ test("registered internal pages are protected by default; explicit public pages 
 test("every discovered app page is protected unless it is an explicit public or auth page", () => {
   const publicPages = [
     "/events-publics",
+    "/verify-institutional",
+    "/verify-license",
+    "/verify-documents",
     "/federation-landing",
     "/clubs-directory",
     "/athlete-profiles-publiques",
@@ -92,6 +95,11 @@ test("every discovered app page is protected unless it is an explicit public or 
     .filter((path) => !isProtectedPath(path, appRoutes))
     .sort();
   assert.deepEqual(unprotectedRoutes, publicPages.sort());
+});
+
+test("institutional registry requires authentication and only QR verification is public", () => {
+  assert.equal(isProtectedPath("/institutional-registry", appRoutes), true);
+  assert.equal(isProtectedPath("/verify-institutional", appRoutes), false);
 });
 
 test("all statically discoverable internal links resolve to registered app pages", () => {

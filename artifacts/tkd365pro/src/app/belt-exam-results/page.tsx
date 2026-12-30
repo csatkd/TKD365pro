@@ -155,7 +155,7 @@ function ConfirmPublishModal({ session, stats, onConfirm, onCancel, publishing }
             </div>
           </div>
           <p className="text-sm text-slate-600">
-            Les candidats ayant une adresse email recevront leurs résultats officiels. Les candidats <strong>reçus</strong> verront leur ceinture automatiquement mise à jour vers <BeltBadge beltId={session.target_belt_id} size="xs" />.
+            Les titulaires majeurs identifiés et les représentants habilités recevront une notification privée. Ce résultat historique est déclaré : aucune promotion ni délivrance de diplôme certifié automatique.
           </p>
         </div>
         <div className="flex gap-3 p-6 pt-0">
@@ -164,7 +164,7 @@ function ConfirmPublishModal({ session, stats, onConfirm, onCancel, publishing }
           </button>
           <button onClick={onConfirm} disabled={publishing} className="flex-1 px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 hover:to-emerald-800 transition-all disabled:opacity-50 flex items-center justify-center gap-2">
             {publishing ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-            {publishing ? 'Publication…' : 'Publier & Notifier'}
+            {publishing ? 'Publication…' : 'Publier le résultat déclaré'}
           </button>
         </div>
       </div>
@@ -177,7 +177,7 @@ function ConfirmPublishModal({ session, stats, onConfirm, onCancel, publishing }
 export default function BeltExamResultsPage() {
   useStaffGuard();
   const supabase = createClient();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
 
   const [sessions, setSessions] = useState<BeltExamSession[]>([]);
   const [selectedSession, setSelectedSession] = useState<BeltExamSession | null>(null);
@@ -313,72 +313,9 @@ export default function BeltExamResultsPage() {
     if (!selectedSession) return;
     setPublishing(true);
     try {
-      // 1. Get candidates with decisions
-      const decided = candidates.filter((c) => c.exam_decision !== null);
-
-      // 2. Promote belt for "reçu" candidates
-      const targetBelt = getBelt(selectedSession.target_belt_id);
-      for (const c of decided) {
-        const shouldPromote = c.exam_decision === 'reçu';
-        await supabase
-          .from('belt_exam_candidates')
-          .update({
-            result_published: true,
-            belt_promoted: shouldPromote,
-            candidate_status: c.exam_decision as CandidateStatus,
-          })
-          .eq('id', c.id);
-
-        // Update athlete belt if linked
-        if (shouldPromote && c.athlete_id) {
-          await supabase
-            .from('athletes')
-            .update({ belt: selectedSession.target_belt_id })
-            .eq('id', c.athlete_id);
-        }
-      }
-
-      // 3. Mark session as published
-      await supabase
-        .from('belt_exam_sessions')
-        .update({
-          results_published: true,
-          results_published_at: new Date().toISOString(),
-          status: 'terminé',
-        })
-        .eq('id', selectedSession.id);
-
-      // 4. Send result emails
-      const emailCandidates = decided
-        .filter((c) => c.email)
-        .map((c) => ({
-          id: c.id,
-          fullName: c.full_name,
-          email: c.email!,
-          currentBelt: c.current_belt ?? '',
-          decision: c.exam_decision,
-          score: c.exam_score,
-          grade: c.exam_grade,
-        }));
-
-      if (emailCandidates.length > 0) {
-        await fetch('/api/email/belt-exam-results', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: selectedSession.id,
-            sessionTitle: selectedSession.title,
-            examDate: selectedSession.exam_date,
-            examTime: selectedSession.exam_time,
-            location: selectedSession.location,
-            targetBelt: targetBelt.label,
-            targetBeltId: selectedSession.target_belt_id,
-            candidates: emailCandidates,
-          }),
-        });
-      }
-
-      showToast(`Résultats publiés — ${decided.filter(c => c.exam_decision === 'reçu').length} candidat(s) promu(s)`);
+      const {error}=await supabase.rpc('phase392_legacy_action',{p_session:selectedSession.id,p_action:'publish'});
+      if(error)throw error;
+      showToast('Résultats déclarés publiés — aucune promotion certifiée automatique');
       setShowPublishModal(false);
 
       // Refresh
@@ -409,8 +346,7 @@ export default function BeltExamResultsPage() {
     return matchSearch && matchStatus;
   });
 
-  const canPublish = selectedSession && !selectedSession.results_published &&
-    candidates.some((c) => c.exam_decision !== null);
+  const canPublish = profile?.isActive===true&&(profile.isSuperAdmin||(profile.role==='federation'&&!profile.isIndependentOrganizer))&&selectedSession && !selectedSession.results_published && candidates.length>0 && candidates.every(c=>c.exam_decision!==null);
 
   // ─── Render ─────────────────────────────────────────────────────────────────
 
@@ -446,7 +382,7 @@ export default function BeltExamResultsPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold text-slate-800">Résultats d'Examens de Ceinture</h1>
-              <p className="text-sm text-slate-500">Saisie des notes, validation et publication officielle</p>
+              <p className="text-sm text-slate-500">Saisie des notes et publication déclarée (non certifiée)</p>
             </div>
           </div>
           <a
@@ -770,7 +706,7 @@ export default function BeltExamResultsPage() {
                           className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-emerald-700 text-white rounded-xl text-sm font-semibold hover:from-emerald-700 hover:to-emerald-800 transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Send size={15} />
-                          Publier & Notifier les candidats
+                          Publier le résultat déclaré les candidats
                         </button>
                       </div>
                     )}

@@ -331,6 +331,7 @@ export default function TKD365LandingPage() {
 
             {/* CTA */}
             <div className="hidden md:flex items-center gap-3">
+              <Link href="/verify-documents" className="text-sm text-white/90 hover:text-orange-300 transition-colors font-medium px-3 py-2">Vérification publique</Link>
               <Link href="/sign-up-login-screen" className="text-sm text-white/70 hover:text-white transition-colors font-medium px-4 py-2">
                 Connexion
               </Link>
@@ -368,6 +369,7 @@ export default function TKD365LandingPage() {
               </button>
             ))}
             <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
+              <Link href="/verify-documents" className="text-center text-sm text-white/90 hover:text-orange-300 py-2 px-3">Vérification publique</Link>
               <Link href="/sign-up-login-screen" className="text-center text-sm text-white/70 hover:text-white py-2 px-3 rounded-lg hover:bg-white/5 transition-colors font-medium">
                 Connexion
               </Link>
@@ -815,6 +817,7 @@ export default function TKD365LandingPage() {
               <Link href="/events-publics" className="hover:text-white/70 transition-colors">Événements</Link>
               <Link href="/public-results" className="hover:text-white/70 transition-colors">Classements</Link>
               <Link href="/clubs-directory" className="hover:text-white/70 transition-colors">Clubs</Link>
+              <Link href="/verify-documents" className="hover:text-white/70 transition-colors">Vérifier un document</Link>
               <Link href="/sign-up-login-screen" className="hover:text-white/70 transition-colors">Connexion</Link>
             </div>
 

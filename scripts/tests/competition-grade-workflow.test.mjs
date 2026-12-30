@@ -26,23 +26,19 @@ test("session approval never sends grade certificates before exam results", () =
   assert.match(lifecycleSql, /workflow_status = 'approuvée'/);
 });
 
-test("certificate emails are derived from published successful results", () => {
-  assert.match(certificateRoute, /session\.workflow_status !== 'terminée'/);
-  assert.match(certificateRoute, /\.eq\('published', true\)/);
-  assert.match(certificateRoute, /\.eq\('decision', 'réussi'\)/);
-  assert.match(certificateRoute, /eligibility_status === 'éligible'/);
-  assert.match(certificateRoute, /publishedAt/);
-  assert.match(certificateRoute, /escapeHtml/);
-  assert.match(scoringPage, /api\/email\/exam-approval-certificates/);
-  assert.match(scoringPage, /Renvoyer les certificats manquants/);
+test("certificate archive is signed only from a server-read current receipt; no arbitrary email", () => {
+  assert.match(certificateRoute, /phase392_registry/);
+  assert.match(certificateRoute, /status!=='current'/);
+  assert.match(certificateRoute, /signGradeArchive/);
+  assert.doesNotMatch(certificateRoute, /api\.resend|athleteEmail|fetch\(/);
+  assert.match(scoringPage, /Émettre les diplômes certifiés/);
+  assert.match(scoringPage, /institutional-registry/);
 });
-
-test("official result emails are available only after the session is closed", () => {
-  assert.match(resultsRoute, /session\.workflow_status !== 'terminée'/);
-  assert.match(resultsRoute, /\.eq\('published', true\)/);
+test("official result notices delegate publication and exact recipient checks to SQL", () => {
+  assert.match(resultsRoute, /phase391_result_notice/);
+  assert.doesNotMatch(resultsRoute, /candidateEmail|api\.resend|fetch\(/);
   assert.match(scoringPage, /api\/email\/belt-exam-results/);
 });
-
 test("grade requests link directly to the exam-session workflow", () => {
   assert.match(passagePage, /href="\/exam-sessions"/);
   assert.match(passagePage, /Sessions d’examen/);

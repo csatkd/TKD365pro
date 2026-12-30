@@ -111,7 +111,7 @@ export default function StageCertificatesPage() {
             .from('stage_registrations')
             .select('id', { count: 'exact', head: true })
             .eq('stage_id', s.id)
-            .in('status', ['présent', 'confirmé']);
+            .eq('status', 'présent');
           return { ...s, registrationCount: count ?? 0 };
         })
       );
@@ -134,7 +134,7 @@ export default function StageCertificatesPage() {
         .from('stage_registrations')
         .select('id, stage_id, participant_name, participant_email, club_name, status')
         .eq('stage_id', stage.id)
-        .in('status', ['présent', 'confirmé']),
+        .eq('status', 'présent'),
       supabase
         .from('stage_certificates')
         .select('*')

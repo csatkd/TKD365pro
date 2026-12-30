@@ -6,7 +6,10 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { BoundedRateLimitStore, evaluateOperationalAlerts, localReadiness, operationalMetrics, opsTokenAllowed, safeApiError, trafficGroup } from "./lib/operations";
 
+import { parseGatewayConfig, PublicVerificationGateway } from "./lib/publicVerificationGateway";
+
 const app: Express = express();
+const publicVerificationGateway=new PublicVerificationGateway();
 
 const configuredOrigins = new Set(
   [process.env.CORS_ORIGINS, process.env.SITE_URL, process.env.VITE_SITE_URL]
@@ -168,6 +171,19 @@ app.use('/api',(req,res,next)=>{
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Retry-After','5');
   res.status(503).json({error:{code:'DRAINING',message:'Service temporairement indisponible. Réessayez après vérification.',requestId:res.locals.requestId}});
+});
+// Anonymous same-origin verification: no browser session, no general JSON parser.
+app.all('/api/public/verify-document',(req,res,next)=>{
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  if(req.method!=='POST'){res.setHeader('Allow','POST');res.status(405).json({status:'unavailable'});return;}
+  if(req.originalUrl.includes('?')||!req.is('application/json')){res.status(400).json({status:'unavailable'});return;}
+  next();
+});
+app.post('/api/public/verify-document',express.json({limit:'1kb',strict:true,inflate:false}),async(req,res)=>{
+  const answer=await publicVerificationGateway.verify(parseGatewayConfig(process.env),req.socket.remoteAddress,req.headers['x-tkd365-client-ip'],req.body);
+  if(answer.retryAfter)res.setHeader('Retry-After',String(answer.retryAfter));
+  res.status(answer.status).json(answer.body);
 });
 app.use(express.json({ limit: process.env.JSON_BODY_LIMIT ?? '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: process.env.FORM_BODY_LIMIT ?? '1mb' }));

@@ -532,102 +532,18 @@ export default function ResultsPublicationGatePage() {
     });
   };
 
-  // ── Trigger certificate generation & email delivery ───────────────────────
+  // Official issuance now requires a current award and independent validation.
   const handleGenerateCertificates = useCallback(async (afterPublication = false) => {
     if (!selectedComp || !activeComp) return;
     if (workflowPhase !== 'published' && !afterPublication) {
-      addToast('Les certificats ne peuvent être envoyés qu’après la publication officielle.', 'error');
+      addToast('Les certificats nécessitent une publication officielle.', 'error');
       return;
     }
-    setCertLoading(true);
+    setCertLoading(false);
     setCertResult(null);
-    try {
-      // Build athlete list from results (all athletes with a medal or rank)
-      const athletes = results.map(r => ({
-        registrationId: r.registration_id,
-        athleteName: r.athlete_name,
-        athleteEmail: undefined as string | undefined, // email not in final_results; will be skipped if missing
-        athleteClub: r.athlete_club,
-        categoryName: r.category_name,
-        eventType: r.event_type,
-        medal: r.medal,
-        finalRank: r.final_rank,
-        totalScore: r.total_score,
-      }));
-
-      // Try to enrich with emails from athlete_competition_entries or user_profiles
-      const enrichedAthletes = await Promise.all(
-        athletes.map(async (a) => {
-          if (a.registrationId) {
-            const { data: registration } = await supabase
-              .from('poomsae_registrations')
-              .select('submitted_by')
-              .eq('id', a.registrationId)
-              .maybeSingle();
-            if (registration?.submitted_by) {
-              const { data: profileData } = await supabase
-                .from('user_profiles')
-                .select('email')
-                .eq('id', registration.submitted_by)
-                .maybeSingle();
-              if (profileData?.email) return { ...a, athleteEmail: profileData.email };
-            }
-          }
-
-          // Look up email by athlete name in athlete_competition_entries
-          const { data: entryData } = await supabase
-            .from('athlete_competition_entries')
-            .select('user_id:submitted_by_user_id, athlete:athletes!athlete_competition_entries_athlete_id_fkey!inner(name)')
-            .eq('competition_id', selectedComp)
-            .eq('athlete.name', a.athleteName)
-            .limit(1)
-            .maybeSingle();
-
-          // Look up email via user_profiles
-          if (entryData?.user_id) {
-            const { data: profileData } = await supabase
-              .from('user_profiles')
-              .select('email')
-              .eq('id', entryData.user_id)
-              .maybeSingle();
-            if (profileData?.email) {
-              return { ...a, athleteEmail: profileData.email };
-            }
-          }
-
-          return a;
-        })
-      );
-
-      const res = await fetch('/api/email/competition-certificates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          competitionId: selectedComp,
-          competitionName: activeComp.name,
-          competitionDate: activeComp.date_start,
-          competitionCity: activeComp.city ?? activeComp.venue ?? '',
-          approvedBy: 'Directeur de Compétition',
-          athletes: enrichedAthletes,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Erreur de génération');
-
-      setCertResult(data);
-      await fetchDeliveryLog(selectedComp);
-
-      addToast(
-        `Certificats : ${data.sent} envoyé(s), ${data.failed} échec(s), ${data.skipped} sans email`,
-        data.failed > 0 ? 'warning' : 'success'
-      );
-    } catch (err: unknown) {
-      addToast(err instanceof Error ? err.message : 'Erreur lors de la génération des certificats', 'error');
-    } finally {
-      setCertLoading(false);
-    }
-  }, [selectedComp, activeComp, results, supabase, fetchDeliveryLog, addToast, workflowPhase]);
+    addToast('Émettre et valider les certificats dans le registre institutionnel.', 'info');
+    if (!afterPublication) window.location.assign('/institutional-registry?competition='+encodeURIComponent(selectedComp));
+  }, [selectedComp, activeComp, workflowPhase, addToast]);
 
   // ── Trigger workflow transition to published ──────────────────────────────
   const handlePublish = async () => {

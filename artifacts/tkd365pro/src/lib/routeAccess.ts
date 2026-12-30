@@ -88,6 +88,7 @@ export const PROTECTED_ROUTES = [
   '/payment-invoices',
   '/exports',
   '/documents-repository',
+  '/institutional-registry',
   '/messaging',
   '/event-checkin',
   '/accreditation-scan',
@@ -121,6 +122,12 @@ export const PROTECTED_ROUTES = [
   '/admin-email-templates',
   '/admin-data-populator',
   '/super-admin-hub',
+  '/super-admin-public-verification',
+  '/super-admin-documentary-trust',
+  '/super-admin-archive-operations',
+  '/super-admin-continuity-center',
+  '/super-admin-qualification',
+  '/super-admin-industrialization',
   '/super-admin-roles',
   '/super-admin-staff',
   '/super-admin-users',
@@ -384,6 +391,8 @@ const GATE_EXEMPT = [
   '/auth/',
 ];
 
+// Verification pages are exact public paths, not a public subtree.
+const PUBLIC_VERIFICATION_ROUTES = new Set(['/verify-institutional','/verify-license','/verify-documents']);
 const PUBLIC_ROUTE_PREFIXES = [
   '/events-publics',
   '/federation-landing',
@@ -441,6 +450,7 @@ function normalizePathname(pathname: string): string {
 export function isProtectedPath(pathname: string, knownRoutes?: ReadonlySet<string>): boolean {
   const normalizedPath = normalizePathname(pathname);
   if (
+    PUBLIC_VERIFICATION_ROUTES.has(normalizedPath) ||
     PUBLIC_ROUTE_PREFIXES.some((path) => matchesPathPrefix(normalizedPath, path)) ||
     GATE_EXEMPT.some((path) => matchesPathPrefix(normalizedPath, path))
   ) {

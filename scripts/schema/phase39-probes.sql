@@ -1,0 +1,61 @@
+-- Appended inside the existing phase389 synthetic transaction.
+GRANT USAGE ON SCHEMA storage TO authenticated,anon;
+GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated,anon;
+SET ROLE authenticated;
+DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001';a uuid:='fd200000-0000-0000-0000-000000000002';r uuid:='39000000-0000-0000-0000-000000000001';result uuid:='fc700000-0000-0000-0000-000000000001'; x jsonb;d text;
+BEGIN
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000001',true);
+ BEGIN PERFORM public.phase39_registry('propose',c,r,'diplome_medaille',a,result);RAISE EXCEPTION 'League issued';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
+ x:=public.phase39_registry('propose',c,r,'diplome_medaille',a,result);d:=x->>'fingerprint';
+ IF x->>'status'<>'pending' OR x->>'token' IS NOT NULL THEN RAISE EXCEPTION 'Pending document exposed';END IF;
+ IF public.phase39_registry('propose',c,r,'diplome_medaille',a,result)->>'fingerprint'<>d THEN RAISE EXCEPTION 'Replay mismatch';END IF;
+ BEGIN PERFORM public.phase39_registry('approve',c,gen_random_uuid(),p_record=>r,p_fingerprint=>d);RAISE EXCEPTION 'Self approval';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
+ BEGIN PERFORM public.phase39_registry('approve',c,gen_random_uuid(),p_record=>r,p_fingerprint=>'wrong');RAISE EXCEPTION 'Wrong fingerprint';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ x:=public.phase39_registry('approve',c,'39000000-0000-0000-0000-000000000002',p_record=>r,p_fingerprint=>d);
+ IF x->>'status'<>'current' OR public.phase39_check((x->>'token')::uuid)->>'status'<>'current' THEN RAISE EXCEPTION 'Approval failed %',x;END IF;
+ IF public.phase39_registry('approve',c,'39000000-0000-0000-0000-000000000002',p_record=>r,p_fingerprint=>d)->>'status'<>'current' THEN RAISE EXCEPTION 'Approval replay';END IF;
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000005',true);
+ BEGIN PERFORM public.phase39_registry('read',c,p_record=>r);RAISE EXCEPTION 'Same-name athlete accessed private document';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF jsonb_array_length(public.phase39_registry('list',c)->'rows')<>0 THEN RAISE EXCEPTION 'Other athlete list leak';END IF;
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000004',true);
+ x:=public.phase39_registry('read',c,p_record=>r);
+ IF x->'payload'->'details'->>'name'<>'Same Name' OR jsonb_array_length(public.phase39_registry('list',c)->'rows')<>1 THEN RAISE EXCEPTION 'Recipient access failed';END IF;
+ BEGIN PERFORM public.phase39_registry('revoke',c,gen_random_uuid(),p_record=>r,p_fingerprint=>d,p_reason=>'test');RAISE EXCEPTION 'Athlete revoked';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM * FROM public.phase39_records;RAISE EXCEPTION 'Raw ledger access';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM set_config('fixture.phase39.token',x->>'token',true);
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
+ x:=public.phase39_registry('revoke',c,'39000000-0000-0000-0000-000000000003',p_record=>r,p_fingerprint=>d,p_reason=>'Synthetic');
+ IF x->>'status'<>'revoked' THEN RAISE EXCEPTION 'Revocation failed';END IF;
+ x:=public.phase39_registry('propose','fc300000-0000-0000-0000-000000000001','39000000-0000-0000-0000-000000000004','pv_resultats','fd200000-0000-0000-0000-000000000004');
+ IF x->'payload'->'details'->>'collective_count'<>'2' OR x::text LIKE '%Member%' THEN RAISE EXCEPTION 'Collective minutes leak';END IF;
+END $$;
+RESET ROLE;
+SET ROLE anon;
+DO $$ DECLARE x jsonb;BEGIN
+ x:=public.phase39_check(current_setting('fixture.phase39.token')::uuid);
+ IF x->>'status'<>'revoked' OR (SELECT count(*) FROM jsonb_object_keys(x))<>4 OR x::text LIKE '%Same Name%' THEN RAISE EXCEPTION 'Public disclosure %',x;END IF;
+ IF public.phase39_check(gen_random_uuid())->>'status'<>'not_found' THEN RAISE EXCEPTION 'Unknown token';END IF;
+ BEGIN PERFORM public.phase39_registry('list',gen_random_uuid());RAISE EXCEPTION 'Anonymous registry';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ BEGIN UPDATE public.phase39_records SET payload='{}';RAISE EXCEPTION 'Archive altered';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN DELETE FROM public.phase39_events;RAISE EXCEPTION 'Audit deleted';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
+SET ROLE authenticated;
+DO $$ DECLARE id1 uuid:='39000000-0000-0000-0000-000000000010';id2 uuid:='39000000-0000-0000-0000-000000000011';p text:='f6000000-0000-0000-0000-000000000002/39000000-0000-0000-0000-000000000012.pdf';p2 text:='f6000000-0000-0000-0000-000000000002/39000000-0000-0000-0000-000000000013.pdf';
+BEGIN
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
+ INSERT INTO storage.objects(bucket_id,name) VALUES('federation-documents',p),('federation-documents',p2);
+ INSERT INTO public.federation_documents(id,title,category,uploaded_by,file_path) VALUES(id1,'Synthetic','document_federation',auth.uid(),p);
+ INSERT INTO public.federation_documents(id,title,category,uploaded_by,file_path,parent_doc_id,version_number) VALUES(id2,'Synthetic','document_federation',auth.uid(),p2,id1,2);
+ IF (SELECT is_latest FROM public.federation_documents WHERE id=id1) OR (SELECT count(*) FROM public.document_versions WHERE document_id IN(id1,id2))<>2 THEN RAISE EXCEPTION 'Atomic version failure';END IF;
+ DELETE FROM storage.objects WHERE bucket_id='federation-documents' AND name=p;
+ IF NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='federation-documents' AND name=p) THEN RAISE EXCEPTION 'Referenced file removed';END IF;
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000004',true);
+ IF EXISTS(SELECT 1 FROM public.federation_documents WHERE id IN(id1,id2)) OR EXISTS(SELECT 1 FROM public.document_versions WHERE document_id IN(id1,id2)) OR EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='federation-documents') THEN RAISE EXCEPTION 'Repository leak';END IF;
+ BEGIN INSERT INTO storage.objects(bucket_id,name) VALUES('federation-documents',p);RAISE EXCEPTION 'Unauthorized upload';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $$;
+RESET ROLE;

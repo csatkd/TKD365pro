@@ -391,8 +391,8 @@ export default function AthleteDashboardCanonical() {
 
         // Certificates: stage_certificates + competition certificates
         const [stageCertRes, compCertRes] = await Promise.all([
-          supabase.from('stage_certificates').select('id, athlete_name:participant_name, title:stage_title, issued_at:created_at, formation_title:stage_title').or(`athlete_id.eq.${athleteData.id},athlete_name.eq.${athleteData.name}`).order('created_at', { ascending: false }),
-          supabase.from('competition_certificate_delivery_log').select('id, athlete_name, certificate_type, competition_name, issued_at:queued_at').or(`athlete_id.eq.${athleteData.id},athlete_name.eq.${athleteData.name}`).order('queued_at', { ascending: false }),
+          supabase.from('stage_certificates').select('id, athlete_name:participant_name, title:stage_title, issued_at:created_at, formation_title:stage_title').order('created_at', { ascending: false }),
+          Promise.resolve({data:[] as Record<string,unknown>[]}),
         ]);
 
         const allCerts: Certificate[] = [

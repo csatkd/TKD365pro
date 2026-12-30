@@ -33,7 +33,7 @@ const dir=mkdtempSync(join(tmpdir(),'tkd365-business-')),data=join(dir,'data'),s
 const env={PATH:'/usr/bin:/bin',HOME:dir,LANG:'C',LC_ALL:'C',TZ:'UTC',PGCLIENTENCODING:'UTF8'};
 // A new security-critical contract must be absent until the phase383 SQL is loaded.
 const pendingPhase383Only=ledger=>ledger.critical.remaining===1&&JSON.stringify(ledger.objects.filter(o=>o.priority==='P0'&&o.disposition!=='structure-present').map(o=>o.name))===JSON.stringify(['rpc:phase383_slot_score_locked']);
-let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary,phase388Summary,phase389Summary;
+let stage='initialization',started=false,phase37Summary,phase372Summary,phase373Summary,phase374Summary,phase375Summary,phase376Summary,phase38Summary,phase381Summary,phase382Summary,phase383Summary,phase384Summary,phase385Summary,phase386Summary,phase387Summary,phase388Summary,phase389Summary,phase39Summary,phase391Summary,phase392Summary;
 const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
@@ -391,11 +391,272 @@ try{
  if(m389.rls!==m389.tableCount||m389.tableCount!==m388.tableCount+3||l389.critical.remaining!==0||l389.critical.newlyVisibleColumns!==0)throw Error('Phase389 contract regression '+JSON.stringify({tables:m389.tableCount,rls:m389.rls,current:l389.current,critical:l389.critical}));
  save('phase389-contract-ledger.json',{revision,...l389});
  phase389Summary={schema:1,revision,scope:'local-versioned-awards-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m389.tableCount,rlsTables:m389.rls,columns:m389.columns,enums:m389.enums,baseline:l389.baseline,current:l389.current,critical:l389.critical,resolvedObjects:l389.resolvedObjects,resolvedOriginalColumns:l389.resolvedOriginalColumns,complexPermutation:'passed',chainedRevision:'passed',staleReview:'passed',documentVersion:'passed',collectiveMedals:'passed'};
+ stage='phase39-institutional';
+ query(fixture('../../supabase/fixes/20261229_phase39_institutional.sql'));
+ stage='phase39-probes';
+ const phase39BaseProbes=fixture('./phase389-probes.sql');
+ const phase39Trailer="ROLLBACK;\nSELECT 'PHASE389_PROBES_PASSED';";
+ if(!phase39BaseProbes.includes(phase39Trailer)||query(phase39BaseProbes.replace(phase39Trailer,()=>fixture('./phase39-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE39_PROBES_PASSED';"))!=='PHASE39_PROBES_PASSED')throw Error('Institutional proof failed');
+ for(const t of ['phase39_records','phase39_events','phase39_access','document_versions','federation_documents','stage_certificates'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='phase39-contracts';
+ const m39=readMetadata(),l39=criticalLedger(staticContracts,m389,m39,catalog);
+ if(m39.rls!==m39.tableCount||m39.tableCount!==m389.tableCount+4||l39.critical.remaining!==0||l39.critical.newlyVisibleColumns!==0)throw Error('Phase39 contract regression '+JSON.stringify({tables:m39.tableCount,rls:m39.rls,current:l39.current,critical:l39.critical}));
+ save('phase39-contract-ledger.json',{revision,...l39});
+ phase39Summary={schema:1,revision,scope:'local-institutional-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m39.tableCount,rlsTables:m39.rls,columns:m39.columns,enums:m39.enums,baseline:l39.baseline,current:l39.current,critical:l39.critical,resolvedObjects:l39.resolvedObjects,resolvedOriginalColumns:l39.resolvedOriginalColumns,dualControl:'passed',recipientIsolation:'passed',publicMinimization:'passed',immutableLedger:'passed',repositoryVersion:'passed'};
+ stage='phase391-grade-passport';
+ query(fixture('../../supabase/fixes/20261229_phase391_grade_passport.sql'));
+ stage='phase391-probes';
+ if(query(fixture('./phase391-probes.sql'))!=='PHASE391_PROBES_PASSED')throw Error('Grade passport proof failed');
+ for(const t of ['phase391_grades','phase391_guardians','phase391_events','phase391_access','phase391_result_notices','exam_certificate_emails'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='phase391-contracts';
+ const m391=readMetadata(),l391=criticalLedger(staticContracts,m39,m391,catalog);
+ if(m391.rls!==m391.tableCount||m391.tableCount!==m39.tableCount+6||l391.critical.remaining!==0||l391.critical.newlyVisibleColumns!==0)throw Error('Phase391 contract regression '+JSON.stringify({tables:m391.tableCount,rls:m391.rls,current:l391.current,critical:l391.critical}));
+ save('phase391-contract-ledger.json',{revision,...l391});
+ phase391Summary={schema:1,revision,scope:'local-grade-passport-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m391.tableCount,rlsTables:m391.rls,columns:m391.columns,enums:m391.enums,baseline:l391.baseline,current:l391.current,critical:l391.critical,resolvedObjects:l391.resolvedObjects,resolvedOriginalColumns:l391.resolvedOriginalColumns,gradeSource:'passed',dualControl:'passed',guardianScope:'passed',recipientIsolation:'passed',privateDelivery:'passed',immutableLedger:'passed'};
+ stage='phase392-passport-trust';
+ query(fixture('../../supabase/fixes/20261229_phase392_passport_trust.sql'));
+ stage='phase392-probes';
+ const base392=fixture('./phase391-probes.sql').split('SET ROLE authenticated;')[0];
+ if(query(base392+fixture('./phase392-probes.sql'))!=='PHASE392_PROBES_PASSED')throw Error('Passport trust proof failed');
+ for(const t of ['phase392_keys','phase392_cases','phase392_events','phase392_anchors','phase392_access','athlete_club_transfers','athlete_milestones','belt_exam_sessions','belt_exam_candidates','belt_grading_rules'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('Synthetic data not rolled back');
+ stage='phase392-contracts';
+ const m392=readMetadata(),l392=criticalLedger(staticContracts,m391,m392,catalog);
+ if(m392.rls!==m392.tableCount||m392.tableCount!==m391.tableCount+8||l392.critical.remaining!==0||l392.critical.newlyVisibleColumns!==0)throw Error('Phase392 contract regression '+JSON.stringify({tables:m392.tableCount,rls:m392.rls,current:l392.current,critical:l392.critical}));
+ save('phase392-contract-ledger.json',{revision,...l392});
+ phase392Summary={schema:1,revision,scope:'local-passport-trust-fixture',publication:'blocked',productionAccess:0,historicalDataExecuted:0,tableCount:m392.tableCount,rlsTables:m392.rls,columns:m392.columns,enums:m392.enums,baseline:l392.baseline,current:l392.current,critical:l392.critical,resolvedObjects:l392.resolvedObjects,resolvedOriginalColumns:l392.resolvedOriginalColumns,historyScope:'passed',keyLifecycle:'passed',archiveAnchor:'passed',consentBoundTransfer:'passed',mandateWithdrawal:'passed',correctionLedger:'passed'};
+ stage='phase393a-grade-reconciliation';
+ query(fixture('./phase393a-approval-types-candidate.sql'));
+ stage='phase393a-g29-candidate';
+ query(fixture('./phase393a-g29-license-correction-candidate.sql'));
+ stage='phase393a-g30-candidate';
+ query(fixture('./phase393a-g30-license-alias-candidate.sql'));
+ stage='phase393a-g31-candidate';
+ query(fixture('./phase393a-g31-identity-reconciliation-candidate.sql'));
+ stage='phase393a-probes';
+ if(query("SELECT CASE WHEN (SELECT relrowsecurity FROM pg_catalog.pg_class WHERE oid='public.grade_passages'::regclass) AND NOT has_table_privilege('authenticated','public.grade_passages','SELECT') AND NOT has_table_privilege('anon','public.grade_passages','INSERT') AND (SELECT count(*) FROM public.grade_passages)=0 AND EXISTS(SELECT 1 FROM pg_catalog.pg_constraint WHERE conrelid='public.exam_session_candidates'::regclass AND confrelid='public.grade_passages'::regclass AND contype='f' AND confdeltype='r') THEN 'PHASE393A_PROBES_PASSED' ELSE 'FAILED' END;")!=='PHASE393A_PROBES_PASSED')throw Error('Phase393a grade reconciliation proof failed');
+ const m393a=readMetadata(),l393a=criticalLedger(staticContracts,m392,m393a,catalog);
+ if(m393a.rls!==m393a.tableCount||m393a.tableCount!==m392.tableCount+46||l393a.critical.remaining!==0||l393a.critical.newlyVisibleColumns!==0)throw Error('Phase393a contract regression');
+ save('phase393a-contract-ledger.json',{revision,...l393a});
+ // Exercise real constraints in a rollback-only synthetic transaction.
+ query(fixture('./phase393a-probes.sql'));
+ stage='phase393a-g29-probes';
+ if(query(fixture('./phase393a-g29-probes.sql'))!=='PHASE393A_G29_PROBES_PASSED')throw Error('G29 correction proof failed');
+ if(query('SELECT count(*) FROM public.phase393a_license_correction_effects;')!=='0')throw Error('G29 synthetic data not rolled back');
+ console.log('PHASE393A_G29_PROBES_PASSED');
+ save('phase393a-g29-correction.json',{revision,scope:'rollback-only synthetic correction and renewal',productionAccess:0,transactionalApplication:'passed',historicalPreservation:'passed',authorityAndRetirement:'passed'});
+ stage='phase393a-g30-probes';
+ const g30Base=fixture('./phase393a-g29-probes.sql'),g30Trailer="END $$;\nROLLBACK;\nSELECT 'PHASE393A_G29_PROBES_PASSED';";
+ if(!g30Base.endsWith(g30Trailer+'\n')||query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g30-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G30_PROBES_PASSED';"))!=='PHASE393A_G30_PROBES_PASSED')throw Error('G30 alias and cancellation proof failed');
+ for(const t of ['phase393a_license_aliases','phase393a_license_lookup_audit','phase393a_license_cancellation_requests','phase393a_license_cancellation_decisions'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G30 synthetic data not rolled back');
+ console.log('PHASE393A_G30_PROBES_PASSED');
+ save('phase393a-g30-aliases.json',{revision,scope:'rollback-only synthetic aliases, passport, document verification and cancellation',productionAccess:0,aliasSeal:'passed',identityScope:'passed',passportContinuity:'passed',historicalVerification:'passed',dualControl:'passed'});
+ stage='phase393a-g31-probes';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g31-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G31_PROBES_PASSED';"))!=='PHASE393A_G31_PROBES_PASSED')throw Error('G31 reconciliation and anonymous verification proof failed');
+ for(const t of ['phase393a_identity_reconciliation_cases','phase393a_identity_reconciliation_decisions','phase393a_identity_reconciliation_effects'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G31 synthetic data not rolled back');
+ console.log('PHASE393A_G31_PROBES_PASSED');
+ save('phase393a-g31-reconciliation.json',{revision,scope:'rollback-only synthetic reconciliation, heritage and anonymous document verification',productionAccess:0,atomicFinalDecision:'passed',identityResolution:'passed',sourceEvidence:'passed',passportIsolation:'passed',anonymousVerification:'passed'});
+ stage='phase393a-concurrency';
+ // Independent psql sessions on the disposable Unix socket only.
+ const concurrentSql=sql=>new Promise((resolve,reject)=>{
+ const child=spawn(join(bin,'psql'),['-X','-h',socket,'-p','17655','-U','fixture_admin','-w','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'],{env,stdio:['pipe','pipe','pipe']});
+ let out='',err='';const timer=setTimeout(()=>child.kill('SIGKILL'),15000);
+ child.stdout.on('data',v=>out+=v);child.stderr.on('data',v=>err+=v);
+ child.on('error',e=>{clearTimeout(timer);reject(e);});
+ child.on('close',status=>{clearTimeout(timer);resolve({status,out:out.trim(),err});});
+ child.stdin.on('error',()=>{});child.stdin.end(sql);
+ });
+ stage='phase393a-g32-candidate';
+ query(fixture('./phase393a-g32-public-verification-candidate.sql'));
+ stage='phase393a-g32-boundary';
+ if(query(fixture('./phase393a-g32-boundary-probes.sql'))!=='PHASE393A_G32_BOUNDARY_PASSED')throw Error('G32 quota and grant boundary failed');
+ stage='phase393a-g32-license';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g32-license-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G32_LICENSE_PASSED';"))!=='PHASE393A_G32_LICENSE_PASSED')throw Error('G32 historical license proof failed');
+ stage='phase393a-g32-document';
+ // Temporarily enable prior verifier only in disposable rollback setup; G32 probes revoke it
+ // before exercising the actual anonymous entry point. No privilege survives the transaction.
+ const g32DocumentFixture=phase39BaseProbes.replace(phase39Trailer,()=> "GRANT EXECUTE ON FUNCTION public.phase39_check(uuid) TO anon,authenticated;\n"+fixture('./phase39-probes.sql')+fixture('./phase393a-g32-document-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE393A_G32_DOCUMENT_PASSED';");
+ if(query(g32DocumentFixture)!=='PHASE393A_G32_DOCUMENT_PASSED')throw Error('G32 competition document proof failed');
+ stage='phase393a-g32-grade';
+ const g32GradeTrailer="ROLLBACK;\nSELECT 'PHASE391_PROBES_PASSED';";
+ const g32GradeBase=fixture('./phase391-probes.sql').replace('BEGIN;','BEGIN;\nGRANT EXECUTE ON FUNCTION public.phase391_check(uuid) TO anon,authenticated;');
+ if(!g32GradeBase.includes(g32GradeTrailer)||query(g32GradeBase.replace(g32GradeTrailer,()=>fixture('./phase393a-g32-grade-probes.sql')+"\nROLLBACK;\nSELECT 'PHASE393A_G32_GRADE_PASSED';"))!=='PHASE393A_G32_GRADE_PASSED')throw Error('G32 grade proof failed');
+ for(const t of ['phase393a_public_verification_quota','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G32 synthetic data not rolled back');
+ stage='phase393a-g32-quota-concurrency';
+ // Avoid a minute boundary during the two-session ceiling test.
+ const g32Seconds=Number(query("SELECT extract(second FROM clock_timestamp())::int;"));
+ if(g32Seconds>=56)await new Promise(resolve=>setTimeout(resolve,(61-g32Seconds)*1000));
+ const g32Bucket=query("INSERT INTO public.phase393a_public_verification_quota(bucket,attempts) VALUES(date_trunc('minute',clock_timestamp()),119) RETURNING bucket::text;");
+ const g32QuotaCall=role=>concurrentSql("BEGIN; SET LOCAL ROLE "+role+"; SET LOCAL lock_timeout='5s'; SELECT public.phase393a_g32_verify_document('document',gen_random_uuid(),repeat('0',64),NULL)->>'status'; SELECT pg_sleep(0.5); COMMIT;");
+ const g32QuotaRace=await Promise.all([g32QuotaCall('anon'),g32QuotaCall('authenticated')]);
+ if(g32QuotaRace.some(x=>x.status!==0)||g32QuotaRace.filter(x=>x.out==='unavailable').length!==1||g32QuotaRace.filter(x=>x.out==='busy').length!==1||query("SELECT attempts FROM public.phase393a_public_verification_quota WHERE bucket='"+g32Bucket+"';")!=='120')throw Error('G32 concurrent shared quota failed');
+ query("DELETE FROM public.phase393a_public_verification_quota WHERE bucket='"+g32Bucket+"';");
+ if(query('SELECT count(*) FROM public.phase393a_public_verification_quota;')!=='0')throw Error('G32 concurrency synthetic quota not removed');
+ save('phase393a-g32-quota-concurrency.json',{revision,sessions:2,accepted:1,throttled:1,productionAccess:0});
+ stage='phase393a-g32-contracts';
+ const mG32=readMetadata(),lG32=criticalLedger(staticContracts,m393a,mG32,catalog);
+ if(mG32.rls!==mG32.tableCount||mG32.tableCount!==m393a.tableCount+2||lG32.critical.remaining!==0||lG32.critical.newlyVisibleColumns!==0)throw Error('G32 contract regression');
+ save('phase393a-g32-contract-ledger.json',{revision,...lG32});
+ save('phase393a-g32-public-verification.json',{revision,scope:'rollback-only synthetic public verification',productionAccess:0,publication:'blocked',tableCount:mG32.tableCount,rlsTables:mG32.rls,columns:mG32.columns,current:lG32.current,critical:lG32.critical,anonymousLicense:'passed',grade:'passed',competitionDocument:'passed',receiptIntegrity:'passed',legacyBypass:'blocked',sharedQuota:'passed',gatewayRateLimit:'not-qualified'});
+ console.log('PHASE393A_G32_PROBES_PASSED');
+ stage='phase393a-g33-candidate';
+ query(fixture('./phase393a-g33-public-gateway-candidate.sql'));
+ stage='phase393a-g33-boundary';
+ const alignG33=async()=>{const seconds=Number(query("SELECT extract(second FROM clock_timestamp())::int;"));if(seconds>=54)await new Promise(resolve=>setTimeout(resolve,(61-seconds)*1000));};
+ await alignG33();
+ if(query(fixture('./phase393a-g33-boundary-probes.sql'))!=='PHASE393A_G33_BOUNDARY_PASSED')throw Error('G33 roles, quotas, archives or supervision failed');
+ stage='phase393a-g33-license';
+ if(query(g30Base.replace(g30Trailer,()=>fixture('./phase393a-g33-license-probes.sql')+"\nEND $$;\nROLLBACK;\nSELECT 'PHASE393A_G33_LICENSE_PASSED';"))!=='PHASE393A_G33_LICENSE_PASSED')throw Error('G33 historical verification regression');
+ for(const t of ['phase393a_g33_service_windows','phase393a_g33_source_windows','phase393a_g33_archives','phase393a_public_verification_receipts','phase393a_public_verification_quota'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G33 synthetic rows not rolled back');
+ stage='phase393a-g33-source-concurrency';
+ await alignG33();
+ const g33Bucket=query("INSERT INTO public.phase393a_g33_service_windows(bucket,admitted,unmatched) VALUES(date_trunc('minute',clock_timestamp()),7,7) RETURNING bucket::text;");
+ query("INSERT INTO public.phase393a_g33_source_windows(bucket,source_key,attempts,misses) VALUES('"+g33Bucket+"',repeat('a',64),7,7); INSERT INTO public.phase393a_public_verification_quota(bucket,attempts) VALUES('"+g33Bucket+"',7);");
+ const g33Call=()=>concurrentSql("BEGIN; SET LOCAL ROLE tkd365_g33_gateway; SET LOCAL lock_timeout='5s'; SELECT public.phase393a_g33_verify(repeat('a',64),'document',gen_random_uuid(),repeat('0',64),NULL)->>'status'; SELECT pg_sleep(0.5); COMMIT;");
+ const g33Race=await Promise.all([g33Call(),g33Call()]);
+ if(g33Race.some(x=>x.status!==0)||g33Race.filter(x=>x.out==='unavailable').length!==1||g33Race.filter(x=>x.out==='busy').length!==1||query("SELECT attempts||':'||misses||':'||limited FROM public.phase393a_g33_source_windows WHERE bucket='"+g33Bucket+"';")!=='8:8:true')throw Error('G33 concurrent source boundary failed');
+ query("DELETE FROM public.phase393a_g33_source_windows WHERE bucket='"+g33Bucket+"'; DELETE FROM public.phase393a_g33_service_windows WHERE bucket='"+g33Bucket+"'; DELETE FROM public.phase393a_public_verification_quota WHERE bucket='"+g33Bucket+"';");
+ stage='phase393a-g33-contracts';
+ const mG33=readMetadata(),lG33=criticalLedger(staticContracts,mG32,mG33,catalog);
+ if(mG33.rls!==mG33.tableCount||mG33.tableCount!==mG32.tableCount+3||lG33.critical.remaining!==0||lG33.critical.newlyVisibleColumns!==0)throw Error('G33 contract regression');
+ save('phase393a-g33-public-gateway.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic fixture',tableCount:mG33.tableCount,rlsTables:mG33.rls,dedicatedRoles:'passed',sharedSourceQuota:'passed',archiveIntegrity:'passed',supervision:'passed',historicalLicense:'passed',highAvailability:'not-qualified'});
+ save('phase393a-g33-contract-ledger.json',{revision,...lG33});
+ console.log('PHASE393A_G33_PROBES_PASSED');
+ stage='phase393a-g34-candidate';
+ query(fixture('./phase393a-g34-trust-chain-candidate.sql'));
+ stage='phase393a-g34-boundary';
+ if(query(fixture('./phase393a-g34-boundary-probes.sql'))!=='PHASE393A_G34_PROBES_PASSED')throw Error('G34 governance, custody or role boundary failed');
+ for(const t of ['phase393a_g34_key_requests','phase393a_g34_key_approvals','phase393a_g34_key_events','phase393a_g34_archive_anchors','phase393a_g34_restorations','phase393a_g33_archives','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G34 synthetic data not rolled back');
+ stage='phase393a-g34-contracts';
+ const mG34=readMetadata(),lG34=criticalLedger(staticContracts,mG33,mG34,catalog);
+ if(mG34.rls!==mG34.tableCount||mG34.tableCount!==mG33.tableCount+5||lG34.critical.remaining!==0||lG34.critical.newlyVisibleColumns!==0)throw Error('G34 contract regression');
+ save('phase393a-g34-trust-chain.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural attestor fixture (cryptography exercised separately)',tableCount:mG34.tableCount,rlsTables:mG34.rls,independentApprovals:'passed',rotationAndRevocation:'passed',archiveBinding:'passed',restorationLedger:'passed',immutable:'passed',physicalWorm:'not-qualified',productionTsa:'not-qualified',highAvailability:'not-qualified'});
+ save('phase393a-g34-contract-ledger.json',{revision,...lG34});
+ console.log('PHASE393A_G34_PROBES_PASSED');
+ stage='phase393a-g35-candidate';
+ query(fixture('./phase393a-g35-archive-operations-candidate.sql'));
+ stage='phase393a-g35-boundary';
+ if(query(fixture('./phase393a-g35-boundary-probes.sql'))!=='PHASE393A_G35_PROBES_PASSED')throw Error('G35 queue, leases or archive handoff failed');
+ for(const t of ['phase393a_g35_archive_jobs','phase393a_g35_job_events','phase393a_g34_archive_anchors','phase393a_g33_archives','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G35 synthetic data not rolled back');
+ stage='phase393a-g35-contracts';
+ const mG35=readMetadata(),lG35=criticalLedger(staticContracts,mG34,mG35,catalog);
+ if(mG35.rls!==mG35.tableCount||mG35.tableCount!==mG34.tableCount+2||lG35.critical.remaining!==0||lG35.critical.newlyVisibleColumns!==0)throw Error('G35 contract regression');
+ save('phase393a-g35-archive-operations.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic archive queue',tableCount:mG35.tableCount,rlsTables:mG35.rls,discovery:'passed',leaseRecovery:'passed',spoolBinding:'passed',independentCompletion:'passed',sealedHistory:'passed',physicalWorm:'not-qualified',scheduler:'not-activated'});
+ save('phase393a-g35-contract-ledger.json',{revision,...lG35});
+ console.log('PHASE393A_G35_PROBES_PASSED');
+ stage='phase393a-g36-candidate';
+ query(fixture('./phase393a-g36-continuity-candidate.sql'));
+ stage='phase393a-g36-boundary';
+ if(query(fixture('./phase393a-g36-boundary-probes.sql'))!=='PHASE393A_G36_PROBES_PASSED')throw Error('G36 continuity boundary failed');
+ for(const t of ['phase393a_g36_inventories','phase393a_g36_exercises','phase393a_g36_observations','phase393a_g36_incidents','phase393a_g36_incident_events','phase393a_g34_archive_anchors','phase393a_public_verification_receipts'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G36 synthetic data not rolled back');
+ stage='phase393a-g36-contracts';
+ const mG36=readMetadata(),lG36=criticalLedger(staticContracts,mG35,mG36,catalog);
+ if(mG36.rls!==mG36.tableCount||mG36.tableCount!==mG35.tableCount+5||lG36.critical.remaining!==0||lG36.critical.newlyVisibleColumns!==0)throw Error('G36 contract regression');
+ save('phase393a-g36-continuity.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable synthetic continuity',tableCount:mG36.tableCount,rlsTables:mG36.rls,roleBoundary:'passed',inventory:'passed',incidentGovernance:'passed',revocation:'passed',sealedHistory:'passed',physicalWorm:'not-qualified',scheduler:'not-activated'});
+ save('phase393a-g36-contract-ledger.json',{revision,...lG36});
+ console.log('PHASE393A_G36_PROBES_PASSED');
+ stage='phase393a-g37-candidate';
+ query(fixture('./phase393a-g37-qualification-candidate.sql'));
+ stage='phase393a-g37-boundary';
+ if(query(fixture('./phase393a-g37-boundary-probes.sql'))!=='PHASE393A_G37_PROBES_PASSED')throw Error('G37 qualification boundary failed');
+ for(const t of ['phase393a_g37_audits','phase393a_g37_approvals','phase393a_g37_snapshots','phase393a_g37_pairs','phase393a_g37_anchors','phase393a_g36_incidents','phase393a_g35_job_events'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G37 synthetic data not rolled back');
+ stage='phase393a-g37-contracts';
+ const mG37=readMetadata(),lG37=criticalLedger(staticContracts,mG36,mG37,catalog);
+ if(mG37.rls!==mG37.tableCount||mG37.tableCount!==mG36.tableCount+5||lG37.critical.remaining!==0||lG37.critical.newlyVisibleColumns!==0)throw Error('G37 contract regression');
+ save('phase393a-g37-qualification.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG37.tableCount,rlsTables:mG37.rls,audit:'passed',anchorBinding:'passed',independentApproval:'passed',latch:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
+ save('phase393a-g37-contract-ledger.json',{revision,...lG37});
+ console.log('PHASE393A_G37_PROBES_PASSED');
+ stage='phase393a-g38-candidate';
+ query(fixture('./phase393a-g38-industrialization-candidate.sql'));
+ stage='phase393a-g38-boundary';
+ if(query(fixture('./phase393a-g38-boundary-probes.sql'))!=='PHASE393A_G38_PROBES_PASSED')throw Error('G38 industrialization boundary failed');
+ for(const t of ['phase393a_g38_campaigns','phase393a_g38_segments','phase393a_g38_rechecks','phase393a_g38_campaign_seals','phase393a_g38_witness_requests','phase393a_g38_witness_approvals','phase393a_g38_witness_events','phase393a_g38_evidence','phase393a_g38_dossiers','phase393a_g37_anchors'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G38 synthetic data not rolled back');
+ stage='phase393a-g38-contracts';
+ const mG38=readMetadata(),lG38=criticalLedger(staticContracts,mG37,mG38,catalog);
+ if(mG38.rls!==mG38.tableCount||mG38.tableCount!==mG37.tableCount+9||lG38.critical.remaining!==0||lG38.critical.newlyVisibleColumns!==0)throw Error('G38 contract regression');
+ save('phase393a-g38-industrialization.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG38.tableCount,rlsTables:mG38.rls,segmentedAudit:'passed',witnessLifecycle:'passed',dossierBoundary:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
+ save('phase393a-g38-contract-ledger.json',{revision,...lG38});
+ console.log('PHASE393A_G38_PROBES_PASSED');
+ stage='phase393a-g39-candidate';
+ query(fixture('./phase393a-g39-reception-candidate.sql'));
+ stage='phase393a-g39-boundary';
+ // Repeat G38 positive/negative paths under the hardened definitions.
+ if(query(fixture('./phase393a-g38-boundary-probes.sql'))!=='PHASE393A_G38_PROBES_PASSED')throw Error('G38 regression under G39');
+ if(query(fixture('./phase393a-g39-boundary-probes.sql'))!=='PHASE393A_G39_PROBES_PASSED')throw Error('G39 reception boundary failed');
+ for(const t of ['phase393a_g38_campaigns','phase393a_g38_segments','phase393a_g38_rechecks','phase393a_g38_campaign_seals','phase393a_g38_witness_requests','phase393a_g38_witness_approvals','phase393a_g38_witness_events'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G39 synthetic data not rolled back');
+ stage='phase393a-g39-contracts';
+ const mG39=readMetadata(),lG39=criticalLedger(staticContracts,mG38,mG39,catalog);
+ if(mG39.rls!==mG39.tableCount||mG39.tableCount!==mG38.tableCount||lG39.critical.remaining!==0||lG39.critical.newlyVisibleColumns!==0)throw Error('G39 contract regression');
+ save('phase393a-g39-reception.json',{revision,productionAccess:0,publication:'blocked',scope:'disposable structural qualification',tableCount:mG39.tableCount,rlsTables:mG39.rls,g38Regression:'passed',witnessMirror:'passed',recheckBinding:'passed',roleBoundary:'passed',physicalWorm:'not-qualified',realFailover:'not-qualified'});
+ save('phase393a-g39-contract-ledger.json',{revision,...lG39});
+ console.log('PHASE393A_G39_PROBES_PASSED');
+
+
+
+
+
+
+ // Race two fully approved corrections targeting the same normalized number.
+ stage='phase393a-g29-concurrency';
+ query(fixture('./phase393a-g29-race.sql'));
+ const g29Execute=id=>concurrentSql(`BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000014',true); SELECT public.phase393a_apply_license_correction('${id}'); SELECT pg_sleep(1); COMMIT;`);
+ const g29Cases=['393a2900-0000-4000-8000-000000000031','393a2900-0000-4000-8000-000000000032'];
+ const g29Race=await Promise.all(g29Cases.map(g29Execute));
+ if(g29Race.filter(x=>x.status===0).length!==1||g29Race.filter(x=>x.status!==0&&x.err.includes('Correction number collision or retired number')).length!==1||
+ query("SELECT count(*) FROM public.phase393a_license_correction_effects WHERE case_id IN ('393a2900-0000-4000-8000-000000000031','393a2900-0000-4000-8000-000000000032');")!=='1'||
+ query("SELECT count(*) FROM public.athletes WHERE license_no='P393-G29-RACE-NEW';")!=='1'||
+ query("SELECT count(*) FROM public.athletes WHERE license_no IN ('P393-G29-RACE-OLD-1','P393-G29-RACE-OLD-2');")!=='1')throw Error('G29 concurrent correction uniqueness failed');
+ const g29Winner=g29Cases[g29Race.findIndex(x=>x.status===0)];
+ const g29Replay=await Promise.all([g29Execute(g29Winner),g29Execute(g29Winner)]);
+ if(g29Replay.some(x=>x.status!==0)||query("SELECT count(*) FROM public.phase393a_license_correction_effects WHERE case_id='"+g29Winner+"';")!=='1')throw Error('G29 concurrent replay failed');
+ save('phase393a-g29-concurrency.json',{revision,sessions:2,competingCorrections:2,applied:1,rejected:1,replayEffects:1,productionAccess:0});
+ console.log('PHASE393A_G29_CONCURRENT_CORRECTIONS_PASSED'); 
+ stage='phase393a-g30-concurrency';
+ const g30Loser=g29Cases.find(id=>id!==g29Winner),g30Cancellation='393a2900-0000-4000-8000-000000000041';
+ query(`BEGIN; SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000013',true); INSERT INTO public.phase393a_license_cancellation_requests(id,case_id,reason,evidence_sha256) VALUES('${g30Cancellation}','${g30Loser}','Concurrent review',repeat('d',64)); COMMIT;`);
+ const g30Decide=()=>concurrentSql(`BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000014',true); INSERT INTO public.phase393a_license_cancellation_decisions(cancellation_id,decision,reason) VALUES('${g30Cancellation}','approved','Independent review'); SELECT pg_sleep(1); COMMIT;`);
+ const g30Race=await Promise.all([g30Decide(),g30Decide()]);
+ if(g30Race.filter(x=>x.status===0).length!==1||g30Race.filter(x=>x.status!==0&&x.err.includes('Cancellation no longer open')).length!==1||query("SELECT status FROM public.phase393a_license_correction_status WHERE case_id='"+g30Loser+"';")!=='cancelled'||query("SELECT count(*) FROM public.phase393a_license_cancellation_decisions WHERE cancellation_id='"+g30Cancellation+"';")!=='1'||query("SELECT count(*) FROM public.phase393a_license_correction_effects WHERE case_id='"+g30Loser+"';")!=='0')throw Error('G30 concurrent cancellation failed');
+ save('phase393a-g30-concurrency.json',{revision,sessions:2,decisions:1,cancelled:1,appliedEffects:0,productionAccess:0});
+ console.log('PHASE393A_G30_CONCURRENT_CANCELLATION_PASSED');
+ stage='phase393a-g31-concurrency';
+ const g31Case='393a2900-0000-4000-8000-000000000051',g31Third='393a2900-0000-4000-8000-000000000015';
+ query(`BEGIN;
+ INSERT INTO auth.users(id) VALUES('${g31Third}');
+ INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer) VALUES('${g31Third}','g31-race@test.invalid','federation',true,false);
+ INSERT INTO public.phase393a_federal_authority(actor_id,federation_id) VALUES('${g31Third}','393a2900-0000-4000-8000-000000000001');
+ INSERT INTO public.phase393a_license_history(athlete_id,previous_license,observed_license) SELECT id,'P393-G31-RACE-SHARED',license_no FROM public.athletes WHERE id IN ('393a2900-0000-4000-8000-000000000021','393a2900-0000-4000-8000-000000000022');
+ SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000013',true);
+ INSERT INTO public.phase393a_identity_reconciliation_cases(id,federation_id,source_id,canonical_id,action,alias_key,reason,evidence_sha256) VALUES('${g31Case}','393a2900-0000-4000-8000-000000000001','393a2900-0000-4000-8000-000000000021','393a2900-0000-4000-8000-000000000022','distinct_persons','p393-g31-race-shared','Synthetic evidence',repeat('d',64));
+ SELECT set_config('fixture.uid','393a2900-0000-4000-8000-000000000014',true);
+ INSERT INTO public.phase393a_identity_reconciliation_decisions(case_id,step,decision,reason) VALUES('${g31Case}','review','approved','Reviewed evidence'); COMMIT;`);
+ const g31Final=()=>concurrentSql(`BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','${g31Third}',true); INSERT INTO public.phase393a_identity_reconciliation_decisions(case_id,step,decision,reason) VALUES('${g31Case}','final','approved','Independent final proof'); SELECT pg_sleep(1); COMMIT;`);
+ const g31Race=await Promise.all([g31Final(),g31Final()]);
+ if(g31Race.filter(x=>x.status===0).length!==1||g31Race.filter(x=>x.status!==0&&x.err.includes('Independent reconciliation actor required')).length!==1||query("SELECT count(*) FROM public.phase393a_verified_identity_reconciliations WHERE case_id='"+g31Case+"';")!=='1'||query("SELECT count(*) FROM public.phase393a_identity_reconciliation_decisions WHERE case_id='"+g31Case+"';")!=='2')throw Error('G31 concurrent final approval failed');
+ save('phase393a-g31-concurrency.json',{revision,sessions:2,finalDecisions:1,effects:1,productionAccess:0});
+ console.log('PHASE393A_G31_CONCURRENT_RECONCILIATION_PASSED');
+
+
+ stage='phase393a-concurrency';
+ // A real competing unique-key insertion in the closed admission ledger.
+ // This tests the database uniqueness primitive, not the full dispatcher.
+ query(`INSERT INTO public.federations(id,name) VALUES('393a0000-0000-4000-8000-000000000001','Concurrency fixture');
+ INSERT INTO public.ligues(id,name,code,status,federation_id) VALUES('393a0000-0000-4000-8000-000000000002','Concurrency L','P393-CL','actif','393a0000-0000-4000-8000-000000000001');
+ INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES('393a0000-0000-4000-8000-000000000003','Concurrency C','P393-CC','actif','393a0000-0000-4000-8000-000000000002');
+ INSERT INTO auth.users(id) VALUES('393a0000-0000-4000-8000-000000000004');`);
+ const insertAdmission=`INSERT INTO public.phase393a_deferred_admissions(actor_id,operation_id,club_id,ligue_id,observed_epoch,payload_sha256) VALUES('393a0000-0000-4000-8000-000000000004','393a0000-0000-4000-8000-000000000005','393a0000-0000-4000-8000-000000000003','393a0000-0000-4000-8000-000000000002',0,repeat('a',64)) ON CONFLICT(actor_id,operation_id) DO NOTHING RETURNING 'inserted';`;
+ const race=await Promise.all([concurrentSql("BEGIN; SET LOCAL lock_timeout='5s'; "+insertAdmission+" SELECT pg_sleep(1); COMMIT;"),concurrentSql("BEGIN; SET LOCAL lock_timeout='5s'; "+insertAdmission+" SELECT pg_sleep(1); COMMIT;")]);
+ if(race.some(x=>x.status!==0)||race.filter(x=>x.out.includes('inserted')).length!==1||query("SELECT count(*) FROM public.phase393a_deferred_admissions WHERE operation_id='393a0000-0000-4000-8000-000000000005';")!=='1')throw Error('Concurrent admission uniqueness failed');
+ save('phase393a-concurrency.json',{revision,sessions:2,insertions:1,scope:'admission unique key only',productionAccess:0});
+ console.log('PHASE393A_CONCURRENT_ADMISSION_PASSED');
+
+ console.log('PHASE393A_PROBES_PASSED '+JSON.stringify({revision,tableCount:m393a.tableCount,rlsTables:m393a.rls,columns:m393a.columns,enums:m393a.enums,current:l393a.current,critical:l393a.critical,resolvedObjects:l393a.resolvedObjects,resolvedOriginalColumns:l393a.resolvedOriginalColumns}));
+
+
 }finally{
  try{if(started||existsSync(join(data,'postmaster.pid')))run('pg_ctl',['-D',data,'-m','fast','-w','-t','15','stop']);}
  finally{rmSync(dir,{recursive:true,force:true});}
 }
-if(!phase389Summary||!phase388Summary||!phase387Summary||!phase386Summary||!phase385Summary||!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
+if(!phase392Summary||!phase391Summary||!phase39Summary||!phase389Summary||!phase388Summary||!phase387Summary||!phase386Summary||!phase385Summary||!phase384Summary||!phase383Summary||!phase382Summary||!phase381Summary||!phase38Summary||!phase376Summary||!phase375Summary||!phase374Summary||!phase373Summary||!phase372Summary||!phase37Summary||report.status!=='partial-business-reconstructed'||existsSync(dir))throw Error('No completed local proof');
 report.disposableClusterDestroyed=true;save('phase36-business-rehearsal.json',report);
 console.log('PHASE36_PARTIAL_BUSINESS_REHEARSAL_PASSED '+JSON.stringify(report));
 
@@ -446,3 +707,12 @@ console.log('PHASE388_POSTPUBLICATION_PASSED '+JSON.stringify(phase388Summary));
 
 phase389Summary.disposableClusterDestroyed=true;save('phase389-versioned-awards.json',phase389Summary);
 console.log('PHASE389_VERSIONED_AWARDS_PASSED '+JSON.stringify(phase389Summary));
+
+phase39Summary.disposableClusterDestroyed=true;save('phase39-institutional.json',phase39Summary);
+console.log('PHASE39_INSTITUTIONAL_PASSED '+JSON.stringify(phase39Summary));
+
+phase391Summary.disposableClusterDestroyed=true;save('phase391-grade-passport.json',phase391Summary);
+console.log('PHASE391_GRADE_PASSPORT_PASSED '+JSON.stringify(phase391Summary));
+
+phase392Summary.disposableClusterDestroyed=true;save('phase392-passport-trust.json',phase392Summary);
+console.log('PHASE392_PASSPORT_TRUST_PASSED '+JSON.stringify(phase392Summary));

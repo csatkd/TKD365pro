@@ -430,7 +430,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
   };
 
   const handleSendInvitations = async () => {
-    const toSend = candidates.filter((c) => c.email && !c.invitation_sent);
+    const toSend = candidates.filter((c) => c.athlete_id && !c.invitation_sent);
     if (!toSend.length) return;
     setSending(true);
     setSendResult(null);
@@ -440,21 +440,11 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           sessionId: session.id,
-          sessionTitle: session.title,
-          examDate: session.exam_date,
-          examTime: session.exam_time,
-          location: session.location,
-          targetBelt: getBelt(session.target_belt_id).label,
-          ageCategory: AGE_CATEGORIES.find((c) => c.id === session.age_category)?.label ?? session.age_category,
-          candidates: toSend.map((c) => ({
-            id: c.id,
-            fullName: c.full_name,
-            email: c.email,
-            currentBelt: c.current_belt ? getBelt(c.current_belt).label : 'Non renseignée',
-          })),
+          candidateIds: toSend.map(c=>c.id),
         }),
       });
       const data = await res.json();
+      if(!res.ok)throw Error();
       setSendResult({ sent: data.sent ?? 0, failed: data.failed ?? 0 });
       loadCandidates();
     } catch {
@@ -464,7 +454,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
     }
   };
 
-  const pendingInvitations = candidates.filter((c) => c.email && !c.invitation_sent).length;
+  const pendingInvitations = candidates.filter((c) => c.athlete_id && !c.invitation_sent).length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -509,7 +499,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-gradient-to-r from-[#1e3a5f] to-[#2d5a8e] rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
             >
               {sending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
-              Envoyer invitations ({pendingInvitations})
+              Notifier en privé ({pendingInvitations})
             </button>
           </div>
         </div>
@@ -549,7 +539,7 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
             <div className="text-center py-12">
               <Users size={40} className="mx-auto text-slate-300 mb-3" />
               <p className="text-sm text-slate-500">Aucun candidat inscrit</p>
-              <p className="text-xs text-slate-400 mt-1">Ajoutez des candidats pour leur envoyer des invitations</p>
+              <p className="text-xs text-slate-400 mt-1">Ajoutez des candidats liés à leur profil pour la convocation privée</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -582,9 +572,9 @@ function CandidatesPanel({ session, onClose }: CandidatesPanelProps) {
                         <span className="flex items-center gap-1 text-xs text-green-600 bg-green-50 px-2 py-0.5 rounded-full border border-green-200">
                           <CheckCircle2 size={11} /> Invité
                         </span>
-                      ) : c.email ? (
+                      ) : c.athlete_id ? (
                         <span className="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-full">En attente</span>
-                      ) : null}
+                      ) : <span className="text-xs text-slate-500">Profil non lié</span>}
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusCfg.bg} ${statusCfg.color}`}>
                         {statusCfg.label}
                       </span>
@@ -687,7 +677,7 @@ export default function BeltExamSchedulingPage() {
               </div>
               <div>
                 <h1 className="text-2xl font-bold text-slate-800">Examens de Passage de Ceinture</h1>
-                <p className="text-sm text-slate-500">Planification, candidats et convocations automatiques</p>
+                <p className="text-sm text-slate-500">Planification, candidats et convocations privées</p>
               </div>
             </div>
           </div>

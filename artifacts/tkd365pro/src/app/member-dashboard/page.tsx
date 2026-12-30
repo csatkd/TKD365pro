@@ -835,6 +835,7 @@ export default function MemberDashboardPage() {
               </h2>
               <span className="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded-full">{certificates.length} certificat(s)</span>
             </div>
+            <a className="block text-orange-700 underline my-2" href="/institutional-registry">Mes documents certifiés et vérification QR</a>
             {certificates.length === 0 ? (
               <div className="p-12 text-center">
                 <Award className="w-10 h-10 text-gray-300 mx-auto mb-3" />

@@ -1,6 +1,11 @@
 name: TKD365 Pro — Qualité logicielle
 
 on:
+  # PR checks are not scheduled while the PR conflicts with main. This trigger
+  # runs only isolated quality on the dedicated candidate branch; never deploy.
+  push:
+    branches:
+      - security/phase-23-registration-documents
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -9,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tkd365-quality-${{ github.event.pull_request.number || github.ref }}
+  group: tkd365-quality-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -35,6 +41,11 @@ jobs:
           else
             echo "Rapport indisponible : vérification non confirmée." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Provenance G40 du job quick
+        if: always()
+        env:
+          G40_JOB_STATUS: ${{ job.status }}
+        run: node scripts/release/g40-counter-reception.mjs stamp quick
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,13 +56,13 @@ jobs:
 
   business-schema-quality:
     name: Recette structurelle métier ciblée (sans publication)
-    needs: synthetic-regression
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
         with:
           version: '11.25.0'
@@ -61,8 +72,20 @@ jobs:
           node-version: '24'
       - name: Installation verrouillée du parseur des contrats
         run: pnpm install --frozen-lockfile
+      - name: Disponibilité de PostgreSQL local jetable
+        shell: bash
+        run: |
+          if ! compgen -G '/usr/lib/postgresql/*/bin/initdb' > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql
+          fi
       - name: Reconstruction métier dans un cluster PostgreSQL jetable
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
+      - name: Provenance G40 du job business
+        if: always()
+        env:
+          G40_JOB_STATUS: ${{ job.status }}
+        run: node scripts/release/g40-counter-reception.mjs stamp business
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -85,18 +108,23 @@ jobs:
             quality-results/full/phase387-*.json
             quality-results/full/phase388-*.json
             quality-results/full/phase389-*.json
+            quality-results/full/phase39-*.json
+            quality-results/full/phase391-*.json
+            quality-results/full/phase392-*.json
+            quality-results/full/phase393a-*.json
+            quality-results/full/g40-ci-job.json
           if-no-files-found: warn
           retention-days: 14
 
   complete-quality:
     name: Recette automatisée complète (sans publication)
-    needs: synthetic-regression
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: pnpm/action-setup@v4
         with:
           version: '11.25.0'
@@ -104,6 +132,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Disponibilité de PostgreSQL local jetable
+        shell: bash
+        run: |
+          if ! compgen -G '/usr/lib/postgresql/*/bin/initdb' > /dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql
+          fi
       - name: Audit, TypeScript, compilation, tests et recette navigateur
         run: node scripts/quality/run-quality.mjs full
       - name: Résumé et rapport
@@ -115,10 +150,87 @@ jobs:
           else
             echo "Rapport indisponible : qualité complète non confirmée." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Provenance G40 du job full
+        if: always()
+        env:
+          G40_JOB_STATUS: ${{ job.status }}
+        run: node scripts/release/g40-counter-reception.mjs stamp full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: tkd365-quality-full
           path: quality-results/full/
+          if-no-files-found: warn
+          retention-days: 14
+
+  documentary-reception:
+    name: G39/G40/G41 — dossier de réception provisoire
+    needs: [synthetic-regression, business-schema-quality, complete-quality]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: tkd365-quality-quick
+          path: quality-results/quick
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: tkd365-quality-full
+          path: quality-results/full
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: tkd365-business-schema
+          path: quality-results/business
+      - name: Contrôle des preuves collectées sans autorisation de publication
+        run: node scripts/release/g39-reception.mjs collect
+      - name: Vérifier l'exécution commune et les résultats indépendants des jobs G40
+        if: always()
+        env:
+          G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
+          G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
+          G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+        run: node scripts/release/g40-counter-reception.mjs collect
+      - name: Dossier des écarts et instruction provisoire G41
+        if: always()
+        env:
+          G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
+          G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
+          G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+        run: node scripts/release/g41-instruction.mjs collect
+      - name: Résumé provisoire G39/G40/G41
+        if: always()
+        shell: bash
+        run: |
+          if [ -f quality-results/reception/collected-report.md ]; then
+            cat quality-results/reception/collected-report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : preuves de réception indisponibles." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f quality-results/reception/g40-collected.md ]; then
+            cat quality-results/reception/g40-collected.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : provenance CI G40 indisponible." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f quality-results/reception/g41-collect.md ]; then
+            cat quality-results/reception/g41-collect.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : dossier G41 indisponible." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tkd365-g39-g40-g41-reception
+          path: quality-results/reception/
           if-no-files-found: warn
           retention-days: 14
