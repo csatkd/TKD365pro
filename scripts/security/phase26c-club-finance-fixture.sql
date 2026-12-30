@@ -143,7 +143,7 @@ UPDATE public.user_profiles SET account_locked=false
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 
-DO $
+DO $phase26c_acl$
 DECLARE actor uuid; allowed boolean; t text; n integer; rows integer;
 BEGIN
  IF NOT has_schema_privilege('authenticated','private','USAGE')
@@ -277,7 +277,7 @@ DELETE FROM public.club_subscription_invoices WHERE label='invoice-derived-club'
     (SELECT count(*) FROM public.club_subscription_invoices WHERE club_id IS NULL)<>0 THEN
   RAISE EXCEPTION 'legacy NULL rows exposed';
  END IF;
-END $$;
+END $phase26c_acl$;
 
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
 -- an RLS policy test on club_members; authenticated must not gain member UPDATE.
