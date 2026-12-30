@@ -302,6 +302,9 @@ DELETE FROM public.club_subscription_invoices WHERE label='invoice-derived-club'
  END IF;
 END $phase26c_acl$;
 
+-- Restore the fixture owner before trigger-only historical invoice checks.
+RESET ROLE;
+
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
 -- an RLS policy test on club_members; authenticated must not gain member UPDATE.
 -- Verify that a plan referenced by an invoice cannot cascade-delete
