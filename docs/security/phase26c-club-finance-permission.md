@@ -100,7 +100,7 @@ Pour les 40 lignes sans club, `created_by` pointe vers des profils de rôle `clu
 
 Fichiers ajoutés sur la branche :
 - `supabase/fixes/20261230_phase26c_club_finance_permission.sql` : table d'événements privée `private.club_finance_permission_events`, événements grant/revoke ordonnés par identité séquentielle, trigger empêchant UPDATE/DELETE, fonctions RPC réservées au super-admin actif et fonctions de contrôle RLS.
-- `scripts/security/phase26c-club-finance-fixture.sql` : fixture isolée avec rôles PostgreSQL `anon`/`authenticated`, shim `auth.uid()` lisant `request.jwt.claim.sub`, quatre tables financières et les 40 lignes historiques orphelines.
+- `scripts/security/phase26c-club-finance-fixture.sql` : fixture isolée avec rôles PostgreSQL `anon`/`authenticated`, shim `auth.uid()` lisant `request.jwt.claim.sub`, quatre tables financières, les 40 lignes historiques orphelines et inclusion de la migration Phase 26C réelle par `psql \\ir`.
 - `scripts/security/run-rls-fixture.mjs` : exécute cette fixture dans un cluster jetable séparé.
 - `.github/workflows/tkd365-quality.yml` : déclenchement CI sur les pushes de cette branche.
 
@@ -115,7 +115,7 @@ Fichiers ajoutés sur la branche :
 
 ### Portée et limites de la fixture
 
-La fixture est exécutée dans un cluster PostgreSQL jetable et vérifie la matrice d'identité, les opérations CRUD sur les quatre tables, le cloisonnement inter-club, les refus des rôles Fédération/Ligue/super-admin, la révocation et l'immutabilité du journal, ainsi que la conservation et l'invisibilité des 40 lignes NULL. Elle reproduit le contrat SQL à partir des constats/migrations sources ; elle ne charge pas l'intégralité des migrations Supabase ni ne prouve à elle seule que le schéma live est identique. Le rapport CI devra donc la qualifier de fixture isolée source-derived, et non de test d'intégration live.
+La fixture est exécutée dans un cluster PostgreSQL jetable et applique le fichier de migration Phase 26C réel sur un schéma minimal dérivé des tables sources. Elle vérifie la matrice d'identité, les opérations CRUD sur les quatre tables, le cloisonnement inter-club, la suppression des anciennes policies permissives, les refus des rôles Fédération/Ligue/super-admin, la révocation et l'immutabilité du journal, ainsi que la conservation et l'invisibilité des 40 lignes NULL. Elle ne charge pas l'intégralité des migrations Supabase et ne prouve pas à elle seule que le schéma live est identique : c'est un test d'intégration de la migration sur un schéma minimal jetable, pas un test d'intégration live.
 
 **Aucun SQL n'a été exécuté sur le projet Supabase TKD365.** Cette migration reste un draft à revoir ; aucune PR, approbation, fusion ou publication n'est incluse dans cette étape.
 
