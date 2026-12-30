@@ -230,7 +230,7 @@ export default function ClubFinancePage() {
       const bg = (budgetRes.data as ClubBudget[]) || [];
       if (tx.some(t => t.club_id !== clubId) || bg.some(b => b.club_id !== clubId)) throw Error('Périmètre financier incohérent.');
       const unresolved = unresolvedBooking.current;
-      if (unresolved?.actor === user.id && unresolved.club === clubId && tx.some(t => t.id === unresolved.id)) unresolvedBooking.current = null;
+      if (unresolved && unresolved.actor === user.id && unresolved.club === clubId && tx.some(t => t.id === unresolved.id)) unresolvedBooking.current = null;
       setSnapshot({ key: dataKey, transactions: tx, budgets: bg, closed: (periodRes.data ?? []).map((p: { month: number }) => p.month) });
     } catch {
       if (request === readSerial.current && activeKey.current === dataKey) addToast('Registre financier indisponible.', 'error');
@@ -462,7 +462,7 @@ export default function ClubFinancePage() {
               onClick={() => {
                 if (!mutationReady()) return;
                 const unresolved = unresolvedBooking.current;
-                if (unresolved?.actor === user.id && unresolved.club === clubId) {
+                if (unresolved && unresolved.actor === user.id && unresolved.club === clubId) {
                   transactionId.current = unresolved.id;
                   addToast('Une écriture reste à confirmer. Ressaisissez exactement la même opération.', 'error');
                 } else if (unresolved?.actor === user.id) {
