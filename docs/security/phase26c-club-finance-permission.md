@@ -30,11 +30,15 @@ Dans ce même correctif, `ap_can_manage_club_row` autorise :
 
 Le correctif `supabase/fixes/20261213_enforce_role_scoped_access.sql` définit `is_staff_user()` comme vrai pour les comptes actifs de rôle `federation` ou `ligue`, ainsi que les comptes actifs avec `is_super_admin` ou `is_admin`.
 
-Ces helpers et politiques ne réalisent donc pas la matrice financière confirmée : ils accordent un accès mutation trop large au personnel fédéral/ligue et ne distinguent pas le personnel financier Club des autres comptes de rôle `club`.
+Ces helpers et politiques ne réalisent donc pas la matrice financière confirmée : ils accordent un accès mutation trop large au personnel fédéral/ligue et ne distinguent pas les comptes Club autorisés à gérer les finances des autres comptes de rôle `club`.
+
+L'écran réellement présent dans le dépôt est `artifacts/tkd365pro/src/app/club-finance/page.tsx` (et non `src/app/club-finance/page.tsx`). Il définit `CLUB_FINANCE_ROLES = ['club', 'federation', 'ligue']`, utilise `useClubGuard` et expose les opérations de lecture/écriture/suppression. Le garde frontend ne suffit pas à appliquer la gouvernance : l'autorisation doit être imposée par PostgreSQL/RLS.
+
+Le helper historique `ap_is_club_admin()` (dans `.migration-backup/supabase/migrations/20261106160000_athlete_profiles_role_scoping.sql`) retourne vrai pour tout profil actif de rôle `club` avec un `club_id` ; il ne distingue donc pas réellement un administrateur Club d'un autre compte Club. En Phase 26C, l'accès financier effectif doit dépendre de la permission individuelle accordée par le super-admin. Les administrateurs Club et le personnel financier Club autorisés doivent recevoir cette permission ; le simple rôle `club` ne suffit pas. La distinction entre ces catégories ne doit pas être inventée à partir de `ap_is_club_admin()`.
 
 ## Architecture à implémenter et valider
 
-- Concevoir un modèle dédié de permission financière Club, avec bénéficiaire, club dérivé côté serveur, acteur super-admin, motif, dates et statut.
+- Concevoir un modèle dédié de permission financière Club, avec bénéficiaire, club dérivé côté serveur, acteur super-admin, motif, dates et statut. Cette permission couvre les administrateurs Club désignés et le personnel financier Club désigné ; elle est accordée individuellement par le super-admin.
 - Conserver les événements d'attribution/révocation de façon append-only ; définir les contraintes d'intégrité et les protections contre les doublons et réaffectations.
 - N'autoriser les mutations de permission qu'après vérification serveur de `auth.uid()`, du statut actif et du flag super-admin du donneur d'ordre.
 - Refuser l'auto-attribution, les cibles qui ne sont pas des comptes Club actifs, et toute tentative de fournir un club différent de celui du profil cible.
@@ -51,8 +55,8 @@ Pour chaque table financière, tester séparément SELECT, INSERT, UPDATE et DEL
 - super-administrateur (gestion de permissions seulement, pas d'accès financier implicite) ;
 - administrateur Fédération ;
 - administrateur Ligue ;
-- administrateur Club ;
-- compte Club avec permission financière active ;
+- administrateur Club désigné avec permission financière active ;
+- personnel financier Club désigné avec permission financière active ;
 - compte Club sans permission ;
 - compte Club dont la permission a été révoquée ;
 - compte suspendu ou inactif ;
