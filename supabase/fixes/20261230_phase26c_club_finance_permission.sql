@@ -3,7 +3,7 @@
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS private;
-REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated;
 GRANT USAGE ON SCHEMA private TO authenticated;
 
 -- An invoice's tenant must agree with its referenced club member. The legacy
