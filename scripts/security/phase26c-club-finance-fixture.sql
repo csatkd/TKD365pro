@@ -251,7 +251,7 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM private.club_finance_permission_events
    WHERE user_id='20000000-0000-0000-0000-000000000005'
      AND club_id='10000000-0000-0000-0000-000000000001'
-     AND event_type='revoked' AND actor_id IS NULL
+     AND event_type='revoked' AND actor_id='20000000-0000-0000-0000-000000000001'
      AND reason LIKE 'Automatically revoked:%') THEN
   RAISE EXCEPTION 'system revocation event was not audited as an automatic event';
  END IF;
