@@ -211,8 +211,16 @@ export default function ClubFinancePage() {
   }, [selectedYear]);
 
   useEffect(() => {
-    if (isAuthorized) void fetchData();
-  }, [fetchData, isAuthorized]);
+    // Do not query financial tables while the individual permission is
+    // unresolved or absent. PostgreSQL RLS remains the enforcement boundary.
+    if (!isAuthorized || financePermissionLoading || !hasFinancePermission) {
+      setTransactions([]);
+      setBudgets([]);
+      setLoading(false);
+      return;
+    }
+    void fetchData();
+  }, [fetchData, isAuthorized, financePermissionLoading, hasFinancePermission]);
 
   // ─── Computed Values ───────────────────────────────────────────────────────
 
