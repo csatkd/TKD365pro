@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {g45Sources,buildG45} from '../schema/phase393a-g45-structure.mjs';
+const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
+const page=read('artifacts/tkd365pro/src/app/club-finance/page.tsx');
+const finance=read('scripts/schema/phase393a-g45-finance-candidate.sql');
+const club=read('scripts/schema/phase393a-g45-club-candidate.sql');
+test('finance loads authoritative scope, explicit club and year, no direct transaction mutations',()=>{
+ assert.match(page,/rpc\('g45_finance_clubs'\)/);
+ assert.match(page,/from\('club_transactions'\)\.select\('\*'\)\.eq\('club_id', clubId\)\.eq\('year', selectedYear\)/);
+ assert.match(page,/from\('club_budgets'\)\.select\('\*'\)\.eq\('club_id', clubId\)/);
+ assert.doesNotMatch(page,/from\('club_transactions'\)\.(insert|update|delete)/);
+ assert.doesNotMatch(page,/from\('club_budgets'\)\.delete/);
+});
+test('finance fail closed on scope changes, offline, stale data or mismatched response',()=>{
+ assert.match(page,/profile\?\.isActive && !profile\.isIndependentOrganizer/);
+ assert.match(page,/profile\?\.role === 'club'/);
+ assert.match(page,/activeKey\.current !== dataKey/);
+ assert.match(page,/tx\.some\(t => t\.club_id !== clubId\)/);
+ assert.match(page,/navigator\.onLine/);
+ assert.match(page,/Aucune écriture financière n’est mise en file hors ligne/);
+ assert.doesNotMatch(page,/localStorage|sessionStorage|indexedDB/);
+});
+test('booking uses stable operation ID, verifies reply, and exact replay is server guarded',()=>{
+ assert.match(page,/p_id: id, p_club: clubId/);
+ assert.match(page,/data !== id/);
+ assert.match(finance,/Operation identifier conflict/);
+ assert.match(finance,/IS NOT DISTINCT FROM \(p_date,p_type,p_category/);
+ assert.match(finance,/pg_advisory_xact_lock/);
+});
+test('closure, journal, counter-entry and role boundary are fail-closed',()=>{
+ assert.match(finance,/reversal_of uuid UNIQUE/);
+ assert.match(finance,/Posted financial record immutable/);
+ assert.match(finance,/Accounting period is closed/);
+ assert.match(finance,/Pending transactions/);
+ assert.match(finance,/sha256\(convert_to/);
+ assert.match(finance,/g45_journal_immutable/);
+ assert.match(finance,/p\.role::text='club'/);
+ assert.match(finance,/REVOKE ALL ON public\.club_transactions FROM authenticated/);
+});
+test('badge and federation templates use database authority; historic permissive SQL not replayed',()=>{
+ assert.match(club,/WHERE x\.club_id=c AND x\.qr_token=p_qr_token::uuid/);
+ assert.match(club,/CASE WHEN decision='granted' THEN m\.full_name END/);
+ assert.match(club,/Unique federation authority required/);
+ assert.match(club,/g45_template_authority\(federation_id\)/);
+ assert.doesNotMatch(club,/USING\s*\(true\)/i);
+ assert.equal(g45Sources.length,4);
+ for(const [, , pin] of g45Sources)assert.match(pin,/^[a-f0-9]{64}$/);
+ assert.throws(()=>buildG45({statements:new Map()}),/source mismatch/);
+});

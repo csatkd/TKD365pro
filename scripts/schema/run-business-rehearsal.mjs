@@ -18,6 +18,7 @@ import {verifyPhase385} from './phase385-provenance.mjs';
 import {verifyPhase384} from './phase384-provenance.mjs';
 import {verifyPhase383} from './phase383-provenance.mjs';
 import {buildG44,g44Tables} from './phase393a-g44-structure.mjs';
+import {buildG45,g45Sources} from './phase393a-g45-structure.mjs';
 if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const revision=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
@@ -607,6 +608,26 @@ try{
  save('phase393a-g44-contract-ledger.json',{revision,...lG44});
  save('phase393a-g44-functional.json',{revision,productionAccess:0,publication:'blocked',scope:'rollback-only-disposable-functional-rehearsal',tableCount:mG44.tableCount,rlsTables:mG44.rls,financeIsolation:'passed',licenseWorkflowAndGateway:'passed',directPassportAndIssuanceDenied:'passed',gradeGatewayAndPrivacy:'passed',syntheticRollback:'passed',current:lG44.current,critical:lG44.critical,frontendFinanceContract:'requires-explicit-club-binding',runtimeCompatibility:'not-qualified',externalAttestation:'not-provided'});
  console.log('PHASE393A_G44_PROBES_PASSED');
+ stage='phase393a-g45-candidate';
+ query('BEGIN;\n'+buildG45(catalog)+'\n'+fixture('./phase393a-g45-finance-candidate.sql')+'\n'+fixture('./phase393a-g45-club-candidate.sql')+'\nCOMMIT;');
+ stage='phase393a-g45-functional';
+ if(query(fixture('./phase393a-g45-probes.sql'))!=='PHASE393A_G45_PROBES_PASSED')throw Error('G45 finance, badges or template probes failed');
+ for(const t of [...g45Sources.map(x=>x[1].slice(7)),'club_transactions','club_budgets','event_templates','phase393a_g45_finance_journal','phase393a_g45_finance_periods'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G45 synthetic rows not rolled back');
+ if(query("SELECT bool_or(has_table_privilege(r,'public.kyorugi_age_weight_templates','SELECT,INSERT,UPDATE,DELETE') OR has_any_column_privilege(r,'public.kyorugi_age_weight_templates','SELECT,INSERT,UPDATE,REFERENCES')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('G45 historical category template unexpectedly open');
+ stage='phase393a-g45-contracts';
+ const mG45=readMetadata(),lG45=criticalLedger(staticContracts,mG44,mG45,catalog);
+ const reconciled=['table:club_member_badge_designs','table:club_member_access_badges','table:club_member_access_badge_scans','table:kyorugi_age_weight_templates','rpc:ap_check_club_member_access_badge'];
+ if(mG45.rls!==mG45.tableCount||mG45.tableCount!==mG44.tableCount+6||lG45.critical.remaining!==0||lG45.critical.newlyVisibleColumns!==0||reconciled.some(name=>!lG45.objects.some(o=>o.name===name&&o.disposition==='structure-present')))throw Error('G45 schema regression '+JSON.stringify({current:lG45.current,critical:lG45.critical}));
+ const financeRpcs=['g45_finance_clubs','g45_finance_book','g45_finance_reverse','g45_finance_archive_budget','g45_finance_periods','g45_finance_close'];
+ for(const name of financeRpcs){
+  const args=JSON.parse(query("SELECT coalesce(to_json(proargnames[1:pronargs])::text,'[]') FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='"+name+"';"))??[];
+  const sites=staticContracts.sites.filter(s=>s.kind==='rpc'&&s.name===name);
+  if(!sites.length||sites.some(s=>JSON.stringify(s.rpcArgs)!==JSON.stringify(args.sort())))throw Error('G45 finance RPC argument mismatch '+name);
+ }
+ save('phase393a-g45-contract-ledger.json',{revision,...lG45});
+ save('phase393a-g45-functional.json',{revision,productionAccess:0,publication:'blocked',scope:'rollback-only-disposable-functional-rehearsal',tableCount:mG45.tableCount,rlsTables:mG45.rls,financialJournal:'passed',counterEntries:'passed',periodClosure:'passed',financialScope:'passed',badgePrivacy:'passed',federalTemplates:'passed',rpcContract:'passed',syntheticRollback:'passed',current:lG45.current,critical:lG45.critical,reconciledHistorical:reconciled,runtimeCompatibility:'not-qualified',externalAttestation:'not-provided'});
+ console.log('PHASE393A_G45_PROBES_PASSED');
+
 
 
 

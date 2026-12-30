@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import TopBar from '@/components/TopBar';
 import { useAuth } from '@/contexts/AuthContext';
 import type { FederationRole } from '@/contexts/AuthContext';
@@ -77,29 +77,19 @@ export default function ClubAccessBadgesPage() {
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [pageError, setPageError] = useState('');
 
+  const scope = isAuthorized && user?.id && profile?.isActive && profile.role === 'club' && !profile.isIndependentOrganizer && profile.clubId
+    ? `${user.id}:${profile.clubId}` : '';
+  const liveScope = useRef('');
+  liveScope.current = scope;
+  const loadGeneration = useRef(0);
+  const [loadedScope, setLoadedScope] = useState('');
   const loadData = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setPageError('');
+    const generation = ++loadGeneration.current;
+    setLoading(true); setPageError(''); setLoadedScope('');
+    setClub(null); setClubId(null); setMembers([]); setBadges([]); setDesign(DEFAULT_DESIGN);
     try {
-      let resolvedClubId = profile?.clubId || null;
-      if (!resolvedClubId) {
-        const { data: ownedClubs, error: ownerError } = await supabase
-          .from('clubs')
-          .select('id')
-          .eq('created_by', user.id)
-          .limit(2);
-        if (ownerError) throw ownerError;
-        if (ownedClubs?.length === 1) resolvedClubId = ownedClubs[0].id;
-        else if ((ownedClubs?.length || 0) > 1) {
-          throw new Error('Plusieurs clubs sont rattachés à ce compte. Demandez à la fédération de rattacher votre profil au bon club.');
-        }
-      }
-      if (!resolvedClubId) {
-        throw new Error('Aucun club n’est rattaché à ce compte.');
-      }
-      setClubId(resolvedClubId);
-
+      const resolvedClubId = profile?.clubId;
+      if (!scope || !resolvedClubId) throw new Error('Un rattachement club actif et vérifié est requis.');
       const [clubResult, membersResult, badgesResult, designResult] = await Promise.all([
         supabase.from('clubs').select('id,name,logo_url').eq('id', resolvedClubId).maybeSingle(),
         supabase.from('club_members')
@@ -117,23 +107,27 @@ export default function ClubAccessBadgesPage() {
       const queryError = clubResult.error || membersResult.error || badgesResult.error || designResult.error;
       if (queryError) throw queryError;
       if (!clubResult.data) throw new Error('Le club de ce compte est introuvable.');
+      if (generation !== loadGeneration.current || liveScope.current !== scope) return;
+      setClubId(resolvedClubId); setLoadedScope(scope);
       setClub(clubResult.data as ClubProfile);
       setMembers((membersResult.data || []) as ClubMember[]);
       setBadges((badgesResult.data || []) as MemberAccessBadge[]);
       setDesign(designResult.data ? { ...DEFAULT_DESIGN, ...designResult.data } : DEFAULT_DESIGN);
     } catch (cause) {
+      if (generation !== loadGeneration.current || liveScope.current !== scope) return;
       const message = cause instanceof Error ? cause.message : 'Le chargement des badges a échoué.';
       setPageError(message.includes('club_member_access_badges') || message.includes('club_member_badge_designs')
         ? 'Le module de badges club attend le correctif SQL Supabase. Les badges d’événement ne sont pas utilisés ici.'
         : message);
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current && liveScope.current === scope) setLoading(false);
     }
-  }, [profile?.clubId, supabase, user]);
+  }, [scope, profile?.clubId, supabase]);
 
   useEffect(() => {
-    if (!authLoading && user) void loadData();
-  }, [authLoading, user, loadData]);
+    if (!authLoading) void loadData();
+    return () => { loadGeneration.current++; };
+  }, [authLoading, loadData]);
 
   const badgesByMember = useMemo(
     () => new Map(badges.map((badge) => [badge.member_id, badge])),
@@ -149,7 +143,7 @@ export default function ClubAccessBadgesPage() {
   }, [members, search]);
 
   const saveDesign = async () => {
-    if (!clubId || !user) return;
+    if (!clubId || !user || !scope || loadedScope !== scope || !navigator.onLine) return;
     setSavingDesign(true);
     const { error } = await supabase.from('club_member_badge_designs').upsert({
       club_id: clubId,
@@ -162,7 +156,7 @@ export default function ClubAccessBadgesPage() {
   };
 
   const issueOrRenewBadge = async (member: ClubMember) => {
-    if (!clubId || !user) return;
+    if (!clubId || !user || !scope || loadedScope !== scope || !navigator.onLine) return;
     if (member.member_status !== 'actif') {
       toastError('Seuls les membres actifs peuvent recevoir un badge d’accès.');
       return;
@@ -186,7 +180,7 @@ export default function ClubAccessBadgesPage() {
       const result = existing
         ? await supabase.from('club_member_access_badges')
             .update(payload)
-            .eq('id', existing.id)
+            .eq('id', existing.id).eq('club_id', clubId)
             .select('id,member_id,club_id,qr_token,is_active,issued_at,revoked_at')
             .single()
         : await supabase.from('club_member_access_badges')
@@ -194,6 +188,7 @@ export default function ClubAccessBadgesPage() {
             .select('id,member_id,club_id,qr_token,is_active,issued_at,revoked_at')
             .single();
       if (result.error) throw result.error;
+      if (liveScope.current !== scope) return;
       setBadges((previous) => [
         ...previous.filter((badge) => badge.member_id !== member.id),
         result.data as MemberAccessBadge,
@@ -207,14 +202,16 @@ export default function ClubAccessBadgesPage() {
   };
 
   const revokeBadge = async (badge: MemberAccessBadge) => {
+    if (!scope || loadedScope !== scope || !clubId || badge.club_id !== clubId || !navigator.onLine) return;
     if (!window.confirm('Révoquer ce badge ? Son QR ne permettra plus l’accès.')) return;
     setBusyMemberId(badge.member_id);
     const { data, error } = await supabase.from('club_member_access_badges')
       .update({ is_active: false, revoked_at: new Date().toISOString() })
-      .eq('id', badge.id)
+      .eq('id', badge.id).eq('club_id', clubId)
       .select('id,member_id,club_id,qr_token,is_active,issued_at,revoked_at')
       .single();
     setBusyMemberId(null);
+    if (liveScope.current !== scope) return;
     if (error) toastError(error.message);
     else {
       setBadges((previous) => previous.map((item) => item.id === badge.id ? data as MemberAccessBadge : item));
@@ -223,7 +220,7 @@ export default function ClubAccessBadgesPage() {
   };
 
   const printBadge = (member: ClubMember, badge: MemberAccessBadge) => {
-    if (!club || !badge.is_active) return;
+    if (!club || !badge.is_active || !scope || loadedScope !== scope || badge.club_id !== club.id) return;
     const opened = printClubMemberBadge(design, {
       full_name: member.full_name,
       role: 'Membre du club',
@@ -249,6 +246,7 @@ export default function ClubAccessBadgesPage() {
     );
   }
   if (!isAuthorized) return null;
+  if (!scope || (loadedScope !== scope && !pageError)) return <div className="min-h-screen bg-slate-50"><TopBar /><p className="p-6 text-sm text-slate-600">Un rattachement club actif et vérifié est requis.</p></div>;
 
   return (
     <div className="min-h-screen bg-slate-50">

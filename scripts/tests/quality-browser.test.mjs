@@ -52,7 +52,7 @@ function fixtureRows(table,active,unknownCall=false,profileOverride={}){
   if(table==='competition_categories')return [{id:'category-fixture',competition_id:compId,name:'Seniors',comp_type:'Combat'}];
   return [];
 }
-async function withFixture({viewport,session=false,active=true,unknownCall=false,profileOverride={},metadata={},publicVerification=null},run){
+async function withFixture({viewport,session=false,active=true,unknownCall=false,profileOverride={},metadata={},publicVerification=null,financeFixture=null},run){
   const fixtureUser={...user,user_metadata:metadata};
   const context=await browser.newContext({viewport,serviceWorkers:'block'});
   const dataReads=[],writeAttempts=[],pageErrors=[];
@@ -75,6 +75,7 @@ async function withFixture({viewport,session=false,active=true,unknownCall=false
       const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,HEAD,OPTIONS,POST','access-control-expose-headers':'content-range,range-unit'};
       const json=(data,status=200,extra={})=>route.fulfill({status,headers:{...cors,...extra},contentType:'application/json',body:method==='HEAD'?'':JSON.stringify(data)});
       if(method==='OPTIONS')return route.fulfill({status:204,headers:cors});
+      if(financeFixture){const response=await financeFixture(req,url,method);if(response)return json(response.body,response.status??200);}
       if(url.pathname==='/auth/v1/user'&&method==='GET')return session?json(fixtureUser):json({message:'No session'},401);
       if(url.pathname==='/rest/v1/rpc/get_my_organizer_access'&&method==='POST')return json({});
       if(!['GET','HEAD'].includes(method)){writeAttempts.push(method+' '+url.pathname);return json({message:'Read-only fixture'},403);}
@@ -308,5 +309,51 @@ test('G44 public verification uses anonymous POST, rejects unexpected personal d
   assert.equal(calls,2);
   await page.context().setOffline(false);
   assert.equal(await page.getByRole('heading',{name:'Preuve de délivrance authentifiée'}).count(),0);
+ });
+});
+
+const financeClub='00000000-0000-4000-8000-000000000051';
+const financeOther='00000000-0000-4000-8000-000000000052';
+test('G45 club finance scopes every read, retries the same operation and clears data offline',{timeout:90000},async()=>{
+ const reads=[],bookings=[];
+ const financeFixture=async(req,url,method)=>{
+  if(url.pathname==='/rest/v1/rpc/g45_finance_clubs')return {body:[{club_id:financeClub,club_name:'Club synthétique G45',can_write:true}]};
+  if(url.pathname==='/rest/v1/rpc/g45_finance_periods'){reads.push(req.postDataJSON().p_club);return {body:[]};}
+  if(url.pathname==='/rest/v1/rpc/g45_finance_book'){const body=req.postDataJSON();bookings.push(body);return bookings.length===1?{status:503,body:{message:'Synthetic timeout'}}:{body:body.p_id};}
+  if(['/rest/v1/club_transactions','/rest/v1/club_budgets'].includes(url.pathname)&&method==='GET'){reads.push(url.searchParams.get('club_id'));return {body:[]};}
+ };
+ await withFixture({viewport:{width:1440,height:900},session:true,profileOverride:{role:'club',club_id:financeClub,is_admin:false,is_super_admin:false},financeFixture},async page=>{
+  await page.goto(appUrl+'/club-finance');
+  await page.getByText('Club synthétique G45',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Nouvelle transaction'}).click();
+  await page.getByPlaceholder('Description de la transaction').fill('Cotisation synthétique G45');
+  await page.getByPlaceholder('0',{exact:true}).fill('200');
+  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await page.getByText('Écriture non confirmée. Réessayez la même opération.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await page.getByText('Transaction enregistrée',{exact:true}).waitFor();
+  assert.equal(bookings.length,2);assert.deepEqual(bookings[0],bookings[1]);assert.equal(bookings[0].p_club,financeClub);
+  assert.ok(reads.length>=3&&reads.every(r=>r===financeClub||r==='eq.'+financeClub));
+  await page.context().setOffline(true);
+  await page.getByText('Connexion requise pour consulter et modifier la comptabilité. Aucune écriture financière n’est mise en file hors ligne.').waitFor();
+  assert.equal(await page.getByText('Club synthétique G45',{exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Nouvelle transaction'}).isDisabled(),true);
+ });
+});
+test('G45 league chooses a club before reads and remains read-only',{timeout:90000},async()=>{
+ const reads=[];
+ const financeFixture=async(req,url,method)=>{
+  if(url.pathname==='/rest/v1/rpc/g45_finance_clubs')return {body:[{club_id:financeClub,club_name:'Club A',can_write:false},{club_id:financeOther,club_name:'Club B',can_write:false}]};
+  if(url.pathname==='/rest/v1/rpc/g45_finance_periods'){reads.push(req.postDataJSON().p_club);return {body:[]};}
+  if(['/rest/v1/club_transactions','/rest/v1/club_budgets'].includes(url.pathname)&&method==='GET'){reads.push(url.searchParams.get('club_id'));return {body:[]};}
+ };
+ await withFixture({viewport:{width:1440,height:900},session:true,profileOverride:{role:'ligue',is_admin:false,is_super_admin:false},financeFixture},async page=>{
+  await page.goto(appUrl+'/club-finance');
+  await page.getByLabel('Club du registre').waitFor();
+  assert.equal(reads.length,0);
+  await page.getByLabel('Club du registre').selectOption(financeOther);
+  await page.getByText('Club B · Consultation uniquement',{exact:true}).waitFor();
+  assert.ok(reads.length>=3&&reads.every(r=>r===financeOther||r==='eq.'+financeOther));
+  assert.equal(await page.getByRole('button',{name:'Nouvelle transaction'}).isDisabled(),true);
  });
 });

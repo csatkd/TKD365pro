@@ -36,6 +36,8 @@ jobs:
         run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g43-intake.test.mjs
       - name: Régression G44 fonctionnelle et configurations isolées
         run: node --import=./scripts/quality/guard-local-network.mjs --import=./scripts/tests/register-release-ts-resolver.mjs --test scripts/tests/phase393a-g44-functional.test.mjs
+      - name: Régression G45 finance et contrats métier isolés
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g45-functional.test.mjs
       - name: Tests hors ligne
         run: node scripts/quality/run-quality.mjs quick
       - name: Résumé et rapport
@@ -232,7 +234,16 @@ jobs:
         run: |
           mkdir -p quality-results/reception
           node --import=./scripts/quality/guard-local-network.mjs scripts/release/g44-reception.mjs > quality-results/reception/g44-reception.json
-      - name: Résumé provisoire G39/G40/G41/G43/G44
+      - name: G45 — convergence des recettes SQL isolées
+        if: always()
+        env:
+          G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
+          G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
+          G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+        run: |
+          mkdir -p quality-results/reception
+          node --import=./scripts/quality/guard-local-network.mjs scripts/release/g45-reception.mjs > quality-results/reception/g45-reception.json
+      - name: Résumé provisoire G39/G40/G41/G43/G44/G45
         if: always()
         shell: bash
         run: |
@@ -255,6 +266,11 @@ jobs:
             echo "G44 : réception automatisée isolée, publication interdite." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "NO-GO : réception G44 indisponible." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -s quality-results/reception/g45-reception.json ]; then
+            echo "G45 : réception automatisée isolée, publication interdite." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : réception G45 indisponible." >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -f quality-results/reception/g41-collect.md ]; then
             cat quality-results/reception/g41-collect.md >> "$GITHUB_STEP_SUMMARY"
