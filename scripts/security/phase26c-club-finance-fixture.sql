@@ -1,11 +1,12 @@
--- Isolated Phase 26C fixture. Synthetic schema reproducing the migration's RLS contracts.
+-- Isolated Phase 26C fixture: applies the actual proposed migration to a minimal
+-- source-derived schema. The cluster is created by run-rls-fixture.mjs only.
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
  SELECT NULLIF(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
-CREATE SCHEMA private;
+
 CREATE TABLE public.clubs(id uuid PRIMARY KEY);
 CREATE TABLE public.user_profiles(
  id uuid PRIMARY KEY, role text NOT NULL, club_id text,
@@ -24,6 +25,7 @@ INSERT INTO public.user_profiles VALUES
  ('20000000-0000-0000-0000-000000000007','club','10000000-0000-0000-0000-000000000001',false,false,false),
  ('20000000-0000-0000-0000-000000000008','club','10000000-0000-0000-0000-000000000001',true,true,false),
  ('20000000-0000-0000-0000-000000000009','unknown','10000000-0000-0000-0000-000000000001',true,false,false);
+
 CREATE TABLE public.club_budgets(id uuid PRIMARY KEY,club_id uuid,created_by uuid,label text);
 CREATE TABLE public.club_transactions(LIKE public.club_budgets INCLUDING ALL);
 CREATE TABLE public.club_subscription_plans(LIKE public.club_budgets INCLUDING ALL);
@@ -41,83 +43,19 @@ INSERT INTO public.club_subscription_plans
 GRANT USAGE ON SCHEMA public,auth TO authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.club_budgets,public.club_transactions,
  public.club_subscription_plans,public.club_subscription_invoices TO authenticated;
-CREATE TABLE private.club_finance_permission_events(
- event_no bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,event_id uuid DEFAULT gen_random_uuid() UNIQUE NOT NULL,
- user_id uuid NOT NULL REFERENCES public.user_profiles(id),club_id uuid NOT NULL REFERENCES public.clubs(id),
- event_type text NOT NULL CHECK(event_type IN ('granted','revoked')),
- actor_id uuid NOT NULL REFERENCES public.user_profiles(id),reason text NOT NULL,created_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-CREATE INDEX ON private.club_finance_permission_events(user_id,club_id,event_no DESC);
-ALTER TABLE private.club_finance_permission_events ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON private.club_finance_permission_events FROM PUBLIC,anon,authenticated;
-CREATE FUNCTION private.reject_finance_event_mutation() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
-BEGIN RAISE EXCEPTION 'append only' USING ERRCODE='42501'; END $$;
-CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON private.club_finance_permission_events
- FOR EACH ROW EXECUTE FUNCTION private.reject_finance_event_mutation();
-CREATE FUNCTION private.club_finance_permission_active(p_user_id uuid,p_club_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT COALESCE((SELECT event_type='granted' FROM private.club_finance_permission_events
- WHERE user_id=p_user_id AND club_id=p_club_id ORDER BY event_no DESC LIMIT 1),false)
-$$;
-GRANT USAGE ON SCHEMA private TO authenticated;
--- Internal helper: executable only through the SECURITY DEFINER access checker.
-CREATE FUNCTION private.club_finance_access(p_club_id uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
- SELECT p_club_id IS NOT NULL AND EXISTS(
-  SELECT 1 FROM public.user_profiles p WHERE p.id=auth.uid() AND p.role='club'
-   AND p.is_active IS TRUE AND COALESCE(p.account_locked,false) IS FALSE
-   AND NULLIF(btrim(p.club_id),'') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-   AND p.club_id::uuid=p_club_id AND EXISTS(SELECT 1 FROM public.clubs c WHERE c.id=p_club_id)
-   AND private.club_finance_permission_active(p.id,p_club_id))
-$$;
-REVOKE ALL ON FUNCTION private.club_finance_access(uuid) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION private.club_finance_access(uuid) TO authenticated;
-CREATE FUNCTION public.grant_club_finance_permission(p_user_id uuid,p_reason text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE a uuid:=auth.uid(); c uuid; e uuid;
-BEGIN
- IF a IS NULL OR p_user_id IS NULL OR a=p_user_id OR length(btrim(COALESCE(p_reason,''))) NOT BETWEEN 3 AND 1000
- OR NOT EXISTS(SELECT 1 FROM public.user_profiles WHERE id=a AND is_super_admin IS TRUE AND is_active IS TRUE AND COALESCE(account_locked,false)=false)
- THEN RAISE EXCEPTION 'not authorized' USING ERRCODE='42501'; END IF;
- SELECT CASE WHEN NULLIF(btrim(club_id),'') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN club_id::uuid END
- INTO c FROM public.user_profiles WHERE id=p_user_id AND role='club' AND is_active IS TRUE AND COALESCE(account_locked,false)=false FOR UPDATE;
- IF c IS NULL OR NOT EXISTS(SELECT 1 FROM public.clubs WHERE id=c) THEN RAISE EXCEPTION 'invalid target' USING ERRCODE='42501'; END IF;
- IF private.club_finance_permission_active(p_user_id,c) THEN RAISE EXCEPTION 'already active'; END IF;
- INSERT INTO private.club_finance_permission_events(user_id,club_id,event_type,actor_id,reason)
- VALUES(p_user_id,c,'granted',a,btrim(p_reason)) RETURNING event_id INTO e; RETURN e;
-END $$;
-CREATE FUNCTION public.revoke_club_finance_permission(p_user_id uuid,p_reason text)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE a uuid:=auth.uid(); c uuid; e uuid;
-BEGIN
- IF a IS NULL OR p_user_id IS NULL OR a=p_user_id OR length(btrim(COALESCE(p_reason,''))) NOT BETWEEN 3 AND 1000
- OR NOT EXISTS(SELECT 1 FROM public.user_profiles WHERE id=a AND is_super_admin IS TRUE AND is_active IS TRUE AND COALESCE(account_locked,false)=false)
- THEN RAISE EXCEPTION 'not authorized' USING ERRCODE='42501'; END IF;
- SELECT CASE WHEN NULLIF(btrim(club_id),'') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN club_id::uuid END
- INTO c FROM public.user_profiles WHERE id=p_user_id AND role='club' AND is_active IS TRUE AND COALESCE(account_locked,false)=false FOR UPDATE;
- IF c IS NULL OR NOT private.club_finance_permission_active(p_user_id,c) THEN RAISE EXCEPTION 'not active' USING ERRCODE='42501'; END IF;
- INSERT INTO private.club_finance_permission_events(user_id,club_id,event_type,actor_id,reason)
- VALUES(p_user_id,c,'revoked',a,btrim(p_reason)) RETURNING event_id INTO e; RETURN e;
-END $$;
-REVOKE ALL ON FUNCTION public.grant_club_finance_permission(uuid,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.grant_club_finance_permission(uuid,text) TO authenticated;
-REVOKE ALL ON FUNCTION public.revoke_club_finance_permission(uuid,text) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.revoke_club_finance_permission(uuid,text) TO authenticated;
+-- Seed a legacy permissive policy on each table: migration must remove every
+-- permissive policy, not merely add a restrictive one beside it.
+ALTER TABLE public.club_budgets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.club_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.club_subscription_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.club_subscription_invoices ENABLE ROW LEVEL SECURITY;
+CREATE POLICY legacy_open ON public.club_budgets FOR ALL TO authenticated USING(true) WITH CHECK(true);
+CREATE POLICY legacy_open ON public.club_transactions FOR ALL TO authenticated USING(true) WITH CHECK(true);
+CREATE POLICY legacy_open ON public.club_subscription_plans FOR ALL TO authenticated USING(true) WITH CHECK(true);
+CREATE POLICY legacy_open ON public.club_subscription_invoices FOR ALL TO authenticated USING(true) WITH CHECK(true);
 
-DO $$
-DECLARE t text; p record;
-BEGIN
- FOREACH t IN ARRAY ARRAY['club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices'] LOOP
-  FOR p IN SELECT policyname FROM pg_policies WHERE schemaname='public' AND tablename=t LOOP
-   EXECUTE format('DROP POLICY %I ON public.%I',p.policyname,t);
-  END LOOP;
-  EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
-  EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO authenticated USING (club_id IS NOT NULL AND private.club_finance_access(club_id))',t||'_s',t);
-  EXECUTE format('CREATE POLICY %I ON public.%I FOR INSERT TO authenticated WITH CHECK (club_id IS NOT NULL AND private.club_finance_access(club_id))',t||'_i',t);
-  EXECUTE format('CREATE POLICY %I ON public.%I FOR UPDATE TO authenticated USING (club_id IS NOT NULL AND private.club_finance_access(club_id)) WITH CHECK (club_id IS NOT NULL AND private.club_finance_access(club_id))',t||'_u',t);
-  EXECUTE format('CREATE POLICY %I ON public.%I FOR DELETE TO authenticated USING (club_id IS NOT NULL AND private.club_finance_access(club_id))',t||'_d',t);
- END LOOP;
-END $$;
+-- Apply the real Phase 26C migration file inside this disposable cluster.
+\\ir ../../supabase/fixes/20261230_phase26c_club_finance_permission.sql
 
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
@@ -125,7 +63,6 @@ SELECT public.grant_club_finance_permission('20000000-0000-0000-0000-00000000000
 DO $$
 DECLARE actor uuid; allowed boolean; t text; n integer; rows integer;
 BEGIN
- -- Federation, league, super-admin, other club, suspended, locked and unknown identities never inherit data access.
  FOR actor,allowed IN SELECT * FROM (VALUES
   ('20000000-0000-0000-0000-000000000001'::uuid,false),
   ('20000000-0000-0000-0000-000000000002'::uuid,false),
@@ -166,6 +103,10 @@ BEGIN
    RAISE EXCEPTION 'cross-club insert unexpectedly succeeded: %',t;
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
  END LOOP;
+ -- Verify the migration removed the permissive policy from all four tables.
+ IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public'
+   AND tablename IN ('club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices')
+   AND policyname='legacy_open') THEN RAISE EXCEPTION 'legacy permissive policy survived'; END IF;
  IF (SELECT count(*) FROM public.club_budgets)<>0 OR
     (SELECT count(*) FROM public.club_transactions)<>0 OR
     (SELECT count(*) FROM public.club_subscription_plans)<>0 OR
@@ -192,4 +133,4 @@ BEGIN
  OR (SELECT count(*) FROM public.club_subscription_invoices WHERE club_id IS NULL)<>0
  THEN RAISE EXCEPTION 'legacy row counts changed'; END IF;
 END $$;
-SELECT 'PHASE26C_FINANCE_RLS_PASSED: CRUD, identity matrix, grant/revoke, immutable history, 40 legacy NULL rows' AS verdict;
+SELECT 'PHASE26C_FINANCE_RLS_PASSED: actual migration, CRUD, identity matrix, grant/revoke, immutable history, 40 legacy NULL rows' AS verdict;
