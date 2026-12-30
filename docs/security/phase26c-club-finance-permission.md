@@ -36,6 +36,52 @@ L'écran réellement présent dans le dépôt est `artifacts/tkd365pro/src/app/c
 
 Le helper historique `ap_is_club_admin()` (dans `.migration-backup/supabase/migrations/20261106160000_athlete_profiles_role_scoping.sql`) retourne vrai pour tout profil actif de rôle `club` avec un `club_id` ; il ne distingue donc pas réellement un administrateur Club d'un autre compte Club. En Phase 26C, l'accès financier effectif doit dépendre de la permission individuelle accordée par le super-admin. Les administrateurs Club et le personnel financier Club autorisés doivent recevoir cette permission ; le simple rôle `club` ne suffit pas. La distinction entre ces catégories ne doit pas être inventée à partir de `ap_is_club_admin()`.
 
+
+## Résultats de l'audit Supabase en lecture seule (30 décembre 2026)
+
+Projet inspecté : TKD365 `qywzetccwmneankasxgs`. Ces requêtes étaient des `SELECT` de catalogue et des agrégats ; aucune donnée ni aucun schéma n'ont été modifiés.
+
+### Types et intégrité
+
+- `user_profiles.id` est `uuid`, mais `user_profiles.club_id` est `text`.
+- Les quatre colonnes financières `club_id` sont `uuid` et nullable.
+- Les quatre tables référencent `clubs(id)`. Les tables budgets et transactions ont `ON DELETE CASCADE`; plans et factures ont `ON DELETE SET NULL`.
+- Les quatre tables référencent `created_by` vers `user_profiles(id)` avec `ON DELETE SET NULL`.
+- Les factures relient aussi `plan_id` aux plans avec `ON DELETE CASCADE` et `member_id` aux membres avec `ON DELETE CASCADE`.
+- Les budgets et transactions ont une contrainte de mois 1–12. Les contraintes consultées ne fournissent pas de clé unique de permission financière ni de contrainte métier qui résolve les propriétaires historiques sans club.
+
+### Données historiques orphelines : blocage de migration
+
+Les agrégats lus sur les données actuelles montrent :
+- `club_budgets` : 10 lignes, toutes avec `club_id IS NULL`.
+- `club_transactions` : 27 lignes, toutes avec `club_id IS NULL`.
+- `club_subscription_plans` : 3 lignes, toutes avec `club_id IS NULL`.
+- `club_subscription_invoices` : aucune ligne.
+
+Pour les 40 lignes sans club, `created_by` pointe vers des profils de rôle `club`, mais ces profils sont tous `is_active = false` et leur `club_id` ne permet pas d'établir une appartenance de club exploitable. Il est donc impossible d'attribuer sûrement ces 40 lignes à un club à partir des seules relations vérifiées. **Ne pas les backfiller automatiquement, ne pas leur donner un propriétaire par défaut et ne pas les rendre accessibles par un fallback `created_by`.** Prévoir une procédure de réconciliation documentée et une décision métier avant tout rattachement. Tant que la provenance n'est pas établie, les lignes doivent rester inaccessibles aux comptes Club sous la nouvelle politique.
+
+### Triggers et fonctions actuels
+
+- `ap_fill_club_id()` est un trigger `SECURITY DEFINER` avec `search_path = public`. Il remplit `club_id` à l'insertion depuis `member_id` pour les factures, sinon via `ap_current_club_id()` lorsque `is_staff_user()` est faux. Il ne corrige pas les lignes historiques et ne prouve pas l'appartenance d'un compte Club doté d'une permission.
+- Les triggers `trg_fill_club_id` existent sur budgets, transactions, plans et factures (INSERT). Les triggers de mise à jour des deux tables d'abonnement ne font que rafraîchir `updated_at`.
+- Les helpers actuels `ap_can_manage_club_row`, `ap_is_club_admin`, `is_staff_user` et `is_super_admin` sont `SECURITY DEFINER` dans `public`. Leurs définitions et risques d'héritage sont décrits plus haut ; la Phase 26C doit éviter de multiplier les fonctions privilégiées exposées.
+
+### Journaux existants
+
+- `admin_audit_events`, `audit_logs`, `audit_timeline_events` et `audit_role_logs` ont RLS activé.
+- Les policies visibles offrent notamment INSERT/SELECT pour les deux premiers, SELECT et ALL super-admin pour la timeline, et INSERT/SELECT super-admin pour `audit_role_logs`.
+- Ces tables ont des schémas hétérogènes ; aucune ne représente nativement et sans ambiguïté un cycle d'attribution/révocation de permission financière Club. La Phase 26C doit conserver un journal métier append-only dédié, ou démontrer précisément que le journal choisi garantit l'immutabilité, l'identité de l'acteur, la cible, le club, le motif et les événements de révocation.
+
+### Conséquences de conception
+
+1. Le club de la permission doit être un `uuid` dérivé côté serveur depuis `user_profiles.club_id`, après validation stricte du format et existence du club.
+2. Le bénéficiaire doit être un profil `club` actif, non verrouillé, rattaché à un club valide. Les vérifications doivent utiliser `auth.uid()` pour l'acteur et ne jamais faire confiance à un `club_id` fourni par le client.
+3. Les policies des quatre tables doivent refuser les lignes dont `club_id IS NULL`; ne pas conserver le fallback historique `created_by = auth.uid()`.
+4. L'insertion doit fixer ou vérifier `club_id` côté serveur ; UPDATE doit empêcher toute réaffectation du club et contrôler les deux états avec `USING` et `WITH CHECK`.
+5. Le super-admin peut gérer l'attribution et la révocation, mais n'obtient pas par ce seul fait un accès CRUD aux quatre tables.
+6. La migration doit remplacer explicitement les anciennes policies permissives `FOR ALL` ; les policies permissives RLS se combinent par OR.
+7. La fixture jetable doit inclure les 40 cas historiques sans club et vérifier qu'ils restent non visibles/non modifiables, ainsi que les profils bénéficiaires actifs, inactifs, verrouillés et réaffectés.
+
 ## Architecture à implémenter et valider
 
 - Concevoir un modèle dédié de permission financière Club, avec bénéficiaire, club dérivé côté serveur, acteur super-admin, motif, dates et statut. Cette permission couvre les administrateurs Club désignés et le personnel financier Club désigné ; elle est accordée individuellement par le super-admin.
