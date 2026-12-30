@@ -112,3 +112,18 @@ Le code protège déjà les champs `user_profiles.permission_overrides` et `role
 La Phase 26C doit donc d'abord examiner le schéma et les politiques des tables d'override existantes (`user_permission_overrides`, `user_access_overrides`) et leur modèle d'administration. Si elles permettent une attribution explicite, scellée au club et auditable, les réutiliser ; sinon, préparer une table d'affectation dédiée avec historique d'attribution/révocation. Ne pas interpréter un booléen frontend `canViewFinancials` comme une autorisation SQL.
 
 La décision B règle le modèle de permission du personnel financier ; elle ne résout pas encore le lien canonique Fédération → Ligue → Club. La lecture Fédération limitée à son périmètre reste bloquée tant que ce rattachement n'est pas déterminé.
+
+
+## Décision utilisateur — autorité d'attribution financière (option A)
+
+Décision confirmée : **le super-administrateur uniquement** peut accorder ou révoquer la permission financière individuelle d'un compte Club.
+
+Conséquences obligatoires pour la Phase 26C :
+- aucun administrateur Fédération, Ligue ou Club ne peut attribuer, modifier ou révoquer cette permission ;
+- l'opération doit être protégée côté PostgreSQL, avec vérification de l'identité authentifiée et du statut super-administrateur actif ;
+- le bénéficiaire conserve le rôle applicatif `club` ; la permission ne s'applique qu'aux quatre tables financières ciblées et au club déterminé côté serveur ;
+- chaque attribution et révocation doit conserver un historique append-only indiquant bénéficiaire, club, acteur, action, motif et horodatage ;
+- une permission expirée, révoquée, liée à un autre club ou associée à un compte inactif ne donne aucun accès ;
+- la fixture doit tester les tentatives d'attribution par Fédération, Ligue, administrateur Club, bénéficiaire et compte suspendu, ainsi que l'attribution/révocation par super-administrateur.
+
+Cette décision complète l'option B relative au modèle de permission individuelle. Elle n'autorise aucune migration sur le projet Supabase live, aucune fusion ni aucun déploiement.
