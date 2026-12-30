@@ -65,8 +65,12 @@ AS $$
       AND p.role::text = 'club'
       AND p.is_active IS TRUE
       AND COALESCE(p.account_locked, false) IS FALSE
-      AND NULLIF(btrim(p.club_id), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-      AND (CASE WHEN NULLIF(btrim(p.club_id), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} (SELECT 1 FROM public.clubs c WHERE c.id = p_club_id)
+      AND (CASE
+        WHEN NULLIF(btrim(p.club_id), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        THEN btrim(p.club_id)::uuid
+        ELSE NULL
+      END) = p_club_id
+      AND EXISTS (SELECT 1 FROM public.clubs c WHERE c.id = p_club_id)
       AND private.club_finance_permission_active(p.id, p_club_id)
   );
 $$;
