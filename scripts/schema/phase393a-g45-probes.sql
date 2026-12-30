@@ -72,6 +72,15 @@ BEGIN
  ans:=public.ap_check_club_member_access_badge(token::text,'Synthetic gate');
  IF ans->>'decision'<>'denied' OR ans->>'holder_name' IS NOT NULL THEN RAISE EXCEPTION 'G45 revoked badge leak'; END IF;
  BEGIN UPDATE public.club_member_access_badges SET is_active=true WHERE qr_token=token; RAISE EXCEPTION 'G45 replay revoked badge'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('fixture.uid',a[2]::text,true);
+ IF EXISTS(SELECT 1 FROM public.club_budgets WHERE id=b1) OR
+    EXISTS(SELECT 1 FROM public.g45_finance_periods(c1,2025)) OR
+    (SELECT count(*) FROM public.g45_finance_clubs())<>1 OR
+    NOT EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id=c2 AND can_write) THEN
+  RAISE EXCEPTION 'G45.04 club B finance isolation';
+ END IF;
+ BEGIN PERFORM public.g45_finance_close(c1,2025,2); RAISE EXCEPTION 'G45.04 foreign close'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN INSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES(c1,2025,2,'Foreign budget',5,a[2]); RAISE EXCEPTION 'G45.04 foreign budget insert'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('fixture.uid',a[3]::text,true);
  IF (SELECT count(*) FROM public.g45_finance_clubs())<>2 OR EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE can_write) OR NOT EXISTS(SELECT 1 FROM public.club_transactions WHERE id=t1) THEN RAISE EXCEPTION 'G45 league scope'; END IF;
  BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c1,'2025-01-04','revenu','autre','League',2,'confirme',NULL,NULL,NULL); RAISE EXCEPTION 'G45 league write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
