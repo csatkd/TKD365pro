@@ -36,6 +36,10 @@ BEGIN
  BEGIN DELETE FROM public.club_transactions WHERE id=t1; RAISE EXCEPTION 'G45 physical delete'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  INSERT INTO public.club_budgets(id,club_id,year,month,label,allocated_amount,created_by) VALUES(b1,c1,2025,2,'Synthetic budget',10,a[1]);
  UPDATE public.club_budgets SET allocated_amount=20 WHERE id=b1;
+ -- Budget ownership and creator are immutable even for the owning club actor.
+ BEGIN UPDATE public.club_budgets SET club_id=c2 WHERE id=b1; RAISE EXCEPTION 'G45 budget club reassignment'; EXCEPTION WHEN insufficient_privilege OR object_not_in_prerequisite_state THEN NULL; END;
+ BEGIN UPDATE public.club_budgets SET created_by=a[2] WHERE id=b1; RAISE EXCEPTION 'G45 budget creator reassignment'; EXCEPTION WHEN insufficient_privilege OR object_not_in_prerequisite_state THEN NULL; END;
+ IF NOT EXISTS(SELECT 1 FROM public.club_budgets WHERE id=b1 AND club_id=c1 AND created_by=a[1] AND allocated_amount=20) THEN RAISE EXCEPTION 'G45 budget identity mutated'; END IF;
  IF public.g45_finance_archive_budget(c1,b1,'Synthetic archive')<>b1 THEN RAISE EXCEPTION 'G45 budget archive receipt'; END IF;
  IF (SELECT archived_at FROM public.club_budgets WHERE id=b1) IS NULL THEN RAISE EXCEPTION 'G45 budget archive persisted'; END IF;
  IF public.g45_finance_archive_budget(c1,b1,'Synthetic archive')<>b1 THEN RAISE EXCEPTION 'G45 budget archive replay'; END IF;
@@ -82,11 +86,18 @@ BEGIN
  BEGIN PERFORM public.g45_finance_close(c1,2025,2); RAISE EXCEPTION 'G45.04 foreign close'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN INSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES(c1,2025,2,'Foreign budget',5,a[2]); RAISE EXCEPTION 'G45.04 foreign budget insert'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('fixture.uid',a[3]::text,true);
- IF (SELECT count(*) FROM public.g45_finance_clubs())<>2 OR EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE can_write) OR NOT EXISTS(SELECT 1 FROM public.club_transactions WHERE id=t1) THEN RAISE EXCEPTION 'G45 league scope'; END IF;
+ IF (SELECT count(*) FROM public.g45_finance_clubs())<>2 OR EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE can_write) OR
+    EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id NOT IN(c1,c2)) OR
+    NOT EXISTS(SELECT 1 FROM public.club_transactions WHERE id=t1) THEN RAISE EXCEPTION 'G45 league scope'; END IF;
  BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c1,'2025-01-04','revenu','autre','League',2,'confirme',NULL,NULL,NULL); RAISE EXCEPTION 'G45 league write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.g45_finance_close(c1,2025,2); RAISE EXCEPTION 'G45 league close'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.ap_check_club_member_access_badge(token::text,'League'); RAISE EXCEPTION 'G45 league scan'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('fixture.uid',a[4]::text,true);
- IF (SELECT count(*) FROM public.g45_finance_clubs())<>3 OR EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE can_write) THEN RAISE EXCEPTION 'G45 federation scope'; END IF;
+ IF (SELECT count(*) FROM public.g45_finance_clubs())<>3 OR EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE can_write) OR
+    EXISTS(SELECT 1 FROM public.g45_finance_clubs() WHERE club_id NOT IN(c1,c2,c3)) THEN RAISE EXCEPTION 'G45 federation scope'; END IF;
+ BEGIN PERFORM public.g45_finance_book(gen_random_uuid(),c1,'2025-01-04','revenu','autre','Federation',2,'confirme',NULL,NULL,NULL); RAISE EXCEPTION 'G45 federation write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('fixture.uid',a[7]::text,true);
+ IF EXISTS(SELECT 1 FROM public.g45_finance_clubs()) THEN RAISE EXCEPTION 'G45 foreign federation finance scope'; END IF;
  INSERT INTO public.event_templates(name,discipline) VALUES('Synthetic federal template','kyorugi') RETURNING id INTO template_id;
  UPDATE public.event_templates SET name='Edited synthetic template' WHERE id=template_id;
  IF NOT EXISTS(SELECT 1 FROM public.event_templates WHERE id=template_id AND federation_id=f AND created_by=a[4]) THEN RAISE EXCEPTION 'G45 federal template'; END IF;
