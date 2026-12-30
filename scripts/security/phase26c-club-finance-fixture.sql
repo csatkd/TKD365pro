@@ -60,7 +60,7 @@ CREATE POLICY legacy_open ON public.club_subscription_invoices FOR ALL TO authen
 \ir ../../supabase/fixes/20261230_phase26c_club_finance_permission.sql
 
 SET ROLE anon;
-DO $
+DO $$
 DECLARE t text;
 BEGIN
  FOREACH t IN ARRAY ARRAY['club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices'] LOOP
@@ -74,7 +74,7 @@ BEGIN
    '20000000-0000-0000-0000-000000000004','anonymous attempt');
   RAISE EXCEPTION 'anonymous grant RPC unexpectedly succeeded';
  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
-END $;
+END $$;
 RESET ROLE;
 
 SET ROLE authenticated;
