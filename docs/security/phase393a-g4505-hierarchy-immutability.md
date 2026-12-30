@@ -13,7 +13,7 @@ Dans `scripts/schema/phase393a-g45-probes.sql` :
 - les valeurs `club_id` et `created_by` restent inchangées après les tentatives refusées ;
 - une ligue ne voit que les clubs de son périmètre et ne peut ni enregistrer une opération ni clôturer une période ;
 - une fédération voit uniquement les clubs de sa fédération, sans capacité d'écriture ;
-- une fédération étrangère ne reçoit aucun périmètre financier.
+- une fédération distincte ne reçoit que les clubs de sa propre fédération, en lecture seule, sans accès aux clubs des autres fédérations.
 
 Les contrôles s'exécutent avec des identités synthétiques dans le PostgreSQL temporaire reconstruit par `run-business-rehearsal.mjs`.
 
@@ -30,4 +30,4 @@ Le test Node G45.05 vérifie la présence des scénarios dans la recette SQL. La
 
 ## Résultat attendu
 
-Toute tentative de changement d'identité budgétaire ou d'écriture hors périmètre doit faire échouer le scénario. Les lectures de ligue et de fédération doivent rester strictement limitées à leur rattachement.
+Toute tentative de changement d'identité budgétaire ou d'écriture hors périmètre doit faire échouer le scénario. Les lectures de ligue et de fédération doivent rester strictement limitées à leur rattachement ; une fédération étrangère doit voir son propre périmètre (et non zéro club), sans accès transversal.
