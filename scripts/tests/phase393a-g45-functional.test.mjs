@@ -104,3 +104,10 @@ test('G45.05: league and federation scopes are exact, read-only and isolated',()
  assert.match(probes,/G45 foreign federation own scope/);
  assert.match(probes,/club_id=c4 AND NOT can_write/);
 });
+test('G45.05: federal template insertion restores the authorized federation identity',()=>{
+ const probes=read('scripts/schema/phase393a-g45-probes.sql');
+ const foreignScope=probes.indexOf("G45 foreign federation own scope");
+ const templateInsert=probes.indexOf("INSERT INTO public.event_templates(name,discipline)");
+ assert.ok(foreignScope>=0 && templateInsert>foreignScope);
+ assert.match(probes.slice(foreignScope,templateInsert),/PERFORM set_config\('fixture\.uid',a\[4\]::text,true\);/);
+});
