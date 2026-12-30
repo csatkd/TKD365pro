@@ -219,7 +219,7 @@ BEGIN
     (SELECT count(*) FROM public.club_subscription_invoices)<>0 THEN
   RAISE EXCEPTION 'legacy NULL rows exposed';
  END IF;
-END $;
+END $$;
 
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
 -- an RLS policy test on club_members; authenticated must not gain member UPDATE.
