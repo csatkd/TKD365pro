@@ -222,10 +222,10 @@ BEGIN
 END $$;
 
 -- Test the member/invoice integrity trigger as the fixture owner. This is not
+-- an RLS policy test on club_members; authenticated must not gain member UPDATE.
 -- The preceding CRUD matrix runs as authenticated; restore the fixture owner
 -- for this trigger-specific check, then re-enter authenticated for the RPC.
 RESET ROLE;
--- an RLS policy test on club_members; authenticated must not gain member UPDATE.
 DO $member_reassignment_guard$
 BEGIN
  BEGIN
