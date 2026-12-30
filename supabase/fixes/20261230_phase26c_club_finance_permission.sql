@@ -21,7 +21,8 @@ BEGIN
   IF NEW.member_id IS NOT NULL THEN
     SELECT m.club_id INTO v_member_club_id
     FROM public.club_members m
-    WHERE m.id = NEW.member_id;
+    WHERE m.id = NEW.member_id
+    FOR SHARE;
 
     IF NOT FOUND OR v_member_club_id IS NULL THEN
       RAISE EXCEPTION 'invoice member must belong to a club'
