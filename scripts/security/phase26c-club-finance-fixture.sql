@@ -15,6 +15,10 @@ CREATE TABLE public.user_profiles(
 INSERT INTO public.clubs VALUES
  ('10000000-0000-0000-0000-000000000001'),
  ('10000000-0000-0000-0000-000000000002');
+CREATE TABLE public.club_members(id uuid PRIMARY KEY,club_id uuid NOT NULL REFERENCES public.clubs(id));
+INSERT INTO public.club_members VALUES
+ ('70000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),
+ ('70000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002');
 INSERT INTO public.user_profiles VALUES
  ('20000000-0000-0000-0000-000000000001','superadmin',NULL,true,false,true),
  ('20000000-0000-0000-0000-000000000002','federation',NULL,true,false,false),
@@ -29,7 +33,9 @@ INSERT INTO public.user_profiles VALUES
 CREATE TABLE public.club_budgets(id uuid PRIMARY KEY,club_id uuid,created_by uuid,label text);
 CREATE TABLE public.club_transactions(LIKE public.club_budgets INCLUDING ALL);
 CREATE TABLE public.club_subscription_plans(LIKE public.club_budgets INCLUDING ALL);
-CREATE TABLE public.club_subscription_invoices(LIKE public.club_budgets INCLUDING ALL);
+CREATE TABLE public.club_subscription_invoices(
+ id uuid PRIMARY KEY,club_id uuid,created_by uuid,label text,member_id uuid REFERENCES public.club_members(id)
+);
 INSERT INTO public.club_budgets
  SELECT ('30000000-0000-0000-0000-'||lpad(n::text,12,'0'))::uuid,NULL,
         '20000000-0000-0000-0000-000000000007'::uuid,'legacy budget '||n FROM generate_series(1,10) n;
@@ -106,7 +112,7 @@ BEGIN
  EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
  PERFORM set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000004',true);
  FOREACH t IN ARRAY ARRAY['club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices'] LOOP
-  EXECUTE format('INSERT INTO public.%I VALUES ($1,$2,$3,$4)',t)
+  EXECUTE format('INSERT INTO public.%I (id,club_id,created_by,label) VALUES ($1,$2,$3,$4)',t)
    USING ('60000000-0000-0000-0000-'||lpad(array_position(ARRAY['club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices'],t)::text,12,'0'))::uuid,
    '10000000-0000-0000-0000-000000000001'::uuid,
    '20000000-0000-0000-0000-000000000004'::uuid,'phase26c';
@@ -115,7 +121,7 @@ BEGIN
 
   -- Exercise the actual table policies for every denied identity, not only
   -- the SECURITY DEFINER predicate. Seed one protected row as the grantee.
-  EXECUTE format('INSERT INTO public.%I VALUES ($1,$2,$3,$4)',t)
+  EXECUTE format('INSERT INTO public.%I (id,club_id,created_by,label) VALUES ($1,$2,$3,$4)',t)
    USING gen_random_uuid(),
    '10000000-0000-0000-0000-000000000001'::uuid,
    '20000000-0000-0000-0000-000000000004'::uuid,'restricted';
@@ -140,7 +146,7 @@ BEGIN
    GET DIAGNOSTICS n=ROW_COUNT;
    IF n<>0 THEN RAISE EXCEPTION 'unauthorized DELETE changed row: %, %',t,actor; END IF;
    BEGIN
-    EXECUTE format('INSERT INTO public.%I VALUES ($1,$2,$3,$4)',t)
+    EXECUTE format('INSERT INTO public.%I (id,club_id,created_by,label) VALUES ($1,$2,$3,$4)',t)
      USING gen_random_uuid(),'10000000-0000-0000-0000-000000000001'::uuid,
      actor,'unauthorized-insert';
     RAISE EXCEPTION 'unauthorized INSERT unexpectedly succeeded: %, %',t,actor;
@@ -162,12 +168,25 @@ BEGIN
   EXECUTE format('DELETE FROM public.%I WHERE label=$1',t) USING 'updated';
   GET DIAGNOSTICS n=ROW_COUNT; IF n<>1 THEN RAISE EXCEPTION 'delete failed: %',t; END IF;
   BEGIN
-   EXECUTE format('INSERT INTO public.%I VALUES ($1,$2,$3,$4)',t)
+   EXECUTE format('INSERT INTO public.%I (id,club_id,created_by,label) VALUES ($1,$2,$3,$4)',t)
     USING gen_random_uuid(),'10000000-0000-0000-0000-000000000002'::uuid,
     '20000000-0000-0000-0000-000000000004'::uuid,'cross-club';
    RAISE EXCEPTION 'cross-club insert unexpectedly succeeded: %',t;
   EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;
  END LOOP;
+ -- Invoice tenant must be derived/validated against the referenced member.
+ INSERT INTO public.club_subscription_invoices(id,club_id,created_by,label,member_id)
+ VALUES(gen_random_uuid(),'10000000-0000-0000-0000-000000000001',
+   '20000000-0000-0000-0000-000000000004','invoice-same-club',
+   '70000000-0000-0000-0000-000000000001');
+ BEGIN
+  INSERT INTO public.club_subscription_invoices(id,club_id,created_by,label,member_id)
+  VALUES(gen_random_uuid(),'10000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000004','invoice-cross-club',
+    '70000000-0000-0000-0000-000000000002');
+  RAISE EXCEPTION 'cross-club invoice/member association unexpectedly succeeded';
+ EXCEPTION WHEN SQLSTATE '23514' THEN NULL; END;
+ DELETE FROM public.club_subscription_invoices WHERE label='invoice-same-club';
  -- Verify the migration removed the permissive policy from all four tables.
  IF EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public'
    AND tablename IN ('club_budgets','club_transactions','club_subscription_plans','club_subscription_invoices')
