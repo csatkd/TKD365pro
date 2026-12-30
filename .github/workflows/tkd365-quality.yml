@@ -164,7 +164,7 @@ jobs:
           retention-days: 14
 
   documentary-reception:
-    name: G39/G40 — procès-verbal contradictoire provisoire
+    name: G39/G40/G41 — dossier de réception provisoire
     needs: [synthetic-regression, business-schema-quality, complete-quality]
     if: always()
     runs-on: ubuntu-24.04
@@ -201,7 +201,14 @@ jobs:
           G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
           G40_FULL_RESULT: ${{ needs.complete-quality.result }}
         run: node scripts/release/g40-counter-reception.mjs collect
-      - name: Résumé provisoire G39/G40
+      - name: Dossier des écarts et instruction provisoire G41
+        if: always()
+        env:
+          G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
+          G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
+          G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+        run: node scripts/release/g41-instruction.mjs collect
+      - name: Résumé provisoire G39/G40/G41
         if: always()
         shell: bash
         run: |
@@ -215,10 +222,15 @@ jobs:
           else
             echo "NO-GO : provenance CI G40 indisponible." >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -f quality-results/reception/g41-collect.md ]; then
+            cat quality-results/reception/g41-collect.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "NO-GO : dossier G41 indisponible." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tkd365-g39-g40-reception
+          name: tkd365-g39-g40-g41-reception
           path: quality-results/reception/
           if-no-files-found: warn
           retention-days: 14
