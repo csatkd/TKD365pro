@@ -51,14 +51,14 @@ BEGIN
     FOR SHARE;
 
     IF NOT FOUND OR v_member_club_id IS NULL THEN
-      RAISE EXCEPTION 'invoice member must belong to a club'
+      RAISE EXCEPTION 'invoice member/club association is invalid'
         USING ERRCODE = '23514';
     END IF;
 
     IF NEW.club_id IS NULL THEN
       NEW.club_id := v_member_club_id;
     ELSIF NEW.club_id IS DISTINCT FROM v_member_club_id THEN
-      RAISE EXCEPTION 'invoice club_id must match its member club'
+      RAISE EXCEPTION 'invoice member/club association is invalid'
         USING ERRCODE = '23514';
     END IF;
   END IF;
