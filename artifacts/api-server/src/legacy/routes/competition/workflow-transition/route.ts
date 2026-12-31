@@ -3,7 +3,7 @@ import { runWorkflowEffect } from '../../../workflowEffects';
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
-import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings, validateClubRankingSnapshot, validateRegistrationResultCoverage } from './lifecycle-guards';
+import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings, validateClubRankingSnapshot, validateRegistrationResultCoverage, validateOptionalRegistrationResultCoverage } from './lifecycle-guards';
 import { restoreUnauditedWorkflowTransition } from './audit-recovery';
 import { PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 import type { CompetitionPhase } from '../../../competitionStateMachine';
@@ -1041,7 +1041,7 @@ async function checkPrerequisites(
         coverageReadError,
       ));
     } else {
-      const poomsaeArchiveCoverage = validateRegistrationResultCoverage({
+      const poomsaeArchiveCoverage = validateOptionalRegistrationResultCoverage({
         approvedRegistrationKeys: (poomsaeArchiveRegistrations.data ?? []).map((row: any) => 'poomsae:' + row.id),
         finalResultRegistrationKeys: (poomsaeArchiveResults.data ?? []).map((row: any) =>
           typeof row.registration_id === 'string' && row.registration_id.trim()
@@ -1051,7 +1051,7 @@ async function checkPrerequisites(
           typeof row.registration_id !== 'string' || !row.registration_id.trim(),
         ).length,
       });
-      const casseArchiveCoverage = validateRegistrationResultCoverage({
+      const casseArchiveCoverage = validateOptionalRegistrationResultCoverage({
         approvedRegistrationKeys: (casseArchiveRegistrations.data ?? []).map((row: any) => 'casse:' + row.id),
         finalResultRegistrationKeys: (casseArchiveResults.data ?? []).map((row: any) =>
           typeof row.registration_id === 'string' && row.registration_id.trim()
