@@ -643,7 +643,51 @@ try{
  if(conflictRace.filter(r=>r.status===0).length!==1||conflictRace.filter(r=>r.status!==0&&r.err.includes('Operation identifier conflict')).length!==1||query(`SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id='${g45ConflictId}';`)!=='1')throw Error('G45 concurrent conflict failed');
  const [posting,closing]=await Promise.all([g45Book(g45CloseId,'2025-04-01',100),g45Session(`SELECT public.g45_finance_close('${g45Club}',2025,4)`)]);
  if(closing.status!==0||(posting.status!==0&&!posting.err.includes('Accounting period is closed'))||query(`SELECT (confirmed_count=(SELECT count(*) FROM public.club_transactions WHERE id='${g45CloseId}') AND income=(SELECT coalesce(sum(amount),0) FROM public.club_transactions WHERE id='${g45CloseId}'))::text FROM public.phase393a_g45_finance_periods WHERE club_id='${g45Club}' AND year=2025 AND month=4;`)!=='true')throw Error('G45 concurrent closure inconsistent');
- save('phase393a-g45-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'independent-sessions-disposable-cluster',exactReplay:'passed',changedReplay:'passed',closureSerialization:'passed',sessionsPerRace:2});
+
+ // G45.07.02: per-club lock independence, abrupt connection loss and bounded same-club load.
+ stage='phase393a-g45-lock-isolation';
+ const g45Club2='393a4500-0000-4000-8000-000000000005';
+ query("INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES('"+g45Club2+"','G45 concurrence club B','G45-RACE-C2','actif','"+g45League+"');");
+ const g45LockHolder=()=>spawn(join(bin,'psql'),['-X','-h',socket,'-p','17655','-U','fixture_admin','-w','-d','postgres','-qAt','-v','ON_ERROR_STOP=1'],{env,stdio:['pipe','pipe','pipe']});
+ const g45WaitMarker=(child,marker)=>new Promise((resolve,reject)=>{
+  let seen='';const timer=setTimeout(()=>reject(Error('G45 lock holder marker timeout')),10000);
+  child.stdout.on('data',chunk=>{seen+=chunk.toString();if(seen.includes(marker)){clearTimeout(timer);resolve();}});
+  child.once('error',e=>{clearTimeout(timer);reject(e);});
+  child.once('exit',()=>{clearTimeout(timer);reject(Error('G45 lock holder exited early'));});
+ });
+ const g45SameKey="hashtextextended('tkd365:g45:finance:"+g45Club+"',0)";
+ const g45OtherKey="hashtextextended('tkd365:g45:finance:"+g45Club2+"',0)";
+ const g45Owner=g45LockHolder();
+ try{
+  g45Owner.stdin.write("BEGIN; SELECT tkd23_private.g45_finance_lock('"+g45Club+"'); SELECT 'G45_LOCK_HELD';\n");
+  await g45WaitMarker(g45Owner,'G45_LOCK_HELD');
+  const lockIsolation=query("SELECT pg_try_advisory_xact_lock("+g45SameKey+")::text||':'||pg_try_advisory_xact_lock("+g45OtherKey+")::text;");
+  if(lockIsolation!=='f:t')throw Error('G45 club lock isolation failed: '+lockIsolation);
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('G45 lock holder graceful cleanup timeout')),10000);
+   g45Owner.once('close',code=>{clearTimeout(timer);code===0?resolve():reject(Error('G45 lock holder cleanup failed'));});
+   g45Owner.stdin.end('ROLLBACK;\n');
+  });
+ }finally{if(g45Owner.exitCode===null)g45Owner.kill();}
+ stage='phase393a-g45-interrupted-lock';
+ const g45Interrupted=g45LockHolder();
+ try{
+  g45Interrupted.stdin.write("BEGIN; SELECT tkd23_private.g45_finance_lock('"+g45Club+"'); SELECT 'G45_INTERRUPTED_LOCK_HELD';\n");
+  await g45WaitMarker(g45Interrupted,'G45_INTERRUPTED_LOCK_HELD');
+  g45Interrupted.kill('SIGKILL');
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>reject(Error('G45 interrupted backend cleanup timeout')),10000);
+   g45Interrupted.once('close',()=>{clearTimeout(timer);resolve();});
+  });
+  if(query("BEGIN; SELECT pg_try_advisory_xact_lock("+g45SameKey+")::text; ROLLBACK;")!=='t')throw Error('G45 lock not released after abrupt session loss');
+ }finally{if(g45Interrupted.exitCode===null)g45Interrupted.kill('SIGKILL');}
+ stage='phase393a-g45-bounded-load';
+ const g45LoadIds=Array.from({length:8},(_,i)=>'393a4500-0000-4000-8000-'+String(33+i).padStart(12,'0'));
+ const g45Load=await Promise.all(g45LoadIds.map(id=>g45Book(id,'2025-05-01',1)));
+ if(g45Load.some(r=>r.status!==0)||query("SELECT count(*) FROM public.club_transactions WHERE id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='8'||
+  query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='8'||
+  query("SELECT coalesce(sum(amount),0) FROM public.club_transactions WHERE id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='8')throw Error('G45 bounded concurrent finance load inconsistent');
+ save('phase393a-g45-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'independent-sessions-disposable-cluster',exactReplay:'passed',changedReplay:'passed',closureSerialization:'passed',clubLockIsolation:'passed',interruptedSessionLockRelease:'passed',boundedLoad:'passed',sessionsPerRace:2,boundedLoadSessions:8});
  console.log('PHASE393A_G45_CONCURRENCY_PASSED');
 
 
