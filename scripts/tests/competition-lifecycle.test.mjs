@@ -375,6 +375,52 @@ test("archive metadata retry refuses non-archived phases and missing snapshots",
   assert.equal(missingSnapshot.calls.some((call) => call.operation === "update"), false);
 });
 
+test("archive metadata retry fails closed on read errors, update errors, and stale rows", async () => {
+  const emptyId = createArchiveRecoveryClient();
+  assert.equal(
+    (await retryArchivedCompetitionLegacySync(emptyId.client, "   ")).success,
+    false,
+  );
+  assert.equal(emptyId.calls.length, 0, "an empty identifier must not issue database reads");
+
+  const workflowReadFailure = createArchiveRecoveryClient({
+    workflowError: { message: "synthetic workflow read denied" },
+  });
+  const workflowResult = await retryArchivedCompetitionLegacySync(
+    workflowReadFailure.client,
+    "competition-a",
+  );
+  assert.equal(workflowResult.success, false);
+  assert.match(workflowResult.error, /Impossible de confirmer l’archivage officiel/);
+  assert.equal(workflowReadFailure.calls.some((call) => call.operation === "update"), false);
+
+  const snapshotReadFailure = createArchiveRecoveryClient({
+    snapshotError: { message: "synthetic snapshot read denied" },
+  });
+  const snapshotResult = await retryArchivedCompetitionLegacySync(
+    snapshotReadFailure.client,
+    "competition-a",
+  );
+  assert.equal(snapshotResult.success, false);
+  assert.match(snapshotResult.error, /Impossible de vérifier le snapshot d’archive/);
+  assert.equal(snapshotReadFailure.calls.some((call) => call.operation === "update"), false);
+
+  const updateFailure = createArchiveRecoveryClient({
+    updateError: { message: "synthetic legacy update denied" },
+  });
+  const updateResult = await retryArchivedCompetitionLegacySync(
+    updateFailure.client,
+    "competition-a",
+  );
+  assert.equal(updateResult.success, false);
+  assert.match(updateResult.error, /fiche n’a pas pu être synchronisée/);
+
+  const staleRow = createArchiveRecoveryClient({ updateResult: null });
+  const staleResult = await retryArchivedCompetitionLegacySync(staleRow.client, "competition-a");
+  assert.equal(staleResult.success, false);
+  assert.match(staleResult.error, /n’est plus en attente de synchronisation/);
+});
+
 test("formal workflow only allows the configured adjacent phases", () => {
   assert.deepEqual(PHASE_CONFIG.draft.allowedNext, ["open"]);
   assert.deepEqual(PHASE_CONFIG.results.allowedNext, ["published"]);
