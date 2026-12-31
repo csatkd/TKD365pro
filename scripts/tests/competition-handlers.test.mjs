@@ -216,7 +216,7 @@ for (const [phase, target, forced, status] of [
     assert.equal(response.status, status);
     if (status === 422 && target === "archived") {
       const { prerequisite_checks } = await response.json();
-      assert.deepEqual(prerequisite_checks.filter(c => !c.passed).map(c => c.key), ["archive_snapshot_ready"]);
+      assert.deepEqual(prerequisite_checks.filter(c => !c.passed).map(c => c.key), ["club_rankings_ready", "archive_snapshot_ready"]);
     }
     assert.equal(state.phase, phase);
     assert.ok(calls.every(key => key.startsWith("read:") || key === "phase383_publication_ready"));
