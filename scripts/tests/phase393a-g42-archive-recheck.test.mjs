@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {qualityPlan} from '../quality/plan.mjs';
 import {evidenceNames,inspectReception} from '../release/g39-reception.mjs';
-import {jobReceipt,collectCounterReception} from '../release/g40-counter-reception.mjs';
+import {jobReceipt,collectCounterReception,ciEvidenceNames} from '../release/g40-counter-reception.mjs';
 import {prepareInstruction} from '../release/g41-instruction.mjs';
 import {recheckArchives} from '../release/g42-archive-recheck.mjs';
 const read=p=>readFileSync(new URL('../../'+p,import.meta.url),'utf8');
