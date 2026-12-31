@@ -39,8 +39,12 @@ BEGIN
  THEN RAISE EXCEPTION 'Valid Kyorugi mirror rejected or club ranking incorrect'; END IF;
 END $$;
 RESET ROLE;
+-- Corrupt only the disposable fixture while bypassing projection triggers;
+-- restore normal trigger behavior before invoking the guard explicitly.
+SET session_replication_role = replica;
 INSERT INTO public.competition_final_results(competition_id,category_name,event_type,athlete_id,athlete_name,athlete_club,final_rank,medal,ranking_points_awarded,publish_status)
 VALUES ('f8000000-0000-0000-0000-000000000001','Orphan fixture','Kyorugi','f6000000-0000-0000-0000-000000000004','Same Name','Alpha',1,'gold',100,'draft');
+SET session_replication_role = origin;
 SET ROLE authenticated;
 DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; before_count integer; before_points numeric;
 BEGIN
@@ -52,6 +56,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Failed Kyorugi integrity check changed existing club ranking'; END IF;
 END $$;
 RESET ROLE;
+-- Isolate deliberately inconsistent fixture mutations from automatic projections.
+SET session_replication_role = replica;
 -- Remove the first negative fixture so this case isolates a missing mirror.
 DELETE FROM public.competition_final_results
 WHERE competition_id='f8000000-0000-0000-0000-000000000001'
@@ -61,6 +67,7 @@ DELETE FROM public.competition_final_results
 WHERE competition_id='f8000000-0000-0000-0000-000000000001'
  AND event_type='Kyorugi' AND category_name='Fixture'
  AND athlete_id='f6000000-0000-0000-0000-000000000004';
+SET session_replication_role = origin;
 SET ROLE authenticated;
 DO $$ DECLARE before_count bigint; before_points bigint;
 BEGIN
