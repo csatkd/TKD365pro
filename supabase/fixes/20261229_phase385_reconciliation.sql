@@ -181,6 +181,27 @@ BEGIN
  PERFORM 1 FROM public.competitions WHERE id=p_competition_id FOR UPDATE;
  IF NOT EXISTS(SELECT 1 FROM public.competition_workflow_states WHERE competition_id=p_competition_id AND phase='results' AND results_published IS NOT TRUE) OR NOT public.phase383_standings_clear(p_competition_id) THEN RAISE EXCEPTION 'Results not ready' USING ERRCODE='42501'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition_id AND medal IS NOT NULL) OR EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition_id AND medal IS NOT NULL AND (athlete_id IS NULL OR nullif(btrim(athlete_club),'') IS NULL OR ranking_points_awarded<0)) OR EXISTS(SELECT 1 FROM public.competition_final_results WHERE competition_id=p_competition_id AND medal IS NOT NULL GROUP BY event_type,category_name,athlete_id HAVING count(*)>1) THEN RAISE EXCEPTION 'Incomplete or ambiguous standings' USING ERRCODE='22023'; END IF;
+ IF EXISTS(
+ WITH mirrors AS (
+  SELECT f.category_name,f.athlete_name,f.athlete_club,f.final_rank,f.medal,a.user_id athlete_id
+  FROM public.kyorugi_final_results f
+  LEFT JOIN public.kyorugi_registrations r
+   ON r.id=f.registration_id AND r.competition_id=f.competition_id
+   AND r.registrant_type='individual' AND r.registration_status='approved'
+   AND r.athlete_name=f.athlete_name AND r.club_name IS NOT DISTINCT FROM f.athlete_club
+  LEFT JOIN public.athletes a ON a.id=r.athlete_id
+  WHERE f.competition_id=p_competition_id
+ ), generic AS (
+  SELECT category_name,athlete_name,athlete_club,final_rank,medal,athlete_id
+  FROM public.competition_final_results
+  WHERE competition_id=p_competition_id AND event_type='Kyorugi'
+ ), mismatch AS (
+  (SELECT * FROM mirrors EXCEPT ALL SELECT * FROM generic)
+  UNION ALL
+  (SELECT * FROM generic EXCEPT ALL SELECT * FROM mirrors)
+ )
+ SELECT 1 FROM mismatch
+ ) THEN RAISE EXCEPTION 'Kyorugi standings must be mirrored exactly before club ranking' USING ERRCODE='22023'; END IF;
  DELETE FROM public.club_medal_leaderboard WHERE competition_id=p_competition_id;
  INSERT INTO public.club_medal_leaderboard(competition_id,club_name,gold_medals,silver_medals,bronze_medals,total_medals,total_points,athletes_count,rank_position)
  SELECT p_competition_id,athlete_club,count(*) FILTER(WHERE medal='gold'),count(*) FILTER(WHERE medal='silver'),count(*) FILTER(WHERE medal='bronze'),count(*),sum(ranking_points_awarded),count(DISTINCT athlete_id),
