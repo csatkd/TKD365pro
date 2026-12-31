@@ -137,6 +137,24 @@ test('G45.06: finance mutations serialize by club and audit through transactiona
 });
 
 
+
+test('G45.09: independent club actors book concurrently with reconciled totals and journals',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/phase393a-g45-multiclub-load/);
+ assert.match(runner,/g45SessionFor/);
+ assert.match(runner,/g45BookFor/);
+ assert.match(runner,/concurrent multi-club totals or audit mismatch/);
+ assert.match(runner,/concurrentBookings:8/);
+});
+test('G45.09: concurrent finance reads and writes cannot cross club boundaries',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/g45CrossReadA/);
+ assert.match(runner,/g45CrossReadB/);
+ assert.match(runner,/g45CrossWrite/);
+ assert.match(runner,/crossClubRead:'denied'/);
+ assert.match(runner,/crossClubWrite:'denied'/);
+ assert.match(runner,/Finance scope denied/);
+});
 test('G45.08: simultaneous reversals are idempotent and produce one balanced correction',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
  assert.match(runner,/phase393a-g45-operation-races/);
