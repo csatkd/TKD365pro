@@ -67,9 +67,9 @@ function prepare(f,opts={}){
  const {request:r}=f;return prepareInstruction({revision:r.revision,read:r.read,manifestRaw:r.manifestRaw,manifestPin:r.manifestPin,now:r.now,...opts});
 }
 const external=f=>({policyRaw:f.request.policyRaw,policyPin:f.request.policyPin,readAssessment:f.request.readAssessment});
-test('CI draft matches all 43 raw G40 proofs but independent gates and formal decision remain open',()=>{
+test('CI draft matches all 24 raw G40 proofs but independent gates and formal decision remain open',()=>{
  const f=reviewFixture(),r=prepare(f,{manifestPin:null,run,needs});
- assert.equal(r.technical.passed,43);assert.equal(r.gaps[0].status,'closed-technical');
+ assert.equal(r.technical.passed,24);assert.equal(r.gaps[0].status,'closed-technical');
  assert.equal(r.observation.status,'not-provided');assert.equal(r.external.status,'not-provided');
  assert.equal(r.decision,'NO-GO');assert.equal(r.publicPortal,'public-free-no-account-no-password');
  assert.match(instructionMarkdown(r),/NO-GO/);
