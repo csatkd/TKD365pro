@@ -3,7 +3,7 @@ import { runWorkflowEffect } from '../../../workflowEffects';
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
-import { allPrerequisiteChecksPassed, evaluateCategoryWinners } from './lifecycle-guards';
+import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings } from './lifecycle-guards';
 import { restoreUnauditedWorkflowTransition } from './audit-recovery';
 import { PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 import type { CompetitionPhase } from '../../../competitionStateMachine';
@@ -625,6 +625,16 @@ async function checkPrerequisites(
         ...poomsaeResults.map((result: any) => ({ ...result, event_type: 'Poomsae' })),
         ...casseResults.map((result: any) => ({ ...result, event_type: 'Casse' })),
       ]);
+      const standardRankingIntegrity = validateStandardFinalResultRankings(finalResultsQuery.data ?? []);
+      checks.push({
+        key: 'standard_rankings_integrity',
+        label: 'Cohérence des rangs et médailles — résultats officiels',
+        passed: standardRankingIntegrity.passed,
+        detail: standardRankingIntegrity.passed
+          ? `${standardRankingIntegrity.categoryCount} catégorie(s) vérifiées; rangs et médailles cohérents`
+          : `${standardRankingIntegrity.issues.length} anomalie(s) de rang ou de médaille : ${standardRankingIntegrity.issues.slice(0, 5).join('; ')}`,
+      });
+
       checks.push({
         key: 'final_results_ready',
         label: 'Résultats finaux complets par catégorie',
