@@ -150,7 +150,9 @@ test('G45.08: simultaneous budget archives replay once and retain two audit even
  assert.match(runner,/g45_finance_archive_budget/);
  assert.match(runner,/G45 concurrent budget archive replay failed/);
  assert.match(runner,/archiveAuditRows:2/);
- assert.match(runner,/set_config\('fixture\\.uid'.*gset/);
+ assert.ok(runner.includes("g45BudgetId=query"));
+ assert.ok(runner.includes("set_config('fixture.uid'"));
+ assert.ok(runner.includes("gset"));
  assert.match(runner,/concurrentArchiveReplay:'passed'/);
 });
 test('G45.07: disposable PostgreSQL rehearsal runs independent sessions for finance races',()=>{
