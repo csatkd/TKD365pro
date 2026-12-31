@@ -80,7 +80,7 @@ VALUES ('f8000000-0000-0000-0000-000000000001','Fixture','Kyorugi','f6000000-000
 -- The negative mirror probes deliberately mutate the standings. Start a fresh
 -- director review only after restoring the exact fixture, then sign that snapshot.
 SET ROLE authenticated;
-DO $ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; x jsonb; t timestamptz;
+DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; x jsonb; t timestamptz;
 BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000001',true);
  x:=public.phase383_director_review(c,'f9000000-0000-0000-0000-000000000001',NULL,'review','Synthetic');
