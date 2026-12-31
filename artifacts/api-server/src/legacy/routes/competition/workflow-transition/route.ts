@@ -636,7 +636,7 @@ async function checkPrerequisites(
       const poomsaeAggregates = poomsaeAggregatesQuery.data ?? [];
       const casseRegistrations = casseRegistrationsQuery.data ?? [];
       const kyorugiRegistrations = kyorugiRegistrationsQuery.data ?? [];
-      const poomsaeCoverage = validateRegistrationResultCoverage({
+      const poomsaeCoverage = validateOptionalRegistrationResultCoverage({
         approvedRegistrationKeys: poomsaeRegistrations.map((row: any) => `poomsae:${row.id}`),
         finalResultRegistrationKeys: poomsaeResults.map((row: any) =>
           typeof row.registration_id === 'string' && row.registration_id.trim()
@@ -647,7 +647,7 @@ async function checkPrerequisites(
           typeof row.registration_id !== 'string' || !row.registration_id.trim(),
         ).length,
       });
-      const casseCoverage = validateRegistrationResultCoverage({
+      const casseCoverage = validateOptionalRegistrationResultCoverage({
         approvedRegistrationKeys: casseRegistrations.map((row: any) => `casse:${row.id}`),
         finalResultRegistrationKeys: casseResults.map((row: any) =>
           typeof row.registration_id === 'string' && row.registration_id.trim()
@@ -658,7 +658,7 @@ async function checkPrerequisites(
           typeof row.registration_id !== 'string' || !row.registration_id.trim(),
         ).length,
       });
-      const kyorugiCoverage = validateRegistrationResultCoverage({
+      const kyorugiCoverage = validateOptionalRegistrationResultCoverage({
         approvedRegistrationKeys: kyorugiRegistrations.map((row: any) => `kyorugi:${row.id}`),
         finalResultRegistrationKeys: (kyorugiResultsQuery.data ?? []).map((row: any) =>
           typeof row.registration_id === 'string' && row.registration_id.trim()
