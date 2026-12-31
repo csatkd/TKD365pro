@@ -600,11 +600,14 @@ async function checkPrerequisites(
         .select('registration_id, round_number, judges_count, round_total, is_finalized')
         .eq('competition_id', competitionId),
       supabase
-        .from('athlete_competition_entries')
-        .select('id, competition_type, admin_approval_status')
+        .from('kyorugi_registrations')
+        .select('id')
         .eq('competition_id', competitionId)
-        .eq('admin_approval_status', 'approved')
-        .ilike('competition_type', 'kyorugi'),
+        .eq('registration_status', 'approved'),
+      supabase
+        .from('kyorugi_final_results')
+        .select('registration_id')
+        .eq('competition_id', competitionId),
     ]);
 
     const finalResultsError = finalResultsQuery.error
@@ -615,7 +618,8 @@ async function checkPrerequisites(
       ?? casseResultsQuery.error
       ?? casseRegistrationsQuery.error
       ?? casseAggregatesQuery.error
-      ?? kyorugiRegistrationsQuery.error;
+      ?? kyorugiRegistrationsQuery.error
+      ?? kyorugiResultsQuery.error;
     if (finalResultsError) {
       checks.push(failedRead(
         'final_results_ready',
@@ -653,7 +657,18 @@ async function checkPrerequisites(
           typeof row.registration_id !== 'string' || !row.registration_id.trim(),
         ).length,
       });
-      const kyorugiCoveragePassed = kyorugiRegistrations.length === 0;
+      const kyorugiCoverage = validateRegistrationResultCoverage({
+        approvedRegistrationKeys: kyorugiRegistrations.map((row: any) => `kyorugi:${row.id}`),
+        finalResultRegistrationKeys: (kyorugiResultsQuery.data ?? []).map((row: any) =>
+          typeof row.registration_id === 'string' && row.registration_id.trim()
+            ? `kyorugi:${row.registration_id}`
+            : '',
+        ),
+        unlinkedFinalResultCount: (kyorugiResultsQuery.data ?? []).filter((row: any) =>
+          typeof row.registration_id !== 'string' || !row.registration_id.trim(),
+        ).length,
+      });
+      const kyorugiCoveragePassed = kyorugiCoverage.passed;
       checks.push({
         key: 'registration_result_coverage',
         label: 'Couverture des inscriptions approuvées par les résultats définitifs',
@@ -661,9 +676,7 @@ async function checkPrerequisites(
         detail: [
           `Poomsae : ${poomsaeCoverage.approvedCount} inscription(s), ${poomsaeCoverage.missingCount} sans résultat, ${poomsaeCoverage.duplicateResultCount} doublon(s), ${poomsaeCoverage.unapprovedResultCount} résultat(s) non approuvé(s)`,
           `Casse : ${casseCoverage.approvedCount} inscription(s), ${casseCoverage.missingCount} sans résultat, ${casseCoverage.duplicateResultCount} doublon(s), ${casseCoverage.unapprovedResultCount} résultat(s) non approuvé(s)`,
-          kyorugiCoveragePassed
-            ? 'Kyorugi : aucune inscription approuvée à rapprocher'
-            : `Kyorugi : ${kyorugiRegistrations.length} inscription(s) approuvée(s), rapprochement bloqué tant que le référentiel résultat-inscription n’est pas établi`,
+          `Kyorugi : ${kyorugiCoverage.approvedCount} inscription(s), ${kyorugiCoverage.missingCount} sans résultat, ${kyorugiCoverage.duplicateResultCount} doublon(s), ${kyorugiCoverage.unapprovedResultCount} résultat(s) non approuvé(s)`,
         ].join(' ; '),
       });
       const categoryWinners = evaluateCategoryWinners([
@@ -940,6 +953,7 @@ async function checkPrerequisites(
       casseArchiveResults,
       casseArchiveRegistrations,
       kyorugiArchiveRegistrations,
+      kyorugiArchiveResults,
       winners,
       casseWinners,
       categoryResults,
@@ -979,11 +993,15 @@ async function checkPrerequisites(
         .eq('competition_id', competitionId)
         .eq('registration_status', 'approved'),
       supabase
-        .from('athlete_competition_entries')
+        .from('kyorugi_registrations')
         .select('id')
         .eq('competition_id', competitionId)
-        .eq('admin_approval_status', 'approved')
-        .ilike('competition_type', 'kyorugi'),
+        .eq('registration_status', 'approved'),
+      supabase
+        .from('kyorugi_final_results')
+        .select('registration_id')
+        .eq('competition_id', competitionId)
+        .not('published_at', 'is', null),
       countRows(supabase
         .from('competition_final_results')
         .select('id', { count: 'exact', head: true })
@@ -1032,7 +1050,8 @@ async function checkPrerequisites(
       ?? poomsaeArchiveRegistrations.error
       ?? casseArchiveResults.error
       ?? casseArchiveRegistrations.error
-      ?? kyorugiArchiveRegistrations.error;
+      ?? kyorugiArchiveRegistrations.error
+      ?? kyorugiArchiveResults.error;
     if (coverageReadError) {
       checks.push(failedRead(
         'archive_registration_result_coverage',
@@ -1061,10 +1080,19 @@ async function checkPrerequisites(
           typeof row.registration_id !== 'string' || !row.registration_id.trim(),
         ).length,
       });
-      const approvedKyorugiCount = (kyorugiArchiveRegistrations.data ?? []).length;
+      const kyorugiArchiveCoverage = validateOptionalRegistrationResultCoverage({
+        approvedRegistrationKeys: (kyorugiArchiveRegistrations.data ?? []).map((row: any) => 'kyorugi:' + row.id),
+        finalResultRegistrationKeys: (kyorugiArchiveResults.data ?? []).map((row: any) =>
+          typeof row.registration_id === 'string' && row.registration_id.trim()
+            ? 'kyorugi:' + row.registration_id : '',
+        ),
+        unlinkedFinalResultCount: (kyorugiArchiveResults.data ?? []).filter((row: any) =>
+          typeof row.registration_id !== 'string' || !row.registration_id.trim(),
+        ).length,
+      });
       const coveragePassed = poomsaeArchiveCoverage.passed
         && casseArchiveCoverage.passed
-        && approvedKyorugiCount === 0;
+        && kyorugiArchiveCoverage.passed;
       checks.push({
         key: 'archive_registration_result_coverage',
         label: 'Couverture des inscriptions vérifiée avant archivage',
@@ -1072,9 +1100,7 @@ async function checkPrerequisites(
         detail: [
           'Poomsae : ' + poomsaeArchiveCoverage.approvedCount + ' inscription(s), ' + poomsaeArchiveCoverage.missingCount + ' sans résultat, ' + poomsaeArchiveCoverage.duplicateResultCount + ' doublon(s)',
           'Casse : ' + casseArchiveCoverage.approvedCount + ' inscription(s), ' + casseArchiveCoverage.missingCount + ' sans résultat, ' + casseArchiveCoverage.duplicateResultCount + ' doublon(s)',
-          approvedKyorugiCount === 0
-            ? 'Kyorugi : aucune inscription approuvée à rapprocher'
-            : 'Kyorugi : ' + approvedKyorugiCount + ' inscription(s) approuvée(s), archivage bloqué faute de lien fiable vers les résultats',
+          'Kyorugi : ' + kyorugiArchiveCoverage.approvedCount + ' inscription(s), ' + kyorugiArchiveCoverage.missingCount + ' sans résultat, ' + kyorugiArchiveCoverage.duplicateResultCount + ' doublon(s), ' + kyorugiArchiveCoverage.unapprovedResultCount + ' résultat(s) non approuvé(s)',
         ].join(' ; '),
       });
     }
