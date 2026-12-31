@@ -747,6 +747,30 @@ try{
  save('phase393a-g45-multiclub-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'two-clubs-two-actors-independent-postgresql-sessions',clubs:2,actors:2,concurrentBookings:8,clubAIncome:40,clubBIncome:80,clubAJournalRows:4,clubBJournalRows:4,crossClubRead:'denied',crossClubWrite:'denied'});
  console.log('PHASE393A_G45_MULTICLUB_CONCURRENCY_PASSED');
 
+ stage='phase393a-g45-period-close-race';
+ const g45CloseBaseline='393a4500-0000-4000-8000-000000000074';
+ const g45BaselineResult=await g45Book(g45CloseBaseline,'2025-08-01',10);
+ if(g45BaselineResult.status!==0)throw Error('G45 close-race baseline booking failed');
+ const g45CloseRaceIds=Array.from({length:5},(_,i)=>'393a4500-0000-4000-8000-'+String(75+i).padStart(12,'0'));
+ const g45CloseRace=await Promise.all([
+  ...g45CloseRaceIds.map(id=>g45Book(id,'2025-08-01',5)),
+  g45Session("SELECT public.g45_finance_close('"+g45Club+"',2025,8)")
+ ]);
+ const g45CloseResult=g45CloseRace[5],g45PostResults=g45CloseRace.slice(0,5);
+ const g45Accepted=g45CloseRaceIds.filter((id,i)=>g45PostResults[i].status===0);
+ if(g45CloseResult.status!==0||g45PostResults.some(r=>r.status!==0&&!r.err.includes('Accounting period is closed')))
+  throw Error('G45 period close race returned an unexpected result');
+ const g45Snapshot=query("SELECT (confirmed_count=(SELECT count(*)::int FROM public.club_transactions WHERE club_id='"+g45Club+"' AND year=2025 AND month=8 AND status='confirme') AND income=(SELECT coalesce(sum(amount),0) FROM public.club_transactions WHERE club_id='"+g45Club+"' AND year=2025 AND month=8 AND status='confirme' AND type IN('cotisation','budget_alloue','revenu','subvention')) AND expense=(SELECT coalesce(sum(amount),0) FROM public.club_transactions WHERE club_id='"+g45Club+"' AND year=2025 AND month=8 AND status='confirme' AND type IN('depense','remboursement')))::text FROM public.phase393a_g45_finance_periods WHERE club_id='"+g45Club+"' AND year=2025 AND month=8;");
+ const g45CloseIdsSql=[g45CloseBaseline,...g45Accepted].map(id=>"'"+id+"'").join(',');
+ const g45CloseAudit=query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ("+g45CloseIdsSql+");");
+ const g45PeriodAudit=query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE entity='phase393a_g45_finance_periods' AND row_id='2025-8';");
+ const g45AfterClose=await g45Book('393a4500-0000-4000-8000-000000000080','2025-08-02',1);
+ if(g45Snapshot!=='true'||g45CloseAudit!==String(1+g45Accepted.length)||g45PeriodAudit!=='1'||
+  g45AfterClose.status===0||!g45AfterClose.err.includes('Accounting period is closed'))
+  throw Error('G45 period close snapshot or post-closure guard mismatch');
+ save('phase393a-g45-period-close-race.json',{revision,productionAccess:0,publication:'blocked',scope:'synthetic-same-club-concurrent-posting-and-period-close',competingPostSessions:5,acceptedPosts:g45Accepted.length,rejectedAfterClose:5-g45Accepted.length,snapshotConcordance:'passed',transactionAuditRows:1+g45Accepted.length,periodAuditRows:1,postClosureWrite:'denied'});
+ console.log('PHASE393A_G45_PERIOD_CLOSE_RACE_PASSED');
+
 
 
 
