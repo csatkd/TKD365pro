@@ -50,6 +50,10 @@ const clubRankingMigration = readFileSync(
   path.join(root, "supabase/fixes/20261229_phase385_reconciliation.sql"),
   "utf8",
 );
+const phase386Probe = readFileSync(
+  path.join(root, "scripts/schema/phase386-probes.sql"),
+  "utf8",
+);
 const medalRefreshMigration = readFileSync(
   path.join(root, "supabase/fixes/20261224_allow_published_medal_refresh.sql"),
   "utf8",
@@ -639,6 +643,19 @@ test("Kyorugi results must exactly mirror canonical individual standings before 
     rankingFunction.indexOf("Kyorugi standings must be mirrored exactly before club ranking")
       < rankingFunction.indexOf("DELETE FROM public.club_medal_leaderboard"),
     "the integrity guard must run before changing the club leaderboard",
+  );
+});
+
+test("Phase 386 probe qualifies Kyorugi club ranking pass and fail-closed behavior", () => {
+  assert.match(phase386Probe, /refresh_club_medal_leaderboard\(c\)/);
+  assert.match(phase386Probe, /Valid Kyorugi mirror rejected or club ranking incorrect/);
+  assert.match(phase386Probe, /Orphan fixture','Kyorugi'/);
+  assert.match(phase386Probe, /Orphan generic Kyorugi result accepted/);
+  assert.match(phase386Probe, /Failed Kyorugi integrity check changed existing club ranking/);
+  assert.ok(
+    phase386Probe.indexOf("refresh_club_medal_leaderboard(c)")
+      < phase386Probe.indexOf("Orphan fixture','Kyorugi'"),
+    "the valid mirror baseline must pass before the orphan-result negative case",
   );
 });
 
