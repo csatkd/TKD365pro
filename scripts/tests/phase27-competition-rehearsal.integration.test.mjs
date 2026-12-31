@@ -163,7 +163,8 @@ test('Phase 27: real router, eight guarded transitions, local effect dispatch an
   await rejected('published',422);put('director_results_approvals',{approval_status:'signed',signature_hash:'fictional-signature',created_at:version});
   await rejected('published',422);
   const kyorugiRegistration=put('kyorugi_registrations',{registration_status:'approved',athlete_name:'Athlète synthétique',club_name:'CSA Synthétique'});
-  put('kyorugi_final_results',{registration_id:kyorugiRegistration.id,category_name:'Senior -58kg',final_rank:1,medal:'gold',published_at:null});\n  const winner=put('competition_final_results',{registration_id:kyorugiRegistration.id,category_name:'Senior -58kg',event_type:'Kyorugi',final_rank:1,medal:'gold',publish_status:'draft'});
+  put('kyorugi_final_results',{registration_id:kyorugiRegistration.id,category_name:'Senior -58kg',final_rank:1,medal:'gold',published_at:null});
+  const winner=put('competition_final_results',{registration_id:kyorugiRegistration.id,category_name:'Senior -58kg',event_type:'Kyorugi',final_rank:1,medal:'gold',publish_status:'draft'});
   failAudit=true;const rolledBack=await rejected('published',500);assert.equal(rolledBack.body.recovery.status,'rolled_back');assert.equal(winner.publish_status,'draft');failAudit=false;
   await progress('published');assert.equal(winner.publish_status,'published');assert.equal(state.federal_ranking_snapshotted,true);
   await rejected('archived',422);put('competition_archive_snapshots',{archived_at:version});
