@@ -56,6 +56,7 @@ function fixture(phase) {
           }
           return this;
         },
+        ilike() { return this; },
         order() { return this; },
         not() { return this; },
         contains() { return this; }, limit() { return this; }, maybeSingle() { return this; },
@@ -111,6 +112,31 @@ test("a non-staff role cannot advance the competition workflow", async () => {
   assert.equal(response.status, 403);
   assert.equal(state.phase, "draft");
   assert.ok(calls.every(call => call.startsWith("read:")));
+});
+
+test("publication fails closed when approved Kyorugi registrations have no proven result link", async () => {
+  const { state, calls, tables } = fixture("results");
+  tables.competition_workflow_audit_log = {
+    metadata: { action: "compute_club_rankings", clubs_count: 1 },
+    transitioned_at: "2026-12-31T00:00:00.000Z",
+  };
+  tables.club_medal_leaderboard = [{
+    club_name: "CSA Synthétique",
+    rank_position: 1,
+    gold_medals: 1,
+    silver_medals: 0,
+    bronze_medals: 0,
+    total_points: 7,
+  }];
+  tables.athlete_competition_entries = [{
+    id: "kyorugi-registration-1",
+    competition_type: "kyorugi",
+    admin_approval_status: "approved",
+  }];
+  const response = await transition(request({ target_phase: "published" }));
+  assert.equal(response.status, 422);
+  assert.equal(state.phase, "results");
+  assert.equal(calls.includes("update:competition_final_results"), false);
 });
 
 test("official results remain untouched when the workflow-state write fails", async () => {
