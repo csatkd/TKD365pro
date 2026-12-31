@@ -236,3 +236,23 @@ test('G45.07: concurrency proof stays synthetic, disposable and publication-bloc
  assert.match(section,/publication:'blocked'/);
  assert.match(section,/g45_finance_close/);
 });
+
+
+test('G45.12: final reception requires exact-SHA business/full agreement for every finance proof',()=>{
+ const reception=read('scripts/release/g45-reception.mjs');
+ for(const file of ['phase393a-g45-functional.json','phase393a-g45-contract-ledger.json','phase393a-g45-concurrency.json','phase393a-g45-operation-races.json','phase393a-g45-multiclub-concurrency.json','phase393a-g45-period-close-race.json']){
+  assert.ok(reception.includes(file), 'missing reception proof '+file);
+ }
+ assert.match(reception,/business\.revision===revision&&full\.revision===revision/);
+ assert.match(reception,/isDeepStrictEqual\(business,full\)/);
+ assert.match(reception,/G45_BROWSER_RESULT==='success'/);
+});
+test('G45.12: final reception gates bounded concurrency, reversal, archive, multi-club and period close',()=>{
+ const reception=read('scripts/release/g45-reception.mjs');
+ for(const key of ['clubLockIsolation','interruptedSessionLockRelease','boundedLoad','concurrentReversal','concurrentArchiveReplay','crossClubRead','crossClubWrite','snapshotConcordance','postClosureWrite']){
+  assert.ok(reception.includes(key),'missing G45 reception assertion '+key);
+ }
+ assert.match(reception,/publication==='blocked'/);
+ assert.match(reception,/externalAttestation/);
+ assert.match(reception,/runtimeCompatibility/);
+});
