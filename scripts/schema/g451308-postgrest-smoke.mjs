@@ -13,7 +13,7 @@ const token=(secret,sub,role='authenticated')=>{
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 export async function runG451308({bin,dir,socket,run,query,save}){
- const ids={f:randomUUID(),l:randomUUID(),a:randomUUID(),b:randomUUID(),ua:randomUUID(),ub:randomUUID(),league:randomUUID(),inactive:randomUUID(),athlete:randomUUID()};
+ const ids={f:randomUUID(),l:randomUUID(),a:randomUUID(),b:randomUUID(),ua:randomUUID(),ub:randomUUID(),league:randomUUID(),federation:randomUUID(),inactive:randomUUID(),athlete:randomUUID()};
  const secret='g451308-synthetic-only-secret-not-for-production-'+randomUUID();
  const dbPassword='g451308-'+randomUUID();
  const port=18765;
@@ -28,14 +28,14 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   INSERT INTO public.clubs(id,name,code,status,ligue_id) VALUES
    ('${ids.a}','G45.13.08 synthetic club A','G451308A','actif','${ids.l}'),
    ('${ids.b}','G45.13.08 synthetic club B','G451308B','actif','${ids.l}');
-  INSERT INTO auth.users(id) VALUES('${ids.ua}'),('${ids.ub}'),('${ids.league}'),('${ids.inactive}'),('${ids.athlete}');
+  INSERT INTO auth.users(id) VALUES('${ids.ua}'),('${ids.ub}'),('${ids.league}'),('${ids.federation}'),('${ids.inactive}'),('${ids.athlete}');
   INSERT INTO public.user_profiles(id,email,role,is_active,is_super_admin,is_independent_organizer,club_id,ligue_id) VALUES
    ('${ids.ua}','a@g451308.invalid','club',true,false,false,'${ids.a}','${ids.l}'),
    ('${ids.ub}','b@g451308.invalid','club',true,false,false,'${ids.b}','${ids.l}'),
    ('${ids.league}','league@g451308.invalid','ligue',true,false,false,NULL,'${ids.l}'),
    ('${ids.inactive}','inactive@g451308.invalid','club',false,false,false,'${ids.a}','${ids.l}'),
    ('${ids.athlete}','athlete@g451308.invalid','athlete',true,false,false,NULL,NULL);
-  CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+  INSERT INTO public.phase393a_federal_authority(actor_id,federation_id) VALUES('${ids.federation}','${ids.f}');\n  CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
    SELECT COALESCE(NULLIF(current_setting('request.jwt.claim.sub',true),''),NULLIF(current_setting('request.jwt.claims',true)::jsonb->>'sub',''))::uuid
   $$;
   GRANT USAGE ON SCHEMA public,auth TO anon,authenticated,authenticator;
@@ -80,6 +80,9 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   const league=await call(ids.league);
   if(league.status!==200||!Array.isArray(league.body)||league.body.length!==2||league.body.some(x=>x.can_write!==false))throw Error('League read-only HTTP scope failed: '+JSON.stringify(league));
   report.tests.leagueReadOnly='passed';
+  const federation=await call(ids.federation);
+  if(federation.status!==200||!Array.isArray(federation.body)||federation.body.length!==2||federation.body.some(x=>x.can_write!==false))throw Error('Federation read-only HTTP scope failed: '+JSON.stringify(federation));
+  report.tests.federationReadOnly='passed';
   const inactive=await call(ids.inactive);
   if(inactive.status===200&&Array.isArray(inactive.body)&&inactive.body.length)throw Error('Inactive identity unexpectedly received finance scope: '+JSON.stringify(inactive));
   report.tests.inactiveIdentity='denied-or-empty';
@@ -98,7 +101,7 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),delay(5000)]);if(server.exitCode===null)server.kill('SIGKILL');}
   try{query(`DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
 DELETE FROM auth.users WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
-DELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
+DELETE FROM public.phase393a_federal_authority WHERE actor_id='${ids.federation}';\nDELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
 DELETE FROM public.ligues WHERE id='${ids.l}';
 DELETE FROM public.federations WHERE id='${ids.f}';
 REVOKE anon,authenticated FROM authenticator;
