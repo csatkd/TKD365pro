@@ -652,6 +652,9 @@ test("Phase 386 probe qualifies Kyorugi club ranking pass and fail-closed behavi
   assert.match(phase386Probe, /Orphan fixture','Kyorugi'/);
   assert.match(phase386Probe, /Orphan generic Kyorugi result accepted/);
   assert.match(phase386Probe, /Failed Kyorugi integrity check changed existing club ranking/);
+  assert.match(phase386Probe, /Missing generic Kyorugi mirror accepted/);
+  assert.match(phase386Probe, /Missing Kyorugi mirror check changed existing club ranking/);
+  assert.match(phase386Probe, /DELETE FROM public\\.competition_final_results[\\s\\S]*event_type='Kyorugi'[\\s\\S]*Missing generic Kyorugi mirror accepted/);
   assert.ok(
     phase386Probe.indexOf("refresh_club_medal_leaderboard(c)")
       < phase386Probe.indexOf("Orphan fixture','Kyorugi'"),
