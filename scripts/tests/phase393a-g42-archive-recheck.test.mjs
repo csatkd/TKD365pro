@@ -51,7 +51,7 @@ with zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED) as z:
 function fixture(t,mutate=()=>{}){
  const dir=mkdtempSync(join(tmpdir(),'g42-fixture-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const m=ciFixture(),{report,manifest}=collect(m),manifestRaw=raw(manifest);
- assert.equal(report.passed,43);
+ assert.equal(report.passed,ciEvidenceNames.length);
  m.set('reception/g40-manifest.json',manifestRaw);
  m.set('reception/g40-collected.json',raw(report));
  m.set('reception/collected-report.json',raw(inspectReception({revision,read:n=>m.get(n)}).report));
@@ -66,10 +66,10 @@ function fixture(t,mutate=()=>{}){
  const replay=(opts={})=>recheckArchives({revision,zipDir:dir,now,...obsArgs(o),...opts});
  return {dir,o,replay};
 }
-test('four archives and 43 synthetic proofs replay; three receipts reconstructed, conflict remains NO-GO',t=>{
+test('four archives and all current synthetic proofs replay; three receipts reconstructed, conflict remains NO-GO',t=>{
  const f=fixture(t,(_,o)=>{o.pr.mergeable=false;o.pr.mergeable_state='dirty';});
  const r=f.replay();assert.deepEqual(r.archiveIntegrity,{passed:4,required:4});
- assert.deepEqual(r.contentIntegrity,{passed:43,required:43});assert.equal(r.reconstructedReceipts,3);
+ assert.deepEqual(r.contentIntegrity,{passed:ciEvidenceNames.length,required:ciEvidenceNames.length});assert.equal(r.reconstructedReceipts,3);
  assert.equal(r.integrationAtObservation,'conflict');assert.equal(r.decision,'NO-GO');assert.equal(r.publicPortal,'public-free-no-account-no-password');
 });
 test('changed archive bytes rejected before extraction',t=>{
