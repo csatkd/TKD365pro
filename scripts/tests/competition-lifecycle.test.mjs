@@ -46,6 +46,10 @@ const casseMigration = readFileSync(
   path.join(root, "supabase/fixes/20261224_casse_results_lifecycle.sql"),
   "utf8",
 );
+const clubRankingMigration = readFileSync(
+  path.join(root, "supabase/fixes/20261229_phase385_reconciliation.sql"),
+  "utf8",
+);
 const medalRefreshMigration = readFileSync(
   path.join(root, "supabase/fixes/20261224_allow_published_medal_refresh.sql"),
   "utf8",
@@ -620,6 +624,23 @@ test("official results publication refreshes club medals without phase bypasses 
   assert.doesNotMatch(kyorugiLifecycleCheck, /bypass it only inside this rollback-only fixture/);
 });
 
+
+test("Kyorugi results must exactly mirror canonical individual standings before club ranking", () => {
+  const rankingFunction = clubRankingMigration.slice(
+    clubRankingMigration.indexOf("CREATE OR REPLACE FUNCTION public.refresh_club_medal_leaderboard"),
+  );
+  assert.match(rankingFunction, /FROM public\.kyorugi_final_results f/);
+  assert.match(rankingFunction, /r\.id=f\.registration_id[\s\S]*r\.registration_status='approved'/);
+  assert.match(rankingFunction, /r\.athlete_name=f\.athlete_name/);
+  assert.match(rankingFunction, /r\.club_name IS NOT DISTINCT FROM f\.athlete_club/);
+  assert.match(rankingFunction, /EXCEPT ALL[\s\S]*UNION ALL[\s\S]*EXCEPT ALL/);
+  assert.match(rankingFunction, /Kyorugi standings must be mirrored exactly before club ranking/);
+  assert.ok(
+    rankingFunction.indexOf("Kyorugi standings must be mirrored exactly before club ranking")
+      < rankingFunction.indexOf("DELETE FROM public.club_medal_leaderboard"),
+    "the integrity guard must run before changing the club leaderboard",
+  );
+});
 
 test("standard final rankings reject duplicate winners, medal mismatches, and invalid ranks", () => {
   const valid = [
