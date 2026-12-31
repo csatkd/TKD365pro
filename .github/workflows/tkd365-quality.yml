@@ -111,6 +111,8 @@ jobs:
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/release/g4513-runtime-capability.mjs
       - name: G45.13.01 — tests de la sonde de capacité
         run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g4513-capability.test.mjs
+      - name: G45.13.08 — tests du banc HTTP PostgREST réel
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g451308-postgrest.test.mjs
       - name: Préparer les preuves métier indépendantes pour la convergence
         if: always()
         shell: bash
