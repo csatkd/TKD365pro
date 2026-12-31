@@ -144,6 +144,7 @@ test('G45.08: simultaneous reversals are idempotent and produce one balanced cor
  assert.match(runner,/G45 concurrent reversal idempotency failed/);
  assert.match(runner,/reversalEffects:1/);
  assert.match(runner,/reversalNetAmount:0/);
+ assert.match(runner,/g45LastOutput/);
 });
 test('G45.08: simultaneous budget archives replay once and retain two audit events',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
@@ -154,6 +155,7 @@ test('G45.08: simultaneous budget archives replay once and retain two audit even
  assert.ok(runner.includes("set_config('fixture.uid'"));
  assert.ok(runner.includes("gset"));
  assert.match(runner,/concurrentArchiveReplay:'passed'/);
+ assert.match(runner,/g45LastOutput/);
 });
 test('G45.07: disposable PostgreSQL rehearsal runs independent sessions for finance races',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
