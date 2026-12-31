@@ -13,12 +13,13 @@ const reports=files.map(file=>{
   if(file==='phase393a-g45-period-close-race.json'){
    delete copy.acceptedPosts;
    delete copy.rejectedAfterClose;
+   delete copy.transactionAuditRows;
   }
   return copy;
  };
  demand(isDeepStrictEqual(stable(business),stable(full)),'report divergence: '+file);
  if(file==='phase393a-g45-period-close-race.json'){
-  demand([business,full].every(x=>Number.isInteger(x.acceptedPosts)&&Number.isInteger(x.rejectedAfterClose)&&x.acceptedPosts>=0&&x.rejectedAfterClose>=0&&x.acceptedPosts+x.rejectedAfterClose===5),'period-close race counts');
+  demand([business,full].every(x=>Number.isInteger(x.acceptedPosts)&&Number.isInteger(x.rejectedAfterClose)&&x.acceptedPosts>=0&&x.rejectedAfterClose>=0&&x.acceptedPosts+x.rejectedAfterClose===5&&x.transactionAuditRows===x.acceptedPosts+1),'period-close race counts');
  }
  return business;
 });
