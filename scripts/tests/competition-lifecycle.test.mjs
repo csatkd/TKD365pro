@@ -666,10 +666,23 @@ test("club ranking publication and archive require matching audit and persisted 
   assert.match(archiveBlock, /poomsae_registrations/);
   assert.match(archiveBlock, /casse_final_results/);
   assert.match(archiveBlock, /casse_registrations/);
-  assert.match(archiveBlock, /athlete_competition_entries/);
-  assert.match(archiveBlock, /approvedKyorugiCount === 0/);
+  assert.match(archiveBlock, /kyorugi_registrations/);
+  assert.match(archiveBlock, /kyorugi_final_results/);
+  assert.match(archiveBlock, /kyorugiArchiveCoverage\\.passed/);
+  assert.match(archiveBlock, /registration_id/);
 });
 
+
+test("Kyorugi registration-result coverage is enforced at publication and archive", () => {
+  const publicationBlock = transitionRoute.slice(transitionRoute.indexOf("if (targetPhase === 'published')"));
+  const archiveBlock = transitionRoute.slice(transitionRoute.indexOf("if (targetPhase === 'archived')"));
+  assert.match(publicationBlock, /from\\('kyorugi_registrations'\\)/);
+  assert.match(publicationBlock, /from\\('kyorugi_final_results'\\)/);
+  assert.match(publicationBlock, /kyorugiCoverage\\.passed/);
+  assert.match(archiveBlock, /from\\('kyorugi_registrations'\\)/);
+  assert.match(archiveBlock, /from\\('kyorugi_final_results'\\)/);
+  assert.match(archiveBlock, /kyorugiArchiveCoverage\\.passed/);
+});
 
 test("archive coverage treats an unused discipline as not applicable but rejects orphan results", () => {
   const empty = validateOptionalRegistrationResultCoverage({
