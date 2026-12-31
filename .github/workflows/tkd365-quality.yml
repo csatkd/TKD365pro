@@ -111,6 +111,23 @@ jobs:
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/release/g4513-runtime-capability.mjs
       - name: G45.13.01 — tests de la sonde de capacité
         run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g4513-capability.test.mjs
+      - name: Préparer les preuves métier indépendantes pour la convergence
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p quality-results/business
+          for file in \
+            phase393a-g44-functional.json phase393a-g44-contract-ledger.json \
+            phase393a-g45-functional.json phase393a-g45-contract-ledger.json \
+            phase393a-g45-concurrency.json phase393a-g45-operation-races.json \
+            phase393a-g45-multiclub-concurrency.json phase393a-g45-period-close-race.json; do
+            test -s "quality-results/full/$file"
+            cp "quality-results/full/$file" "quality-results/business/$file"
+          done
+          if [ -s quality-results/reception/g4513-runtime-capability.json ]; then
+            cp quality-results/reception/g4513-runtime-capability.json quality-results/business/
+          fi
       - name: Provenance G40 du job business
         if: always()
         env:
@@ -120,31 +137,7 @@ jobs:
         if: always()
         with:
           name: tkd365-business-schema
-          path: |
-            quality-results/business/g40-ci-job.json
-            quality-results/full/phase36-*.json
-            quality-results/full/phase37-*.json
-            quality-results/full/phase372-*.json
-            quality-results/full/phase373-*.json
-            quality-results/full/phase374-*.json
-            quality-results/full/phase375-*.json
-            quality-results/full/phase376-*.json
-            quality-results/full/phase38-*.json
-            quality-results/full/phase381-*.json
-            quality-results/full/phase382-*.json
-            quality-results/full/phase383-*.json
-            quality-results/full/phase384-*.json
-            quality-results/full/phase385-*.json
-            quality-results/full/phase386-*.json
-            quality-results/full/phase387-*.json
-            quality-results/full/phase388-*.json
-            quality-results/full/phase389-*.json
-            quality-results/full/phase39-*.json
-            quality-results/full/phase391-*.json
-            quality-results/full/phase392-*.json
-            quality-results/full/phase393a-*.json
-            quality-results/full/g40-ci-job.json
-            quality-results/reception/g4513-runtime-capability.json
+          path: quality-results/business/
           if-no-files-found: warn
           retention-days: 14
 
