@@ -87,3 +87,57 @@ export function validateStandardFinalResultRankings(results: StandardFinalResult
   }
   return { passed: categories.size > 0 && issues.length === 0, categoryCount: categories.size, issues: [...new Set(issues)] };
 }
+
+
+export interface ClubRankingAuditSnapshot {
+  metadata: unknown;
+  transitioned_at?: string | null;
+}
+
+export interface ClubRankingRow {
+  club_name: string | null;
+  rank_position: number | null;
+  gold_medals: number | null;
+  silver_medals: number | null;
+  bronze_medals: number | null;
+  total_points: number | null;
+}
+
+/**
+ * Compare the latest successful club-ranking audit claim with the persisted
+ * leaderboard. Missing, empty, stale-shaped, or internally inconsistent
+ * evidence fails closed.
+ */
+export function validateClubRankingSnapshot(
+  audit: ClubRankingAuditSnapshot | null,
+  rows: ClubRankingRow[],
+) {
+  const issues: string[] = [];
+  const metadata = audit?.metadata && typeof audit.metadata === 'object' && !Array.isArray(audit.metadata)
+    ? audit.metadata as Record<string, unknown>
+    : null;
+  const claimedCount = metadata?.clubs_count;
+  if (!audit || metadata?.action !== 'compute_club_rankings') issues.push('journal de calcul absent ou invalide');
+  if (!Number.isInteger(claimedCount) || Number(claimedCount) <= 0) issues.push('nombre de clubs journalisé invalide');
+  if (rows.length === 0) issues.push('palmarès des clubs vide');
+  if (Number.isInteger(claimedCount) && Number(claimedCount) !== rows.length) {
+    issues.push('nombre de clubs journalisé différent du palmarès');
+  }
+  const names = new Set<string>();
+  const ranks = new Set<number>();
+  for (const row of rows) {
+    const name = row.club_name?.trim();
+    if (!name || names.has(name)) issues.push('nom de club manquant ou dupliqué');
+    if (name) names.add(name);
+    if (!Number.isInteger(row.rank_position) || Number(row.rank_position) < 1 || ranks.has(Number(row.rank_position))) {
+      issues.push('rang de club invalide ou dupliqué');
+    }
+    if (Number.isInteger(row.rank_position)) ranks.add(Number(row.rank_position));
+    for (const value of [row.gold_medals, row.silver_medals, row.bronze_medals, row.total_points]) {
+      if (!Number.isFinite(value) || Number(value) < 0) issues.push('médaille ou total de points invalide');
+    }
+  }
+  const sortedRanks = [...ranks].sort((a, b) => a - b);
+  if (sortedRanks.some((rank, index) => rank !== index + 1)) issues.push('séquence de rangs non continue');
+  return { passed: issues.length === 0, claimedCount, actualCount: rows.length, issues: [...new Set(issues)] };
+}
