@@ -421,6 +421,81 @@ test("archive metadata retry fails closed on read errors, update errors, and sta
   assert.match(staleResult.error, /n’est plus en attente de synchronisation/);
 });
 
+test("concurrent archive metadata retries synchronize a legacy row only once", async () => {
+  let legacyArchived = false;
+  let successfulConditionalUpdates = 0;
+  const calls = [];
+
+  const client = {
+    from(table) {
+      const chain = {
+        select(columns) {
+          calls.push({ table, operation: "select", columns });
+          return chain;
+        },
+        update(values) {
+          calls.push({ table, operation: "update", values });
+          return chain;
+        },
+        eq(column, value) {
+          calls.push({ table, operation: "eq", column, value });
+          return chain;
+        },
+        or(filters) {
+          calls.push({ table, operation: "or", filters });
+          return chain;
+        },
+        async maybeSingle() {
+          if (table === "competition_workflow_states") {
+            return { data: { phase: "archived" }, error: null };
+          }
+          if (table === "competition_archive_snapshots") {
+            return {
+              data: { archived_at: "2026-12-16T12:00:00.000Z" },
+              error: null,
+            };
+          }
+          if (table === "competitions") {
+            // Synchronous compare-and-set models one atomic conditional UPDATE:
+            // only the first request can match a row with a null/false archive flag.
+            if (legacyArchived) return { data: null, error: null };
+            legacyArchived = true;
+            successfulConditionalUpdates += 1;
+            return { data: { id: "competition-a" }, error: null };
+          }
+          throw new Error(`Unexpected table: ${table}`);
+        },
+      };
+      return chain;
+    },
+  };
+
+  const results = await Promise.all([
+    retryArchivedCompetitionLegacySync(client, "competition-a"),
+    retryArchivedCompetitionLegacySync(client, "competition-a"),
+  ]);
+
+  assert.equal(results.filter((result) => result.success).length, 1);
+  assert.equal(results.filter((result) => !result.success).length, 1);
+  assert.equal(successfulConditionalUpdates, 1);
+  assert.equal(legacyArchived, true);
+  assert.equal(
+    calls.filter((call) => call.table === "competitions" && call.operation === "or").length,
+    2,
+    "both retries must use the conditional legacy archive predicate",
+  );
+  assert.equal(
+    calls.some((call) => call.table === "competition_workflow_states" && call.operation === "update"),
+    false,
+    "concurrent retry must never replay the official workflow transition",
+  );
+  assert.equal(
+    results.find((result) => result.success).archivedAt,
+    "2026-12-16T12:00:00.000Z",
+    "the successful retry must preserve the authoritative snapshot timestamp",
+  );
+});
+
 test("formal workflow only allows the configured adjacent phases", () => {
   assert.deepEqual(PHASE_CONFIG.draft.allowedNext, ["open"]);
   assert.deepEqual(PHASE_CONFIG.results.allowedNext, ["published"]);
