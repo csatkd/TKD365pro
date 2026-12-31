@@ -7,6 +7,7 @@ import {
   allPrerequisiteChecksPassed,
   evaluateCategoryWinners,
   validateStandardFinalResultRankings,
+  validateClubRankingSnapshot,
 } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/lifecycle-guards.ts";
 import { restoreUnauditedWorkflowTransition } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/audit-recovery.ts";
 import {
@@ -638,4 +639,23 @@ test("standard final rankings reject duplicate winners, medal mismatches, and in
     { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "A", final_rank: 0, medal: null },
   ]).passed, false);
   assert.equal(validateStandardFinalResultRankings([]).passed, false);
+});
+
+
+test("club ranking publication and archive require matching audit and persisted leaderboard", () => {
+  const audit = {
+    metadata: { action: "compute_club_rankings", clubs_count: 2, method: "rpc_refresh" },
+    transitioned_at: "2026-12-31T12:00:00.000Z",
+  };
+  const rows = [
+    { club_name: "CSA", rank_position: 1, gold_medals: 2, silver_medals: 1, bronze_medals: 0, total_points: 50 },
+    { club_name: "Club B", rank_position: 2, gold_medals: 1, silver_medals: 0, bronze_medals: 1, total_points: 30 },
+  ];
+  assert.equal(validateClubRankingSnapshot(audit, rows).passed, true);
+  assert.equal(validateClubRankingSnapshot(null, rows).passed, false);
+  assert.equal(validateClubRankingSnapshot(audit, []).passed, false);
+  assert.equal(validateClubRankingSnapshot({ metadata: { ...audit.metadata, clubs_count: 3 } }, rows).passed, false);
+  assert.equal(validateClubRankingSnapshot(audit, [rows[0], { ...rows[1], rank_position: 1 }]).passed, false);
+  assert.equal(validateClubRankingSnapshot(audit, [rows[0], { ...rows[1], club_name: "CSA" }]).passed, false);
+  assert.equal(validateClubRankingSnapshot(audit, [{ ...rows[0], total_points: -1 }, rows[1]]).passed, false);
 });
