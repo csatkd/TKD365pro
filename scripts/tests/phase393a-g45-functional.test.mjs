@@ -155,6 +155,8 @@ test('G45.07.02: finance locks are isolated per club and released after abrupt s
  assert.match(runner,/phase393a-g45-interrupted-lock/);
  assert.match(runner,/kill\('SIGKILL'\)/);
  assert.match(runner,/lock not released after abrupt session loss/);
+ assert.match(runner,/attempt<50/);
+ assert.match(runner,/g45Released/);
 });
 test('G45.07.02: bounded eight-session load reconciles transactions and audit rows',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
