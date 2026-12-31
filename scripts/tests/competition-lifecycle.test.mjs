@@ -367,8 +367,12 @@ test("formal workflow only allows the configured adjacent phases", () => {
   assert.deepEqual(PHASE_CONFIG.draft.allowedNext, ["open"]);
   assert.deepEqual(PHASE_CONFIG.results.allowedNext, ["published"]);
   assert.deepEqual(PHASE_CONFIG.published.allowedNext, ["archived"]);
+  assert.deepEqual(PHASE_CONFIG.published.allowedPrev, [], "official publication cannot be rolled back");
   assert.deepEqual(PHASE_CONFIG.archived.allowedNext, []);
   assert.equal(PHASE_CONFIG.results.allowedNext.includes("archived"), false);
+  assert.equal(evaluateGuards("published", "results", {}).canTransition, false);
+  assert.match(transitionRoute, /currentPhase === 'published' && target_phase !== 'archived'/);
+  assert.match(transitionRoute, /procédure de révision auditée/);
 });
 
 test("pending public-entry payments block the client transition to draws", () => {
