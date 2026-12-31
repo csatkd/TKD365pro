@@ -462,7 +462,6 @@ async function checkPrerequisites(
       casseRegistrationsQuery,
       casseAggregatesQuery,
       kyorugiRegistrationsQuery,
-      kyorugiResultsQuery,
     ] = await Promise.all([
       countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)),
@@ -565,6 +564,7 @@ async function checkPrerequisites(
       casseRegistrationsQuery,
       casseAggregatesQuery,
       kyorugiRegistrationsQuery,
+      kyorugiResultsQuery,
     ] = await Promise.all([
       supabase
         .from('competition_final_results')
