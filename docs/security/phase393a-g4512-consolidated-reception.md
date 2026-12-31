@@ -13,7 +13,7 @@ Les rapports suivants doivent exister dans les sorties `business` et `full`, por
 - `phase393a-g45-multiclub-concurrency.json` : deux clubs, deux acteurs, huit écritures, totaux et journaux distincts, lecture/écriture interclubs refusées ;
 - `phase393a-g45-period-close-race.json` : cinq sessions d'écriture concurrentes, instantané concordant et refus après clôture.
 
-Pour la course écriture/clôture, le nombre d'écritures acceptées dépend légitimement de l'ordonnancement des sessions. La réception compare donc les champs stables entre reconstructions, puis vérifie séparément pour chacune que les comptes acceptés/refusés sont entiers, non négatifs et totalisent cinq ; elle ne masque pas une divergence de SHA, de snapshot, de journal ou de refus après clôture.
+Pour la course écriture/clôture, le nombre d'écritures acceptées dépend légitimement de l'ordonnancement des sessions. La réception compare donc les champs stables entre reconstructions, puis vérifie séparément pour chacune que les comptes acceptés/refusés sont entiers, non négatifs et totalisent cinq ; elle exige aussi que le nombre de lignes d'audit des écritures soit égal au nombre d'écritures acceptées plus l'écriture de référence, et que l'événement de clôture reste unique. Elle ne masque donc pas une divergence de SHA, de snapshot, de journal ou de refus après clôture.
 
 La réception doit aussi exiger le succès des trois jobs amont (régression synthétique, recette PostgreSQL jetable, recette complète) et de la suite navigateur, qui couvre les contrats RPC, la liaison du budget au club/créateur et le rejeu du même identifiant après réponse incertaine.
 
