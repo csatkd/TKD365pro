@@ -24,6 +24,7 @@ function fixture(phase) {
     user_profiles: { role: "federation" },
     competitions: { name: "Test" },
     director_results_approvals: { approval_status: "signed", signature_hash: "test" },
+    competition_categories: [{ category_name: "A", name: "A", comp_type: "Kyorugi", is_active: true }],
     competition_final_results: [{ category_name: "A", event_type: "Kyorugi", final_rank: 1, medal: "gold" }],
     athlete_federal_rankings: [],
   };
