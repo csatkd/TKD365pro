@@ -695,6 +695,27 @@ try{
  save('phase393a-g45-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'independent-sessions-disposable-cluster',exactReplay:'passed',changedReplay:'passed',closureSerialization:'passed',clubLockIsolation:'passed',interruptedSessionLockRelease:'passed',boundedLoad:'passed',sessionsPerRace:2,boundedLoadSessions:8});
  console.log('PHASE393A_G45_CONCURRENCY_PASSED');
 
+ stage='phase393a-g45-operation-races';
+ const g45ReverseOriginal='393a4500-0000-4000-8000-000000000014';
+ const g45OriginalResult=await g45Book(g45ReverseOriginal,'2025-06-01',50);
+ if(g45OriginalResult.status!==0)throw Error('G45 reversal source booking failed');
+ const g45ReverseCall="SELECT public.g45_finance_reverse('"+g45Club+"','"+g45ReverseOriginal+"','G45 concurrent correction');";
+ const g45ReverseRace=await Promise.all([g45Session(g45ReverseCall),g45Session(g45ReverseCall)]);
+ const g45ReversalId=g45ReverseRace[0].out.trim();
+ if(g45ReverseRace.some(r=>r.status!==0)||!g45ReversalId||g45ReverseRace[1].out.trim()!==g45ReversalId||
+  query("SELECT count(*) FROM public.club_transactions WHERE reversal_of='"+g45ReverseOriginal+"';")!=='1'||
+  query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ('"+g45ReverseOriginal+"','"+g45ReversalId+"');")!=='2'||
+  query("SELECT (coalesce(sum(amount),0)=0)::text FROM public.club_transactions WHERE id IN ('"+g45ReverseOriginal+"','"+g45ReversalId+"');")!=='true')throw Error('G45 concurrent reversal idempotency failed');
+ const g45BudgetId=query("BEGIN; SELECT set_config('fixture.uid','"+g45Actor+"',true); SET LOCAL ROLE authenticated; INSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES('"+g45Club+"',2025,6,'G45 concurrent archive',25,'"+g45Actor+"') RETURNING id; COMMIT;");
+ if(!/^[0-9a-f-]{36}$/i.test(g45BudgetId))throw Error('G45 synthetic budget fixture creation failed');
+ const g45ArchiveCall="SELECT public.g45_finance_archive_budget('"+g45Club+"','"+g45BudgetId+"','G45 concurrent archive');";
+ const g45ArchiveRace=await Promise.all([g45Session(g45ArchiveCall),g45Session(g45ArchiveCall)]);
+ if(g45ArchiveRace.some(r=>r.status!==0)||g45ArchiveRace[0].out.trim()!==g45BudgetId||g45ArchiveRace[1].out.trim()!==g45BudgetId||
+  query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id='"+g45BudgetId+"';")!=='2'||
+  query("SELECT (archived_at IS NOT NULL)::text FROM public.club_budgets WHERE id='"+g45BudgetId+"';")!=='true')throw Error('G45 concurrent budget archive replay failed');
+ save('phase393a-g45-operation-races.json',{revision,productionAccess:0,publication:'blocked',scope:'synthetic-independent-postgresql-sessions',concurrentReversal:'passed',reversalEffects:1,reversalNetAmount:0,concurrentArchiveReplay:'passed',archiveAuditRows:2,sessionsPerRace:2});
+ console.log('PHASE393A_G45_OPERATION_RACES_PASSED');
+
 
 
 
