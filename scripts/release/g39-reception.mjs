@@ -26,7 +26,11 @@ const phases={
 const ledgers=Array.from({length:8},(_,i)=>`phase393a-g${i+32}-contract-ledger.json`);
 const reports=['quick/report.json','full/report.json'];
 const sqlFiles=[...Object.keys(phases),...ledgers,'phase393a-g31-concurrency.json','phase393a-g32-quota-concurrency.json'];
-export const evidenceNames=Object.freeze([...reports,...sqlFiles.flatMap(f=>['business/'+f,'full/'+f])]);
+// Historical G31–G39 SQL evidence is emitted by the complete-quality job only.
+// The business-schema job independently emits G44/G45 reports, which retain their
+// own exact-SHA business/full convergence gates. Never relabel full-job bytes as
+// independent business-job evidence.
+export const evidenceNames=Object.freeze([...reports,...sqlFiles.map(f=>'full/'+f)]);
 const checkedKeys=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 function bounded(base,name){
  if(!evidenceNames.includes(name))throw Error('Evidence path');
