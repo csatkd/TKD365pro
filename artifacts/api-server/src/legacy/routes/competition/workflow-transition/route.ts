@@ -607,7 +607,7 @@ async function checkPrerequisites(
         .eq('registration_status', 'approved'),
       supabase
         .from('kyorugi_final_results')
-        .select('registration_id')
+        .select('registration_id, category_name, final_rank, medal')
         .eq('competition_id', competitionId),
     ]);
 
@@ -681,11 +681,15 @@ async function checkPrerequisites(
         ].join(' ; '),
       });
       const categoryWinners = evaluateCategoryWinners([
-        ...(finalResultsQuery.data ?? []),
+        ...(finalResultsQuery.data ?? []).filter((result: any) => result.event_type !== 'Kyorugi'),
+        ...(kyorugiResultsQuery.data ?? []).map((result: any) => ({ ...result, event_type: 'Kyorugi' })),
         ...poomsaeResults.map((result: any) => ({ ...result, event_type: 'Poomsae' })),
         ...casseResults.map((result: any) => ({ ...result, event_type: 'Casse' })),
       ]);
-      const standardRankingIntegrity = validateStandardFinalResultRankings(finalResultsQuery.data ?? []);
+      const standardRankingIntegrity = validateStandardFinalResultRankings([
+        ...(finalResultsQuery.data ?? []).filter((result: any) => result.event_type !== 'Kyorugi'),
+        ...(kyorugiResultsQuery.data ?? []).map((result: any) => ({ ...result, event_type: 'Kyorugi' })),
+      ]);
       checks.push({
         key: 'standard_rankings_integrity',
         label: 'Cohérence des rangs et médailles — résultats officiels',
@@ -949,6 +953,7 @@ async function checkPrerequisites(
     const [
       publishedResults,
       publishedCasseResults,
+      publishedKyorugiResults,
       poomsaeArchiveResults,
       poomsaeArchiveRegistrations,
       casseArchiveResults,
@@ -957,8 +962,10 @@ async function checkPrerequisites(
       kyorugiArchiveResults,
       winners,
       casseWinners,
+      kyorugiWinners,
       categoryResults,
       casseCategoryResults,
+      kyorugiCategoryResults,
       rankingState,
       clubRankingAudit,
       clubRankingRows,
@@ -971,6 +978,11 @@ async function checkPrerequisites(
         .eq('publish_status', 'published')),
       countRows(supabase
         .from('casse_final_results')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .not('published_at', 'is', null)),
+      countRows(supabase
+        .from('kyorugi_final_results')
         .select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)
         .not('published_at', 'is', null)),
@@ -1000,7 +1012,7 @@ async function checkPrerequisites(
         .eq('registration_status', 'approved'),
       supabase
         .from('kyorugi_final_results')
-        .select('registration_id')
+        .select('registration_id, category_name, final_rank, medal')
         .eq('competition_id', competitionId)
         .not('published_at', 'is', null),
       countRows(supabase
@@ -1015,6 +1027,12 @@ async function checkPrerequisites(
         .eq('competition_id', competitionId)
         .not('published_at', 'is', null)
         .eq('final_rank', 1)),
+      countRows(supabase
+        .from('kyorugi_final_results')
+        .select('id', { count: 'exact', head: true })
+        .eq('competition_id', competitionId)
+        .not('published_at', 'is', null)
+        .eq('final_rank', 1)),
       supabase
         .from('competition_final_results')
         .select('category_name, event_type, final_rank, medal')
@@ -1022,6 +1040,11 @@ async function checkPrerequisites(
         .eq('publish_status', 'published'),
       supabase
         .from('casse_final_results')
+        .select('category_name, final_rank, medal')
+        .eq('competition_id', competitionId)
+        .not('published_at', 'is', null),
+      supabase
+        .from('kyorugi_final_results')
         .select('category_name, final_rank, medal')
         .eq('competition_id', competitionId)
         .not('published_at', 'is', null),
@@ -1106,8 +1129,8 @@ async function checkPrerequisites(
       });
     }
 
-    const publishedReadError = publishedResults.error ?? publishedCasseResults.error;
-    const publishedCount = publishedResults.count + publishedCasseResults.count;
+    const publishedReadError = publishedResults.error ?? publishedCasseResults.error ?? publishedKyorugiResults.error;
+    const publishedCount = publishedResults.count + publishedCasseResults.count + publishedKyorugiResults.count;
     checks.push(publishedReadError
       ? failedRead('has_published_results', 'Résultats finaux officiellement publiés', 'les résultats publiés', publishedReadError)
       : {
@@ -1117,8 +1140,8 @@ async function checkPrerequisites(
           detail: `${publishedCount} résultat(s) publié(s)`,
         });
 
-    const winnersReadError = winners.error ?? casseWinners.error;
-    const winnerCount = winners.count + casseWinners.count;
+    const winnersReadError = winners.error ?? casseWinners.error ?? kyorugiWinners.error;
+    const winnerCount = winners.count + casseWinners.count + kyorugiWinners.count;
     checks.push(winnersReadError
       ? failedRead('has_category_winner', 'Au moins une catégorie avec vainqueur publié', 'les vainqueurs', winnersReadError)
       : {
@@ -1128,12 +1151,13 @@ async function checkPrerequisites(
           detail: `${winnerCount} vainqueur(s) enregistré(s)`,
         });
 
-    const categoriesReadError = categoryResults.error ?? casseCategoryResults.error;
+    const categoriesReadError = categoryResults.error ?? casseCategoryResults.error ?? kyorugiCategoryResults.error;
     if (categoriesReadError) {
       checks.push(failedRead('all_categories_have_winners', 'Chaque catégorie publiée a un vainqueur', 'les catégories publiées', categoriesReadError));
     } else {
       const categoryWinners = evaluateCategoryWinners([
-        ...(categoryResults.data ?? []),
+        ...(categoryResults.data ?? []).filter((result: any) => result.event_type !== 'Kyorugi'),
+        ...(kyorugiCategoryResults.data ?? []).map((result: any) => ({ ...result, event_type: 'Kyorugi' })),
         ...(casseCategoryResults.data ?? []).map((result: any) => ({ ...result, event_type: 'Casse' })),
       ]);
       checks.push({
