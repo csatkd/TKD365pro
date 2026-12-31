@@ -18,6 +18,7 @@ import {verifyPhase385} from './phase385-provenance.mjs';
 import {verifyPhase384} from './phase384-provenance.mjs';
 import {verifyPhase383} from './phase383-provenance.mjs';
 import {buildG44,g44Tables} from './phase393a-g44-structure.mjs';
+import {runG451308} from './g451308-postgrest-smoke.mjs';
 import {buildG45,g45Sources} from './phase393a-g45-structure.mjs';
 if(process.argv.length!==2||process.getuid?.()===0)throw Error('Non-root local fixture only; no arguments');
 const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -614,6 +615,8 @@ try{
  if(query(fixture('./phase393a-g45-probes.sql'))!=='PHASE393A_G45_PROBES_PASSED')throw Error('G45 finance, badges or template probes failed');
  for(const t of [...g45Sources.map(x=>x[1].slice(7)),'club_transactions','club_budgets','event_templates','phase393a_g45_finance_journal','phase393a_g45_finance_periods'])if(query('SELECT count(*) FROM public.'+t+';')!=='0')throw Error('G45 synthetic rows not rolled back');
  if(query("SELECT bool_or(has_table_privilege(r,'public.kyorugi_age_weight_templates','SELECT,INSERT,UPDATE,DELETE') OR has_any_column_privilege(r,'public.kyorugi_age_weight_templates','SELECT,INSERT,UPDATE,REFERENCES')) FROM unnest(ARRAY['anon','authenticated','service_role']) r;")!=='f')throw Error('G45 historical category template unexpectedly open');
+ stage='phase393a-g451308-postgrest-http';
+ await runG451308({bin,dir,socket,run,query,save});
  stage='phase393a-g45-contracts';
  const mG45=readMetadata(),lG45=criticalLedger(staticContracts,mG44,mG45,catalog);
  const reconciled=['table:club_member_badge_designs','table:club_member_access_badges','table:club_member_access_badge_scans','table:kyorugi_age_weight_templates','rpc:ap_check_club_member_access_badge'];
