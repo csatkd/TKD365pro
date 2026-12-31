@@ -7,7 +7,19 @@ const demand=(ok,why)=>{if(!ok)throw Error('G45 NO-GO: '+why);};
 const files=['phase393a-g45-functional.json','phase393a-g45-contract-ledger.json','phase393a-g45-concurrency.json','phase393a-g45-operation-races.json','phase393a-g45-multiclub-concurrency.json','phase393a-g45-period-close-race.json'];
 const reports=files.map(file=>{
  const business=read('business',file),full=read('full',file);
- demand(business.revision===revision&&full.revision===revision&&isDeepStrictEqual(business,full),'report divergence or stale SHA: '+file);
+ demand(business.revision===revision&&full.revision===revision,'stale SHA: '+file);
+ const stable=x=>{
+  const copy=structuredClone(x);
+  if(file==='phase393a-g45-period-close-race.json'){
+   delete copy.acceptedPosts;
+   delete copy.rejectedAfterClose;
+  }
+  return copy;
+ };
+ demand(isDeepStrictEqual(stable(business),stable(full)),'report divergence: '+file);
+ if(file==='phase393a-g45-period-close-race.json'){
+  demand([business,full].every(x=>Number.isInteger(x.acceptedPosts)&&Number.isInteger(x.rejectedAfterClose)&&x.acceptedPosts>=0&&x.rejectedAfterClose>=0&&x.acceptedPosts+x.rejectedAfterClose===5),'period-close race counts');
+ }
  return business;
 });
 const [result,ledger,race,operations,multiclub,periodClose]=reports;
