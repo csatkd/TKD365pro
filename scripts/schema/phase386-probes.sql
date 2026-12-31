@@ -52,6 +52,10 @@ BEGIN
  THEN RAISE EXCEPTION 'Failed Kyorugi integrity check changed existing club ranking'; END IF;
 END $;
 RESET ROLE;
+-- Remove the first negative fixture so this case isolates a missing mirror.
+DELETE FROM public.competition_final_results
+WHERE competition_id='f8000000-0000-0000-0000-000000000001'
+ AND event_type='Kyorugi' AND category_name='Orphan fixture';
 -- Negative case 2: a missing generic mirror must also fail closed.
 DELETE FROM public.competition_final_results
 WHERE competition_id='f8000000-0000-0000-0000-000000000001'
