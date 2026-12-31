@@ -112,7 +112,7 @@ overrides:
   esbuild>@esbuild/win32-x64: '-'
   fast-uri@^3: ^3.1.9
   # orval pins js-yaml below its patched range; keep the safe version forced.
-  js-yaml: 4.3.2
+  js-yaml: 4.3.3
   lightningcss>lightningcss-android-arm64: '-'
   lightningcss>lightningcss-darwin-arm64: '-'
   lightningcss>lightningcss-darwin-x64: '-'
