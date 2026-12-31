@@ -682,6 +682,21 @@ test("Kyorugi registration-result coverage is enforced at publication and archiv
   assert.match(archiveBlock, /from\('kyorugi_registrations'\)/);
   assert.match(archiveBlock, /from\('kyorugi_final_results'\)/);
   assert.match(archiveBlock, /kyorugiArchiveCoverage\.passed/);
+  assert.match(publicationBlock, /kyorugiResultsQuery,/);
+  assert.match(publicationBlock, /kyorugiRegistrationsQuery,/);
+
+  const exactLink = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["kyorugi:registration-1", "kyorugi:registration-2"],
+    finalResultRegistrationKeys: ["kyorugi:registration-1", "kyorugi:registration-2"],
+  });
+  assert.equal(exactLink.passed, true);
+
+  const missingKyorugi = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["kyorugi:registration-1", "kyorugi:registration-2"],
+    finalResultRegistrationKeys: ["kyorugi:registration-1"],
+  });
+  assert.equal(missingKyorugi.passed, false);
+  assert.equal(missingKyorugi.missingCount, 1);
 });
 
 test("archive coverage treats an unused discipline as not applicable but rejects orphan results", () => {
