@@ -255,6 +255,10 @@ for (const [phase, target, forced, status] of [
   test(`${phase} → ${target}: reject ${forced ? "force" : status === 400 ? "phase skip" : "missing prerequisite"}`, async () => {
     const { state, calls, tables } = fixture(phase);
     state.federal_ranking_snapshotted = true;
+    if (status === 422 && target === "archived") {
+      tables.kyorugi_registrations = [{ id: "kyorugi-registration-1", registration_status: "approved" }];
+      tables.kyorugi_final_results = [{ registration_id: "kyorugi-registration-1", category_name: "A", final_rank: 1, medal: "gold", published_at: "2026-12-31T00:00:00.000Z" }];
+    }
     if (status === 422 && target === "published") tables.director_results_approvals.signature_hash = "";
     const response = await transition(request({ target_phase: target, force: forced, notes: "test" }));
     assert.equal(response.status, status);
