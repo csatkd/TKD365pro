@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {spawnSync} from 'node:child_process';
 import {qualityPlan} from '../quality/plan.mjs';
 import {evidenceNames,inspectReception} from '../release/g39-reception.mjs';
-import {jobReceipt,collectCounterReception} from '../release/g40-counter-reception.mjs';
+import {jobReceipt,collectCounterReception,ciEvidenceNames} from '../release/g40-counter-reception.mjs';
 import {prepareInstruction} from '../release/g41-instruction.mjs';
 import {recheckArchives} from '../release/g42-archive-recheck.mjs';
 import {collectIntake,reviewIntake,submissionBytes,safeReader,domains} from '../release/g43-intake.mjs';
@@ -52,7 +52,7 @@ with zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED) as z:
 function fixture(t,mutate=()=>{}){
  const dir=mkdtempSync(join(tmpdir(),'g42-fixture-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
  const m=ciFixture(),{report,manifest}=collect(m),manifestRaw=raw(manifest);
- assert.equal(report.passed,43);
+ assert.equal(report.passed,ciEvidenceNames.length);
  m.set('reception/g40-manifest.json',manifestRaw);
  m.set('reception/g40-collected.json',raw(report));
  m.set('reception/collected-report.json',raw(inspectReception({revision,read:n=>m.get(n)}).report));
@@ -105,10 +105,10 @@ function external(t,mutateObservation){
  }
  return {f,files,receipt,runReview,policy,plan};
 }
-test('CI dossier is provisional, 43 proofs and seven pending; missing proof blocks technical receipt',()=>{
+test('CI dossier is provisional, the canonical G40 evidence set and seven pending; missing proof blocks technical receipt',()=>{
  const m=ciFixture(),manifestRaw=raw(collect(m).manifest);
  const r=collectIntake({revision,read:n=>m.get(n),manifestRaw,run,needs});
- assert.equal(r.technical.passed,43);assert.equal(r.matched,0);assert.equal(r.domains.length,7);assert.equal(r.decision,'NO-GO');
+ assert.equal(r.technical.passed,ciEvidenceNames.length);assert.equal(r.matched,0);assert.equal(r.domains.length,7);assert.equal(r.decision,'NO-GO');
  m.delete('quick/report.json');assert.equal(collectIntake({revision,read:n=>m.get(n),manifestRaw,run,needs}).technical.status,'incomplete');
 });
 test('incremental matched, pending, and signed adverse statuses do not inflate qualification',t=>{
