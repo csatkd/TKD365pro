@@ -111,5 +111,5 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   DELETE FROM public.federations WHERE id='${ids.f}';
   REVOKE anon,authenticated FROM authenticator;
   DROP ROLE authenticator;`);
- } }
+ }
 }
