@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import {
   allPrerequisiteChecksPassed,
   evaluateCategoryWinners,
+  validateStandardFinalResultRankings,
 } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/lifecycle-guards.ts";
 import { restoreUnauditedWorkflowTransition } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/audit-recovery.ts";
 import {
@@ -614,4 +615,27 @@ test("official results publication refreshes club medals without phase bypasses 
   assert.match(kyorugiLifecycleCheck, /\$\{medalRefreshMigrationSql\}/);
   assert.match(kyorugiLifecycleCheck, /retrying medal refresh after publication does not duplicate club totals/);
   assert.doesNotMatch(kyorugiLifecycleCheck, /bypass it only inside this rollback-only fixture/);
+});
+
+
+test("standard final rankings reject duplicate winners, medal mismatches, and invalid ranks", () => {
+  const valid = [
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "A", final_rank: 1, medal: "gold" },
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "B", final_rank: 2, medal: "silver" },
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "C", final_rank: 3, medal: "bronze" },
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "D", final_rank: 3, medal: "bronze" },
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "E", final_rank: 5, medal: null },
+  ];
+  assert.equal(validateStandardFinalResultRankings(valid).passed, true);
+  assert.equal(validateStandardFinalResultRankings([
+    ...valid,
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "F", final_rank: 1, medal: "gold" },
+  ]).passed, false);
+  assert.equal(validateStandardFinalResultRankings([
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "A", final_rank: 1, medal: "silver" },
+  ]).passed, false);
+  assert.equal(validateStandardFinalResultRankings([
+    { event_type: "Kyorugi", category_name: "-58kg H", athlete_name: "A", final_rank: 0, medal: null },
+  ]).passed, false);
+  assert.equal(validateStandardFinalResultRankings([]).passed, false);
 });
