@@ -244,7 +244,7 @@ test('G45.12: final reception requires exact-SHA business/full agreement for eve
   assert.ok(reception.includes(file), 'missing reception proof '+file);
  }
  assert.match(reception,/business\.revision===revision&&full\.revision===revision/);
- assert.match(reception,/isDeepStrictEqual\\(stable\\(business\\),stable\\(full\\)\\)/);
+ assert.ok(reception.includes('isDeepStrictEqual(stable(business),stable(full))'));
  assert.match(reception,/acceptedPosts/);
  assert.match(reception,/rejectedAfterClose/);
  assert.match(reception,/copy\\.acceptedPosts/);
