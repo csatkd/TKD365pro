@@ -707,7 +707,7 @@ try{
  const g45ReverseNet=query("SELECT (coalesce(sum(amount),0)=0)::text FROM public.club_transactions WHERE id IN ('"+g45ReverseOriginal+"','"+g45ReversalId+"');");
  if(g45ReverseRace.some(r=>r.status!==0)||!g45ReversalId||g45ReverseRace[1].out.trim()!==g45ReversalId||g45ReverseRows!=='1'||g45ReverseAudit!=='2'||g45ReverseNet!=='true')
   throw Error('G45 concurrent reversal idempotency failed '+JSON.stringify({statuses:g45ReverseRace.map(r=>r.status),outputs:g45ReverseRace.map(r=>r.out.trim()),reversalId:g45ReversalId,reversalRows:g45ReverseRows,auditRows:g45ReverseAudit,net:g45ReverseNet}));
- const g45BudgetId=query("BEGIN; SET LOCAL fixture.uid = '"+g45Actor+"'; SET LOCAL ROLE authenticated; INSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES('"+g45Club+"',2025,6,'G45 concurrent archive',25,'"+g45Actor+"') RETURNING id; COMMIT;");
+ const g45BudgetId=query("BEGIN; SELECT set_config('fixture.uid','"+g45Actor+"',true) AS fixture_uid \\gset; SET LOCAL ROLE authenticated; INSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES('"+g45Club+"',2025,6,'G45 concurrent archive',25,'"+g45Actor+"') RETURNING id; COMMIT;");
  if(!/^[0-9a-f-]{36}$/i.test(g45BudgetId))throw Error('G45 synthetic budget fixture creation failed');
  const g45ArchiveCall="SELECT public.g45_finance_archive_budget('"+g45Club+"','"+g45BudgetId+"','G45 concurrent archive');";
  const g45ArchiveRace=await Promise.all([g45Session(g45ArchiveCall),g45Session(g45ArchiveCall)]);
