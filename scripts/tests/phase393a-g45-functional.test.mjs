@@ -138,6 +138,15 @@ test('G45.06: finance mutations serialize by club and audit through transactiona
 
 
 
+
+test('G45.10: concurrent period closure reconciles only committed postings and audit evidence',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/phase393a-g45-period-close-race/);
+ assert.match(runner,/g45_finance_close/);
+ assert.match(runner,/G45 period close snapshot or post-closure guard mismatch/);
+ assert.match(runner,/snapshotConcordance:'passed'/);
+ assert.match(runner,/postClosureWrite:'denied'/);
+});
 test('G45.09: independent club actors book concurrently with reconciled totals and journals',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
  assert.match(runner,/phase393a-g45-multiclub-load/);
