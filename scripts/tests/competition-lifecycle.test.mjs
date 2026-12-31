@@ -8,6 +8,7 @@ import {
   evaluateCategoryWinners,
   validateStandardFinalResultRankings,
   validateClubRankingSnapshot,
+  validateRegistrationResultCoverage,
 } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/lifecycle-guards.ts";
 import { restoreUnauditedWorkflowTransition } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/audit-recovery.ts";
 import {
@@ -658,4 +659,56 @@ test("club ranking publication and archive require matching audit and persisted 
   assert.equal(validateClubRankingSnapshot(audit, [rows[0], { ...rows[1], rank_position: 1 }]).passed, false);
   assert.equal(validateClubRankingSnapshot(audit, [rows[0], { ...rows[1], club_name: "CSA" }]).passed, false);
   assert.equal(validateClubRankingSnapshot(audit, [{ ...rows[0], total_points: -1 }, rows[1]]).passed, false);
+});
+
+
+test("registration-result coverage requires exactly one final result per approved registration key", () => {
+  const valid = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["kyorugi:entry-1", "poomsae:registration-2", "casse:registration-3"],
+    finalResultRegistrationKeys: ["kyorugi:entry-1", "poomsae:registration-2", "casse:registration-3"],
+  });
+  assert.equal(valid.passed, true);
+  assert.equal(valid.approvedCount, 3);
+  assert.equal(valid.missingCount, 0);
+
+  const missing = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["a", "b"],
+    finalResultRegistrationKeys: ["a"],
+  });
+  assert.equal(missing.passed, false);
+  assert.equal(missing.missingCount, 1);
+
+  const duplicate = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["a"],
+    finalResultRegistrationKeys: ["a", "a"],
+  });
+  assert.equal(duplicate.passed, false);
+  assert.equal(duplicate.duplicateResultCount, 1);
+
+  const unapproved = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["a"],
+    finalResultRegistrationKeys: ["a", "withdrawn"],
+  });
+  assert.equal(unapproved.passed, false);
+  assert.equal(unapproved.unapprovedResultCount, 1);
+
+  const ambiguous = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["a"],
+    finalResultRegistrationKeys: ["a"],
+    unlinkedFinalResultCount: 1,
+  });
+  assert.equal(ambiguous.passed, false);
+
+  const failedRead = validateRegistrationResultCoverage({
+    approvedRegistrationKeys: ["a"],
+    finalResultRegistrationKeys: ["a"],
+    readErrors: ["poomsae_final_results: timeout"],
+  });
+  assert.equal(failedRead.passed, false);
+  assert.equal(failedRead.readErrorCount, 1);
+
+  assert.equal(validateRegistrationResultCoverage({
+    approvedRegistrationKeys: [],
+    finalResultRegistrationKeys: [],
+  }).passed, false);
 });
