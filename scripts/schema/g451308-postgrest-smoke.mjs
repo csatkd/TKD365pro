@@ -100,12 +100,16 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   return report;
  }finally{
   if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),delay(5000)]);if(server.exitCode===null)server.kill('SIGKILL');}
-  try{query(`DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.federation}','${ids.inactive}','${ids.athlete}');
-DELETE FROM auth.users WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
-DELETE FROM public.phase393a_federal_authority WHERE actor_id='${ids.federation}';\nDELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
-DELETE FROM public.ligues WHERE id='${ids.l}';
-DELETE FROM public.federations WHERE id='${ids.f}';
-REVOKE anon,authenticated FROM authenticator;
-DROP ROLE authenticator;`);}catch{}
- }
+  query(`CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+   SELECT nullif(current_setting('fixture.uid',true),'')::uuid
+  $$;
+  DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.federation}','${ids.inactive}','${ids.athlete}');
+  DELETE FROM public.phase393a_federal_authority WHERE actor_id='${ids.federation}';
+  DELETE FROM auth.users WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.federation}','${ids.inactive}','${ids.athlete}');
+  DELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
+  DELETE FROM public.ligues WHERE id='${ids.l}';
+  DELETE FROM public.federations WHERE id='${ids.f}';
+  REVOKE anon,authenticated FROM authenticator;
+  DROP ROLE authenticator;`);
+ } }
 }
