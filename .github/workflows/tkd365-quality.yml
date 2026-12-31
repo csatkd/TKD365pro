@@ -3,6 +3,7 @@ name: TKD365 Pro — Qualité logicielle
 on:
   push:
     branches:
+      - main
       - security/phase26b-real-rls-auth-20261229
       - security/phase26c-club-finance-permission-20261230
   pull_request:
