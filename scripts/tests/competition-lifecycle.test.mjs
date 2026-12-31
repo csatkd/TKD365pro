@@ -647,6 +647,7 @@ test("Kyorugi results must exactly mirror canonical individual standings before 
 });
 
 test("Phase 386 probe qualifies Kyorugi club ranking pass and fail-closed behavior", () => {
+  assert.doesNotMatch(phase386Probe, /DO \\$ (?:DECLARE|BEGIN)|END \\$;/);
   assert.match(phase386Probe, /refresh_club_medal_leaderboard\(c\)/);
   assert.match(phase386Probe, /Valid Kyorugi mirror rejected or club ranking incorrect/);
   assert.match(phase386Probe, /Orphan fixture','Kyorugi'/);
