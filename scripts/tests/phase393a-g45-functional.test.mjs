@@ -139,6 +139,15 @@ test('G45.06: finance mutations serialize by club and audit through transactiona
 
 
 
+
+test('G45.11: compiled browser fixtures cover club budget retry and scoped finance mutation RPCs',()=>{
+ const browser=read('scripts/tests/quality-browser.test.mjs');
+ assert.match(browser,/G45 club budget creation binds the club and creator/);
+ assert.match(browser,/G45 club finance maps reversal, budget archive and month close/);
+ assert.match(browser,/attempts\[0\]\.club_id,financeClub/);
+ assert.match(browser,/g45_finance_archive_budget/);
+ assert.match(browser,/g45_finance_close/);
+});
 test('G45.10: concurrent period closure reconciles only committed postings and audit evidence',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
  assert.match(runner,/phase393a-g45-period-close-race/);
