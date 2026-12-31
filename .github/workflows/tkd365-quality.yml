@@ -91,6 +91,10 @@ jobs:
           fi
       - name: Reconstruction métier dans un cluster PostgreSQL jetable
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
+      - name: G45.13.01 — sonde de capacité PostgREST runtime (sans démarrage de service)
+        run: node --import=./scripts/quality/guard-local-network.mjs scripts/release/g4513-runtime-capability.mjs
+      - name: G45.13.01 — tests de la sonde de capacité
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g4513-capability.test.mjs
       - name: Provenance G40 du job business
         if: always()
         env:
@@ -123,6 +127,7 @@ jobs:
             quality-results/full/phase392-*.json
             quality-results/full/phase393a-*.json
             quality-results/full/g40-ci-job.json
+            quality-results/reception/g4513-runtime-capability.json
           if-no-files-found: warn
           retention-days: 14
 
