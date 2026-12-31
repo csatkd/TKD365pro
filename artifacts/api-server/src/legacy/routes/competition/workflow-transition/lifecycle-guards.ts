@@ -155,6 +155,30 @@ export interface RegistrationResultCoverageInput {
  * Callers must build keys from verified foreign keys, never display names.
  * Any ambiguous/unlinked result or read failure blocks publication.
  */
+export function validateOptionalRegistrationResultCoverage(input: RegistrationResultCoverageInput) {
+  const approved = input.approvedRegistrationKeys ?? [];
+  const results = input.finalResultRegistrationKeys ?? [];
+  const unlinkedCount = input.unlinkedFinalResultCount ?? 0;
+  const readErrorCount = (input.readErrors ?? []).length;
+
+  // A discipline with no approved entries and no final results is not applicable.
+  // Any orphan result, unresolved link, or read error still fails closed.
+  if (approved.length === 0 && results.length === 0 && unlinkedCount === 0 && readErrorCount === 0) {
+    return {
+      passed: true,
+      approvedCount: 0,
+      resultCount: 0,
+      missingCount: 0,
+      duplicateResultCount: 0,
+      unapprovedResultCount: 0,
+      unlinkedFinalResultCount: 0,
+      readErrorCount: 0,
+      issues: [],
+    };
+  }
+  return validateRegistrationResultCoverage(input);
+}
+
 export function validateRegistrationResultCoverage(input: RegistrationResultCoverageInput) {
   const issues: string[] = [];
   const approved = input.approvedRegistrationKeys ?? [];
