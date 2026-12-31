@@ -147,6 +147,24 @@ test('G45.07: disposable PostgreSQL rehearsal runs independent sessions for fina
  assert.match(runner,/phase393a-g45-concurrency\.json/);
  assert.match(runner,/sessionsPerRace:2/);
 });
+
+test('G45.07.02: finance locks are isolated per club and released after abrupt session loss',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/phase393a-g45-lock-isolation/);
+ assert.match(runner,/lockIsolation!=='f:t'/);
+ assert.match(runner,/phase393a-g45-interrupted-lock/);
+ assert.match(runner,/kill\('SIGKILL'\)/);
+ assert.match(runner,/lock not released after abrupt session loss/);
+});
+test('G45.07.02: bounded eight-session load reconciles transactions and audit rows',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/phase393a-g45-bounded-load/);
+ assert.match(runner,/length:8/);
+ assert.match(runner,/boundedLoadSessions:8/);
+ assert.match(runner,/finance load inconsistent/);
+ assert.match(runner,/clubLockIsolation:'passed'/);
+ assert.match(runner,/interruptedSessionLockRelease:'passed'/);
+});
 test('G45.07: concurrency proof stays synthetic, disposable and publication-blocked',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
  const start=runner.indexOf("stage='phase393a-g45-concurrency'");
