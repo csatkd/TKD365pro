@@ -702,7 +702,8 @@ try{
  if(g45OriginalResult.status!==0)throw Error('G45 reversal source booking failed');
  const g45ReverseCall="SELECT public.g45_finance_reverse('"+g45Club+"','"+g45ReverseOriginal+"','G45 concurrent correction');";
  const g45ReverseRace=await Promise.all([g45Session(g45ReverseCall),g45Session(g45ReverseCall)]);
- const g45ReversalId=g45ReverseRace[0].out.trim();
+ const g45LastOutput=r=>r.out.split('\\n').filter(Boolean).at(-1)??'';
+ const g45ReversalId=g45LastOutput(g45ReverseRace[0]);
  const g45ReverseRows=query("SELECT count(*) FROM public.club_transactions WHERE reversal_of='"+g45ReverseOriginal+"';");
  const g45ReverseAudit=query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ('"+g45ReverseOriginal+"','"+g45ReversalId+"');");
  const g45ReverseNet=query("SELECT (coalesce(sum(amount),0)=0)::text FROM public.club_transactions WHERE id IN ('"+g45ReverseOriginal+"','"+g45ReversalId+"');");
