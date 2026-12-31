@@ -1209,6 +1209,14 @@ export async function POST(req: NextRequest) {
       completedSteps = (workflowState.completed_steps ?? []) as CompetitionPhase[];
     }
 
+    // Officially published results are immutable in the lifecycle. A correction must use a separately audited revision process; even a forced transition cannot reopen publication.
+    if (currentPhase === 'published' && target_phase !== 'archived') {
+      return NextResponse.json(
+        { success: false, error: 'Les résultats publiés sont définitifs. Une correction doit passer par une procédure de révision auditée.' },
+        { status: 409 },
+      );
+    }
+
     // ── Validation de la direction de la transition ───────────────────────────
     const currentIdx = PHASE_ORDER.indexOf(currentPhase);
     const targetIdx = PHASE_ORDER.indexOf(target_phase);
