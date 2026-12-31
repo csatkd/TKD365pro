@@ -42,7 +42,7 @@ RESET ROLE;
 INSERT INTO public.competition_final_results(competition_id,category_name,event_type,athlete_id,athlete_name,athlete_club,final_rank,medal,ranking_points_awarded,publish_status)
 VALUES ('f8000000-0000-0000-0000-000000000001','Orphan fixture','Kyorugi','f6000000-0000-0000-0000-000000000004','Same Name','Alpha',1,'gold',100,'draft');
 SET ROLE authenticated;
-DO $ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; before_count integer; before_points numeric;
+DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; before_count integer; before_points numeric;
 BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
  SELECT count(*),coalesce(sum(total_points),0) INTO before_count,before_points FROM public.club_medal_leaderboard WHERE competition_id=c;
@@ -62,7 +62,7 @@ WHERE competition_id='f8000000-0000-0000-0000-000000000001'
  AND event_type='Kyorugi' AND category_name='Fixture'
  AND athlete_id='f6000000-0000-0000-0000-000000000004';
 SET ROLE authenticated;
-DO $ DECLARE before_count bigint; before_points bigint;
+DO $$ DECLARE before_count bigint; before_points bigint;
 BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
  SELECT count(*),coalesce(sum(total_points),0) INTO before_count,before_points FROM public.club_medal_leaderboard WHERE competition_id='f8000000-0000-0000-0000-000000000001';
@@ -74,7 +74,7 @@ END $$;
 RESET ROLE;
 INSERT INTO public.competition_final_results(competition_id,category_name,event_type,athlete_id,athlete_name,athlete_club,final_rank,medal,ranking_points_awarded,publish_status)
 VALUES ('f8000000-0000-0000-0000-000000000001','Fixture','Kyorugi','f6000000-0000-0000-0000-000000000004','Same Name','Alpha',1,'gold',100,'draft');
-DO $ BEGIN PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true); END $;
+DO $$ BEGIN PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true); END $;
 UPDATE public.competition_workflow_states SET phase='published',results_published=true WHERE competition_id='f8000000-0000-0000-0000-000000000001';
 DO $$ BEGIN
  BEGIN UPDATE public.competition_workflow_states SET federal_ranking_snapshotted=true; RAISE EXCEPTION 'Forged completion'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
