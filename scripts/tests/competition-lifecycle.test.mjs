@@ -9,6 +9,7 @@ import {
   validateStandardFinalResultRankings,
   validateClubRankingSnapshot,
   validateRegistrationResultCoverage,
+  validateOptionalRegistrationResultCoverage,
 } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/lifecycle-guards.ts";
 import { restoreUnauditedWorkflowTransition } from "../../artifacts/api-server/src/legacy/routes/competition/workflow-transition/audit-recovery.ts";
 import {
@@ -669,6 +670,36 @@ test("club ranking publication and archive require matching audit and persisted 
   assert.match(archiveBlock, /approvedKyorugiCount === 0/);
 });
 
+
+test("archive coverage treats an unused discipline as not applicable but rejects orphan results", () => {
+  const empty = validateOptionalRegistrationResultCoverage({
+    approvedRegistrationKeys: [],
+    finalResultRegistrationKeys: [],
+  });
+  assert.equal(empty.passed, true);
+  assert.equal(empty.approvedCount, 0);
+
+  const orphan = validateOptionalRegistrationResultCoverage({
+    approvedRegistrationKeys: [],
+    finalResultRegistrationKeys: ["orphan-result"],
+  });
+  assert.equal(orphan.passed, false);
+  assert.equal(orphan.unapprovedResultCount, 1);
+
+  const unresolved = validateOptionalRegistrationResultCoverage({
+    approvedRegistrationKeys: [],
+    finalResultRegistrationKeys: [],
+    unlinkedFinalResultCount: 1,
+  });
+  assert.equal(unresolved.passed, false);
+
+  const readFailure = validateOptionalRegistrationResultCoverage({
+    approvedRegistrationKeys: [],
+    finalResultRegistrationKeys: [],
+    readErrors: ["registration read failed"],
+  });
+  assert.equal(readFailure.passed, false);
+});
 
 test("registration-result coverage requires exactly one final result per approved registration key", () => {
   const valid = validateRegistrationResultCoverage({
