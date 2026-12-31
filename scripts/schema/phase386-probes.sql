@@ -28,10 +28,6 @@ DO $$ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; x jsonb; t timesta
 BEGIN
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000001',true);
  BEGIN PERFORM public.phase386_rank(c); RAISE EXCEPTION 'Organizer accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
- x:=public.phase383_director_review(c,'f9000000-0000-0000-0000-000000000001',NULL,'review','Synthetic');t:=(x->'row'->>'updated_at')::timestamptz;
- PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
- x:=public.phase383_director_review(c,'f9000000-0000-0000-0000-000000000001',t,'sign','Synthetic');
- BEGIN PERFORM public.phase386_rank(c); RAISE EXCEPTION 'Early ranking'; EXCEPTION WHEN serialization_failure THEN NULL; END;
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
  PERFORM public.refresh_club_medal_leaderboard(c);
  IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id=c)<>1
@@ -77,7 +73,20 @@ BEGIN
  IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id='f8000000-0000-0000-0000-000000000001')<>before_count
  OR (SELECT coalesce(sum(total_points),0) FROM public.club_medal_leaderboard WHERE competition_id='f8000000-0000-0000-0000-000000000001')<>before_points
  THEN RAISE EXCEPTION 'Missing Kyorugi mirror check changed existing club ranking'; END IF;
-END $$;
+END $;
+RESET ROLE;
+-- The negative mirror probes deliberately mutate the standings. Start a fresh
+-- director review only after restoring the exact fixture, then sign that snapshot.
+SET ROLE authenticated;
+DO $ DECLARE c uuid:='f8000000-0000-0000-0000-000000000001'; x jsonb; t timestamptz;
+BEGIN
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000001',true);
+ x:=public.phase383_director_review(c,'f9000000-0000-0000-0000-000000000001',NULL,'review','Synthetic');
+ t:=(x->'row'->>'updated_at')::timestamptz;
+ PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000002',true);
+ x:=public.phase383_director_review(c,'f9000000-0000-0000-0000-000000000001',t,'sign','Synthetic');
+ BEGIN PERFORM public.phase386_rank(c); RAISE EXCEPTION 'Early ranking'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+END $;
 RESET ROLE;
 INSERT INTO public.competition_final_results(competition_id,category_name,event_type,athlete_id,athlete_name,athlete_club,final_rank,medal,ranking_points_awarded,publish_status)
 VALUES ('f8000000-0000-0000-0000-000000000001','Fixture','Kyorugi','f6000000-0000-0000-0000-000000000004','Same Name','Alpha',1,'gold',100,'draft');
