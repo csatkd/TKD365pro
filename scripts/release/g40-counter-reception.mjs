@@ -163,7 +163,7 @@ function main(){
  const [cmd,...args]=process.argv.slice(2),run={run_id:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,event:process.env.GITHUB_EVENT_NAME};
  if(cmd==='stamp'&&args.length===1&&jobs.includes(args[0])){
   const job=args[0],receipt=jobReceipt(revision,run,job,process.env.G40_JOB_STATUS);
-  const dir=resolve(base,job==='business'?'full':job);mkdirSync(dir,{recursive:true});
+  const dir=resolve(base,job);mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'g40-ci-job.json'),JSON.stringify(receipt,null,2)+'\n');return;
  }
  const reader=name=>safeRead(base,name);
