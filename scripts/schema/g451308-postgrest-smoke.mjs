@@ -96,11 +96,12 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   return report;
  }finally{
   if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),delay(5000)]);if(server.exitCode===null)server.kill('SIGKILL');}
-  try{query(`DROP ROLE IF EXISTS authenticator;
-DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
+  try{query(`DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
 DELETE FROM auth.users WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
 DELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
 DELETE FROM public.ligues WHERE id='${ids.l}';
-DELETE FROM public.federations WHERE id='${ids.f}';`);}catch{}
+DELETE FROM public.federations WHERE id='${ids.f}';
+REVOKE anon,authenticated FROM authenticator;
+DROP ROLE authenticator;`);}catch{}
  }
 }
