@@ -662,7 +662,7 @@ try{
   g45Owner.stdin.write("BEGIN; SELECT tkd23_private.g45_finance_lock('"+g45Club+"'); SELECT 'G45_LOCK_HELD';\n");
   await g45WaitMarker(g45Owner,'G45_LOCK_HELD');
   const lockIsolation=query("SELECT pg_try_advisory_xact_lock("+g45SameKey+")::text||':'||pg_try_advisory_xact_lock("+g45OtherKey+")::text;");
-  if(lockIsolation!=='f:t')throw Error('G45 club lock isolation failed: '+lockIsolation);
+  if(lockIsolation!=='false:true')throw Error('G45 club lock isolation failed: '+lockIsolation);
   await new Promise((resolve,reject)=>{
    const timer=setTimeout(()=>reject(Error('G45 lock holder graceful cleanup timeout')),10000);
    g45Owner.once('close',code=>{clearTimeout(timer);code===0?resolve():reject(Error('G45 lock holder cleanup failed'));});
