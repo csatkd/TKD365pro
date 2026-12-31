@@ -3,7 +3,7 @@ import { runWorkflowEffect } from '../../../workflowEffects';
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
-import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings, validateClubRankingSnapshot } from './lifecycle-guards';
+import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings, validateClubRankingSnapshot, validateRegistrationResultCoverage } from './lifecycle-guards';
 import { restoreUnauditedWorkflowTransition } from './audit-recovery';
 import { PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 import type { CompetitionPhase } from '../../../competitionStateMachine';
@@ -461,6 +461,7 @@ async function checkPrerequisites(
       cassePairingsOpen,
       casseRegistrationsQuery,
       casseAggregatesQuery,
+      kyorugiRegistrationsQuery,
     ] = await Promise.all([
       countRows(supabase.from('kyorugi_matches').select('id', { count: 'exact', head: true })
         .eq('competition_id', competitionId)),
@@ -597,6 +598,12 @@ async function checkPrerequisites(
         .from('casse_round_aggregates')
         .select('registration_id, round_number, judges_count, round_total, is_finalized')
         .eq('competition_id', competitionId),
+      supabase
+        .from('athlete_competition_entries')
+        .select('id, competition_type, admin_approval_status')
+        .eq('competition_id', competitionId)
+        .eq('admin_approval_status', 'approved')
+        .ilike('competition_type', 'kyorugi'),
     ]);
 
     const finalResultsError = finalResultsQuery.error
@@ -606,7 +613,8 @@ async function checkPrerequisites(
       ?? poomsaeAggregatesQuery.error
       ?? casseResultsQuery.error
       ?? casseRegistrationsQuery.error
-      ?? casseAggregatesQuery.error;
+      ?? casseAggregatesQuery.error
+      ?? kyorugiRegistrationsQuery.error;
     if (finalResultsError) {
       checks.push(failedRead(
         'final_results_ready',
@@ -620,6 +628,43 @@ async function checkPrerequisites(
       const poomsaeRegistrations = poomsaeRegistrationsQuery.data ?? [];
       const poomsaePairings = poomsaePairingsQuery.data ?? [];
       const poomsaeAggregates = poomsaeAggregatesQuery.data ?? [];
+      const casseRegistrations = casseRegistrationsQuery.data ?? [];
+      const kyorugiRegistrations = kyorugiRegistrationsQuery.data ?? [];
+      const poomsaeCoverage = validateRegistrationResultCoverage({
+        approvedRegistrationKeys: poomsaeRegistrations.map((row: any) => `poomsae:${row.id}`),
+        finalResultRegistrationKeys: poomsaeResults.map((row: any) =>
+          typeof row.registration_id === 'string' && row.registration_id.trim()
+            ? `poomsae:${row.registration_id}`
+            : '',
+        ),
+        unlinkedFinalResultCount: poomsaeResults.filter((row: any) =>
+          typeof row.registration_id !== 'string' || !row.registration_id.trim(),
+        ).length,
+      });
+      const casseCoverage = validateRegistrationResultCoverage({
+        approvedRegistrationKeys: casseRegistrations.map((row: any) => `casse:${row.id}`),
+        finalResultRegistrationKeys: casseResults.map((row: any) =>
+          typeof row.registration_id === 'string' && row.registration_id.trim()
+            ? `casse:${row.registration_id}`
+            : '',
+        ),
+        unlinkedFinalResultCount: casseResults.filter((row: any) =>
+          typeof row.registration_id !== 'string' || !row.registration_id.trim(),
+        ).length,
+      });
+      const kyorugiCoveragePassed = kyorugiRegistrations.length === 0;
+      checks.push({
+        key: 'registration_result_coverage',
+        label: 'Couverture des inscriptions approuvées par les résultats définitifs',
+        passed: poomsaeCoverage.passed && casseCoverage.passed && kyorugiCoveragePassed,
+        detail: [
+          `Poomsae : ${poomsaeCoverage.approvedCount} inscription(s), ${poomsaeCoverage.missingCount} sans résultat, ${poomsaeCoverage.duplicateResultCount} doublon(s), ${poomsaeCoverage.unapprovedResultCount} résultat(s) non approuvé(s)`,
+          `Casse : ${casseCoverage.approvedCount} inscription(s), ${casseCoverage.missingCount} sans résultat, ${casseCoverage.duplicateResultCount} doublon(s), ${casseCoverage.unapprovedResultCount} résultat(s) non approuvé(s)`,
+          kyorugiCoveragePassed
+            ? 'Kyorugi : aucune inscription approuvée à rapprocher'
+            : `Kyorugi : ${kyorugiRegistrations.length} inscription(s) approuvée(s), rapprochement bloqué tant que le référentiel résultat-inscription n’est pas établi`,
+        ].join(' ; '),
+      });
       const categoryWinners = evaluateCategoryWinners([
         ...(finalResultsQuery.data ?? []),
         ...poomsaeResults.map((result: any) => ({ ...result, event_type: 'Poomsae' })),
@@ -759,7 +804,6 @@ async function checkPrerequisites(
         });
       }
 
-      const casseRegistrations = casseRegistrationsQuery.data ?? [];
       if (casseRegistrations.length > 0) {
         const casseAggregates = casseAggregatesQuery.data ?? [];
         const expectedIds = new Set(casseRegistrations.map((registration: any) => registration.id));
