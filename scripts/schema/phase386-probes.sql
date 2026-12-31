@@ -37,7 +37,7 @@ BEGIN
  IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id=c)<>2
  OR (SELECT sum(total_points) FROM public.club_medal_leaderboard WHERE competition_id=c)<>345
  THEN RAISE EXCEPTION 'Valid Kyorugi mirror rejected or club ranking incorrect'; END IF;
-END $;
+END $$;
 RESET ROLE;
 INSERT INTO public.competition_final_results(competition_id,category_name,event_type,athlete_id,athlete_name,athlete_club,final_rank,medal,ranking_points_awarded,publish_status)
 VALUES ('f8000000-0000-0000-0000-000000000001','Orphan fixture','Kyorugi','f6000000-0000-0000-0000-000000000004','Same Name','Alpha',1,'gold',100,'draft');
@@ -50,7 +50,7 @@ BEGIN
  IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id=c)<>before_count
  OR (SELECT coalesce(sum(total_points),0) FROM public.club_medal_leaderboard WHERE competition_id=c)<>before_points
  THEN RAISE EXCEPTION 'Failed Kyorugi integrity check changed existing club ranking'; END IF;
-END $;
+END $$;
 RESET ROLE;
 -- Remove the first negative fixture so this case isolates a missing mirror.
 DELETE FROM public.competition_final_results
@@ -70,7 +70,7 @@ BEGIN
  IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id='f8000000-0000-0000-0000-000000000001')<>before_count
  OR (SELECT coalesce(sum(total_points),0) FROM public.club_medal_leaderboard WHERE competition_id='f8000000-0000-0000-0000-000000000001')<>before_points
  THEN RAISE EXCEPTION 'Missing Kyorugi mirror check changed existing club ranking'; END IF;
-END $;
+END $$;
 RESET ROLE;
 INSERT INTO public.competition_final_results(competition_id,category_name,event_type,athlete_id,athlete_name,athlete_club,final_rank,medal,ranking_points_awarded,publish_status)
 VALUES ('f8000000-0000-0000-0000-000000000001','Fixture','Kyorugi','f6000000-0000-0000-0000-000000000004','Same Name','Alpha',1,'gold',100,'draft');
