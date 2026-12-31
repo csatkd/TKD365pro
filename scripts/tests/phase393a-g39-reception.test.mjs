@@ -67,7 +67,7 @@ test('CI collects historical G31–G39 evidence from its producing job without f
  assert.match(y,/documentary-reception:/);assert.match(y,/needs: \[synthetic-regression, business-schema-quality, complete-quality\]/);
  // Historical G31–G39 SQL evidence stays in its producing full job. Only the
  // G44/G45 reports produced by full are copied into business for exact-SHA comparison.
- assert.match(y,/quality-results\/full\/$file/);
+ assert.match(y,/quality-results\/full\/\$file/);
  assert.match(y,/phase393a-g44-functional\.json/);assert.match(y,/phase393a-g45-period-close-race\.json/);
  assert.doesNotMatch(y,/cp quality-results\/full\/phase393a-g3[1-9]-/);
  assert.equal((y.match(/github\.event\.pull_request\.head\.sha \|\| github\.sha/g)||[]).length,4);
