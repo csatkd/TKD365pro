@@ -244,6 +244,7 @@ jobs:
           G40_QUICK_RESULT: ${{ needs.synthetic-regression.result }}
           G40_BUSINESS_RESULT: ${{ needs.business-schema-quality.result }}
           G40_FULL_RESULT: ${{ needs.complete-quality.result }}
+          G45_BROWSER_RESULT: ${{ needs.complete-quality.result }}
         run: |
           mkdir -p quality-results/reception
           node --import=./scripts/quality/guard-local-network.mjs scripts/release/g45-reception.mjs > quality-results/reception/g45-reception.json
