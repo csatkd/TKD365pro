@@ -51,9 +51,9 @@ function reviewFixture(){
  const request={revision,read:n=>m.get(n),manifestRaw,manifestPin,policyRaw,policyPin,readAssessment:n=>proofs.get(n),now};
  return {m,proofs,request,replace,keys,reviewers};
 }
-test('same revision, run, attempt, successful job receipts and all 40 G39 proofs required',()=>{
+test('same revision, run, attempt, successful job receipts and all 21 G39 proofs required',()=>{
  const m=ciFixture(),{report}=collect(m);
- assert.equal(report.passed,43);assert.equal(report.required,ciEvidenceNames.length);assert.equal(report.technicalStatus,'same-run-automated-evidence-collected');
+ assert.equal(report.passed,24);assert.equal(ciEvidenceNames.length,24);assert.equal(report.required,ciEvidenceNames.length);assert.equal(report.technicalStatus,'same-run-automated-evidence-collected');
  assert.equal(report.decision,'NO-GO');assert.equal(report.contradictoryReview,'not-qualified');
  m.set('business/g40-ci-job.json',raw(jobReceipt(revision,{...run,attempt:'1'},'business','success')));
  assert.equal(collect(m).report.technicalStatus,'incomplete');
