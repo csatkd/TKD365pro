@@ -659,6 +659,14 @@ test("club ranking publication and archive require matching audit and persisted 
   assert.equal(validateClubRankingSnapshot(audit, [rows[0], { ...rows[1], rank_position: 1 }]).passed, false);
   assert.equal(validateClubRankingSnapshot(audit, [rows[0], { ...rows[1], club_name: "CSA" }]).passed, false);
   assert.equal(validateClubRankingSnapshot(audit, [{ ...rows[0], total_points: -1 }, rows[1]]).passed, false);
+  const archiveBlock = transitionRoute.slice(transitionRoute.indexOf("if (targetPhase === 'archived')"));
+  assert.match(archiveBlock, /archive_registration_result_coverage/);
+  assert.match(archiveBlock, /poomsae_final_results/);
+  assert.match(archiveBlock, /poomsae_registrations/);
+  assert.match(archiveBlock, /casse_final_results/);
+  assert.match(archiveBlock, /casse_registrations/);
+  assert.match(archiveBlock, /athlete_competition_entries/);
+  assert.match(archiveBlock, /approvedKyorugiCount === 0/);
 });
 
 
