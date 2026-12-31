@@ -157,6 +157,8 @@ test("official results remain untouched when the workflow-state write fails", as
     bronze_medals: 0,
     total_points: 7,
   }];
+  tables.kyorugi_registrations = [{ id: "kyorugi-registration-1", registration_status: "approved" }];
+  tables.kyorugi_final_results = [{ registration_id: "kyorugi-registration-1", category_name: "A", final_rank: 1, medal: "gold" }];
   client.failure = "update:competition_workflow_states";
   const response = await transition(request({
     target_phase: "published",
