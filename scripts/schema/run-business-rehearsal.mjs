@@ -40,7 +40,7 @@ const run=(exe,args,input)=>{
  const r=spawnSync(join(bin,exe),args,{env,input,encoding:'utf8',timeout:60000,maxBuffer:10*1024*1024});
  if(r.error||r.status!==0){
    const diagnostic=exe==='psql'?(r.stderr.match(/ERROR:\s*[^\n]+/)?.[0]??'SQL error').slice(0,240):'process failed';
-   throw Error(stage+': '+exe+' '+diagnostic);
+   throw Error(stage+': '+exe+' '+diagnostic+' statement='+String(input??'').slice(-500).replace(/\\s+/g,' '));
  }return r.stdout.trim();
 };
 const query=sql=>run('psql',['-X','-h',socket,'-p','17655','-U','fixture_admin','-w','-d','postgres','-qAt','-v','ON_ERROR_STOP=1','-v','VERBOSITY=terse'],sql);
@@ -696,7 +696,7 @@ try{
  console.log('PHASE393A_G45_CONCURRENCY_PASSED');
 
  stage='phase393a-g45-operation-races';
- const g45ReverseOriginal='393a4500-0000-4000-8000-000000000014';
+ stage='phase393a-g45-reversal-race';\n const g45ReverseOriginal='393a4500-0000-4000-8000-000000000014';
  const g45OriginalResult=await g45Book(g45ReverseOriginal,'2025-06-01',50);
  if(g45OriginalResult.status!==0)throw Error('G45 reversal source booking failed');
  const g45ReverseCall="SELECT public.g45_finance_reverse('"+g45Club+"','"+g45ReverseOriginal+"','G45 concurrent correction');";
@@ -707,9 +707,9 @@ try{
  const g45ReverseNet=query("SELECT (coalesce(sum(amount),0)=0)::text FROM public.club_transactions WHERE id IN ('"+g45ReverseOriginal+"','"+g45ReversalId+"');");
  if(g45ReverseRace.some(r=>r.status!==0)||!g45ReversalId||g45ReverseRace[1].out.trim()!==g45ReversalId||g45ReverseRows!=='1'||g45ReverseAudit!=='2'||g45ReverseNet!=='true')
   throw Error('G45 concurrent reversal idempotency failed '+JSON.stringify({statuses:g45ReverseRace.map(r=>r.status),outputs:g45ReverseRace.map(r=>r.out.trim()),reversalId:g45ReversalId,reversalRows:g45ReverseRows,auditRows:g45ReverseAudit,net:g45ReverseNet}));
- const g45BudgetId=query("BEGIN;\nSELECT set_config('fixture.uid','"+g45Actor+"',true) AS fixture_uid\n\\gset\nSET LOCAL ROLE authenticated;\nINSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES('"+g45Club+"',2025,6,'G45 concurrent archive',25,'"+g45Actor+"') RETURNING id; COMMIT;");
+ stage='phase393a-g45-budget-fixture';\n const g45BudgetId=query("BEGIN;\nSELECT set_config('fixture.uid','"+g45Actor+"',true) AS fixture_uid\n\\gset\nSET LOCAL ROLE authenticated;\nINSERT INTO public.club_budgets(club_id,year,month,label,allocated_amount,created_by) VALUES('"+g45Club+"',2025,6,'G45 concurrent archive',25,'"+g45Actor+"') RETURNING id; COMMIT;");
  if(!/^[0-9a-f-]{36}$/i.test(g45BudgetId))throw Error('G45 synthetic budget fixture creation failed');
- const g45ArchiveCall="SELECT public.g45_finance_archive_budget('"+g45Club+"','"+g45BudgetId+"','G45 concurrent archive');";
+ stage='phase393a-g45-budget-archive-race';\n const g45ArchiveCall="SELECT public.g45_finance_archive_budget('"+g45Club+"','"+g45BudgetId+"','G45 concurrent archive');";
  const g45ArchiveRace=await Promise.all([g45Session(g45ArchiveCall),g45Session(g45ArchiveCall)]);
  if(g45ArchiveRace.some(r=>r.status!==0)||g45ArchiveRace[0].out.trim()!==g45BudgetId||g45ArchiveRace[1].out.trim()!==g45BudgetId||
   query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id='"+g45BudgetId+"';")!=='2'||
