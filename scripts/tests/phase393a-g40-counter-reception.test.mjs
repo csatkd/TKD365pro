@@ -73,7 +73,9 @@ test('workflow push triggers only dedicated candidate independent jobs, exact SH
  assert.doesNotMatch(y,/pull_request_target|contents:\s*write|apply-supabase|supabase db|needs: synthetic-regression/);
  for(const j of ['quick','business','full'])assert.match(y,new RegExp('stamp '+j));
  assert.match(y,/G40_FULL_RESULT: \$\{\{ needs\.complete-quality\.result \}\}/);
- assert.match(y,/quality-results\/full\/g40-ci-job\.json/);
+ assert.match(y,/stamp full/);
+ assert.match(read('scripts/release/g40-counter-reception.mjs'),/resolve\(base,job\)/);
+ assert.match(read('scripts/release/g40-counter-reception.mjs'),/g40-ci-job\.json/);
 });
 test('seven real Ed25519 fixture attestations with four distinct pinned keys and exact supporting proof bytes still NO-GO',()=>{
  const f=reviewFixture(),r=verifyCounterReception(f.request);
