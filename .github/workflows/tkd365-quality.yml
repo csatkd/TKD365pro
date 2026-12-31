@@ -89,8 +89,6 @@ jobs:
             sudo apt-get update
             sudo apt-get install --yes --no-install-recommends postgresql
           fi
-      - name: Reconstruction métier dans un cluster PostgreSQL jetable
-        run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
       - name: G45.13.02 — acquisition PostgREST v18.0 avec SHA-256 épinglé
         shell: bash
         run: |
@@ -107,6 +105,8 @@ jobs:
           install -m 0755 "$tmp/postgrest" "$RUNNER_TEMP/g4513-bin/postgrest"
           echo "$RUNNER_TEMP/g4513-bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/g4513-bin/postgrest" --version
+      - name: Reconstruction métier dans un cluster PostgreSQL jetable
+        run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
       - name: G45.13.01 — sonde de capacité PostgREST runtime (sans démarrage de service)
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/release/g4513-runtime-capability.mjs
       - name: G45.13.01 — tests de la sonde de capacité
