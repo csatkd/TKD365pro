@@ -168,6 +168,22 @@ jobs:
             sudo apt-get update
             sudo apt-get install --yes --no-install-recommends postgresql
           fi
+      - name: G45.13.02 — acquisition PostgREST v18.0 pour la recette complète
+        shell: bash
+        run: |
+          set -euo pipefail
+          asset="postgrest-v18.0-linux-static-x86-64.tar.xz"
+          expected="28729c0247706677e65ceeeea73f39601eddcd86006721593c888dc031e93776"
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl --fail --location --retry 3 "https://github.com/PostgREST/postgrest/releases/download/v18.0/$asset" --output "$tmp/$asset"
+          printf '%s  %s\n' "$expected" "$tmp/$asset" | sha256sum --check --status
+          tar -xJf "$tmp/$asset" -C "$tmp"
+          test -x "$tmp/postgrest"
+          mkdir -p "$RUNNER_TEMP/g4513-bin"
+          install -m 0755 "$tmp/postgrest" "$RUNNER_TEMP/g4513-bin/postgrest"
+          echo "$RUNNER_TEMP/g4513-bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/g4513-bin/postgrest" --version
       - name: Audit, TypeScript, compilation, tests et recette navigateur
         run: node scripts/quality/run-quality.mjs full
       - name: Régression G45 impression des cartes de membre
