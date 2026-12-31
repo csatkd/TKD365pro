@@ -121,6 +121,7 @@ jobs:
         with:
           name: tkd365-business-schema
           path: |
+            quality-results/business/g40-ci-job.json
             quality-results/full/phase36-*.json
             quality-results/full/phase37-*.json
             quality-results/full/phase372-*.json
