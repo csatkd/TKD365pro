@@ -141,3 +141,71 @@ export function validateClubRankingSnapshot(
   if (sortedRanks.some((rank, index) => rank !== index + 1)) issues.push('séquence de rangs non continue');
   return { passed: issues.length === 0, claimedCount, actualCount: rows.length, issues: [...new Set(issues)] };
 }
+
+
+export interface RegistrationResultCoverageInput {
+  approvedRegistrationKeys: string[];
+  finalResultRegistrationKeys: string[];
+  unlinkedFinalResultCount?: number;
+  readErrors?: string[];
+}
+
+/**
+ * Validate a server-normalized one-result-per-registration ledger.
+ * Callers must build keys from verified foreign keys, never display names.
+ * Any ambiguous/unlinked result or read failure blocks publication.
+ */
+export function validateRegistrationResultCoverage(input: RegistrationResultCoverageInput) {
+  const issues: string[] = [];
+  const approved = input.approvedRegistrationKeys ?? [];
+  const results = input.finalResultRegistrationKeys ?? [];
+  const approvedSet = new Set<string>();
+  const resultCounts = new Map<string, number>();
+
+  for (const key of approved) {
+    if (typeof key !== 'string' || !key.trim()) {
+      issues.push('clé d’inscription approuvée manquante');
+      continue;
+    }
+    if (approvedSet.has(key)) issues.push('clé d’inscription approuvée dupliquée');
+    approvedSet.add(key);
+  }
+
+  for (const key of results) {
+    if (typeof key !== 'string' || !key.trim()) {
+      issues.push('clé de résultat final manquante ou non résolue');
+      continue;
+    }
+    resultCounts.set(key, (resultCounts.get(key) ?? 0) + 1);
+  }
+
+  let missingCount = 0;
+  let duplicateResultCount = 0;
+  let unapprovedResultCount = 0;
+  for (const key of approvedSet) {
+    const count = resultCounts.get(key) ?? 0;
+    if (count === 0) missingCount += 1;
+    if (count > 1) duplicateResultCount += 1;
+  }
+  for (const [key, count] of resultCounts) {
+    if (!approvedSet.has(key)) unapprovedResultCount += count;
+  }
+
+  if (missingCount > 0) issues.push('inscription approuvée sans résultat définitif');
+  if (duplicateResultCount > 0) issues.push('plusieurs résultats définitifs pour une même inscription');
+  if (unapprovedResultCount > 0) issues.push('résultat final sans inscription approuvée correspondante');
+  if (Number(input.unlinkedFinalResultCount ?? 0) !== 0) issues.push('résultat final impossible à rattacher sans ambiguïté');
+  if ((input.readErrors ?? []).length > 0) issues.push('lecture des inscriptions ou résultats en erreur');
+
+  return {
+    passed: issues.length === 0 && approvedSet.size > 0,
+    approvedCount: approvedSet.size,
+    resultCount: results.length,
+    missingCount,
+    duplicateResultCount,
+    unapprovedResultCount,
+    unlinkedFinalResultCount: input.unlinkedFinalResultCount ?? 0,
+    readErrorCount: (input.readErrors ?? []).length,
+    issues: [...new Set(issues)],
+  };
+}
