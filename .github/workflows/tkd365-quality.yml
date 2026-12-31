@@ -38,6 +38,8 @@ jobs:
         run: node --import=./scripts/quality/guard-local-network.mjs --import=./scripts/tests/register-release-ts-resolver.mjs --test scripts/tests/phase393a-g44-functional.test.mjs
       - name: Régression G45 finance et contrats métier isolés
         run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g45-functional.test.mjs
+      - name: G45.13.14 — garde de câblage vertical interface/API (statique, synthétique)
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/g451314-vertical-wiring.test.mjs
       - name: Régressions complémentaires des clubs et modèles
         run: node --import=./scripts/quality/guard-local-network.mjs --import=./scripts/tests/register-release-ts-resolver.mjs --test scripts/tests/club-activity-registrations.test.mjs scripts/tests/club-assignment-corrections.test.mjs scripts/tests/competition-template-persistence.test.mjs
       - name: Tests hors ligne
