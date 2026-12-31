@@ -563,6 +563,7 @@ async function checkPrerequisites(
       casseResultsQuery,
       casseRegistrationsQuery,
       casseAggregatesQuery,
+      kyorugiRegistrationsQuery,
     ] = await Promise.all([
       supabase
         .from('competition_final_results')
