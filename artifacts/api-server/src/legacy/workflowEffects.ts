@@ -59,7 +59,7 @@ export function setWorkflowEffectRunnerForTests(runner: WorkflowEffectRunner): (
   const supabaseUrl = process.env.SUPABASE_URL;
   let hostname = "";
   try {
-    hostname = new URL(supabaseUrl ?? "").hostname.toLowerCase();
+    hostname = new URL(supabaseUrl ?? "").hostname.toLowerCase().replace(/^\[|\]$/g, '');
   } catch {
     // Rejected below: an absent or malformed URL is never a test endpoint.
   }
