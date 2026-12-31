@@ -184,6 +184,10 @@ jobs:
           install -m 0755 "$tmp/postgrest" "$RUNNER_TEMP/g4513-bin/postgrest"
           echo "$RUNNER_TEMP/g4513-bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/g4513-bin/postgrest" --version
+      - name: G45.13.09 — préqualification locale cPanel/VPS (sans service ni réseau)
+        run: node --import=./scripts/quality/guard-local-network.mjs scripts/release/g451309-host-preflight.mjs
+      - name: G45.13.09 — tests de préqualification fail-closed
+        run: node --import=./scripts/quality/guard-local-network.mjs --test scripts/tests/phase393a-g451309-host-preflight.test.mjs
       - name: Audit, TypeScript, compilation, tests et recette navigateur
         run: node scripts/quality/run-quality.mjs full
       - name: Régression G45 impression des cartes de membre
