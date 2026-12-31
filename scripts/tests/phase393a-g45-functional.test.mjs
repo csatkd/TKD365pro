@@ -164,6 +164,7 @@ test('G45.07.02: bounded eight-session load reconciles transactions and audit ro
  assert.match(runner,/length:8/);
  assert.match(runner,/boundedLoadSessions:8/);
  assert.match(runner,/finance load inconsistent/);
+ assert.match(runner,/coalesce\(sum\(amount\),0\)=8/);
  assert.match(runner,/clubLockIsolation:'passed'/);
  assert.match(runner,/interruptedSessionLockRelease:'passed'/);
 });
