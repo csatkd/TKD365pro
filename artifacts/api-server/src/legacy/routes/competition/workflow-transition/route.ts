@@ -3,7 +3,7 @@ import { runWorkflowEffect } from '../../../workflowEffects';
 'use server';
 import { NextRequest, NextResponse } from '../../../next-server';
 import { createClient } from '../../../supabaseServer';
-import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings } from './lifecycle-guards';
+import { allPrerequisiteChecksPassed, evaluateCategoryWinners, validateStandardFinalResultRankings, validateClubRankingSnapshot } from './lifecycle-guards';
 import { restoreUnauditedWorkflowTransition } from './audit-recovery';
 import { PHASE_ORDER, PHASE_CONFIG } from '../../../competitionStateMachine';
 import type { CompetitionPhase } from '../../../competitionStateMachine';
@@ -857,21 +857,33 @@ async function checkPrerequisites(
       }
     }
 
-    const clubRankingAudit = await countRows(supabase
-      .from('competition_workflow_audit_log')
-      .select('id', { count: 'exact', head: true })
-      .eq('competition_id', competitionId)
-      .contains('metadata', { action: 'compute_club_rankings' }));
-    checks.push(clubRankingAudit.error
-      ? failedRead('club_rankings_ready', 'Classement des clubs calculé', 'le classement des clubs', clubRankingAudit.error)
-      : {
-          key: 'club_rankings_ready',
-          label: 'Classement des clubs calculé',
-          passed: clubRankingAudit.count > 0,
-          detail: clubRankingAudit.count > 0
-            ? 'Le calcul du classement des clubs est journalisé'
-            : 'Le calcul du classement des clubs doit réussir avant la publication',
-        });
+    const [clubRankingAudit, clubRankingRows] = await Promise.all([
+      supabase.from('competition_workflow_audit_log')
+        .select('metadata, transitioned_at')
+        .eq('competition_id', competitionId)
+        .contains('metadata', { action: 'compute_club_rankings' })
+        .order('transitioned_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from('club_medal_leaderboard')
+        .select('club_name, rank_position, gold_medals, silver_medals, bronze_medals, total_points')
+        .eq('competition_id', competitionId)
+        .order('rank_position', { ascending: true }),
+    ]);
+    const clubRankingReadError = clubRankingAudit.error ?? clubRankingRows.error;
+    if (clubRankingReadError) {
+      checks.push(failedRead('club_rankings_ready', 'Classement des clubs cohérent', 'le journal ou le palmarès des clubs', clubRankingReadError.message));
+    } else {
+      const integrity = validateClubRankingSnapshot(clubRankingAudit.data, clubRankingRows.data ?? []);
+      checks.push({
+        key: 'club_rankings_ready',
+        label: 'Classement des clubs cohérent',
+        passed: integrity.passed,
+        detail: integrity.passed
+          ? `${integrity.actualCount} club(s) classé(s), journal et palmarès concordants`
+          : integrity.issues.slice(0, 4).join('; '),
+      });
+    }
   }
 
   if (targetPhase === 'archived') {
@@ -884,6 +896,7 @@ async function checkPrerequisites(
       casseCategoryResults,
       rankingState,
       clubRankingAudit,
+      clubRankingRows,
       archiveSnapshot,
     ] = await Promise.all([
       countRows(supabase
@@ -923,11 +936,17 @@ async function checkPrerequisites(
         .select('federal_ranking_snapshotted')
         .eq('competition_id', competitionId)
         .maybeSingle(),
-      countRows(supabase
-        .from('competition_workflow_audit_log')
-        .select('id', { count: 'exact', head: true })
+      supabase.from('competition_workflow_audit_log')
+        .select('metadata, transitioned_at')
         .eq('competition_id', competitionId)
-        .contains('metadata', { action: 'compute_club_rankings' })),
+        .contains('metadata', { action: 'compute_club_rankings' })
+        .order('transitioned_at', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase.from('club_medal_leaderboard')
+        .select('club_name, rank_position, gold_medals, silver_medals, bronze_medals, total_points')
+        .eq('competition_id', competitionId)
+        .order('rank_position', { ascending: true }),
       countRows(supabase
         .from('competition_archive_snapshots')
         .select('id', { count: 'exact', head: true })
@@ -987,16 +1006,20 @@ async function checkPrerequisites(
             : 'Le classement fédéral doit être calculé avant l’archivage',
         });
 
-    checks.push(clubRankingAudit.error
-      ? failedRead('club_rankings_ready', 'Classement des clubs calculé', 'le classement des clubs', clubRankingAudit.error)
-      : {
-          key: 'club_rankings_ready',
-          label: 'Classement des clubs calculé',
-          passed: clubRankingAudit.count > 0,
-          detail: clubRankingAudit.count > 0
-            ? 'Le calcul du classement des clubs est journalisé'
-            : 'Le calcul du classement des clubs doit réussir avant l’archivage',
-        });
+    const clubRankingReadError = clubRankingAudit.error ?? clubRankingRows.error;
+    if (clubRankingReadError) {
+      checks.push(failedRead('club_rankings_ready', 'Classement des clubs cohérent', 'le journal ou le palmarès des clubs', clubRankingReadError.message));
+    } else {
+      const integrity = validateClubRankingSnapshot(clubRankingAudit.data, clubRankingRows.data ?? []);
+      checks.push({
+        key: 'club_rankings_ready',
+        label: 'Classement des clubs cohérent',
+        passed: integrity.passed,
+        detail: integrity.passed
+          ? `${integrity.actualCount} club(s) classé(s), journal et palmarès concordants`
+          : integrity.issues.slice(0, 4).join('; '),
+      });
+    }
 
     checks.push(archiveSnapshot.error
       ? failedRead('archive_snapshot_ready', 'Snapshot d’archivage enregistré', 'le snapshot d’archivage', archiveSnapshot.error)
