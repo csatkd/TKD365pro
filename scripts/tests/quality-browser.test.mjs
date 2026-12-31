@@ -340,6 +340,72 @@ test('G45 club finance scopes every read, retries the same operation and clears 
   assert.equal(await page.getByRole('button',{name:'Nouvelle transaction'}).isDisabled(),true);
  });
 });
+
+test('G45 club budget creation binds the club and creator and retries the same operation ID',{timeout:90000},async()=>{
+ const attempts=[];
+ const financeFixture=async(req,url,method)=>{
+  if(url.pathname==='/rest/v1/rpc/g45_finance_clubs')return {body:[{club_id:financeClub,club_name:'Club synthétique G45',can_write:true}]};
+  if(url.pathname==='/rest/v1/rpc/g45_finance_periods')return {body:[]};
+  if(url.pathname==='/rest/v1/club_budgets'&&method==='POST'){
+   const body=req.postDataJSON();attempts.push(body);
+   return attempts.length===1?{status:503,body:{message:'Synthetic timeout'}}:{body:{id:body.id}};
+  }
+  if(['/rest/v1/club_transactions','/rest/v1/club_budgets'].includes(url.pathname)&&method==='GET')return {body:[]};
+ };
+ await withFixture({viewport:{width:1440,height:900},session:true,profileOverride:{role:'club',club_id:financeClub,is_admin:false,is_super_admin:false},financeFixture},async page=>{
+  await page.goto(appUrl+'/club-finance');
+  await page.getByRole('button',{name:'Budgets',exact:true}).click();
+  await page.getByRole('button',{name:'Nouveau budget',exact:true}).click();
+  await page.getByRole('spinbutton').fill('3000');
+  await page.getByPlaceholder('Ex. fonctionnement du club').fill('Budget synthétique G45');
+  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await page.getByText('Budget non confirmé.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  await page.getByText('Budget créé.',{exact:true}).waitFor();
+  assert.equal(attempts.length,2);
+  assert.deepEqual(attempts[0],attempts[1]);
+  assert.equal(attempts[0].club_id,financeClub);
+  assert.equal(attempts[0].created_by,user.id);
+  assert.equal(attempts[0].allocated_amount,3000);
+  assert.match(attempts[0].id,/^[0-9a-f-]{36}$/i);
+ });
+});
+test('G45 club finance maps reversal, budget archive and month close to club-scoped RPC contracts',{timeout:90000},async()=>{
+ const reverseCalls=[],archiveCalls=[],closeCalls=[];
+ const transaction={id:'00000000-0000-4000-8000-000000000061',club_id:financeClub,year:new Date().getFullYear(),month:5,
+  transaction_date:new Date(new Date().getFullYear(),4,10).toISOString().slice(0,10),type:'revenu',category:'autre',label:'Revenu synthétique',
+  amount:500,status:'confirme',member_id:null,reference:null,notes:null,created_at:new Date().toISOString(),reversal_of:null};
+ const budget={id:'00000000-0000-4000-8000-000000000062',club_id:financeClub,year:new Date().getFullYear(),month:5,
+  category:'autre',label:'Budget synthétique',allocated_amount:3000,notes:null,created_at:new Date().toISOString(),archived_at:null};
+ let closed=false;
+ const financeFixture=async(req,url,method)=>{
+  if(url.pathname==='/rest/v1/rpc/g45_finance_clubs')return {body:[{club_id:financeClub,club_name:'Club synthétique G45',can_write:true}]};
+  if(url.pathname==='/rest/v1/rpc/g45_finance_periods')return {body:closed?[{month:5,closed_at:new Date().toISOString()}]:[]};
+  if(url.pathname==='/rest/v1/rpc/g45_finance_reverse'){const body=req.postDataJSON();reverseCalls.push(body);return {body:'00000000-0000-4000-8000-000000000063'};}
+  if(url.pathname==='/rest/v1/rpc/g45_finance_archive_budget'){const body=req.postDataJSON();archiveCalls.push(body);return {body:body.p_id};}
+  if(url.pathname==='/rest/v1/rpc/g45_finance_close'){const body=req.postDataJSON();closeCalls.push(body);closed=true;return {body:true};}
+  if(url.pathname==='/rest/v1/club_transactions'&&method==='GET')return {body:[transaction]};
+  if(url.pathname==='/rest/v1/club_budgets'&&method==='GET')return {body:[budget]};
+ };
+ await withFixture({viewport:{width:1440,height:900},session:true,profileOverride:{role:'club',club_id:financeClub,is_admin:false,is_super_admin:false},financeFixture},async page=>{
+  await page.goto(appUrl+'/club-finance');
+  await page.getByRole('button',{name:'Transactions',exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept('Motif synthétique G45'));
+  await page.getByLabel('Annuler ou contrepasser').click();
+  await page.getByText('Rectification enregistrée.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Budgets',exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept('Archivage synthétique G45'));
+  await page.getByRole('button',{name:'Archiver le budget Budget synthétique'}).click();
+  await page.getByText('Budget archivé.',{exact:true}).waitFor();
+  await page.getByLabel('Mois de clôture').selectOption('5');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Clôturer le mois',exact:true}).click();
+  await page.getByText('Période clôturée.',{exact:true}).waitFor();
+  assert.deepEqual(reverseCalls,[{p_club:financeClub,p_id:transaction.id,p_reason:'Motif synthétique G45'}]);
+  assert.deepEqual(archiveCalls,[{p_club:financeClub,p_id:budget.id,p_reason:'Archivage synthétique G45'}]);
+  assert.deepEqual(closeCalls,[{p_club:financeClub,p_year:new Date().getFullYear(),p_month:5}]);
+ });
+});
 test('G45 league chooses a club before reads and remains read-only',{timeout:90000},async()=>{
  const reads=[];
  const financeFixture=async(req,url,method)=>{
