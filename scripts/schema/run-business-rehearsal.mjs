@@ -721,6 +721,32 @@ try{
  save('phase393a-g45-operation-races.json',{revision,productionAccess:0,publication:'blocked',scope:'synthetic-independent-postgresql-sessions',concurrentReversal:'passed',reversalEffects:1,reversalNetAmount:0,concurrentArchiveReplay:'passed',archiveAuditRows:2,sessionsPerRace:2});
  console.log('PHASE393A_G45_OPERATION_RACES_PASSED');
 
+ stage='phase393a-g45-multiclub-load';
+ const g45Actor2='393a4500-0000-4000-8000-000000000006';
+ query("BEGIN; INSERT INTO auth.users(id) VALUES('"+g45Actor2+"'); INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id) VALUES('"+g45Actor2+"','g45-race-club-b@synthetic.invalid','club',true,false,'"+g45Club2+"','"+g45League+"'); COMMIT;");
+ const g45SessionFor=(actor,sql)=>concurrentSql("BEGIN; SET LOCAL lock_timeout='5s'; SELECT set_config('fixture.uid','"+actor+"',true); SET LOCAL ROLE authenticated; "+sql+"; SELECT pg_sleep(0.4); COMMIT;");
+ const g45BookFor=(actor,club,id,amount)=>g45SessionFor(actor,"SELECT public.g45_finance_book('"+id+"','"+club+"','2025-07-01','revenu','autre','G45 multi-club',"+amount+",'confirme',NULL,NULL,NULL)");
+ const g45ClubAIds=Array.from({length:4},(_,i)=>'393a4500-0000-4000-8000-'+String(65+i).padStart(12,'0'));
+ const g45ClubBIds=Array.from({length:4},(_,i)=>'393a4500-0000-4000-8000-'+String(69+i).padStart(12,'0'));
+ const g45MultiRace=await Promise.all([
+  ...g45ClubAIds.map(id=>g45BookFor(g45Actor,g45Club,id,10)),
+  ...g45ClubBIds.map(id=>g45BookFor(g45Actor2,g45Club2,id,20))
+ ]);
+ const g45IdsA=g45ClubAIds.map(id=>"'"+id+"'").join(',');
+ const g45IdsB=g45ClubBIds.map(id=>"'"+id+"'").join(',');
+ if(g45MultiRace.some(r=>r.status!==0)||
+  query("SELECT (count(*)=4 AND sum(amount)=40)::text FROM public.club_transactions WHERE id IN ("+g45IdsA+");")!=='true'||
+  query("SELECT (count(*)=4 AND sum(amount)=80)::text FROM public.club_transactions WHERE id IN ("+g45IdsB+");")!=='true'||
+  query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ("+g45IdsA+");")!=='4'||
+  query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ("+g45IdsB+");")!=='4')throw Error('G45 concurrent multi-club totals or audit mismatch');
+ const g45CrossReadA=await g45SessionFor(g45Actor,"SELECT count(*) FROM public.club_transactions WHERE club_id='"+g45Club2+"'");
+ const g45CrossReadB=await g45SessionFor(g45Actor2,"SELECT count(*) FROM public.club_transactions WHERE club_id='"+g45Club+"'");
+ const g45CrossWrite=await g45SessionFor(g45Actor,"SELECT public.g45_finance_book('393a4500-0000-4000-8000-000000000073','"+g45Club2+"','2025-07-02','revenu','autre','G45 forbidden cross-club',1,'confirme',NULL,NULL,NULL)");
+ if(g45LastOutput(g45CrossReadA)!=='0'||g45LastOutput(g45CrossReadB)!=='0'||g45CrossWrite.status===0||!g45CrossWrite.err.includes('Finance scope denied'))
+  throw Error('G45 concurrent cross-club isolation failed');
+ save('phase393a-g45-multiclub-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'two-clubs-two-actors-independent-postgresql-sessions',clubs:2,actors:2,concurrentBookings:8,clubAIncome:40,clubBIncome:80,clubAJournalRows:4,clubBJournalRows:4,crossClubRead:'denied',crossClubWrite:'denied'});
+ console.log('PHASE393A_G45_MULTICLUB_CONCURRENCY_PASSED');
+
 
 
 
