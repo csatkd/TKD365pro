@@ -135,3 +135,26 @@ test('G45.06: finance mutations serialize by club and audit through transactiona
  assert.match(finance,/CREATE TRIGGER g45_period_audit AFTER INSERT ON public\.phase393a_g45_finance_periods/);
  assert.match(finance,/CREATE TRIGGER g45_journal_immutable BEFORE UPDATE OR DELETE ON public\.phase393a_g45_finance_journal/);
 });
+
+test('G45.07: disposable PostgreSQL rehearsal runs independent sessions for finance races',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/stage='phase393a-g45-concurrency'/);
+ assert.match(runner,/const g45Session=sql=>concurrentSql\(/);
+ assert.match(runner,/Promise\.all\(\[g45Book\(g45ReplayId/);
+ assert.match(runner,/G45 concurrent exact replay failed/);
+ assert.match(runner,/G45 concurrent conflict failed/);
+ assert.match(runner,/G45 concurrent closure inconsistent/);
+ assert.match(runner,/phase393a-g45-concurrency\.json/);
+ assert.match(runner,/sessionsPerRace:2/);
+});
+test('G45.07: concurrency proof stays synthetic, disposable and publication-blocked',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ const start=runner.indexOf("stage='phase393a-g45-concurrency'");
+ const end=runner.indexOf("stage='phase393a-g29-concurrency'",start);
+ assert.ok(start>=0 && end>start);
+ const section=runner.slice(start,end);
+ assert.match(section,/g45-race@synthetic\.invalid/);
+ assert.match(section,/productionAccess:0/);
+ assert.match(section,/publication:'blocked'/);
+ assert.match(section,/g45_finance_close/);
+});
