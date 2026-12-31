@@ -724,6 +724,27 @@ try{
  save('phase393a-g45-operation-races.json',{revision,productionAccess:0,publication:'blocked',scope:'synthetic-independent-postgresql-sessions',concurrentReversal:'passed',reversalEffects:1,reversalNetAmount:0,concurrentArchiveReplay:'passed',archiveAuditRows:2,sessionsPerRace:2});
  console.log('PHASE393A_G45_OPERATION_RACES_PASSED');
 
+ stage='phase393a-g45-archive-retry-race';
+ // Verify the archive metadata compare-and-set with two independent PostgreSQL sessions.
+ // This is a disposable fixture for the exact predicate used by the application; it does
+ // not claim to exercise Supabase/PostgREST or production RLS.
+ const archiveRaceId='393a4500-0000-4000-8000-000000000099';
+ const archiveSnapshotAt='2026-12-16T12:00:00.000Z';
+ query("CREATE TABLE tkd23_private.phase393a_g45_archive_retry_fixture (id uuid PRIMARY KEY, status text NOT NULL, is_archived boolean, archived_at timestamptz); INSERT INTO tkd23_private.phase393a_g45_archive_retry_fixture(id,status,is_archived,archived_at) VALUES('"+archiveRaceId+"','en cours',false,NULL);");
+ const archiveRetryAttempt=()=>concurrentSql("BEGIN; SET LOCAL lock_timeout='5s'; WITH changed AS (UPDATE tkd23_private.phase393a_g45_archive_retry_fixture SET status='terminée',is_archived=true,archived_at='"+archiveSnapshotAt+"'::timestamptz WHERE id='"+archiveRaceId+"' AND (is_archived IS NULL OR is_archived=false) RETURNING id) SELECT coalesce((SELECT id::text FROM changed),'NO_ROW'); SELECT pg_sleep(0.4); COMMIT;");
+ const archiveRetryRace=await Promise.all([archiveRetryAttempt(),archiveRetryAttempt()]);
+ const archiveRetryOutcomes=archiveRetryRace.flatMap(r=>r.out.split(String.fromCharCode(10)).filter(Boolean));
+ if(archiveRetryRace.some(r=>r.status!==0)||archiveRetryOutcomes.filter(v=>v===archiveRaceId).length!==1||archiveRetryOutcomes.filter(v=>v==='NO_ROW').length!==1)
+  throw Error('Archive retry compare-and-set concurrency failed '+JSON.stringify({statuses:archiveRetryRace.map(r=>r.status),outcomes:archiveRetryOutcomes,errors:archiveRetryRace.map(r=>r.err)}));
+ if(query("SELECT (is_archived AND status='terminée' AND archived_at='"+archiveSnapshotAt+"'::timestamptz)::text FROM tkd23_private.phase393a_g45_archive_retry_fixture WHERE id='"+archiveRaceId+"';")!=='true')
+  throw Error('Archive retry did not preserve the exact official snapshot timestamp');
+ const archiveReplay=query("WITH changed AS (UPDATE tkd23_private.phase393a_g45_archive_retry_fixture SET status='terminée',is_archived=true,archived_at='"+archiveSnapshotAt+"'::timestamptz WHERE id='"+archiveRaceId+"' AND (is_archived IS NULL OR is_archived=false) RETURNING id) SELECT coalesce((SELECT id::text FROM changed),'NO_ROW');");
+ if(archiveReplay!=='NO_ROW'||query("SELECT count(*) FROM tkd23_private.phase393a_g45_archive_retry_fixture WHERE id='"+archiveRaceId+"' AND is_archived=true AND archived_at='"+archiveSnapshotAt+"'::timestamptz;")!=='1')
+  throw Error('Archive retry replay was not idempotent');
+ query('DROP TABLE tkd23_private.phase393a_g45_archive_retry_fixture;');
+ const priorOperationRaceEvidence=JSON.parse(readFileSync(join(output,'phase393a-g45-operation-races.json'),'utf8'));
+ save('phase393a-g45-operation-races.json',{...priorOperationRaceEvidence,archiveMetadataRetry:'passed',archiveMetadataRetrySessions:2,archiveMetadataRetryWinnerCount:1,archiveMetadataRetryNoopCount:1,archiveMetadataRetryReplay:'passed'});
+ console.log('PHASE393A_G45_ARCHIVE_RETRY_RACE_PASSED');
  stage='phase393a-g45-multiclub-load';
  const g45Actor2='393a4500-0000-4000-8000-000000000006';
  query("BEGIN; INSERT INTO auth.users(id) VALUES('"+g45Actor2+"'); INSERT INTO public.user_profiles(id,email,role,is_active,is_independent_organizer,club_id,ligue_id) VALUES('"+g45Actor2+"','g45-race-club-b@synthetic.invalid','club',true,false,'"+g45Club2+"','"+g45League+"'); COMMIT;");
