@@ -10,6 +10,7 @@ const routes = read('artifacts/api-server/src/legacy/routeTable.ts');
 const router = read('artifacts/api-server/src/legacy/router.ts');
 const handler = read('artifacts/api-server/src/legacy/routes/competition/workflow-transition/route.ts');
 const auth = read('artifacts/api-server/src/legacy/routeAuth.ts');
+const effects = read('artifacts/api-server/src/legacy/workflowEffects.ts');
 
 test('G45.13.14 vertical wiring: UI posts to the registered real workflow handler', () => {
   assert.match(ui, /fetch\('\/api\/competition\/workflow-transition'/);
@@ -36,4 +37,13 @@ test('G45.13.14 vertical wiring: UI handles conflicts by reloading authoritative
   assert.match(ui, /data\.code === 'WORKFLOW_PHASE_CONFLICT' \|\| data\.code === 'LIVE_SCORE_CONFLICT'/);
   assert.match(ui, /await loadWorkflowState\(selectedCompId\)/);
   assert.match(ui, /setToast\(\{ type: 'error'/);
+});
+
+test('G45.13.14 vertical wiring: workflow side effects remain real by default and test injection is loopback-gated', () => {
+  assert.match(effects, /let activeWorkflowEffectRunner: WorkflowEffectRunner = executeWorkflowEffect/);
+  assert.match(effects, /export function setWorkflowEffectRunnerForTests\(runner: WorkflowEffectRunner\)/);
+  assert.match(effects, /process\.env\.NODE_ENV !== 'test'/);
+  assert.match(effects, /process\.env\.TKD365_G45_TEST_MODE !== '1'/);
+  assert.match(effects, /hostname === '127\.0\.0\.1' \|\| hostname === 'localhost'/);
+  assert.match(effects, /return activeWorkflowEffectRunner\(parent, effect, body\)/);
 });
