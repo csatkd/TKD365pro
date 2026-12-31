@@ -151,7 +151,7 @@ test('G45.07: disposable PostgreSQL rehearsal runs independent sessions for fina
 test('G45.07.02: finance locks are isolated per club and released after abrupt session loss',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
  assert.match(runner,/phase393a-g45-lock-isolation/);
- assert.match(runner,/lockIsolation!=='f:t'/);
+ assert.match(runner,/lockIsolation!=='false:true'/);
  assert.match(runner,/phase393a-g45-interrupted-lock/);
  assert.match(runner,/kill\('SIGKILL'\)/);
  assert.match(runner,/lock not released after abrupt session loss/);
