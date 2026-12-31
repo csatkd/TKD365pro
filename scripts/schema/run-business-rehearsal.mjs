@@ -691,7 +691,7 @@ try{
  const g45Load=await Promise.all(g45LoadIds.map(id=>g45Book(id,'2025-05-01',1)));
  if(g45Load.some(r=>r.status!==0)||query("SELECT count(*) FROM public.club_transactions WHERE id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='8'||
   query("SELECT count(*) FROM public.phase393a_g45_finance_journal WHERE row_id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='8'||
-  query("SELECT coalesce(sum(amount),0) FROM public.club_transactions WHERE id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='8')throw Error('G45 bounded concurrent finance load inconsistent');
+  query("SELECT (coalesce(sum(amount),0)=8)::text FROM public.club_transactions WHERE id IN ("+g45LoadIds.map(id=>"'"+id+"'").join(',')+");")!=='true')throw Error('G45 bounded concurrent finance load inconsistent');
  save('phase393a-g45-concurrency.json',{revision,productionAccess:0,publication:'blocked',scope:'independent-sessions-disposable-cluster',exactReplay:'passed',changedReplay:'passed',closureSerialization:'passed',clubLockIsolation:'passed',interruptedSessionLockRelease:'passed',boundedLoad:'passed',sessionsPerRace:2,boundedLoadSessions:8});
  console.log('PHASE393A_G45_CONCURRENCY_PASSED');
 
