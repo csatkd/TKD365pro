@@ -19,7 +19,7 @@ const identity=(n,role,extra={})=>({token:'fixture-'+n+'.e30.fixture',id:uuid('2
 const director=identity(1,'federation'), league=identity(2,'ligue'), club=identity(3,'club'), referee=identity(4,'arbitre');
 const actors=new Map([director,league,club,referee].map(a=>[a.token,a]));
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'content-type':'application/json'}});
-const phaseTables=['competition_categories','athlete_competition_entries','poomsae_registrations','casse_registrations','competition_public_entries','competition_brackets','bracket_generation_sessions','poomsae_match_pairings','casse_match_pairings','tatami_match_slots','arbiter_availability_slots','poomsae_judge_assignments','kyorugi_matches','referee_bouts','kyorugi_match_pairings','casse_round_aggregates','competition_final_results','poomsae_final_results','poomsae_round_aggregates','casse_final_results','director_results_approvals','competition_workflow_states','competition_workflow_audit_log','competition_archive_snapshots','competitions','profiles','notifications'];
+const phaseTables=['competition_categories','athlete_competition_entries','poomsae_registrations','casse_registrations','competition_public_entries','competition_brackets','bracket_generation_sessions','poomsae_match_pairings','casse_match_pairings','tatami_match_slots','arbiter_availability_slots','poomsae_judge_assignments','kyorugi_matches','referee_bouts','kyorugi_match_pairings','casse_round_aggregates','competition_final_results','poomsae_final_results','poomsae_round_aggregates','casse_final_results','director_results_approvals','competition_workflow_states','competition_workflow_audit_log','club_medal_leaderboard','competition_archive_snapshots','competitions','profiles','notifications'];
 const tables=new Map(phaseTables.map(t=>[t,[]]));
 const put=(name,row)=>{const v={competition_id:competition,id:uuid('30000000',tables.get(name).length+1),...row};tables.get(name).push(v);return v;};
 const state=put('competition_workflow_states',{phase:'draft',completed_steps:[],last_transition_at:version,last_transition_by:director.id,notes:null,federal_ranking_snapshotted:false});
@@ -113,7 +113,7 @@ test('Phase 27: real router, eight guarded transitions, local effect dispatch an
       assert.equal(body.competition_id,competition);
       const actor=actors.get(ctx.sbToken??ctx.bearerToken??ctx.cookies.find(c=>c.name==='fixture-auth')?.value);
       assert.ok(actor&&['federation','ligue'].includes(actor.role));effectCalls.push({path,actor:actor.id});
-      if(path.endsWith('compute-club-rankings'))put('competition_workflow_audit_log',{metadata:{action:'compute_club_rankings'}});
+      if(path.endsWith('compute-club-rankings')){put('competition_workflow_audit_log',{transitioned_at:version,metadata:{action:'compute_club_rankings',clubs_count:1}});put('club_medal_leaderboard',{club_name:'CSA Synthétique',gold_medals:1,silver_medals:0,bronze_medals:0,total_points:7,rank_position:1});}
       if(path.endsWith('compute-federal-rankings'))state.federal_ranking_snapshotted=true;
       return json({success:true});
     }};
