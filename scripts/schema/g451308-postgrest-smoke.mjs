@@ -109,7 +109,7 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   DELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
   DELETE FROM public.ligues WHERE id='${ids.l}';
   DELETE FROM public.federations WHERE id='${ids.f}';
-  REVOKE anon,authenticated FROM authenticator;
+  DROP OWNED BY authenticator;
   DROP ROLE authenticator;`);
  }
 }
