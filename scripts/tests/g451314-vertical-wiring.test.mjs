@@ -42,8 +42,8 @@ test('G45.13.14 vertical wiring: UI handles conflicts by reloading authoritative
 test('G45.13.14 vertical wiring: workflow side effects remain real by default and test injection is loopback-gated', () => {
   assert.match(effects, /let activeWorkflowEffectRunner: WorkflowEffectRunner = executeWorkflowEffect/);
   assert.match(effects, /export function setWorkflowEffectRunnerForTests\(runner: WorkflowEffectRunner\)/);
-  assert.match(effects, /process\.env\.NODE_ENV !== 'test'/);
-  assert.match(effects, /process\.env\.TKD365_G45_TEST_MODE !== '1'/);
-  assert.match(effects, /hostname === '127\.0\.0\.1' \|\| hostname === 'localhost'/);
+  assert.match(effects, /process\.env\.NODE_ENV\s*!==\s*["']test["']/);
+  assert.match(effects, /process\.env\.TKD365_G45_TEST_MODE\s*!==\s*["']1["']/);
+  assert.match(effects, /hostname === ["']127\.0\.0\.1["'] \|\| hostname === ["']localhost["'] \|\| hostname === ["']::1["']/);
   assert.match(effects, /return activeWorkflowEffectRunner\(parent, effect, body\)/);
 });
