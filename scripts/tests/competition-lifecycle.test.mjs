@@ -684,6 +684,11 @@ test("Kyorugi registration-result coverage is enforced at publication and archiv
   assert.match(archiveBlock, /kyorugiArchiveCoverage\.passed/);
   assert.match(publicationBlock, /kyorugiResultsQuery,/);
   assert.match(publicationBlock, /kyorugiRegistrationsQuery,/);
+  assert.match(publicationBlock, /kyorugiResultsQuery\.data[\s\S]*event_type: 'Kyorugi'/);
+  assert.match(publicationBlock, /validateStandardFinalResultRankings\(\[[\s\S]*kyorugiResultsQuery\.data/);
+  assert.match(archiveBlock, /publishedKyorugiResults\.error/);
+  assert.match(archiveBlock, /kyorugiWinners\.count/);
+  assert.match(archiveBlock, /kyorugiCategoryResults\.data[\s\S]*event_type: 'Kyorugi'/);
 
   const exactLink = validateRegistrationResultCoverage({
     approvedRegistrationKeys: ["kyorugi:registration-1", "kyorugi:registration-2"],
