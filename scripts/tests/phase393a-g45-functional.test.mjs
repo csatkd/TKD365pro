@@ -136,6 +136,22 @@ test('G45.06: finance mutations serialize by club and audit through transactiona
  assert.match(finance,/CREATE TRIGGER g45_journal_immutable BEFORE UPDATE OR DELETE ON public\.phase393a_g45_finance_journal/);
 });
 
+
+test('G45.08: simultaneous reversals are idempotent and produce one balanced correction',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/phase393a-g45-operation-races/);
+ assert.match(runner,/g45_finance_reverse/);
+ assert.match(runner,/G45 concurrent reversal idempotency failed/);
+ assert.match(runner,/reversalEffects:1/);
+ assert.match(runner,/reversalNetAmount:0/);
+});
+test('G45.08: simultaneous budget archives replay once and retain two audit events',()=>{
+ const runner=read('scripts/schema/run-business-rehearsal.mjs');
+ assert.match(runner,/g45_finance_archive_budget/);
+ assert.match(runner,/G45 concurrent budget archive replay failed/);
+ assert.match(runner,/archiveAuditRows:2/);
+ assert.match(runner,/concurrentArchiveReplay:'passed'/);
+});
 test('G45.07: disposable PostgreSQL rehearsal runs independent sessions for finance races',()=>{
  const runner=read('scripts/schema/run-business-rehearsal.mjs');
  assert.match(runner,/stage='phase393a-g45-concurrency'/);
