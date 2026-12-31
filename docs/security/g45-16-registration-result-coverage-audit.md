@@ -68,3 +68,25 @@ G45.16.02 : construire le validateur pur et ses tests sur des données synthéti
 ## Restrictions maintenues
 
 PR #37 reste ouverte et non fusionnée. Pas de Supabase production, pas de données réelles, pas de migration exécutée, pas de déploiement, pas de publication. Cet audit est une revue statique du code et des migrations présentes dans le dépôt, pas une attestation de compatibilité runtime.
+
+
+## G45.16.03 — Intégration initiale du garde-fou avant publication
+
+Commits de l’intervention :
+
+- `b663deb` — intégration du contrôle de couverture à la transition vers `published`.
+- `706e242` — test de régression du blocage Kyorugi en l’absence de lien prouvé.
+
+Comportement ajouté :
+
+- Poomsae : comparaison des inscriptions approuvées et des résultats par `registration_id`.
+- Casse : même contrôle par `registration_id`.
+- Les résultats sans identifiant de registration, les résultats orphelins et les doublons échouent.
+- Kyorugi : toute inscription approuvée issue de `athlete_competition_entries` bloque la publication tant que la correspondance avec le résultat officiel générique n’est pas prouvée.
+- Les erreurs de lecture des inscriptions Kyorugi sont incluses dans l’échec fermé des prérequis.
+
+Une régression synthétique a été ajoutée pour vérifier qu’une inscription Kyorugi approuvée non rapprochable empêche la publication et ne modifie pas l’état de la compétition.
+
+**État de validation :** workflow GitHub `52982100608` déclenché sur le SHA `706e242a41ace1c1001cc6d61b883a9a12e75596`, en attente de démarrage au dernier contrôle. Les nouveaux changements ne sont donc pas encore qualifiés par CI.
+
+**Limite actuelle :** cette intervention ajoute le contrôle explicite avant publication. Le contrôle symétrique avant archivage, la résolution du modèle Kyorugi et la recette complète restent à finaliser. Pas de migration exécutée ni de modification Supabase.
