@@ -33,6 +33,7 @@ export async function runG451308({bin,dir,socket,run,query,save}){
    ('${ids.ua}','a@g451308.invalid','club',true,false,false,'${ids.a}','${ids.l}'),
    ('${ids.ub}','b@g451308.invalid','club',true,false,false,'${ids.b}','${ids.l}'),
    ('${ids.league}','league@g451308.invalid','ligue',true,false,false,NULL,'${ids.l}'),
+   ('${ids.federation}','federation@g451308.invalid','federation',true,false,false,NULL,NULL),
    ('${ids.inactive}','inactive@g451308.invalid','club',false,false,false,'${ids.a}','${ids.l}'),
    ('${ids.athlete}','athlete@g451308.invalid','athlete',true,false,false,NULL,NULL);
   INSERT INTO public.phase393a_federal_authority(actor_id,federation_id) VALUES('${ids.federation}','${ids.f}');\n  CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
@@ -99,7 +100,7 @@ export async function runG451308({bin,dir,socket,run,query,save}){
   return report;
  }finally{
   if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),delay(5000)]);if(server.exitCode===null)server.kill('SIGKILL');}
-  try{query(`DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
+  try{query(`DELETE FROM public.user_profiles WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.federation}','${ids.inactive}','${ids.athlete}');
 DELETE FROM auth.users WHERE id IN ('${ids.ua}','${ids.ub}','${ids.league}','${ids.inactive}','${ids.athlete}');
 DELETE FROM public.phase393a_federal_authority WHERE actor_id='${ids.federation}';\nDELETE FROM public.clubs WHERE id IN ('${ids.a}','${ids.b}');
 DELETE FROM public.ligues WHERE id='${ids.l}';
