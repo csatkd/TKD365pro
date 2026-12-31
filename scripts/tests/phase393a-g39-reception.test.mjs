@@ -31,7 +31,7 @@ function syntheticEvidence(){
 const collect=(entries,options={})=>inspectReception({revision,read:n=>{if(!entries.has(n))throw Object.assign(Error('missing'),{code:'ENOENT'});return entries.get(n);},...options});
 test('all collected evidence is never itself authorization; independently pinned bytes still NO-GO',()=>{
  const m=syntheticEvidence(),{report,manifest}=collect(m);
- assert.equal(report.passed,evidenceNames.length);assert.equal(report.technicalStatus,'automated-evidence-collected');
+ assert.equal(evidenceNames.length,21);assert.equal(report.passed,evidenceNames.length);assert.equal(report.technicalStatus,'automated-evidence-collected');
  assert.equal(report.decision,'NO-GO');assert.equal(report.publication,'blocked');
  const raw=encode(manifest),result=collect(m,{manifestRaw:raw,manifestPin:digest(raw)}).report;
  assert.equal(result.technicalStatus,'eligible-for-independent-technical-review');
@@ -49,8 +49,8 @@ test('duplicate steps, incomplete reports, critical SQL drift and hostile proof 
   ['full/report.json',r=>r.results.push(r.results[0])],
   ['full/report.json',r=>r.results.find(x=>x.id==='browser').status='skipped'],
   ['full/phase393a-g39-contract-ledger.json',r=>r.critical.remaining=1],
-  ['business/phase393a-g39-reception.json',r=>r.recheckBinding='skipped'],
-  ['business/phase393a-g32-public-verification.json',r=>r.publication='authorized'],
+  ['full/phase393a-g39-reception.json',r=>r.recheckBinding='skipped'],
+  ['full/phase393a-g32-public-verification.json',r=>r.publication='authorized'],
   ['full/phase393a-g33-public-gateway.json',r=>r.productionAccess=1],
  ]){const m=syntheticEvidence(),r=JSON.parse(m.get(file));mutate(r);m.set(file,encode(r));assert.equal(collect(m).report.technicalStatus,'incomplete',file);}
 });
@@ -62,7 +62,7 @@ test('pin verifies exact bytes and strict coverage; tampering or duplicate manif
  const forged={...manifest,entries:[manifest.entries[0],...manifest.entries.slice(0,-1)]},f=encode(forged);
  assert.throws(()=>collect(m,{manifestRaw:f,manifestPin:digest(f)}),/manifest entry/);
 });
-test('CI collects G31–G39 artifacts from exact candidate and does not invoke migration or deployment',()=>{
+test('CI collects historical G31–G39 evidence from its producing job without fabricating a second independent copy',()=>{
  const y=read('.github/workflows/tkd365-quality.yml');
  assert.match(y,/phase393a-\*\.json/);assert.match(y,/documentary-reception:/);assert.match(y,/needs: \[synthetic-regression, business-schema-quality, complete-quality\]/);
  assert.equal((y.match(/github\.event\.pull_request\.head\.sha \|\| github\.sha/g)||[]).length,4);
