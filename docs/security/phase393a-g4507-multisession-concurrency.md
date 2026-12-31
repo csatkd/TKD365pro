@@ -2,30 +2,44 @@
 
 ## Objet
 
-Qualifier le comportement des opérations financières lorsque deux connexions PostgreSQL indépendantes tentent d'agir simultanément sur un même club. Le banc est exécuté par `scripts/schema/run-business-rehearsal.mjs` dans le cluster PostgreSQL jetable déjà reconstruit par la CI.
+Qualifier le comportement des opérations financières lorsque plusieurs connexions PostgreSQL indépendantes agissent simultanément. Le banc est exécuté par `scripts/schema/run-business-rehearsal.mjs` dans le cluster PostgreSQL jetable reconstruit par la CI.
 
-## Scénarios de concurrence exécutés
+## Scénarios couverts
 
-- **Rejeu identique simultané :** deux sessions soumettent le même identifiant d'opération et les mêmes paramètres. Une seule transaction et une seule entrée de journal doivent exister.
-- **Collision d'identifiant :** deux sessions soumettent simultanément le même identifiant avec des montants différents. Une seule opération doit être acceptée ; l'autre doit recevoir le conflit métier explicite.
-- **Clôture et écriture :** une session enregistre une opération pendant qu'une autre clôture la période. L'état final doit correspondre à un ordre sérialisé cohérent : opération incluse dans la clôture, ou opération refusée comme période déjà clôturée.
+### Courses à deux sessions
 
-Les sessions sont lancées en parallèle via des processus clients PostgreSQL distincts, et non par deux appels séquentiels dans une seule transaction. Le scénario génère un rapport `phase393a-g45-concurrency.json` indiquant les contrôles exécutés.
+- **Rejeu identique simultané :** même identifiant et mêmes paramètres ; une seule transaction et une seule entrée de journal.
+- **Collision d'identifiant :** même identifiant avec des montants différents ; une seule opération acceptée, l'autre reçoit le conflit métier explicite.
+- **Clôture et écriture :** résultat cohérent avec un ordre sérialisé ; écriture incluse dans la clôture ou refusée comme période fermée.
 
-## Résultats déjà observés
+### G45.07.02 — Verrous et charge bornée
 
-Sur le commit `e8c1379326a32e2a0b3787883d23fb1bed9a2877`, le job « Recette structurelle métier ciblée » du workflow #427 a émis le marqueur `PHASE393A_G45_CONCURRENCY_PASSED`. Le workflow #427 a terminé ses quatre jobs avec succès. Cette observation couvre uniquement les scénarios décrits ci-dessus, dans le cluster jetable de cette exécution.
+- **Indépendance interclubs :** une session conserve le verrou transactionnel du club A. Une seconde vérification ne peut pas acquérir le verrou du club A, mais peut acquérir celui du club B. Les clés sont calculées avec la même expression `hashtextextended` que la fonction `tkd23_private.g45_finance_lock`.
+- **Interruption brutale :** une session PostgreSQL détient le verrou du club A, puis son processus client est terminé par signal. Une nouvelle transaction doit pouvoir acquérir le même verrou après détection de la fermeture de connexion par PostgreSQL.
+- **Charge bornée :** huit sessions clientes distinctes soumettent huit écritures uniques sur le même club. La recette vérifie huit transactions, huit lignes de journal et un total agrégé égal à huit unités.
 
-## Limites
+Les sessions sont des processus clients PostgreSQL distincts. Les contrôles de verrou utilisent les primitives transactionnelles PostgreSQL ; les écritures financières passent par le RPC métier `g45_finance_book`.
 
-- Le banc actuel utilise deux sessions par course ; il ne constitue pas un test de charge ni une mesure de capacité.
-- L'isolation de contention entre deux clubs distincts et la libération de verrou après interruption de session ne sont pas encore démontrées par cette recette.
-- Aucun résultat ne prouve une disponibilité physique, une continuité multisite, une attestation indépendante ou une qualification institutionnelle.
+## Résultats antérieurs
 
-## Garde-fous
+Sur le commit `e8c1379326a32e2a0b3787883d23fb1bed9a2877`, le workflow #427 a exécuté avec succès les courses à deux sessions et émis `PHASE393A_G45_CONCURRENCY_PASSED`. Cette preuve antérieure ne couvre pas les scénarios G45.07.02 ajoutés ensuite.
+
+## Rapport attendu
+
+Le rapport `phase393a-g45-concurrency.json` doit indiquer séparément :
+- `exactReplay`, `changedReplay`, `closureSerialization` ;
+- `clubLockIsolation`, `interruptedSessionLockRelease`, `boundedLoad` ;
+- `sessionsPerRace: 2` et `boundedLoadSessions: 8` ;
+- `productionAccess: 0` et `publication: "blocked"`.
+
+Un marqueur de succès n'est recevable qu'après exécution réelle de la recette et validation du job PostgreSQL ciblé sur le SHA exact.
+
+## Limites et garde-fous
+
+Les scénarios de huit sessions constituent une charge bornée de régression, pas un benchmark de capacité ni un test de saturation. Ils ne démontrent ni disponibilité physique, ni continuité multisite, ni WORM, ni attestation indépendante, ni qualification institutionnelle.
 
 Toutes les identités et données sont synthétiques. Le cluster local est détruit après la recette. Aucune connexion à Supabase de production, migration réelle, publication ou déploiement n'est autorisé. La PR #37 demeure ouverte et non fusionnée.
 
-## Critères de suite
+## Critères de clôture
 
-Avant de considérer la concurrence financière comme entièrement qualifiée, ajouter et exécuter des contrôles dédiés à l'indépendance entre clubs, à la libération des verrous après abandon d'une session et à une charge concurrente bornée, tout en vérifiant les totaux et le journal d'audit.
+G45.07 ne pourra être qualifiée sur le plan automatisé qu'après succès des tests Node, du scénario PostgreSQL jetable étendu, de l'audit de dépendances, du contrôle TypeScript, de la compilation et des tests navigateur sur le même SHA. La qualification de production et institutionnelle reste distincte et non accordée.
