@@ -245,6 +245,9 @@ test('G45.12: final reception requires exact-SHA business/full agreement for eve
  }
  assert.match(reception,/business\.revision===revision&&full\.revision===revision/);
  assert.match(reception,/isDeepStrictEqual\(business,full\)/);
+ assert.match(reception,/acceptedPosts/);
+ assert.match(reception,/rejectedAfterClose/);
+ assert.match(reception,/copy\\.acceptedPosts/);
  assert.match(reception,/G45_BROWSER_RESULT==='success'/);
 });
 test('G45.12: final reception gates bounded concurrency, reversal, archive, multi-club and period close',()=>{
