@@ -18,3 +18,6 @@ Le rapport `quality-results/reception/g4513-runtime-capability.json` est lié au
 
 ## Suite conditionnelle
 Si PostgREST est absent, concevoir une acquisition reproductible et vérifiable du binaire (version épinglée, checksum contrôlé, provenance documentée) avant d'ajouter le smoke test. Ne pas remplacer PostgREST par un serveur HTTP simulé et ne pas présenter ce dernier comme une intégration runtime.
+
+## G45.13.02 — acquisition vérifiée
+Le workflow récupère PostgREST v18.0 (Linux x86-64) depuis la release officielle GitHub et vérifie le SHA-256 publié dans les métadonnées de cette release avant extraction. Le binaire est installé dans le répertoire temporaire du runner et ajouté au PATH du job uniquement. Cette étape ne démarre pas le serveur PostgREST et ne crée aucune connexion à une base. Elle permet de passer de « binaire absent » à « binaire disponible et identifié » ; le smoke test HTTP isolé reste à réaliser et la qualification runtime n'est pas acquise.
