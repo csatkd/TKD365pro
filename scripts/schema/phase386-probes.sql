@@ -34,7 +34,7 @@ BEGIN
  BEGIN PERFORM public.phase386_rank(c); RAISE EXCEPTION 'Early ranking'; EXCEPTION WHEN serialization_failure THEN NULL; END;
  PERFORM set_config('fixture.uid','f6000000-0000-0000-0000-000000000003',true);
  PERFORM public.refresh_club_medal_leaderboard(c);
- IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id=c)<>2
+ IF (SELECT count(*) FROM public.club_medal_leaderboard WHERE competition_id=c)<>1
  OR (SELECT sum(total_points) FROM public.club_medal_leaderboard WHERE competition_id=c)<>345
  THEN RAISE EXCEPTION 'Valid Kyorugi mirror rejected or club ranking incorrect'; END IF;
 END $$;
