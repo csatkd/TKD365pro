@@ -39,7 +39,7 @@ test('all collected evidence is never itself authorization; independently pinned
  assert.match(receiptMarkdown(result),/NO-GO/);
 });
 test('partial or stale evidence fails; cross-job SQL proof is required independently',()=>{
- const m=syntheticEvidence();m.delete('business/phase393a-g39-reception.json');
+ const m=syntheticEvidence();m.delete('full/phase393a-g39-reception.json');
  const r=collect(m).report;assert.equal(r.technicalStatus,'incomplete');assert.ok(r.checks.some(c=>c.status==='missing'));
  assert.equal(collect(syntheticEvidence(),{revision:'b'.repeat(40)}).report.passed,0);
  assert.equal(collect(syntheticEvidence(),{revision:null}).report.passed,0);
