@@ -167,6 +167,9 @@ test('Phase 27: real router, eight guarded transitions, local effect dispatch an
   const winner=put('competition_final_results',{registration_id:kyorugiRegistration.id,category_name:'Senior -58kg',event_type:'Kyorugi',final_rank:1,medal:'gold',publish_status:'draft'});
   failAudit=true;const rolledBack=await rejected('published',500);assert.equal(rolledBack.body.recovery.status,'rolled_back');assert.equal(winner.publish_status,'draft');failAudit=false;
   await progress('published');assert.equal(winner.publish_status,'published');assert.equal(state.federal_ranking_snapshotted,true);
+  // The dedicated Kyorugi result-publisher is a separate workflow from the phase transition.
+  // Model its confirmed publication receipt before exercising the archive gate.
+  tables.get('kyorugi_final_results').find(row=>row.registration_id===kyorugiRegistration.id).published_at=version;
   await rejected('archived',422);put('competition_archive_snapshots',{archived_at:version});
   await progress('archived');await rejected('results',400);assert.equal(sentinel.phase,'draft');
   assert.equal(audit().length,8);assert.deepEqual(state.completed_steps,['draft','open','closed','draws','tatami','scoring','results','published']);
