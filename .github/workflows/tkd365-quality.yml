@@ -109,6 +109,8 @@ jobs:
           "$RUNNER_TEMP/g4513-bin/postgrest" --version
       - name: Vérification syntaxique du banc G45.13.08
         run: node --check scripts/schema/g451308-postgrest-smoke.mjs
+      - name: G45.13.14 — tests comportementaux de la garde d’injection
+        run: pnpm --filter @workspace/scripts exec tsx --test tests/g451314-effect-runner.test.ts
       - name: Reconstruction métier dans un cluster PostgreSQL jetable
         run: node --import=./scripts/quality/guard-local-network.mjs scripts/schema/run-business-rehearsal.mjs
       - name: G45.13.01 — sonde de capacité PostgREST runtime (sans démarrage de service)
