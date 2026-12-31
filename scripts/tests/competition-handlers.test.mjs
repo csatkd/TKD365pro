@@ -114,7 +114,21 @@ test("a non-staff role cannot advance the competition workflow", async () => {
 });
 
 test("official results remain untouched when the workflow-state write fails", async () => {
-  const { state, calls } = fixture("results");
+  const { state, calls, tables } = fixture("results");
+  // This test must pass publication prerequisites so it reaches the simulated
+  // workflow-state write failure instead of stopping at the G45.15 ranking gate.
+  tables.competition_workflow_audit_log = {
+    metadata: { action: "compute_club_rankings", clubs_count: 1 },
+    transitioned_at: "2026-12-31T00:00:00.000Z",
+  };
+  tables.club_medal_leaderboard = [{
+    club_name: "CSA Synthétique",
+    rank_position: 1,
+    gold_medals: 1,
+    silver_medals: 0,
+    bronze_medals: 0,
+    total_points: 7,
+  }];
   client.failure = "update:competition_workflow_states";
   const response = await transition(request({
     target_phase: "published",
