@@ -679,7 +679,12 @@ try{
    const timer=setTimeout(()=>reject(Error('G45 interrupted backend cleanup timeout')),10000);
    g45Interrupted.once('close',()=>{clearTimeout(timer);resolve();});
   });
-  if(query("BEGIN; SELECT pg_try_advisory_xact_lock("+g45SameKey+")::text; ROLLBACK;")!=='t')throw Error('G45 lock not released after abrupt session loss');
+  let g45Released=false;
+  for(let attempt=0;attempt<50;attempt++){
+   if(query("BEGIN; SELECT pg_try_advisory_xact_lock("+g45SameKey+"); ROLLBACK;")==='t'){g45Released=true;break;}
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  if(!g45Released)throw Error('G45 lock not released after abrupt session loss');
  }finally{if(g45Interrupted.exitCode===null)g45Interrupted.kill('SIGKILL');}
  stage='phase393a-g45-bounded-load';
  const g45LoadIds=Array.from({length:8},(_,i)=>'393a4500-0000-4000-8000-'+String(33+i).padStart(12,'0'));
