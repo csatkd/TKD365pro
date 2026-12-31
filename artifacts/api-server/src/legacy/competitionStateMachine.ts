@@ -127,7 +127,8 @@ export const PHASE_CONFIG: Record<CompetitionPhase, PhaseConfig> = {
     badgeColor: 'emerald',
     iconName: 'Trophy',
     allowedNext: ['archived'],
-    allowedPrev: ['results'],
+    // Official publication is terminal; corrections require a dedicated audited revision workflow.
+    allowedPrev: [],
   },
   archived: {
     key: 'archived',
