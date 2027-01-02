@@ -680,3 +680,113 @@ span a,
 li a {
   min-height: unset;
 }
+
+/* ── Global high-contrast readability pass (2027-01) ── */
+:root {
+  /* Darker neutral ink on light surfaces; retain the existing brand palette. */
+  --muted-foreground: 222 30% 26%;
+}
+
+.dark,
+[data-theme='dark'] {
+  --foreground: 0 0% 98%;
+  --muted-foreground: 0 0% 84%;
+}
+
+@layer base {
+  input::placeholder,
+  textarea::placeholder,
+  [contenteditable='true'][data-placeholder]::before {
+    color: #475569;
+    opacity: 1;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder,
+  [data-theme='dark'] input::placeholder,
+  [data-theme='dark'] textarea::placeholder {
+    color: #e2e8f0;
+    opacity: 1;
+  }
+
+  .page-readable-root {
+    color: #172033;
+  }
+
+  .page-readable-root :is(.text-muted-foreground, .text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500) {
+    color: #334155 !important;
+  }
+
+  .dark .page-readable-root :is(.text-muted-foreground, .text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500),
+  [data-theme='dark'] .page-readable-root :is(.text-muted-foreground, .text-slate-400, .text-slate-500, .text-gray-400, .text-gray-500) {
+    color: #e2e8f0 !important;
+  }
+}
+
+/* Scoreboards and broadcast surfaces use dark canvases: translucent labels
+   are replaced by stable, bright ink without changing team/status hues. */
+.competition-scoreboard-root [class*='text-white/'],
+.scoreboard-root [class*='text-white/'],
+.live-broadcast-root [class*='text-white/'] {
+  color: #f8fafc !important;
+}
+
+.competition-scoreboard-root [class*='text-white/20'],
+.competition-scoreboard-root [class*='text-white/25'],
+.competition-scoreboard-root [class*='text-white/30'],
+.competition-scoreboard-root [class*='text-white/40'],
+.competition-scoreboard-root [class*='text-white/50'],
+.competition-scoreboard-root [class*='text-white/60'],
+.scoreboard-root [class*='text-white/20'],
+.scoreboard-root [class*='text-white/25'],
+.scoreboard-root [class*='text-white/30'],
+.scoreboard-root [class*='text-white/40'],
+.scoreboard-root [class*='text-white/50'],
+.scoreboard-root [class*='text-white/60'],
+.live-broadcast-root [class*='text-white/20'],
+.live-broadcast-root [class*='text-white/25'],
+.live-broadcast-root [class*='text-white/30'],
+.live-broadcast-root [class*='text-white/40'],
+.live-broadcast-root [class*='text-white/50'],
+.live-broadcast-root [class*='text-white/60'] {
+  color: #e2e8f0 !important;
+}
+
+/* Stop distracting status-dot/badge pulsing while keeping status colors. */
+.page-readable-root [class*='animate-pulse'],
+.competition-scoreboard-root [class*='animate-pulse'],
+.scoreboard-root [class*='animate-pulse'],
+.live-broadcast-root [class*='animate-pulse'] {
+  animation: none !important;
+}
+
+/* Notification microcopy must remain legible at normal viewing distance. */
+[role='status'],
+[role='alert'],
+[data-sonner-toast],
+[data-sonner-toast] [data-description] {
+  font-size: max(0.8125rem, 1em);
+  line-height: 1.4;
+}
+
+.competition-scoreboard-header {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+}
+
+.competition-scoreboard-header button,
+.competition-scoreboard-header a {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-readable-root [class*='animate-pulse'],
+  .competition-scoreboard-root [class*='animate-pulse'],
+  .scoreboard-root [class*='animate-pulse'],
+  .live-broadcast-root [class*='animate-pulse'] {
+    animation: none !important;
+  }
+}
