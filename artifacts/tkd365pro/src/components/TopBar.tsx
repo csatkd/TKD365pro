@@ -1001,6 +1001,75 @@ function groupCompetitionLinks(links: typeof navLinks): NavigationSubgroup[] {
     .filter((subgroup) => subgroup.links.length > 0);
 }
 
+
+// Shared thematic submenus keep the same information architecture on desktop,
+// tablet and mobile instead of presenting hundreds of flat destinations.
+const thematicSubgroupDefinitions: Record<string, { id: string; label: string; pattern: RegExp }[]> = {
+  Espaces: [
+    { id: 'public', label: 'Découverte & accès publics', pattern: /public|landing|showcase|calendar/ },
+    { id: 'athlete', label: 'Espace athlète & membre', pattern: /athlete|member/ },
+    { id: 'coach', label: 'Espace coach', pattern: /coach/ },
+    { id: 'official', label: 'Arbitres & officiels', pattern: /referee|arbiter|arbitre|judge/ },
+    { id: 'club', label: 'Clubs & ligues', pattern: /club|ligue/ },
+    { id: 'federation', label: 'Fédération & direction', pattern: /federation/ },
+  ],
+  'Athlètes & Membres': [
+    { id: 'athletes', label: 'Athlètes & effectifs', pattern: /athlete|roster|enrolled/ },
+    { id: 'members', label: 'Membres & adhésions', pattern: /member|license|licence|registry/ },
+    { id: 'profiles', label: 'Profils & dossiers', pattern: /profile|dossier|database|directory|record/ },
+    { id: 'grades', label: 'Grades & examens', pattern: /grade|belt|exam|ceinture/ },
+    { id: 'registration', label: 'Inscriptions & suivi', pattern: /registration|inscription|enrollment|application/ },
+  ],
+  'Événements & Docs': [
+    { id: 'calendar', label: 'Calendriers & planification', pattern: /calendar|agenda|scheduler|planning/ },
+    { id: 'events', label: 'Événements & accueil', pattern: /event|competition-day|checkin|checkout|pointage/ },
+    { id: 'documents', label: 'Documents & certificats', pattern: /document|certificate|repository/ },
+    { id: 'exports', label: 'Exports & publications', pattern: /export|publication|publisher/ },
+    { id: 'reports', label: 'Rapports & synthèses', pattern: /report|kpi|analytics/ },
+  ],
+  'Clubs & Formations': [
+    { id: 'clubs', label: 'Clubs & affiliations', pattern: /club|ligue/ },
+    { id: 'training', label: 'Formations & stages', pattern: /formation|stage|trainer|certificate/ },
+    { id: 'members', label: 'Membres & gestion', pattern: /member|athlete|staff/ },
+    { id: 'finance', label: 'Finances & facturation', pattern: /finance|payment|invoice|billing|frais|reconciliation/ },
+  ],
+  Administration: [
+    { id: 'federation', label: 'Pilotage fédéral', pattern: /federation|director|federal/ },
+    { id: 'accounts', label: 'Comptes, rôles & permissions', pattern: /user|account|role|permission|staff-account/ },
+    { id: 'superadmin', label: 'Super-administration', pattern: /super-admin|master-admin/ },
+    { id: 'audit', label: 'Sécurité, conformité & audit', pattern: /audit|compliance|security/ },
+    { id: 'configuration', label: 'Configuration & outils système', pattern: /config|template|content|system|data/ },
+    { id: 'finance', label: 'Contrôle financier', pattern: /finance|payment|invoice|reconciliation/ },
+  ],
+  Outils: [
+    { id: 'notifications', label: 'Notifications & alertes', pattern: /notification|alert/ },
+    { id: 'messages', label: 'Messagerie & échanges', pattern: /messag|channel|inbox/ },
+    { id: 'account', label: 'Profil & préférences', pattern: /profile|account|settings|preference|tutorial/ },
+    { id: 'activity', label: 'Activité & suivi', pattern: /activity|feedback/ },
+  ],
+  'Staff & Métriques': [
+    { id: 'dashboards', label: 'Tableaux de bord', pattern: /dashboard|overview/ },
+    { id: 'analytics', label: 'Analyses & indicateurs', pattern: /analytics|metric|kpi|stats|report/ },
+    { id: 'operations', label: 'Suivi opérationnel', pattern: /staff|event|competition|operation/ },
+  ],
+};
+
+function groupThematicLinks(groupLabel: string, links: typeof navLinks): NavigationSubgroup[] {
+  const definitions = thematicSubgroupDefinitions[groupLabel] ?? [];
+  const assigned = new Set<string>();
+  const subgroups = definitions.map((definition) => {
+    const subgroupLinks = links.filter((link) => {
+      const searchable = normalizeNavigationSearch(`${link.key} ${link.href} ${link.label}`);
+      return !assigned.has(link.key) && definition.pattern.test(searchable);
+    });
+    subgroupLinks.forEach((link) => assigned.add(link.key));
+    return { id: `${groupLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${definition.id}`, label: definition.label, links: subgroupLinks };
+  }).filter((subgroup) => subgroup.links.length > 0);
+  const remaining = links.filter((link) => !assigned.has(link.key));
+  if (remaining.length) subgroups.push({ id: `${groupLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-other`, label: 'Autres services', links: remaining });
+  return subgroups;
+}
+
 interface LiveNotif {
   id: string;
   title: string;
@@ -1324,7 +1393,7 @@ export default function TopBar() {
 
   const groupedNavGroups = visibleNavGroups.map((group) => ({
     ...group,
-    subgroups: group.label === 'Compétitions' ? groupCompetitionLinks(group.links) : undefined,
+    subgroups: group.label === 'Compétitions' ? groupCompetitionLinks(group.links) : groupThematicLinks(group.label, group.links),
   }));
   const navigationSearchTerms = normalizeNavigationSearch(navigationQuery)
     .split(/\s+/)
