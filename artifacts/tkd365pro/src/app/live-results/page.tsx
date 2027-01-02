@@ -230,7 +230,7 @@ export default function LiveResultsPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#080c14] text-white font-sans">
+    <div className="live-broadcast-root min-h-screen bg-[#080c14] text-white font-sans">
 
       {/* ── Medal Alert Overlay ─────────────────────────────────────────────── */}
       {newMedalAlert && (
