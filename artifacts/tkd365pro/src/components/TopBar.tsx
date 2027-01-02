@@ -1022,7 +1022,7 @@ const thematicSubgroupDefinitions: Record<string, { id: string; label: string; p
   ],
   'Événements & Docs': [
     { id: 'calendar', label: 'Calendriers & planification', pattern: /calendar|agenda|scheduler|planning/ },
-    { id: 'events', label: 'Événements & accueil', pattern: /event|competition-day|checkin|checkout|pointage/ },
+    { id: 'events', label: 'Événements & accueil', pattern: /event|competition day|checkin|checkout|pointage/ },
     { id: 'documents', label: 'Documents & certificats', pattern: /document|certificate|repository/ },
     { id: 'exports', label: 'Exports & publications', pattern: /export|publication|publisher/ },
     { id: 'reports', label: 'Rapports & synthèses', pattern: /report|kpi|analytics/ },
@@ -1036,7 +1036,7 @@ const thematicSubgroupDefinitions: Record<string, { id: string; label: string; p
   Administration: [
     { id: 'federation', label: 'Pilotage fédéral', pattern: /federation|director|federal/ },
     { id: 'accounts', label: 'Comptes, rôles & permissions', pattern: /user|account|role|permission|staff-account/ },
-    { id: 'superadmin', label: 'Super-administration', pattern: /super-admin|master-admin/ },
+    { id: 'superadmin', label: 'Super-administration', pattern: /super admin|master admin/ },
     { id: 'audit', label: 'Sécurité, conformité & audit', pattern: /audit|compliance|security/ },
     { id: 'configuration', label: 'Configuration & outils système', pattern: /config|template|content|system|data/ },
     { id: 'finance', label: 'Contrôle financier', pattern: /finance|payment|invoice|reconciliation/ },
