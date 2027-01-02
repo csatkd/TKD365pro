@@ -194,7 +194,7 @@ test("all navigation themes expose nested submenus and touch-friendly responsive
     "Outils",
     "Staff & Métriques",
   ]) {
-    assert.ok(topBar.includes(`  "${label}": [`) || topBar.includes(`  '${label}': [`), `missing thematic submenus for ${label}`);
+    assert.ok(topBar.includes(`  "${label}": [`) || topBar.includes(`  '${label}': [`) || topBar.includes(`  ${label}: [`), `missing thematic submenus for ${label}`);
   }
   assert.match(topBar, /groupThematicLinks\(group\.label, group\.links\)/);
   assert.match(topBar, /fixed left-1\/2 top-\[4\.5rem\]/, "desktop mega-menu must stay within the viewport");
