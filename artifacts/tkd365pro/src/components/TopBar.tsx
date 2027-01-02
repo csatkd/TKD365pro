@@ -1001,6 +1001,75 @@ function groupCompetitionLinks(links: typeof navLinks): NavigationSubgroup[] {
     .filter((subgroup) => subgroup.links.length > 0);
 }
 
+
+// Shared thematic submenus keep the same information architecture on desktop,
+// tablet and mobile instead of presenting hundreds of flat destinations.
+const thematicSubgroupDefinitions: Record<string, { id: string; label: string; pattern: RegExp }[]> = {
+  Espaces: [
+    { id: 'public', label: 'Découverte & accès publics', pattern: /public|landing|showcase|calendar/ },
+    { id: 'athlete', label: 'Espace athlète & membre', pattern: /athlete|member/ },
+    { id: 'coach', label: 'Espace coach', pattern: /coach/ },
+    { id: 'official', label: 'Arbitres & officiels', pattern: /referee|arbiter|arbitre|judge/ },
+    { id: 'club', label: 'Clubs & ligues', pattern: /club|ligue/ },
+    { id: 'federation', label: 'Fédération & direction', pattern: /federation/ },
+  ],
+  'Athlètes & Membres': [
+    { id: 'athletes', label: 'Athlètes & effectifs', pattern: /athlete|roster|enrolled/ },
+    { id: 'members', label: 'Membres & adhésions', pattern: /member|license|licence|registry/ },
+    { id: 'profiles', label: 'Profils & dossiers', pattern: /profile|dossier|database|directory|record/ },
+    { id: 'grades', label: 'Grades & examens', pattern: /grade|belt|exam|ceinture/ },
+    { id: 'registration', label: 'Inscriptions & suivi', pattern: /registration|inscription|enrollment|application/ },
+  ],
+  'Événements & Docs': [
+    { id: 'calendar', label: 'Calendriers & planification', pattern: /calendar|agenda|scheduler|planning/ },
+    { id: 'events', label: 'Événements & accueil', pattern: /event|competition-day|checkin|checkout|pointage/ },
+    { id: 'documents', label: 'Documents & certificats', pattern: /document|certificate|repository/ },
+    { id: 'exports', label: 'Exports & publications', pattern: /export|publication|publisher/ },
+    { id: 'reports', label: 'Rapports & synthèses', pattern: /report|kpi|analytics/ },
+  ],
+  'Clubs & Formations': [
+    { id: 'clubs', label: 'Clubs & affiliations', pattern: /club|ligue/ },
+    { id: 'training', label: 'Formations & stages', pattern: /formation|stage|trainer|certificate/ },
+    { id: 'members', label: 'Membres & gestion', pattern: /member|athlete|staff/ },
+    { id: 'finance', label: 'Finances & facturation', pattern: /finance|payment|invoice|billing|frais|reconciliation/ },
+  ],
+  Administration: [
+    { id: 'federation', label: 'Pilotage fédéral', pattern: /federation|director|federal/ },
+    { id: 'accounts', label: 'Comptes, rôles & permissions', pattern: /user|account|role|permission|staff-account/ },
+    { id: 'superadmin', label: 'Super-administration', pattern: /super-admin|master-admin/ },
+    { id: 'audit', label: 'Sécurité, conformité & audit', pattern: /audit|compliance|security/ },
+    { id: 'configuration', label: 'Configuration & outils système', pattern: /config|template|content|system|data/ },
+    { id: 'finance', label: 'Contrôle financier', pattern: /finance|payment|invoice|reconciliation/ },
+  ],
+  Outils: [
+    { id: 'notifications', label: 'Notifications & alertes', pattern: /notification|alert/ },
+    { id: 'messages', label: 'Messagerie & échanges', pattern: /messag|channel|inbox/ },
+    { id: 'account', label: 'Profil & préférences', pattern: /profile|account|settings|preference|tutorial/ },
+    { id: 'activity', label: 'Activité & suivi', pattern: /activity|feedback/ },
+  ],
+  'Staff & Métriques': [
+    { id: 'dashboards', label: 'Tableaux de bord', pattern: /dashboard|overview/ },
+    { id: 'analytics', label: 'Analyses & indicateurs', pattern: /analytics|metric|kpi|stats|report/ },
+    { id: 'operations', label: 'Suivi opérationnel', pattern: /staff|event|competition|operation/ },
+  ],
+};
+
+function groupThematicLinks(groupLabel: string, links: typeof navLinks): NavigationSubgroup[] {
+  const definitions = thematicSubgroupDefinitions[groupLabel] ?? [];
+  const assigned = new Set<string>();
+  const subgroups = definitions.map((definition) => {
+    const subgroupLinks = links.filter((link) => {
+      const searchable = normalizeNavigationSearch(`${link.key} ${link.href} ${link.label}`);
+      return !assigned.has(link.key) && definition.pattern.test(searchable);
+    });
+    subgroupLinks.forEach((link) => assigned.add(link.key));
+    return { id: `${groupLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${definition.id}`, label: definition.label, links: subgroupLinks };
+  }).filter((subgroup) => subgroup.links.length > 0);
+  const remaining = links.filter((link) => !assigned.has(link.key));
+  if (remaining.length) subgroups.push({ id: `${groupLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-other`, label: 'Autres services', links: remaining });
+  return subgroups;
+}
+
 interface LiveNotif {
   id: string;
   title: string;
@@ -1033,7 +1102,7 @@ function NavigationSubgroup({ subgroup, variant, onNavigate, isActive, searchAct
         className={`flex w-full items-center justify-between gap-2 text-left transition-colors ${
           isMobile
             ? 'min-h-[44px] px-4 py-2 text-sm hover:bg-white'
-            : 'min-h-[38px] px-2 py-2 text-xs hover:bg-navy-50'
+            : 'min-h-[44px] px-2.5 py-2 text-xs hover:bg-navy-50'
         }`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -1064,7 +1133,7 @@ function NavigationSubgroup({ subgroup, variant, onNavigate, isActive, searchAct
                           ? 'border-primary-500 bg-primary-50 text-primary-700 font-semibold'
                           : 'border-transparent text-navy-600 hover:border-primary-300 hover:bg-navy-50 hover:text-primary-600'
                       }`
-                    : `min-h-[34px] px-2 py-1.5 text-xs leading-5 line-clamp-2 ${
+                    : `min-h-[44px] px-2.5 py-2 text-xs leading-5 line-clamp-2 ${
                         active
                           ? 'bg-primary-50 text-primary-700 font-semibold'
                           : 'text-navy-600 hover:bg-navy-50 hover:text-primary-600'
@@ -1324,7 +1393,7 @@ export default function TopBar() {
 
   const groupedNavGroups = visibleNavGroups.map((group) => ({
     ...group,
-    subgroups: group.label === 'Compétitions' ? groupCompetitionLinks(group.links) : undefined,
+    subgroups: group.label === 'Compétitions' ? groupCompetitionLinks(group.links) : groupThematicLinks(group.label, group.links),
   }));
   const navigationSearchTerms = normalizeNavigationSearch(navigationQuery)
     .split(/\s+/)
@@ -1655,7 +1724,7 @@ export default function TopBar() {
                 <button
                   ref={desktopNavTriggerRef}
                   onClick={() => setNavOpen(!navOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+                  className={`flex min-h-[44px] items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
                     navOpen
                       ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50 border-transparent hover:border-navy-200'
                   }`}
@@ -1670,7 +1739,7 @@ export default function TopBar() {
                 </button>
 
                 {navOpen && (
-                  <div id="desktop-navigation-panel" className="absolute left-0 top-full z-50 mt-2 w-[min(1000px,calc(100vw-12rem))] overflow-hidden rounded-2xl border border-navy-200 bg-[#fffdf9] shadow-[0_20px_60px_rgba(15,23,42,0.18)] animate-fade-in">
+                  <div id="desktop-navigation-panel" className="fixed left-1/2 top-[4.5rem] z-[60] max-h-[calc(100dvh-5rem)] w-[min(1200px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-navy-200 bg-[#fffdf9] shadow-[0_20px_60px_rgba(15,23,42,0.18)] animate-fade-in">
                     {/* Dropdown header */}
                     <div className="flex items-center justify-between border-b border-navy-100 bg-gradient-to-r from-orange-50/80 via-white to-white px-5 py-3">
                       <div>
@@ -1717,7 +1786,7 @@ export default function TopBar() {
                       </p>
                     </div>
                     {/* Dropdown body */}
-                      <div className="max-h-[78dvh] overflow-y-auto p-4 lg:p-5">
+                      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain p-4 lg:p-5">
                       {desktopNavGroups.length === 0 ? (
                         <p className="px-3 py-8 text-center text-sm text-navy-500" role="status" data-testid="text-navigation-search-empty">
                           Aucune page ne correspond à « {navigationQuery.trim()} ».
