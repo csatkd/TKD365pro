@@ -635,7 +635,7 @@ export default function LiveStreamingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-navy-950 text-white">
+    <div className="live-broadcast-root min-h-screen bg-navy-950 text-white">
       <TopBar />
 
       {/* Hero header */}

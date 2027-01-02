@@ -117,7 +117,7 @@ export default function ScoreboardPage() {
   const displayed = selectedTatami === 'all' ? sessions : sessions.filter(s => String(s.tatami_number) === selectedTatami);
 
   return (
-    <div className={`min-h-screen bg-black text-white overflow-hidden ${fullscreen ? 'fixed inset-0 z-50' : ''}`}>
+    <div className={`scoreboard-root min-h-screen bg-black text-white overflow-hidden ${fullscreen ? 'fixed inset-0 z-50' : ''}`}>
       {/* Top bar */}
       <div className="bg-navy-950 border-b border-white/10 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">

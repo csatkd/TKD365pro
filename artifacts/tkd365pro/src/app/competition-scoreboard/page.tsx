@@ -388,9 +388,9 @@ export default function CompetitionScoreboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div className="competition-scoreboard-root min-h-screen bg-slate-950 text-white">
       {/* ── Top Header ── */}
-      <div className="sticky top-0 z-30 bg-slate-950/95 backdrop-blur-sm border-b border-white/5">
+      <div className="competition-scoreboard-header sticky top-0 z-30 bg-slate-950/95 backdrop-blur-sm border-b border-white/5">
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center shrink-0">
