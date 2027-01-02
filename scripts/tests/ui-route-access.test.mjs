@@ -201,6 +201,8 @@ test("all navigation themes expose nested submenus and touch-friendly responsive
   assert.match(topBar, /max-h-\[calc\(100dvh-10rem\)\] overflow-y-auto/, "long menus must scroll inside the viewport");
   assert.match(topBar, /min-h-\[44px\]/, "navigation controls must provide touch-friendly targets");
   assert.match(topBar, /aria-expanded=\{open\}/, "nested menu state must be exposed to assistive technology");
+  assert.match(topBar, /pattern: \/event\|competition day\|checkin\|checkout\|pointage\//, "event subgroup patterns must match normalized paths");
+  assert.match(topBar, /pattern: \/super admin\|master admin\//, "super-admin subgroup patterns must match normalized paths");
 });
 
 test("anonymous users are sent to login for a registered private page", () => {
