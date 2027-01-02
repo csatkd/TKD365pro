@@ -183,6 +183,26 @@ test("every navigation destination has an explicit and relevant menu category", 
   assert.match(competitionClassifier, /medaille/, "medal pages belong in Résultats");
 });
 
+test("all navigation themes expose nested submenus and touch-friendly responsive controls", () => {
+  const topBar = readFileSync(resolve(sourceRoot, "components/TopBar.tsx"), "utf8");
+  for (const label of [
+    "Espaces",
+    "Athlètes & Membres",
+    "Événements & Docs",
+    "Clubs & Formations",
+    "Administration",
+    "Outils",
+    "Staff & Métriques",
+  ]) {
+    assert.ok(topBar.includes(`  "${label}": [`) || topBar.includes(`  '${label}': [`), `missing thematic submenus for ${label}`);
+  }
+  assert.match(topBar, /groupThematicLinks\(group\.label, group\.links\)/);
+  assert.match(topBar, /fixed left-1\/2 top-\[4\.5rem\]/, "desktop mega-menu must stay within the viewport");
+  assert.match(topBar, /max-h-\[calc\(100dvh-10rem\)\] overflow-y-auto/, "long menus must scroll inside the viewport");
+  assert.match(topBar, /min-h-\[44px\]/, "navigation controls must provide touch-friendly targets");
+  assert.match(topBar, /aria-expanded=\{open\}/, "nested menu state must be exposed to assistive technology");
+});
+
 test("anonymous users are sent to login for a registered private page", () => {
   assert.equal(
     resolveRedirect("/admin-system-config", null, null, "", knownRoutes),
