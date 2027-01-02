@@ -1102,7 +1102,7 @@ function NavigationSubgroup({ subgroup, variant, onNavigate, isActive, searchAct
         className={`flex w-full items-center justify-between gap-2 text-left transition-colors ${
           isMobile
             ? 'min-h-[44px] px-4 py-2 text-sm hover:bg-white'
-            : 'min-h-[38px] px-2 py-2 text-xs hover:bg-navy-50'
+            : 'min-h-[44px] px-2.5 py-2 text-xs hover:bg-navy-50'
         }`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -1133,7 +1133,7 @@ function NavigationSubgroup({ subgroup, variant, onNavigate, isActive, searchAct
                           ? 'border-primary-500 bg-primary-50 text-primary-700 font-semibold'
                           : 'border-transparent text-navy-600 hover:border-primary-300 hover:bg-navy-50 hover:text-primary-600'
                       }`
-                    : `min-h-[34px] px-2 py-1.5 text-xs leading-5 line-clamp-2 ${
+                    : `min-h-[44px] px-2.5 py-2 text-xs leading-5 line-clamp-2 ${
                         active
                           ? 'bg-primary-50 text-primary-700 font-semibold'
                           : 'text-navy-600 hover:bg-navy-50 hover:text-primary-600'
@@ -1724,7 +1724,7 @@ export default function TopBar() {
                 <button
                   ref={desktopNavTriggerRef}
                   onClick={() => setNavOpen(!navOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+                  className={`flex min-h-[44px] items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-500 transition-all duration-150 border focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
                     navOpen
                       ? 'bg-primary-50 text-primary-700 border-primary-200' :'text-navy-600 hover:text-primary-600 hover:bg-navy-50 border-transparent hover:border-navy-200'
                   }`}
@@ -1739,7 +1739,7 @@ export default function TopBar() {
                 </button>
 
                 {navOpen && (
-                  <div id="desktop-navigation-panel" className="absolute left-0 top-full z-50 mt-2 w-[min(1000px,calc(100vw-12rem))] overflow-hidden rounded-2xl border border-navy-200 bg-[#fffdf9] shadow-[0_20px_60px_rgba(15,23,42,0.18)] animate-fade-in">
+                  <div id="desktop-navigation-panel" className="fixed left-1/2 top-[4.5rem] z-[60] max-h-[calc(100dvh-5rem)] w-[min(1200px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl border border-navy-200 bg-[#fffdf9] shadow-[0_20px_60px_rgba(15,23,42,0.18)] animate-fade-in">
                     {/* Dropdown header */}
                     <div className="flex items-center justify-between border-b border-navy-100 bg-gradient-to-r from-orange-50/80 via-white to-white px-5 py-3">
                       <div>
@@ -1786,7 +1786,7 @@ export default function TopBar() {
                       </p>
                     </div>
                     {/* Dropdown body */}
-                      <div className="max-h-[78dvh] overflow-y-auto p-4 lg:p-5">
+                      <div className="max-h-[calc(100dvh-10rem)] overflow-y-auto overscroll-contain p-4 lg:p-5">
                       {desktopNavGroups.length === 0 ? (
                         <p className="px-3 py-8 text-center text-sm text-navy-500" role="status" data-testid="text-navigation-search-empty">
                           Aucune page ne correspond à « {navigationQuery.trim()} ».
